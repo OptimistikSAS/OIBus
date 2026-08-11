@@ -100,7 +100,15 @@ export const buildHistoryQuery = (
       queryEndTime?: Instant | null
     ) =>
       // Through the history query, which waits for cache space instead of letting the north drop the content
-      await historyQuery!.cacheContent(data, { source: 'south', southId: settings.id, queryTime, queryStartTime, queryEndTime, items }),
+      await historyQuery!.cacheContent(data, {
+        source: 'south',
+        southId: settings.id,
+        southName: settings.name,
+        queryTime,
+        queryStartTime,
+        queryEndTime,
+        items
+      }),
     path.join(baseFolderPath, 'cache', `history-${settings.id}`, 'south'),
     southCacheRepository,
     certificateRepository,
