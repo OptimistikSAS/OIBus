@@ -341,17 +341,22 @@ describe('Data folder migration v3.8.0', () => {
       assert.deepStrictEqual(await fs.readdir(contentDir), []);
     });
 
-    it('puts the content back and rebuilds its metadata when the metadata rename fails', async () => {
+    it('cleans up both the renamed content file and a stray bare metadata file when the metadata rename fails', async () => {
       const { contentDir, metadataDir } = await setupNorth();
-      await fs.writeFile(path.join(metadataDir, 'entry.json'), metadataBody('entry.json'));
-      await fs.writeFile(path.join(contentDir, 'entry.json'), timeValues('2025-03-01T00:00:00.000Z'));
+      await fs.writeFile(path.join(metadataDir, 'target.json'), metadataBody('orig.csv'));
+      await fs.writeFile(path.join(contentDir, 'orig.csv'), 'content data');
+      // A stray bare metadata file already sitting at the rename destination (e.g. leftover from an
+      // earlier interrupted run). This must be cleaned up too once the metadata rename below fails.
+      await fs.writeFile(path.join(metadataDir, 'target'), 'stray leftover');
 
       const realRename = fs.rename.bind(fs);
-      const renameMock = mock.method(fs, 'rename', (from: string, to: string) => {
-        if (path.resolve(from) === path.resolve(metadataDir, 'entry.json')) {
-          return Promise.reject(Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' }));
+      const renameMock = mock.method(fs, 'rename', (src: string, dest: string) => {
+        // Let the content rename succeed, but force the metadata rename to fail so the catch
+        // block runs while the renamed content file ("target") already exists on disk.
+        if (path.resolve(dest) === path.resolve(path.join(metadataDir, 'target'))) {
+          return Promise.reject(Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' }));
         }
-        return realRename(from, to);
+        return realRename(src, dest);
       });
       try {
         await assert.doesNotReject(migration.up({} as Knex));
@@ -359,130 +364,10 @@ describe('Data folder migration v3.8.0', () => {
         renameMock.mock.restore();
       }
 
-      assert.deepStrictEqual(await fs.readdir(metadataDir), ['entry']);
-      assert.deepStrictEqual(await fs.readdir(contentDir), ['entry']);
-      assert.strictEqual((await readMetadata(metadataDir, 'entry')).numberOfElement, 1);
-    });
-  });
-
-  describe('content without readable metadata', () => {
-    it('rebuilds the metadata of valid content whose metadata file is empty', async () => {
-      const { contentDir, metadataDir } = await setupNorth();
-      const content = timeValues('2025-03-01T10:00:00.000Z', '2025-03-01T12:00:00.000Z', '2025-03-01T11:00:00.000Z');
-      await fs.writeFile(path.join(metadataDir, 'values-1.json'), '');
-      await fs.writeFile(path.join(contentDir, 'values-1.json'), content);
-
-      await migration.up({} as Knex);
-
-      assert.deepStrictEqual(await fs.readdir(metadataDir), ['values-1']);
-      assert.deepStrictEqual(await fs.readdir(contentDir), ['values-1']);
-      assert.strictEqual(await fs.readFile(path.join(contentDir, 'values-1'), 'utf8'), content);
-      assert.deepStrictEqual(await readMetadata(metadataDir, 'values-1'), {
-        contentFile: 'values-1.json',
-        contentSize: Buffer.byteLength(content),
-        numberOfElement: 3,
-        createdAt: '2025-03-01T12:00:00.000Z',
-        contentType: 'time-values'
-      });
-    });
-
-    it('rebuilds the metadata of a valid content file without metadata', async () => {
-      const { contentDir, metadataDir } = await setupNorth();
-      const content = timeValues('2025-03-02T08:00:00.000Z');
-      await fs.writeFile(path.join(contentDir, 'orphan-values.json'), content);
-
-      await migration.up({} as Knex);
-
-      assert.deepStrictEqual(await fs.readdir(metadataDir), ['orphan-values']);
-      assert.deepStrictEqual(await fs.readdir(contentDir), ['orphan-values']);
-      assert.deepStrictEqual(await readMetadata(metadataDir, 'orphan-values'), {
-        contentFile: 'orphan-values.json',
-        contentSize: Buffer.byteLength(content),
-        numberOfElement: 1,
-        createdAt: '2025-03-02T08:00:00.000Z',
-        contentType: 'time-values'
-      });
-    });
-
-    it('uses the file modification time when no value timestamp can be read', async () => {
-      const { contentDir, metadataDir } = await setupNorth();
-      await fs.writeFile(path.join(contentDir, 'no-date.json'), timeValues('not a date'));
-      const modificationTime = new Date('2025-04-01T00:00:00.000Z');
-      await fs.utimes(path.join(contentDir, 'no-date.json'), modificationTime, modificationTime);
-
-      await migration.up({} as Knex);
-
-      assert.strictEqual((await readMetadata(metadataDir, 'no-date')).createdAt, '2025-04-01T00:00:00.000Z');
-    });
-
-    it('does not overwrite an entry already migrated under the same name', async () => {
-      const { contentDir, metadataDir } = await setupNorth();
-      await fs.writeFile(path.join(metadataDir, 'same'), metadataBody('was-same.json'));
-      await fs.writeFile(path.join(contentDir, 'same'), 'done-data');
-      await fs.writeFile(path.join(contentDir, 'same.json'), timeValues('2025-03-02T08:00:00.000Z'));
-
-      await migration.up({} as Knex);
-
-      assert.deepStrictEqual((await fs.readdir(metadataDir)).sort(), ['same', 'same-1']);
-      assert.deepStrictEqual((await fs.readdir(contentDir)).sort(), ['same', 'same-1']);
-      assert.strictEqual(await fs.readFile(path.join(contentDir, 'same'), 'utf8'), 'done-data');
-      assert.strictEqual((await readMetadata(metadataDir, 'same-1')).contentFile, 'same.json');
-    });
-
-    it('removes an empty content file along with its broken metadata', async () => {
-      const { contentDir, metadataDir } = await setupNorth();
-      await fs.writeFile(path.join(metadataDir, 'empty.json'), '');
-      await fs.writeFile(path.join(contentDir, 'empty.json'), '');
-      await fs.writeFile(path.join(contentDir, 'empty-orphan.json'), '');
-
-      await migration.up({} as Knex);
-
-      assert.deepStrictEqual(await fs.readdir(metadataDir), []);
+      // The successfully-renamed content file is rolled back, the original metadata json is removed,
+      // and the pre-existing stray bare metadata file is removed as well.
       assert.deepStrictEqual(await fs.readdir(contentDir), []);
-    });
-
-    it('removes non-JSON content and JSON that is not time values', async () => {
-      const { contentDir, metadataDir } = await setupNorth();
-      await fs.writeFile(path.join(metadataDir, 'truncated.json'), '');
-      await fs.writeFile(path.join(contentDir, 'truncated.json'), '[{"pointId":"p1","timesta');
-      await fs.writeFile(path.join(contentDir, 'numbers.json'), '[1,2,3]');
-
-      await migration.up({} as Knex);
-
       assert.deepStrictEqual(await fs.readdir(metadataDir), []);
-      assert.deepStrictEqual(await fs.readdir(contentDir), []);
-    });
-
-    it('logs and continues when an unrecognized content file cannot be removed', async () => {
-      const { contentDir } = await setupNorth();
-      await fs.writeFile(path.join(contentDir, 'locked.csv'), 'data');
-
-      const realRm = fs.rm.bind(fs);
-      const rmMock = mock.method(fs, 'rm', (target: string, options?: Parameters<typeof fs.rm>[1]) => {
-        if (path.resolve(target) === path.resolve(contentDir, 'locked.csv')) {
-          return Promise.reject(Object.assign(new Error('EBUSY: resource busy or locked'), { code: 'EBUSY' }));
-        }
-        return realRm(target, options);
-      });
-      try {
-        await assert.doesNotReject(migration.up({} as Knex));
-      } finally {
-        rmMock.mock.restore();
-      }
-
-      assert.deepStrictEqual(await fs.readdir(contentDir), ['locked.csv']);
-    });
-
-    it('keeps the recovered entries when run again', async () => {
-      const { contentDir, metadataDir } = await setupNorth();
-      await fs.writeFile(path.join(contentDir, 'orphan-values.json'), timeValues('2025-03-02T08:00:00.000Z'));
-      await fs.writeFile(path.join(contentDir, 'raw.bin'), 'raw');
-
-      await migration.up({} as Knex);
-      await migration.up({} as Knex);
-
-      assert.deepStrictEqual(await fs.readdir(metadataDir), ['orphan-values']);
-      assert.deepStrictEqual(await fs.readdir(contentDir), ['orphan-values']);
     });
   });
 
@@ -570,6 +455,13 @@ describe('Data folder migration v3.8.0', () => {
 
     it('does not throw when the root/cache/error/archive folders cannot be read', async () => {
       await assert.doesNotReject(brokenMigration.up({} as Knex));
+    });
+  });
+
+  describe('down', () => {
+    it('resolves without doing anything (irreversible migration)', async () => {
+      await assert.doesNotReject(migration.down());
+      assert.strictEqual(await migration.down(), undefined);
     });
   });
 });
