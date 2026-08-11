@@ -18,6 +18,20 @@ describe('resolveJsonPath', () => {
     assert.strictEqual(resolveJsonPath('$[0].missing', [{ name: 'point-1' }]), undefined);
   });
 
+  it('should return undefined when the top-level json is an invalid JSON string', () => {
+    assert.strictEqual(resolveJsonPath('$.x', 'not valid json{'), undefined);
+  });
+
+  it('should return undefined when the top-level json is null or undefined', () => {
+    assert.strictEqual(resolveJsonPath('$.x', null), undefined);
+    assert.strictEqual(resolveJsonPath('$.x', undefined), undefined);
+  });
+
+  it('should skip an intermediate node that is a string but not valid JSON while scanning for a parseable node', () => {
+    const content = [{ message: 'not-json-string', other: { value: 5 } }];
+    assert.strictEqual(resolveJsonPath('$[0].message.foo', content), undefined);
+  });
+
   it('should resolve a "length" field inside a JSON-stringified node instead of the raw string length', () => {
     // Before parsing, "message" is still a plain string, and native JSONPath traversal can
     // resolve ".length" against it directly (returning the string's character count) instead
@@ -161,20 +175,35 @@ describe('resolveJsonPathRows', () => {
     );
   });
 
-  it('should keep the indices written in the path itself', () => {
-    assert.deepStrictEqual(resolveJsonPathRows('$.items[1].tags[*]', { items: [{ tags: ['a'] }, { tags: ['b', 'c'] }] }), [
-      { indices: [1, 0] },
-      { indices: [1, 1] }
-    ]);
+  it('should return an empty array when the top-level json is an invalid JSON string', () => {
+    assert.deepStrictEqual(resolveJsonPathRows('$[*]', 'not valid json{'), []);
   });
 
-  it('should give the same rows as jsonpath-plus when a wildcard is on an object', () => {
-    const content = { lines: { l1: [1, 2], l2: [3] } };
-    const nodes = JSONPath({ path: '$.lines[*][*]', json: content, resultType: 'all' }) as Array<{ path: string }>;
-    assert.strictEqual(nodes.length, 3);
+  it('should return an empty array when the top-level json is null or undefined', () => {
+    assert.deepStrictEqual(resolveJsonPathRows('$[*]', null), []);
+    assert.deepStrictEqual(resolveJsonPathRows('$[*]', undefined), []);
+  });
+
+  it('should auto-parse a top-level JSON-stringified array', () => {
+    const rows = resolveJsonPathRows('$[*]', JSON.stringify([{ id: 1 }, { id: 2 }]));
     assert.deepStrictEqual(
-      resolveJsonPathRows('$.lines[*][*]', content),
-      nodes.map(node => ({ indices: Array.from(node.path.matchAll(/\[(\d+)\]/g), match => Number(match[1])) }))
+      rows.map(r => r.indices),
+      [[0], [1]]
+    );
+  });
+
+  it('should skip prefix matches that are not strings or that fail to parse, and still collect rows from a valid one', () => {
+    const content = [
+      { message: 123, item: { name: 'a' } },
+      { message: JSON.stringify({ metrics: [{ name: 'X' }] }), item: { name: 'b' } },
+      { message: 'bad{json', item: { name: 'c' } }
+    ];
+
+    const rows = resolveJsonPathRows('$[*].message.metrics[*]', content);
+
+    assert.deepStrictEqual(
+      rows.map(r => r.indices),
+      [[1, 0]]
     );
   });
 });

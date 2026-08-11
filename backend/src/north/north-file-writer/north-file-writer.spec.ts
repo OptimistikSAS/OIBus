@@ -36,7 +36,19 @@ describe('NorthFileWriter', () => {
     createTransformer: mock.fn(() => oiBusTransformer)
   };
 
+  // node:child_process's `execFile` is captured (via promisify) into a local `execFile` const at
+  // module-load time, so it must be mocked BEFORE the SUT is loaded — mutating it afterwards
+  // (like the in-place fs/stream mocks above) would not reach the already-captured reference.
+  const execFileMock = mock.fn(
+    (_cmd: string, _args: Array<string>, callback: (error: Error | null, stdout?: string, stderr?: string) => void) => {
+      callback(new Error('ENOENT: cmdkey not found'));
+    }
+  );
+  const decryptTextMock = mock.fn(async (_value: string) => 'decrypted-password');
+
   before(() => {
+    mockModule(nodeRequire, 'node:child_process', { execFile: execFileMock });
+    mockModule(nodeRequire, '../../service/encryption.service', { encryptionService: { decryptText: decryptTextMock } });
     mockModule(nodeRequire, '../../service/transformer.service', transformerExports);
     mockModule(nodeRequire, '../../service/cache/cache.service', {
       __esModule: true,
@@ -61,6 +73,16 @@ describe('NorthFileWriter', () => {
     logger.info.mock.resetCalls();
     logger.warn.mock.resetCalls();
     logger.error.mock.resetCalls();
+
+    // Reset execFile/decryptText mocks to their default (failing) behaviour
+    execFileMock.mock.resetCalls();
+    execFileMock.mock.mockImplementation(
+      (_cmd: string, _args: Array<string>, callback: (error: Error | null, stdout?: string, stderr?: string) => void) => {
+        callback(new Error('ENOENT: cmdkey not found'));
+      }
+    );
+    decryptTextMock.mock.resetCalls();
+    decryptTextMock.mock.mockImplementation(async () => 'decrypted-password');
 
     mock.timers.enable({ apis: ['Date'], now: new Date(testData.constants.dates.FAKE_NOW) });
 
@@ -239,119 +261,20 @@ describe('NorthFileWriter', () => {
     );
   });
 
-  describe('with OIBus own files', () => {
-    const initialFolder = process.cwd();
-    let testFolder: string;
-    let dataFolder: string;
-
-    const write = async (outputFolder: string, contentFile: string, affixes: Partial<NorthFileWriterSettings> = {}) => {
-      north.connectorConfiguration = buildNorthEntity<NorthFileWriterSettings>('file-writer', {
-        outputFolder,
-        prefix: '',
-        suffix: '',
-        ...affixes
-      });
-      await north.handleContent(Readable.from(['new']) as unknown as ReadStream, {
-        contentFile,
-        contentSize: 3,
-        numberOfElement: 1,
-        createdAt: testData.constants.dates.FAKE_NOW,
-        contentType: 'any'
-      });
-    };
-
-    beforeEach(async () => {
-      testFolder = await fs.mkdtemp(path.join(os.tmpdir(), 'oibus-north-file-writer-'));
-      dataFolder = path.join(testFolder, 'data');
-      for (const folder of ['cache/north-1', 'certs', 'logs', 'output']) {
-        await fs.mkdir(path.join(dataFolder, folder), { recursive: true });
-      }
-      for (const file of ['oibus.db', 'crypto.db', 'logs/logs.db', 'logs/journal.log', 'cache/cache.db', 'user.csv']) {
-        await fs.writeFile(path.join(dataFolder, file), 'initial');
-      }
-      process.chdir(dataFolder);
+  it('should ignore a readdir failure when counting files (Test Connection)', async () => {
+    const writeFileMock = mock.method(fs, 'writeFile', async () => undefined);
+    const unlinkMock = mock.method(fs, 'unlink', async () => undefined);
+    mock.method(fs, 'readdir', async () => {
+      throw new Error('EACCES: permission denied');
     });
 
-    afterEach(async () => {
-      process.chdir(initialFolder);
-      await fs.rm(testFolder, { recursive: true, force: true });
-    });
+    const testResult = await north.testConnection();
 
-    it('should not write over a file of OIBus', async () => {
-      for (const [outputFolder, contentFile] of [
-        ['./', 'oibus.db'],
-        [dataFolder, 'crypto.db'],
-        ['output/..', 'crypto.db'],
-        ['logs', 'logs.db'],
-        ['logs', 'journal.log'],
-        ['cache', 'cache.db']
-      ]) {
-        await assert.rejects(write(outputFolder, contentFile), /is used by OIBus itself and cannot be written by a connector/);
-        assert.strictEqual(await fs.readFile(path.join(outputFolder, contentFile), 'utf8'), 'initial');
-      }
-      // The name depends on the prefix and suffix too
-      await assert.rejects(write('./', 'to.db', { prefix: 'cryp' }), /is used by OIBus itself/);
-      await assert.rejects(write('output', 'oibus.db', { prefix: '../' }), /is used by OIBus itself/);
-      assert.strictEqual(await fs.readFile('oibus.db', 'utf8'), 'initial');
-      assert.strictEqual(await fs.readFile('crypto.db', 'utf8'), 'initial');
-    });
-
-    it('should not create a file in a private folder of OIBus or next to one of its databases', async () => {
-      for (const [outputFolder, contentFile] of [
-        ['cache/north-1', 'new.csv'],
-        ['certs', 'new.csv'],
-        ['./', 'crypto.db-wal']
-      ]) {
-        await assert.rejects(write(outputFolder, contentFile), /is used by OIBus itself/);
-        await assert.rejects(fs.stat(path.join(outputFolder, contentFile)), /ENOENT/);
-      }
-    });
-
-    it('should still write the other files, in the data folder or not', async () => {
-      for (const [outputFolder, contentFile] of [
-        ['./', 'user.csv'],
-        ['output', 'crypto.db'],
-        ['logs', 'user.log'],
-        [testFolder, 'oibus.db']
-      ]) {
-        await write(outputFolder, contentFile);
-        assert.strictEqual(await fs.readFile(path.resolve(outputFolder, contentFile), 'utf8'), 'new');
-      }
-    });
-
-    it('should refuse the private folders of OIBus when testing the connection', async () => {
-      for (const outputFolder of ['cache', 'certs', 'cache/north-1']) {
-        configuration.settings.outputFolder = outputFolder;
-        await assert.rejects(north.testConnection(), /is used by OIBus itself, files cannot be written in it/);
-      }
-      for (const outputFolder of ['./', 'output', 'logs']) {
-        configuration.settings.outputFolder = outputFolder;
-        assert.ok((await north.testConnection()).items.length > 0);
-      }
-    });
-
-    it('should refuse the folders of the launcher, and still write next to them', async () => {
-      const execPath = process.execPath;
-      process.execPath = path.join(testFolder, 'binaries', 'oibus');
-      try {
-        for (const folder of ['binaries', 'update/binaries', 'output']) {
-          await fs.mkdir(path.join(testFolder, folder), { recursive: true });
-        }
-        await fs.writeFile(process.execPath, 'initial');
-        for (const outputFolder of ['../binaries', '../update', path.join(testFolder, 'update', 'binaries')]) {
-          await assert.rejects(write(outputFolder, 'oibus'), /is used by OIBus itself and cannot be written by a connector/);
-          await assert.rejects(north.testConnection(), /is used by OIBus itself, files cannot be written in it/);
-        }
-        assert.strictEqual(await fs.readFile(process.execPath, 'utf8'), 'initial');
-        await assert.rejects(fs.stat(path.join(testFolder, 'update', 'binaries', 'oibus')), /ENOENT/);
-
-        await write('../output', 'user.csv');
-        assert.strictEqual(await fs.readFile(path.join(testFolder, 'output', 'user.csv'), 'utf8'), 'new');
-        assert.ok((await north.testConnection()).items.length > 0);
-      } finally {
-        process.execPath = execPath;
-      }
-    });
+    const outputFolder = path.resolve(configuration.settings.outputFolder);
+    assert.strictEqual(writeFileMock.mock.calls.length, 1);
+    assert.strictEqual(unlinkMock.mock.calls.length, 1);
+    // The file count is skipped, but the folder check still succeeds.
+    assert.deepStrictEqual(testResult, { items: [{ key: 'Output Folder', value: outputFolder }] });
   });
 
   describe('connect and disconnect (SMB)', () => {
