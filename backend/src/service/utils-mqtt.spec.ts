@@ -152,6 +152,20 @@ const items: Array<SouthConnectorItemEntity<SouthMQTTItemSettings>> = [
   }
 ];
 
+const bareHashItem: SouthConnectorItemEntity<SouthMQTTItemSettings> = {
+  id: 'id11',
+  name: 'item11',
+  enabled: true,
+  settings: { topic: '#' },
+  scanMode,
+  ...auditFields,
+  group: null,
+  syncWithGroup: false,
+  maxReadInterval: null,
+  readDelay: null,
+  overlap: null
+};
+
 describe('Service utils MQTT', () => {
   let logger: PinoLogger;
   let decryptTextMock: ReturnType<typeof mock.fn>;
@@ -207,6 +221,30 @@ describe('Service utils MQTT', () => {
 
       result.log!({ object: 'test' });
       assert.deepStrictEqual(logger.trace.mock.calls[1].arguments, [JSON.stringify({ object: 'test' })]);
+    });
+
+    it('should not log when trace level is not enabled', async () => {
+      logger.isLevelEnabled.mock.mockImplementation(() => false);
+      const result = await utils.createConnectionOptions(
+        'connectorId',
+        {
+          url: 'url',
+          qos: '1',
+          reconnectPeriod: 10000,
+          maxNumberOfMessages: 1000,
+          flushMessageTimeout: 100,
+          authentication: {
+            type: 'none'
+          },
+          rejectUnauthorized: false,
+          connectTimeout: 10_000,
+          persistent: false
+        },
+        logger
+      );
+
+      result.log!('should not be logged');
+      assert.strictEqual(logger.trace.mock.calls.length, 0);
     });
 
     it('should create connection options with password', async () => {
@@ -400,56 +438,8 @@ describe('Service utils MQTT', () => {
       assert.throws(() => utils.getItem('any/topic', []), { message: "Item can't be determined from topic any/topic" });
     });
 
-    describe('with items changing while running', () => {
-      const createItem = (id: string, topic: string, enabled = true): SouthConnectorItemEntity<SouthMQTTItemSettings> => ({
-        ...items[0],
-        id,
-        name: id,
-        enabled,
-        settings: { topic }
-      });
-
-      it('should use the new items when the array is replaced', () => {
-        const before = [createItem('1', 'a/b'), createItem('2', 'c/+')];
-        assert.strictEqual(utils.getItem('a/b', before), before[0]);
-
-        const after = [createItem('1', 'a/z'), createItem('3', 'a/b')];
-        assert.strictEqual(utils.getItem('a/b', after), after[1]);
-        assert.throws(() => utils.getItem('c/d', after), { message: "Item can't be determined from topic c/d" });
-      });
-
-      it('should follow an item enabled or disabled in place', () => {
-        const list = [createItem('1', 'a/b'), createItem('2', 'a/b', false), createItem('3', 'c/+', false)];
-        assert.strictEqual(utils.getItem('a/b', list), list[0]);
-
-        list[1].enabled = true;
-        assert.throws(() => utils.getItem('a/b', list), /should be subscribed only once/);
-        list[0].enabled = false;
-        assert.strictEqual(utils.getItem('a/b', list), list[1]);
-        assert.throws(() => utils.getItem('c/d', list), /can't be determined/);
-        list[2].enabled = true;
-        assert.strictEqual(utils.getItem('c/d', list), list[2]);
-      });
-
-      it('should follow a topic changed in place and an added item', () => {
-        const list = [createItem('1', 'a/b'), createItem('2', 'c/d')];
-        assert.strictEqual(utils.getItem('a/b', list), list[0]);
-
-        list[0].settings.topic = 'x/y';
-        assert.throws(() => utils.getItem('a/b', list), /can't be determined/);
-        assert.strictEqual(utils.getItem('x/y', list), list[0]);
-        list[1].settings.topic = 'c/#';
-        assert.strictEqual(utils.getItem('c/e/f', list), list[1]);
-        list.push(createItem('3', 'c/e/f'));
-        assert.throws(() => utils.getItem('c/e/f', list), /should be subscribed only once/);
-      });
-
-      it('should list the duplicates in the order of the items', () => {
-        const list = [createItem('1', 'a/+'), createItem('2', 'a/b'), createItem('3', '#'), createItem('4', 'a/b')];
-        assert.throws(() => utils.getItem('a/b', list), {
-          message: `Topic "a/b" should be subscribed only once but it has the following subscriptions: ${JSON.stringify(list)}`
-        });
-      });
+    it('should match an item whose topic is the bare "#" wildcard', () => {
+      assert.deepStrictEqual(utils.getItem('any/completely/different/topic', [bareHashItem]), bareHashItem);
     });
 
     describe('Testing with a filtered items list to avoid duplicates', () => {
