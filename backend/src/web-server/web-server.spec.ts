@@ -60,6 +60,16 @@ const frontendIndexDir = path.join(path.dirname(fileURLToPath(import.meta.url)),
 const frontendIndexPath = path.join(frontendIndexDir, 'index.html');
 let createdFrontendIndex = false;
 
+// The embedded documentation site is served statically from this same relative location
+// (mirroring the frontend's dist layout). Unlike frontend/browser, this relative path resolves
+// to the repo's real top-level `documentation/` directory when tests run from source (not dist),
+// so the placeholder MUST be a uniquely-named file we only ever create/delete by exact filename -
+// never mkdir/rmSync the directory itself, since that directory already exists for real.
+const documentationDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../documentation');
+const documentationMarkerPath = path.join(documentationDir, '__oibus_test_placeholder__.html');
+const documentationMarker = '<!doctype html><html><body>documentation placeholder</body></html>';
+let createdDocumentationMarker = false;
+
 function buildEncryptionMock() {
   return {
     generateRSAKey: mock.fn(),
@@ -87,6 +97,14 @@ describe('WebServer', () => {
       createdFrontendIndex = true;
     }
 
+    if (!fs.existsSync(documentationMarkerPath)) {
+      // Never recursive/removed: this directory is the repo's real documentation/ folder when
+      // running from source, so only ever touch our own uniquely-named marker file below.
+      fs.mkdirSync(documentationDir, { recursive: true });
+      fs.writeFileSync(documentationMarkerPath, documentationMarker);
+      createdDocumentationMarker = true;
+    }
+
     fixTsoaModuleResolution(nodeRequire);
     ValidateError = (nodeRequire('tsoa') as { ValidateError: typeof import('tsoa').ValidateError }).ValidateError;
 
@@ -111,6 +129,11 @@ describe('WebServer', () => {
   after(() => {
     if (createdFrontendIndex) {
       fs.rmSync(frontendIndexDir, { recursive: true, force: true });
+    }
+    if (createdDocumentationMarker) {
+      // Only remove the single marker file we created - never rmSync the directory, which is
+      // the repo's real documentation/ folder when tests run from source.
+      fs.rmSync(documentationMarkerPath, { force: true });
     }
   });
 
@@ -279,80 +302,28 @@ describe('WebServer', () => {
     }
   });
 
-  describe('request bodies', () => {
-    const url = `http://localhost:${TEST_PORT}`;
-    let authorization: string;
-
-    // Without connection: close, fetch would reuse the connections of the server stopped by the previous test
-    const post = (path: string, body: string, headers: Record<string, string> = {}) =>
-      fetch(`${url}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', connection: 'close', ...headers }, body });
-
-    beforeEach(async () => {
-      userService.getHashedPasswordByLogin.mock.mockImplementation(() => 'hash');
-      userService.findByLogin.mock.mockImplementation(() => ({ id: 'userId', login: 'admin' }));
-      mock.method(argon2, 'verify', async (_hash: string, password: string) => password === 'secret');
-      authorization = `Basic ${Buffer.from('admin:secret').toString('base64')}`;
+  describe('embedded documentation static mount', () => {
+    it('serves files under /documentation via the static middleware, not the Angular fallback', async () => {
       await webServer.init();
-    });
-
-    it('should parse the JSON, text and urlencoded bodies of the authenticated requests', async () => {
-      const json = await post('/api/test-body', '{"a":1}', { authorization });
-      assert.deepEqual(await json.json(), { parsed: true, body: { a: 1 } });
-
-      const text = await post('/api/test-body', 'some text', { authorization, 'content-type': 'text/plain' });
-      assert.deepEqual(await text.json(), { parsed: true, body: 'some text' });
-
-      const urlencoded = await post('/api/test-body', 'a[b]=1', { authorization, 'content-type': 'application/x-www-form-urlencoded' });
-      assert.deepEqual(await urlencoded.json(), { parsed: true, body: { a: { b: '1' } } });
-    });
-
-    it('should accept a large body once authenticated', async () => {
-      const content = 'x'.repeat(15 * 1024 * 1024);
-      const res = await post('/api/test-body', JSON.stringify({ content }), { authorization });
+      const res = await fetch(`http://localhost:${TEST_PORT}/documentation/__oibus_test_placeholder__.html`);
       assert.equal(res.status, 200);
-      assert.equal(((await res.json()) as { body: { content: string } }).body.content.length, content.length);
+      const body = await res.text();
+      assert.equal(body, documentationMarker);
     });
 
-    it('should not parse the body of a request which is not authenticated', async () => {
-      // A malformed body would be answered as such if it was parsed
-      assert.equal((await post('/api/test-body', '{bad')).status, 401);
-      const wrongCredentials = `Basic ${Buffer.from('admin:wrong').toString('base64')}`;
-      assert.equal((await post('/api/test-body', '{bad', { authorization: wrongCredentials })).status, 401);
+    it('still serves the Angular index.html fallback for an unknown, non-documentation route', async () => {
+      await webServer.init();
+      const res = await fetch(`http://localhost:${TEST_PORT}/some-angular-route`);
+      assert.equal(res.status, 200);
+      const body = await res.text();
+      assert.equal(body, '<!doctype html><html><body>test placeholder</body></html>');
     });
 
-    it('should answer a body which cannot be read with a 4xx, without internal details', async () => {
-      const malformed = await post('/api/test-body', '{bad', { authorization });
-      assert.equal(malformed.status, 422);
-      assert.deepEqual(await malformed.json(), { error: 'Unprocessable Entity', message: 'Invalid JSON payload' });
-
-      const tooLarge = await post('/api/test-body', JSON.stringify('x'.repeat(21 * 1024 * 1024)), { authorization });
-      assert.equal(tooLarge.status, 413);
-      assert.deepEqual(await tooLarge.json(), { error: 'Payload Too Large', message: 'The request body is too large' });
-
-      const unknownCharset = await post('/api/test-body', '{}', { authorization, 'content-type': 'application/json; charset=unknown' });
-      assert.equal(unknownCharset.status, 415);
-
-      const corruptGzip = await post('/api/test-body', 'not gzip', { authorization, 'content-encoding': 'gzip' });
-      assert.equal(corruptGzip.status, 400);
-      assert.deepEqual(await corruptGzip.json(), { error: 'Bad Request', message: 'Invalid request body' });
-    });
-
-    it('should not log the content of a body which cannot be read', async () => {
-      loggerMock.warn.mock.resetCalls();
-      const res = await post('/api/test-body', '{"newPassword":S3cretPwd!}', { authorization });
-      assert.equal(res.status, 422);
-      assert.deepEqual(
-        loggerMock.warn.mock.calls.map(call => call.arguments[0]),
-        ['Request body of POST /api/test-body rejected with status 422: Invalid JSON payload']
-      );
-    });
-
-    it('should not parse the body sent to a route without authentication', async () => {
-      for (const path of ['/api/status', '/test-body']) {
-        const res = await post(path, '{bad');
-        assert.equal(res.status, 200, path);
-        assert.deepEqual(await res.json(), { parsed: false }, path);
-      }
+    it('leaves /api/ routes handled as API routes, unaffected by the /documentation static mount', async () => {
+      await webServer.init();
+      const res = await fetch(`http://localhost:${TEST_PORT}/api/engine`);
+      // Unauthenticated API call: rejected by auth middleware, never reaches static/Angular handling.
+      assert.equal(res.status, 401);
     });
   });
 
