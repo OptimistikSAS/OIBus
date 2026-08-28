@@ -8,19 +8,13 @@ import ItemSettings from './_south-record-list-item-settings.mdx';
 
 Connect to and query SQLite™ database files with OIBus.
 
-## Specific Settings
+## Specific Settings {#specific-settings}
 
 | Setting       | Description                       | Example Value                    |
 | ------------- | --------------------------------- | -------------------------------- |
 | Database path | Full path to SQLite database file | `C:\databases\production.sqlite` |
 
-:::info OIBus databases
-The databases OIBus uses for its configuration, encryption and cache (`oibus.db`, `crypto.db`, and everything in the `cache`
-and `certs` folders of the data folder) cannot be opened by this connector. The `logs.db` and `metrics.db` databases can be
-queried, but not changed.
-:::
-
-### Best Practices
+### Best Practices {#best-practices}
 
 - Place database on fast storage (SSD recommended)
 - Avoid concurrent writes from multiple processes

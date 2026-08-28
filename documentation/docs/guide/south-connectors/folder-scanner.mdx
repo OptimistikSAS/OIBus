@@ -8,7 +8,7 @@ import RegexTester from '../../../src/components/RegexTester/index';
 
 The **Folder Scanner** South connector periodically scans a specified input folder for new files based on **regular expressions (Regexp)** defined in its items. Matching files are transmitted to North caches.
 
-## Specific Settings
+## Specific Settings {#specific-settings}
 
 | Setting            | Description                                                                                                                                                                                                                    | Example Value               |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- |
@@ -21,19 +21,7 @@ The user running OIBus (terminal user or service account) **must have read acces
 
 :::
 
-:::info OIBus files
-
-The files OIBus uses for its configuration, encryption and cache are never sent or deleted: `oibus.db`, `crypto.db`,
-`oibus.init.json`, and everything in the `cache` and `certs` folders of the data folder and in the `binaries` and `update` folders
-of the installation folder. These four folders cannot be used as input folder. The files of the launcher in the installation folder
-(`oibus-launcher`, `update.json`, and the backups made during an update) are not sent or deleted either. The other folders of the data folder can be scanned.
-
-In the `logs` folder, the `logs.db` and `metrics.db` databases are ignored, and the log files (`journal.log`) are sent only if
-**Preserve file** is enabled.
-
-:::
-
-### Network Share Authentication (Windows only)
+### Network Share Authentication (Windows only) {#network-share-authentication-windows-only}
 
 To scan a Windows network share, set **Input folder** to a UNC path (`\\server\share\...`) and provide credentials
 for it:
@@ -51,7 +39,7 @@ so it also works when OIBus runs as a Windows service, where the interactive-ses
 unreliable even under an account that otherwise has access to the share.
 :::
 
-## Item Settings
+## Item Settings {#item-settings}
 
 | Setting               | Description                                                                                                                                                             | Example Value                           |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
