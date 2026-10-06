@@ -1,21 +1,20 @@
 import fs from 'node:fs/promises';
 
-import SouthConnector from '../south-connector';
-import { checkAge, compress, getErrorMessage, workUnitLogCtx } from '../../service/utils';
-import { resolveLocalFile } from '../../service/utils-local-file';
-import { PreservedFiles } from '../../service/preserved-files';
-import { endSftpClient, SftpTimeoutError, withSftpTimeout } from '../../service/utils-sftp-timeout';
-
-import { SouthDirectQuery } from '../south-interface';
-import { SouthItemSettings, SouthSFTPItemSettings, SouthSFTPSettings } from '../../../shared/model/south-settings.model';
-import { OIBusConnectionTestResult, OIBusContent, OIBusTimeValue } from '../../../shared/model/engine.model';
 import { DateTime } from 'luxon';
 import sftpClient, { ConnectOptions, FileInfo } from 'ssh2-sftp-client';
+
+import { OIBusConnectionTestResult } from '../../../shared/model/api/engine.model';
+import { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/api/south-connector.model';
+import { OIBusContent, OIBusTimeValue } from '../../../shared/model/common/content.model';
+import { SouthItemSettings, SouthSFTPItemSettings, SouthSFTPSettings } from '../../../shared/model/connector/south-settings.model';
+
 import { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
-import SouthCacheRepository from '../../repository/cache/south-cache.repository';
-import { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/south-connector.model';
-import { encryptionService } from '../../service/encryption.service';
 import { Instant } from '../../model/types';
+import SouthCacheRepository from '../../repository/cache/south-cache.repository';
+import { encryptionService } from '../../service/encryption.service';
+import { checkAge, compress, getErrorMessage, workUnitLogCtx } from '../../service/utils';
+import SouthConnector from '../south-connector';
+import { SouthDirectQuery } from '../south-interface';
 
 /**
  * Class SouthSFTP - Retrieve files from remote SFTP instance

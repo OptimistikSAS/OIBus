@@ -1,15 +1,12 @@
-import basicAuth, { BasicAuthResult } from 'basic-auth';
-import jwt, { JwtPayload } from 'jsonwebtoken';
-import { Request, Response, NextFunction } from 'express';
 import argon2 from 'argon2';
-import UserService from '../../service/user.service';
-import EncryptionService from '../../service/encryption.service';
-import { CustomExpressRequest } from '../express';
-import type OIBusService from '../../service/oibus.service';
-import type AuthenticationLimiter from './authentication-limiter';
+import basicAuth, { BasicAuthResult } from 'basic-auth';
+import { NextFunction, Request, Response } from 'express';
+import jwt, { JwtPayload } from 'jsonwebtoken';
 
-// Hash of a random password, with the parameters of the passwords of the users (the default ones of argon2)
-export const UNKNOWN_LOGIN_HASH = '$argon2id$v=19$m=65536,t=3,p=4$+Hxc9PcpMe9RdkVKRlJwHQ$WievP7n74U8hrANGpK5tMBqWENf0NUGlxvFGRHNYsO8';
+import EncryptionService from '../../service/encryption.service';
+import type OIBusService from '../../service/oibus.service';
+import UserService from '../../service/user.service';
+import { CustomExpressRequest } from '../express';
 
 interface AuthConfig {
   userService: UserService;

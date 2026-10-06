@@ -1,7 +1,8 @@
-import { describe, it, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import Module, { createRequire } from 'node:module';
-import { reloadModule } from '../../tests/utils/test-utils';
+import { createRequire } from 'node:module';
+import { before, describe, it } from 'node:test';
+
+import { mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type * as OdbcLoaderType from './odbc-loader';
 
 const nodeRequire = createRequire(import.meta.url);

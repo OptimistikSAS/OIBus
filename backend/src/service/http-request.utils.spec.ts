@@ -1,20 +1,11 @@
-import { beforeEach, afterEach, describe, it, mock, type Mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import http from 'node:http';
-import type { AddressInfo } from 'node:net';
-import { encryptionService } from './encryption.service';
-import {
-  clearProxyAgentCache,
-  getEndpointUrl,
-  HTTPRequest,
-  readErrorBody,
-  ReqOptions,
-  retryableHttpStatusCodes
-} from './http-request.utils';
-import { createMockResponse } from '../tests/__mocks__/undici.mock';
-import type { OIBusError } from '../model/engine.model';
+import { afterEach, beforeEach, describe, it, type Mock, mock } from 'node:test';
+
 import { version } from '../../package.json';
+import { createMockResponse } from '../tests/__mocks__/undici.mock';
+import { encryptionService } from './encryption.service';
+import { clearProxyAgentCache, HTTPRequest, ReqOptions, retryableHttpStatusCodes } from './http-request.utils';
 
 const nodeRequire = createRequire(import.meta.url);
 const undiciModule = nodeRequire('undici');

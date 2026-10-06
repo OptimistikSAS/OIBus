@@ -1,35 +1,14 @@
 import http from 'node:http';
-import * as stream from 'node:stream';
 import net from 'node:net';
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import httpProxy from 'http-proxy';
+import * as stream from 'node:stream';
+
 import argon2 from 'argon2';
-import { DateTime } from 'luxon';
-import { testIPOnFilter } from '../service/utils';
-import { loggerService } from '../service/logger/logger.service';
+import httpProxy from 'http-proxy';
+
 import { EngineSettings } from '../model/engine.model';
 import { encryptionService } from '../service/encryption.service';
-import AuthenticationLimiter from './middlewares/authentication-limiter';
-
-/** How long a password is accepted without verifying its argon2 hash again, which takes tens of milliseconds, in ms */
-const VERIFIED_PASSWORD_LIFETIME = 60_000;
-
-/**
- * The headers a client sends to this proxy server only (RFC 9110, section 7.6.1), its credentials included. Connection stays,
- * as closing the connection once answered depends on it, and so does Transfer-Encoding, which delimits the body.
- */
-const PROXY_ONLY_HEADERS = ['proxy-authorization', 'proxy-connection', 'keep-alive', 'te', 'trailer', 'upgrade'];
-
-/** The headers forwarded even when the Connection header names them: without them, the request would be read differently */
-const REQUIRED_HEADERS = ['connection', 'host', 'content-length', 'transfer-encoding'];
-
-/** Removes from a request the headers meant for this proxy server, and those its Connection header names */
-const removeProxyOnlyHeaders = (headers: http.IncomingHttpHeaders): void => {
-  const connectionHeaders = (headers.connection ?? '').split(',').map(name => name.trim().toLowerCase());
-  for (const name of [...PROXY_ONLY_HEADERS, ...connectionHeaders.filter(header => !REQUIRED_HEADERS.includes(header))]) {
-    delete headers[name];
-  }
-};
+import { loggerService } from '../service/logger/logger.service';
+import { testIPOnFilter } from '../service/utils';
 
 /**
  * Class Server - Provides the web client and establish socket connections.

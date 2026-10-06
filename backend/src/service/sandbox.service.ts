@@ -1,12 +1,14 @@
+import * as fs from 'node:fs';
+
 import ivm from 'isolated-vm';
 import ts from 'typescript';
-import { CustomTransformer } from '../model/transformer.model';
-import { CacheMetadata } from '../../shared/model/engine.model';
+
+import { CacheMetadata } from '../../shared/model/api/engine.model';
+
 import { CacheMetadataSource } from '../model/engine.model';
-import * as fs from 'node:fs';
-import { resolveBypassingExports } from './utils';
-import { BoundedCache } from './bounded-cache';
 import type { ILogger } from '../model/logger.model';
+import { CustomTransformer } from '../model/transformer.model';
+import { resolveBypassingExports } from './utils';
 
 const MAX_TRANSPILED_TRANSFORMERS = 100;
 // Limits on what a run can log with each function of the console: the messages are written by the main thread, outside the

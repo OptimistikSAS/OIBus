@@ -1,8 +1,7 @@
-import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { JSONPath } from 'jsonpath-plus';
-import { createRowPathResolver, resolveJsonPath, resolveJsonPathRows } from './json-path';
-import { injectIndices } from '../service/utils';
+import { describe, it } from 'node:test';
+
+import { resolveJsonPath, resolveJsonPathRows } from './json-path';
 
 describe('resolveJsonPath', () => {
   it('should resolve a plain path with no JSON-stringified intermediate node', () => {

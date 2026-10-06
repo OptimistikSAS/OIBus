@@ -1,12 +1,16 @@
-import OIBusTransformer from '../../oibus-transformer';
 import { ReadStream } from 'node:fs';
 import { pipeline, Readable, Transform } from 'node:stream';
-import { CacheMetadata, OIBusTimeValue } from '../../../../shared/model/engine.model';
-import { CacheMetadataSource } from '../../../model/engine.model';
 import { promisify } from 'node:util';
+
+import Papa from 'papaparse';
+
+import { CacheMetadata } from '../../../../shared/model/api/engine.model';
+import { OIBusTimeValue } from '../../../../shared/model/common/content.model';
+import { TransformerCsvToTimeValuesSettings } from '../../../../shared/model/connector/transformer-settings.model';
+
+import { CacheMetadataSource } from '../../../model/engine.model';
 import { convertDateTimeToInstant, convertDelimiter, generateRandomId } from '../../../service/utils';
-import { TransformerCsvToTimeValuesSettings } from '../../../../shared/model/transformer-settings.model';
-import { JsonArrayBuilder, parseCsv, toCsvDate } from '../../large-content';
+import OIBusTransformer from '../../oibus-transformer';
 
 const pipelineAsync = promisify(pipeline);
 
