@@ -25,6 +25,7 @@ import {
 
 import type { OIBusContent } from '../../../shared/model/common/content.model';
 import type { SouthItemSettings, SouthOPCUAItemSettings, SouthOPCUASettings } from '../../../shared/model/connector/south-settings.model';
+import { SouthConnectorExploreEntry } from '../../../shared/model/domain/south-connector.model';
 
 import HistoryQueryStoppedError from '../../engine/history-query-stopped-error';
 import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
@@ -3341,7 +3342,7 @@ describe('SouthOPCUA', () => {
   });
 
   it('discover should default to browsing from the root when the scope has no rootNodeId', async () => {
-    const browseForDiscovery = mock.fn(async () => []);
+    const browseForDiscovery = mock.fn(async (_parentId: string | null): Promise<Array<SouthConnectorExploreEntry>> => []);
     south.browseForDiscovery = browseForDiscovery;
 
     await south.discover({});
@@ -3350,7 +3351,7 @@ describe('SouthOPCUA', () => {
   });
 
   it('discover should start from the configured rootNodeId', async () => {
-    const browseForDiscovery = mock.fn(async () => []);
+    const browseForDiscovery = mock.fn(async (_parentId: string | null): Promise<Array<SouthConnectorExploreEntry>> => []);
     south.browseForDiscovery = browseForDiscovery;
 
     await south.discover({ rootNodeId: 'ns=1;s=CustomRoot' });
