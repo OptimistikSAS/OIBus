@@ -225,12 +225,9 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
       if (fileInfo.type === 'd' && item.settings.recursive) {
         const subFiles = await this.listFilesRecursively(client, `${dirPath}/${fileInfo.name}`, item, filesPreserved, entryRelative);
         files.push(...subFiles);
-      } else if (fileInfo.type === '-') {
-        filesPreserved.markAsListed(entryRelative);
-        if (this.checkCondition(item, fileInfo, filesPreserved, entryRelative)) {
-          fileInfo.name = entryRelative;
-          files.push(fileInfo);
-        }
+      } else if (fileInfo.type === '-' && this.checkCondition(item, fileInfo, filesPreserved, entryRelative)) {
+        fileInfo.name = entryRelative;
+        files.push(fileInfo);
       }
     }
     return files;
@@ -318,7 +315,7 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
   checkCondition(
     item: SouthConnectorItemEntity<SouthSFTPItemSettings>,
     fileInfo: FileInfo,
-    filesPreserved: PreservedFiles,
+    filesPreserved: Array<{ filename: string; modifiedTime: number }>,
     relativePath = fileInfo.name
   ): boolean {
     if (!fileInfo.name.match(item.settings.regex)) {
