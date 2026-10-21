@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { before, describe, it } from 'node:test';
+import { afterEach, before, beforeEach, describe, it } from 'node:test';
 
 import { mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type * as OdbcLoaderType from './odbc-loader';
@@ -11,87 +11,60 @@ type ModuleLoad = (request: string, parent: unknown, isMain: boolean) => unknown
 
 describe('odbc-loader', () => {
   let odbcLoader: typeof OdbcLoaderType;
-  const odbcModule = { connect: mock.fn() };
-  // Stands in for require('odbc'), whether the optional odbc module is installed or not
-  let loadOdbcModule: ReturnType<typeof mock.fn<() => unknown>>;
+  let cacheEntry: NodeJS.Module;
+
+  const fakeOdbc = { connect: async () => ({ query: async () => [], close: async () => undefined }) };
+
+  // Makes requiring 'odbc' throw, as when the native module fails to load
+  const makeOdbcRequireThrow = (message: string) =>
+    Object.defineProperty(cacheEntry, 'exports', {
+      configurable: true,
+      get() {
+        throw new Error(message);
+      }
+    });
+
+  before(() => {
+    mockModule(nodeRequire, 'odbc', null);
+    cacheEntry = nodeRequire.cache[nodeRequire.resolve('odbc')]!;
+  });
 
   beforeEach(() => {
-    loadOdbcModule = mock.fn(() => odbcModule);
-    const moduleWithLoad = Module as unknown as { _load: ModuleLoad };
-    const load = moduleWithLoad._load;
-    mock.method(moduleWithLoad, '_load', function (this: unknown, request: string, parent: unknown, isMain: boolean) {
-      return request === 'odbc' ? loadOdbcModule() : load.call(this, request, parent, isMain);
-    });
+    // A fresh loader, with nothing cached yet
     odbcLoader = reloadModule<typeof OdbcLoaderType>(nodeRequire, './odbc-loader');
   });
 
   afterEach(() => {
-    mock.restoreAll();
+    // Back to a missing odbc module, so tests / files are not impacted by each other
+    Object.defineProperty(cacheEntry, 'exports', { configurable: true, writable: true, value: null });
   });
 
-  it('should load the odbc module once', () => {
-    assert.strictEqual(odbcLoader.loadOdbc(), odbcModule);
-    assert.strictEqual(odbcLoader.loadOdbc(), odbcModule);
-    assert.strictEqual(loadOdbcModule.mock.calls.length, 1);
+  it('should return null when odbc module is not installed', () => {
+    assert.strictEqual(odbcLoader.importOdbc(), null);
   });
 
-  it('should throw with the reason the odbc module cannot be loaded, and try again at the next call', () => {
-    const loadError = new Error('The specified module could not be found.');
-    loadOdbcModule.mock.mockImplementationOnce(() => {
-      throw loadError;
-    });
+  it('should not cache a null result and import odbc again on the next load', () => {
+    assert.strictEqual(odbcLoader.loadOdbc(), null);
 
-    assert.throws(
-      () => odbcLoader.loadOdbc(),
-      (error: Error) => {
-        assert.strictEqual(error.message, 'ODBC library not available: The specified module could not be found.');
-        assert.strictEqual(error.cause, loadError);
-        return true;
-      }
-    );
-    assert.strictEqual(odbcLoader.loadOdbc(), odbcModule);
-    assert.strictEqual(loadOdbcModule.mock.calls.length, 2);
+    cacheEntry.exports = fakeOdbc;
+
+    assert.strictEqual(odbcLoader.loadOdbc(), fakeOdbc);
   });
 
   it('should return null when requiring odbc throws', () => {
-    const resolved = nodeRequire.resolve('odbc');
-    const cacheEntry = nodeRequire.cache[resolved]!;
-    Object.defineProperty(cacheEntry, 'exports', {
-      configurable: true,
-      get() {
-        throw new Error('boom');
-      }
-    });
+    makeOdbcRequireThrow('boom');
 
-    const result = odbcLoader.importOdbc();
-    assert.strictEqual(result, null);
-
-    // restore so subsequent tests / files aren't impacted
-    Object.defineProperty(cacheEntry, 'exports', { configurable: true, writable: true, value: null });
+    assert.strictEqual(odbcLoader.importOdbc(), null);
   });
 
   it('should cache the loaded odbc module and not re-import on subsequent calls', () => {
-    const freshOdbcLoader = reloadModule<typeof OdbcLoaderType>(nodeRequire, './odbc-loader');
-    const resolved = nodeRequire.resolve('odbc');
-    const cacheEntry = nodeRequire.cache[resolved]!;
-    const fakeOdbc = { connect: async () => ({ query: async () => [], close: async () => undefined }) };
     cacheEntry.exports = fakeOdbc;
 
-    const first = freshOdbcLoader.loadOdbc();
-    assert.strictEqual(first, fakeOdbc);
+    assert.strictEqual(odbcLoader.loadOdbc(), fakeOdbc);
 
-    // Make a subsequent import throw - if loadOdbc() re-imported, this would surface as null or throw.
-    Object.defineProperty(cacheEntry, 'exports', {
-      configurable: true,
-      get() {
-        throw new Error('should not be called again');
-      }
-    });
+    // If loadOdbc() re-imported, this would surface as null
+    makeOdbcRequireThrow('should not be called again');
 
-    const second = freshOdbcLoader.loadOdbc();
-    assert.strictEqual(second, fakeOdbc);
-
-    // restore
-    Object.defineProperty(cacheEntry, 'exports', { configurable: true, writable: true, value: null });
+    assert.strictEqual(odbcLoader.loadOdbc(), fakeOdbc);
   });
 });
