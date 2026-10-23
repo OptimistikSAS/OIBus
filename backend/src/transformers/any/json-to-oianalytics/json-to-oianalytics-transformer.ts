@@ -57,10 +57,16 @@ export default class JSONToOIAnalyticsTransformer extends OIBusTransformer {
     const rows = resolveJsonPathRows(this.options.rowIteratorPath, content);
     const referenceProcess = createStringFieldProcess(this.options.referenceProcess);
 
-    const values = rows.map(this.createRowMapper(content));
-    return Promise.resolve({
-      output: Buffer.from(JSON.stringify(values)),
-      metadata: this.createMetadata(values.length)
+    const values = rows.map(row => {
+      const pointId = resolveJsonPath(injectIndices(this.options.pointId, row.indices), content);
+      const value = resolveJsonPath(injectIndices(this.options.value, row.indices), content);
+      const rawTimestamp = resolveJsonPath(injectIndices(this.options.timestamp, row.indices), content);
+
+      return {
+        pointId: String(pointId),
+        timestamp: this.formatInstant(this.toInstant(rawTimestamp), this.options.datetimeSettings?.outputPrecision ?? 'ms'),
+        value
+      };
     });
   }
 
