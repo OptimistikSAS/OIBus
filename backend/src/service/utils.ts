@@ -524,7 +524,7 @@ export const persistResults = async (
         logger.debug(logCtx, `Sending compressed CSV file "${gzipPath}" to Engine`);
         // Deleted even when it cannot be cached (see below)
         try {
-          await addContentFn({ type: 'any', filePath: gzipPath }, queryTime, [item]);
+          await addContentFn({ type: 'file', filePath: gzipPath }, queryTime, [item]);
         } finally {
           try {
             await fs.unlink(gzipPath);
@@ -538,7 +538,7 @@ export const persistResults = async (
         // Deleted even when it cannot be cached: the query is run again and writes a new file (named after the current
         // date), so a history query failing to cache its results left one more file in the tmp folder at every retry
         try {
-          await addContentFn({ type: 'any', filePath: csvPath }, queryTime, [item]);
+          await addContentFn({ type: 'file', filePath: csvPath }, queryTime, [item]);
         } finally {
           try {
             await fs.unlink(csvPath);
