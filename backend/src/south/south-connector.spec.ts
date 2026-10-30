@@ -858,35 +858,58 @@ describe('SouthConnector', () => {
       });
     });
 
-    it('should wait for a history query driven directly, which stops at the next interval', async () => {
-      utilsExports.generateIntervals = mock.fn(() => [
-        { start: '2020-01-01T00:00:00.000Z', end: '2020-02-01T00:00:00.000Z' },
-        { start: '2020-02-01T00:00:00.000Z', end: '2020-03-01T00:00:00.000Z' },
-        { start: '2020-03-01T00:00:00.000Z', end: '2020-04-01T00:00:00.000Z' }
-      ]);
-      let releaseQuery!: () => void;
-      const historyQueryMock = mock.fn(async () => {
-        await new Promise<void>(resolve => (releaseQuery = resolve));
+    it('should tag the content of history runs in parallel with the interval of their own run', async () => {
+      utilsExports.generateIntervals = mock.fn((start: unknown, end: unknown) => [{ start: start as string, end: end as string }]);
+      const resolvers = new Map<string, () => void>();
+      south.historyQuery = mock.fn(async (items: Array<SouthConnectorItemEntity<SouthMSSQLItemSettings>>) => {
+        // The content is added after an await (e.g. the query result), once the other run has started its own interval
+        await new Promise<void>(resolve => resolvers.set(items[0].id, resolve));
+        await south.addContent({ type: 'record-list', content: [{ col: items[0].id }] }, testData.constants.dates.DATE_1, items);
         return { trackedInstant: null, value: null };
       });
-      south.historyQuery = historyQueryMock;
-      const items = [testData.south.list[1].items[0]] as Array<SouthConnectorItemEntity<SouthMSSQLItemSettings>>;
+      const items = testData.south.list[1].items as Array<SouthConnectorItemEntity<SouthMSSQLItemSettings>>;
+      const interval1 = { start: '2020-01-01T00:00:00.000Z', end: '2020-01-02T00:00:00.000Z' };
+      const interval2 = { start: '2020-02-01T00:00:00.000Z', end: '2020-02-02T00:00:00.000Z' };
 
-      // Driven directly, as by a history query: not a scheduled task
-      const run = south.historyQueryHandler(items, '2020-01-01T00:00:00.000Z', '2020-04-01T00:00:00.000Z');
+      const run1 = south.historyQueryHandler([items[0]], interval1.start, interval1.end);
+      const run2 = south.historyQueryHandler([items[1]], interval2.start, interval2.end);
       await flushPromises();
-      let stopped = false;
-      const stop = south.stop().then(() => (stopped = true));
-      await flushPromises();
-      assert.strictEqual(stopped, false);
+      resolvers.get(items[1].id)!();
+      await run2;
+      resolvers.get(items[0].id)!();
+      await run1;
+      // Content added after the history query ended is not bound to a window anymore
+      await south.addContent({ type: 'record-list', content: [{ col: 'after' }] }, testData.constants.dates.DATE_1, items);
 
-      releaseQuery();
-      await stop;
-      await run;
-
-      // The remaining intervals are not queried: they kept writing into the cache of a stopped north
-      assert.strictEqual(historyQueryMock.mock.calls.length, 1);
-      assert.strictEqual(south.historyIsRunning, false);
+      assert.deepStrictEqual(
+        addContentCallback.mock.calls.map(c => c.arguments),
+        [
+          [
+            south.connectorConfiguration.id,
+            { type: 'record-list', content: [{ col: items[1].id }] },
+            testData.constants.dates.DATE_1,
+            [items[1]],
+            interval2.start,
+            interval2.end
+          ],
+          [
+            south.connectorConfiguration.id,
+            { type: 'record-list', content: [{ col: items[0].id }] },
+            testData.constants.dates.DATE_1,
+            [items[0]],
+            interval1.start,
+            interval1.end
+          ],
+          [
+            south.connectorConfiguration.id,
+            { type: 'record-list', content: [{ col: 'after' }] },
+            testData.constants.dates.DATE_1,
+            items,
+            null,
+            null
+          ]
+        ]
+      );
     });
 
     it('should use independent cache entries per item for single-item connectors', async () => {
@@ -959,10 +982,9 @@ describe('SouthConnector', () => {
       const interval1 = { start: '2020-02-02T02:02:02.222Z', end: '2020-06-02T02:02:02.222Z' };
       const interval2 = { start: '2020-06-02T02:02:02.222Z', end: '2021-02-02T02:02:02.222Z' };
       utilsExports.generateIntervals = mock.fn(() => [interval1, interval2]);
-      let stop: Promise<void> | undefined;
       south.historyQuery = mock.fn(async () => {
-        // A stop requested mid-run
-        stop ??= south.stop();
+        // Simulate a stop being requested mid-run
+        south['stopping'] = true;
         return { trackedInstant: '2021-02-02T02:02:02.222Z', value: null };
       });
 
@@ -970,41 +992,9 @@ describe('SouthConnector', () => {
         SouthConnectorItemEntity<SouthMSSQLItemSettings>
       >;
       await south.historyQueryHandler(items, '2020-02-02T02:02:02.222Z', '2021-02-02T02:02:02.222Z');
-      await stop;
 
       const saveCalls = southCacheRepository.saveItemLastValue.mock.calls;
       assert.strictEqual(saveCalls.length, 0);
-      assert.strictEqual((south.historyQuery as Mock<() => unknown>).mock.calls.length, 1);
-    });
-
-    it('should stop waiting for a hung history query, which still ends at its next interval', async () => {
-      utilsExports.generateIntervals = mock.fn(() => [
-        { start: '2020-01-01T00:00:00.000Z', end: '2020-02-01T00:00:00.000Z' },
-        { start: '2020-02-01T00:00:00.000Z', end: '2020-03-01T00:00:00.000Z' }
-      ]);
-      let releaseQuery!: () => void;
-      const historyQueryMock = mock.fn(async () => {
-        await new Promise<void>(resolve => (releaseQuery = resolve));
-        return { trackedInstant: null, value: null };
-      });
-      south.historyQuery = historyQueryMock;
-      const items = [testData.south.list[1].items[0]] as Array<SouthConnectorItemEntity<SouthMSSQLItemSettings>>;
-      const run = south.historyQueryHandler(items, '2020-01-01T00:00:00.000Z', '2020-03-01T00:00:00.000Z');
-      await flushPromises();
-
-      // The source does not answer: a pause, an update or the shutdown of OIBus must not wait for it forever
-      const stop = south.stop();
-      await flushPromises();
-      mock.timers.tick(10_000);
-      await stop;
-      assert.ok(
-        logger.warn.mock.calls.some(c => c.arguments[0].startsWith('1 history query(ies) still waiting for the source after 10 s'))
-      );
-
-      // Once stop() returned, the run still does not go on with the next interval
-      releaseQuery();
-      await run;
-      assert.strictEqual(historyQueryMock.mock.calls.length, 1);
     });
 
     describe('with an empty interval strategy', () => {
@@ -1312,6 +1302,44 @@ describe('SouthConnector', () => {
       await flushPromises();
     });
 
+    it('should report the duration of the most recently started run when runs overlap', async () => {
+      south.historyQueryHandler = mock.fn(async () => undefined);
+      const resolvers: Array<() => void> = [];
+      south.directQueryHandler = mock.fn(() => new Promise<void>(resolve => resolvers.push(resolve)));
+      const runStartListener = mock.fn();
+      const runEndListener = mock.fn();
+      south.metricsEvent.on('run-start', runStartListener);
+      south.metricsEvent.on('run-end', runEndListener);
+      const task = { kind: 'items' as const, scanModeId: testData.scanMode.list[0].id, items: opcuaItems };
+
+      const run1 = south['runTask'](task);
+      mock.timers.tick(1000);
+      const run2 = south['runTask'](task);
+      mock.timers.tick(500);
+      resolvers[1]();
+      await run2;
+      mock.timers.tick(1000);
+      // The first run ends after the second one: its duration must not replace the one of the second run
+      resolvers[0]();
+      await run1;
+      mock.timers.tick(1000);
+      const run3 = south['runTask'](task);
+      mock.timers.tick(200);
+      resolvers[2]();
+      await run3;
+
+      assert.deepStrictEqual(
+        runStartListener.mock.calls.map(c => c.arguments[0]),
+        [0, 1000, 3500].map(offset => ({
+          lastRunStart: DateTime.fromISO(testData.constants.dates.FAKE_NOW).plus(offset).toUTC().toISO()
+        }))
+      );
+      assert.deepStrictEqual(
+        runEndListener.mock.calls.map(c => c.arguments[0]),
+        [{ lastRunDuration: 500 }, { lastRunDuration: 200 }]
+      );
+    });
+
     it('should not dispatch queued tasks while stopping', () => {
       const runTaskMock = mock.fn(async () => undefined);
       south['runTask'] = runTaskMock;
@@ -1397,10 +1425,10 @@ describe('SouthConnector', () => {
 
     it('should forward the current history query interval bounds when adding values', async () => {
       const interval = { start: '2020-01-01T00:00:00.000Z', end: '2020-01-02T00:00:00.000Z' };
-      south['currentHistoryQueryInterval'] = interval;
-
       const values = [{}] as Array<OIBusPointRecord>;
-      await south.addContent({ type: 'record-list', content: values }, testData.constants.dates.DATE_1, testData.south.list[2].items);
+      await south['historyQueryInterval'].run(interval, () =>
+        south.addContent({ type: 'record-list', content: values }, testData.constants.dates.DATE_1, testData.south.list[2].items)
+      );
 
       assert.deepStrictEqual(addContentCallback.mock.calls[0].arguments, [
         testData.south.list[2].id,
@@ -1414,10 +1442,10 @@ describe('SouthConnector', () => {
 
     it('should forward the current history query interval bounds when adding records', async () => {
       const interval = { start: '2020-01-01T00:00:00.000Z', end: '2020-01-02T00:00:00.000Z' };
-      south['currentHistoryQueryInterval'] = interval;
-
       const records = [{ col: 1 }] as Array<OIBusRecord>;
-      await south.addContent({ type: 'record-list', content: records }, testData.constants.dates.DATE_1, testData.south.list[2].items);
+      await south['historyQueryInterval'].run(interval, () =>
+        south.addContent({ type: 'record-list', content: records }, testData.constants.dates.DATE_1, testData.south.list[2].items)
+      );
 
       assert.deepStrictEqual(addContentCallback.mock.calls[0].arguments, [
         testData.south.list[2].id,
@@ -1473,9 +1501,9 @@ describe('SouthConnector', () => {
 
     it('should forward the current history query interval bounds when adding a file', async () => {
       const interval = { start: '2020-01-01T00:00:00.000Z', end: '2020-01-02T00:00:00.000Z' };
-      south['currentHistoryQueryInterval'] = interval;
-
-      await south.addContent({ type: 'file', filePath: 'file.csv' }, testData.constants.dates.DATE_1, testData.south.list[2].items);
+      await south['historyQueryInterval'].run(interval, () =>
+        south.addContent({ type: 'file', filePath: 'file.csv' }, testData.constants.dates.DATE_1, testData.south.list[2].items)
+      );
 
       assert.deepStrictEqual(addContentCallback.mock.calls[0].arguments, [
         testData.south.list[2].id,
