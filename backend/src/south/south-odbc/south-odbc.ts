@@ -29,13 +29,8 @@ import SouthConnector from '../south-connector';
 import { SouthHistoryQuery } from '../south-interface';
 import { loadOdbc } from './odbc-loader';
 
-// The driver opens and closes the connections of all the ODBC connectors one at a time: on top of its own timeout, a call may
-// have to wait for the ones of the other connectors
-const DRIVER_CALL_MARGIN = 60_000;
-// There is no setting for the queries run without agent. This is the longest request timeout accepted with an agent.
-const DRIVER_QUERY_TIMEOUT = 3_600_000;
-
-class OdbcTimeoutError extends Error {}
+// Upper bound of maxParallelRun, as in the manifest.
+const MAX_PARALLEL_RUN_CEILING = 8;
 
 /**
  * Class SouthODBC - Retrieve data from SQL databases with ODBC driver and send them to the cache as record-list content.
@@ -123,6 +118,15 @@ export default class SouthODBC extends SouthConnector<SouthODBCSettings, SouthOD
     }
     this.agentHasConnection = false;
     await super.disconnect();
+  }
+
+  /**
+   * Each query opens its own ODBC connection in local mode (see queryOdbcData): work-units can query in parallel. The
+   * remote agent shares one connection per connector, so its queries stay sequential.
+   */
+  protected override getMaxParallelRun(): number {
+    if (this.connector.settings.remoteAgent) return 1;
+    return Math.max(1, Math.min(this.connector.settings.maxParallelRun, MAX_PARALLEL_RUN_CEILING));
   }
 
   override async testConnection(): Promise<OIBusConnectionTestResult> {
