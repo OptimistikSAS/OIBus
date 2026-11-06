@@ -103,6 +103,7 @@ export const buildHistoryQuery = (
       // Through the history query, which waits for cache space instead of letting the north drop the content
       await historyQuery!.cacheContent(data, {
         source: 'south',
+        historyQuery: true,
         southId: settings.id,
         southName: settings.name,
         queryTime,
