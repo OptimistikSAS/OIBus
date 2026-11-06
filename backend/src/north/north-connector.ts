@@ -13,6 +13,7 @@ import { TransformerFileToFileSettings } from '../../shared/model/connector/tran
 import {
   CacheContentUpdateCommand,
   CacheMetadata,
+  CacheMetadataDataSource,
   CacheSearchParam,
   CacheSearchResult,
   DataFolderType,
@@ -447,7 +448,7 @@ export default abstract class NorthConnector<T extends NorthSettings> {
       await this.handleContent(fileStream, contentToSend.metadata);
       fileStream.close();
       if (this.connector.caching.archive.enabled) {
-        await this.cacheService.updateCacheContent({
+        await this.updateCacheAndEnforceSizes({
           cache: {
             remove: [],
             move: [{ to: 'archive', filename: contentToSend.filename }]
@@ -461,7 +462,7 @@ export default abstract class NorthConnector<T extends NorthSettings> {
           action: 'archived'
         });
       } else {
-        await this.cacheService.updateCacheContent({
+        await this.updateCacheAndEnforceSizes({
           cache: { remove: [contentToSend.filename], move: [] },
           archive: { remove: [], move: [] },
           error: { remove: [], move: [] }
@@ -495,7 +496,7 @@ export default abstract class NorthConnector<T extends NorthSettings> {
   }
 
   private async manageErrorContent(content: { filename: string; metadata: CacheMetadata }) {
-    await this.cacheService.updateCacheContent({
+    await this.updateCacheAndEnforceSizes({
       cache: {
         remove: [],
         move: [{ to: 'error', filename: content.filename }]
@@ -716,7 +717,8 @@ export default abstract class NorthConnector<T extends NorthSettings> {
       await this.cacheService.addCacheContent(output, {
         contentType: metadata.contentType,
         contentFilename: metadata.contentFile,
-        numberOfElement: metadata.numberOfElement
+        numberOfElement: metadata.numberOfElement,
+        dataSource: toCacheDataSource(source)
       });
     }
   }
@@ -739,15 +741,17 @@ export default abstract class NorthConnector<T extends NorthSettings> {
     }
     await this.cacheService.addCacheContent(output, {
       contentType: 'file',
-      contentFilename: otherFileName(options, source, sourceFilename)
+      contentFilename: otherFileName(options, source, sourceFilename),
+      dataSource: toCacheDataSource(source)
     });
   }
 
   /**
    * Wait until the cache is below its maximum size (`caching.throttling.maxSize`, no limit when 0). Used by history
    * queries: unlike a live south, they can wait for the north to send instead of having their data dropped by
-   * `cacheContent` while they go on with the next interval. The cache size, which includes the error and archive
-   * folders, is checked again on every change of it (send, removal, compaction...).
+   * `cacheContent` while they go on with the next interval. Like `cacheIsFull`, only the cache folder counts (the error
+   * and archive folders have their own limits), checked again on every change of the cache size (send, removal,
+   * compaction...).
    *
    * Throws when `signal` is aborted while it has to wait, so that a stopping history query does not wait for a cache that
    * may never empty. With space left, it returns even when aborted: the results of the interval ending during the stop
@@ -783,17 +787,15 @@ export default abstract class NorthConnector<T extends NorthSettings> {
   /** Same check as `cacheIsFull`, without its warning, which announces data being discarded. */
   private cacheExceedsMaxSize(): boolean {
     const maxSize = this.connector.caching.throttling.maxSize;
-    return maxSize > 0 && this.cacheService.getCacheSize() >= maxSize * 1024 * 1024;
+    return maxSize > 0 && this.cacheService.getCacheContentSizes().cache >= maxSize * 1024 * 1024;
   }
 
   /** Warn at most once a minute: a cache kept full makes every new result wait for the next send. */
   private logCacheSpaceWait(): void {
-    const sizes = this.cacheService.getCacheContentSizes();
-    const toMB = (size: number) => Math.floor((size / 1024 / 1024) * 100) / 100;
+    const cacheSize = Math.floor((this.cacheService.getCacheContentSizes().cache / 1024 / 1024) * 100) / 100;
     const message =
       `Waiting for the cache to go below its maximum size (${this.connector.caching.throttling.maxSize} MB) before caching more ` +
-      `content. Cache: ${toMB(sizes.cache)} MB, error: ${toMB(sizes.error)} MB, archive: ${toMB(sizes.archive)} MB. ` +
-      'Error and archive files count too: remove them if the cache cannot empty itself';
+      `content. Cache: ${cacheSize} MB`;
     const now = Date.now();
     if (now - this.lastCacheSpaceWarning >= CACHE_SPACE_WARNING_INTERVAL_MS) {
       this.lastCacheSpaceWarning = now;
@@ -801,6 +803,13 @@ export default abstract class NorthConnector<T extends NorthSettings> {
     } else {
       this.logger.trace(message);
     }
+  }
+
+  /** Apply a cache update, then keep the error and archive folders under their maximum sizes. */
+  private async updateCacheAndEnforceSizes(updateCommand: CacheContentUpdateCommand): Promise<void> {
+    await this.cacheService.updateCacheContent(updateCommand);
+    await this.cacheService.enforceFolderMaxSize('error', this.connector.caching.error.maxSize);
+    await this.cacheService.enforceFolderMaxSize('archive', this.connector.caching.archive.maxSize);
   }
 
   isCacheEmpty(): boolean {
@@ -816,7 +825,7 @@ export default abstract class NorthConnector<T extends NorthSettings> {
   }
 
   async updateCacheContent(updateCommand: CacheContentUpdateCommand): Promise<void> {
-    await this.cacheService.updateCacheContent(updateCommand);
+    await this.updateCacheAndEnforceSizes(updateCommand);
   }
 
   /**
@@ -939,3 +948,18 @@ export default abstract class NorthConnector<T extends NorthSettings> {
     return this.cacheService.cacheFolder;
   }
 }
+
+/**
+ * Identify the data source of cached content, so that content from different sources is never merged together and
+ * the receiver can know where it comes from.
+ */
+export const toCacheDataSource = (source: CacheMetadataSource): CacheMetadataDataSource | null => {
+  switch (source.source) {
+    case 'south':
+      return { id: source.southId, name: source.southName };
+    case 'oibus-api':
+      return { id: source.dataSourceId, name: source.dataSourceId };
+    default:
+      return null;
+  }
+};
