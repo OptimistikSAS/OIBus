@@ -107,7 +107,7 @@ import type OIAnalyticsSessionService from './oianalytics-session.service';
 const nodeRequire = createRequire(import.meta.url);
 
 const realUtils: typeof Utils = nodeRequire('../utils');
-// Only the waits, the OIBus info and the (un)zipping are controlled by the tests
+// Only the waits, the OIBus info, the (un)zipping and the permissions of the binaries are controlled by the tests
 const createUtilsMocks = () => ({
   delay: mock.fn<typeof Utils.delay>(async () => undefined),
   getOIBusInfo: mock.fn<typeof Utils.getOIBusInfo>(() => testData.engine.oIBusInfo),
