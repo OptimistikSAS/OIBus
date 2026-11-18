@@ -170,14 +170,6 @@ export const createFolder = async (folder: string): Promise<void> => {
 };
 
 /**
- * Makes a file executable by everyone (mode 0o755) on Linux and macOS. Windows has no such permission.
- */
-export const makeExecutable = async (filePath: string): Promise<void> => {
-  if (process.platform === 'win32') return;
-  await fs.chmod(filePath, 0o755);
-};
-
-/**
  * Extracts every entry of a zip archive into the output folder. yauzl rejects the archive if an entry name is absolute or
  * contains `..`, so nothing can be written outside the output folder.
  */
@@ -192,6 +184,14 @@ export const unzip = async (input: string, output: string): Promise<void> => {
     await fs.mkdir(path.dirname(target), { recursive: true });
     await pipeline(await zip.openReadStreamPromise(entry), createWriteStream(target));
   }
+};
+
+/**
+ * Makes a file executable by everyone (mode 0o755) on Linux and macOS. Windows has no such permission.
+ */
+export const makeExecutable = async (filePath: string): Promise<void> => {
+  if (process.platform === 'win32') return;
+  await fs.chmod(filePath, 0o755);
 };
 
 /**
