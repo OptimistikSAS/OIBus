@@ -87,6 +87,13 @@ describe('EngineController', () => {
     assert.deepStrictEqual(result, homeMetrics);
   });
 
+  it('should return the server identities to review', () => {
+    const reviews = [{ type: 'registration' as const, id: null, name: null, side: null, status: 'unknown' as const }];
+    oIBusService.getServerIdentityReviews.mock.mockImplementation(() => reviews);
+
+    assert.deepStrictEqual(controller.getServerIdentityReviews(mockRequest as CustomExpressRequest), reviews);
+  });
+
   it('should reset engine metrics', async () => {
     oIBusService.resetEngineMetrics.mock.mockImplementation(async () => undefined);
 

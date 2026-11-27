@@ -1024,7 +1024,6 @@ const models: TsoaRoute.Models = {
         "dataType": "refObject",
         "properties": {
             "identity": {"dataType":"union","subSchemas":[{"ref":"TrustedServerIdentityDTO"},{"dataType":"enum","enums":[null]}],"required":true},
-            "trustOnFirstUse": {"dataType":"boolean","required":true},
         },
         "additionalProperties": false,
     },
@@ -4230,7 +4229,6 @@ const models: TsoaRoute.Models = {
         "dataType": "refObject",
         "properties": {
             "identity": {"dataType":"union","subSchemas":[{"ref":"ServerIdentityCommandDTO"},{"dataType":"enum","enums":[null]}],"required":true},
-            "trustOnFirstUse": {"dataType":"boolean"},
         },
         "additionalProperties": false,
     },
@@ -4294,7 +4292,6 @@ const models: TsoaRoute.Models = {
         "dataType": "refObject",
         "properties": {
             "identity": {"dataType":"union","subSchemas":[{"ref":"TrustedServerIdentityDTO"},{"dataType":"enum","enums":[null]}],"required":true},
-            "trustOnFirstUse": {"dataType":"boolean","required":true},
             "pending": {"dataType":"union","subSchemas":[{"ref":"PresentedServerIdentity"},{"dataType":"enum","enums":[null]}],"required":true},
         },
         "additionalProperties": false,
@@ -10742,6 +10739,18 @@ const models: TsoaRoute.Models = {
         "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "ServerIdentityReviewDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["south"]},{"dataType":"enum","enums":["north"]},{"dataType":"enum","enums":["history-query"]},{"dataType":"enum","enums":["registration"]}],"required":true},
+            "id": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "name": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "side": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["south"]},{"dataType":"enum","enums":["north"]},{"dataType":"enum","enums":[null]}],"required":true},
+            "status": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["unknown"]},{"dataType":"enum","enums":["changed"]}],"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "EngineMemoryDumpDTO": {
         "dataType": "refObject",
         "properties": {
@@ -16288,6 +16297,36 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
 
               await templateService.apiHandler({
                 methodName: 'getHomeMetrics',
+                controller,
+                response,
+                next,
+                validatedArgs,
+                successStatus: undefined,
+              });
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        const argsEngineController_getServerIdentityReviews: Record<string, TsoaRoute.ParameterSchema> = {
+                request: {"in":"request","name":"request","required":true,"dataType":"object"},
+        };
+        app.get('/api/engine/server-identity-reviews',
+            ...(fetchMiddlewares<RequestHandler>(EngineController)),
+            ...(fetchMiddlewares<RequestHandler>(EngineController.prototype.getServerIdentityReviews)),
+
+            async function EngineController_getServerIdentityReviews(request: ExRequest, response: ExResponse, next: any) {
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = templateService.getValidatedArgs({ args: argsEngineController_getServerIdentityReviews, request, response });
+
+                const controller = new EngineController();
+
+              await templateService.apiHandler({
+                methodName: 'getServerIdentityReviews',
                 controller,
                 response,
                 next,

@@ -81,7 +81,7 @@ export class FormServerTrust {
   /** The trust to save with the connector: omitted (the saved one is kept) when no identity is trusted in the form */
   command(): ServerTrustCommandDTO | undefined {
     const identity = this.identity;
-    return identity ? { identity, trustOnFirstUse: false } : undefined;
+    return identity ? { identity } : undefined;
   }
 
   /** Forgets the identity trusted, when a new form is built (another connector type) */

@@ -364,18 +364,17 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
     const opcua = envelope.config.southConnectors.find(south => south.type === 'opcua');
     assert.ok(opcua, 'expected the fixture to seed an opcua south connector');
     const exportedIdentity = structuredClone(testData.south.list.find(south => south.type === 'opcua')!.serverTrust.identity!);
-    opcua.settings.serverTrust = { identity: structuredClone(exportedIdentity), trustOnFirstUse: false };
+    opcua.settings.serverTrust = { identity: structuredClone(exportedIdentity) };
     const [north] = envelope.config.northConnectors;
     north.settings.serverTrust = {
       identity: {
         type: 'ssh-host-key',
         fingerprint: 'SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU',
         details: { keyType: 'ssh-ed25519' }
-      },
-      trustOnFirstUse: false
+      }
     };
     const [historyQuery] = envelope.config.historyQueries;
-    historyQuery.settings.southServerTrust = { identity: null, trustOnFirstUse: true };
+    historyQuery.settings.southServerTrust = { identity: null };
     historyQuery.settings.northServerTrust = structuredClone(opcua.settings.serverTrust);
     const importer = importerId();
     const before = new Date().toISOString();
@@ -384,8 +383,7 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
 
     const after = new Date().toISOString();
     assert.deepStrictEqual(southConnectorRepository.findSouthById(opcua.oIBusInternalId)!.serverTrust, {
-      identity: exportedIdentity,
-      trustOnFirstUse: false
+      identity: exportedIdentity
     });
     const northTrust = northConnectorRepository.findNorthById(north.oIBusInternalId)!.serverTrust;
     assert.ok(northTrust.identity);
@@ -397,10 +395,9 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
       trustedBy: importer
     });
     assert.ok(trustedAt >= before && trustedAt <= after, `expected ${trustedAt} to be the time of the import`);
-    assert.strictEqual(northTrust.trustOnFirstUse, false);
     const importedHistoryQuery = historyQueryRepository.findHistoryById(historyQuery.oIBusInternalId)!;
-    assert.deepStrictEqual(importedHistoryQuery.southServerTrust, { identity: null, trustOnFirstUse: true });
-    assert.deepStrictEqual(importedHistoryQuery.northServerTrust, { identity: exportedIdentity, trustOnFirstUse: false });
+    assert.deepStrictEqual(importedHistoryQuery.southServerTrust, { identity: null });
+    assert.deepStrictEqual(importedHistoryQuery.northServerTrust, { identity: exportedIdentity });
   });
 
   it('imports a connector exported without server trust with the trust of a migrated connector', async () => {
@@ -416,15 +413,9 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
 
     await service.importConfiguration(envelope, importerId());
 
-    // an OPC UA connector securing its connection trusts the identity of its first connection, as after an upgrade
-    assert.deepStrictEqual(southConnectorRepository.findSouthById(opcua.oIBusInternalId)!.serverTrust, {
-      identity: null,
-      trustOnFirstUse: (opcua.settings.settings as { securityMode: string }).securityMode !== 'none'
-    });
-    assert.deepStrictEqual(northConnectorRepository.findNorthById(north.oIBusInternalId)!.serverTrust, {
-      identity: null,
-      trustOnFirstUse: north.type === 'sftp'
-    });
+    // trusting no identity, as after an upgrade: a user reviews the identity of the server
+    assert.deepStrictEqual(southConnectorRepository.findSouthById(opcua.oIBusInternalId)!.serverTrust, { identity: null });
+    assert.deepStrictEqual(northConnectorRepository.findNorthById(north.oIBusInternalId)!.serverTrust, { identity: null });
     const importedHistoryQuery = historyQueryRepository.findHistoryById(historyQuery.oIBusInternalId)!;
     assert.strictEqual(importedHistoryQuery.southServerTrust.identity, null);
     assert.strictEqual(importedHistoryQuery.northServerTrust.identity, null);

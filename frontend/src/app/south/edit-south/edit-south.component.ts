@@ -1080,7 +1080,6 @@ export class EditSouthComponent implements CanComponentDeactivate {
       this.modalService,
       'save',
       this.southConnectorService.retrieveServerIdentity(southConnector?.id || 'create', command.settings, command.type),
-      southConnector?.serverTrust ?? null,
       this.serverTrust.identity ?? southConnector?.serverTrust.identity ?? null
     ).pipe(
       tap(identity => {

@@ -883,7 +883,6 @@ export class SouthDetailComponent {
       this.modalService,
       'start',
       this.southConnectorService.retrieveServerIdentity(southConnector.id, southConnector.settings, southConnector.type),
-      southConnector.serverTrust,
       southConnector.serverTrust.identity
     ).pipe(switchMap(identity => (identity ? this.trustServerIdentity(identity) : of(undefined))));
   }

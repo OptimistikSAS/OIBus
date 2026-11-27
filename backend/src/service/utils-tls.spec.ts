@@ -337,28 +337,9 @@ describe('Service utils TLS', () => {
       assert.strictEqual(await trust.refuseIfNotTrusted(Object.assign(new Error('x'), { code: 'DEPTH_ZERO_SELF_SIGNED_CERT' })), true);
       assert.strictEqual(refuse.mock.calls[0].arguments[0].fingerprint, fingerprintOf(selfSigned.certificate));
       assert.strictEqual(refuse.mock.calls[0].arguments[1], 'unknown');
-      // the standard validation: no certificate awaited, to trust at the first connection
-      assert.strictEqual(refuse.mock.calls[0].arguments[2], false);
 
       assert.strictEqual(await trust.refuseIfNotTrusted(Object.assign(new Error('x'), { code: 'ECONNRESET' })), false);
       assert.strictEqual(refuse.mock.calls.length, 1);
-    });
-
-    it('should validate the certificate trusted at the first connection, until the settings select it', async () => {
-      const trust = new TlsServerTrust(
-        () => ({ certificateValidation: 'trusted', trustedCertificateId: null }),
-        () => null,
-        () => ({ certificate: '' }),
-        () => ({ url: `https://localhost:${selfSignedServer.port}`, defaultPort: 443, proxy: null, timeoutMs: 5000 }),
-        (_presented, _status, awaitingCertificate) => awaitingCertificate
-      );
-      // no certificate selected yet: every certificate is refused
-      assert.strictEqual(trust.tls(), REFUSE_EVERY_CERTIFICATE);
-
-      assert.strictEqual(await trust.refuseIfNotTrusted(Object.assign(new Error('x'), { code: 'CERT_UNTRUSTED' })), true);
-
-      assert.strictEqual(await connect(selfSignedServer.port, trust.tls()), 'connected');
-      assert.strictEqual(trust.status((await trust.retrieveServerIdentity())!), 'trusted');
     });
 
     it('should refuse a server trusted when connecting, but not when probing, as changed', async () => {
@@ -395,7 +376,7 @@ describe('Service utils TLS', () => {
 
         assert.strictEqual(await trust.refuseIfNotTrusted(Object.assign(new Error('x'), { code: 'CERT_HAS_EXPIRED' })), true);
 
-        // neither kept for review nor trusted at the first connection
+        // not kept for review
         assert.strictEqual(refuse.mock.calls.length, 0);
         assert.strictEqual(trust.tls(), REFUSE_EVERY_CERTIFICATE);
       } finally {

@@ -17,7 +17,7 @@ import {
   RegistrationSettingsCommandDTO,
   RegistrationSettingsDTO
 } from '@oibus/shared/api/engine.model';
-import { ServerTrustStateDTO } from '@oibus/shared/api/server-identity.model';
+import { ServerIdentityReviewDTO, ServerTrustStateDTO } from '@oibus/shared/api/server-identity.model';
 import { EngineMetrics, OIBusConnectionTestResult } from '@oibus/shared/domain/engine.model';
 
 import { ignoreErrorUnlessStatusIs } from '../shared/error-interceptor.service';
@@ -82,6 +82,16 @@ export class EngineService {
    */
   getHomeMetrics(): Observable<HomeMetrics> {
     return this.http.get<HomeMetrics>(`/api/engine/home-metrics`, { context: ignoreErrorUnlessStatusIs(HttpStatusCode.Unauthorized) });
+  }
+
+  /**
+   * Get what refuses its server until a user reviews its identity and trusts it. Polled in the background, so only an
+   * expired session is notified
+   */
+  getServerIdentityReviews(): Observable<Array<ServerIdentityReviewDTO>> {
+    return this.http.get<Array<ServerIdentityReviewDTO>>(`/api/engine/server-identity-reviews`, {
+      context: ignoreErrorUnlessStatusIs(HttpStatusCode.Unauthorized)
+    });
   }
 
   restart(): Observable<void> {

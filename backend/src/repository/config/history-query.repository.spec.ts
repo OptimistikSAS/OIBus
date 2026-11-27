@@ -29,8 +29,7 @@ const trustedSshHostKey: ServerTrust = {
     details: { keyType: 'ssh-ed25519' },
     trustedBy: 'trustUser',
     trustedAt: '2026-01-01T00:00:00.000Z'
-  },
-  trustOnFirstUse: false
+  }
 };
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
@@ -535,47 +534,27 @@ describe('HistoryQueryRepository', () => {
     const history: HistoryQuery = {
       ...newHistory('history with trusted servers'),
       southServerTrust: clone(trustedSshHostKey),
-      northServerTrust: { identity: null, trustOnFirstUse: true }
+      northServerTrust: { identity: null }
     };
     repository.saveHistory(history, true);
     const saved = repository.findHistoryById(history.id)!;
     assert.deepStrictEqual(saved.southServerTrust, trustedSshHostKey);
-    assert.deepStrictEqual(saved.northServerTrust, { identity: null, trustOnFirstUse: true });
+    assert.deepStrictEqual(saved.northServerTrust, { identity: null });
     const full = repository.findAllHistoriesFull().find(h => h.id === history.id)!;
-    assert.deepStrictEqual([full.southServerTrust, full.northServerTrust], [trustedSshHostKey, { identity: null, trustOnFirstUse: true }]);
+    assert.deepStrictEqual([full.southServerTrust, full.northServerTrust], [trustedSshHostKey, { identity: null }]);
 
-    repository.saveHistory(
-      { ...saved, southServerTrust: { identity: null, trustOnFirstUse: false }, northServerTrust: clone(trustedSshHostKey) },
-      false
-    );
+    repository.saveHistory({ ...saved, southServerTrust: { identity: null }, northServerTrust: clone(trustedSshHostKey) }, false);
     const updated = repository.findHistoryById(history.id)!;
-    assert.deepStrictEqual(updated.southServerTrust, { identity: null, trustOnFirstUse: false });
+    assert.deepStrictEqual(updated.southServerTrust, { identity: null });
     assert.deepStrictEqual(updated.northServerTrust, trustedSshHostKey);
-  });
-
-  it('should not count the identity trusted at the first connection as an edition of the history query', () => {
-    const history: HistoryQuery = {
-      ...newHistory('history trusting its first server'),
-      southServerTrust: { identity: null, trustOnFirstUse: true },
-      northServerTrust: { identity: null, trustOnFirstUse: false }
-    };
-    repository.saveHistory(history, true);
-    const before = repository.findHistoryById(history.id)!;
-
-    repository.updateServerTrust(history.id, 'south', trustedSshHostKey, 'system');
-
-    const updated = repository.findHistoryById(history.id)!;
-    assert.deepStrictEqual(updated.southServerTrust, trustedSshHostKey);
-    assert.strictEqual(updated.updatedBy, before.updatedBy);
-    assert.strictEqual(updated.updatedAt, before.updatedAt);
   });
 
   for (const side of ['south', 'north'] as const) {
     it(`should update the server trust of the ${side} side of a history query and audit it`, () => {
       const history: HistoryQuery = {
         ...newHistory(`history trusting its ${side} server`),
-        southServerTrust: { identity: null, trustOnFirstUse: true },
-        northServerTrust: { identity: null, trustOnFirstUse: true }
+        southServerTrust: { identity: null },
+        northServerTrust: { identity: null }
       };
       repository.saveHistory(history, true);
 
@@ -584,12 +563,12 @@ describe('HistoryQueryRepository', () => {
       const updated = repository.findHistoryById(history.id)!;
       const otherSide = side === 'south' ? updated.northServerTrust : updated.southServerTrust;
       assert.deepStrictEqual(side === 'south' ? updated.southServerTrust : updated.northServerTrust, trustedSshHostKey);
-      assert.deepStrictEqual(otherSide, { identity: null, trustOnFirstUse: true });
+      assert.deepStrictEqual(otherSide, { identity: null });
       assert.strictEqual(updated.updatedBy, 'trustUser');
       assert.strictEqual(calls.length, 1);
       const [entityType, entityId, action, previous, next, userId] = calls[0];
       assert.deepStrictEqual([entityType, entityId, action, userId], ['history_query', history.id, 'UPDATE', 'trustUser']);
-      assert.deepStrictEqual(previous![`${side}ServerTrust`], { identity: null, trustOnFirstUse: true });
+      assert.deepStrictEqual(previous![`${side}ServerTrust`], { identity: null });
       assert.deepStrictEqual(next![`${side}ServerTrust`], trustedSshHostKey);
     });
   }
@@ -597,21 +576,20 @@ describe('HistoryQueryRepository', () => {
   it('should select a trusted certificate in the settings of a side of a history query, and audit it', () => {
     const history: HistoryQuery = {
       ...newHistory('history trusting a certificate'),
-      southServerTrust: { identity: null, trustOnFirstUse: true },
-      northServerTrust: { identity: null, trustOnFirstUse: true }
+      southServerTrust: { identity: null },
+      northServerTrust: { identity: null }
     };
     repository.saveHistory(history, true);
     const before = repository.findHistoryById(history.id)!;
 
-    const calls = auditsDuring(() => repository.trustCertificate(history.id, 'north', 'trustedId', 'system'));
+    const calls = auditsDuring(() => repository.trustCertificate(history.id, 'north', 'trustedId', 'trustUser'));
 
     const updated = repository.findHistoryById(history.id)!;
     assert.strictEqual((updated.northSettings as unknown as Record<string, unknown>).trustedCertificateId, 'trustedId');
     assert.strictEqual((updated.northSettings as unknown as Record<string, unknown>).certificateValidation, 'trusted');
-    assert.deepStrictEqual(updated.northServerTrust, { identity: null, trustOnFirstUse: false });
+    assert.deepStrictEqual(updated.northServerTrust, { identity: null });
     assert.deepStrictEqual(updated.southSettings, before.southSettings);
-    // trusted at the first connection: not an edition of the history query
-    assert.strictEqual(updated.updatedBy, before.updatedBy);
+    assert.strictEqual(updated.updatedBy, 'trustUser');
     assert.strictEqual(calls.length, 1);
     assert.throws(() => repository.trustCertificate('unknown-history', 'south', 'trustedId', 'trustUser'), NotFoundError);
   });

@@ -1,5 +1,20 @@
 @let metrics = homeMetrics();
 <div class="oib-padded-container">
+  @if (serverIdentityReviews().length > 0) {
+    <div id="server-identity-reviews" class="alert alert-warning" role="alert">
+      <p class="mb-2" translate="home.server-identity-reviews.message"></p>
+      <ul class="mb-0">
+        @for (item of serverIdentityReviews(); track $index) {
+          <li>
+            <a [routerLink]="item.link" [translate]="item.labelKey" [translateParams]="{ name: item.review.name }"></a>
+            @if (item.review.status === 'changed') {
+              <span> (<span translate="home.server-identity-reviews.changed"></span>)</span>
+            }
+          </li>
+        }
+      </ul>
+    </div>
+  }
   <div class="pb-4">
     <!-- Norths -->
     <div class="oib-title-container mb-3">

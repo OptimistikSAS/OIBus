@@ -461,6 +461,15 @@
     }
   },
   "home": {
+    "server-identity-reviews": {
+      "message": "OIBus refuses to connect to the servers below: they present an identity which is not trusted. Open each page, review the identity of the server and trust it to connect.",
+      "south": "South {{ name }}",
+      "north": "North {{ name }}",
+      "history-query-south": "History query {{ name }} (South)",
+      "history-query-north": "History query {{ name }} (North)",
+      "registration": "Registration with OIAnalytics",
+      "changed": "its identity changed"
+    },
     "south": {
       "title": "Enabled South"
     },
@@ -579,8 +588,7 @@
           "changed": "The certificate of OIAnalytics does not validate against the trusted certificate: it may have been renewed, or another server may impersonate OIAnalytics. OIBus refuses to connect to it until this identity is trusted."
         },
         "trusted": "Identity of OIAnalytics trusted",
-        "trusted-in-form": "Identity of OIAnalytics trusted: its certificate is added to the certificate store and selected when the registration is saved.",
-        "trust-on-first-use": "No certificate trusted yet: OIBus trusts the certificate OIAnalytics presents at its next connection, and adds it to the certificate store."
+        "trusted-in-form": "Identity of OIAnalytics trusted: its certificate is added to the certificate store and selected when the registration is saved."
       }
     },
     "commands": {
@@ -3940,8 +3948,7 @@
         "changed": "The connector refused to connect: its server presents another identity than the one trusted."
       },
       "review": "Review and trust",
-      "trusted-by": "Trusted by {{ user }} on {{ date }}",
-      "trust-on-first-use": "No identity trusted yet: the connector trusts the identity its server presents at its first connection."
+      "trusted-by": "Trusted by {{ user }} on {{ date }}"
     }
   }
 }

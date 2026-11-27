@@ -225,7 +225,6 @@ describe('OIAnalytics Registration Service', () => {
       host: 'http://localhost:4200/',
       certificateValidation: 'standard',
       trustedCertificateId: null,
-      trustOnFirstUse: false,
       useProxy: true,
       proxyUrl: 'http://localhost:3128',
       proxyUsername: 'user',
@@ -781,7 +780,7 @@ describe('OIAnalytics Registration Service', () => {
     it('should test the connection with a certificate which validates', async () => {
       oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => testData.oIAnalytics.registration.pending);
       oIAnalyticsClient.retrieveServerIdentity.mock.mockImplementation(async () => ({ identity, status: 'trusted' }));
-      const command = { ...testData.oIAnalytics.registration.command, serverTrust: { identity, trustOnFirstUse: false } };
+      const command = { ...testData.oIAnalytics.registration.command, serverTrust: { identity } };
 
       assert.deepStrictEqual(await service.testConnection(command, true), {
         items: [],
@@ -825,7 +824,7 @@ describe('OIAnalytics Registration Service', () => {
       Object.assign(oIAnalyticsClient, { pendingServerIdentity: pending });
       oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => testData.oIAnalytics.registration.completed);
 
-      assert.deepStrictEqual(service.getServerTrustState(), { identity: null, trustOnFirstUse: false, pending });
+      assert.deepStrictEqual(service.getServerTrustState(), { identity: null, pending });
     });
 
     it('should give the certificate of the store the registration trusts', () => {
@@ -901,63 +900,18 @@ describe('OIAnalytics Registration Service', () => {
       assert.strictEqual(oIAnalyticsRegistrationRepository.trustCertificate.mock.calls.length, 0);
     });
 
-    const awaitingCertificate = {
-      ...testData.oIAnalytics.registration.completed,
-      certificateValidation: 'trusted' as const,
-      trustOnFirstUse: true
-    };
-
-    it('should add the certificate trusted at the first connection to the store, and select it', () => {
-      oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => awaitingCertificate);
-      const updated = mock.fn();
-      service.registrationEvent.on('updated', updated);
-
-      service.trustCertificateOnFirstUse(identity, trustCertificate);
-
-      assert.deepStrictEqual(trustCertificate.mock.calls[0].arguments, ['pem']);
-      assert.deepStrictEqual(oIAnalyticsRegistrationRepository.trustCertificate.mock.calls[0].arguments, [
-        'trustedCertificateId',
-        'system'
-      ]);
-      assert.strictEqual(updated.mock.calls.length, 1);
-    });
-
-    it('should not trust a certificate at the first connection once the registration no longer awaits one', () => {
-      for (const registration of [
-        { ...awaitingCertificate, trustOnFirstUse: false },
-        { ...awaitingCertificate, trustedCertificateId: 'alreadyTrusted' },
-        { ...awaitingCertificate, certificateValidation: 'standard' as const }
-      ]) {
-        oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => registration);
-
-        service.trustCertificateOnFirstUse(identity, trustCertificate);
-      }
-
-      assert.strictEqual(trustCertificate.mock.calls.length, 0);
-      assert.strictEqual(oIAnalyticsRegistrationRepository.trustCertificate.mock.calls.length, 0);
-    });
-
-    it('should log an error when the certificate trusted at the first connection cannot be saved', () => {
-      oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => awaitingCertificate);
-      service.trustCertificateOnFirstUse({ ...identity, details: { keyType: 'rsa' } }, trustCertificate);
-
-      assert.strictEqual(oIAnalyticsRegistrationRepository.trustCertificate.mock.calls.length, 0);
-      assert.ok(logger.error.mock.calls.some(c => String(c.arguments[0]).includes('no certificate presented')));
-    });
-
-    it('should tell the registration trusts the certificate of the first connection', () => {
+    it('should trust no identity while the registration selects no trusted certificate', () => {
       oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => ({
         ...testData.oIAnalytics.registration.completed,
-        certificateValidation: 'trusted',
-        trustOnFirstUse: true
+        certificateValidation: 'trusted'
       }));
 
-      assert.deepStrictEqual(service.getServerTrustState(), { identity: null, trustOnFirstUse: true, pending: null });
+      assert.deepStrictEqual(service.getServerTrustState(), { identity: null, pending: null });
     });
 
     it('should save the registration trusting the certificate trusted in its form', async () => {
       oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => testData.oIAnalytics.registration.completed);
-      const command = { ...testData.oIAnalytics.registration.command, serverTrust: { identity, trustOnFirstUse: false } };
+      const command = { ...testData.oIAnalytics.registration.command, serverTrust: { identity } };
 
       await service.editRegistrationSettings(command, 'userId', trustCertificate);
 

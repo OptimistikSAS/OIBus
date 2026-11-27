@@ -80,7 +80,7 @@ export default class NorthOIAnalytics extends NorthConnector<NorthOIAnalyticsSet
             this.connector.settings.specificSettings,
             this.connector.settings.timeout * 1000
           ),
-    (presented, status, awaitingCertificate) => this.serverIdentityVerifier.refuseCertificate(presented, status, awaitingCertificate)
+    (presented, status) => this.serverIdentityVerifier.refuse(presented, status)
   );
 
   override async retrieveServerIdentity(): Promise<ServerIdentity | null> {

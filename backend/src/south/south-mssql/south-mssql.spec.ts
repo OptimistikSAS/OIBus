@@ -98,7 +98,7 @@ const buildConfiguration = (
   type: 'mssql',
   description: 'my test connector',
   enabled: true,
-  serverTrust: { identity: null, trustOnFirstUse: false },
+  serverTrust: { identity: null },
   settings: {
     connectionSettings: {
       host: 'localhost',

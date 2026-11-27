@@ -190,7 +190,6 @@ export class NorthDetailComponent {
       this.modalService,
       'start',
       this.northConnectorService.retrieveServerIdentity(northConnector.id, northConnector.settings, northConnector.type),
-      northConnector.serverTrust,
       northConnector.serverTrust.identity
     ).pipe(switchMap(identity => (identity ? this.trustServerIdentity(identity) : of(undefined))));
   }

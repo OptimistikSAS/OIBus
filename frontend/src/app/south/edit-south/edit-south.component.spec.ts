@@ -1306,7 +1306,7 @@ describe('EditSouthComponent', () => {
       const command = await lastSavedCommand(tester);
 
       expect(southConnectorService.retrieveServerIdentity).toHaveBeenCalledWith('southId1', { url }, 'folder-scanner');
-      expect(command.serverTrust).toEqual({ identity, trustOnFirstUse: false });
+      expect(command.serverTrust).toEqual({ identity });
     });
 
     test('should not check the identity of the server of a connector which does not', async () => {
@@ -1325,7 +1325,7 @@ describe('EditSouthComponent', () => {
     });
 
     test.each([
-      { decision: 'trust', serverTrust: { identity, trustOnFirstUse: false } },
+      { decision: 'trust', serverTrust: { identity } },
       { decision: 'skip', serverTrust: undefined }
     ] as const)('should review the identity the server presents before saving ($decision)', async ({ decision, serverTrust }) => {
       const presented: PresentedServerIdentity = { identity, status: 'unknown' };
@@ -1373,9 +1373,7 @@ describe('EditSouthComponent', () => {
 
     test('should not save when the review of the identity the server presents is cancelled', async () => {
       const trustedIdentity = testData.serverTrust.trustedIdentities.x509;
-      southConnectorService.findById.mockReturnValue(
-        of({ ...southConnector, serverTrust: { identity: trustedIdentity, trustOnFirstUse: false } })
-      );
+      southConnectorService.findById.mockReturnValue(of({ ...southConnector, serverTrust: { identity: trustedIdentity } }));
       const presented: PresentedServerIdentity = { identity: testData.serverTrust.identities.otherX509, status: 'changed' };
       southConnectorService.retrieveServerIdentity.mockReturnValue(of(presented));
       const tester = await createTester('edit');

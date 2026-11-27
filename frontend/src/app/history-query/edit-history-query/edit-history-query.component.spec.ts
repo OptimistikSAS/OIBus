@@ -874,11 +874,7 @@ describe('EditHistoryQueryComponent', () => {
         mockModal(createMock(ResetCacheHistoryQueryModalComponent), false);
         await tester.saveButton.click();
 
-        expect(historyQueryService.update).toHaveBeenCalledWith(
-          savedQuery.id,
-          expect.objectContaining({ [command]: { identity, trustOnFirstUse: false } }),
-          false
-        );
+        expect(historyQueryService.update).toHaveBeenCalledWith(savedQuery.id, expect.objectContaining({ [command]: { identity } }), false);
         const otherCommand = command === 'southServerTrust' ? 'northServerTrust' : 'southServerTrust';
         expect(historyQueryService.update.mock.lastCall![1][otherCommand]).toBeUndefined();
       }
@@ -909,7 +905,7 @@ describe('EditHistoryQueryComponent', () => {
     test('should show the identity the history query trusts in the connection test', async () => {
       const trusted = testData.serverTrust.trustedIdentities.otherSshHostKey;
       historyQueryService.findById.mockImplementation(() =>
-        of({ ...structuredClone(savedQuery), northServerTrust: { identity: trusted, trustOnFirstUse: false } })
+        of({ ...structuredClone(savedQuery), northServerTrust: { identity: trusted } })
       );
       const testModal = createMock(TestConnectionResultModalComponent);
       mockModal(testModal);

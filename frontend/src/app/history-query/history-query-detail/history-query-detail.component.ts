@@ -356,7 +356,6 @@ export class HistoryQueryDetailComponent {
         side === 'south' ? historyQuery.southSettings : historyQuery.northSettings,
         side === 'south' ? historyQuery.southType : historyQuery.northType
       ),
-      serverTrust,
       serverTrust.identity
     ).pipe(switchMap(identity => (identity ? this.trustServerIdentity(side, identity) : of(undefined))));
   }

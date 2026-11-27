@@ -37,8 +37,7 @@ const trustedSshHostKey: ServerTrust = {
     details: { keyType: 'ssh-ed25519' },
     trustedBy: 'user1',
     trustedAt: '2026-01-01T00:00:00.000Z'
-  },
-  trustOnFirstUse: false
+  }
 };
 
 describe('Config Transfer Builder Service', () => {
@@ -454,7 +453,7 @@ describe('Config Transfer Builder Service', () => {
   it('should export the server trust of both sides of the history queries', () => {
     const [historyQuery, ...otherHistoryQueries] = testData.historyQueries.list;
     historyQueryRepository.findAllHistoriesFull.mock.mockImplementation(() => [
-      { ...historyQuery, southServerTrust: trustedSshHostKey, northServerTrust: { identity: null, trustOnFirstUse: true } },
+      { ...historyQuery, southServerTrust: trustedSshHostKey, northServerTrust: { identity: null } },
       ...otherHistoryQueries
     ]);
 
@@ -462,7 +461,7 @@ describe('Config Transfer Builder Service', () => {
 
     const exported = configuration.historyQueries.find(element => element.oIBusInternalId === historyQuery.id);
     assert.deepStrictEqual(exported?.settings.southServerTrust, trustedSshHostKey);
-    assert.deepStrictEqual(exported?.settings.northServerTrust, { identity: null, trustOnFirstUse: true });
+    assert.deepStrictEqual(exported?.settings.northServerTrust, { identity: null });
   });
 
   it('should build the history queries configuration', () => {

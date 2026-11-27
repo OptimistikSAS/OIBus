@@ -270,12 +270,10 @@ describe('SouthConnectorController', () => {
     const otherIdentity: ServerIdentity = { type: 'ssh-host-key', fingerprint: 'SHA256:other', details: { keyType: 'ssh-ed25519' } };
     const trustState: ServerTrustState = {
       identity: { ...identity, trustedBy: 'user1', trustedAt: '2020-01-01T00:00:00.000Z' },
-      trustOnFirstUse: false,
       pending: { identity: otherIdentity, status: 'changed' }
     };
     const trustStateDTO = {
       identity: { ...identity, trustedBy: { id: 'user1', friendlyName: 'User 1' }, trustedAt: '2020-01-01T00:00:00.000Z' },
-      trustOnFirstUse: false,
       pending: { identity: otherIdentity, status: 'changed' }
     };
 

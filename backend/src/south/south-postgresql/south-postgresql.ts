@@ -104,7 +104,7 @@ export default class SouthPostgreSQL
         startTls: 'postgresql'
       };
     },
-    (presented, status, awaitingCertificate) => this.serverIdentityVerifier.refuseCertificate(presented, status, awaitingCertificate)
+    (presented, status) => this.serverIdentityVerifier.refuse(presented, status)
   );
 
   override async retrieveServerIdentity(): Promise<ServerIdentity | null> {

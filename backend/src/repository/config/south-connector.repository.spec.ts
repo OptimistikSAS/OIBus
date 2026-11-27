@@ -36,8 +36,7 @@ const trustedSshHostKey: ServerTrust = {
     details: { keyType: 'ssh-ed25519' },
     trustedBy: 'trustUser',
     trustedAt: '2026-01-01T00:00:00.000Z'
-  },
-  trustOnFirstUse: false
+  }
 };
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
@@ -510,12 +509,12 @@ describe('SouthConnectorRepository', () => {
     assert.deepStrictEqual(repository.findSouthById(south.id)!.serverTrust, trustedSshHostKey);
     assert.deepStrictEqual(repository.findAllSouthFull().find(s => s.id === south.id)!.serverTrust, trustedSshHostKey);
 
-    repository.saveSouth({ ...repository.findSouthById(south.id)!, serverTrust: { identity: null, trustOnFirstUse: true } }, false);
-    assert.deepStrictEqual(repository.findSouthById(south.id)!.serverTrust, { identity: null, trustOnFirstUse: true });
+    repository.saveSouth({ ...repository.findSouthById(south.id)!, serverTrust: { identity: null } }, false);
+    assert.deepStrictEqual(repository.findSouthById(south.id)!.serverTrust, { identity: null });
   });
 
   it('should select a trusted certificate in the settings of a south connector, and audit it', () => {
-    const south = newSouth('south trusting a certificate', { serverTrust: { identity: null, trustOnFirstUse: true }, groups: [] });
+    const south = newSouth('south trusting a certificate', { serverTrust: { identity: null }, groups: [] });
     repository.saveSouth(south, true);
 
     const calls = auditsDuring(() => repository.trustCertificate(south.id, 'trustedId', 'trustUser'));
@@ -523,7 +522,7 @@ describe('SouthConnectorRepository', () => {
     const updated = repository.findSouthById(south.id)!;
     assert.strictEqual((updated.settings as unknown as Record<string, unknown>).certificateValidation, 'trusted');
     assert.strictEqual((updated.settings as unknown as Record<string, unknown>).trustedCertificateId, 'trustedId');
-    assert.deepStrictEqual(updated.serverTrust, { identity: null, trustOnFirstUse: false });
+    assert.deepStrictEqual(updated.serverTrust, { identity: null });
     assert.strictEqual(updated.updatedBy, 'trustUser');
     assert.strictEqual(calls.length, 1);
     assert.throws(() => repository.trustCertificate('unknown-south', 'trustedId', 'trustUser'), NotFoundError);
@@ -557,7 +556,7 @@ describe('SouthConnectorRepository', () => {
   });
 
   it('should update the server trust of a south connector and audit it', () => {
-    const south = newSouth('south trusting its server', { serverTrust: { identity: null, trustOnFirstUse: true }, groups: [] });
+    const south = newSouth('south trusting its server', { serverTrust: { identity: null }, groups: [] });
     repository.saveSouth(south, true);
 
     const calls = auditsDuring(() => repository.updateServerTrust(south.id, trustedSshHostKey, 'trustUser'));
@@ -568,21 +567,8 @@ describe('SouthConnectorRepository', () => {
     assert.strictEqual(calls.length, 1);
     const [entityType, entityId, action, previous, next, userId] = calls[0];
     assert.deepStrictEqual([entityType, entityId, action, userId], ['south_connector', south.id, 'UPDATE', 'trustUser']);
-    assert.deepStrictEqual(previous!.serverTrust, { identity: null, trustOnFirstUse: true });
+    assert.deepStrictEqual(previous!.serverTrust, { identity: null });
     assert.deepStrictEqual(next!.serverTrust, trustedSshHostKey);
-  });
-
-  it('should not count the identity trusted at the first connection as an edition of the south connector', () => {
-    const south = newSouth('south trusting its first server', { serverTrust: { identity: null, trustOnFirstUse: true }, groups: [] });
-    repository.saveSouth(south, true);
-    const before = repository.findSouthById(south.id)!;
-
-    repository.updateServerTrust(south.id, trustedSshHostKey, 'system');
-
-    const updated = repository.findSouthById(south.id)!;
-    assert.deepStrictEqual(updated.serverTrust, trustedSshHostKey);
-    assert.strictEqual(updated.updatedBy, before.updatedBy);
-    assert.strictEqual(updated.updatedAt, before.updatedAt);
   });
 
   it('should not update the server trust of an unknown south connector', () => {

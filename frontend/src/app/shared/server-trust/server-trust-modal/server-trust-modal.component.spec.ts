@@ -5,7 +5,6 @@ import { firstValueFrom, NEVER, Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
-import { ServerTrustDTO } from '@oibus/shared/api/server-identity.model';
 import { PresentedServerIdentity } from '@oibus/shared/domain/server-identity.model';
 
 import { provideI18nTesting } from '../../../../i18n/mock-i18n';
@@ -26,7 +25,6 @@ import {
 const identity = testData.serverTrust.identities.sshHostKey;
 const previousIdentity = testData.serverTrust.identities.otherSshHostKey;
 const { unknown, changed, trusted } = testData.serverTrust.presented;
-const { none: noTrust, trustOnFirstUse } = testData.serverTrust.states;
 
 class ServerTrustModalComponentTester {
   readonly fixture = TestBed.createComponent(ServerTrustModalComponent);
@@ -165,20 +163,19 @@ describe('askServerTrust and reviewServerIdentity', () => {
   });
 
   describe('reviewServerIdentity', () => {
-    function review(presented$: Observable<PresentedServerIdentity | null>, serverTrust: ServerTrustDTO | null = noTrust) {
-      return firstValueFrom(reviewServerIdentity(TestBed.inject(ModalService), 'save', presented$, serverTrust, previousIdentity), {
+    function review(presented$: Observable<PresentedServerIdentity | null>) {
+      return firstValueFrom(reviewServerIdentity(TestBed.inject(ModalService), 'save', presented$, previousIdentity), {
         defaultValue: 'nothing'
       });
     }
 
-    test.each<{ name: string; presented: PresentedServerIdentity | null; serverTrust: ServerTrustDTO | null }>([
-      { name: 'the connector does not check the identity of its server', presented: null, serverTrust: noTrust },
-      { name: 'the identity is trusted', presented: trusted, serverTrust: noTrust },
-      { name: 'the identity is trusted at the first connection', presented: unknown, serverTrust: trustOnFirstUse }
-    ])('should emit null without asking when $name', async ({ presented, serverTrust }) => {
+    test.each<{ name: string; presented: PresentedServerIdentity | null }>([
+      { name: 'the connector does not check the identity of its server', presented: null },
+      { name: 'the identity is trusted', presented: trusted }
+    ])('should emit null without asking when $name', async ({ presented }) => {
       const open = openedModal();
 
-      await expect(review(of(presented), serverTrust)).resolves.toBeNull();
+      await expect(review(of(presented))).resolves.toBeNull();
 
       expect(open).not.toHaveBeenCalled();
     });
@@ -206,19 +203,18 @@ describe('askServerTrust and reviewServerIdentity', () => {
       expect(open).not.toHaveBeenCalled();
     });
 
-    test.each([
-      { presented: unknown, serverTrust: noTrust },
-      { presented: changed, serverTrust: noTrust },
-      { presented: unknown, serverTrust: null }
-    ])('should ask to trust the $presented.status identity and emit it when trusted', async ({ presented, serverTrust }) => {
-      modalService.mockClosedModal(modalComponent, 'trust');
-      const open = openedModal();
+    test.each([{ presented: unknown }, { presented: changed }])(
+      'should ask to trust the $presented.status identity and emit it when trusted',
+      async ({ presented }) => {
+        modalService.mockClosedModal(modalComponent, 'trust');
+        const open = openedModal();
 
-      await expect(review(of(presented), serverTrust)).resolves.toEqual(identity);
+        await expect(review(of(presented))).resolves.toEqual(identity);
 
-      expect(open).toHaveBeenCalledWith(ServerTrustModalComponent, { size: 'lg' });
-      expect(modalComponent.prepare).toHaveBeenCalledWith('save', presented, previousIdentity);
-    });
+        expect(open).toHaveBeenCalledWith(ServerTrustModalComponent, { size: 'lg' });
+        expect(modalComponent.prepare).toHaveBeenCalledWith('save', presented, previousIdentity);
+      }
+    );
 
     test('should emit null when the user goes on without trusting the identity', async () => {
       modalService.mockClosedModal(modalComponent, 'skip');

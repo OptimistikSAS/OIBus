@@ -1,13 +1,11 @@
 import { describe, expect, test } from 'vitest';
 
-import { ServerTrustDTO } from '@oibus/shared/api/server-identity.model';
 import { PresentedServerIdentity } from '@oibus/shared/domain/server-identity.model';
 
 import testData from '../../../test/test-data';
 import { mustReviewServerIdentity, serverEndpointOf, toDisplayedServerTrust } from './server-trust';
 
 const { presented, states } = testData.serverTrust;
-const { none: noTrust, trustOnFirstUse } = states;
 
 describe('serverEndpointOf', () => {
   test('should only depend on the settings telling which server the connector connects to', () => {
@@ -47,26 +45,13 @@ describe('serverEndpointOf', () => {
 });
 
 describe('mustReviewServerIdentity', () => {
-  test.each<{ name: string; presented: PresentedServerIdentity | null; serverTrust: ServerTrustDTO | null; expected: boolean }>([
-    { name: 'no identity presented', presented: null, serverTrust: noTrust, expected: false },
-    { name: 'a trusted identity', presented: presented.trusted, serverTrust: noTrust, expected: false },
-    {
-      name: 'an unknown identity trusted at the first connection',
-      presented: presented.unknown,
-      serverTrust: trustOnFirstUse,
-      expected: false
-    },
-    { name: 'an unknown identity', presented: presented.unknown, serverTrust: noTrust, expected: true },
-    { name: 'an unknown identity of a connector being created', presented: presented.unknown, serverTrust: null, expected: true },
-    { name: 'a changed identity', presented: presented.changed, serverTrust: noTrust, expected: true },
-    {
-      name: 'a changed identity, even trusted at the first connection',
-      presented: presented.changed,
-      serverTrust: trustOnFirstUse,
-      expected: true
-    }
-  ])('should tell whether $name must be reviewed', ({ presented, serverTrust, expected }) => {
-    expect(mustReviewServerIdentity(presented, serverTrust)).toBe(expected);
+  test.each<{ name: string; presented: PresentedServerIdentity | null; expected: boolean }>([
+    { name: 'no identity presented', presented: null, expected: false },
+    { name: 'a trusted identity', presented: presented.trusted, expected: false },
+    { name: 'an unknown identity', presented: presented.unknown, expected: true },
+    { name: 'a changed identity', presented: presented.changed, expected: true }
+  ])('should tell whether $name must be reviewed', ({ presented, expected }) => {
+    expect(mustReviewServerIdentity(presented)).toBe(expected);
   });
 });
 
@@ -75,13 +60,13 @@ describe('toDisplayedServerTrust', () => {
     expect(toDisplayedServerTrust(null, true)).toBeNull();
   });
 
-  test('should show nothing when no identity is trusted, refused nor to trust at the first connection', () => {
+  test('should show nothing when no identity is trusted nor refused', () => {
     expect(toDisplayedServerTrust(states.none, true)).toBeNull();
   });
 
   test('should show the trust of a running connector, with the identity it refused', () => {
     expect(toDisplayedServerTrust(states.changedRefused, true)).toBe(states.changedRefused);
-    expect(toDisplayedServerTrust(states.trustOnFirstUse, false)).toEqual(states.trustOnFirstUse);
+    expect(toDisplayedServerTrust(states.trusted, false)).toEqual(states.trusted);
   });
 
   test('should not show the identity refused by a stopped connector', () => {

@@ -77,7 +77,8 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   confiance à OIBus), et authentifient leur utilisateur avec un certificat du magasin également.
 - Les connecteurs OPC UA et SFTP ne se connectent qu'à un serveur présentant
   [**l'identité qu'ils approuvent**](./advanced/oibus-security.md#server-identity) (son certificat ou sa clé d'hôte),
-  approuvée en testant la connexion ou en enregistrant le connecteur, et depuis OIAnalytics.
+  approuvée par un utilisateur en testant la connexion ou en enregistrant le connecteur, et depuis OIAnalytics. La page
+  d'accueil liste les connecteurs, requêtes d'historique et l'enregistrement qui refusent l'identité de leur serveur.
 - Les connecteurs REST, OIAnalytics, MQTT et PostgreSQL, et l'enregistrement d'OIBus auprès d'OIAnalytics, valident le
   certificat de leur serveur avec la validation standard, ou avec un [**certificat approuvé**](./engine/certificates.md#importing-a-trusted-certificate) du
   magasin de certificats (une autorité de certification, ou le certificat du serveur lui-même), au lieu d'accepter tout
@@ -146,19 +147,24 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   qui authentifient leur utilisateur par certificat ne le lisent plus depuis des fichiers. Les chemins de ses fichiers
   sont supprimés lors de la mise à niveau : importez le certificat et sa clé privée dans le
   [magasin de certificats](./engine/certificates.md), et sélectionnez-le dans leur paramètre **Certificat utilisateur**.
-- **Vérifiez l'identité des serveurs de vos connecteurs OPC UA et SFTP** : les connecteurs et requêtes d'historique OPC
-  UA (avec un mode de sécurité autre que None) et SFTP approuvent l'identité que présente leur serveur à leur première
-  connexion après la mise à niveau. Vérifiez-la sur leur page, et approuvez-y désormais un nouveau certificat ou une
-  nouvelle clé d'hôte de leur serveur (voir [Identité des serveurs](./advanced/oibus-security.md#server-identity)).
-- **Vérifiez les certificats approuvés par vos connecteurs TLS** : les connecteurs et requêtes d'historique REST,
+- **Vérifiez et approuvez l'identité de vos serveurs après la mise à niveau** : OIBus n'approuve jamais de lui-même
+  l'identité d'un serveur. Après la mise à niveau, les connecteurs et requêtes d'historique OPC UA (avec un mode de
+  sécurité autre que None) et SFTP n'approuvent aucune identité. Les connecteurs et requêtes d'historique REST,
   OIAnalytics et MQTT, et l'enregistrement d'OIBus auprès d'OIAnalytics, qui acceptaient tout certificat (**Accepter
-  certificat non autorisé** activé, ou **Rejeter les connexions non autorisées** désactivé pour MQTT) approuvent le
-  certificat que présente leur serveur à leur première connexion après la mise à niveau : il est ajouté au
-  [magasin de certificats](./engine/certificates.md#importing-a-trusted-certificate) et sélectionné. Les connecteurs MQTT validant le certificat de leur
-  broker avec un fichier CA approuvent cette autorité de certification, ajoutée au magasin (ou, quand le fichier ne peut
-  pas être lu, le certificat de leur première connexion). Les autres gardent la validation standard. Vérifiez ces
-  certificats dans le magasin. Un certificat hors de sa période de validité n'est jamais approuvé : renouvelez les
-  certificats expirés de vos serveurs avant la mise à niveau.
+  certificat non autorisé** activé, ou **Rejeter les connexions non autorisées** désactivé pour MQTT), valident le
+  certificat de leur serveur avec un [certificat approuvé](./engine/certificates.md#importing-a-trusted-certificate) du
+  magasin de certificats, aucun n'étant encore sélectionné. Tous refusent leur serveur jusqu'à ce qu'un utilisateur
+  vérifie son identité et l'approuve : leurs connecteurs South ne collectent rien, et leurs connecteurs North gardent
+  leurs données dans leur cache. La page d'accueil liste ce qui refuse son serveur, avec un lien vers sa page : comparez
+  l'identité qui y est présentée avec celle du serveur, puis **Vérifier et approuver** (voir
+  [Identité des serveurs](./advanced/oibus-security.md#server-identity)). Prévoyez cette vérification juste après la mise
+  à niveau.
+- **Vérifiez les certificats approuvés par vos connecteurs TLS** : les connecteurs MQTT validant le certificat de leur
+  broker avec un fichier CA approuvent cette autorité de certification, ajoutée au
+  [magasin de certificats](./engine/certificates.md#importing-a-trusted-certificate) (quand le fichier ne peut pas être
+  lu, ils refusent leur broker jusqu'à ce qu'un utilisateur vérifie son certificat). Les autres gardent la validation
+  standard. Un certificat hors de sa période de validité n'est jamais approuvé : renouvelez les certificats expirés de
+  vos serveurs avant la mise à niveau.
 - **API REST** : les paramètres généraux du moteur se mettent à jour avec `PUT /api/engine/general` (au lieu de
   `PUT /api/engine/name`), et les points d'accès de contenu sont désactivés quand aucun transformateur North ne
   s'appliquait à l'API OIBus.
