@@ -102,7 +102,7 @@ const buildConfiguration = (): SouthConnectorEntity<SouthOPCUASettings, SouthOPC
   type: 'opcua',
   description: 'my test connector',
   enabled: true,
-  serverTrust: { identity: null, trustOnFirstUse: false },
+  serverTrust: { identity: null },
   settings: {
     url: 'opc.tcp://localhost:666/OPCUA/SimulationServer',
     connectionTimeout: 15000,

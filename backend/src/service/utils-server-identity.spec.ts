@@ -202,7 +202,7 @@ describe('Service utils server identity', () => {
   });
 
   it('should not trust any identity by default', () => {
-    assert.deepStrictEqual(NO_SERVER_TRUST, { identity: null, trustOnFirstUse: false });
+    assert.deepStrictEqual(NO_SERVER_TRUST, { identity: null });
     assert.ok(Object.isFrozen(NO_SERVER_TRUST));
   });
 });

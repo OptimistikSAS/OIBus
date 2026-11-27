@@ -536,17 +536,6 @@ describe('NorthConnector', () => {
       assert.deepStrictEqual(north.getPendingServerIdentity(), { identity: presented, status: 'unknown' });
     });
 
-    it('should save in its configuration the identity trusted on first use', () => {
-      north.connectorConfiguration = { ...north.connectorConfiguration, serverTrust: { identity: null, trustOnFirstUse: true } };
-
-      assert.strictEqual(north['verifyServerIdentity'](presented), true);
-      assert.deepStrictEqual(north.connectorConfiguration.serverTrust, {
-        identity: { ...presented, trustedBy: 'system', trustedAt: testData.constants.dates.FAKE_NOW },
-        trustOnFirstUse: false
-      });
-      assert.strictEqual(north.isServerNotTrusted(), false);
-    });
-
     it('should keep the content in the cache without sending it while the server is not trusted', async () => {
       north.connectorConfiguration.caching.error.retryCount = 0;
       north['verifyServerIdentity'](presented);

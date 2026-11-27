@@ -399,13 +399,12 @@ describe('OIAnalytics Session Service', () => {
     });
 
     it('should send the trust of a connector, or of a side of a history query, in the identity of its server', async () => {
-      const southTrust: ServerTrustState = { identity: null, trustOnFirstUse: false, pending: null };
+      const southTrust: ServerTrustState = { identity: null, pending: null };
       const northTrust: ServerTrustState = {
         identity: null,
-        trustOnFirstUse: false,
         pending: { identity: { type: 'ssh-host-key', fingerprint: 'SHA256:north', details: { keyType: 'ssh-ed25519' } }, status: 'unknown' }
       };
-      const historyTrust: ServerTrustState = { identity: null, trustOnFirstUse: true, pending: null };
+      const historyTrust: ServerTrustState = { identity: null, pending: null };
       southService.getServerTrustState.mock.mockImplementation(() => southTrust);
       northService.getServerTrustState.mock.mockImplementation(() => northTrust);
       historyQueryService.getServerTrustState.mock.mockImplementation(() => historyTrust);
@@ -436,7 +435,7 @@ describe('OIAnalytics Session Service', () => {
     });
 
     it('should send the identity the server presents now, when requested, or why it could not be retrieved', async () => {
-      const trust: ServerTrustState = { identity: null, trustOnFirstUse: false, pending: null };
+      const trust: ServerTrustState = { identity: null, pending: null };
       const presented: PresentedServerIdentity = {
         identity: { type: 'ssh-host-key', fingerprint: 'SHA256:north', details: { keyType: 'ssh-ed25519' } },
         status: 'unknown'

@@ -20,6 +20,7 @@ import {
   HomeMetrics,
   OIBusInfo
 } from '../../shared/model/api/engine.model';
+import { ServerIdentityReviewDTO } from '../../shared/model/api/server-identity.model';
 import { OIBusContent } from '../../shared/model/common/content.model';
 import { GetUserInfo } from '../../shared/model/common/types';
 import {
@@ -31,6 +32,7 @@ import {
   FileCacheContent,
   WebServerHttpsSettings
 } from '../../shared/model/domain/engine.model';
+import { PresentedServerIdentity } from '../../shared/model/domain/server-identity.model';
 
 import DataStreamEngine from '../engine/data-stream-engine';
 import type { CertificateKeyPair } from '../model/certificate.model';
@@ -504,6 +506,45 @@ export default class OIBusService {
       engine: this.metrics,
       souths: this.engine.getAllSouthMetrics()
     };
+  }
+
+  /**
+   * The connectors, the sides of the history queries and the registration with OIAnalytics refusing their server, which
+   * presented an identity not trusted at their last connection: each awaits a user to review this identity and trust it.
+   */
+  getServerIdentityReviews(): Array<ServerIdentityReviewDTO> {
+    const reviews: Array<ServerIdentityReviewDTO> = [];
+    const add = (review: Omit<ServerIdentityReviewDTO, 'status'>, getPending: () => PresentedServerIdentity | null) => {
+      let pending: PresentedServerIdentity | null = null;
+      try {
+        pending = getPending();
+      } catch {
+        // not in the engine
+      }
+      if (pending && pending.status !== 'trusted') {
+        reviews.push({ ...review, status: pending.status });
+      }
+    };
+    for (const south of this.southService.list()) {
+      add({ type: 'south', id: south.id, name: south.name, side: null }, () =>
+        this.engine.getSouth(south.id).south.getPendingServerIdentity()
+      );
+    }
+    for (const north of this.northService.list()) {
+      add({ type: 'north', id: north.id, name: north.name, side: null }, () =>
+        this.engine.getNorth(north.id).north.getPendingServerIdentity()
+      );
+    }
+    for (const historyQuery of this.historyQueryService.list()) {
+      for (const side of ['south', 'north'] as const) {
+        add(
+          { type: 'history-query', id: historyQuery.id, name: historyQuery.name, side },
+          () => this.engine.getHistoryQuery(historyQuery.id).historyQuery.getServerIdentityVerifier(side).pendingIdentity
+        );
+      }
+    }
+    add({ type: 'registration', id: null, name: null, side: null }, () => this.oIAnalyticsRegistrationService.pendingServerIdentity);
+    return reviews;
   }
 }
 

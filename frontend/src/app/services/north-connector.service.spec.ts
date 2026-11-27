@@ -44,7 +44,7 @@ function paramsOf(request: TestRequest): Record<string, string | null> {
 
 const serverIdentity = testData.serverTrust.identities.sshHostKey;
 const presentedServerIdentity = testData.serverTrust.presented.changed;
-const serverTrustState = testData.serverTrust.states.trustOnFirstUse;
+const serverTrustState = testData.serverTrust.states.trusted;
 
 const northTypes: Array<NorthType> = [
   { id: 'console', category: 'debug', types: ['file'] },

@@ -382,7 +382,7 @@ export default class HistoryQueryRepository {
 
   /**
    * Save the trust of a side of the history query in the identity of its server: a user trusting the identity its server
-   * presented, or the history query trusting it at its first connection (`system`, not audited).
+   * presented.
    */
   updateServerTrust(id: string, side: 'south' | 'north', serverTrust: ServerTrust, updatedBy: string): void {
     const before = this.findHistoryById(id);
@@ -391,16 +391,12 @@ export default class HistoryQueryRepository {
     }
     const column = side === 'south' ? 'south_server_trust' : 'north_server_trust';
     const transaction = this.database.transaction(() => {
-      if (updatedBy === 'system') {
-        // Trusted by the history query at its first connection: not an edition of the history query
-        this.database.prepare(`UPDATE ${HISTORY_QUERIES_TABLE} SET ${column} = ? WHERE id = ?;`).run(JSON.stringify(serverTrust), id);
-      } else {
-        this.database
-          .prepare(
-            `UPDATE ${HISTORY_QUERIES_TABLE} SET ${column} = ?, updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?;`
-          )
-          .run(JSON.stringify(serverTrust), updatedBy, id);
-      }
+      this.database
+        .prepare(
+          `UPDATE ${HISTORY_QUERIES_TABLE} SET ${column} = ?, updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?;`
+        )
+        .run(JSON.stringify(serverTrust), updatedBy, id);
+
       this.auditService.record(
         'history_query',
         id,
@@ -413,7 +409,7 @@ export default class HistoryQueryRepository {
   }
   /**
    * Selects a trusted certificate of the store in the settings of a side, to validate the certificate of its server (the
-   * TLS connectors, see `serverTrustInCertificateStore`), no longer trusting the identity received at the first connection
+   * TLS connectors, see `serverTrustInCertificateStore`)
    */
   trustCertificate(id: string, side: 'south' | 'north', certificateId: string, updatedBy: string, settingsKey?: string): void {
     const before = this.findHistoryById(id);
@@ -425,19 +421,13 @@ export default class HistoryQueryRepository {
     const path = toTrustSettingsJsonPath(settingsKey);
     const transaction = this.database.transaction(() => {
       const settings = `json_set(${settingsColumn}, '${path}.certificateValidation', 'trusted', '${path}.trustedCertificateId', ?)`;
-      const serverTrust = JSON.stringify({ identity: null, trustOnFirstUse: false });
-      if (updatedBy === 'system') {
-        // Trusted by the history query at its first connection: not an edition of the history query
-        this.database
-          .prepare(`UPDATE ${HISTORY_QUERIES_TABLE} SET ${settingsColumn} = ${settings}, ${trustColumn} = ? WHERE id = ?;`)
-          .run(certificateId, serverTrust, id);
-      } else {
-        this.database
-          .prepare(
-            `UPDATE ${HISTORY_QUERIES_TABLE} SET ${settingsColumn} = ${settings}, ${trustColumn} = ?, updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?;`
-          )
-          .run(certificateId, serverTrust, updatedBy, id);
-      }
+      const serverTrust = JSON.stringify({ identity: null });
+      this.database
+        .prepare(
+          `UPDATE ${HISTORY_QUERIES_TABLE} SET ${settingsColumn} = ${settings}, ${trustColumn} = ?, updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?;`
+        )
+        .run(certificateId, serverTrust, updatedBy, id);
+
       this.auditService.record(
         'history_query',
         id,

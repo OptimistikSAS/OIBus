@@ -438,7 +438,7 @@ export default class HistoryQueryService {
     const serverTrust = side === 'south' ? historyQuery.southServerTrust : historyQuery.northServerTrust;
     if (this.trustsCertificateStore(historyQuery, side)) {
       return {
-        ...toCertificateStoreServerTrust(this.getCertificateStoreTrustSettings(historyQuery, side), serverTrust, id =>
+        ...toCertificateStoreServerTrust(this.getCertificateStoreTrustSettings(historyQuery, side), id =>
           this.southService.findCertificate(id)
         ),
         pending
@@ -531,7 +531,7 @@ export default class HistoryQueryService {
       this.historyQueryRepository.updateServerTrust(
         historyId,
         side,
-        { identity: toTrustedServerIdentity(identity, trustedBy, DateTime.now().toUTC().toISO()!), trustOnFirstUse: false },
+        { identity: toTrustedServerIdentity(identity, trustedBy, DateTime.now().toUTC().toISO()!) },
         trustedBy
       );
     }

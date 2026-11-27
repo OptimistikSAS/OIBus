@@ -23,7 +23,6 @@ class ServerTrustPanelComponentTester {
   readonly reviewButton = this.root.getByRole('button', { name: 'Review and trust' });
   readonly trustedBy = this.root.getByCss('#server-trusted-by');
   readonly fingerprint = this.root.getByCss('#server-identity-fingerprint');
-  readonly noIdentity = this.root.getByCss('#no-server-identity');
 
   constructor(serverTrust: ServerTrustStateDTO, titleKey?: string) {
     this.fixture.componentRef.setInput('serverTrust', serverTrust);
@@ -52,17 +51,6 @@ describe('ServerTrustPanelComponent', () => {
       );
   });
 
-  test('should tell the identity of the first connection is trusted, for another client than a connector', async () => {
-    const tester = new ServerTrustPanelComponentTester(states.trustOnFirstUse);
-    tester.fixture.componentRef.setInput('trustOnFirstUseKey', 'oia-module.registration.server-trust.trust-on-first-use');
-
-    await expect
-      .element(tester.noIdentity)
-      .toHaveTextContent(
-        'No certificate trusted yet: OIBus trusts the certificate OIAnalytics presents at its next connection, and adds it to the certificate store.'
-      );
-  });
-
   test('should display the identity trusted', async () => {
     const tester = new ServerTrustPanelComponentTester(states.trusted);
 
@@ -70,24 +58,13 @@ describe('ServerTrustPanelComponent', () => {
     await expect.element(tester.trustedBy).toHaveTextContent('Trusted by Admin on 1 Jan 2026, 01:00');
     await expect.element(tester.fingerprint).toHaveTextContent(trustedIdentities.sshHostKey.fingerprint);
     await expect.element(tester.notTrusted).not.toBeInTheDocument();
-    await expect.element(tester.noIdentity).not.toBeInTheDocument();
   });
 
-  test.each([
-    { serverTrust: states.none, text: null },
-    {
-      serverTrust: states.trustOnFirstUse,
-      text: 'No identity trusted yet: the connector trusts the identity its server presents at its first connection.'
-    }
-  ])('should tell that no identity is trusted yet (trustOnFirstUse: $serverTrust.trustOnFirstUse)', async ({ serverTrust, text }) => {
-    const tester = new ServerTrustPanelComponentTester(serverTrust);
+  test('should show no identity when none is trusted nor refused', async () => {
+    // the page shows no panel then (see toDisplayedServerTrust)
+    const tester = new ServerTrustPanelComponentTester(states.none);
 
-    if (text) {
-      await expect.element(tester.noIdentity).toHaveTextContent(text);
-    } else {
-      // the page shows no panel then (see toDisplayedServerTrust)
-      await expect.element(tester.noIdentity).not.toBeInTheDocument();
-    }
+    await expect.element(tester.title).toBeInTheDocument();
     await expect.element(tester.trustedBy).not.toBeInTheDocument();
     await expect.element(tester.fingerprint).not.toBeInTheDocument();
     await expect.element(tester.notTrusted).not.toBeInTheDocument();
@@ -102,7 +79,6 @@ describe('ServerTrustPanelComponent', () => {
       .element(tester.notTrustedMessage)
       .toHaveTextContent('The connector refused to connect: its server presents an identity which is not trusted.');
     await expect.element(tester.notTrusted).toHaveClass('alert-danger');
-    await expect.element(tester.noIdentity).not.toBeInTheDocument();
 
     await tester.reviewButton.click();
 

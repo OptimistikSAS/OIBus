@@ -652,7 +652,7 @@ describe('EditNorthComponent', () => {
           'sftp'
         );
         expect(northConnectorService.create).toHaveBeenCalledWith(
-          expect.objectContaining({ name: 'New north', serverTrust: { identity, trustOnFirstUse: false } }),
+          expect.objectContaining({ name: 'New north', serverTrust: { identity } }),
           ''
         );
       });
@@ -702,7 +702,7 @@ describe('EditNorthComponent', () => {
 
       test('should test the connection with the identity the connector trusts', async () => {
         const trusted = testData.serverTrust.trustedIdentities.otherSshHostKey;
-        northConnector.serverTrust = { identity: trusted, trustOnFirstUse: false };
+        northConnector.serverTrust = { identity: trusted };
         modalService.mockClosedModal(testModal);
         const tester = new EditNorthComponentTester();
         await tester.goTo('settings');
@@ -732,7 +732,7 @@ describe('EditNorthComponent', () => {
           expect(trustModal.prepare).toHaveBeenCalledWith('save', presentedIdentity, null);
           expect(northConnectorService.update).toHaveBeenCalledWith(
             'northId1',
-            expect.objectContaining({ name: 'North 1', serverTrust: { identity, trustOnFirstUse: false } })
+            expect.objectContaining({ name: 'North 1', serverTrust: { identity } })
           );
           expect(TestBed.inject(FormServerTrustService).get('north')).toEqual(identity);
         }
@@ -765,16 +765,11 @@ describe('EditNorthComponent', () => {
       });
 
       test.each([
-        { description: 'is trusted', presented$: of(presented.trusted), trustOnFirstUse: false },
-        {
-          description: 'is trusted at the first connection',
-          presented$: of(presented.unknown),
-          trustOnFirstUse: true
-        },
-        { description: 'is not checked', presented$: of(null), trustOnFirstUse: false },
-        { description: 'cannot be retrieved', presented$: throwError(() => new Error('unreachable')), trustOnFirstUse: false }
-      ])('should save directly when the identity of the server $description', async ({ presented$, trustOnFirstUse }) => {
-        northConnector.serverTrust = { identity: null, trustOnFirstUse };
+        { description: 'is trusted', presented$: of(presented.trusted) },
+        { description: 'is not checked', presented$: of(null) },
+        { description: 'cannot be retrieved', presented$: throwError(() => new Error('unreachable')) }
+      ])('should save directly when the identity of the server $description', async ({ presented$ }) => {
+        northConnector.serverTrust = { identity: null };
         northConnectorService.retrieveServerIdentity.mockReturnValue(presented$);
         const tester = new EditNorthComponentTester();
         await expect.element(tester.name).toHaveValue('North 1');

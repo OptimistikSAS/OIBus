@@ -30,8 +30,7 @@ const trustedSshHostKey: ServerTrust = {
     details: { keyType: 'ssh-ed25519' },
     trustedBy: 'trustUser',
     trustedAt: '2026-01-01T00:00:00.000Z'
-  },
-  trustOnFirstUse: false
+  }
 };
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
@@ -469,25 +468,12 @@ describe('NorthConnectorRepository', () => {
     assert.deepStrictEqual(repository.findNorthById(north.id)!.serverTrust, trustedSshHostKey);
     assert.deepStrictEqual(repository.findAllNorthFull().find(n => n.id === north.id)!.serverTrust, trustedSshHostKey);
 
-    repository.saveNorth({ ...repository.findNorthById(north.id)!, serverTrust: { identity: null, trustOnFirstUse: true } }, false);
-    assert.deepStrictEqual(repository.findNorthById(north.id)!.serverTrust, { identity: null, trustOnFirstUse: true });
-  });
-
-  it('should not count the identity trusted at the first connection as an edition of the north connector', () => {
-    const north = newNorth('north trusting its first server', { serverTrust: { identity: null, trustOnFirstUse: true } });
-    repository.saveNorth(north, true);
-    const before = repository.findNorthById(north.id)!;
-
-    repository.updateServerTrust(north.id, trustedSshHostKey, 'system');
-
-    const updated = repository.findNorthById(north.id)!;
-    assert.deepStrictEqual(updated.serverTrust, trustedSshHostKey);
-    assert.strictEqual(updated.updatedBy, before.updatedBy);
-    assert.strictEqual(updated.updatedAt, before.updatedAt);
+    repository.saveNorth({ ...repository.findNorthById(north.id)!, serverTrust: { identity: null } }, false);
+    assert.deepStrictEqual(repository.findNorthById(north.id)!.serverTrust, { identity: null });
   });
 
   it('should update the server trust of a north connector and audit it', () => {
-    const north = newNorth('north trusting its server', { serverTrust: { identity: null, trustOnFirstUse: true } });
+    const north = newNorth('north trusting its server', { serverTrust: { identity: null } });
     repository.saveNorth(north, true);
 
     const calls = auditsDuring(() => repository.updateServerTrust(north.id, trustedSshHostKey, 'trustUser'));
@@ -498,12 +484,12 @@ describe('NorthConnectorRepository', () => {
     assert.strictEqual(calls.length, 1);
     const [entityType, entityId, action, previous, next, userId] = calls[0];
     assert.deepStrictEqual([entityType, entityId, action, userId], ['north_connector', north.id, 'UPDATE', 'trustUser']);
-    assert.deepStrictEqual(previous!.serverTrust, { identity: null, trustOnFirstUse: true });
+    assert.deepStrictEqual(previous!.serverTrust, { identity: null });
     assert.deepStrictEqual(next!.serverTrust, trustedSshHostKey);
   });
 
   it('should select a trusted certificate in the settings of a north connector, and audit it', () => {
-    const north = newNorth('north trusting a certificate', { serverTrust: { identity: null, trustOnFirstUse: true } });
+    const north = newNorth('north trusting a certificate', { serverTrust: { identity: null } });
     repository.saveNorth(north, true);
 
     const calls = auditsDuring(() => repository.trustCertificate(north.id, 'trustedId', 'trustUser'));
@@ -511,7 +497,7 @@ describe('NorthConnectorRepository', () => {
     const updated = repository.findNorthById(north.id)!;
     assert.strictEqual((updated.settings as unknown as Record<string, unknown>).certificateValidation, 'trusted');
     assert.strictEqual((updated.settings as unknown as Record<string, unknown>).trustedCertificateId, 'trustedId');
-    assert.deepStrictEqual(updated.serverTrust, { identity: null, trustOnFirstUse: false });
+    assert.deepStrictEqual(updated.serverTrust, { identity: null });
     assert.strictEqual(updated.updatedBy, 'trustUser');
     assert.strictEqual(calls.length, 1);
     assert.throws(() => repository.trustCertificate('unknown-north', 'trustedId', 'trustUser'), NotFoundError);
