@@ -351,10 +351,8 @@ export default class SouthService {
     const manifest = this.getManifest(southConnector.type);
     if (manifest.serverTrustInCertificateStore) {
       return {
-        ...toCertificateStoreServerTrust(
-          getCertificateStoreTrustSettings(manifest, southConnector.settings),
-          southConnector.serverTrust,
-          id => this.certificateService.findById(id)
+        ...toCertificateStoreServerTrust(getCertificateStoreTrustSettings(manifest, southConnector.settings), id =>
+          this.certificateService.findById(id)
         ),
         pending
       };
@@ -426,7 +424,7 @@ export default class SouthService {
     } else {
       this.southConnectorRepository.updateServerTrust(
         southId,
-        { identity: toTrustedServerIdentity(identity, trustedBy, DateTime.now().toUTC().toISO()!), trustOnFirstUse: false },
+        { identity: toTrustedServerIdentity(identity, trustedBy, DateTime.now().toUTC().toISO()!) },
         trustedBy
       );
     }
@@ -478,9 +476,7 @@ export default class SouthService {
       description: '',
       enabled: false,
       settings: testSettings,
-      // A connector of a former version trusts the identity of its first connection, not a throwaway one: the identity is
-      // reviewed first (see testConnectionWithServerIdentity)
-      serverTrust: { ...savedServerTrust, trustOnFirstUse: false },
+      serverTrust: savedServerTrust,
       name: southConnector ? southConnector.name : `${southType}:test-connection`,
       items: [] as Array<SouthConnectorItemEntity<SouthItemSettings>>,
       groups: [] as Array<SouthItemGroupEntityLight>,
@@ -763,8 +759,7 @@ export default class SouthService {
         enabled: false,
         description: '',
         settings: testConnectorSettings,
-        // A connector of a former version trusts the identity of its first connection, not a throwaway one
-        serverTrust: { ...savedServerTrust, trustOnFirstUse: false },
+        serverTrust: savedServerTrust,
         name: `${southType}:test-connection`,
         items: [testItemToRun],
         groups: [] as Array<SouthItemGroupEntityLight>,

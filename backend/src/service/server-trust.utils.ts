@@ -37,12 +37,12 @@ export const toServerTrust = (command: ServerTrustCommandDTO | undefined, curren
     return current ?? { ...NO_SERVER_TRUST };
   }
   if (!command.identity) {
-    return { identity: null, trustOnFirstUse: command.trustOnFirstUse ?? false };
+    return { identity: null };
   }
   if (current?.identity && getServerIdentityTrustStatus(command.identity, current.identity) === 'trusted') {
-    return { identity: current.identity, trustOnFirstUse: false };
+    return { identity: current.identity };
   }
-  return { identity: toTrustedServerIdentity(command.identity, user, DateTime.now().toUTC().toISO()!), trustOnFirstUse: false };
+  return { identity: toTrustedServerIdentity(command.identity, user, DateTime.now().toUTC().toISO()!) };
 };
 
 /**
@@ -50,15 +50,14 @@ export const toServerTrust = (command: ServerTrustCommandDTO | undefined, curren
  */
 export const toImportedServerTrust = (command: ServerTrustCommandDTO | undefined, importedBy: string): ServerTrust => {
   if (!command?.identity) {
-    return { identity: null, trustOnFirstUse: command?.trustOnFirstUse ?? false };
+    return { identity: null };
   }
   return {
     identity: toTrustedServerIdentity(
       command.identity,
       command.identity.trustedBy ?? importedBy,
       command.identity.trustedAt ?? DateTime.now().toUTC().toISO()!
-    ),
-    trustOnFirstUse: false
+    )
   };
 };
 
@@ -77,7 +76,7 @@ export const resolveTestedServerTrust = async (
   }
   const presented = await retrieveServerIdentity();
   if (presented && sameFingerprint(presented.fingerprint, trustedFingerprint)) {
-    return { identity: toTrustedServerIdentity(presented, '', ''), trustOnFirstUse: false };
+    return { identity: toTrustedServerIdentity(presented, '', '') };
   }
   return saved;
 };
@@ -173,8 +172,7 @@ export const toServerNotTrustedError = (
 };
 
 export const toServerTrustDTO = (serverTrust: ServerTrust, getUserInfo: GetUserInfo): ServerTrustDTO => ({
-  identity: serverTrust.identity ? { ...serverTrust.identity, trustedBy: getUserInfo(serverTrust.identity.trustedBy) } : null,
-  trustOnFirstUse: serverTrust.trustOnFirstUse
+  identity: serverTrust.identity ? { ...serverTrust.identity, trustedBy: getUserInfo(serverTrust.identity.trustedBy) } : null
 });
 
 export const toServerTrustStateDTO = (state: ServerTrustState, getUserInfo: GetUserInfo): ServerTrustStateDTO => ({
@@ -210,7 +208,7 @@ export const getCertificateStoreTrustSettings = (
 /**
  * For a connector trusting a certificate of the store (`serverTrustInCertificateStore`): the identity trusted in its form
  * (the certificate a connection test showed) is added to the store and selected in its settings, its own trust keeping no
- * identity but whether it trusts the certificate received at its first connection. Other connectors keep their trust.
+ * identity. Other connectors keep their trust.
  * `trustSettings` are where the connector selects the certificate (see `getCertificateStoreTrustSettings`).
  */
 export const trustFormCertificateInStore = (
@@ -225,15 +223,10 @@ export const trustFormCertificateInStore = (
   }
   const certificate = command?.identity?.type === 'x509' ? (command.identity.details as X509ServerIdentityDetails).certificate : undefined;
   if (!certificate || !trustSettings) {
-    // the certificate received at the first connection is only trusted while the settings ask for one without selecting it
-    const { certificateValidation, trustedCertificateId } = (trustSettings ?? {}) as Record<string, unknown>;
-    return {
-      identity: null,
-      trustOnFirstUse: serverTrust.trustOnFirstUse && certificateValidation === 'trusted' && !trustedCertificateId
-    };
+    return { identity: null };
   }
   Object.assign(trustSettings, { certificateValidation: 'trusted', trustedCertificateId: trustCertificate(certificate).id });
-  return { identity: null, trustOnFirstUse: false };
+  return { identity: null };
 };
 
 /**
@@ -242,7 +235,6 @@ export const trustFormCertificateInStore = (
  */
 export const toCertificateStoreServerTrust = (
   trustSettings: object | null,
-  serverTrust: ServerTrust,
   findCertificate: (certificateId: string) => { certificate: string; createdBy: string; createdAt: string }
 ): ServerTrust => {
   const { certificateValidation, trustedCertificateId } = (trustSettings ?? {}) as {
@@ -250,7 +242,7 @@ export const toCertificateStoreServerTrust = (
     trustedCertificateId?: unknown;
   };
   if (certificateValidation !== 'trusted' || typeof trustedCertificateId !== 'string') {
-    return { identity: null, trustOnFirstUse: serverTrust.trustOnFirstUse };
+    return { identity: null };
   }
   const certificate = findCertificate(trustedCertificateId);
   const x509 = new crypto.X509Certificate(certificate.certificate);
@@ -261,7 +253,6 @@ export const toCertificateStoreServerTrust = (
       x509.ca ? { ...identity, details: { ...(identity.details as X509ServerIdentityDetails), certificationAuthority: true } } : identity,
       certificate.createdBy,
       certificate.createdAt
-    ),
-    trustOnFirstUse: false
+    )
   };
 };

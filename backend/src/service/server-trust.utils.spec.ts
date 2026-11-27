@@ -45,71 +45,58 @@ describe('Server trust utils', () => {
 
   describe('toServerTrust', () => {
     it('should keep the current trust when the command has none', () => {
-      const current = { identity: trusted, trustOnFirstUse: false };
+      const current = { identity: trusted };
 
       assert.strictEqual(toServerTrust(undefined, current, 'user'), current);
-      assert.deepStrictEqual(toServerTrust(undefined, null, 'user'), { identity: null, trustOnFirstUse: false });
+      assert.deepStrictEqual(toServerTrust(undefined, null, 'user'), { identity: null });
     });
 
     it('should trust no identity', () => {
-      assert.deepStrictEqual(toServerTrust({ identity: null }, { identity: trusted, trustOnFirstUse: false }, 'user'), {
-        identity: null,
-        trustOnFirstUse: false
+      assert.deepStrictEqual(toServerTrust({ identity: null }, { identity: trusted }, 'user'), {
+        identity: null
       });
-      assert.deepStrictEqual(toServerTrust({ identity: null, trustOnFirstUse: true }, null, 'user'), {
-        identity: null,
-        trustOnFirstUse: true
+      assert.deepStrictEqual(toServerTrust({ identity: null }, null, 'user'), {
+        identity: null
       });
     });
 
     it('should keep who trusted the identity already trusted, and when', () => {
       assert.deepStrictEqual(
-        toServerTrust(
-          { identity: { ...identity, trustedBy: 'someone', trustedAt: 'never' } },
-          { identity: trusted, trustOnFirstUse: false },
-          'user'
-        ),
-        { identity: trusted, trustOnFirstUse: false }
+        toServerTrust({ identity: { ...identity, trustedBy: 'someone', trustedAt: 'never' } }, { identity: trusted }, 'user'),
+        { identity: trusted }
       );
     });
 
     it('should trust a new identity by the user saving the connector, now', () => {
       // who trusted it and when are not taken from the command
       assert.deepStrictEqual(
-        toServerTrust(
-          { identity: { ...other, trustedBy: 'someone', trustedAt: 'never' } },
-          { identity: trusted, trustOnFirstUse: true },
-          'user'
-        ),
-        { identity: { ...other, trustedBy: 'user', trustedAt: '2026-06-01T00:00:00.000Z' }, trustOnFirstUse: false }
+        toServerTrust({ identity: { ...other, trustedBy: 'someone', trustedAt: 'never' } }, { identity: trusted }, 'user'),
+        { identity: { ...other, trustedBy: 'user', trustedAt: '2026-06-01T00:00:00.000Z' } }
       );
     });
   });
 
   describe('toImportedServerTrust', () => {
     it('should keep the trust as exported', () => {
-      assert.deepStrictEqual(toImportedServerTrust({ identity: trusted, trustOnFirstUse: false }, 'importer'), {
-        identity: trusted,
-        trustOnFirstUse: false
+      assert.deepStrictEqual(toImportedServerTrust({ identity: trusted }, 'importer'), {
+        identity: trusted
       });
-      assert.deepStrictEqual(toImportedServerTrust({ identity: null, trustOnFirstUse: true }, 'importer'), {
-        identity: null,
-        trustOnFirstUse: true
+      assert.deepStrictEqual(toImportedServerTrust({ identity: null }, 'importer'), {
+        identity: null
       });
-      assert.deepStrictEqual(toImportedServerTrust(undefined, 'importer'), { identity: null, trustOnFirstUse: false });
-      assert.deepStrictEqual(toImportedServerTrust({ identity: null }, 'importer'), { identity: null, trustOnFirstUse: false });
+      assert.deepStrictEqual(toImportedServerTrust(undefined, 'importer'), { identity: null });
+      assert.deepStrictEqual(toImportedServerTrust({ identity: null }, 'importer'), { identity: null });
     });
 
     it('should trust an identity exported without who trusted it by the importer, now', () => {
-      assert.deepStrictEqual(toImportedServerTrust({ identity, trustOnFirstUse: false }, 'importer'), {
-        identity: { ...identity, trustedBy: 'importer', trustedAt: DateTime.now().toUTC().toISO() },
-        trustOnFirstUse: false
+      assert.deepStrictEqual(toImportedServerTrust({ identity }, 'importer'), {
+        identity: { ...identity, trustedBy: 'importer', trustedAt: DateTime.now().toUTC().toISO() }
       });
     });
   });
 
   describe('resolveTestedServerTrust', () => {
-    const saved = { identity: trusted, trustOnFirstUse: false };
+    const saved = { identity: trusted };
 
     it('should give the saved trust without fingerprint, or with the saved one, without asking the server', async () => {
       const retrieve = mock.fn(async () => other);
@@ -121,8 +108,7 @@ describe('Server trust utils', () => {
 
     it('should trust the identity of the fingerprint trusted in the form when the server presents it', async () => {
       assert.deepStrictEqual(await resolveTestedServerTrust(saved, other.fingerprint, async () => other), {
-        identity: { ...other, trustedBy: '', trustedAt: '' },
-        trustOnFirstUse: false
+        identity: { ...other, trustedBy: '', trustedAt: '' }
       });
     });
 
@@ -131,8 +117,7 @@ describe('Server trust utils', () => {
 
       assert.strictEqual(await resolveTestedServerTrust(saved, 'ab:cd', retrieve), saved);
       assert.deepStrictEqual(await resolveTestedServerTrust(saved, 'ef01', retrieve), {
-        identity: { ...other, trustedBy: '', trustedAt: '' },
-        trustOnFirstUse: false
+        identity: { ...other, trustedBy: '', trustedAt: '' }
       });
       assert.strictEqual(await retrieveServerIdentityToTrust({ retrieveServerIdentity: async () => other }, 'ef-01'), other);
     });
@@ -270,14 +255,8 @@ describe('Server trust utils', () => {
       const trustCertificate = mock.fn((_certificate: string) => ({ id: 'trustedId' }));
 
       assert.deepStrictEqual(
-        trustFormCertificateInStore(
-          settings,
-          { identity: null, trustOnFirstUse: true },
-          { identity: certificateIdentity },
-          true,
-          trustCertificate
-        ),
-        { identity: null, trustOnFirstUse: false }
+        trustFormCertificateInStore(settings, { identity: null }, { identity: certificateIdentity }, true, trustCertificate),
+        { identity: null }
       );
       assert.deepStrictEqual(trustCertificate.mock.calls[0].arguments, ['-----BEGIN CERTIFICATE-----']);
       assert.deepStrictEqual(settings, { certificateValidation: 'trusted', trustedCertificateId: 'trustedId' });
@@ -287,24 +266,22 @@ describe('Server trust utils', () => {
       const trustCertificate = mock.fn((_certificate: string) => ({ id: 'trustedId' }));
 
       const awaiting = { certificateValidation: 'trusted', trustedCertificateId: null };
-      assert.deepStrictEqual(
-        trustFormCertificateInStore(awaiting, { identity: trusted, trustOnFirstUse: true }, { identity }, true, trustCertificate),
-        { identity: null, trustOnFirstUse: true }
-      );
+      assert.deepStrictEqual(trustFormCertificateInStore(awaiting, { identity: trusted }, { identity }, true, trustCertificate), {
+        identity: null
+      });
       assert.strictEqual(trustCertificate.mock.callCount(), 0);
     });
 
-    it('should no longer trust the certificate of the first connection once the settings do not await one', () => {
+    it('should keep no identity in the trust of a connector trusting the store, without trust in the command', () => {
       const trustCertificate = mock.fn((_certificate: string) => ({ id: 'trustedId' }));
 
       for (const settings of [
         { certificateValidation: 'standard', trustedCertificateId: null },
         { certificateValidation: 'trusted', trustedCertificateId: 'selected' }
       ]) {
-        assert.deepStrictEqual(
-          trustFormCertificateInStore(settings, { identity: null, trustOnFirstUse: true }, undefined, true, trustCertificate),
-          { identity: null, trustOnFirstUse: false }
-        );
+        assert.deepStrictEqual(trustFormCertificateInStore(settings, { identity: null }, undefined, true, trustCertificate), {
+          identity: null
+        });
       }
     });
 
@@ -312,20 +289,14 @@ describe('Server trust utils', () => {
       const trustCertificate = mock.fn((_certificate: string) => ({ id: 'trustedId' }));
 
       assert.deepStrictEqual(
-        trustFormCertificateInStore(
-          null,
-          { identity: null, trustOnFirstUse: true },
-          { identity: certificateIdentity },
-          true,
-          trustCertificate
-        ),
-        { identity: null, trustOnFirstUse: false }
+        trustFormCertificateInStore(null, { identity: null }, { identity: certificateIdentity }, true, trustCertificate),
+        { identity: null }
       );
       assert.strictEqual(trustCertificate.mock.callCount(), 0);
     });
 
     it('should keep the trust of the other connectors', () => {
-      const serverTrust = { identity: trusted, trustOnFirstUse: false };
+      const serverTrust = { identity: trusted };
 
       assert.strictEqual(
         trustFormCertificateInStore({}, serverTrust, { identity: certificateIdentity }, false, () => ({ id: 'id' })),
@@ -345,11 +316,11 @@ describe('Server trust utils', () => {
       certificate.sign(keys.privateKey, forge.md.sha256.create());
       const pem = forge.pki.certificateToPem(certificate);
 
-      const serverTrust = toCertificateStoreServerTrust(
-        { certificateValidation: 'trusted', trustedCertificateId: 'ca' },
-        { identity: null, trustOnFirstUse: false },
-        () => ({ certificate: pem, createdBy: 'admin', createdAt: '2026-01-01T00:00:00.000Z' })
-      );
+      const serverTrust = toCertificateStoreServerTrust({ certificateValidation: 'trusted', trustedCertificateId: 'ca' }, () => ({
+        certificate: pem,
+        createdBy: 'admin',
+        createdAt: '2026-01-01T00:00:00.000Z'
+      }));
 
       assert.strictEqual((serverTrust.identity!.details as X509ServerIdentityDetails).certificationAuthority, true);
     });
@@ -366,22 +337,19 @@ describe('Server trust utils', () => {
 
       const serverTrust = toCertificateStoreServerTrust(
         { certificateValidation: 'trusted', trustedCertificateId: 'trustedId' },
-        { identity: null, trustOnFirstUse: false },
         findCertificate
       );
       assert.strictEqual(serverTrust.identity!.fingerprint, new crypto.X509Certificate(pem).fingerprint256);
       assert.strictEqual(serverTrust.identity!.trustedBy, 'admin');
       assert.strictEqual(serverTrust.identity!.trustedAt, '2026-01-01T00:00:00.000Z');
       assert.strictEqual((serverTrust.identity!.details as X509ServerIdentityDetails).certificationAuthority, undefined);
-      assert.deepStrictEqual(toCertificateStoreServerTrust(null, { identity: null, trustOnFirstUse: true }, findCertificate), {
-        identity: null,
-        trustOnFirstUse: true
+      assert.deepStrictEqual(toCertificateStoreServerTrust(null, findCertificate), {
+        identity: null
       });
 
-      assert.deepStrictEqual(
-        toCertificateStoreServerTrust({ certificateValidation: 'standard' }, { identity: null, trustOnFirstUse: true }, findCertificate),
-        { identity: null, trustOnFirstUse: true }
-      );
+      assert.deepStrictEqual(toCertificateStoreServerTrust({ certificateValidation: 'standard' }, findCertificate), {
+        identity: null
+      });
     });
   });
 
@@ -444,17 +412,15 @@ describe('Server trust utils', () => {
   it('should give the trust with the user who trusted the identity', () => {
     const getUserInfo = (id: string) => ({ id, friendlyName: `${id} name` });
 
-    assert.deepStrictEqual(toServerTrustDTO({ identity: trusted, trustOnFirstUse: false }, getUserInfo), {
-      identity: { ...trusted, trustedBy: { id: 'admin', friendlyName: 'admin name' } },
-      trustOnFirstUse: false
+    assert.deepStrictEqual(toServerTrustDTO({ identity: trusted }, getUserInfo), {
+      identity: { ...trusted, trustedBy: { id: 'admin', friendlyName: 'admin name' } }
     });
-    assert.deepStrictEqual(toServerTrustDTO({ identity: null, trustOnFirstUse: true }, getUserInfo), {
+    assert.deepStrictEqual(toServerTrustDTO({ identity: null }, getUserInfo), {
+      identity: null
+    });
+    assert.deepStrictEqual(toServerTrustStateDTO({ identity: null, pending: { identity, status: 'unknown' } }, getUserInfo), {
       identity: null,
-      trustOnFirstUse: true
+      pending: { identity, status: 'unknown' }
     });
-    assert.deepStrictEqual(
-      toServerTrustStateDTO({ identity: null, trustOnFirstUse: false, pending: { identity, status: 'unknown' } }, getUserInfo),
-      { identity: null, trustOnFirstUse: false, pending: { identity, status: 'unknown' } }
-    );
   });
 });

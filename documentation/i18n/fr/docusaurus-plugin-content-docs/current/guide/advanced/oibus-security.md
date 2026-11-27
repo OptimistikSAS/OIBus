@@ -203,7 +203,9 @@ machine ne peut ainsi pas se faire passer pour le serveur afin de récupérer le
 - **Identité refusée** : quand le serveur présente une identité que le connecteur n'approuve pas, ou une autre que
   l'identité approuvée (son certificat ou sa clé d'hôte a été renouvelé, ou un autre serveur se fait passer pour lui), le
   connecteur refuse de se connecter et cesse de réessayer. La page du connecteur ou de la requête d'historique affiche
-  l'identité présentée : **Vérifier et approuver** l'approuve et redémarre le connecteur.
+  l'identité présentée : **Vérifier et approuver** l'approuve et redémarre le connecteur. La page d'accueil liste les
+  connecteurs, requêtes d'historique et l'enregistrement qui refusent leur serveur, chacun avec un lien vers sa page.
+  OIBus n'approuve jamais une identité de lui-même.
 - **Connecteurs TLS** : les connecteurs REST, OIAnalytics et MQTT, le connecteur PostgreSQL avec SSL, et
   l'enregistrement d'OIBus auprès d'OIAnalytics valident le certificat de leur serveur avec la validation **Standard**
   (les autorités de certification publiques), ou avec un **Certificat approuvé** du

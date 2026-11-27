@@ -3547,8 +3547,7 @@
           "changed": "Le certificat d'OIAnalytics n'est pas validé par le certificat approuvé : il a pu être renouvelé, ou un autre serveur peut se faire passer pour OIAnalytics. OIBus refuse de s'y connecter tant que cette identité n'est pas approuvée."
         },
         "trusted": "Identité d'OIAnalytics approuvée",
-        "trusted-in-form": "Identité d'OIAnalytics approuvée : son certificat est ajouté au magasin de certificats et sélectionné à l'enregistrement de l'inscription.",
-        "trust-on-first-use": "Aucun certificat approuvé pour l'instant : OIBus approuve le certificat que présente OIAnalytics à sa prochaine connexion, et l'ajoute au magasin de certificats."
+        "trusted-in-form": "Identité d'OIAnalytics approuvée : son certificat est ajouté au magasin de certificats et sélectionné à l'enregistrement de l'inscription."
       }
     },
     "commands": {
@@ -3649,6 +3648,15 @@
     "copyright": "Copyright (c) 2018-{{nowYear}} Optimistik SAS. Ce logiciel est distribué selon les termes de la licence EUPL-1.2."
   },
   "home": {
+    "server-identity-reviews": {
+      "message": "OIBus refuse de se connecter aux serveurs ci-dessous : ils présentent une identité qui n'est pas approuvée. Ouvrez chaque page, vérifiez l'identité du serveur et approuvez-la pour vous connecter.",
+      "south": "South {{ name }}",
+      "north": "North {{ name }}",
+      "history-query-south": "Requête d'historique {{ name }} (South)",
+      "history-query-north": "Requête d'historique {{ name }} (North)",
+      "registration": "Inscription auprès d'OIAnalytics",
+      "changed": "son identité a changé"
+    },
     "south": {
       "title": "South activés"
     },
@@ -3940,8 +3948,7 @@
         "changed": "Le connecteur a refusé de se connecter : son serveur présente une autre identité que celle approuvée."
       },
       "review": "Vérifier et approuver",
-      "trusted-by": "Approuvée par {{ user }} le {{ date }}",
-      "trust-on-first-use": "Aucune identité approuvée pour l'instant : le connecteur approuve l'identité que présente son serveur à sa première connexion."
+      "trusted-by": "Approuvée par {{ user }} le {{ date }}"
     }
   }
 }

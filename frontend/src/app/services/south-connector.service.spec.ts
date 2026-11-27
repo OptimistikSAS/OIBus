@@ -114,7 +114,7 @@ describe('SouthConnectorService', () => {
   test('should load the certificates again once a server is trusted, adding its certificate to the store', async () => {
     const certificateService = TestBed.inject(CertificateService);
     const refreshList = vi.spyOn(certificateService, 'refreshList').mockImplementation(() => undefined);
-    const trusting = { ...testData.south.command, serverTrust: { identity: testData.serverTrust.identities.x509, trustOnFirstUse: false } };
+    const trusting = { ...testData.south.command, serverTrust: { identity: testData.serverTrust.identities.x509 } };
 
     await expectHttp(http, service.create(testData.south.command, ''), { method: 'POST', url: '/api/south' }, { response: south });
     await expectHttp(http, service.update('id1', testData.south.command), { method: 'PUT', url: '/api/south/id1' }, { response: null });

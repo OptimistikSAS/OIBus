@@ -277,7 +277,7 @@ export class RegisterOibusModalComponent {
       commandRetryInterval: formValue.commandRetryInterval,
       messageRetryInterval: formValue.messageRetryInterval,
       commandPermissions: { ...formValue.commandPermissions },
-      ...(this.trustedIdentity() ? { serverTrust: { identity: this.trustedIdentity()!, trustOnFirstUse: false } } : {})
+      ...(this.trustedIdentity() ? { serverTrust: { identity: this.trustedIdentity()! } } : {})
     };
   }
 

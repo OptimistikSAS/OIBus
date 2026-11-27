@@ -355,7 +355,7 @@ describe('NorthDetailComponent', () => {
     });
 
     test('should trust the identity of the server from the connection test', async () => {
-      northConnector.serverTrust = { identity: trustedIdentity, trustOnFirstUse: false };
+      northConnector.serverTrust = { identity: trustedIdentity };
       const testModal = createMock(TestConnectionResultModalComponent);
       modalService.mockClosedModal(testModal);
       const tester = new NorthDetailComponentTester();

@@ -107,7 +107,7 @@ describe('FormServerTrustService', () => {
       expect(tracker.identity).toEqual(identity);
       expect(service.get('south')).toEqual(identity);
       expect(service.get('north')).toBeNull();
-      expect(tracker.command()).toEqual({ identity, trustOnFirstUse: false });
+      expect(tracker.command()).toEqual({ identity });
     });
 
     test('should keep the identity when the settings still connect to the same server', () => {

@@ -100,7 +100,7 @@ const buildConfiguration = (
   type: 'mysql',
   description: 'my test connector',
   enabled: true,
-  serverTrust: { identity: null, trustOnFirstUse: false },
+  serverTrust: { identity: null },
   settings: {
     connectionSettings: {
       host: 'localhost',

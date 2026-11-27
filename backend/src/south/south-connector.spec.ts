@@ -538,25 +538,13 @@ describe('SouthConnector', () => {
         south.connectorConfiguration = {
           ...south.connectorConfiguration,
           serverTrust: {
-            identity: { ...presented, trustedBy: 'admin', trustedAt: testData.constants.dates.FAKE_NOW },
-            trustOnFirstUse: false
+            identity: { ...presented, trustedBy: 'admin', trustedAt: testData.constants.dates.FAKE_NOW }
           }
         };
 
         assert.strictEqual(south['verifyServerIdentity'](presented), true);
         assert.strictEqual(south.isServerNotTrusted(), false);
         assert.strictEqual(south.getPendingServerIdentity(), null);
-      });
-
-      it('should save in its configuration the identity trusted on first use', () => {
-        south.connectorConfiguration = { ...south.connectorConfiguration, serverTrust: { identity: null, trustOnFirstUse: true } };
-
-        assert.strictEqual(south['verifyServerIdentity'](presented), true);
-        assert.deepStrictEqual(south.connectorConfiguration.serverTrust, {
-          identity: { ...presented, trustedBy: 'system', trustedAt: testData.constants.dates.FAKE_NOW },
-          trustOnFirstUse: false
-        });
-        assert.strictEqual(south.isServerNotTrusted(), false);
       });
 
       it('should forget the pending identity when it starts', async () => {
