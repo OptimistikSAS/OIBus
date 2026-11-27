@@ -475,8 +475,7 @@ export default class SouthConnectorRepository {
   }
 
   /**
-   * Save the trust of the connector in the identity of its server: a user trusting the identity its server presented, or
-   * the connector trusting it at its first connection (`system`, not audited).
+   * Save the trust of the connector in the identity of its server: a user trusting the identity its server presented.
    */
   updateServerTrust(id: string, serverTrust: ServerTrust, updatedBy: string): void {
     const before = this.findSouthById(id);
@@ -484,16 +483,12 @@ export default class SouthConnectorRepository {
       throw new NotFoundError(`South connector "${id}" not found`);
     }
     const transaction = this.database.transaction(() => {
-      if (updatedBy === 'system') {
-        // Trusted by the connector at its first connection: not an edition of the connector
-        this.database.prepare(`UPDATE ${SOUTH_CONNECTORS_TABLE} SET server_trust = ? WHERE id = ?;`).run(JSON.stringify(serverTrust), id);
-      } else {
-        this.database
-          .prepare(
-            `UPDATE ${SOUTH_CONNECTORS_TABLE} SET server_trust = ?, updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?;`
-          )
-          .run(JSON.stringify(serverTrust), updatedBy, id);
-      }
+      this.database
+        .prepare(
+          `UPDATE ${SOUTH_CONNECTORS_TABLE} SET server_trust = ?, updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?;`
+        )
+        .run(JSON.stringify(serverTrust), updatedBy, id);
+
       this.auditService.record(
         'south_connector',
         id,
@@ -506,7 +501,7 @@ export default class SouthConnectorRepository {
   }
   /**
    * Selects a trusted certificate of the store in the settings, to validate the certificate of the server (the TLS
-   * connectors, see `serverTrustInCertificateStore`), no longer trusting the identity received at the first connection
+   * connectors, see `serverTrustInCertificateStore`)
    */
   trustCertificate(id: string, certificateId: string, updatedBy: string, settingsKey?: string): void {
     const before = this.findSouthById(id);
@@ -516,19 +511,13 @@ export default class SouthConnectorRepository {
     const path = toTrustSettingsJsonPath(settingsKey);
     const transaction = this.database.transaction(() => {
       const settings = `json_set(settings, '${path}.certificateValidation', 'trusted', '${path}.trustedCertificateId', ?)`;
-      const serverTrust = JSON.stringify({ identity: null, trustOnFirstUse: false });
-      if (updatedBy === 'system') {
-        // Trusted by the connector at its first connection: not an edition of the connector
-        this.database
-          .prepare(`UPDATE ${SOUTH_CONNECTORS_TABLE} SET settings = ${settings}, server_trust = ? WHERE id = ?;`)
-          .run(certificateId, serverTrust, id);
-      } else {
-        this.database
-          .prepare(
-            `UPDATE ${SOUTH_CONNECTORS_TABLE} SET settings = ${settings}, server_trust = ?, updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?;`
-          )
-          .run(certificateId, serverTrust, updatedBy, id);
-      }
+      const serverTrust = JSON.stringify({ identity: null });
+      this.database
+        .prepare(
+          `UPDATE ${SOUTH_CONNECTORS_TABLE} SET settings = ${settings}, server_trust = ?, updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?;`
+        )
+        .run(certificateId, serverTrust, updatedBy, id);
+
       this.auditService.record(
         'south_connector',
         id,

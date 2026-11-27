@@ -627,10 +627,9 @@ describe('HistoryQuery enabled', () => {
         details: { keyType: 'ssh-ed25519' },
         trustedBy: 'admin',
         trustedAt: testData.constants.dates.DATE_1
-      },
-      trustOnFirstUse: false
+      }
     };
-    const northServerTrust: ServerTrust = { identity: null, trustOnFirstUse: true };
+    const northServerTrust: ServerTrust = { identity: null };
 
     it('should give the verifier of the identity of the server of each side', () => {
       assert.strictEqual(historyQuery.getServerIdentityVerifier('south'), south.serverIdentityVerifier);

@@ -123,13 +123,11 @@ describe('OIAnalyticsRegistrationController', () => {
     it('should give the trust of the registration in the identity of OIAnalytics', () => {
       registrationService.getServerTrustState.mock.mockImplementation(() => ({
         identity: null,
-        trustOnFirstUse: false,
         pending: { identity, status: 'unknown' }
       }));
 
       assert.deepStrictEqual(controller.getServerTrust(mockRequest as CustomExpressRequest), {
         identity: null,
-        trustOnFirstUse: false,
         pending: { identity, status: 'unknown' }
       });
     });

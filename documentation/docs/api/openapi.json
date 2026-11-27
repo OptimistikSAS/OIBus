@@ -3462,7 +3462,7 @@
 					},
 					"trustedBy": {
 						"$ref": "#/components/schemas/UserInfo",
-						"description": "The user who trusted the identity (`system` for an identity trusted at the first connection after an upgrade)."
+						"description": "The user who trusted the identity."
 					},
 					"trustedAt": {
 						"$ref": "#/components/schemas/Instant",
@@ -3491,16 +3491,10 @@
 						],
 						"nullable": true,
 						"description": "The identity trusted, `null` when none is."
-					},
-					"trustOnFirstUse": {
-						"type": "boolean",
-						"description": "Whether the connector trusts the identity it receives at its next connection, when none is trusted: set on the\nconnectors which worked before the identity of their server was checked, so that their connection keeps working.",
-						"example": false
 					}
 				},
 				"required": [
-					"identity",
-					"trustOnFirstUse"
+					"identity"
 				],
 				"type": "object",
 				"additionalProperties": false
@@ -17832,11 +17826,6 @@
 						],
 						"nullable": true,
 						"description": "The identity to trust, `null` to trust none."
-					},
-					"trustOnFirstUse": {
-						"type": "boolean",
-						"description": "Whether the connector trusts the identity it receives at its next connection, when none is trusted (see\n`ServerTrust.trustOnFirstUse`). False when omitted.",
-						"example": false
 					}
 				},
 				"required": [
@@ -18069,11 +18058,6 @@
 						"nullable": true,
 						"description": "The identity trusted, `null` when none is."
 					},
-					"trustOnFirstUse": {
-						"type": "boolean",
-						"description": "Whether the connector trusts the identity it receives at its next connection, when none is trusted: set on the\nconnectors which worked before the identity of their server was checked, so that their connection keeps working.",
-						"example": false
-					},
 					"pending": {
 						"allOf": [
 							{
@@ -18086,7 +18070,6 @@
 				},
 				"required": [
 					"identity",
-					"trustOnFirstUse",
 					"pending"
 				],
 				"type": "object",
@@ -49820,6 +49803,63 @@
 				"type": "object",
 				"additionalProperties": false
 			},
+			"ServerIdentityReviewDTO": {
+				"description": "A connector, a side of a history query or the registration with OIAnalytics whose server presented an identity which is\nnot trusted at its last connection: it refuses its server until a user reviews this identity and trusts it from its page.",
+				"properties": {
+					"type": {
+						"type": "string",
+						"enum": [
+							"south",
+							"north",
+							"history-query",
+							"registration"
+						],
+						"description": "What refuses its server.",
+						"example": "south"
+					},
+					"id": {
+						"type": "string",
+						"nullable": true,
+						"description": "The id of the connector or history query, `null` for the registration.",
+						"example": "southId"
+					},
+					"name": {
+						"type": "string",
+						"nullable": true,
+						"description": "The name of the connector or history query, `null` for the registration.",
+						"example": "OPC UA server"
+					},
+					"side": {
+						"type": "string",
+						"enum": [
+							"south",
+							"north",
+							null
+						],
+						"nullable": true,
+						"description": "The side of the history query whose server is refused, `null` otherwise.",
+						"example": null
+					},
+					"status": {
+						"type": "string",
+						"enum": [
+							"unknown",
+							"changed"
+						],
+						"description": "How the identity presented compares with the trusted one: `unknown` when no identity is trusted, `changed` otherwise.",
+						"example": "unknown"
+					}
+				},
+				"required": [
+					"type",
+					"id",
+					"name",
+					"side",
+					"status"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
 			"EngineMemoryDumpDTO": {
 				"description": "Memory dump result Data Transfer Object.\nReturned after a heap snapshot has been written in the OIBus data folder.",
 				"properties": {
@@ -57679,6 +57719,33 @@
 				},
 				"description": "Returns the metrics displayed on the home page: the engine metrics and the metrics of every north and south connector",
 				"summary": "Retrieve home page metrics",
+				"tags": [
+					"Engine"
+				],
+				"security": [],
+				"parameters": []
+			}
+		},
+		"/api/engine/server-identity-reviews": {
+			"get": {
+				"operationId": "GetServerIdentityReviews",
+				"responses": {
+					"200": {
+						"description": "What refuses its server until its identity is reviewed and trusted",
+						"content": {
+							"application/json": {
+								"schema": {
+									"items": {
+										"$ref": "#/components/schemas/ServerIdentityReviewDTO"
+									},
+									"type": "array"
+								}
+							}
+						}
+					}
+				},
+				"description": "Returns the connectors, the sides of the history queries and the registration with OIAnalytics refusing their server,\nwhich presented an identity not trusted at their last connection: each awaits a user to review this identity and trust it",
+				"summary": "Retrieve the server identities to review",
 				"tags": [
 					"Engine"
 				],

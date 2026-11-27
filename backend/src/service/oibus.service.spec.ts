@@ -8,14 +8,20 @@ import v8 from 'node:v8';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import { EngineSettingsCommandDTO } from '../../shared/model/api/engine.model';
+import type { NorthSettings } from '../../shared/model/connector/north-settings.model';
+import type { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
 import { CacheContentUpdateCommand } from '../../shared/model/domain/engine.model';
+import type { PresentedServerIdentity, ServerIdentity } from '../../shared/model/domain/server-identity.model';
 
 import type DataStreamEngine from '../engine/data-stream-engine';
+import type HistoryQuery from '../engine/history-query';
 import type { Certificate, CertificateKeyPair } from '../model/certificate.model';
 import { EngineSettings } from '../model/engine.model';
 import { NotFoundError, OIBusValidationError } from '../model/types';
+import type NorthConnector from '../north/north-connector';
 import type EngineRepository from '../repository/config/engine.repository';
 import type EngineMetricsRepository from '../repository/metrics/engine-metrics.repository';
+import type SouthConnector from '../south/south-connector';
 import EncryptionServiceMock from '../tests/__mocks__/service/encryption-service.mock';
 import LoggerMock from '../tests/__mocks__/service/logger/logger.mock';
 import testData from '../tests/utils/test-data';
@@ -25,11 +31,15 @@ import type CertificateService from './certificate.service';
 import type HistoryQueryService from './history-query.service';
 import type IPFilterService from './ip-filter.service';
 import type LoggerService from './logger/logger.service';
+import type HistoryQueryMetricsService from './metrics/history-query-metrics.service';
+import type NorthConnectorMetricsService from './metrics/north-connector-metrics.service';
+import type SouthConnectorMetricsService from './metrics/south-connector-metrics.service';
 import type NorthService from './north.service';
 import type OIAnalyticsMessageService from './oia/oianalytics-message.service';
 import type OIAnalyticsRegistrationService from './oia/oianalytics-registration.service';
 import type OIBusServiceType from './oibus.service';
 import type { toEngineSettingsDTO as toEngineSettingsDTOType } from './oibus.service';
+import type ServerIdentityVerifier from './server-identity-verifier';
 import type SouthService from './south.service';
 import type UserService from './user.service';
 import type * as Utils from './utils';
@@ -802,6 +812,61 @@ describe('OIBus Service', () => {
     engine.getAllSouthMetrics.mock.mockImplementation(() => southMetrics);
 
     assert.deepStrictEqual(service.getHomeMetrics(), { norths: northMetrics, engine: testData.engine.metrics, souths: southMetrics });
+  });
+
+  it('should list what refuses its server until its identity is reviewed', () => {
+    const identity: ServerIdentity = { type: 'ssh-host-key', fingerprint: 'SHA256:abc', details: { keyType: 'ssh-ed25519' } };
+    const pendingOf = (status: PresentedServerIdentity['status']): PresentedServerIdentity => ({ identity, status });
+    const [south, otherSouth] = testData.south.list;
+    const [north, otherNorth] = testData.north.list;
+    const [historyQuery, otherHistoryQuery] = testData.historyQueries.listLight;
+    southService.list.mock.mockImplementation(() => [south, otherSouth].map(entity => ({ ...entity, itemCount: 0, enabledItemCount: 0 })));
+    northService.list.mock.mockImplementation(() => [north, otherNorth]);
+    historyQueryService.list.mock.mockImplementation(() => [historyQuery, otherHistoryQuery]);
+    engine.getSouth.mock.mockImplementation(id => {
+      if (id !== south.id) {
+        throw new Error('not in the engine');
+      }
+      return {
+        south: createMock<SouthConnector<SouthSettings, SouthItemSettings>>({ getPendingServerIdentity: () => pendingOf('unknown') }),
+        metrics: createMock<SouthConnectorMetricsService>()
+      };
+    });
+    engine.getNorth.mock.mockImplementation(id => ({
+      north: createMock<NorthConnector<NorthSettings>>({
+        getPendingServerIdentity: () => (id === otherNorth.id ? pendingOf('changed') : null)
+      }),
+      metrics: createMock<NorthConnectorMetricsService>()
+    }));
+    engine.getHistoryQuery.mock.mockImplementation(id => {
+      if (id !== historyQuery.id) {
+        throw new Error('not in the engine');
+      }
+      return {
+        historyQuery: createMock<HistoryQuery>({
+          getServerIdentityVerifier: side =>
+            createMock<ServerIdentityVerifier>({ pendingIdentity: side === 'north' ? pendingOf('unknown') : pendingOf('trusted') })
+        }),
+        metrics: createMock<HistoryQueryMetricsService>()
+      };
+    });
+    Object.assign(oIAnalyticsRegistrationService, { pendingServerIdentity: pendingOf('changed') });
+
+    assert.deepStrictEqual(service.getServerIdentityReviews(), [
+      { type: 'south', id: south.id, name: south.name, side: null, status: 'unknown' },
+      { type: 'north', id: otherNorth.id, name: otherNorth.name, side: null, status: 'changed' },
+      { type: 'history-query', id: historyQuery.id, name: historyQuery.name, side: 'north', status: 'unknown' },
+      { type: 'registration', id: null, name: null, side: null, status: 'changed' }
+    ]);
+  });
+
+  it('should list nothing to review when every server is trusted', () => {
+    southService.list.mock.mockImplementation(() => []);
+    northService.list.mock.mockImplementation(() => []);
+    historyQueryService.list.mock.mockImplementation(() => []);
+    Object.assign(oIAnalyticsRegistrationService, { pendingServerIdentity: null });
+
+    assert.deepStrictEqual(service.getServerIdentityReviews(), []);
   });
 
   it('should get OIBus info', () => {

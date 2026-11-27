@@ -8,7 +8,6 @@ import type { OIBusContent } from '../../shared/model/common/content.model';
 import type { NorthSettings } from '../../shared/model/connector/north-settings.model';
 import type { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
 import type { CacheContentUpdateCommand, CacheSearchParam, HistoryQueryMetrics } from '../../shared/model/domain/engine.model';
-import type { ServerIdentity, TrustedServerIdentity } from '../../shared/model/domain/server-identity.model';
 
 import type { ConfigurationWorkflowEntity } from '../model/configuration-workflow.model';
 import type { HistoryQueryEntity, HistoryQueryEntityLight } from '../model/histor-query.model';
@@ -101,22 +100,6 @@ let engine: DataStreamEngineType;
 const northList: Array<NorthConnectorEntityLight> = testData.north.list;
 const southList: Array<SouthConnectorEntityLight> = testData.south.list.slice(0, 2);
 const historyList: Array<HistoryQueryEntityLight> = testData.historyQueries.listLight;
-
-// An identity trusted by a connector at its first connection
-const trustedOnFirstUse: TrustedServerIdentity = {
-  type: 'ssh-host-key',
-  fingerprint: 'SHA256:abc',
-  details: { keyType: 'ssh-ed25519' },
-  trustedBy: 'system',
-  trustedAt: testData.constants.dates.FAKE_NOW
-};
-
-// The certificate a connector trusting a certificate of the store trusted at its first connection
-const certificateTrustedOnFirstUse: ServerIdentity = {
-  type: 'x509',
-  fingerprint: 'AB:CD',
-  details: { keyType: 'rsa', certificate: '-----BEGIN CERTIFICATE-----' }
-};
 
 const loggedError = (text: string) => logger.error.mock.calls.some(c => String(c.arguments[0]).includes(text));
 const givenScanModes = (...scanModes: Array<ScanMode>) => scanModeRepository.findAll.mock.mockImplementation(() => scanModes);
@@ -433,42 +416,6 @@ describe('DataStreamEngine', () => {
       assert.strictEqual(calls.length, 1);
       assert.deepStrictEqual(calls[0].arguments, [northConfig.id]);
     });
-
-    it('should save the identity a north connector trusted on first use', () => {
-      // Started twice: the listener of the first start is replaced
-      engine.startNorth(testData.north.list[0].id);
-      engine.startNorth(testData.north.list[0].id);
-
-      mockedNorth1.serverIdentityVerifier.events.emit('trusted-on-first-use', trustedOnFirstUse);
-
-      assert.strictEqual(northConnectorRepository.updateServerTrust.mock.calls.length, 1);
-      assert.deepStrictEqual(northConnectorRepository.updateServerTrust.mock.calls[0].arguments, [
-        testData.north.list[0].id,
-        { identity: trustedOnFirstUse, trustOnFirstUse: false },
-        'system'
-      ]);
-      assert.strictEqual(oianalyticsMessageService.createFullConfigMessageIfNotPending.mock.calls.length, 1);
-    });
-
-    it('should add the certificate a north connector trusted on first use to the store, and select it', () => {
-      engine.startNorth(testData.north.list[0].id);
-      engine.startNorth(testData.north.list[0].id);
-
-      mockedNorth1.serverIdentityVerifier.events.emit('certificate-trusted-on-first-use', certificateTrustedOnFirstUse);
-
-      assert.deepStrictEqual(certificateService.trustServerCertificate.mock.calls[0].arguments, [
-        '-----BEGIN CERTIFICATE-----',
-        `${testData.north.list[0].name} server`,
-        'system'
-      ]);
-      assert.strictEqual(northConnectorRepository.trustCertificate.mock.calls.length, 1);
-      assert.deepStrictEqual(northConnectorRepository.trustCertificate.mock.calls[0].arguments.slice(0, 3), [
-        testData.north.list[0].id,
-        'trustedCertificateId',
-        'system'
-      ]);
-      assert.strictEqual(oianalyticsMessageService.createFullConfigMessageIfNotPending.mock.calls.length, 1);
-    });
   });
 
   describe('South Connector Management', () => {
@@ -633,67 +580,6 @@ describe('DataStreamEngine', () => {
       assert.ok(mockedNorth1.cacheContent.mock.calls.length > 0);
       assert.ok(mockedNorth2.cacheContent.mock.calls.length > 0);
     });
-
-    it('should save the identity a south connector trusted on first use', () => {
-      // Started twice: the listener of the first start is replaced
-      engine.startSouth(testData.south.list[0].id);
-      engine.startSouth(testData.south.list[0].id);
-
-      mockedSouth1.serverIdentityVerifier.events.emit('trusted-on-first-use', trustedOnFirstUse);
-
-      assert.strictEqual(southConnectorRepository.updateServerTrust.mock.calls.length, 1);
-      assert.deepStrictEqual(southConnectorRepository.updateServerTrust.mock.calls[0].arguments, [
-        testData.south.list[0].id,
-        { identity: trustedOnFirstUse, trustOnFirstUse: false },
-        'system'
-      ]);
-      assert.strictEqual(oianalyticsMessageService.createFullConfigMessageIfNotPending.mock.calls.length, 1);
-    });
-
-    it('should add the certificate a south connector trusted on first use to the store, and select it', () => {
-      engine.startSouth(testData.south.list[0].id);
-
-      mockedSouth1.serverIdentityVerifier.events.emit('certificate-trusted-on-first-use', certificateTrustedOnFirstUse);
-
-      assert.deepStrictEqual(certificateService.trustServerCertificate.mock.calls[0].arguments, [
-        '-----BEGIN CERTIFICATE-----',
-        `${testData.south.list[0].name} server`,
-        'system'
-      ]);
-      assert.deepStrictEqual(southConnectorRepository.trustCertificate.mock.calls[0].arguments.slice(0, 3), [
-        testData.south.list[0].id,
-        'trustedCertificateId',
-        'system'
-      ]);
-      assert.strictEqual(oianalyticsMessageService.createFullConfigMessageIfNotPending.mock.calls.length, 1);
-    });
-
-    it('should log an error when the certificate trusted on first use is missing', () => {
-      engine.startSouth(testData.south.list[0].id);
-
-      mockedSouth1.serverIdentityVerifier.events.emit('certificate-trusted-on-first-use', {
-        ...certificateTrustedOnFirstUse,
-        details: { keyType: 'rsa' }
-      });
-
-      assert.ok(loggedError('at its first connection: no certificate presented'));
-      assert.strictEqual(southConnectorRepository.trustCertificate.mock.calls.length, 0);
-    });
-  });
-
-  describe('saving the identity trusted on first use', () => {
-    it('should log an error instead of throwing it into the connection when the identity cannot be saved', async () => {
-      await engine.start([], southList, []);
-      southConnectorRepository.updateServerTrust.mock.mockImplementation(() => {
-        throw new Error('database is locked');
-      });
-      engine.startSouth(testData.south.list[0].id);
-
-      assert.doesNotThrow(() => mockedSouth1.serverIdentityVerifier.events.emit('trusted-on-first-use', trustedOnFirstUse));
-
-      assert.ok(loggedError('at its first connection: database is locked'));
-      assert.strictEqual(oianalyticsMessageService.createFullConfigMessageIfNotPending.mock.calls.length, 0);
-    });
   });
 
   describe('History Query Management', () => {
@@ -759,45 +645,6 @@ describe('DataStreamEngine', () => {
 
       assert.strictEqual(engine.getHistoryMetrics(testData.historyQueries.list[0].id), testData.historyQueries.metrics);
     });
-
-    for (const side of ['south', 'north'] as const) {
-      it(`should save the identity the ${side} of a history query trusted on first use`, () => {
-        // Started twice: the listeners of the first start are replaced
-        engine.startHistoryQuery(testData.historyQueries.list[0].id);
-        engine.startHistoryQuery(testData.historyQueries.list[0].id);
-
-        mockedHistoryQuery1.serverIdentityVerifiers[side].events.emit('trusted-on-first-use', trustedOnFirstUse);
-
-        assert.strictEqual(historyQueryRepository.updateServerTrust.mock.calls.length, 1);
-        assert.deepStrictEqual(historyQueryRepository.updateServerTrust.mock.calls[0].arguments, [
-          testData.historyQueries.list[0].id,
-          side,
-          { identity: trustedOnFirstUse, trustOnFirstUse: false },
-          'system'
-        ]);
-        assert.strictEqual(oianalyticsMessageService.createFullHistoryQueriesMessageIfNotPending.mock.calls.length, 1);
-        assert.strictEqual(oianalyticsMessageService.createFullConfigMessageIfNotPending.mock.calls.length, 0);
-      });
-
-      it(`should add the certificate the ${side} of a history query trusted on first use to the store, and select it`, () => {
-        engine.startHistoryQuery(testData.historyQueries.list[0].id);
-
-        mockedHistoryQuery1.serverIdentityVerifiers[side].events.emit('certificate-trusted-on-first-use', certificateTrustedOnFirstUse);
-
-        assert.deepStrictEqual(certificateService.trustServerCertificate.mock.calls[0].arguments, [
-          '-----BEGIN CERTIFICATE-----',
-          `${testData.historyQueries.list[0].name} ${side === 'south' ? 'South' : 'North'} server`,
-          'system'
-        ]);
-        assert.deepStrictEqual(historyQueryRepository.trustCertificate.mock.calls[0].arguments.slice(0, 4), [
-          testData.historyQueries.list[0].id,
-          side,
-          'trustedCertificateId',
-          'system'
-        ]);
-        assert.strictEqual(oianalyticsMessageService.createFullHistoryQueriesMessageIfNotPending.mock.calls.length, 1);
-      });
-    }
   });
 
   describe('Transformer Reload Management', () => {

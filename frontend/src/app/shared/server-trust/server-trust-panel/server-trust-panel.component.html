@@ -23,7 +23,5 @@
       [translateParams]="{ user: identity.trustedBy.friendlyName, date: identity.trustedAt | datetime: 'ff' }"
     ></p>
     <oib-server-identity [identity]="identity" />
-  } @else if (!serverTrust.pending && serverTrust.trustOnFirstUse) {
-    <p class="mb-0 text-body-secondary" id="no-server-identity" [translate]="trustOnFirstUseKey()"></p>
   }
 </section>

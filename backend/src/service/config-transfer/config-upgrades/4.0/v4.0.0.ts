@@ -540,22 +540,6 @@ export function withoutUserCertificateFiles(settings: Record<string, unknown>): 
 }
 
 /**
- * Whether a connector of this type, with these settings, checks the identity of its server: the OPC UA connectors (with
- * a security mode other than None) and the SFTP connectors, South or North.
- */
-export function checksServerIdentity(type: string, settings: Record<string, unknown> | null | undefined): boolean {
-  return type === 'sftp' || (type === 'opcua' && !!settings && settings.securityMode !== 'none');
-}
-
-/**
- * The trust of a connector in the identity of its server: none for a new connector, while one of a former version, which
- * worked without checking it, trusts the identity it receives at its first connection, so that it keeps working.
- */
-export function toServerTrust(type: string, settings: Record<string, unknown> | null | undefined): JsonObject {
-  return { identity: null, trustOnFirstUse: checksServerIdentity(type, settings) };
-}
-
-/**
  * The switch a TLS connector accepted any certificate with until now: its key, in the object attribute of its settings named
  * `settingsKey`, or in its settings themselves
  */
@@ -613,18 +597,18 @@ export function getCertificationAuthorityFile(
 
 /**
  * The settings of a TLS connector validating the certificate of its server (see `TRUSTED_CERTIFICATE_SWITCHES`): a
- * connector accepting any certificate until now trusts a certificate of the store, which it is to trust at its first
- * connection (it has none yet). A connector validating the certificate against the file of a certification authority
- * trusts this authority, added to the store (`certificationAuthorityId`, see `getCertificationAuthorityFile`), or else the
- * certificate received at its first connection when the file could not be added. The others keep the standard validation.
- * `null` for the other connectors.
+ * connector accepting any certificate until now validates it against a certificate of the store, none being selected yet:
+ * it refuses its server until a user reviews and trusts the certificate it presents. A connector validating the certificate
+ * against the file of a certification authority trusts this authority, added to the store (`certificationAuthorityId`,
+ * see `getCertificationAuthorityFile`), or awaits a review as well when the file could not be added. The others keep the
+ * standard validation. `null` for the other connectors.
  */
 export function toCertificateValidation(
   type: string,
   side: 'south' | 'north',
   settings: Record<string, unknown> | null | undefined,
   certificationAuthorityId: string | null = null
-): { settings: Record<string, unknown>; trustOnFirstUse: boolean } | null {
+): Record<string, unknown> | null {
   const trustedCertificateSwitch = TRUSTED_CERTIFICATE_SWITCHES[type]?.[side];
   if (!trustedCertificateSwitch || !settings) {
     return null;
@@ -639,7 +623,7 @@ export function toCertificateValidation(
       return null;
     }
     const converted = { ...switchSettings, certificateValidation: 'standard', trustedCertificateId: null };
-    return { settings: settingsKey ? { ...settings, [settingsKey]: converted } : converted, trustOnFirstUse: false };
+    return settingsKey ? { ...settings, [settingsKey]: converted } : converted;
   }
   const { [key]: switchValue, ...rest } = switchSettings as Record<string, unknown>;
   const acceptsAnyCertificate = rejects ? !switchValue : !!switchValue;
@@ -655,10 +639,7 @@ export function toCertificateValidation(
     const { [caFile.key]: _caFilePath, ...caFileSettings } = (convertedSettings[caFile.settingsKey] ?? {}) as Record<string, unknown>;
     convertedSettings = { ...convertedSettings, [caFile.settingsKey]: caFileSettings };
   }
-  return {
-    settings: convertedSettings,
-    trustOnFirstUse: acceptsAnyCertificate || (usesCertificationAuthority && !trustedCertificateId)
-  };
+  return convertedSettings;
 }
 
 /** The database souths whose work-units can now query in parallel, gaining a `maxParallelRun` setting */
@@ -1859,21 +1840,16 @@ function removeOPCUAUserCertificateFiles(config: JsonObject): void {
 }
 
 /**
- * The connectors and history queries gain the trust in the identity of their server (see `toServerTrust`): the OPC UA and
- * SFTP ones trust the identity they receive at their first connection.
+ * The connectors and history queries gain the trust in the identity of their server, none yet: the ones checking it (OPC
+ * UA with a security mode other than None, SFTP, and the TLS connectors) refuse their server until a user reviews and
+ * trusts the identity it presents.
  */
 function addServerTrust(config: JsonObject): void {
-  forEachSouth(config, null, south => {
-    const settings = south.settings as JsonObject;
-    setMissing(settings, 'serverTrust', toServerTrust(south.type as string, settings.settings as JsonObject | undefined));
-  });
-  forEachNorth(config, null, north => {
-    const settings = north.settings as JsonObject;
-    setMissing(settings, 'serverTrust', toServerTrust(north.type as string, settings.settings as JsonObject | undefined));
-  });
+  forEachSouth(config, null, south => setMissing(south.settings as JsonObject, 'serverTrust', { identity: null }));
+  forEachNorth(config, null, north => setMissing(north.settings as JsonObject, 'serverTrust', { identity: null }));
   forEachHistoryQuery(config, null, settings => {
-    setMissing(settings, 'southServerTrust', toServerTrust(settings.southType as string, settings.southSettings as JsonObject | undefined));
-    setMissing(settings, 'northServerTrust', toServerTrust(settings.northType as string, settings.northSettings as JsonObject | undefined));
+    setMissing(settings, 'southServerTrust', { identity: null });
+    setMissing(settings, 'northServerTrust', { identity: null });
   });
 }
 
@@ -1882,18 +1858,17 @@ function addServerTrust(config: JsonObject): void {
  * certificate (see `toCertificateValidation`), for the connectors and the history queries.
  */
 function useTrustedCertificates(config: JsonObject): void {
-  const convert = (entry: JsonObject, type: string, side: 'south' | 'north', settingsKey: string, trustKey: string): void => {
+  const convert = (entry: JsonObject, type: string, side: 'south' | 'north', settingsKey: string): void => {
     const converted = toCertificateValidation(type, side, entry[settingsKey] as JsonObject | undefined);
     if (converted) {
-      entry[settingsKey] = converted.settings as JsonObject;
-      entry[trustKey] = { identity: null, trustOnFirstUse: converted.trustOnFirstUse };
+      entry[settingsKey] = converted as JsonObject;
     }
   };
-  forEachSouth(config, null, south => convert(south.settings as JsonObject, south.type as string, 'south', 'settings', 'serverTrust'));
-  forEachNorth(config, null, north => convert(north.settings as JsonObject, north.type as string, 'north', 'settings', 'serverTrust'));
+  forEachSouth(config, null, south => convert(south.settings as JsonObject, south.type as string, 'south', 'settings'));
+  forEachNorth(config, null, north => convert(north.settings as JsonObject, north.type as string, 'north', 'settings'));
   forEachHistoryQuery(config, null, settings => {
-    convert(settings, settings.southType as string, 'south', 'southSettings', 'southServerTrust');
-    convert(settings, settings.northType as string, 'north', 'northSettings', 'northServerTrust');
+    convert(settings, settings.southType as string, 'south', 'southSettings');
+    convert(settings, settings.northType as string, 'north', 'northSettings');
   });
 }
 
@@ -2040,11 +2015,11 @@ export const upgrade: ConfigUpgrade = {
     'add the description of the engine; ' +
     'remove the paths of the user certificate of the OPC UA connectors, which select it in the certificate store, as their ' +
     'communication certificate; ' +
-    'add the trust in the identity of the server of the connectors and history queries, the OPC UA and SFTP ones trusting ' +
-    'the identity they receive at their first connection; ' +
+    'add the trust in the identity of the server of the connectors and history queries, none yet: a user trusts the ' +
+    'identity of their server; ' +
     'add the kind of the certificates of the store, which are all presented by OIBus with their private key; ' +
-    'validate the certificate of the server of the REST connectors against a certificate of the store instead of accepting ' +
-    'any certificate, trusting the one they receive at their first connection, the others keeping the standard validation',
+    'validate the certificate of the server of the REST, OIAnalytics, MQTT and PostgreSQL connectors with the standard ' +
+    'validation, or against a certificate of the store, to select, for the ones which accepted any certificate',
   apply: config => {
     const catalog = transformerCatalog(config);
 

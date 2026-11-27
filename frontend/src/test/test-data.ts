@@ -23,7 +23,7 @@ import {
 import { IPFilterCommandDTO, IPFilterDTO } from '@oibus/shared/api/ip-filter.model';
 import { NorthConnectorCommandDTO, NorthConnectorDTO, NorthConnectorLightDTO } from '@oibus/shared/api/north-connector.model';
 import { ScanModeCommandDTO, ScanModeDTO } from '@oibus/shared/api/scan-mode.model';
-import { ServerTrustStateDTO, TrustedServerIdentityDTO } from '@oibus/shared/api/server-identity.model';
+import { ServerIdentityReviewDTO, ServerTrustStateDTO, TrustedServerIdentityDTO } from '@oibus/shared/api/server-identity.model';
 import {
   SouthConnectorCommandDTO,
   SouthConnectorDTO,
@@ -213,7 +213,7 @@ const southList: Array<SouthConnectorDTO> = [
     type: 'folder-scanner',
     description: 'my folder scanner',
     enabled: true,
-    serverTrust: { identity: null, trustOnFirstUse: false },
+    serverTrust: { identity: null },
     settings: {
       inputFolder: 'input',
       username: null,
@@ -342,7 +342,7 @@ const southList: Array<SouthConnectorDTO> = [
     type: 'mssql',
     description: 'my MSSQL south connector',
     enabled: false,
-    serverTrust: { identity: null, trustOnFirstUse: false },
+    serverTrust: { identity: null },
     settings: {
       connectionSettings: {
         host: 'host',
@@ -480,7 +480,7 @@ const southList: Array<SouthConnectorDTO> = [
     type: 'opcua',
     description: 'my OPCUA south connector',
     enabled: true,
-    serverTrust: { identity: null, trustOnFirstUse: false },
+    serverTrust: { identity: null },
     settings: {
       url: 'opc.tcp://localhost:666/OPCUA/SimulationServer',
       connectionTimeout: 15000,
@@ -899,7 +899,7 @@ const northList: Array<NorthConnectorDTO> = [
     type: 'file-writer',
     description: 'my file writer',
     enabled: true,
-    serverTrust: { identity: null, trustOnFirstUse: false },
+    serverTrust: { identity: null },
     settings: {
       outputFolder: 'output-folder',
       username: null,
@@ -1140,7 +1140,7 @@ const northList: Array<NorthConnectorDTO> = [
     type: 'oianalytics',
     description: 'my oianalytics',
     enabled: false,
-    serverTrust: { identity: null, trustOnFirstUse: false },
+    serverTrust: { identity: null },
     settings: {
       useOiaModule: true,
       timeout: 5000,
@@ -1324,8 +1324,8 @@ const historyQueryList: Array<HistoryQueryDTO> = [
     name: 'my first History Query',
     description: 'description',
     status: 'RUNNING',
-    southServerTrust: { identity: null, trustOnFirstUse: false },
-    northServerTrust: { identity: null, trustOnFirstUse: false },
+    southServerTrust: { identity: null },
+    northServerTrust: { identity: null },
     southType: 'mssql',
     southSettings: {
       connectionSettings: {
@@ -1554,8 +1554,8 @@ const historyQueryList: Array<HistoryQueryDTO> = [
     name: 'My second History Query',
     description: 'description',
     status: 'PENDING',
-    southServerTrust: { identity: null, trustOnFirstUse: false },
-    northServerTrust: { identity: null, trustOnFirstUse: false },
+    southServerTrust: { identity: null },
+    northServerTrust: { identity: null },
     southType: 'mssql',
     southSettings: {
       connectionSettings: {
@@ -2920,22 +2920,28 @@ const presentedChanged: PresentedServerIdentity = { identity: sshHostKeyIdentity
 
 const presentedTrusted: PresentedServerIdentity = { identity: sshHostKeyIdentity, status: 'trusted' };
 
-/** No identity trusted, refused nor to trust at the first connection */
-const noServerTrust: ServerTrustStateDTO = { identity: null, trustOnFirstUse: false, pending: null };
+/** No identity trusted nor refused */
+const noServerTrust: ServerTrustStateDTO = { identity: null, pending: null };
 
-const trustOnFirstUseServerTrust: ServerTrustStateDTO = { identity: null, trustOnFirstUse: true, pending: null };
-
-const trustedServerTrust: ServerTrustStateDTO = { identity: trustedSshHostKeyIdentity, trustOnFirstUse: false, pending: null };
+const trustedServerTrust: ServerTrustStateDTO = { identity: trustedSshHostKeyIdentity, pending: null };
 
 /** The connector refused the identity of its server, none being trusted yet */
-const unknownRefusedServerTrust: ServerTrustStateDTO = { identity: null, trustOnFirstUse: false, pending: presentedUnknown };
+const unknownRefusedServerTrust: ServerTrustStateDTO = { identity: null, pending: presentedUnknown };
 
 /** The connector refused the identity of its server, another one being trusted */
 const changedRefusedServerTrust: ServerTrustStateDTO = {
   identity: trustedOtherSshHostKeyIdentity,
-  trustOnFirstUse: false,
   pending: presentedChanged
 };
+
+/** What refuses its server until a user reviews its identity, one of each */
+const serverIdentityReviews: Array<ServerIdentityReviewDTO> = [
+  { type: 'south', id: 'southId1', name: 'South 1', side: null, status: 'unknown' },
+  { type: 'north', id: 'northId1', name: 'North 1', side: null, status: 'changed' },
+  { type: 'history-query', id: 'historyId1', name: 'History 1', side: 'south', status: 'unknown' },
+  { type: 'history-query', id: 'historyId1', name: 'History 1', side: 'north', status: 'unknown' },
+  { type: 'registration', id: null, name: null, side: null, status: 'unknown' }
+];
 
 const testData = {
   constants: { dates: { DATE_1, DATE_2 } },
@@ -2986,9 +2992,9 @@ const testData = {
       x509: trustedX509Identity
     },
     presented: { unknown: presentedUnknown, changed: presentedChanged, trusted: presentedTrusted },
+    reviews: serverIdentityReviews,
     states: {
       none: noServerTrust,
-      trustOnFirstUse: trustOnFirstUseServerTrust,
       trusted: trustedServerTrust,
       unknownRefused: unknownRefusedServerTrust,
       changedRefused: changedRefusedServerTrust

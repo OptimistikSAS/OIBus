@@ -695,7 +695,6 @@ export class EditNorthComponent implements CanComponentDeactivate {
       this.modalService,
       'save',
       this.northConnectorService.retrieveServerIdentity(northConnector?.id || 'create', command.settings, command.type),
-      northConnector?.serverTrust ?? null,
       this.serverTrust.identity ?? northConnector?.serverTrust.identity ?? null
     ).pipe(
       tap(identity => {

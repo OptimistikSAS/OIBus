@@ -63,7 +63,6 @@ import {
   toOPCUANorthSettings,
   toOPCUASouthSettings,
   toRecordListTransformerOptions,
-  toServerTrust,
   toSetpointTransformerOptions,
   usesRemoteAgent,
   withItemRequestTimeout,
@@ -172,7 +171,7 @@ export async function down(knex: Knex): Promise<void> {
     table.boolean('accept_unauthorized').defaultTo(false);
   });
   await knex(REGISTRATIONS_TABLE).where('certificate_validation', 'trusted').update({ accept_unauthorized: 1 });
-  await dropColumns(knex, REGISTRATIONS_TABLE, ['certificate_validation', 'trusted_certificate_id', 'trust_on_first_use']);
+  await dropColumns(knex, REGISTRATIONS_TABLE, ['certificate_validation', 'trusted_certificate_id']);
   await dropColumns(knex, SOUTH_CONNECTORS_TABLE, ['server_trust']);
   await dropColumns(knex, NORTH_CONNECTORS_TABLE, ['server_trust']);
   await dropColumns(knex, HISTORY_QUERIES_TABLE, ['south_server_trust', 'north_server_trust']);
@@ -2341,13 +2340,12 @@ export async function removeOPCUAUserCertificateFiles(knex: Knex): Promise<void>
 }
 
 /**
- * The connectors and history queries gain the trust in the identity of their server (a JSON object, see `ServerTrust`):
- * the identity trusted, none yet, and whether they trust the identity they receive at their first connection, as the OPC
- * UA (with a security mode other than None) and SFTP ones do, which worked without checking it. As in the config upgrade,
- * with `toServerTrust`.
+ * The connectors and history queries gain the trust in the identity of their server (a JSON object, see `ServerTrust`), none
+ * yet: the ones checking it refuse their server until a user reviews and trusts the identity it presents. As in the config
+ * upgrade.
  */
 export async function addServerTrust(knex: Knex): Promise<void> {
-  const noTrust = JSON.stringify({ identity: null, trustOnFirstUse: false });
+  const noTrust = JSON.stringify({ identity: null });
   for (const [table, columns] of [
     [SOUTH_CONNECTORS_TABLE, ['server_trust']],
     [NORTH_CONNECTORS_TABLE, ['server_trust']],
@@ -2358,19 +2356,6 @@ export async function addServerTrust(knex: Knex): Promise<void> {
         builder.text(column).notNullable().defaultTo(noTrust);
       }
     });
-  }
-
-  for (const [table, typeColumn, settingsColumn, trustColumn] of [
-    [SOUTH_CONNECTORS_TABLE, 'type', 'settings', 'server_trust'],
-    [NORTH_CONNECTORS_TABLE, 'type', 'settings', 'server_trust'],
-    [HISTORY_QUERIES_TABLE, 'south_type', 'south_settings', 'south_server_trust'],
-    [HISTORY_QUERIES_TABLE, 'north_type', 'north_settings', 'north_server_trust']
-  ]) {
-    for (const row of await knex(table).whereIn(typeColumn, ['opcua', 'sftp']).select('id', typeColumn, settingsColumn)) {
-      await knex(table)
-        .where('id', row.id)
-        .update({ [trustColumn]: JSON.stringify(toServerTrust(row[typeColumn], JSON.parse(row[settingsColumn]))) });
-    }
   }
 }
 
@@ -2422,7 +2407,8 @@ async function importCertificationAuthority(knex: Knex, filePath: string, import
 /**
  * The TLS connectors and history queries validate the certificate of their server against a certificate of the store
  * instead of accepting any certificate: as in the config upgrade, with `toCertificateValidation`. So does the registration
- * of OIBus with OIAnalytics, which trusts a certificate of the store when it accepted any certificate until now.
+ * of OIBus with OIAnalytics: when it accepted any certificate until now, it refuses OIAnalytics until a user reviews and
+ * trusts the certificate OIAnalytics presents.
  */
 export async function useTrustedCertificates(knex: Knex): Promise<void> {
   // the certificates of the files already imported, by path
@@ -2430,16 +2416,15 @@ export async function useTrustedCertificates(knex: Knex): Promise<void> {
   await knex.schema.alterTable(REGISTRATIONS_TABLE, table => {
     table.string('certificate_validation').notNullable().defaultTo('standard');
     table.string('trusted_certificate_id').nullable();
-    table.boolean('trust_on_first_use').notNullable().defaultTo(false);
   });
-  await knex(REGISTRATIONS_TABLE).where('accept_unauthorized', 1).update({ certificate_validation: 'trusted', trust_on_first_use: true });
+  await knex(REGISTRATIONS_TABLE).where('accept_unauthorized', 1).update({ certificate_validation: 'trusted' });
   await dropColumns(knex, REGISTRATIONS_TABLE, ['accept_unauthorized']);
 
-  for (const [table, typeColumn, side, settingsColumn, trustColumn] of [
-    [SOUTH_CONNECTORS_TABLE, 'type', 'south', 'settings', 'server_trust'],
-    [NORTH_CONNECTORS_TABLE, 'type', 'north', 'settings', 'server_trust'],
-    [HISTORY_QUERIES_TABLE, 'south_type', 'south', 'south_settings', 'south_server_trust'],
-    [HISTORY_QUERIES_TABLE, 'north_type', 'north', 'north_settings', 'north_server_trust']
+  for (const [table, typeColumn, side, settingsColumn] of [
+    [SOUTH_CONNECTORS_TABLE, 'type', 'south', 'settings'],
+    [NORTH_CONNECTORS_TABLE, 'type', 'north', 'settings'],
+    [HISTORY_QUERIES_TABLE, 'south_type', 'south', 'south_settings'],
+    [HISTORY_QUERIES_TABLE, 'north_type', 'north', 'north_settings']
   ] as const) {
     for (const row of await knex(table).select('id', typeColumn, settingsColumn)) {
       const settings = JSON.parse(row[settingsColumn]);
@@ -2453,10 +2438,7 @@ export async function useTrustedCertificates(knex: Knex): Promise<void> {
       if (converted) {
         await knex(table)
           .where('id', row.id)
-          .update({
-            [settingsColumn]: JSON.stringify(converted.settings),
-            [trustColumn]: JSON.stringify({ identity: null, trustOnFirstUse: converted.trustOnFirstUse })
-          });
+          .update({ [settingsColumn]: JSON.stringify(converted) });
       }
     }
   }

@@ -6,7 +6,7 @@ import { PresentedServerIdentity, ServerIdentity } from '../domain/server-identi
  */
 export interface TrustedServerIdentityDTO extends ServerIdentity {
   /**
-   * The user who trusted the identity (`system` for an identity trusted at the first connection after an upgrade).
+   * The user who trusted the identity.
    */
   trustedBy: UserInfo;
 
@@ -25,13 +25,6 @@ export interface ServerTrustDTO {
    * The identity trusted, `null` when none is.
    */
   identity: TrustedServerIdentityDTO | null;
-
-  /**
-   * Whether the connector trusts the identity it receives at its next connection, when none is trusted: set on the
-   * connectors which worked before the identity of their server was checked, so that their connection keeps working.
-   * @example false
-   */
-  trustOnFirstUse: boolean;
 }
 
 /**
@@ -73,13 +66,6 @@ export interface ServerTrustCommandDTO {
    * The identity to trust, `null` to trust none.
    */
   identity: ServerIdentityCommandDTO | null;
-
-  /**
-   * Whether the connector trusts the identity it receives at its next connection, when none is trusted (see
-   * `ServerTrust.trustOnFirstUse`). False when omitted.
-   * @example false
-   */
-  trustOnFirstUse?: boolean;
 }
 
 /**
@@ -92,4 +78,36 @@ export interface TrustServerIdentityCommandDTO {
    * @example "SHA256:uNiVztksCsDhcc0u9e8BujQXVUpKZIDTMczCvj3tD2s"
    */
   fingerprint: string;
+}
+
+/**
+ * A connector, a side of a history query or the registration with OIAnalytics whose server presented an identity which is
+ * not trusted at its last connection: it refuses its server until a user reviews this identity and trusts it from its page.
+ */
+export interface ServerIdentityReviewDTO {
+  /**
+   * What refuses its server.
+   * @example "south"
+   */
+  type: 'south' | 'north' | 'history-query' | 'registration';
+  /**
+   * The id of the connector or history query, `null` for the registration.
+   * @example "southId"
+   */
+  id: string | null;
+  /**
+   * The name of the connector or history query, `null` for the registration.
+   * @example "OPC UA server"
+   */
+  name: string | null;
+  /**
+   * The side of the history query whose server is refused, `null` otherwise.
+   * @example null
+   */
+  side: 'south' | 'north' | null;
+  /**
+   * How the identity presented compares with the trusted one: `unknown` when no identity is trusted, `changed` otherwise.
+   * @example "unknown"
+   */
+  status: 'unknown' | 'changed';
 }
