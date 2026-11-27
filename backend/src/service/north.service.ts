@@ -231,10 +231,8 @@ export default class NorthService {
     const manifest = this.getManifest(northConnector.type);
     if (manifest.serverTrustInCertificateStore) {
       return {
-        ...toCertificateStoreServerTrust(
-          getCertificateStoreTrustSettings(manifest, northConnector.settings),
-          northConnector.serverTrust,
-          id => this.certificateService.findById(id)
+        ...toCertificateStoreServerTrust(getCertificateStoreTrustSettings(manifest, northConnector.settings), id =>
+          this.certificateService.findById(id)
         ),
         pending
       };
@@ -293,7 +291,7 @@ export default class NorthService {
     } else {
       this.northConnectorRepository.updateServerTrust(
         northId,
-        { identity: toTrustedServerIdentity(identity, trustedBy, DateTime.now().toUTC().toISO()!), trustOnFirstUse: false },
+        { identity: toTrustedServerIdentity(identity, trustedBy, DateTime.now().toUTC().toISO()!) },
         trustedBy
       );
     }
@@ -378,9 +376,7 @@ export default class NorthService {
       description: '',
       enabled: false,
       settings: encryptionService.encryptConnectorSecrets(settingsToTest, northConnector?.settings || null, manifest.settings),
-      // A connector of a former version trusts the identity of its first connection, not a throwaway one: the identity is
-      // reviewed first (see testConnectionWithServerIdentity)
-      serverTrust: { ...savedServerTrust, trustOnFirstUse: false },
+      serverTrust: savedServerTrust,
       name: `${northType}:test-connection`,
       transformers: [],
       caching: {

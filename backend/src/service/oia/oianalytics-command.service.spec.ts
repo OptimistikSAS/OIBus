@@ -1521,8 +1521,7 @@ describe('OIAnalytics Command Service', () => {
 
   it('should show the identity of a server not trusted to an OIAnalytics sending the trust of its form', async () => {
     const serverTrust = {
-      identity: { type: 'ssh-host-key' as const, fingerprint: 'SHA256:form', details: { keyType: 'ssh-ed25519' } },
-      trustOnFirstUse: false
+      identity: { type: 'ssh-host-key' as const, fingerprint: 'SHA256:form', details: { keyType: 'ssh-ed25519' } }
     };
     southService.testSouth.mock.mockImplementation(async () => ({ items: [] }));
     northService.testNorth.mock.mockImplementation(async () => ({ items: [] }));
@@ -1561,7 +1560,7 @@ describe('OIAnalytics Command Service', () => {
         type: 'test-history-query-south-connection',
         southConnectorId: 'southConnectorId',
         historyQueryId: 'historyId',
-        commandContent: { ...testData.historyQueries.command, southServerTrust: { identity: null, trustOnFirstUse: false } }
+        commandContent: { ...testData.historyQueries.command, southServerTrust: { identity: null } }
       })
     );
     await executeCommand({
@@ -1593,7 +1592,7 @@ describe('OIAnalytics Command Service', () => {
         southConnectorId: 'southConnectorId',
         commandContent: {
           ...testData.south.command,
-          serverTrust: { identity: { ...identity, trustedBy: 'admin', trustedAt: testData.constants.dates.DATE_1 }, trustOnFirstUse: false }
+          serverTrust: { identity: { ...identity, trustedBy: 'admin', trustedAt: testData.constants.dates.DATE_1 } }
         }
       })
     );
@@ -1606,7 +1605,7 @@ describe('OIAnalytics Command Service', () => {
         id: 'testNorth',
         type: 'test-north-connection',
         northConnectorId: 'northConnectorId',
-        commandContent: { ...testData.north.command, serverTrust: { identity, trustOnFirstUse: false } }
+        commandContent: { ...testData.north.command, serverTrust: { identity } }
       })
     );
 

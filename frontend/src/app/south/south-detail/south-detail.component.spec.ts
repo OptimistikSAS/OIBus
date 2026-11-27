@@ -1237,7 +1237,7 @@ describe('SouthDetailComponent', () => {
       vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
       const tester = await createTester();
       await vi.advanceTimersByTimeAsync(0);
-      // nothing to show: no identity trusted, refused nor to trust at the first connection (e.g. OPC UA without security)
+      // nothing to show: no identity trusted nor refused (e.g. OPC UA without security)
       await expect.element(tester.serverTrustPanel).not.toBeInTheDocument();
       await expect.element(tester.serverNotTrusted).not.toBeInTheDocument();
       expect(southConnectorService.getServerTrust).toHaveBeenCalledTimes(1);

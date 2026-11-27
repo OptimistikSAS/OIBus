@@ -230,14 +230,12 @@ describe('RegisterOibusModalComponent', () => {
       await tester.root.getByRole('button', { name: 'Trust this identity' }).click();
 
       // tested again, trusting the identity
-      expect(engineService.testOIAnalyticsConnection).toHaveBeenLastCalledWith(
-        expectedCommand({ serverTrust: { identity: x509, trustOnFirstUse: false } })
-      );
+      expect(engineService.testOIAnalyticsConnection).toHaveBeenLastCalledWith(expectedCommand({ serverTrust: { identity: x509 } }));
       await expect.element(tester.testSuccess).toBeInTheDocument();
       await expect.element(tester.root.getByCss('#server-trusted-in-form')).toBeInTheDocument();
 
       await tester.saveButton.click();
-      expect(engineService.register).toHaveBeenCalledWith(expectedCommand({ serverTrust: { identity: x509, trustOnFirstUse: false } }));
+      expect(engineService.register).toHaveBeenCalledWith(expectedCommand({ serverTrust: { identity: x509 } }));
     });
 
     test('should drop the identity trusted in the form when the settings connect to another server', async () => {

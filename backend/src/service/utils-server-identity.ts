@@ -8,8 +8,8 @@ import {
   TrustedServerIdentity
 } from '../../shared/model/domain/server-identity.model';
 
-/** The trust of a connector which trusts no identity, and does not trust the first one it receives. */
-export const NO_SERVER_TRUST: ServerTrust = Object.freeze({ identity: null, trustOnFirstUse: false });
+/** The trust of a connector which trusts no identity: it refuses its server until a user trusts the identity it presents. */
+export const NO_SERVER_TRUST: ServerTrust = Object.freeze({ identity: null });
 
 /**
  * The subject alternative names of a certificate, as Node shows them (`DNS:host, URI:urn:..., IP Address:10.0.0.1`), a

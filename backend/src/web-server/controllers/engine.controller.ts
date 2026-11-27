@@ -12,6 +12,7 @@ import {
   HomeMetrics,
   OIBusInfo
 } from '../../../shared/model/api/engine.model';
+import { ServerIdentityReviewDTO } from '../../../shared/model/api/server-identity.model';
 import { EngineMetrics } from '../../../shared/model/domain/engine.model';
 
 import { toEngineSettingsDTO } from '../../service/oibus.service';
@@ -120,6 +121,17 @@ export class EngineController extends Controller {
   @Get('/engine/home-metrics')
   getHomeMetrics(@Request() request: CustomExpressRequest): HomeMetrics {
     return request.services.oIBusService.getHomeMetrics();
+  }
+
+  /**
+   * Returns the connectors, the sides of the history queries and the registration with OIAnalytics refusing their server,
+   * which presented an identity not trusted at their last connection: each awaits a user to review this identity and trust it
+   * @summary Retrieve the server identities to review
+   * @returns {Array<ServerIdentityReviewDTO>} What refuses its server until its identity is reviewed and trusted
+   */
+  @Get('/engine/server-identity-reviews')
+  getServerIdentityReviews(@Request() request: CustomExpressRequest): Array<ServerIdentityReviewDTO> {
+    return request.services.oIBusService.getServerIdentityReviews();
   }
 
   /**

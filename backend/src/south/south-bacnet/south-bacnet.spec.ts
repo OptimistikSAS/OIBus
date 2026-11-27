@@ -242,7 +242,7 @@ const configuration: SouthConnectorEntity<SouthBACnetSettings, SouthBACnetItemSe
   type: 'bacnet',
   description: 'test bacnet connector',
   enabled: true,
-  serverTrust: { identity: null, trustOnFirstUse: false },
+  serverTrust: { identity: null },
   settings: {
     localInterface: '',
     discoveryMode: 'broadcast',

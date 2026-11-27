@@ -83,7 +83,7 @@ describe('EngineService', () => {
 
   test('should load the certificates again once OIAnalytics is trusted, adding its certificate to the store', async () => {
     const refreshList = vi.spyOn(TestBed.inject(CertificateService), 'refreshList').mockImplementation(() => undefined);
-    const trusting = { ...registrationCommand, serverTrust: { identity: testData.serverTrust.identities.x509, trustOnFirstUse: false } };
+    const trusting = { ...registrationCommand, serverTrust: { identity: testData.serverTrust.identities.x509 } };
 
     await expectHttp(http, service.register(registrationCommand), { method: 'POST', url: '/api/oianalytics/register' }, { response: null });
     expect(refreshList).not.toHaveBeenCalled();
@@ -253,7 +253,13 @@ describe('EngineService', () => {
 
   test.each<Omit<HttpCase, 'method' | 'body'>>([
     { name: 'engine metrics', call: s => s.getEngineMetrics(), url: '/api/engine/metrics', response: testData.engine.metrics },
-    { name: 'home metrics', call: s => s.getHomeMetrics(), url: '/api/engine/home-metrics', response: homeMetrics }
+    { name: 'home metrics', call: s => s.getHomeMetrics(), url: '/api/engine/home-metrics', response: homeMetrics },
+    {
+      name: 'server identities to review',
+      call: s => s.getServerIdentityReviews(),
+      url: '/api/engine/server-identity-reviews',
+      response: testData.serverTrust.reviews
+    }
   ])('should get the $name and only notify an expired session', async ({ call, url, response }) => {
     const result = firstValueFrom(call(service));
 

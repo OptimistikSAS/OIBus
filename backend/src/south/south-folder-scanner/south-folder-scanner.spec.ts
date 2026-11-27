@@ -34,7 +34,7 @@ const buildConfiguration = (
   type: 'folder-scanner',
   description: 'my test connector',
   enabled: true,
-  serverTrust: { identity: null, trustOnFirstUse: false },
+  serverTrust: { identity: null },
   settings: {
     inputFolder: 'inputFolder',
     ...settings

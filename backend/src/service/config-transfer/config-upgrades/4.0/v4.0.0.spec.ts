@@ -8,7 +8,6 @@ import { JsonObject } from '../config-upgrade';
 import {
   addFolderMaxSizes,
   buildRecordListToCsvOptions,
-  checksServerIdentity,
   COMPRESSED_FILE_OPTIONS,
   FILE_AS_IS_OPTIONS,
   getCertificationAuthorityFile,
@@ -23,7 +22,6 @@ import {
   toNoneResamplingItemSettings,
   toOIAnalyticsItemFileOptions,
   toRecordListTransformerOptions,
-  toServerTrust,
   upgrade,
   usesRemoteAgent,
   withoutOdbcAgentSettings,
@@ -827,8 +825,7 @@ describe('4.0.0 config upgrade', () => {
   });
 
   describe('server trust', () => {
-    const NO_TRUST = { identity: null, trustOnFirstUse: false };
-    const TRUST_ON_FIRST_USE = { identity: null, trustOnFirstUse: true };
+    const NO_TRUST = { identity: null };
     const buildConfig = (): JsonObject => ({
       southConnectors: [
         { type: 'opcua', settings: { name: 'OPC UA sign', settings: { url: 'u', securityMode: 'sign' } } },
@@ -863,14 +860,14 @@ describe('4.0.0 config upgrade', () => {
     });
     const serverTrustOf = (connectors: unknown) => (connectors as Array<JsonObject>).map(c => (c.settings as JsonObject).serverTrust);
 
-    it('trusts the identity at the first use for the OPC UA connectors in a Sign mode and the SFTP ones only', () => {
+    it('trusts no identity, for a user to review it', () => {
       const config = upgrade.apply(buildConfig());
 
-      assert.deepStrictEqual(serverTrustOf(config.southConnectors), [TRUST_ON_FIRST_USE, NO_TRUST, TRUST_ON_FIRST_USE, NO_TRUST]);
-      assert.deepStrictEqual(serverTrustOf(config.northConnectors), [TRUST_ON_FIRST_USE, NO_TRUST, TRUST_ON_FIRST_USE, NO_TRUST]);
+      assert.deepStrictEqual(serverTrustOf(config.southConnectors), [NO_TRUST, NO_TRUST, NO_TRUST, NO_TRUST]);
+      assert.deepStrictEqual(serverTrustOf(config.northConnectors), [NO_TRUST, NO_TRUST, NO_TRUST, NO_TRUST]);
       const [opcuaToSftp, opcuaNoneToConsole] = (config.historyQueries as Array<JsonObject>).map(h => h.settings as JsonObject);
-      assert.deepStrictEqual(opcuaToSftp.southServerTrust, TRUST_ON_FIRST_USE);
-      assert.deepStrictEqual(opcuaToSftp.northServerTrust, TRUST_ON_FIRST_USE);
+      assert.deepStrictEqual(opcuaToSftp.southServerTrust, NO_TRUST);
+      assert.deepStrictEqual(opcuaToSftp.northServerTrust, NO_TRUST);
       assert.deepStrictEqual(opcuaNoneToConsole.southServerTrust, NO_TRUST);
       assert.deepStrictEqual(opcuaNoneToConsole.northServerTrust, NO_TRUST);
     });
@@ -883,22 +880,21 @@ describe('4.0.0 config upgrade', () => {
           details: { keyType: 'ssh-ed25519' },
           trustedBy: 'admin',
           trustedAt: '2026-01-01T00:00:00.000Z'
-        },
-        trustOnFirstUse: false
+        }
       };
       const config = buildConfig();
       const [, , sftpSouth] = config.southConnectors as Array<JsonObject>;
       const [, opcuaNoneNorth] = config.northConnectors as Array<JsonObject>;
       const [historyQuery] = (config.historyQueries as Array<JsonObject>).map(h => h.settings as JsonObject);
       (sftpSouth.settings as JsonObject).serverTrust = structuredClone(trusted);
-      (opcuaNoneNorth.settings as JsonObject).serverTrust = TRUST_ON_FIRST_USE;
+      (opcuaNoneNorth.settings as JsonObject).serverTrust = NO_TRUST;
       historyQuery.southServerTrust = NO_TRUST;
       historyQuery.northServerTrust = structuredClone(trusted);
 
       upgrade.apply(config);
 
       assert.deepStrictEqual((sftpSouth.settings as JsonObject).serverTrust, trusted);
-      assert.deepStrictEqual((opcuaNoneNorth.settings as JsonObject).serverTrust, TRUST_ON_FIRST_USE);
+      assert.deepStrictEqual((opcuaNoneNorth.settings as JsonObject).serverTrust, NO_TRUST);
       assert.deepStrictEqual(historyQuery.southServerTrust, NO_TRUST);
       assert.deepStrictEqual(historyQuery.northServerTrust, trusted);
     });
@@ -908,36 +904,19 @@ describe('4.0.0 config upgrade', () => {
 
       assert.deepStrictEqual(upgrade.apply(structuredClone(once)), once);
     });
-
-    it('checks the identity of the server of the OPC UA connectors not in a None mode and of the SFTP ones', () => {
-      assert.strictEqual(checksServerIdentity('opcua', { securityMode: 'sign' }), true);
-      assert.strictEqual(checksServerIdentity('opcua', { securityMode: 'sign-and-encrypt' }), true);
-      assert.strictEqual(checksServerIdentity('opcua', {}), true);
-      assert.strictEqual(checksServerIdentity('opcua', { securityMode: 'none' }), false);
-      assert.strictEqual(checksServerIdentity('opcua', null), false);
-      assert.strictEqual(checksServerIdentity('opcua', undefined), false);
-      assert.strictEqual(checksServerIdentity('sftp', null), true);
-      assert.strictEqual(checksServerIdentity('sftp', { host: 'h' }), true);
-      assert.strictEqual(checksServerIdentity('mqtt', { securityMode: 'sign' }), false);
-    });
-
-    it('trusts no identity, at the first use when the server identity is checked', () => {
-      assert.deepStrictEqual(toServerTrust('sftp', {}), TRUST_ON_FIRST_USE);
-      assert.deepStrictEqual(toServerTrust('opcua', { securityMode: 'sign' }), TRUST_ON_FIRST_USE);
-      assert.deepStrictEqual(toServerTrust('opcua', { securityMode: 'none' }), NO_TRUST);
-      assert.deepStrictEqual(toServerTrust('console', {}), NO_TRUST);
-    });
   });
 
   describe('certificate validation of the TLS connectors', () => {
-    it('trusts a certificate of the store, at the first use, for a connector which accepted any certificate', () => {
+    it('validates against a trusted certificate, to select, a connector which accepted any certificate', () => {
       assert.deepStrictEqual(toCertificateValidation('rest', 'south', { host: 'https://h', acceptUnauthorized: true }), {
-        settings: { host: 'https://h', certificateValidation: 'trusted', trustedCertificateId: null },
-        trustOnFirstUse: true
+        host: 'https://h',
+        certificateValidation: 'trusted',
+        trustedCertificateId: null
       });
       assert.deepStrictEqual(toCertificateValidation('rest', 'north', { host: 'https://h', acceptUnauthorized: false }), {
-        settings: { host: 'https://h', certificateValidation: 'standard', trustedCertificateId: null },
-        trustOnFirstUse: false
+        host: 'https://h',
+        certificateValidation: 'standard',
+        trustedCertificateId: null
       });
     });
 
@@ -948,19 +927,13 @@ describe('4.0.0 config upgrade', () => {
           specificSettings: { host: 'https://h', acceptUnauthorized: true }
         }),
         {
-          settings: {
-            useOiaModule: false,
-            specificSettings: { host: 'https://h', certificateValidation: 'trusted', trustedCertificateId: null }
-          },
-          trustOnFirstUse: true
+          useOiaModule: false,
+          specificSettings: { host: 'https://h', certificateValidation: 'trusted', trustedCertificateId: null }
         }
       );
       assert.deepStrictEqual(
         toCertificateValidation('oianalytics', 'north', { useOiaModule: true, specificSettings: { acceptUnauthorized: false } }),
-        {
-          settings: { useOiaModule: true, specificSettings: { certificateValidation: 'standard', trustedCertificateId: null } },
-          trustOnFirstUse: false
-        }
+        { useOiaModule: true, specificSettings: { certificateValidation: 'standard', trustedCertificateId: null } }
       );
       assert.strictEqual(toCertificateValidation('oianalytics', 'south', { useOiaModule: true, specificSettings: null }), null);
     });
@@ -983,23 +956,11 @@ describe('4.0.0 config upgrade', () => {
       assert.strictEqual(getCertificationAuthorityFile('mqtt', 'south', settings(true, 'basic')), null);
       assert.strictEqual(getCertificationAuthorityFile('rest', 'south', settings(true)), null);
       // the certification authority added to the store
-      assert.deepStrictEqual(toCertificateValidation('mqtt', 'south', settings(true), 'caId'), {
-        settings: converted('trusted', 'caId'),
-        trustOnFirstUse: false
-      });
-      // a certification authority which could not be added: the certificate of the first connection
-      assert.deepStrictEqual(toCertificateValidation('mqtt', 'north', settings(true)), {
-        settings: converted('trusted', null),
-        trustOnFirstUse: true
-      });
-      assert.deepStrictEqual(toCertificateValidation('mqtt', 'south', settings(false), 'caId'), {
-        settings: converted('trusted', null),
-        trustOnFirstUse: true
-      });
-      assert.deepStrictEqual(toCertificateValidation('mqtt', 'south', settings(true, 'basic')), {
-        settings: converted('standard', null, 'basic'),
-        trustOnFirstUse: false
-      });
+      assert.deepStrictEqual(toCertificateValidation('mqtt', 'south', settings(true), 'caId'), converted('trusted', 'caId'));
+      // a certification authority which could not be added: a certificate to select
+      assert.deepStrictEqual(toCertificateValidation('mqtt', 'north', settings(true)), converted('trusted', null));
+      assert.deepStrictEqual(toCertificateValidation('mqtt', 'south', settings(false), 'caId'), converted('trusted', null));
+      assert.deepStrictEqual(toCertificateValidation('mqtt', 'south', settings(true, 'basic')), converted('standard', null, 'basic'));
     });
 
     it('keeps the TLS switch of the PostgreSQL connectors, with the standard validation', () => {
@@ -1009,7 +970,7 @@ describe('4.0.0 config upgrade', () => {
         connectionSettings: { host: 'h', sslMode: true, certificateValidation: 'standard', trustedCertificateId: null }
       };
 
-      assert.deepStrictEqual(toCertificateValidation('postgresql', 'south', settings), { settings: converted, trustOnFirstUse: false });
+      assert.deepStrictEqual(toCertificateValidation('postgresql', 'south', settings), converted);
       assert.strictEqual(toCertificateValidation('postgresql', 'south', converted), null);
     });
 

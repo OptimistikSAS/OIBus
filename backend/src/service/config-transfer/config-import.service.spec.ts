@@ -363,7 +363,7 @@ describe('Config Import Service', () => {
   });
 
   describe('server trust validation', () => {
-    it('accepts a trusted identity without who trusted it and when, and no identity trusted at the first use', async () => {
+    it('accepts a trusted identity without who trusted it and when, and no identity trusted', async () => {
       const file = validFile();
       const opcua = findSouth(file.config, 'opcua');
       assert.ok(opcua.settings.serverTrust?.identity, 'expected the opcua fixture to trust an identity');
@@ -372,7 +372,7 @@ describe('Config Import Service', () => {
 
       await service.validateAndUpgrade(file, CURRENT_VERSION);
 
-      opcua.settings.serverTrust = { identity: null, trustOnFirstUse: true };
+      opcua.settings.serverTrust = { identity: null };
       await service.validateAndUpgrade(file, CURRENT_VERSION);
     });
 
@@ -388,7 +388,7 @@ describe('Config Import Service', () => {
       await service.validateAndUpgrade(file, CURRENT_VERSION);
     });
 
-    it('rejects an identity of an unknown type, or a server trust without trustOnFirstUse', async () => {
+    it('rejects an identity of an unknown type', async () => {
       const file = validFile();
       const opcua = findSouth(file.config, 'opcua');
       assert.ok(opcua.settings.serverTrust?.identity, 'expected the opcua fixture to trust an identity');
@@ -399,18 +399,6 @@ describe('Config Import Service', () => {
       assert.ok(
         typeError.validationErrors.some(entry => entry.scope === 'south:opcua' && /serverTrust\.identity\.type/.test(entry.message)),
         JSON.stringify(typeError.validationErrors)
-      );
-
-      const otherFile = validFile();
-      delete findSouth(otherFile.config, 'opcua').settings.serverTrust!.trustOnFirstUse;
-
-      const trustOnFirstUseError = await rejection(otherFile);
-
-      assert.ok(
-        trustOnFirstUseError.validationErrors.some(
-          entry => entry.scope === 'south:opcua' && /serverTrust\.trustOnFirstUse/.test(entry.message)
-        ),
-        JSON.stringify(trustOnFirstUseError.validationErrors)
       );
     });
   });

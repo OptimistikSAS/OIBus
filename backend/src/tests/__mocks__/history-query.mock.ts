@@ -37,13 +37,11 @@ export default class HistoryQueryMock extends HistoryQuery {
   // The verifiers of the identity of the servers of the South and North (null in this mock)
   readonly serverIdentityVerifiers = {
     south: new ServerIdentityVerifier(
-      () => ({ identity: null, trustOnFirstUse: false }),
-      () => undefined,
+      () => ({ identity: null }),
       () => new PinoLogger()
     ),
     north: new ServerIdentityVerifier(
-      () => ({ identity: null, trustOnFirstUse: false }),
-      () => undefined,
+      () => ({ identity: null }),
       () => new PinoLogger()
     )
   };

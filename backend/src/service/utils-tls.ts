@@ -329,32 +329,19 @@ export interface TlsProbeTarget {
  */
 export class TlsServerTrust {
   private lastProbe: { identity: ServerIdentity; status: ServerIdentityTrustStatus; isTrustedCertificate: boolean } | null = null;
-  /** The certificate trusted at the first connection, until the settings selecting it are reloaded */
-  private trustedOnFirstUse: ServerIdentity | null = null;
 
   constructor(
     private readonly getSettings: () => TlsTrustSettings,
     private readonly getFormIdentity: () => ServerIdentity | null,
     private readonly findCertificate: (certificateId: string) => { certificate: string },
     private readonly getProbeTarget: () => TlsProbeTarget | null,
-    /**
-     * Refuses the certificate presented, unless it trusts it at the first connection (then true): only possible while the
-     * settings ask for a trusted certificate without selecting one (`awaitingCertificate`)
-     */
-    private readonly refuse: (
-      presented: ServerIdentity,
-      status: Exclude<ServerIdentityTrustStatus, 'trusted'>,
-      awaitingCertificate: boolean
-    ) => boolean | void
+    /** Refuses the certificate presented: kept as pending, until a user reviews and trusts it */
+    private readonly refuse: (presented: ServerIdentity, status: Exclude<ServerIdentityTrustStatus, 'trusted'>) => void
   ) {}
 
-  /** The certificate trusted (see `getTrustedCertificate`), or the one trusted at the first connection */
+  /** The certificate trusted (see `getTrustedCertificate`) */
   private trustedCertificate(): string | null | undefined {
-    const trusted = getTrustedCertificate(this.getSettings(), this.getFormIdentity(), this.findCertificate);
-    if (trusted === undefined && this.trustedOnFirstUse) {
-      return (this.trustedOnFirstUse.details as X509ServerIdentityDetails).certificate ?? undefined;
-    }
-    return trusted;
+    return getTrustedCertificate(this.getSettings(), this.getFormIdentity(), this.findCertificate);
   }
 
   /** The TLS options of the connections to the server */
@@ -400,8 +387,7 @@ export class TlsServerTrust {
 
   /**
    * After a connection failing because the certificate of the server does not validate, reads the certificate the server
-   * presents and keeps it as pending, for a user to review and trust it, unless it is trusted at the first connection (the
-   * next connections then validate it). Other errors are left to the caller.
+   * presents and keeps it as pending, for a user to review and trust it. Other errors are left to the caller.
    */
   async refuseIfNotTrusted(error: unknown): Promise<boolean> {
     if (!isCertificateError(error)) {
@@ -413,11 +399,8 @@ export class TlsServerTrust {
       // error of the connection tells why it is refused (e.g. the certificate of the server expired, to renew)
       if (presented && !this.lastProbe?.isTrustedCertificate && !isOutOfValidity(presented)) {
         const status = this.status(presented);
-        const awaitingCertificate = this.trustedCertificate() === undefined;
         // trusted when probing, but refused when connecting: the server changed meanwhile
-        if (this.refuse(presented, status === 'trusted' ? 'changed' : status, awaitingCertificate) === true) {
-          this.trustedOnFirstUse = presented;
-        }
+        this.refuse(presented, status === 'trusted' ? 'changed' : status);
       }
     } catch {
       // the error of the connection is the one worth reporting

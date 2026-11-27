@@ -433,8 +433,7 @@ describe('North Service', () => {
     const identity: ServerIdentity = { type: 'ssh-host-key', fingerprint: 'SHA256:presented', details: { keyType: 'ssh-ed25519' } };
     const otherIdentity: ServerIdentity = { type: 'ssh-host-key', fingerprint: 'SHA256:other', details: { keyType: 'ssh-ed25519' } };
     const trustOf = (trusted: ServerIdentity): ServerTrust => ({
-      identity: { ...trusted, trustedBy: 'user1', trustedAt: '2020-01-01T00:00:00.000Z' },
-      trustOnFirstUse: false
+      identity: { ...trusted, trustedBy: 'user1', trustedAt: '2020-01-01T00:00:00.000Z' }
     });
 
     beforeEach(() => {
@@ -445,8 +444,7 @@ describe('North Service', () => {
       await service.create({ ...testData.north.command, serverTrust: { identity } }, null, 'userTest');
 
       assert.deepStrictEqual(northConnectorRepository.saveNorth.mock.calls[0].arguments[0].serverTrust, {
-        identity: { ...identity, trustedBy: 'userTest', trustedAt: testData.constants.dates.FAKE_NOW },
-        trustOnFirstUse: false
+        identity: { ...identity, trustedBy: 'userTest', trustedAt: testData.constants.dates.FAKE_NOW }
       });
     });
 
@@ -454,8 +452,7 @@ describe('North Service', () => {
       await service.create(testData.north.command, null, 'userTest');
 
       assert.deepStrictEqual(northConnectorRepository.saveNorth.mock.calls[0].arguments[0].serverTrust, {
-        identity: null,
-        trustOnFirstUse: false
+        identity: null
       });
     });
 
@@ -465,8 +462,7 @@ describe('North Service', () => {
       await service.create(testData.north.command, testData.north.list[0].id, 'userTest');
 
       assert.deepStrictEqual(northConnectorRepository.saveNorth.mock.calls[0].arguments[0].serverTrust, {
-        identity: null,
-        trustOnFirstUse: false
+        identity: null
       });
     });
 
@@ -484,23 +480,17 @@ describe('North Service', () => {
       await service.update(testData.north.list[0].id, { ...testData.north.command, serverTrust: { identity: otherIdentity } }, 'userTest');
 
       assert.deepStrictEqual(northConnectorRepository.saveNorth.mock.calls[0].arguments[0].serverTrust, {
-        identity: { ...otherIdentity, trustedBy: 'userTest', trustedAt: testData.constants.dates.FAKE_NOW },
-        trustOnFirstUse: false
+        identity: { ...otherIdentity, trustedBy: 'userTest', trustedAt: testData.constants.dates.FAKE_NOW }
       });
     });
 
     it('should trust no identity of a north connector updated with no identity, trusting the first one on demand', async () => {
       northConnectorRepository.findNorthById.mock.mockImplementation(() => ({ ...testData.north.list[0], serverTrust: trustOf(identity) }));
 
-      await service.update(
-        testData.north.list[0].id,
-        { ...testData.north.command, serverTrust: { identity: null, trustOnFirstUse: true } },
-        'userTest'
-      );
+      await service.update(testData.north.list[0].id, { ...testData.north.command, serverTrust: { identity: null } }, 'userTest');
 
       assert.deepStrictEqual(northConnectorRepository.saveNorth.mock.calls[0].arguments[0].serverTrust, {
-        identity: null,
-        trustOnFirstUse: true
+        identity: null
       });
     });
 
@@ -527,7 +517,6 @@ describe('North Service', () => {
 
       assert.deepStrictEqual(service.getServerTrustState(testData.north.list[0].id), {
         identity: null,
-        trustOnFirstUse: false,
         pending: { identity, status: 'unknown' }
       });
       assert.deepStrictEqual(engine.getNorth.mock.calls[0].arguments, [testData.north.list[0].id]);
@@ -547,7 +536,7 @@ describe('North Service', () => {
       assert.deepStrictEqual(buildNorth.mock.calls[0].arguments[0], { ...testData.north.list[0], enabled: false, transformers: [] });
       assert.deepStrictEqual(northConnectorRepository.updateServerTrust.mock.calls[0].arguments, [
         testData.north.list[0].id,
-        { identity: { ...identity, trustedBy: 'userTest', trustedAt: testData.constants.dates.FAKE_NOW }, trustOnFirstUse: false },
+        { identity: { ...identity, trustedBy: 'userTest', trustedAt: testData.constants.dates.FAKE_NOW } },
         'userTest'
       ]);
       assert.strictEqual(oIAnalyticsMessageService.createFullConfigMessageIfNotPending.mock.calls.length, 1);
@@ -603,7 +592,7 @@ describe('North Service', () => {
     it('should return the identity of a server not trusted without testing the connection', async () => {
       const result = await service.testNorth('create', testData.north.command.type, testData.north.command.settings, null, null, true);
 
-      assert.deepStrictEqual(buildNorth.mock.calls[0].arguments[0].serverTrust, { identity: null, trustOnFirstUse: false });
+      assert.deepStrictEqual(buildNorth.mock.calls[0].arguments[0].serverTrust, { identity: null });
       assert.deepStrictEqual(result, { items: [], serverIdentity: { identity, status: 'unknown' } });
       assert.strictEqual(mockedNorth1.testConnection.mock.calls.length, 0);
     });
@@ -685,8 +674,7 @@ describe('North Service', () => {
 
     it('should convert the trust of a north connector to a DTO, with the user who trusted its identity', () => {
       assert.deepStrictEqual(toNorthConnectorDTO({ ...testData.north.list[0], serverTrust: trustOf(identity) }, getUserInfo).serverTrust, {
-        identity: { ...identity, trustedBy: getUserInfo('user1'), trustedAt: '2020-01-01T00:00:00.000Z' },
-        trustOnFirstUse: false
+        identity: { ...identity, trustedBy: getUserInfo('user1'), trustedAt: '2020-01-01T00:00:00.000Z' }
       });
     });
   });
@@ -791,7 +779,7 @@ describe('North Service', () => {
         northEntity.settings,
         northManifestList.find(element => element.id === northEntity.type)!.settings
       ),
-      serverTrust: { identity: null, trustOnFirstUse: false },
+      serverTrust: { identity: null },
       caching: {
         trigger: {
           scanMode: toScanModeDTO(northEntity.caching.trigger.scanMode, getUserInfo),

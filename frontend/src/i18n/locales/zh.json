@@ -3547,8 +3547,7 @@
           "changed": "OIAnalytics 的证书未通过受信任证书的验证：证书可能已更新，或者其他服务器可能在冒充 OIAnalytics。在信任此身份之前，OIBus 拒绝连接。"
         },
         "trusted": "已信任 OIAnalytics 的身份",
-        "trusted-in-form": "已信任 OIAnalytics 的身份：保存注册时，其证书将添加到证书存储并被选中。",
-        "trust-on-first-use": "尚未信任任何证书：OIBus 会信任 OIAnalytics 在下次连接时提供的证书，并将其添加到证书存储。"
+        "trusted-in-form": "已信任 OIAnalytics 的身份：保存注册时，其证书将添加到证书存储并被选中。"
       }
     },
     "commands": {
@@ -3649,6 +3648,15 @@
     "copyright": "版权所有 (c) 2018-{{nowYear}} Optimistik SAS。本软件依据 EUPL-1.2 许可证条款分发。"
   },
   "home": {
+    "server-identity-reviews": {
+      "message": "OIBus 拒绝连接以下服务器：它们提供的身份未受信任。请打开每个页面，查看服务器的身份并信任它以进行连接。",
+      "south": "South {{ name }}",
+      "north": "North {{ name }}",
+      "history-query-south": "历史查询 {{ name }}（South）",
+      "history-query-north": "历史查询 {{ name }}（North）",
+      "registration": "在 OIAnalytics 上的注册",
+      "changed": "其身份已更改"
+    },
     "south": {
       "title": "已启用的 South"
     },
@@ -3940,8 +3948,7 @@
         "changed": "连接器拒绝连接：其服务器提供的身份与已信任的身份不同。"
       },
       "review": "查看并信任",
-      "trusted-by": "由 {{ user }} 于 {{ date }} 信任",
-      "trust-on-first-use": "尚未信任任何身份：连接器将在首次连接时信任其服务器提供的身份。"
+      "trusted-by": "由 {{ user }} 于 {{ date }} 信任"
     }
   }
 }

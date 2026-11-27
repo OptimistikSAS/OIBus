@@ -426,7 +426,7 @@ describe('History Query service', () => {
       testData.north.command.type,
       testData.north.command.settings,
       null,
-      { identity: null, trustOnFirstUse: false },
+      { identity: null },
       false
     ]);
   });
@@ -465,7 +465,7 @@ describe('History Query service', () => {
       testData.south.command.type,
       testData.south.command.settings,
       null,
-      { identity: null, trustOnFirstUse: false },
+      { identity: null },
       false
     ]);
   });
@@ -516,7 +516,7 @@ describe('History Query service', () => {
       testData.south.command.type,
       testData.south.command.settings,
       null,
-      { identity: null, trustOnFirstUse: false }
+      { identity: null }
     ]);
   });
 
@@ -564,7 +564,7 @@ describe('History Query service', () => {
       testData.south.itemTestingSettings,
       undefined,
       null,
-      { identity: null, trustOnFirstUse: false }
+      { identity: null }
     ]);
   });
 
@@ -612,12 +612,10 @@ describe('History Query service', () => {
     const identity: ServerIdentity = { type: 'ssh-host-key', fingerprint: 'SHA256:presented', details: { keyType: 'ssh-ed25519' } };
     const otherIdentity: ServerIdentity = { type: 'ssh-host-key', fingerprint: 'SHA256:other', details: { keyType: 'ssh-ed25519' } };
     const trustOf = (trusted: ServerIdentity): ServerTrust => ({
-      identity: { ...trusted, trustedBy: 'user1', trustedAt: '2020-01-01T00:00:00.000Z' },
-      trustOnFirstUse: false
+      identity: { ...trusted, trustedBy: 'user1', trustedAt: '2020-01-01T00:00:00.000Z' }
     });
     const trustedNow = (trusted: ServerIdentity): ServerTrust => ({
-      identity: { ...trusted, trustedBy: 'userTest', trustedAt: testData.constants.dates.FAKE_NOW },
-      trustOnFirstUse: false
+      identity: { ...trusted, trustedBy: 'userTest', trustedAt: testData.constants.dates.FAKE_NOW }
     });
     let throwawaySouth: Mocked<SouthConnector<SouthSettings, SouthItemSettings>>;
     let throwawayNorth: Mocked<NorthConnector<NorthSettings>>;
@@ -656,8 +654,8 @@ describe('History Query service', () => {
       await service.create(testData.historyQueries.command, undefined, undefined, undefined, 'userTest');
 
       const saved = historyQueryRepository.saveHistory.mock.calls[0].arguments[0];
-      assert.deepStrictEqual(saved.southServerTrust, { identity: null, trustOnFirstUse: false });
-      assert.deepStrictEqual(saved.northServerTrust, { identity: null, trustOnFirstUse: false });
+      assert.deepStrictEqual(saved.southServerTrust, { identity: null });
+      assert.deepStrictEqual(saved.northServerTrust, { identity: null });
     });
 
     it('should not trust the identities the connectors a history query is created from trust when the command has none', async () => {
@@ -670,8 +668,8 @@ describe('History Query service', () => {
       await service.create(testData.historyQueries.command, testData.south.list[0].id, testData.north.list[0].id, undefined, 'userTest');
 
       const saved = historyQueryRepository.saveHistory.mock.calls[0].arguments[0];
-      assert.deepStrictEqual(saved.southServerTrust, { identity: null, trustOnFirstUse: false });
-      assert.deepStrictEqual(saved.northServerTrust, { identity: null, trustOnFirstUse: false });
+      assert.deepStrictEqual(saved.southServerTrust, { identity: null });
+      assert.deepStrictEqual(saved.northServerTrust, { identity: null });
     });
 
     it('should not trust the identities the history query a history query is copied from trusts when the command has none', async () => {
@@ -690,8 +688,8 @@ describe('History Query service', () => {
 
       assert.deepStrictEqual(historyQueryRepository.findHistoryById.mock.calls[0].arguments, [source.id]);
       const saved = historyQueryRepository.saveHistory.mock.calls[0].arguments[0];
-      assert.deepStrictEqual(saved.southServerTrust, { identity: null, trustOnFirstUse: false });
-      assert.deepStrictEqual(saved.northServerTrust, { identity: null, trustOnFirstUse: false });
+      assert.deepStrictEqual(saved.southServerTrust, { identity: null });
+      assert.deepStrictEqual(saved.northServerTrust, { identity: null });
     });
 
     it('should keep who trusted an identity of a history query updated with the same identity, and trust a new one', async () => {
@@ -813,8 +811,7 @@ describe('History Query service', () => {
 
     it('should get the trust of a side of a history query with the identity its engine instance refused', () => {
       const verifier = new ServerIdentityVerifier(
-        () => ({ identity: null, trustOnFirstUse: false }),
-        () => undefined,
+        () => ({ identity: null }),
         () => new PinoLogger()
       );
       verifier.verify(identity);
@@ -823,7 +820,6 @@ describe('History Query service', () => {
 
       assert.deepStrictEqual(service.getServerTrustState(testData.historyQueries.list[0].id, 'north'), {
         identity: null,
-        trustOnFirstUse: false,
         pending: { identity, status: 'unknown' }
       });
       assert.deepStrictEqual(historyQuery.getServerIdentityVerifier.mock.calls[0].arguments, ['north']);
@@ -873,12 +869,11 @@ describe('History Query service', () => {
       historyQueryRepository.findHistoryById.mock.mockImplementation(() => ({
         ...testData.historyQueries.list[0],
         southSettings: { certificateValidation: 'standard' } as never,
-        southServerTrust: { identity: null, trustOnFirstUse: true }
+        southServerTrust: { identity: null }
       }));
 
       assert.deepStrictEqual(service.getServerTrustState(testData.historyQueries.list[0].id, 'south'), {
         identity: null,
-        trustOnFirstUse: true,
         pending: null
       });
       assert.strictEqual(southService.findCertificate.mock.callCount(), 0);
@@ -970,16 +965,15 @@ describe('History Query service', () => {
         {
           ...testData.historyQueries.list[0],
           southServerTrust: trustOf(identity),
-          northServerTrust: { identity: null, trustOnFirstUse: true }
+          northServerTrust: { identity: null }
         },
         getUserInfo
       );
 
       assert.deepStrictEqual(dto.southServerTrust, {
-        identity: { ...identity, trustedBy: getUserInfo('user1'), trustedAt: '2020-01-01T00:00:00.000Z' },
-        trustOnFirstUse: false
+        identity: { ...identity, trustedBy: getUserInfo('user1'), trustedAt: '2020-01-01T00:00:00.000Z' }
       });
-      assert.deepStrictEqual(dto.northServerTrust, { identity: null, trustOnFirstUse: true });
+      assert.deepStrictEqual(dto.northServerTrust, { identity: null });
     });
   });
 
@@ -1512,8 +1506,8 @@ describe('History Query service', () => {
       northType: historyQuery.northType,
       southSettings: historyQuery.southSettings,
       northSettings: historyQuery.northSettings,
-      southServerTrust: { identity: null, trustOnFirstUse: false },
-      northServerTrust: { identity: null, trustOnFirstUse: false },
+      southServerTrust: { identity: null },
+      northServerTrust: { identity: null },
       caching: {
         trigger: {
           scanMode: toScanModeDTO(historyQuery.caching.trigger.scanMode, getUserInfo),

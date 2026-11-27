@@ -202,7 +202,8 @@ impersonating the server to collect the credentials, or the data.
 - **Refused identity**: when the server presents an identity the connector does not trust, or another one than the
   trusted identity (its certificate or host key was renewed, or another server impersonates it), the connector refuses
   to connect, and stops retrying. The page of the connector or history query shows the identity presented: **Review and
-  trust** trusts it, and restarts the connector.
+  trust** trusts it, and restarts the connector. The home page lists the connectors, history queries and the
+  registration refusing their server, each with a link to its page. OIBus never trusts an identity by itself.
 - **TLS connectors**: the REST, OIAnalytics and MQTT connectors, the PostgreSQL connector with SSL, and the
   registration of OIBus with OIAnalytics validate the certificate of their server with the **Standard** validation (the
   public certification authorities), or against a **Trusted certificate** of the [certificate store](../engine/certificates.md#importing-a-trusted-certificate): a

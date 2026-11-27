@@ -158,7 +158,6 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
   // Checks the identity of the server, for the connectors which check it (see retrieveServerIdentity)
   public readonly serverIdentityVerifier = new ServerIdentityVerifier(
     () => this.connector.serverTrust,
-    serverTrust => (this.connector = { ...this.connector, serverTrust }),
     () => this.logger
   );
 

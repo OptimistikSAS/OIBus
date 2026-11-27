@@ -6,12 +6,7 @@ import { DateTime } from 'luxon';
 import { RegistrationSettingsCommandDTO, RegistrationSettingsDTO } from '../../../shared/model/api/engine.model';
 import { GetUserInfo } from '../../../shared/model/common/types';
 import { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
-import {
-  PresentedServerIdentity,
-  ServerIdentity,
-  ServerTrustState,
-  X509ServerIdentityDetails
-} from '../../../shared/model/domain/server-identity.model';
+import { PresentedServerIdentity, ServerTrustState, X509ServerIdentityDetails } from '../../../shared/model/domain/server-identity.model';
 
 import type { ILogger } from '../../model/logger.model';
 import { OIAnalyticsRegistration, OIAnalyticsRegistrationTokens } from '../../model/oianalytics-registration.model';
@@ -46,7 +41,7 @@ export type TrustCertificate = (certificatePem: string) => { id: string };
  * `RegistrationSettingsCommandDTO.serverTrust`), added to the certificate store
  */
 const trustFormCertificate = (command: RegistrationSettingsCommandDTO, trustCertificate: TrustCertificate): void => {
-  trustFormCertificateInStore(command, { identity: null, trustOnFirstUse: false }, command.serverTrust, true, trustCertificate);
+  trustFormCertificateInStore(command, { identity: null }, command.serverTrust, true, trustCertificate);
   delete command.serverTrust;
 };
 const TOKEN_REFRESH_INTERVAL = 60_000;
@@ -383,17 +378,22 @@ export default class OIAnalyticsRegistrationService {
    * The trust of the registration in the identity of OIAnalytics: the certificate of the store it validates the certificate
    * of OIAnalytics against, and the identity OIAnalytics presented at the last request refused
    */
+  /** The identity OIAnalytics presented at the last connection refused, `null` when the last connection was not refused */
+  get pendingServerIdentity(): PresentedServerIdentity | null {
+    return this.oIAnalyticsClient.pendingServerIdentity;
+  }
+
   getServerTrustState(): ServerTrustState {
     const registration = this.getRegistrationSettings();
     return {
-      ...toCertificateStoreServerTrust(registration, { identity: null, trustOnFirstUse: registration.trustOnFirstUse }, certificateId => {
+      ...toCertificateStoreServerTrust(registration, certificateId => {
         const certificate = this.certificateRepository.findById(certificateId);
         if (!certificate) {
           throw new NotFoundError(`Certificate "${certificateId}" not found`);
         }
         return certificate;
       }),
-      pending: this.oIAnalyticsClient.pendingServerIdentity
+      pending: this.pendingServerIdentity
     };
   }
 
@@ -403,30 +403,6 @@ export default class OIAnalyticsRegistrationService {
    */
   async retrieveServerIdentity(): Promise<PresentedServerIdentity | null> {
     return await this.oIAnalyticsClient.retrieveServerIdentity(this.getRegistrationSettings());
-  }
-
-  /**
-   * Trusts the certificate OIAnalytics presented at the first connection of a registration which accepted any certificate
-   * before (see `OIAnalyticsRegistration.trustOnFirstUse`): it is added to the certificate store and selected
-   */
-  trustCertificateOnFirstUse(identity: ServerIdentity, trustCertificate: TrustCertificate): void {
-    // read again: the request may have been sent with the registration as it was before a certificate was trusted
-    const registration = this.oIAnalyticsRegistrationRepository.get()!;
-    if (!registration.trustOnFirstUse || registration.certificateValidation !== 'trusted' || registration.trustedCertificateId) {
-      this.logger.debug(`Certificate of OIAnalytics ${identity.fingerprint} not trusted: the registration no longer awaits one`);
-      return;
-    }
-    try {
-      const certificate = (identity.details as X509ServerIdentityDetails).certificate;
-      if (!certificate) {
-        throw new Error('no certificate presented');
-      }
-      this.oIAnalyticsRegistrationRepository.trustCertificate(trustCertificate(certificate).id, 'system');
-      this.logger.info(`Certificate of OIAnalytics ${identity.fingerprint} trusted at the first connection`);
-      this.registrationEvent.emit('updated');
-    } catch (error: unknown) {
-      this.logger.error(`Could not save the certificate of OIAnalytics trusted at the first connection: ${getErrorMessage(error)}`);
-    }
   }
 
   /**

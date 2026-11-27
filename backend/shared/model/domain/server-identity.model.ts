@@ -115,7 +115,7 @@ export interface ServerIdentity {
  */
 export interface TrustedServerIdentity extends ServerIdentity {
   /**
-   * The user who trusted the identity: `system` for an identity trusted at the first connection after an upgrade.
+   * The user who trusted the identity.
    * @example "admin"
    */
   trustedBy: string;
@@ -166,13 +166,6 @@ export interface ServerTrust {
    * The identity trusted, `null` when none is.
    */
   identity: TrustedServerIdentity | null;
-
-  /**
-   * Whether the connector trusts the identity it receives at its next connection, when none is trusted: set on the
-   * connectors which worked before the identity of their server was checked, so that their connection keeps working.
-   * @example false
-   */
-  trustOnFirstUse: boolean;
 }
 
 /**

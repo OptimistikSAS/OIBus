@@ -27,6 +27,8 @@ class HomeComponentTester {
   readonly northMetrics = this.root.getByCss('oib-north-metrics');
   readonly southMetrics = this.root.getByCss('oib-south-metrics');
   readonly copyright = this.root.getByText(/^Copyright \(c\) 2018-\d{4} Optimistik SAS/);
+  readonly serverIdentityReviews = this.root.getByCss('#server-identity-reviews');
+  readonly serverIdentityReviewItems = this.root.getByCss('#server-identity-reviews li');
 }
 
 describe('HomeComponent', () => {
@@ -48,6 +50,7 @@ describe('HomeComponent', () => {
     northService = createMock(NorthConnectorService);
     engineService = createMock(EngineService);
     engineService.getHomeMetrics.mockReturnValue(of(homeMetrics));
+    engineService.getServerIdentityReviews.mockReturnValue(of([]));
     southService.list.mockReturnValue(of(testData.south.listLight));
     southService.getSouthManifest.mockReturnValue(of(testData.south.manifest));
     northService.list.mockReturnValue(of(testData.north.listLight));
@@ -113,5 +116,36 @@ describe('HomeComponent', () => {
     expect(engineService.getHomeMetrics).toHaveBeenCalledTimes(2);
     await expect.element(tester.northMetrics).toHaveLength(1);
     tester.fixture.destroy();
+  });
+
+  test('should not warn when no server identity awaits a review', async () => {
+    const tester = new HomeComponentTester();
+
+    await expect.element(tester.engineMetrics).toBeInTheDocument();
+    await expect.element(tester.serverIdentityReviews).not.toBeInTheDocument();
+  });
+
+  test('should warn about the servers refused, linking to the page where to review their identity', async () => {
+    engineService.getServerIdentityReviews.mockReturnValue(of(testData.serverTrust.reviews));
+    const tester = new HomeComponentTester();
+
+    await expect
+      .element(tester.serverIdentityReviews)
+      .toMatchTextContent('OIBus refuses to connect to the servers below: they present an identity which is not trusted.');
+    const items = tester.serverIdentityReviewItems;
+    await expect.element(items).toHaveLength(5);
+    await expect.element(items.nth(0)).toHaveTextContent('South South 1');
+    await expect.element(items.nth(1)).toHaveTextContent('North North 1 (its identity changed)');
+    await expect.element(items.nth(2)).toHaveTextContent('History query History 1 (South)');
+    await expect.element(items.nth(3)).toHaveTextContent('History query History 1 (North)');
+    await expect.element(items.nth(4)).toHaveTextContent('Registration with OIAnalytics');
+    const links = tester.serverIdentityReviews.getByRole('link');
+    expect(links.elements().map(link => link.getAttribute('href'))).toEqual([
+      '/south/southId1',
+      '/north/northId1',
+      '/history-queries/historyId1',
+      '/history-queries/historyId1',
+      '/engine/oianalytics'
+    ]);
   });
 });

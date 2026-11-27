@@ -4,7 +4,6 @@ import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective } from '@ngx-translate/core';
 import { catchError, EMPTY, map, Observable, of, switchMap, timeout } from 'rxjs';
 
-import { ServerTrustDTO } from '@oibus/shared/api/server-identity.model';
 import { PresentedServerIdentity, ServerIdentity } from '@oibus/shared/domain/server-identity.model';
 
 import { ModalService } from '../../modal.service';
@@ -80,7 +79,6 @@ export function reviewServerIdentity(
   modalService: ModalService,
   mode: Exclude<ServerTrustModalMode, 'review'>,
   presented$: Observable<PresentedServerIdentity | null>,
-  serverTrust: ServerTrustDTO | null,
   trusted: ServerIdentity | null
 ): Observable<ServerIdentity | null> {
   return presented$.pipe(
@@ -88,7 +86,7 @@ export function reviewServerIdentity(
     // a server which cannot be reached (or too slowly) does not prevent saving or starting the connector
     catchError(() => of(null)),
     switchMap(presented => {
-      if (!presented || !mustReviewServerIdentity(presented, serverTrust)) {
+      if (!presented || !mustReviewServerIdentity(presented)) {
         return of(null);
       }
       return askServerTrust(modalService, mode, presented, trusted).pipe(

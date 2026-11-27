@@ -201,8 +201,7 @@ const serverTrustSchema = Joi.object({
     details: Joi.object().required(),
     trustedBy: Joi.string(),
     trustedAt: Joi.string()
-  }).allow(null),
-  trustOnFirstUse: Joi.boolean().required()
+  }).allow(null)
 });
 
 const southEntry = Joi.object({
