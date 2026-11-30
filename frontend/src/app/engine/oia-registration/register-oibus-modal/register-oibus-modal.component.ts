@@ -18,7 +18,6 @@ import {
 
 import { CertificateService } from '../../../services/certificate.service';
 import { EngineService } from '../../../services/engine.service';
-import { BoxComponent, BoxTitleDirective } from '../../../shared/box/box.component';
 import { extractErrorMessage } from '../../../shared/extract-error-message';
 import { OI_FORM_VALIDATION_DIRECTIVES } from '../../../shared/form/form-validation-directives';
 import { SelectOrCreateComponent } from '../../../shared/form/select-or-create/select-or-create.component';
@@ -53,8 +52,6 @@ const COMMAND_PERMISSION_GROUPS: ReadonlyArray<CommandPermissionGroup> = [
     TranslatePipe,
     ReactiveFormsModule,
     TranslateDirective,
-    BoxComponent,
-    BoxTitleDirective,
     OI_FORM_VALIDATION_DIRECTIVES,
     SaveButtonComponent,
     SelectOrCreateComponent,
