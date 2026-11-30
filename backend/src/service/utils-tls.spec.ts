@@ -4,10 +4,9 @@ import net from 'node:net';
 import tls from 'node:tls';
 import { after, before, describe, it, mock } from 'node:test';
 
-import * as forge from 'node-forge';
-
 import { ServerIdentity, X509ServerIdentityDetails } from '../../shared/model/domain/server-identity.model';
 
+import { createTestCertificate, type TestCertificate } from '../tests/utils/certificate-utils';
 import {
   getTrustedCertificate,
   isCertificateError,
@@ -21,38 +20,26 @@ import {
   toTrustSettingsJsonPath
 } from './utils-tls';
 
-interface KeyPair {
-  certificate: string;
-  privateKey: string;
-}
-
 /** A certificate signed by the issuer (self-signed without), for the host names given */
 const createCertificate = (
   commonName: string,
-  issuer: KeyPair | null,
+  issuer: TestCertificate | null,
   options: { ca?: boolean; dnsNames?: Array<string>; validTo?: Date } = {}
-): KeyPair => {
-  const keys = forge.pki.rsa.generateKeyPair(2048);
-  const certificate = forge.pki.createCertificate();
-  certificate.publicKey = keys.publicKey;
-  certificate.serialNumber = '01' + forge.util.bytesToHex(forge.random.getBytesSync(8));
-  certificate.validity.notAfter = options.validTo ?? new Date(Date.now() + 24 * 3600_000);
-  certificate.validity.notBefore = new Date(certificate.validity.notAfter.getTime() - 2 * 24 * 3600_000);
-  const subject = [{ shortName: 'CN', value: commonName }];
-  certificate.setSubject(subject);
-  certificate.setIssuer(issuer ? forge.pki.certificateFromPem(issuer.certificate).subject.attributes : subject);
-  certificate.setExtensions([
-    { name: 'basicConstraints', cA: options.ca ?? false },
-    ...(options.dnsNames ? [{ name: 'subjectAltName', altNames: options.dnsNames.map(value => ({ type: 2, value })) }] : [])
-  ]);
-  certificate.sign(issuer ? forge.pki.privateKeyFromPem(issuer.privateKey) : keys.privateKey, forge.md.sha256.create());
-  return { certificate: forge.pki.certificateToPem(certificate), privateKey: forge.pki.privateKeyToPem(keys.privateKey) };
+): Promise<TestCertificate> => {
+  const notAfter = options.validTo ?? new Date(Date.now() + 24 * 3600_000);
+  return createTestCertificate(commonName, {
+    issuer: issuer ?? undefined,
+    ca: options.ca ?? false,
+    dnsNames: options.dnsNames,
+    notBefore: new Date(notAfter.getTime() - 2 * 24 * 3600_000),
+    notAfter
+  });
 };
 
 const fingerprintOf = (pem: string) => new crypto.X509Certificate(pem).fingerprint256;
 
 /** A TLS server presenting this certificate, answering nothing */
-const startServer = async (keyPair: KeyPair): Promise<{ server: tls.Server; port: number }> => {
+const startServer = async (keyPair: TestCertificate): Promise<{ server: tls.Server; port: number }> => {
   const server = tls.createServer({ cert: keyPair.certificate, key: keyPair.privateKey }, socket => socket.end());
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
   return { server, port: (server.address() as net.AddressInfo).port };
@@ -69,18 +56,18 @@ const connect = (port: number, trust: object): Promise<string> =>
   });
 
 describe('Service utils TLS', () => {
-  let ca: KeyPair;
-  let issued: KeyPair;
-  let selfSigned: KeyPair;
-  let other: KeyPair;
+  let ca: TestCertificate;
+  let issued: TestCertificate;
+  let selfSigned: TestCertificate;
+  let other: TestCertificate;
   let issuedServer: { server: tls.Server; port: number };
   let selfSignedServer: { server: tls.Server; port: number };
 
   before(async () => {
-    ca = createCertificate('OIBus test CA', null, { ca: true });
-    issued = createCertificate('localhost', ca, { dnsNames: ['localhost'] });
-    selfSigned = createCertificate('self-signed', null, { dnsNames: ['another-host'] });
-    other = createCertificate('self-signed', null);
+    ca = await createCertificate('OIBus test CA', null, { ca: true });
+    issued = await createCertificate('localhost', ca, { dnsNames: ['localhost'] });
+    selfSigned = await createCertificate('self-signed', null, { dnsNames: ['another-host'] });
+    other = await createCertificate('self-signed', null);
     issuedServer = await startServer(issued);
     selfSignedServer = await startServer(selfSigned);
   });
@@ -362,7 +349,7 @@ describe('Service utils TLS', () => {
     });
 
     it('should not refuse a certificate out of its validity period: trusting it would not make it validate', async () => {
-      const expired = createCertificate('expired', null, { validTo: new Date(Date.now() - 86_400_000) });
+      const expired = await createCertificate('expired', null, { validTo: new Date(Date.now() - 86_400_000) });
       const expiredServer = await startServer(expired);
       try {
         const refuse = mock.fn(() => true);

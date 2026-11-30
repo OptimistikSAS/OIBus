@@ -3,8 +3,6 @@ import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
-import * as forge from 'node-forge';
-
 import { RegistrationSettingsCommandDTO } from '../../../shared/model/api/engine.model';
 import { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
 
@@ -16,6 +14,7 @@ import type OIAnalyticsRegistrationRepository from '../../repository/config/oian
 import EncryptionServiceMock from '../../tests/__mocks__/service/encryption-service.mock';
 import type LoggerMock from '../../tests/__mocks__/service/logger/logger.mock';
 import { createOIAnalyticsClientMock } from '../../tests/__mocks__/service/oia/oianalytics-client.mock';
+import { createTestCertificate } from '../../tests/utils/certificate-utils';
 import testData from '../../tests/utils/test-data';
 import { createMock, flushPromises, Mocked, mockModule, reloadModule, seq } from '../../tests/utils/test-utils';
 import JoiValidator from '../../web-server/controllers/validators/joi.validator';
@@ -829,14 +828,8 @@ describe('OIAnalytics Registration Service', () => {
       assert.deepStrictEqual(service.getServerTrustState(), { identity: null, pending });
     });
 
-    it('should give the certificate of the store the registration trusts', () => {
-      const keys = forge.pki.rsa.generateKeyPair(1024);
-      const forgeCertificate = forge.pki.createCertificate();
-      forgeCertificate.publicKey = keys.publicKey;
-      forgeCertificate.setSubject([{ shortName: 'CN', value: 'OIAnalytics' }]);
-      forgeCertificate.setIssuer([{ shortName: 'CN', value: 'OIAnalytics' }]);
-      forgeCertificate.sign(keys.privateKey, forge.md.sha256.create());
-      const certificate = { ...testData.certificates.list[0], certificate: forge.pki.certificateToPem(forgeCertificate) };
+    it('should give the certificate of the store the registration trusts', async () => {
+      const certificate = { ...testData.certificates.list[0], certificate: (await createTestCertificate('OIAnalytics')).certificate };
       oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => ({
         ...testData.oIAnalytics.registration.completed,
         certificateValidation: 'trusted',
