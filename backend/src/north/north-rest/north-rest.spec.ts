@@ -4,8 +4,6 @@ import { createRequire } from 'node:module';
 import { Readable } from 'node:stream';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
-import * as forge from 'node-forge';
-
 import type { NorthRESTSettings } from '../../../shared/model/connector/north-settings.model';
 import type { CacheMetadata } from '../../../shared/model/domain/engine.model';
 import type { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
@@ -15,6 +13,7 @@ import type * as HttpRequestUtils from '../../service/http-request.utils';
 import { createCacheServiceMock } from '../../tests/__mocks__/service/cache/cache-service.mock';
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
 import { createMockResponse } from '../../tests/__mocks__/undici.mock';
+import { createTestCertificate } from '../../tests/utils/certificate-utils';
 import testData from '../../tests/utils/test-data';
 import { assertContains, buildNorthEntity, createMock, type Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type NorthRESTClass from './north-rest';
@@ -105,14 +104,7 @@ describe('NorthREST', () => {
   });
 
   it('should validate the certificate of the server against the trusted certificate of the store', async () => {
-    const keys = forge.pki.rsa.generateKeyPair(1024);
-    const certificate = forge.pki.createCertificate();
-    certificate.publicKey = keys.publicKey;
-    certificate.setSubject([{ shortName: 'CN', value: 'CA' }]);
-    certificate.setIssuer([{ shortName: 'CN', value: 'CA' }]);
-    certificate.setExtensions([{ name: 'basicConstraints', cA: true }]);
-    certificate.sign(keys.privateKey, forge.md.sha256.create());
-    const pem = forge.pki.certificateToPem(certificate);
+    const pem = (await createTestCertificate('CA', { ca: true })).certificate;
     certificateService.findById.mock.mockImplementation(() => ({ ...testData.certificates.list[0], certificate: pem }));
     createNorth({ certificateValidation: 'trusted', trustedCertificateId: 'trustedId' });
 

@@ -2,8 +2,6 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
-import * as forge from 'node-forge';
-
 import type { SouthRestItemSettings, SouthRestSettings } from '../../../shared/model/connector/south-settings.model';
 import type { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
 
@@ -15,6 +13,7 @@ import type * as Utils from '../../service/utils';
 import EncryptionServiceMock from '../../tests/__mocks__/service/encryption-service.mock';
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
 import { createMockResponse } from '../../tests/__mocks__/undici.mock';
+import { createTestCertificate } from '../../tests/utils/certificate-utils';
 import testData from '../../tests/utils/test-data';
 import { assertContains, createMock, type Mocked, mockModule, reloadModule, seq } from '../../tests/utils/test-utils';
 import type SouthRestClass from './south-rest';
@@ -185,16 +184,7 @@ describe('SouthRestAPI connector', () => {
   });
 
   describe('with the certificate of the server', () => {
-    const certificationAuthority = (): string => {
-      const keys = forge.pki.rsa.generateKeyPair(1024);
-      const certificate = forge.pki.createCertificate();
-      certificate.publicKey = keys.publicKey;
-      certificate.setSubject([{ shortName: 'CN', value: 'CA' }]);
-      certificate.setIssuer([{ shortName: 'CN', value: 'CA' }]);
-      certificate.setExtensions([{ name: 'basicConstraints', cA: true }]);
-      certificate.sign(keys.privateKey, forge.md.sha256.create());
-      return forge.pki.certificateToPem(certificate);
-    };
+    const certificationAuthority = async (): Promise<string> => (await createTestCertificate('CA', { ca: true })).certificate;
     const identity: ServerIdentity = { type: 'x509', fingerprint: 'AB:CD', details: { keyType: 'rsa' } };
 
     it('should validate the certificate of the server with the standard validation', async () => {
@@ -206,7 +196,7 @@ describe('SouthRestAPI connector', () => {
     });
 
     it('should validate the certificate of the server against the trusted certificate of the store', async () => {
-      const pem = certificationAuthority();
+      const pem = await certificationAuthority();
       certificateService.findById.mock.mockImplementation(() => ({ ...testData.certificates.list[0], certificate: pem }));
       configure(settings => {
         settings.certificateValidation = 'trusted';

@@ -317,7 +317,7 @@ describe('Encryption Service', () => {
       daysBeforeExpiry: 365
     });
 
-    // the same PEM formats as node-forge exported them
+    // the PEM formats of the keys stored: PKCS#1 for the private key, SPKI for the public key
     assert.match(result.private, /^-----BEGIN RSA PRIVATE KEY-----/);
     assert.match(result.public, /^-----BEGIN PUBLIC KEY-----/);
     const certificate = new crypto.X509Certificate(result.cert);
@@ -337,6 +337,27 @@ describe('Encryption Service', () => {
     const now = DateTime.fromISO(testData.constants.dates.FAKE_NOW).set({ millisecond: 0 });
     assert.strictEqual(certificate.validFromDate.toISOString(), now.toUTC().toISO());
     assert.strictEqual(certificate.validToDate.toISOString(), now.plus({ days: 365 }).toUTC().toISO());
+  });
+
+  it('should encode the non-ASCII attributes of the subject as valid UTF8String', async () => {
+    const result = await encryptionService.generateSelfSignedCertificate({
+      commonName: 'Test CN',
+      countryName: 'FR',
+      stateOrProvinceName: 'Savoie',
+      localityName: 'Chambéry',
+      organizationName: 'Test Org',
+      keySize: 2048,
+      daysBeforeExpiry: 365
+    });
+
+    const certificate = new crypto.X509Certificate(result.cert);
+    assert.strictEqual(certificate.subject, 'CN=Test CN\nC=FR\nST=Savoie\nL=Chambéry\nO=Test Org');
+    // UTF8String (tag 0x0c) of the UTF-8 bytes, instead of a PrintableString (0x13) of the Latin-1 ones
+    const utf8Locality = Buffer.from('Chambéry', 'utf8');
+    assert.ok(certificate.raw.includes(Buffer.concat([Buffer.from([0x0c, utf8Locality.length]), utf8Locality])));
+    assert.ok(!certificate.raw.includes(Buffer.from('Chamb\xe9ry', 'latin1')));
+    // the country stays a PrintableString
+    assert.ok(certificate.raw.includes(Buffer.from([0x13, 0x02, 0x46, 0x52])));
   });
 
   it('should leave the empty attributes out of the subject', async () => {

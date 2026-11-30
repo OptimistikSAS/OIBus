@@ -4,7 +4,6 @@ import { createRequire } from 'node:module';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import type { Database } from 'better-sqlite3';
-import * as forge from 'node-forge';
 
 import { ConfigurationWorkflowCommandDTO } from '../../shared/model/api/configuration-workflow.model';
 import {
@@ -40,6 +39,7 @@ import type { buildSouth as buildSouthType } from '../south/south-connector-fact
 import EncryptionServiceMock from '../tests/__mocks__/service/encryption-service.mock';
 import PinoLogger from '../tests/__mocks__/service/logger/logger.mock';
 import SouthConnectorMock from '../tests/__mocks__/south-connector.mock';
+import { createTestCertificate } from '../tests/utils/certificate-utils';
 import testData from '../tests/utils/test-data';
 import { createMock, Mocked, mockModule, reloadModule, seq } from '../tests/utils/test-utils';
 import type JoiValidator from '../web-server/controllers/validators/joi.validator';
@@ -1109,14 +1109,8 @@ describe('South Service', () => {
         settings: { host: 'https://server', certificateValidation: 'trusted', trustedCertificateId: 'trustedId' }
       });
 
-      beforeEach(() => {
-        const keys = forge.pki.rsa.generateKeyPair(1024);
-        const certificate = forge.pki.createCertificate();
-        certificate.publicKey = keys.publicKey;
-        certificate.setSubject([{ shortName: 'CN', value: 'server' }]);
-        certificate.setIssuer([{ shortName: 'CN', value: 'server' }]);
-        certificate.sign(keys.privateKey, forge.md.sha256.create());
-        certificatePem = forge.pki.certificateToPem(certificate);
+      beforeEach(async () => {
+        certificatePem = (await createTestCertificate('server')).certificate;
         certificateIdentity = toTlsServerIdentity(new crypto.X509Certificate(certificatePem).raw);
         certificateService.findById.mock.mockImplementation(
           () =>
