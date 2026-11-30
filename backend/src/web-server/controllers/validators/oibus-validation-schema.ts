@@ -185,6 +185,21 @@ const engineSchema: Joi.ObjectSchema = Joi.object({
   logger: engineLoggerSchema.required()
 });
 
+/** The permissions granted to OIAnalytics */
+const commandPermissionsSchema: Joi.ObjectSchema = Joi.object({
+  updateVersion: Joi.boolean().required(),
+  operate: Joi.boolean().required(),
+  configureEngine: Joi.boolean().required(),
+  configureDataFlow: Joi.boolean().required(),
+  configureCustomCode: Joi.boolean().required(),
+  manageAccess: Joi.boolean().required(),
+  manageRegistration: Joi.boolean().required(),
+  connectToDataSources: Joi.boolean().required(),
+  manageCache: Joi.boolean().required(),
+  diagnostics: Joi.boolean().required(),
+  setpoint: Joi.boolean().required()
+});
+
 const registrationSchema: Joi.ObjectSchema = Joi.object({
   host: Joi.string().required(),
   certificateValidation: Joi.string()
@@ -203,19 +218,15 @@ const registrationSchema: Joi.ObjectSchema = Joi.object({
   commandRefreshInterval: Joi.number().integer().required().min(1),
   commandRetryInterval: Joi.number().integer().required().min(1),
   messageRetryInterval: Joi.number().integer().required().min(1),
-  commandPermissions: Joi.object({
-    updateVersion: Joi.boolean().required(),
-    operate: Joi.boolean().required(),
-    configureEngine: Joi.boolean().required(),
-    configureDataFlow: Joi.boolean().required(),
-    configureCustomCode: Joi.boolean().required(),
-    manageAccess: Joi.boolean().required(),
-    manageRegistration: Joi.boolean().required(),
-    connectToDataSources: Joi.boolean().required(),
-    manageCache: Joi.boolean().required(),
-    diagnostics: Joi.boolean().required(),
-    setpoint: Joi.boolean().required()
-  }).required()
+  commandPermissions: commandPermissionsSchema.required()
+});
+
+/** The registration settings OIAnalytics sends, with the permissions it revokes */
+const oianalyticsRegistrationSettingsSchema: Joi.ObjectSchema = Joi.object({
+  commandRefreshInterval: Joi.number().integer().required().min(1),
+  commandRetryInterval: Joi.number().integer().required().min(1),
+  messageRetryInterval: Joi.number().integer().required().min(1),
+  commandPermissions: commandPermissionsSchema.required()
 });
 
 const ipFilterSchema: Joi.ObjectSchema = Joi.object({
@@ -295,6 +306,7 @@ export {
   engineSchema,
   engineWebServerSchema,
   ipFilterSchema,
+  oianalyticsRegistrationSettingsSchema,
   registrationSchema,
   scanModeSchema,
   transformerSchema,

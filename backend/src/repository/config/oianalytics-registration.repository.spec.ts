@@ -3,8 +3,11 @@ import { after, before, beforeEach, describe, it } from 'node:test';
 
 import { Database } from 'better-sqlite3';
 
+import { OIBUS_COMMAND_TYPES } from '../../../shared/model/oia/command.model';
+
 import { OIAnalyticsRegistration, OIAnalyticsRegistrationEditCommand } from '../../model/oianalytics-registration.model';
 import AuditService from '../../service/audit.service';
+import { toCommandPermissions } from '../../service/oia/command-permissions.utils';
 import { emptyDatabase, initDatabase } from '../../tests/utils/database-utils';
 import testData from '../../tests/utils/test-data';
 import { createAuditServiceMock, Mocked, stripAuditFields } from '../../tests/utils/test-utils';
@@ -68,7 +71,7 @@ describe('OianalyticsRegistrationRepository with populated database', () => {
     });
 
     repository.register(
-      testData.oIAnalytics.registration.command,
+      testData.oIAnalytics.registration.editCommand,
       '123ABC',
       'http://localhost:4200/api/oianalytics/oibus/registration?id=id',
       testData.constants.dates.FAKE_NOW,
@@ -153,7 +156,7 @@ describe('OianalyticsRegistrationRepository with populated database', () => {
 
   it('should update registration', () => {
     const specificCommand: OIAnalyticsRegistrationEditCommand = {
-      ...testData.oIAnalytics.registration.command,
+      ...testData.oIAnalytics.registration.editCommand,
       useProxy: true,
       proxyUrl: 'http://localhost:9000',
       proxyUsername: 'oibus',
@@ -204,10 +207,44 @@ describe('OianalyticsRegistrationRepository with populated database', () => {
     assert.strictEqual(auditService.record.mock.callCount(), 0);
   });
 
+  it('should store the allowed commands', () => {
+    const allowedCommands = testData.oIAnalytics.registration.editCommand.allowedCommands.filter(type => type !== 'setpoint');
+    repository.update({ ...testData.oIAnalytics.registration.editCommand, allowedCommands }, testData.users.list[0].id);
+
+    assert.deepStrictEqual(repository.get()!.allowedCommands, allowedCommands);
+  });
+
+  it('should store the commands added by an update, allowed when the stored commands grant their permissions', () => {
+    const registrationId = repository.get()!.id;
+    // stored before 'import-certificate' (data flow, granted) and 'retrieve-logs-database' (diagnostics, revoked) existed
+    repository.update(
+      {
+        ...testData.oIAnalytics.registration.editCommand,
+        allowedCommands: testData.oIAnalytics.registration.editCommand.allowedCommands.filter(type => type !== 'dump-memory')
+      },
+      testData.users.list[0].id
+    );
+    database
+      .prepare(`DELETE FROM registration_command_permissions WHERE registration_id = ? AND command_type IN (?, ?);`)
+      .run(registrationId, 'import-certificate', 'retrieve-logs-database');
+    database
+      .prepare(`INSERT INTO registration_command_permissions (registration_id, command_type, allowed) VALUES (?, ?, 1);`)
+      .run(registrationId, 'removed-command');
+
+    const allowedCommands = new OianalyticsRegistrationRepository(database, createAuditServiceMock()).get()!.allowedCommands;
+
+    assert.ok(allowedCommands.includes('import-certificate'));
+    assert.ok(!allowedCommands.includes('retrieve-logs-database'));
+    const storedCommands = database
+      .prepare(`SELECT command_type FROM registration_command_permissions WHERE registration_id = ?;`)
+      .all(registrationId) as Array<{ command_type: string }>;
+    assert.deepStrictEqual(storedCommands.map(row => row.command_type).sort(), [...OIBUS_COMMAND_TYPES].sort());
+  });
+
   it('should redact the previous private key from the audit trail', () => {
     repository.rotateKeys('new public key', 'new private key', testData.constants.dates.DATE_3);
 
-    repository.update(testData.oIAnalytics.registration.command, testData.users.list[0].id);
+    repository.update(testData.oIAnalytics.registration.editCommand, testData.users.list[0].id);
 
     const { previousState, newState } = onlyRegistrationUpdate(repository.get()!.id);
     assert.strictEqual(previousState.previousPrivateCipherKey, '');
@@ -238,7 +275,7 @@ describe('OianalyticsRegistrationRepository with empty database', () => {
     assert.strictEqual(result.commandRefreshInterval, 60);
     assert.strictEqual(result.commandRetryInterval, 5);
     assert.strictEqual(result.messageRetryInterval, 5);
-    assert.deepStrictEqual(result.commandPermissions, {
+    assert.deepStrictEqual(toCommandPermissions(result.allowedCommands), {
       updateVersion: true,
       operate: true,
       configureEngine: true,

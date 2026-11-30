@@ -5,8 +5,9 @@ import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'no
 
 import { RegistrationSettingsCommandDTO } from '../../../shared/model/api/engine.model';
 import { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
+import { COMMAND_REQUIRED_PERMISSIONS } from '../../../shared/model/oia/command.model';
 
-import { OIAnalyticsRegistration } from '../../model/oianalytics-registration.model';
+import { OIAnalyticsRegistration, OIAnalyticsRegistrationEditCommand } from '../../model/oianalytics-registration.model';
 import { NotFoundError } from '../../model/types';
 import type CertificateRepository from '../../repository/config/certificate.repository';
 import type EngineRepository from '../../repository/config/engine.repository';
@@ -19,6 +20,7 @@ import testData from '../../tests/utils/test-data';
 import { createMock, flushPromises, Mocked, mockModule, reloadModule, seq } from '../../tests/utils/test-utils';
 import JoiValidator from '../../web-server/controllers/validators/joi.validator';
 import { getErrorMessage } from '../utils';
+import { toAllowedCommands, toCommandPermissions } from './command-permissions.utils';
 import type OIAnalyticsClient from './oianalytics-client.service';
 import { OIAnalyticsInvalidGrantError, OIAnalyticsTokenRefreshUnsupportedError } from './oianalytics-client.service';
 import type OIAnalyticsRegistrationServiceType from './oianalytics-registration.service';
@@ -28,6 +30,18 @@ import type {
 } from './oianalytics-registration.service';
 
 const nodeRequire = createRequire(import.meta.url);
+
+/** The registration settings the repository saves: the permissions apply to all their commands */
+/** The registration settings of the form, as the requests to OIAnalytics use them: without the permissions */
+const toFormRegistration = (command: RegistrationSettingsCommandDTO) => {
+  const { commandPermissions: _commandPermissions, ...settings } = command;
+  return { ...settings, allowedCommands: [] };
+};
+
+const toEditCommand = (command: RegistrationSettingsCommandDTO): OIAnalyticsRegistrationEditCommand => {
+  const { commandPermissions, serverTrust: _serverTrust, ...settings } = command;
+  return { ...settings, allowedCommands: toAllowedCommands(commandPermissions) };
+};
 
 // Mocked module exports — mutated in-place between tests
 let mockUtils: Record<string, unknown>;
@@ -182,7 +196,7 @@ describe('OIAnalytics Registration Service', () => {
     assert.strictEqual(oIAnalyticsClient.register.mock.calls.length, 1);
     assert.strictEqual((mockUtils.getOIBusInfo as ReturnType<typeof mock.fn>).mock.calls.length, 1);
     assert.deepStrictEqual(oIAnalyticsRegistrationRepository.register.mock.calls[0].arguments, [
-      testData.oIAnalytics.registration.command,
+      toEditCommand(testData.oIAnalytics.registration.command),
       result.activationCode,
       'http://localhost:4200/api/oianalytics/oibus/check-registration?id=id',
       testData.constants.dates.FAKE_NOW,
@@ -220,7 +234,7 @@ describe('OIAnalytics Registration Service', () => {
   });
 
   it('should register with proxy', async () => {
-    const command: Omit<OIAnalyticsRegistration, 'id' | 'status' | 'activationDate'> = {
+    const command: RegistrationSettingsCommandDTO = {
       host: 'http://localhost:4200/',
       certificateValidation: 'standard',
       trustedCertificateId: null,
@@ -232,16 +246,6 @@ describe('OIAnalytics Registration Service', () => {
       apiGatewayHeaderKey: 'headerKey',
       apiGatewayHeaderValue: 'headerValue',
       apiGatewayBaseEndpoint: '/oianalytics',
-      activationCode: null,
-      token: null,
-      refreshToken: null,
-      tokenExpirationDate: null,
-      refreshTokenExpirationDate: null,
-      publicCipherKey: null,
-      privateCipherKey: null,
-      previousPrivateCipherKey: null,
-      cipherKeyRotationDate: null,
-      checkUrl: null,
       commandRefreshInterval: 10,
       commandRetryInterval: 5,
       messageRetryInterval: 5,
@@ -257,11 +261,7 @@ describe('OIAnalytics Registration Service', () => {
         manageCache: true,
         diagnostics: true,
         setpoint: true
-      },
-      createdBy: '',
-      updatedBy: '',
-      createdAt: '',
-      updatedAt: ''
+      }
     };
     const result = {
       redirectUrl: 'http://localhost:4200/api/oianalytics/oibus/check-registration?id=id',
@@ -277,7 +277,7 @@ describe('OIAnalytics Registration Service', () => {
     assert.strictEqual(mockEncryptionService.encryptionService.encryptText.mock.calls.length, 3);
     assert.strictEqual(oIAnalyticsClient.register.mock.calls.length, 1);
     assert.deepStrictEqual(oIAnalyticsRegistrationRepository.register.mock.calls[0].arguments, [
-      command,
+      toEditCommand(command),
       result.activationCode,
       'http://localhost:4200/api/oianalytics/oibus/check-registration?id=id',
       testData.constants.dates.FAKE_NOW,
@@ -293,7 +293,7 @@ describe('OIAnalytics Registration Service', () => {
     await service.editRegistrationSettings(testData.oIAnalytics.registration.command, testData.users.list[0].id, trustCertificate);
 
     assert.deepStrictEqual(oIAnalyticsRegistrationRepository.update.mock.calls[0].arguments, [
-      testData.oIAnalytics.registration.command,
+      toEditCommand(testData.oIAnalytics.registration.command),
       testData.users.list[0].id
     ]);
   });
@@ -351,7 +351,10 @@ describe('OIAnalytics Registration Service', () => {
 
     await service.editRegistrationSettings(command, testData.users.list[0].id, trustCertificate);
 
-    assert.deepStrictEqual(oIAnalyticsRegistrationRepository.update.mock.calls[0].arguments, [command, testData.users.list[0].id]);
+    assert.deepStrictEqual(oIAnalyticsRegistrationRepository.update.mock.calls[0].arguments, [
+      toEditCommand(command),
+      testData.users.list[0].id
+    ]);
   });
 
   it('should unregister and not clear interval if it does not exist', () => {
@@ -769,7 +772,7 @@ describe('OIAnalytics Registration Service', () => {
     assert.deepStrictEqual(await service.testConnection(testData.oIAnalytics.registration.command), { items: [] });
 
     assert.deepStrictEqual(oIAnalyticsClient.retrieveServerIdentity.mock.calls[0].arguments, [
-      testData.oIAnalytics.registration.command,
+      toFormRegistration(testData.oIAnalytics.registration.command),
       null
     ]);
     assert.deepStrictEqual(oIAnalyticsClient.testConnection.mock.calls[0].arguments, [testData.oIAnalytics.registration.command, false]);
@@ -793,7 +796,7 @@ describe('OIAnalytics Registration Service', () => {
         proxyPassword: testData.oIAnalytics.registration.pending.proxyPassword,
         apiGatewayHeaderValue: testData.oIAnalytics.registration.pending.apiGatewayHeaderValue
       };
-      assert.deepStrictEqual(oIAnalyticsClient.retrieveServerIdentity.mock.calls[0].arguments, [tested, identity]);
+      assert.deepStrictEqual(oIAnalyticsClient.retrieveServerIdentity.mock.calls[0].arguments, [toFormRegistration(tested), identity]);
       assert.deepStrictEqual(oIAnalyticsClient.testConnection.mock.calls[0].arguments, [tested, true]);
     });
 
@@ -932,6 +935,61 @@ describe('OIAnalytics Registration Service', () => {
     assert.deepStrictEqual(getPrivateCipherKeys(testData.oIAnalytics.registration.completed), ['decrypted private key']);
   });
 
+  it('should apply the settings sent by OIAnalytics, revoking all the commands of the permissions it revokes', async () => {
+    const allowedCommands = testData.oIAnalytics.registration.completed.allowedCommands.filter(type => type !== 'delete-south');
+    oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => ({
+      ...testData.oIAnalytics.registration.completed,
+      allowedCommands
+    }));
+    const registrationEvents = mock.fn();
+    service.registrationEvent.on('updated', registrationEvents);
+
+    await service.updateFromOIAnalytics({
+      commandRefreshInterval: 15,
+      commandRetryInterval: 6,
+      messageRetryInterval: 7,
+      // the partly allowed data flow permission is shown revoked to OIAnalytics: sent back revoked, it forbids all its commands
+      commandPermissions: { ...toCommandPermissions(allowedCommands), setpoint: false }
+    });
+
+    const registration = testData.oIAnalytics.registration.completed;
+    assert.deepStrictEqual(oIAnalyticsRegistrationRepository.update.mock.calls[0].arguments, [
+      {
+        host: registration.host,
+        useProxy: registration.useProxy,
+        proxyUrl: registration.proxyUrl,
+        proxyUsername: registration.proxyUsername,
+        proxyPassword: registration.proxyPassword,
+        useApiGateway: registration.useApiGateway,
+        apiGatewayHeaderKey: registration.apiGatewayHeaderKey,
+        apiGatewayHeaderValue: registration.apiGatewayHeaderValue,
+        apiGatewayBaseEndpoint: registration.apiGatewayBaseEndpoint,
+        certificateValidation: registration.certificateValidation,
+        trustedCertificateId: registration.trustedCertificateId,
+        commandRefreshInterval: 15,
+        commandRetryInterval: 6,
+        messageRetryInterval: 7,
+        allowedCommands: allowedCommands.filter(
+          type => !COMMAND_REQUIRED_PERMISSIONS[type].some(permission => permission === 'configureDataFlow' || permission === 'setpoint')
+        )
+      },
+      'oianalytics'
+    ]);
+    assert.strictEqual(registrationEvents.mock.calls.length, 1);
+  });
+
+  it('should tell the permissions whose commands are only partly allowed', () => {
+    const registration = {
+      ...testData.oIAnalytics.registration.completed,
+      allowedCommands: testData.oIAnalytics.registration.completed.allowedCommands.filter(type => type !== 'delete-south')
+    };
+
+    const dto = toOIAnalyticsRegistrationDTO(registration, id => ({ id, friendlyName: id }));
+
+    assert.strictEqual(dto.commandPermissions.configureDataFlow, false);
+    assert.deepStrictEqual(dto.partialCommandPermissions, ['configureDataFlow']);
+  });
+
   it('should properly convert to DTO', () => {
     const getUserInfo = (id: string) => ({ id, friendlyName: id });
 
@@ -955,7 +1013,8 @@ describe('OIAnalytics Registration Service', () => {
       commandRefreshInterval: registration.commandRefreshInterval,
       commandRetryInterval: registration.commandRetryInterval,
       messageRetryInterval: registration.messageRetryInterval,
-      commandPermissions: registration.commandPermissions,
+      commandPermissions: toCommandPermissions(registration.allowedCommands),
+      partialCommandPermissions: [],
       createdBy: { id: '', friendlyName: '' },
       updatedBy: { id: '', friendlyName: '' },
       createdAt: registration.createdAt,

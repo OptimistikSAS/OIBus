@@ -363,6 +363,28 @@ describe('RegisterOibusModalComponent', () => {
     );
   });
 
+  test('should warn that saving a partly allowed permission applies it to all its commands', async () => {
+    const tester = new RegisterOibusModalComponentTester();
+    tester.fixture.componentInstance.prepare(
+      {
+        ...registration,
+        commandPermissions: { ...registration.commandPermissions, diagnostics: false },
+        partialCommandPermissions: ['diagnostics']
+      },
+      'register',
+      false
+    );
+
+    await expect.element(tester.diagnostics).not.toBeChecked();
+    await expect
+      .element(tester.diagnostics)
+      .toHaveAccessibleDescription(
+        'Retrieve a memory dump, which may contain secrets in clear text, or the logs database ' +
+          'Partly allowed: an OIBus update changed the commands this permission covers, so it is shown revoked. Saving applies this setting to all of them.'
+      );
+    await expect.element(tester.root.getByCss('#permission-partial-setpoint')).not.toBeInTheDocument();
+  });
+
   test('should cancel', async () => {
     const tester = new RegisterOibusModalComponentTester();
     tester.fixture.componentInstance.prepare(registration, 'register', false);

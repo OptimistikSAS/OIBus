@@ -5,7 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
+import { CommandPermission } from '../../../shared/model/domain/engine.model';
 import { PresentedServerIdentity, ServerTrustState } from '../../../shared/model/domain/server-identity.model';
+import { COMMAND_REQUIRED_PERMISSIONS, OIBusCommandType } from '../../../shared/model/oia/command.model';
 import { OIBusInteractiveSessionRequestDTO } from '../../../shared/model/oia/interactive-session.model';
 
 import { OIAnalyticsRegistration } from '../../model/oianalytics-registration.model';
@@ -29,6 +31,10 @@ const encryptionServiceExports = { encryptionService: new EncryptionServiceMock(
 const TMP_FOLDER = path.join(os.tmpdir(), `oibus-session-service-spec-${process.pid}`);
 const REGISTRATION = testData.oIAnalytics.registration.completed;
 const SOUTH_SETTINGS = { host: 'localhost' } as never;
+
+/** The commands allowed when OIBus revokes the permission */
+const allowedCommandsWithout = (permission: CommandPermission): Array<OIBusCommandType> =>
+  REGISTRATION.allowedCommands.filter(type => !COMMAND_REQUIRED_PERMISSIONS[type].includes(permission));
 
 let sessionModule: typeof SessionModule;
 let OIAnalyticsSessionService: typeof SessionModule.default;
@@ -191,7 +197,7 @@ describe('OIAnalytics Session Service', () => {
       southService.startExplore.mock.mockImplementationOnce(async () => ({ sessionId: 'explore1', entries: [] }));
       respondWith(request('START_EXPLORE', southContent()));
       await openSession();
-      registration = { ...REGISTRATION, commandPermissions: { ...REGISTRATION.commandPermissions, connectToDataSources: false } };
+      registration = { ...REGISTRATION, allowedCommands: allowedCommandsWithout('connectToDataSources') };
 
       mock.timers.tick(sessionModule.SESSION_POLL_INTERVAL_MS);
       await settle();
@@ -203,7 +209,7 @@ describe('OIAnalytics Session Service', () => {
     });
 
     it('should ignore the error of OIAnalytics when closing a session whose permission is revoked', async () => {
-      registration = { ...REGISTRATION, commandPermissions: { ...REGISTRATION.commandPermissions, connectToDataSources: false } };
+      registration = { ...REGISTRATION, allowedCommands: allowedCommandsWithout('connectToDataSources') };
       client.closeSession.mock.mockImplementationOnce(async () => {
         throw new Error('404 - Not Found');
       });
@@ -347,7 +353,7 @@ describe('OIAnalytics Session Service', () => {
     });
 
     it('should not trust the identity trusted in the form when OIAnalytics is not allowed to configure the data flow', async () => {
-      registration = { ...REGISTRATION, commandPermissions: { ...REGISTRATION.commandPermissions, configureDataFlow: false } };
+      registration = { ...REGISTRATION, allowedCommands: allowedCommandsWithout('configureDataFlow') };
       southService.testSouth.mock.mockImplementation(async () => ({ items: [] }));
       respondWith(request('TEST_SOUTH_CONNECTION', { ...southContent(), trustedFingerprint: 'SHA256:form' }, 'test'));
 
@@ -518,7 +524,7 @@ describe('OIAnalytics Session Service', () => {
     });
 
     it('should not trust the identity of a server when OIAnalytics is not allowed to configure the data flow', async () => {
-      registration = { ...REGISTRATION, commandPermissions: { ...REGISTRATION.commandPermissions, configureDataFlow: false } };
+      registration = { ...REGISTRATION, allowedCommands: allowedCommandsWithout('configureDataFlow') };
       southService.testSouth.mock.mockImplementation(async () => ({ items: [] }));
       respondWith(
         request('TRUST_SERVER_IDENTITY', { target: 'south', id: 'southId', fingerprint: 'SHA256:south' }, 'trust'),

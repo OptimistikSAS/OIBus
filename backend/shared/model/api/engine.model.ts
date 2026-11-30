@@ -1,6 +1,7 @@
 import { BaseEntity, Instant } from '../common/types';
 import {
   AuthTokenDuration,
+  CommandPermission,
   DataFolderType,
   EngineMetrics,
   NorthConnectorMetrics,
@@ -383,9 +384,16 @@ export interface RegistrationSettingsDTO extends BaseEntity {
   messageRetryInterval: number;
 
   /**
-   * Permissions for various commands.
+   * The permissions granted to OIAnalytics. A permission whose commands are only partly allowed is revoked.
    */
   commandPermissions: RegistrationCommandPermissions;
+
+  /**
+   * The permissions whose commands are only partly allowed, which happens when an update changes the permission a command
+   * requires. Saving them applies their value to all their commands.
+   * @example []
+   */
+  partialCommandPermissions: Array<CommandPermission>;
 }
 
 /**

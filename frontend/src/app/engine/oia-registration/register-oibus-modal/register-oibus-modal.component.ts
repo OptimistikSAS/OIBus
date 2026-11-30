@@ -87,6 +87,8 @@ export class RegisterOibusModalComponent {
   readonly trustedIdentity = signal<ServerIdentity | null>(null);
   private trustedEndpoint: string | null = null;
   readonly ignoreRemoteUpdate = signal(false);
+  /** The permissions whose commands are only partly allowed: shown revoked, saving applies them to all their commands */
+  readonly partialPermissions = signal<ReadonlyArray<CommandPermission>>([]);
 
   readonly form = this.fb.group({
     host: ['', Validators.required],
@@ -174,6 +176,7 @@ export class RegisterOibusModalComponent {
       messageRetryInterval: registration.messageRetryInterval,
       commandPermissions: registration.commandPermissions
     });
+    this.partialPermissions.set(registration.partialCommandPermissions);
     if (this.mode === 'edit') {
       this.host = registration.host;
       this.form.controls.host.disable();

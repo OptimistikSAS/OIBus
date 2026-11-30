@@ -19,9 +19,14 @@ import { OIBusContent } from '../../../shared/model/common/content.model';
 import { createPageFromArray } from '../../../shared/model/common/types';
 import { OIBUS_NORTH_TYPES } from '../../../shared/model/connector/north-manifest.model';
 import { OIBUS_SOUTH_TYPES } from '../../../shared/model/connector/south-manifest.model';
-import { CacheSearchResult, FileCacheContent, RegistrationCommandPermissions } from '../../../shared/model/domain/engine.model';
+import { CacheSearchResult, CommandPermission, FileCacheContent } from '../../../shared/model/domain/engine.model';
 import { SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
-import { OIBUS_COMMAND_TYPES, OIBusImportCertificateCommandDTO } from '../../../shared/model/oia/command.model';
+import {
+  COMMAND_REQUIRED_PERMISSIONS,
+  OIBUS_COMMAND_TYPES,
+  OIBusCommandType,
+  OIBusImportCertificateCommandDTO
+} from '../../../shared/model/oia/command.model';
 
 import { version } from '../../../package.json';
 import {
@@ -80,7 +85,6 @@ import {
   OIBusUpdateSouthConnectorStatusCommand,
   OIBusUpdateVersionCommand
 } from '../../model/oianalytics-command.model';
-import { OIAnalyticsRegistration } from '../../model/oianalytics-registration.model';
 import { NotFoundError } from '../../model/types';
 import type OIAnalyticsCommandRepository from '../../repository/config/oianalytics-command.repository';
 import EncryptionServiceMock from '../../tests/__mocks__/service/encryption-service.mock';
@@ -407,31 +411,18 @@ function assertErrored(command: OIBusCommand, error: string) {
   assert.deepStrictEqual(oIAnalyticsCommandRepository.markAsErrored.mock.calls[0].arguments, [command.id, error]);
 }
 
-function withoutPermission(permission: keyof RegistrationCommandPermissions) {
-  oIAnalyticsRegistrationService.getRegistrationSettings.mock.mockImplementationOnce(() => ({
-    ...testData.oIAnalytics.registration.completed,
-    commandPermissions: { ...testData.oIAnalytics.registration.completed.commandPermissions, [permission]: false }
-  }));
+/** The commands allowed when OIBus revokes the permission */
+function allowedCommandsWithout(permission: CommandPermission): Array<OIBusCommandType> {
+  return testData.oIAnalytics.registration.completed.allowedCommands.filter(
+    type => !COMMAND_REQUIRED_PERMISSIONS[type].includes(permission)
+  );
 }
 
-function expectedRegistrationEdit(registration: OIAnalyticsRegistration) {
-  return {
-    host: registration.host,
-    useProxy: registration.useProxy,
-    proxyUrl: registration.proxyUrl,
-    proxyUsername: registration.proxyUsername,
-    proxyPassword: '',
-    useApiGateway: registration.useApiGateway,
-    apiGatewayHeaderKey: registration.apiGatewayHeaderKey,
-    apiGatewayHeaderValue: '',
-    apiGatewayBaseEndpoint: registration.apiGatewayBaseEndpoint,
-    certificateValidation: registration.certificateValidation,
-    trustedCertificateId: registration.trustedCertificateId,
-    commandRefreshInterval: updateRegistrationCommand.commandContent.commandRefreshInterval,
-    commandRetryInterval: updateRegistrationCommand.commandContent.commandRetryInterval,
-    messageRetryInterval: updateRegistrationCommand.commandContent.messageRetryInterval,
-    commandPermissions: registration.commandPermissions
-  };
+function withoutPermission(permission: CommandPermission) {
+  oIAnalyticsRegistrationService.getRegistrationSettings.mock.mockImplementationOnce(() => ({
+    ...testData.oIAnalytics.registration.completed,
+    allowedCommands: allowedCommandsWithout(permission)
+  }));
 }
 
 /** A command that calls one service method and completes with a result */
@@ -1599,7 +1590,7 @@ describe('OIAnalytics Command Service', () => {
     );
     oIAnalyticsRegistrationService.getRegistrationSettings.mock.mockImplementation(() => ({
       ...testData.oIAnalytics.registration.completed,
-      commandPermissions: { ...testData.oIAnalytics.registration.completed.commandPermissions, configureDataFlow: false }
+      allowedCommands: allowedCommandsWithout('configureDataFlow')
     }));
     await executeCommand(
       buildCommand<OIBusTestNorthConnectorCommand>({
@@ -1782,42 +1773,8 @@ describe('OIAnalytics Command Service', () => {
     await executeCommand(updateRegistrationCommand);
 
     assert.deepStrictEqual(
-      oIAnalyticsRegistrationService.editRegistrationSettings.mock.calls.map(call => call.arguments),
-      [[expectedRegistrationEdit(testData.oIAnalytics.registration.completed), 'oianalytics']]
-    );
-    assertCompleted(updateRegistrationCommand, 'Registration settings updated successfully');
-  });
-
-  it('should execute update-registration-settings command and revoke the permissions revoked by OIAnalytics', async () => {
-    const command: OIBusUpdateRegistrationSettingsCommand = {
-      ...updateRegistrationCommand,
-      commandContent: {
-        ...updateRegistrationCommand.commandContent,
-        commandPermissions: { ...updateRegistrationCommand.commandContent.commandPermissions, setpoint: false }
-      }
-    };
-
-    await service['executeUpdateRegistrationSettingsCommand'](command, testData.oIAnalytics.registration.completed);
-
-    assert.deepStrictEqual(oIAnalyticsRegistrationService.editRegistrationSettings.mock.calls[0].arguments[0].commandPermissions, {
-      ...testData.oIAnalytics.registration.completed.commandPermissions,
-      setpoint: false
-    });
-  });
-
-  it('should execute update-registration-settings command and not enabling permissions if disabled', async () => {
-    const commandPermissions = { ...testData.oIAnalytics.registration.completed.commandPermissions };
-    for (const permission of Object.keys(commandPermissions) as Array<keyof RegistrationCommandPermissions>) {
-      commandPermissions[permission] = false;
-    }
-    const registration: OIAnalyticsRegistration = { ...testData.oIAnalytics.registration.completed, commandPermissions };
-
-    // Call private method directly
-    await service['executeUpdateRegistrationSettingsCommand'](updateRegistrationCommand, registration);
-
-    assert.deepStrictEqual(
-      oIAnalyticsRegistrationService.editRegistrationSettings.mock.calls.map(call => call.arguments),
-      [[expectedRegistrationEdit(registration), 'oianalytics']]
+      oIAnalyticsRegistrationService.updateFromOIAnalytics.mock.calls.map(call => call.arguments),
+      [[updateRegistrationCommand.commandContent]]
     );
     assertCompleted(updateRegistrationCommand, 'Registration settings updated successfully');
   });

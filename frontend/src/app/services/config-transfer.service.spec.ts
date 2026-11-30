@@ -68,6 +68,7 @@ const previewResponse: ConfigImportPreviewDTO = {
         commandRetryInterval: registrationCommand.commandRetryInterval,
         messageRetryInterval: registrationCommand.messageRetryInterval,
         commandPermissions: registrationCommand.commandPermissions,
+        partialCommandPermissions: [],
         allowedCommands: []
       }
     },

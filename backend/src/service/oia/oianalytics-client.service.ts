@@ -5,6 +5,7 @@ import { pipeline } from 'node:stream/promises';
 import { OIBusInfo, RegistrationSettingsCommandDTO } from '../../../shared/model/api/engine.model';
 import { Instant } from '../../../shared/model/common/types';
 import { PresentedServerIdentity, ServerIdentity } from '../../../shared/model/domain/server-identity.model';
+import { OIBusCommandType } from '../../../shared/model/oia/command.model';
 import {
   OIBusInteractiveSessionRequestCompletionDTO,
   OIBusInteractiveSessionRequestDTO
@@ -91,6 +92,16 @@ async function tokenRequestError(response: ReqResponse): Promise<Error> {
 /** The identity of OIAnalytics trusted in the form of the registration (not saved yet), see `RegistrationSettingsCommandDTO` */
 export const formServerIdentity = (command: RegistrationSettingsCommandDTO): ServerIdentity | null => command.serverTrust?.identity ?? null;
 
+/**
+ * The registration settings of the form (not saved yet), as the registration the requests to OIAnalytics are made with: the
+ * permissions granted to OIAnalytics play no part in them.
+ */
+export const toFormRegistration = (command: RegistrationSettingsCommandDTO): OIAnalyticsRegistration => {
+  const { commandPermissions: _commandPermissions, ...settings } = command;
+  const allowedCommands: Array<OIBusCommandType> = [];
+  return { ...settings, allowedCommands } as OIAnalyticsRegistration;
+};
+
 export default class OIAnalyticsClient {
   private pending: PresentedServerIdentity | null = null;
 
@@ -170,7 +181,7 @@ export default class OIAnalyticsClient {
    * registered (it has no token yet)
    */
   async testConnection(command: RegistrationSettingsCommandDTO, acceptNotRegistered: boolean): Promise<void> {
-    const registration = command as OIAnalyticsRegistration;
+    const registration = toFormRegistration(command);
     await testOIAnalyticsConnection(
       true,
       registration,
@@ -229,19 +240,20 @@ export default class OIAnalyticsClient {
   }
 
   async register(
-    registration: RegistrationSettingsCommandDTO,
+    command: RegistrationSettingsCommandDTO,
     oibusInfo: OIBusInfo,
     publicKey: string
   ): Promise<{ redirectUrl: string; expirationDate: Instant; activationCode: string }> {
+    const registration = toFormRegistration(command);
     const activationCode = generateRandomId(6);
     const url = getUrl(REGISTRATION_OIANALYTICS_ENDPOINT, registration.host, {
       useApiGateway: registration.useApiGateway,
       apiGatewayBaseEndpoint: registration.apiGatewayBaseEndpoint
     });
 
-    const headers = getHeaders(true, registration as OIAnalyticsRegistration);
+    const headers = getHeaders(true, registration);
     headers['Content-Type'] = 'application/json';
-    const proxy = getProxyOptions(true, registration as OIAnalyticsRegistration, null);
+    const proxy = getProxyOptions(true, registration, null);
     const httpOptions: ReqOptions = {
       method: 'POST',
       headers,
@@ -259,7 +271,7 @@ export default class OIAnalyticsClient {
       timeout: OIANALYTICS_TIMEOUT
     };
 
-    const response = await this.request(registration as OIAnalyticsRegistration, url, httpOptions, formServerIdentity(registration));
+    const response = await this.request(registration, url, httpOptions, formServerIdentity(command));
     if (!response.ok) {
       throw new Error(`${response.statusCode} - ${await response.body.text()}`);
     }
