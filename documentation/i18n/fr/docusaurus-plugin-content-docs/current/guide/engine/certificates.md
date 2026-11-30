@@ -21,16 +21,21 @@ L'expiration affichée est la date `notAfter` réelle du certificat.
 
 ## Importer un certificat signé par votre propre CA {#importing-a-certificate-signed-by-your-own-ca}
 
-Utilisez le bouton **téléverser** pour importer un certificat existant plutôt que d'en générer un. Vous devez fournir :
+Cliquez sur **Importer** pour importer un certificat existant plutôt que d'en générer un. Vous devez fournir :
 
-- **Fichier de certificat** (obligatoire) — le certificat feuille, encodé en PEM (`.pem`, `.crt`, `.cer`) ou en DER
+- **Certificat** (obligatoire) — le certificat feuille, encodé en PEM (`.pem`, `.crt`, `.cer`) ou en DER
   (`.der`, `.cer`).
-- **Fichier de clé privée** (obligatoire) — la clé privée correspondante, PKCS#1 (`-----BEGIN RSA PRIVATE KEY-----`)
+- **Clé privée** (obligatoire) — la clé privée correspondante, PKCS#1 (`-----BEGIN RSA PRIVATE KEY-----`)
   ou PKCS#8 (`-----BEGIN PRIVATE KEY-----`), encodée en PEM ou en DER. Les clés chiffrées sont acceptées — indiquez la
-  phrase secrète dans le champ **Phrase secrète de la clé privée**.
-- **Fichier de chaîne CA** (facultatif) — les certificats CA intermédiaires et racine. Comme un fichier DER ne peut
+  phrase secrète dans le champ **Phrase secrète de la clé privée**. Une clé chiffrée avec un algorithme ancien (DES,
+  RC2) est refusée : chiffrez-la d'abord à nouveau avec AES
+  (`openssl pkcs8 -topk8 -v2 aes-256-cbc -in private-key.pem -out private-key-aes.pem`).
+- **Chaîne de certificats** (facultatif) — les certificats CA intermédiaires et racine. Comme un fichier DER ne peut
   contenir qu'un seul certificat, une chaîne à plusieurs certificats doit être fournie sous forme de paquet PEM
   concaténé.
+
+Chacun est choisi ou déposé sous forme de fichier, ou collé sous forme de texte PEM avec son interrupteur **Coller** (un
+contenu DER ne peut être fourni que sous forme de fichier).
 
 OIBus vérifie que la clé privée correspond à la clé publique du certificat et rejette l'import dans le cas contraire.
 L'expiration est lue depuis le certificat lui-même. Seules les clés RSA sont prises en charge.
@@ -59,7 +64,7 @@ un serveur utilisant un certificat interne ou auto-signé :
   ce certificat, quel que soit son nom d'hôte.
 
 Cliquez sur **Importer**, sélectionnez **Certificat approuvé par OIBus**, et choisissez le fichier du certificat (PEM, CRT,
-CER ou DER). OIBus distingue une autorité de certification d'un certificat de serveur par son contenu, et affiche son
+CER ou DER) ou collez son texte PEM. OIBus distingue une autorité de certification d'un certificat de serveur par son contenu, et affiche son
 type dans la liste. Un certificat approuvé n'est jamais proposé là où OIBus présente son propre certificat (HTTPS,
 OPC UA), et il ne peut être ni régénéré ni exporté avec une clé privée.
 

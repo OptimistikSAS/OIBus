@@ -2526,17 +2526,21 @@
       "import": {
         "button": "Importer",
         "title": "Importer un certificat",
-        "certificate-file": "Fichier de certificat",
-        "private-key-file": "Fichier de clé privée",
-        "certificate-chain-file": "Fichier de chaîne de certificats (optionnel)",
+        "certificate": "Certificat",
+        "private-key": "Clé privée",
+        "certificate-chain": "Chaîne de certificats (optionnel)",
+        "source": {
+          "file": "Fichier",
+          "text": "Coller"
+        },
         "private-key-passphrase": "Phrase secrète de la clé privée",
         "file-too-large": "Le fichier sélectionné est trop volumineux. La taille maximale est de 1 Mo",
-        "hint": "Formats acceptés : PEM, CRT, CER, DER. La phrase secrète n'est nécessaire que si le fichier de clé privée téléchargé est chiffré.",
+        "hint": "Choisissez ou déposez un fichier (PEM, CRT, CER, DER), ou collez son texte PEM. La phrase secrète n'est nécessaire que si la clé privée est chiffrée.",
         "kind": {
           "key-pair": "Certificat présenté par OIBus, avec sa clé privée (HTTPS, OPC UA...)",
           "trusted": "Certificat approuvé par OIBus, sans clé privée : une autorité de certification, ou le certificat d'un serveur"
         },
-        "trusted-hint": "Formats acceptés : PEM, CRT, CER, DER. Le certificat d'un serveur est validé avec celui-ci : une autorité de certification valide les certificats qu'elle a émis, un certificat de serveur seulement lui-même."
+        "trusted-hint": "Choisissez ou déposez un fichier (PEM, CRT, CER, DER), ou collez son texte PEM. Le certificat d'un serveur est validé avec celui-ci : une autorité de certification valide les certificats qu'elle a émis, un certificat de serveur seulement lui-même."
       },
       "export": {
         "title": "Exporter le certificat",
