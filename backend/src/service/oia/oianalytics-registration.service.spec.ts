@@ -978,6 +978,55 @@ describe('OIAnalytics Registration Service', () => {
     assert.strictEqual(registrationEvents.mock.calls.length, 1);
   });
 
+  /** The service validating the settings for real */
+  const createValidatingService = () =>
+    new OIAnalyticsRegistrationService(
+      new JoiValidator(),
+      oIAnalyticsClient,
+      oIAnalyticsRegistrationRepository,
+      engineRepository as EngineRepository,
+      certificateRepository,
+      logger
+    );
+
+  it('should ignore the fields OIAnalytics sends besides the ones applied', async () => {
+    oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => testData.oIAnalytics.registration.completed);
+    const service = createValidatingService();
+    const commandPermissions = toCommandPermissions(testData.oIAnalytics.registration.completed.allowedCommands);
+
+    await service.updateFromOIAnalytics({
+      commandRefreshInterval: 15,
+      commandRetryInterval: 6,
+      messageRetryInterval: 7,
+      commandPermissions: { ...commandPermissions, futurePermission: true } as typeof commandPermissions,
+      futureSetting: 'value'
+    } as Parameters<typeof service.updateFromOIAnalytics>[0]);
+
+    assert.strictEqual(oIAnalyticsRegistrationRepository.update.mock.calls.length, 1);
+    assert.deepStrictEqual(
+      oIAnalyticsRegistrationRepository.update.mock.calls[0].arguments[0].allowedCommands,
+      testData.oIAnalytics.registration.completed.allowedCommands
+    );
+  });
+
+  it('should not apply settings from OIAnalytics missing a permission', async () => {
+    oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => testData.oIAnalytics.registration.completed);
+    const { setpoint: _setpoint, ...commandPermissions } = toCommandPermissions(
+      testData.oIAnalytics.registration.completed.allowedCommands
+    );
+    const service = createValidatingService();
+
+    await assert.rejects(
+      service.updateFromOIAnalytics({
+        commandRefreshInterval: 15,
+        commandRetryInterval: 6,
+        messageRetryInterval: 7,
+        commandPermissions: commandPermissions as ReturnType<typeof toCommandPermissions>
+      })
+    );
+    assert.strictEqual(oIAnalyticsRegistrationRepository.update.mock.calls.length, 0);
+  });
+
   it('should tell the permissions whose commands are only partly allowed', () => {
     const registration = {
       ...testData.oIAnalytics.registration.completed,

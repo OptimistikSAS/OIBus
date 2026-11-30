@@ -62,12 +62,6 @@ export const getPartialCommandPermissions = (allowedCommands: ReadonlyArray<OIBu
   });
 
 /**
- * Whether the permission is granted, for the checks not tied to a command (the requests of an interactive session...).
- */
-export const hasCommandPermission = (allowedCommands: ReadonlyArray<OIBusCommandType>, permission: CommandPermission): boolean =>
-  toCommandPermissions(allowedCommands)[permission];
-
-/**
  * The commands to allow among the ones not stored yet, added by an update: a new command is allowed when every permission
  * it requires is granted by the stored commands. A new permission, without any stored command, is revoked.
  */

@@ -22,6 +22,7 @@ import {
   OIBusUploadedFileCommandResult
 } from '../../../shared/model/oia/command.model';
 import type { ConfigImportResponseDTO } from '../../../shared/model/oia/config-transfer.model';
+import { OIBUS_SERVER_TRUST_TARGET_COMMANDS, OIBusServerTrustTarget } from '../../../shared/model/oia/interactive-session.model';
 
 import { version } from '../../../package.json';
 import type { ILogger } from '../../model/logger.model';
@@ -98,7 +99,7 @@ import type SouthService from '../south.service';
 import { toSouthConnectorItemDTO } from '../south-connector-dto.utils';
 import type TransformerService from '../transformer.service';
 import { delay, getErrorMessage, getOIBusInfo, makeExecutable, sanitizeFilename, unzip, withTimeout, zipFile } from '../utils';
-import { hasCommandPermission, isCommandAllowed } from './command-permissions.utils';
+import { isCommandAllowed } from './command-permissions.utils';
 import { OIANALYTICS_FETCH_COMMAND_TYPES } from './oianalytics.model';
 import OIAnalyticsClient from './oianalytics-client.service';
 import type OIAnalyticsMessageService from './oianalytics-message.service';
@@ -1103,17 +1104,20 @@ export default class OIAnalyticsCommandService {
    * identity of a server not trusted, for the user to review it. An OIAnalytics which does not know about the trust sends
    * none: the test of a server not trusted then fails, instead of looking successful.
    *
-   * The fingerprint is ignored when OIAnalytics is not allowed to configure the data flow (it would trust a server for the
-   * test without the permission trusting it requires), and for an identity already trusted (with who trusted it, as in the
+   * The fingerprint is ignored when OIAnalytics is not allowed to update the connector or history query tested (it would
+   * trust a server for the test without the command trusting it requires), and for an identity already trusted (with who trusted it, as in the
    * configuration OIBus sent): it may no longer be the trusted one, which then applies.
    */
-  private testedServerTrust(serverTrust: ServerTrustCommandDTO | undefined): {
+  private testedServerTrust(
+    serverTrust: ServerTrustCommandDTO | undefined,
+    target: OIBusServerTrustTarget['target']
+  ): {
     trustedFingerprint: string | null;
     withServerIdentity: boolean;
   } {
     const identity = serverTrust?.identity;
     const registration = this.oIAnalyticsRegistrationService.getRegistrationSettings();
-    const canTrust = !!registration && hasCommandPermission(registration.allowedCommands, 'configureDataFlow');
+    const canTrust = !!registration && isCommandAllowed(OIBUS_SERVER_TRUST_TARGET_COMMANDS[target], registration.allowedCommands);
     return {
       trustedFingerprint: identity && !identity.trustedBy && canTrust ? identity.fingerprint : null,
       withServerIdentity: serverTrust !== undefined
@@ -1122,7 +1126,7 @@ export default class OIAnalyticsCommandService {
 
   private async executeTestSouthConnectionCommand(command: OIBusTestSouthConnectorCommand, privateKeys: Array<string>) {
     this.decryptSouthSettings(command, privateKeys);
-    const { trustedFingerprint, withServerIdentity } = this.testedServerTrust(command.commandContent.serverTrust);
+    const { trustedFingerprint, withServerIdentity } = this.testedServerTrust(command.commandContent.serverTrust, 'south');
     const result = await this.southService.testSouth(
       command.southConnectorId,
       command.commandContent.type,
@@ -1145,7 +1149,7 @@ export default class OIAnalyticsCommandService {
       command.commandContent.itemCommand.settings,
       command.commandContent.testingSettings,
       undefined,
-      this.testedServerTrust(command.commandContent.southCommand.serverTrust).trustedFingerprint
+      this.testedServerTrust(command.commandContent.southCommand.serverTrust, 'south').trustedFingerprint
     );
     this.completeDualResultTestCommand(command, result);
   }
@@ -1191,7 +1195,7 @@ export default class OIAnalyticsCommandService {
 
   private async executeTestNorthConnectionCommand(command: OIBusTestNorthConnectorCommand, privateKeys: Array<string>) {
     this.decryptNorthSettings(command, privateKeys);
-    const { trustedFingerprint, withServerIdentity } = this.testedServerTrust(command.commandContent.serverTrust);
+    const { trustedFingerprint, withServerIdentity } = this.testedServerTrust(command.commandContent.serverTrust, 'north');
     const result = await this.northService.testNorth(
       command.northConnectorId,
       command.commandContent.type,
@@ -1304,7 +1308,7 @@ export default class OIAnalyticsCommandService {
     privateKeys: Array<string>
   ) {
     this.decryptHistoryQuerySettings(command.commandContent, privateKeys);
-    const { trustedFingerprint, withServerIdentity } = this.testedServerTrust(command.commandContent.northServerTrust);
+    const { trustedFingerprint, withServerIdentity } = this.testedServerTrust(command.commandContent.northServerTrust, 'history-query');
     const result = await this.historyQueryService.testNorth(
       command.historyQueryId,
       command.commandContent.northType,
@@ -1321,7 +1325,7 @@ export default class OIAnalyticsCommandService {
     privateKeys: Array<string>
   ) {
     this.decryptHistoryQuerySettings(command.commandContent, privateKeys);
-    const { trustedFingerprint, withServerIdentity } = this.testedServerTrust(command.commandContent.southServerTrust);
+    const { trustedFingerprint, withServerIdentity } = this.testedServerTrust(command.commandContent.southServerTrust, 'history-query');
     const result = await this.historyQueryService.testSouth(
       command.historyQueryId,
       command.commandContent.southType,
@@ -1344,7 +1348,7 @@ export default class OIAnalyticsCommandService {
       command.commandContent.historyCommand.southSettings,
       command.commandContent.itemCommand.settings,
       command.commandContent.testingSettings,
-      this.testedServerTrust(command.commandContent.historyCommand.southServerTrust).trustedFingerprint
+      this.testedServerTrust(command.commandContent.historyCommand.southServerTrust, 'history-query').trustedFingerprint
     );
     this.completeDualResultTestCommand(command, result);
   }

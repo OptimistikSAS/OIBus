@@ -213,11 +213,15 @@ export async function down(knex: Knex): Promise<void> {
     const allowedCommands = new Set(
       commandPermissions.filter(row => row.registration_id === registrationId && row.allowed).map(row => row.command_type)
     );
-    // A scoped permission is granted when every command requiring it is allowed
-    const isPermissionGranted = (permission: string) =>
-      Object.entries(COMMAND_REQUIRED_PERMISSIONS_4_0)
-        .filter(([, requiredPermissions]) => requiredPermissions.includes(permission))
-        .every(([commandType]) => allowedCommands.has(commandType));
+    // A scoped permission is granted when every command requiring it alone is allowed: a command requiring several
+    // permissions (importing a configuration) follows them, and does not decide any
+    const isPermissionGranted = (permission: string) => {
+      const requiring = Object.entries(COMMAND_REQUIRED_PERMISSIONS_4_0).filter(([, requiredPermissions]) =>
+        requiredPermissions.includes(permission)
+      );
+      const alone = requiring.filter(([, requiredPermissions]) => requiredPermissions.length === 1);
+      return (alone.length > 0 ? alone : requiring).every(([commandType]) => allowedCommands.has(commandType));
+    };
     // A former permission gathered by several permissions is only granted when all of them are
     await knex(REGISTRATIONS_TABLE)
       .where('id', registrationId)

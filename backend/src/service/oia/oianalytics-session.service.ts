@@ -4,8 +4,10 @@ import path from 'node:path';
 import { OIBusObjectAttribute } from '../../../shared/model/connector/form.model';
 import { SouthItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
 import { CommandPermission } from '../../../shared/model/domain/engine.model';
+import { COMMAND_REQUIRED_PERMISSIONS, OIBusCommandType } from '../../../shared/model/oia/command.model';
 import {
-  OIBUS_INTERACTIVE_SESSION_REQUEST_REQUIRED_PERMISSIONS,
+  OIBUS_INTERACTIVE_SESSION_REQUEST_REQUIRED_COMMANDS,
+  OIBUS_SERVER_TRUST_TARGET_COMMANDS,
   OIBusBrowseRequestContent,
   OIBusCloseExploreRequestContent,
   OIBusGetServerTrustRequestContent,
@@ -28,7 +30,7 @@ import type HistoryQueryService from '../history-query.service';
 import type NorthService from '../north.service';
 import type SouthService from '../south.service';
 import { getErrorMessage, withTimeout } from '../utils';
-import { hasCommandPermission, isCommandAllowed, toCommandPermissions } from './command-permissions.utils';
+import { isCommandAllowed } from './command-permissions.utils';
 import type OIAnalyticsClient from './oianalytics-client.service';
 import type OIAnalyticsRegistrationService from './oianalytics-registration.service';
 import { getPrivateCipherKeys } from './oianalytics-registration.service';
@@ -236,17 +238,7 @@ export default class OIAnalyticsSessionService {
     registration: OIAnalyticsRegistration,
     request: OIBusInteractiveSessionRequestDTO
   ): Promise<unknown> {
-    const permissions = toCommandPermissions(registration.allowedCommands);
-    const missingPermissions = (OIBUS_INTERACTIVE_SESSION_REQUEST_REQUIRED_PERMISSIONS[request.type] ?? []).filter(
-      permission => !permissions[permission]
-    );
-    if (missingPermissions.length > 0) {
-      throw new Error(
-        `OIAnalytics is not allowed to request ${request.type}: it requires the permission ${missingPermissions
-          .map(permission => `${COMMAND_PERMISSION_LABELS[permission]} (${permission})`)
-          .join(', ')}`
-      );
-    }
+    this.checkAllowedCommands(request, registration, OIBUS_INTERACTIVE_SESSION_REQUEST_REQUIRED_COMMANDS[request.type] ?? []);
     switch (request.type) {
       case 'START_EXPLORE': {
         const content = this.decryptSouthContent(request.content as OIBusInteractiveSessionSouthContent, registration);
@@ -345,6 +337,7 @@ export default class OIAnalyticsSessionService {
       }
       case 'TRUST_SERVER_IDENTITY': {
         const content = request.content as OIBusTrustServerIdentityRequestContent;
+        this.checkAllowedCommands(request, registration, [OIBUS_SERVER_TRUST_TARGET_COMMANDS[content.target]].filter(Boolean));
         await this.serverTrustOf(
           content,
           id => this.southService.trustServerIdentity(id, content.fingerprint, 'oianalytics'),
@@ -359,11 +352,38 @@ export default class OIAnalyticsSessionService {
   }
 
   /**
-   * The fingerprint of the identity trusted in the form of the connector in OIAnalytics, which the request trusts when the
-   * server presents it: ignored when OIAnalytics is not allowed to configure the data flow, as trusting an identity requires.
+   * Refuses the request when OIAnalytics is not allowed to send one of the commands it requires, naming them with the
+   * permissions which allow them, as OIBus and OIAnalytics show them.
+   */
+  private checkAllowedCommands(
+    request: OIBusInteractiveSessionRequestDTO,
+    registration: OIAnalyticsRegistration,
+    requiredCommands: ReadonlyArray<OIBusCommandType>
+  ): void {
+    const missingCommands = requiredCommands.filter(type => !isCommandAllowed(type, registration.allowedCommands));
+    if (missingCommands.length > 0) {
+      throw new Error(
+        `OIAnalytics is not allowed to request ${request.type}: it requires the command ${missingCommands
+          .map(
+            type =>
+              `${type} (${COMMAND_REQUIRED_PERMISSIONS[type]
+                .map(permission => `${COMMAND_PERMISSION_LABELS[permission]} permission`)
+                .join(', ')})`
+          )
+          .join(', ')}`
+      );
+    }
+  }
+
+  /**
+   * The fingerprint of the identity trusted in the form of the South connector in OIAnalytics, which the request trusts when
+   * the server presents it: ignored when OIAnalytics is not allowed to update South connectors, as trusting an identity
+   * requires.
    */
   private formFingerprint(content: OIBusInteractiveSessionSouthContent, registration: OIAnalyticsRegistration): string | null {
-    return hasCommandPermission(registration.allowedCommands, 'configureDataFlow') ? (content.trustedFingerprint ?? null) : null;
+    return isCommandAllowed(OIBUS_SERVER_TRUST_TARGET_COMMANDS.south, registration.allowedCommands)
+      ? (content.trustedFingerprint ?? null)
+      : null;
   }
 
   /**
