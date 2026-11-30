@@ -5,6 +5,7 @@ import {
   CertificateOptions
 } from '../../shared/model/api/certificate.model';
 import { GetUserInfo } from '../../shared/model/common/types';
+import { CertificateKeyType } from '../../shared/model/domain/certificate.model';
 
 import { Certificate, CertificateImportCommand, CertificateKeyPair, CertificateUsage } from '../model/certificate.model';
 import type { ILogger } from '../model/logger.model';
@@ -24,6 +25,7 @@ import {
   certificateContentToPem,
   certificatePemToDer,
   describeCertificate,
+  keyTypeOf,
   privateKeyContentToPem,
   privateKeyToEncryptedPkcs8Pem,
   readCertificate,
@@ -54,10 +56,21 @@ export default class CertificateService {
   /**
    * The certificate with its private key decrypted, for the connectors and the web server which authenticate with it:
    * they read the certificates of the store through this service only
+   * @param keyTypes the types of key the usage accepts (OPC UA and the Azure authentication only accept RSA), with the name
+   * of the usage for the error: any type when omitted
    */
-  getKeyPair(certificateId: string): CertificateKeyPair {
+  getKeyPair(certificateId: string, keyTypes?: { accepted: ReadonlyArray<CertificateKeyType>; usage: string }): CertificateKeyPair {
     const certificate = this.findById(certificateId);
     assertKeyPair(certificate, 'present it');
+    if (keyTypes) {
+      const keyType = keyTypeOf(certificate.certificate);
+      if (!keyType || !(keyTypes.accepted as ReadonlyArray<string>).includes(keyType)) {
+        throw new OIBusValidationError(
+          `Certificate "${certificate.name}" has ${keyType ? `an ${keyType.toUpperCase()}` : 'an unknown'} key: ${keyTypes.usage} ` +
+            `only accepts ${keyTypes.accepted.map(accepted => accepted.toUpperCase()).join(' or ')} certificates`
+        );
+      }
+    }
     return {
       name: certificate.name,
       certificate: certificate.certificate,
@@ -83,6 +96,7 @@ export default class CertificateService {
       localityName: options.localityName,
       stateOrProvinceName: options.stateOrProvinceName,
       daysBeforeExpiry: options.daysBeforeExpiry,
+      keyType: options.keyType,
       keySize: options.keySize
     });
 
@@ -115,6 +129,7 @@ export default class CertificateService {
         localityName: command.options!.localityName,
         stateOrProvinceName: command.options!.stateOrProvinceName,
         daysBeforeExpiry: command.options!.daysBeforeExpiry,
+        keyType: command.options!.keyType,
         keySize: command.options!.keySize
       });
       this.certificateRepository.update({

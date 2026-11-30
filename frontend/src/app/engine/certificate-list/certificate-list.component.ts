@@ -22,6 +22,7 @@ import { PaginationComponent } from '../../shared/pagination/pagination.componen
 import { ResizableColumnsDirective } from '../../shared/resizable-columns.directive';
 import { emptyPage } from '../../shared/utils/page.utils';
 import { CertificateCreator } from './certificate-creator.service';
+import { CertificateKeyPipe } from './certificate-key.pipe';
 import { EditCertificateModalComponent } from './edit-certificate-modal/edit-certificate-modal.component';
 import { ExportCertificateModalComponent } from './export-certificate-modal/export-certificate-modal.component';
 import { ImportCertificateModalComponent } from './import-certificate-modal/import-certificate-modal.component';
@@ -42,7 +43,8 @@ const PAGE_SIZE = 20;
     NgbTooltip,
     TranslatePipe,
     PaginationComponent,
-    AuditInfoComponent
+    AuditInfoComponent,
+    CertificateKeyPipe
   ],
   templateUrl: './certificate-list.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

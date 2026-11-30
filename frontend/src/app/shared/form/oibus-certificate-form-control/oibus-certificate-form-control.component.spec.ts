@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl } from '@angular/forms';
 
@@ -33,10 +33,12 @@ describe('OibusCertificateFormControlComponent', () => {
   let tester: OIBusFormControlTester<OibusCertificateFormControlComponent>;
 
   let certificateCreator: MockObject<CertificateCreator>;
+  let createdCertificates: WritableSignal<Array<CertificateDTO>>;
   let trustedCertificateCreator: MockObject<TrustedCertificateCreator>;
 
   beforeEach(() => {
-    certificateCreator = createMock(CertificateCreator, { createLabel: 'engine.certificate.create-new', created: signal([]) });
+    createdCertificates = signal([]);
+    certificateCreator = createMock(CertificateCreator, { createLabel: 'engine.certificate.create-new', created: createdCertificates });
     trustedCertificateCreator = createMock(TrustedCertificateCreator, {
       createLabel: 'engine.certificate.import-trusted',
       created: signal([])
@@ -113,12 +115,55 @@ describe('OibusCertificateFormControlComponent', () => {
       await chooseSelectOrCreateEntry(tester.root.getByLabelText('Field name'), 'Create a new certificate...');
 
       expect(control.value).toBe('created');
+      expect(certificateCreator.create).toHaveBeenCalledWith(undefined);
     });
 
     test('should display a value patched from outside', async () => {
       control.setValue(testData.certificates.list[0].id);
 
       await expect.element(tester.root.getByLabelText('Field name')).toHaveTextContent('Certificate 1');
+    });
+  });
+
+  describe('with a certificate presented by OIBus of some key types', () => {
+    const ecCertificate: CertificateDTO = { ...testData.certificates.list[1], keyType: 'ec', keySize: 256, keyCurve: 'P-256' };
+
+    beforeEach(async () => {
+      createdCertificates.set([
+        { ...testData.certificates.list[0], id: 'created-rsa', name: 'Created RSA' },
+        { ...ecCertificate, id: 'created-ec', name: 'Created EC' }
+      ]);
+      tester = await renderOIBusFormControl(
+        OibusCertificateFormControlComponent,
+        {
+          certificateAttribute: { ...certificateAttribute, keyTypes: ['rsa'] },
+          certificates: [
+            testData.certificates.list[0],
+            ecCertificate,
+            { ...testData.certificates.list[0], id: 'unknown', name: 'Unreadable', keyType: null }
+          ]
+        },
+        'fieldName',
+        control
+      );
+    });
+
+    test('should offer only the certificates, created ones included, of the key types the attribute accepts', async () => {
+      expect(await selectOrCreateEntryNames(tester.root.getByLabelText('Field name'))).toEqual([
+        'No certificate',
+        'Certificate 1',
+        'Created RSA',
+        'Create a new certificate...'
+      ]);
+    });
+
+    test('should create a certificate of the key types the attribute accepts', async () => {
+      certificateCreator.create.mockReturnValue(of({ ...testData.certificates.list[0], id: 'created', name: 'Created certificate' }));
+
+      await chooseSelectOrCreateEntry(tester.root.getByLabelText('Field name'), 'Create a new certificate...');
+
+      expect(certificateCreator.create).toHaveBeenCalledWith(['rsa']);
+      expect(control.value).toBe('created');
     });
   });
 });

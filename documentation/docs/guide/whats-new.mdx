@@ -68,6 +68,9 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
 
 - The web server can serve [**HTTPS**](./engine/engine-settings.mdx#https), with a certificate of the certificate
   store or PEM files.
+- The [**certificate store**](./engine/certificates.md#generating-a-self-signed-certificate) generates and imports EC
+  (ECDSA P-256 and P-384) certificates besides RSA ones, for HTTPS and the TLS connections, and shows the key of each
+  certificate.
 - The [**OPC UA connectors**](./south-connectors/opcua.mdx#security-configuration) present a certificate of the
   certificate store, selected in each of them, instead of a certificate generated in the data folder (the one used
   until now is imported into the store on upgrade, so the servers keep trusting OIBus), and authenticate their user with

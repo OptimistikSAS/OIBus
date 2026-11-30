@@ -908,7 +908,15 @@
       "state-or-province-name": "State/Province name",
       "locality-name": "Locality name",
       "organization-name": "Organization name",
+      "key": "Key",
+      "key-type": "Key type",
+      "key-types": {
+        "rsa": "RSA",
+        "ec": "EC (ECDSA)"
+      },
+      "key-type-ec-hint": "Smaller and faster than RSA, for HTTPS and the TLS connections (MQTT, REST...). OPC UA and the Azure authentication only accept RSA certificates.",
       "key-size": "Key size",
+      "key-curve": "Curve",
       "days-before-expiry": "Days before expiry",
       "tooltips": {
         "add": "Add a new certificate",

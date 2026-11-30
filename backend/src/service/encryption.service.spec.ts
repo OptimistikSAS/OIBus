@@ -1,8 +1,11 @@
+import 'reflect-metadata';
+
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import os from 'node:os';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
+import * as x509 from '@peculiar/x509';
 import { DateTime } from 'luxon';
 
 import {
@@ -334,10 +337,54 @@ describe('Encryption Service', () => {
       `URI:urn:${os.hostname()}:OIBus, DNS:${os.hostname()}, DNS:localhost, IP Address:127.0.0.1, IP Address:0:0:0:0:0:0:0:1`
     );
     assert.deepStrictEqual(certificate.keyUsage, ['1.3.6.1.5.5.7.3.1', '1.3.6.1.5.5.7.3.2']);
+    // the key usages of the self-signed application certificates of OPC UA
+    assert.strictEqual(
+      new x509.X509Certificate(result.cert).getExtension(x509.KeyUsagesExtension)!.usages,
+      x509.KeyUsageFlags.keyCertSign |
+        x509.KeyUsageFlags.digitalSignature |
+        x509.KeyUsageFlags.nonRepudiation |
+        x509.KeyUsageFlags.keyEncipherment |
+        x509.KeyUsageFlags.dataEncipherment
+    );
     const now = DateTime.fromISO(testData.constants.dates.FAKE_NOW).set({ millisecond: 0 });
     assert.strictEqual(certificate.validFromDate.toISOString(), now.toUTC().toISO());
     assert.strictEqual(certificate.validToDate.toISOString(), now.plus({ days: 365 }).toUTC().toISO());
   });
+
+  for (const [keySize, curve, hash] of [
+    [256, 'prime256v1', 'SHA-256'],
+    [384, 'secp384r1', 'SHA-384']
+  ] as const) {
+    it(`should generate a self-signed certificate with its EC P-${keySize} key pair`, async () => {
+      const result = await encryptionService.generateSelfSignedCertificate({
+        commonName: 'Test CN',
+        countryName: 'FR',
+        stateOrProvinceName: 'Savoie',
+        localityName: 'Chambery',
+        organizationName: 'Test Org',
+        keyType: 'ec',
+        keySize,
+        daysBeforeExpiry: 365
+      });
+
+      // PKCS#8 for the private key, which PKCS#1 cannot hold
+      assert.match(result.private, /^-----BEGIN PRIVATE KEY-----/);
+      const certificate = new crypto.X509Certificate(result.cert);
+      assert.strictEqual(certificate.publicKey.asymmetricKeyType, 'ec');
+      assert.strictEqual(certificate.publicKey.asymmetricKeyDetails?.namedCurve, curve);
+      assert.ok(certificate.checkPrivateKey(crypto.createPrivateKey(result.private)));
+      assert.strictEqual(certificate.publicKey.export({ type: 'spki', format: 'pem' }), result.public);
+      assert.ok(certificate.verify(certificate.publicKey));
+      const parsed = new x509.X509Certificate(result.cert);
+      // signed with the hash of the size of the curve
+      assert.deepStrictEqual(parsed.signatureAlgorithm, { name: 'ECDSA', hash: { name: hash } });
+      // an EC key only signs
+      assert.strictEqual(
+        parsed.getExtension(x509.KeyUsagesExtension)!.usages,
+        x509.KeyUsageFlags.digitalSignature | x509.KeyUsageFlags.nonRepudiation
+      );
+    });
+  }
 
   it('should encode the non-ASCII attributes of the subject as valid UTF8String', async () => {
     const result = await encryptionService.generateSelfSignedCertificate({

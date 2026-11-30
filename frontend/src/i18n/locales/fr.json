@@ -2512,7 +2512,15 @@
       "state-or-province-name": "Nom de l'état/de la province",
       "locality-name": "Nom de la localité",
       "organization-name": "Nom de l'organisation",
+      "key": "Clé",
+      "key-type": "Type de clé",
+      "key-types": {
+        "rsa": "RSA",
+        "ec": "EC (ECDSA)"
+      },
+      "key-type-ec-hint": "Plus petite et plus rapide que RSA, pour HTTPS et les connexions TLS (MQTT, REST...). OPC UA et l'authentification Azure n'acceptent que les certificats RSA.",
       "key-size": "Taille de la clé",
+      "key-curve": "Courbe",
       "days-before-expiry": "Jours avant expiration",
       "tooltips": {
         "add": "Ajouter un nouveau certificat",

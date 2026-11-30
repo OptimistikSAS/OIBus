@@ -291,7 +291,10 @@ describe('Config Transfer Builder Service', () => {
         kind: certificate.kind,
         // not a parsable certificate in the test data
         certificationAuthority: false,
-        fingerprint: ''
+        fingerprint: '',
+        keyType: null,
+        keySize: null,
+        keyCurve: null
       }))
     );
   });

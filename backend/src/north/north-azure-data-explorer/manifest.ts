@@ -163,6 +163,7 @@ const manifest: NorthConnectorManifest = {
         type: 'certificate',
         key: 'certificateId',
         translationKey: 'configuration.oibus.manifest.north.azure-data-explorer.certificate-id',
+        keyTypes: ['rsa'],
         validators: [],
         displayProperties: {
           row: 1,
