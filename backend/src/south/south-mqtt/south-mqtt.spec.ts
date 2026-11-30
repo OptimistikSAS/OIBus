@@ -3,8 +3,6 @@ import { EventEmitter } from 'node:events';
 import { createRequire } from 'node:module';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
-import * as forge from 'node-forge';
-
 import type { SouthMQTTItemSettings, SouthMQTTSettings } from '../../../shared/model/connector/south-settings.model';
 import type { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
 
@@ -12,6 +10,7 @@ import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import type CertificateService from '../../service/certificate.service';
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
+import { createTestCertificate } from '../../tests/utils/certificate-utils';
 import testData from '../../tests/utils/test-data';
 import { createMock, flushPromises, type Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type SouthMQTTClass from './south-mqtt';
@@ -615,14 +614,7 @@ describe('SouthMQTT', () => {
     });
 
     it('should validate the certificate against the trusted certificate of the store', async () => {
-      const keys = forge.pki.rsa.generateKeyPair(1024);
-      const certificate = forge.pki.createCertificate();
-      certificate.publicKey = keys.publicKey;
-      certificate.setSubject([{ shortName: 'CN', value: 'CA' }]);
-      certificate.setIssuer([{ shortName: 'CN', value: 'CA' }]);
-      certificate.setExtensions([{ name: 'basicConstraints', cA: true }]);
-      certificate.sign(keys.privateKey, forge.md.sha256.create());
-      const pem = forge.pki.certificateToPem(certificate);
+      const pem = (await createTestCertificate('CA', { ca: true })).certificate;
       certificateService.findById.mock.mockImplementation(() => ({ ...testData.certificates.list[0], certificate: pem }));
       configuration.settings.certificateValidation = 'trusted';
       configuration.settings.trustedCertificateId = 'trustedId';

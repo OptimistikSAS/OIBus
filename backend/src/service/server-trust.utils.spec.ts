@@ -3,7 +3,6 @@ import crypto from 'node:crypto';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
 import { DateTime } from 'luxon';
-import * as forge from 'node-forge';
 
 import { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
 import { OIBusConnectionTestResult } from '../../shared/model/domain/engine.model';
@@ -15,6 +14,7 @@ import {
 } from '../../shared/model/domain/server-identity.model';
 
 import { OIBusValidationError } from '../model/types';
+import { createTestCertificate } from '../tests/utils/certificate-utils';
 import {
   getCertificateStoreTrustSettings,
   resolveTestedServerTrust,
@@ -306,15 +306,8 @@ describe('Server trust utils', () => {
   });
 
   describe('toCertificateStoreServerTrust', () => {
-    it('should tell the certificate of the store a connector trusts is a certification authority', () => {
-      const keys = forge.pki.rsa.generateKeyPair(1024);
-      const certificate = forge.pki.createCertificate();
-      certificate.publicKey = keys.publicKey;
-      certificate.setSubject([{ shortName: 'CN', value: 'CA' }]);
-      certificate.setIssuer([{ shortName: 'CN', value: 'CA' }]);
-      certificate.setExtensions([{ name: 'basicConstraints', cA: true }]);
-      certificate.sign(keys.privateKey, forge.md.sha256.create());
-      const pem = forge.pki.certificateToPem(certificate);
+    it('should tell the certificate of the store a connector trusts is a certification authority', async () => {
+      const pem = (await createTestCertificate('CA', { ca: true })).certificate;
 
       const serverTrust = toCertificateStoreServerTrust({ certificateValidation: 'trusted', trustedCertificateId: 'ca' }, () => ({
         certificate: pem,
@@ -325,14 +318,8 @@ describe('Server trust utils', () => {
       assert.strictEqual((serverTrust.identity!.details as X509ServerIdentityDetails).certificationAuthority, true);
     });
 
-    it('should show the certificate of the store a connector trusts as the identity it trusts', () => {
-      const keys = forge.pki.rsa.generateKeyPair(1024);
-      const certificate = forge.pki.createCertificate();
-      certificate.publicKey = keys.publicKey;
-      certificate.setSubject([{ shortName: 'CN', value: 'server' }]);
-      certificate.setIssuer([{ shortName: 'CN', value: 'server' }]);
-      certificate.sign(keys.privateKey, forge.md.sha256.create());
-      const pem = forge.pki.certificateToPem(certificate);
+    it('should show the certificate of the store a connector trusts as the identity it trusts', async () => {
+      const pem = (await createTestCertificate('server')).certificate;
       const findCertificate = () => ({ certificate: pem, createdBy: 'admin', createdAt: '2026-01-01T00:00:00.000Z' });
 
       const serverTrust = toCertificateStoreServerTrust(

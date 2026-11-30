@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
-import * as forge from 'node-forge';
-
 import { CertificateCommandDTO } from '../../shared/model/api/certificate.model';
 
 import type { Certificate, CertificateImportCommand } from '../model/certificate.model';
 import { NotFoundError, OIBusValidationError } from '../model/types';
 import type CertificateRepository from '../repository/config/certificate.repository';
 import LoggerMock from '../tests/__mocks__/service/logger/logger.mock';
+import { createTestCertificate } from '../tests/utils/certificate-utils';
 import testData from '../tests/utils/test-data';
 import { createMock, type Mocked } from '../tests/utils/test-utils';
 import type JoiValidator from '../web-server/controllers/validators/joi.validator';
@@ -22,19 +21,9 @@ import { encryptionService } from './encryption.service';
 import type OIAnalyticsMessageService from './oia/oianalytics-message.service';
 import { certificateContentToPem, certificatePemToDer, readCertificate, splitPemChain } from './utils-certificate';
 
-const generateSelfSignedCertificate = (commonName: string): { pem: string; privateKeyPem: string } => {
-  const keys = forge.pki.rsa.generateKeyPair(1024);
-  const cert = forge.pki.createCertificate();
-  cert.publicKey = keys.publicKey;
-  cert.serialNumber = '01' + forge.util.bytesToHex(forge.random.getBytesSync(19));
-  cert.validity.notBefore = new Date();
-  cert.validity.notAfter = new Date();
-  cert.validity.notAfter.setFullYear(cert.validity.notBefore.getFullYear() + 1);
-  const attrs = [{ shortName: 'CN', value: commonName }];
-  cert.setSubject(attrs);
-  cert.setIssuer(attrs);
-  cert.sign(keys.privateKey);
-  return { pem: forge.pki.certificateToPem(cert), privateKeyPem: forge.pki.privateKeyToPem(keys.privateKey) };
+const generateSelfSignedCertificate = async (commonName: string): Promise<{ pem: string; privateKeyPem: string }> => {
+  const { certificate, privateKey } = await createTestCertificate(commonName);
+  return { pem: certificate, privateKeyPem: privateKey };
 };
 
 /** An EC certificate of a certification authority (CA:TRUE), valid until 2126: the certificates OIBus trusts may not be RSA */
@@ -79,11 +68,11 @@ describe('Certificate Service', () => {
     certificateChain
   });
 
-  before(() => {
-    const generated = generateSelfSignedCertificate('oibus-test');
+  before(async () => {
+    const generated = await generateSelfSignedCertificate('oibus-test');
     certPem = generated.pem;
     privateKeyPem = generated.privateKeyPem;
-    certificateChainPem = generateSelfSignedCertificate('oibus-ca').pem;
+    certificateChainPem = (await generateSelfSignedCertificate('oibus-ca')).pem;
   });
 
   beforeEach(() => {
@@ -375,7 +364,7 @@ describe('Certificate Service', () => {
     });
     const existing = { ...testData.certificates.list[1], kind: 'trusted' as const, certificate: EC_CA_PEM };
     certificateRepository.list.mock.mockImplementation(() => [existing, ...created]);
-    const otherCertificate = generateSelfSignedCertificate('other server').pem;
+    const otherCertificate = (await generateSelfSignedCertificate('other server')).pem;
 
     await assert.rejects(
       service.saveTrustingServerCertificates('userTest', trust => {
@@ -404,7 +393,7 @@ describe('Certificate Service', () => {
   });
 
   it('should reject an import when the private key does not match the certificate', async () => {
-    const otherKeyPem = generateSelfSignedCertificate('other').privateKeyPem;
+    const otherKeyPem = (await generateSelfSignedCertificate('other')).privateKeyPem;
 
     await assert.rejects(service.import(importCommand({ privateKeyContent: Buffer.from(otherKeyPem) }), 'userTest'), {
       message: 'The private key does not match the certificate public key'
