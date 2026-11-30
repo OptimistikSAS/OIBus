@@ -41,7 +41,7 @@ export class EditCertificateModalComponent {
       stateOrProvinceName: ['', Validators.required],
       localityName: ['', Validators.required],
       organizationName: ['', Validators.required],
-      keySize: [4096, Validators.required],
+      keySize: [4096, [Validators.required, Validators.min(2048), Validators.max(16384)]],
       daysBeforeExpiry: [3650, Validators.required]
     })
   });
