@@ -4,6 +4,7 @@
 </div>
 <div class="modal-body">
   <form [formGroup]="form" (ngSubmit)="save()" id="form">
+    <h5 class="oib-section-title" translate="oia-module.registration.section.connection"></h5>
     <div class="row">
       <!-- Host -->
       <div class="col-6">
@@ -127,6 +128,7 @@
       </div>
     }
 
+    <h5 class="oib-section-title" translate="oia-module.registration.section.intervals"></h5>
     <div class="row">
       <!-- Command refresh interval -->
       <div class="col-4">
@@ -163,8 +165,8 @@
       </div>
     </div>
     <!-- Command permissions -->
-    <div formGroupName="commandPermissions" class="mt-3">
-      <h6 translate="oia-module.registration.permissions.title"></h6>
+    <h5 class="oib-section-title" translate="oia-module.registration.permissions.title"></h5>
+    <div formGroupName="commandPermissions">
       <div class="alert alert-info" translate="oia-module.registration.permissions.info"></div>
       @if (ignoreRemoteUpdate()) {
         <div class="alert alert-info d-flex align-items-center gap-2" role="alert" id="remote-update-disabled">
@@ -173,30 +175,32 @@
         </div>
       }
       @for (group of permissionGroups(); track group.key) {
-        <oib-box class="mb-2 d-block">
-          <ng-template oibBoxTitle>
-            <div class="d-flex justify-content-between align-items-center">
-              <span [translate]="'oia-module.registration.permissions.group.' + group.key"></span>
-              <div class="py-1">
-                <button
-                  type="button"
-                  class="btn btn-primary btn-sm me-2"
-                  (click)="setGroupPermissions(group, true)"
-                  [disabled]="group.allAllowed"
-                  [id]="'allow-all-' + group.key"
-                  translate="oia-module.registration.permissions.all"
-                ></button>
-                <button
-                  type="button"
-                  class="btn btn-secondary btn-sm"
-                  (click)="setGroupPermissions(group, false)"
-                  [disabled]="group.noneAllowed"
-                  [id]="'allow-none-' + group.key"
-                  translate="oia-module.registration.permissions.none"
-                ></button>
-              </div>
+        <div class="permission-group">
+          <div class="permission-group-header">
+            <h6
+              class="oib-group-title"
+              [id]="'permission-group-' + group.key"
+              [translate]="'oia-module.registration.permissions.group.' + group.key"
+            ></h6>
+            <div class="btn-group btn-group-sm" role="group" [attr.aria-labelledby]="'permission-group-' + group.key">
+              <button
+                type="button"
+                class="btn btn-outline-secondary"
+                (click)="setGroupPermissions(group, true)"
+                [disabled]="group.allAllowed"
+                [id]="'allow-all-' + group.key"
+                translate="oia-module.registration.permissions.all"
+              ></button>
+              <button
+                type="button"
+                class="btn btn-outline-secondary"
+                (click)="setGroupPermissions(group, false)"
+                [disabled]="group.noneAllowed"
+                [id]="'allow-none-' + group.key"
+                translate="oia-module.registration.permissions.none"
+              ></button>
             </div>
-          </ng-template>
+          </div>
           <div class="row">
             @for (permission of group.permissions; track permission) {
               <div class="col-md-6 my-1">
@@ -233,7 +237,7 @@
               </div>
             }
           </div>
-        </oib-box>
+        </div>
       }
     </div>
 
@@ -265,7 +269,7 @@
             <div [translate]="'oia-module.registration.server-trust.status-message.' + presented.status"></div>
             <div class="mt-1" translate="server-trust.test-connection.not-tested"></div>
           </div>
-          <h6 class="mt-3" translate="oia-module.registration.server-trust.title"></h6>
+          <h5 class="oib-section-title" translate="oia-module.registration.server-trust.title"></h5>
           <oib-server-identity [identity]="presented.identity" />
           <p class="mt-3" translate="server-trust.modal.compare" [translateParams]="{ type: presented.identity.type }"></p>
           <button

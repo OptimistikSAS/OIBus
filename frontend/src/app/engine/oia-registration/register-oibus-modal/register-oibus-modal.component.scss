@@ -1,3 +1,23 @@
 .test-error-message {
   overflow-wrap: break-word;
 }
+
+// a group of permissions: its light title, underlined, with the buttons allowing all or none of them on its right
+.permission-group + .permission-group {
+  margin-top: 1rem;
+}
+
+.permission-group-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-bottom: 0.25rem;
+  margin-bottom: 0.5rem;
+  border-bottom: 1px solid var(--bs-border-color);
+
+  .oib-group-title {
+    margin: 0;
+  }
+}
