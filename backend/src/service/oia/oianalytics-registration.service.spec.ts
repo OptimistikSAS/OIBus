@@ -358,6 +358,8 @@ describe('OIAnalytics Registration Service', () => {
   it('should unregister and not clear interval if it does not exist', () => {
     service.unregister();
 
+    assert.strictEqual(oIAnalyticsClient.forgetPendingServerIdentity.mock.calls.length, 1);
+
     assert.strictEqual(oIAnalyticsRegistrationRepository.unregister.mock.calls.length, 1);
   });
 
