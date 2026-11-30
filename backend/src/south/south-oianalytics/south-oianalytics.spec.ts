@@ -2,8 +2,6 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
-import * as forge from 'node-forge';
-
 import type { OIBusContent } from '../../../shared/model/common/content.model';
 import type {
   SouthItemSettings,
@@ -22,6 +20,7 @@ import type { ReqOptions, ReqResponse, ReqURL } from '../../service/http-request
 import type * as Utils from '../../service/utils';
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
 import { createMockResponse } from '../../tests/__mocks__/undici.mock';
+import { createTestCertificate } from '../../tests/utils/certificate-utils';
 import testData from '../../tests/utils/test-data';
 import { createMock, type Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type SouthOIAnalyticsClass from './south-oianalytics';
@@ -308,16 +307,7 @@ describe('SouthOIAnalytics', () => {
     const identity: ServerIdentity = { type: 'x509', fingerprint: 'AB:CD', details: { keyType: 'rsa' } };
     const certificateError = () =>
       new Error('fetch failed', { cause: Object.assign(new Error('self-signed certificate'), { code: 'DEPTH_ZERO_SELF_SIGNED_CERT' }) });
-    const certificationAuthority = (): string => {
-      const keys = forge.pki.rsa.generateKeyPair(1024);
-      const certificate = forge.pki.createCertificate();
-      certificate.publicKey = keys.publicKey;
-      certificate.setSubject([{ shortName: 'CN', value: 'CA' }]);
-      certificate.setIssuer([{ shortName: 'CN', value: 'CA' }]);
-      certificate.setExtensions([{ name: 'basicConstraints', cA: true }]);
-      certificate.sign(keys.privateKey, forge.md.sha256.create());
-      return forge.pki.certificateToPem(certificate);
-    };
+    const certificationAuthority = async (): Promise<string> => (await createTestCertificate('CA', { ca: true })).certificate;
     const build = (
       settings: Partial<SouthOIAnalyticsSettings>,
       registration: OIAnalyticsRegistration = testData.oIAnalytics.registration.completed
@@ -332,7 +322,7 @@ describe('SouthOIAnalytics', () => {
       );
 
     it('should validate the certificate against the trusted certificate of its specific settings', async () => {
-      const pem = certificationAuthority();
+      const pem = await certificationAuthority();
       certificateService.findById.mock.mockImplementation(() => ({ ...testData.certificates.list[0], certificate: pem }));
       south = build({
         specificSettings: { ...baseConfiguration.settings.specificSettings!, certificateValidation: 'trusted', trustedCertificateId: 'ca' }
@@ -345,7 +335,7 @@ describe('SouthOIAnalytics', () => {
     });
 
     it('should validate the certificate as the registration does, when it uses it', async () => {
-      const pem = certificationAuthority();
+      const pem = await certificationAuthority();
       certificateService.findById.mock.mockImplementation(() => ({ ...testData.certificates.list[0], certificate: pem }));
       south = build(
         { useOiaModule: true },

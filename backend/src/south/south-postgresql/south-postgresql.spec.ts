@@ -3,7 +3,6 @@ import { createRequire } from 'node:module';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import { DateTime } from 'luxon';
-import * as forge from 'node-forge';
 
 import type { OIBusContent } from '../../../shared/model/common/content.model';
 import type {
@@ -20,6 +19,7 @@ import type CertificateService from '../../service/certificate.service';
 import type * as Utils from '../../service/utils';
 import EncryptionServiceMock from '../../tests/__mocks__/service/encryption-service.mock';
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
+import { createTestCertificate } from '../../tests/utils/certificate-utils';
 import testData from '../../tests/utils/test-data';
 import { createMock, flushPromises, type Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type SouthPostgreSQLClass from './south-postgresql';
@@ -716,16 +716,7 @@ describe('SouthPostgreSQL', () => {
   describe('certificate of the server', () => {
     const identity: ServerIdentity = { type: 'x509', fingerprint: 'AB:CD', details: { keyType: 'rsa' } };
     const certificateError = () => Object.assign(new Error('self-signed certificate'), { code: 'DEPTH_ZERO_SELF_SIGNED_CERT' });
-    const certificationAuthority = (): string => {
-      const keys = forge.pki.rsa.generateKeyPair(1024);
-      const certificate = forge.pki.createCertificate();
-      certificate.publicKey = keys.publicKey;
-      certificate.setSubject([{ shortName: 'CN', value: 'CA' }]);
-      certificate.setIssuer([{ shortName: 'CN', value: 'CA' }]);
-      certificate.setExtensions([{ name: 'basicConstraints', cA: true }]);
-      certificate.sign(keys.privateKey, forge.md.sha256.create());
-      return forge.pki.certificateToPem(certificate);
-    };
+    const certificationAuthority = async (): Promise<string> => (await createTestCertificate('CA', { ca: true })).certificate;
     let certificateService: Mocked<CertificateService>;
     const build = (connectionSettings: Partial<SouthPostgreSQLSettingsConnectionSettings>) =>
       new SouthPostgreSQL(
@@ -747,8 +738,8 @@ describe('SouthPostgreSQL', () => {
       assert.strictEqual(await south.retrieveServerIdentity(), null);
     });
 
-    it('should validate the certificate of the server against the trusted certificate of the store', () => {
-      const pem = certificationAuthority();
+    it('should validate the certificate of the server against the trusted certificate of the store', async () => {
+      const pem = await certificationAuthority();
       certificateService.findById.mock.mockImplementation(() => ({ ...testData.certificates.list[0], certificate: pem }));
       const south = build({ sslMode: true, certificateValidation: 'trusted', trustedCertificateId: 'trustedId' });
 

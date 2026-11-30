@@ -9,10 +9,10 @@ import { after, afterEach, before, beforeEach, describe, it, mock } from 'node:t
 import argon2 from 'argon2';
 import Database from 'better-sqlite3';
 import { Knex } from 'knex';
-import * as forge from 'node-forge';
 
 import { COMPRESSED_FILE_OPTIONS, toOIAnalyticsItemFileOptions } from '../../../../service/config-transfer/config-upgrades/4.0/v4.0.0';
 import EncryptionService from '../../../../service/encryption.service';
+import { createTestCertificate } from '../../../../tests/utils/certificate-utils';
 import {
   buildSchemaBefore,
   createMigrationFileCloneHarness,
@@ -5949,15 +5949,7 @@ describe('Entity migration v4.0.0: useTrustedCertificates', () => {
   });
 
   it('should add the certification authority files of the MQTT connectors to the store, and trust them', async t => {
-    const keys = forge.pki.rsa.generateKeyPair(1024);
-    const authority = forge.pki.createCertificate();
-    authority.publicKey = keys.publicKey;
-    authority.validity.notAfter = new Date('2040-01-01T00:00:00.000Z');
-    authority.setSubject([{ shortName: 'CN', value: 'Broker CA' }]);
-    authority.setIssuer([{ shortName: 'CN', value: 'Broker CA' }]);
-    authority.setExtensions([{ name: 'basicConstraints', cA: true }]);
-    authority.sign(keys.privateKey, forge.md.sha256.create());
-    const pem = forge.pki.certificateToPem(authority);
+    const pem = (await createTestCertificate('Broker CA', { ca: true, notAfter: new Date('2040-01-01T00:00:00.000Z') })).certificate;
     const folder = await fs.mkdtemp(path.join(os.tmpdir(), 'oibus-ca-'));
     t.after(() => fs.rm(folder, { recursive: true, force: true }));
     const caFilePath = path.join(folder, 'ca.pem');

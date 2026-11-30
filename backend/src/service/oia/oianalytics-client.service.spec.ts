@@ -4,12 +4,11 @@ import { createRequire } from 'node:module';
 import { PassThrough, Readable } from 'node:stream';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
-import * as forge from 'node-forge';
-
 import { RegistrationSettingsCommandDTO } from '../../../shared/model/api/engine.model';
 import { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
 
 import { createMockResponse } from '../../tests/__mocks__/undici.mock';
+import { createTestCertificate } from '../../tests/utils/certificate-utils';
 import testData from '../../tests/utils/test-data';
 import { assertContains, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type { ReqOptions, ReqResponse } from '../http-request.utils';
@@ -649,22 +648,13 @@ describe('OIAnalytics Client', () => {
   });
 
   describe('certificate of OIAnalytics', () => {
-    const certificationAuthority = (): string => {
-      const keys = forge.pki.rsa.generateKeyPair(1024);
-      const certificate = forge.pki.createCertificate();
-      certificate.publicKey = keys.publicKey;
-      certificate.setSubject([{ shortName: 'CN', value: 'CA' }]);
-      certificate.setIssuer([{ shortName: 'CN', value: 'CA' }]);
-      certificate.setExtensions([{ name: 'basicConstraints', cA: true }]);
-      certificate.sign(keys.privateKey, forge.md.sha256.create());
-      return forge.pki.certificateToPem(certificate);
-    };
+    const certificationAuthority = async (): Promise<string> => (await createTestCertificate('CA', { ca: true })).certificate;
     const certificateError = () =>
       new Error('fetch failed', { cause: Object.assign(new Error('self-signed certificate'), { code: 'DEPTH_ZERO_SELF_SIGNED_CERT' }) });
     const registration = { ...testData.oIAnalytics.registration.completed, host: 'https://oia.example.com' };
 
     it('should validate the certificate of OIAnalytics against the trusted certificate of the registration', async () => {
-      const pem = certificationAuthority();
+      const pem = await certificationAuthority();
       service = new OIAnalyticsClient(() => ({ certificate: pem }));
 
       await service.sendConfiguration({ ...registration, certificateValidation: 'trusted', trustedCertificateId: 'ca' }, 'payload');

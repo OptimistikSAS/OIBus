@@ -12,7 +12,6 @@ import { after, afterEach, before, beforeEach, describe, it, mock } from 'node:t
 import { ValidateError } from '@tsoa/runtime';
 import type express from 'express';
 import Joi from 'joi';
-import * as forge from 'node-forge';
 
 import { WebServerHttpsSettings } from '../../shared/model/domain/engine.model';
 
@@ -36,6 +35,7 @@ import type SouthService from '../service/south.service';
 import type TransformerService from '../service/transformer.service';
 import type UserService from '../service/user.service';
 import PinoLogger from '../tests/__mocks__/service/logger/logger.mock';
+import { createTestCertificate } from '../tests/utils/certificate-utils';
 import testData from '../tests/utils/test-data';
 import { createMock, fixTsoaModuleResolution, Mocked, mockModule, reloadModule } from '../tests/utils/test-utils';
 import type WebServerClass from './web-server';
@@ -77,18 +77,9 @@ const HTTPS_SETTINGS: WebServerHttpsSettings = {
   privateKeyPath: 'oibus.key'
 };
 
-function buildSelfSignedCredentials(): { cert: string; key: string } {
-  const keys = forge.pki.rsa.generateKeyPair(2048);
-  const cert = forge.pki.createCertificate();
-  cert.publicKey = keys.publicKey;
-  cert.serialNumber = '01';
-  cert.validity.notBefore = new Date();
-  cert.validity.notAfter = new Date();
-  cert.validity.notAfter.setFullYear(cert.validity.notBefore.getFullYear() + 1);
-  cert.setSubject([{ shortName: 'CN', value: 'localhost' }]);
-  cert.setIssuer([{ shortName: 'CN', value: 'localhost' }]);
-  cert.sign(keys.privateKey, forge.md.sha256.create());
-  return { cert: forge.pki.certificateToPem(cert), key: forge.pki.privateKeyToPem(keys.privateKey) };
+async function buildSelfSignedCredentials(): Promise<{ cert: string; key: string }> {
+  const { certificate, privateKey } = await createTestCertificate('localhost');
+  return { cert: certificate, key: privateKey };
 }
 
 // Status of a GET over HTTPS, accepting the self-signed certificate of the test
@@ -281,7 +272,7 @@ describe('WebServer', () => {
 
   it('should serve HTTPS with the certificate of its settings', async () => {
     const localPort = TEST_PORT + 22;
-    const credentials = buildSelfSignedCredentials();
+    const credentials = await buildSelfSignedCredentials();
     oIBusService.getWebServerCredentials.mock.mockImplementation(async () => credentials);
     const localServer = buildWebServer(localPort, HTTPS_SETTINGS);
     try {

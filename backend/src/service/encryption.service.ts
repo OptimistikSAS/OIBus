@@ -1,8 +1,7 @@
-import crypto from 'node:crypto';
+import crypto, { type webcrypto } from 'node:crypto';
 import os from 'node:os';
 
 import { DateTime } from 'luxon';
-import * as forge from 'node-forge';
 
 import { CertificateOptions } from '../../shared/model/api/certificate.model';
 import { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
@@ -24,18 +23,14 @@ const SECRET_KEY_INFO = 'oibus-secret-encryption-aes-256-gcm';
 const deriveSecretKey = (securityKey: string): Buffer =>
   Buffer.from(crypto.hkdfSync('sha256', Buffer.from(securityKey, 'base64'), Buffer.alloc(0), SECRET_KEY_INFO, 32));
 
-const generateRsaKeyPair = (modulusLength: number): Promise<{ publicKey: string; privateKey: string }> =>
-  new Promise((resolve, reject) =>
-    crypto.generateKeyPair(
-      'rsa',
-      {
-        modulusLength,
-        publicKeyEncoding: { type: 'spki', format: 'pem' },
-        privateKeyEncoding: { type: 'pkcs1', format: 'pem' }
-      },
-      (error, publicKey, privateKey) => (error ? reject(error) : resolve({ publicKey, privateKey }))
-    )
-  );
+/**
+ * @peculiar/x509, loaded only once a certificate is generated: with the global polyfill it needs first (reflect-metadata),
+ * not worth loading in every module using the encryption service
+ */
+const loadX509 = async () => {
+  await import('reflect-metadata');
+  return await import('@peculiar/x509');
+};
 
 interface CryptoSettingsInternal {
   /** AES-256-GCM key of the secrets */
@@ -87,82 +82,65 @@ export default class EncryptionService<TInitialized extends boolean = false> {
   }
 
   async generateSelfSignedCertificate(options: CertificateOptions): Promise<{ private: string; public: string; cert: string }> {
-    // 1. Generate Key Pair (RSA), natively and off the event loop: node-forge generates it in JavaScript, blocking OIBus for
-    // seconds. The private key stays in PKCS#1 and the public key in SPKI, as node-forge exported them.
-    const keys = await generateRsaKeyPair(options.keySize);
+    // 1. Generate the RSA key pair natively, off the event loop
+    const algorithm: webcrypto.RsaHashedKeyGenParams = {
+      name: 'RSASSA-PKCS1-v1_5',
+      hash: 'SHA-256', // SHA-256 is standard for OPC UA
+      publicExponent: new Uint8Array([1, 0, 1]),
+      modulusLength: options.keySize
+    };
+    const keys = await crypto.webcrypto.subtle.generateKey(algorithm, true, ['sign', 'verify']);
 
-    // 2. Create Certificate (Node cannot build one)
-    const cert = forge.pki.createCertificate();
-    cert.publicKey = forge.pki.publicKeyFromPem(keys.publicKey);
+    // 2. Subject & Issuer are the same for self-signed. @peculiar/x509 encodes each attribute as a PrintableString when it
+    // only holds its characters, as a UTF8String otherwise (Chambéry)
+    const name = [
+      ['CN', options.commonName],
+      ['C', options.countryName],
+      ['ST', options.stateOrProvinceName],
+      ['L', options.localityName],
+      ['O', options.organizationName]
+    ]
+      .filter(([, value]) => value && value.trim() !== '')
+      .map(([type, value]) => ({ [type]: [value] }));
 
-    // 3. Set Serial Number (random hex)
-    cert.serialNumber = '01' + forge.util.bytesToHex(forge.random.getBytesSync(19));
-
-    // 4. Set Validity
-    const now = new Date();
-    cert.validity.notBefore = now;
-    cert.validity.notAfter = DateTime.now().plus({ days: options.daysBeforeExpiry }).toJSDate();
-
-    // 5. Set Attributes (Subject & Issuer are the same for self-signed)
-    const attrs = [
-      { shortName: 'CN', value: options.commonName },
-      { shortName: 'C', value: options.countryName },
-      { shortName: 'ST', value: options.stateOrProvinceName },
-      { shortName: 'L', value: options.localityName },
-      { shortName: 'O', value: options.organizationName }
-    ].filter(attr => attr.value && attr.value.trim() !== '');
-
-    cert.setSubject(attrs);
-    cert.setIssuer(attrs);
-
-    // 6. Set Extensions
-    cert.setExtensions([
+    // 3. Create and self-sign the certificate (Node cannot build one)
+    const x509 = await loadX509();
+    const certificate = await x509.X509CertificateGenerator.createSelfSigned(
       {
-        name: 'basicConstraints',
-        cA: false,
-        critical: true
-      },
-      {
-        name: 'keyUsage',
-        keyCertSign: true,
-        digitalSignature: true,
-        nonRepudiation: true,
-        keyEncipherment: true,
-        dataEncipherment: true
-      },
-      {
-        name: 'extKeyUsage',
-        serverAuth: true,
-        clientAuth: true
-      },
-      {
-        name: 'subjectAltName',
-        altNames: [
-          {
-            type: 6, // 6 = URI (Uniform Resource Identifier)
-            value: `urn:${os.hostname()}:OIBus`
-          },
-          {
-            type: 2, // 2 = DNS
-            value: os.hostname()
-          },
-          // So that the web server can be reached locally with a certificate trusted by the browser
-          { type: 2, value: 'localhost' },
-          { type: 7, ip: '127.0.0.1' }, // 7 = IP address
-          { type: 7, ip: '::1' }
+        serialNumber: '01' + crypto.randomBytes(19).toString('hex'),
+        name,
+        notBefore: new Date(),
+        notAfter: DateTime.now().plus({ days: options.daysBeforeExpiry }).toJSDate(),
+        signingAlgorithm: algorithm,
+        keys,
+        extensions: [
+          new x509.BasicConstraintsExtension(false, undefined, true),
+          new x509.KeyUsagesExtension(
+            x509.KeyUsageFlags.keyCertSign |
+              x509.KeyUsageFlags.digitalSignature |
+              x509.KeyUsageFlags.nonRepudiation |
+              x509.KeyUsageFlags.keyEncipherment |
+              x509.KeyUsageFlags.dataEncipherment
+          ),
+          new x509.ExtendedKeyUsageExtension([x509.ExtendedKeyUsage.serverAuth, x509.ExtendedKeyUsage.clientAuth]),
+          new x509.SubjectAlternativeNameExtension([
+            { type: 'url', value: `urn:${os.hostname()}:OIBus` },
+            { type: 'dns', value: os.hostname() },
+            // So that the web server can be reached locally with a certificate trusted by the browser
+            { type: 'dns', value: 'localhost' },
+            { type: 'ip', value: '127.0.0.1' },
+            { type: 'ip', value: '::1' }
+          ])
         ]
-      }
-    ]);
+      },
+      crypto.webcrypto as Crypto
+    );
 
-    // 7. Self-Sign the Certificate
-    // SHA-256 is standard for OPC UA
-    cert.sign(forge.pki.privateKeyFromPem(keys.privateKey), forge.md.sha256.create());
-
-    // 8. Export to PEM format
+    // 4. Export to PEM: the private key in PKCS#1 and the public key in SPKI
     return {
-      private: keys.privateKey,
-      public: keys.publicKey,
-      cert: forge.pki.certificateToPem(cert)
+      private: crypto.KeyObject.from(keys.privateKey).export({ type: 'pkcs1', format: 'pem' }).toString(),
+      public: crypto.KeyObject.from(keys.publicKey).export({ type: 'spki', format: 'pem' }).toString(),
+      cert: certificate.toString('pem')
     };
   }
 

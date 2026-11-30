@@ -3,10 +3,9 @@ import crypto from 'node:crypto';
 import os from 'node:os';
 import { before, describe, it } from 'node:test';
 
-import * as forge from 'node-forge';
-
 import { ServerIdentity, X509ServerIdentityDetails } from '../../shared/model/domain/server-identity.model';
 
+import { createTestCertificate } from '../tests/utils/certificate-utils';
 import { encryptionService } from './encryption.service';
 import {
   describeServerIdentity,
@@ -19,34 +18,17 @@ import {
 } from './utils-server-identity';
 
 /** A certificate of `commonName` issued by a certificate authority, with a URI holding a comma in its subject alternative names. */
-const issueCertificate = (commonName: string): Buffer => {
-  const toForgeKeys = () => {
-    const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
-    return {
-      publicKey: forge.pki.publicKeyFromPem(publicKey.export({ type: 'spki', format: 'pem' }) as string),
-      privateKey: forge.pki.privateKeyFromPem(privateKey.export({ type: 'pkcs1', format: 'pem' }) as string)
-    };
-  };
-  const caKeys = toForgeKeys();
-  const keys = toForgeKeys();
-  const certificate = forge.pki.createCertificate();
-  certificate.publicKey = keys.publicKey;
-  certificate.serialNumber = '0a1b';
-  certificate.validity.notBefore = new Date('2026-01-01T00:00:00.000Z');
-  certificate.validity.notAfter = new Date('2027-01-01T00:00:00.000Z');
-  certificate.setSubject([{ shortName: 'CN', value: commonName }]);
-  certificate.setIssuer([{ shortName: 'CN', value: 'My CA' }]);
-  certificate.setExtensions([
-    {
-      name: 'subjectAltName',
-      altNames: [
-        { type: 6, value: 'urn:server,with:comma' },
-        { type: 2, value: 'server.local' }
-      ]
-    }
-  ]);
-  certificate.sign(caKeys.privateKey, forge.md.sha256.create());
-  return Buffer.from(forge.asn1.toDer(forge.pki.certificateToAsn1(certificate)).getBytes(), 'binary');
+const issueCertificate = async (commonName: string): Promise<Buffer> => {
+  const authority = await createTestCertificate('My CA');
+  const certificate = await createTestCertificate(commonName, {
+    issuer: authority,
+    serialNumber: '0a1b',
+    notBefore: new Date('2026-01-01T00:00:00.000Z'),
+    notAfter: new Date('2027-01-01T00:00:00.000Z'),
+    uris: ['urn:server,with:comma'],
+    dnsNames: ['server.local']
+  });
+  return certificate.der;
 };
 
 /** An SSH host key in the wire format: the length of its type, its type, then the key. */
@@ -71,7 +53,7 @@ describe('Service utils server identity', () => {
       daysBeforeExpiry: 365
     });
     selfSignedCertificate = new crypto.X509Certificate(cert).raw;
-    issuedCertificate = issueCertificate('Issued server');
+    issuedCertificate = await issueCertificate('Issued server');
   });
 
   describe('toX509ServerIdentity', () => {
