@@ -887,6 +887,20 @@
 						"type": "boolean",
 						"description": "Whether a certificate OIBus trusts is selected (a certification authority, or the certificate of a server, without\nprivate key) instead of a certificate OIBus presents, with its private key (the default).",
 						"example": true
+					},
+					"keyTypes": {
+						"items": {
+							"type": "string",
+							"enum": [
+								"rsa",
+								"ec"
+							]
+						},
+						"type": "array",
+						"description": "The types of key of the certificates OIBus presents that the attribute accepts (`rsa`, `ec`): all of them when omitted.\nOPC UA and the Azure authentication only accept RSA.",
+						"example": [
+							"rsa"
+						]
 					}
 				},
 				"required": [
@@ -25573,6 +25587,15 @@
 				"type": "object",
 				"additionalProperties": false
 			},
+			"CertificateKeyType": {
+				"type": "string",
+				"enum": [
+					"rsa",
+					"ec"
+				],
+				"example": "ec",
+				"description": "The type of key of a certificate OIBus presents."
+			},
 			"CertificateOptions": {
 				"description": "Options for generating a certificate.\nUsed to specify details for certificate generation.",
 				"properties": {
@@ -25601,10 +25624,15 @@
 						"description": "The organization name for the certificate.",
 						"example": "Example Inc."
 					},
+					"keyType": {
+						"$ref": "#/components/schemas/CertificateKeyType",
+						"description": "The type of key: RSA when omitted.",
+						"example": "rsa"
+					},
 					"keySize": {
 						"type": "number",
 						"format": "double",
-						"description": "The key size in bits for the certificate.",
+						"description": "The size of the key in bits: the modulus of an RSA key (2048 to 16384), or the curve of an EC key (256 for P-256, 384\nfor P-384).",
 						"example": 2048
 					},
 					"daysBeforeExpiry": {
@@ -50584,6 +50612,22 @@
 						"description": "Whether the certificate is a certification authority (its basic constraints allow it to issue certificates): a trusted\ncertification authority validates the certificates it issued, a trusted server certificate only itself.",
 						"example": false
 					},
+					"keyType": {
+						"type": "string",
+						"description": "The type of the key of the certificate, as Node.js names it: `rsa`, `ec`, or another one for a trusted certificate\n(`ed25519`, `rsa-pss`...); null when the certificate cannot be read.",
+						"example": "rsa"
+					},
+					"keySize": {
+						"type": "number",
+						"format": "double",
+						"description": "The size of the key in bits: the modulus of an RSA key, the size of the curve of an EC key; null when unknown.",
+						"example": 4096
+					},
+					"keyCurve": {
+						"type": "string",
+						"description": "The curve of an EC key: its NIST name (`P-256`, `P-384`, `P-521`) or its OpenSSL name; null for another key type.",
+						"example": "P-256"
+					},
 					"fingerprint": {
 						"type": "string",
 						"description": "The SHA-256 fingerprint of the certificate, to compare with the one shown by the server or its administrator.",
@@ -50599,6 +50643,9 @@
 					"certificateChain",
 					"kind",
 					"certificationAuthority",
+					"keyType",
+					"keySize",
+					"keyCurve",
 					"fingerprint"
 				],
 				"type": "object",
@@ -51094,6 +51141,25 @@
 						"description": "Whether the certificate is a certification authority (its basic constraints allow it to issue certificates): a trusted\ncertification authority validates the certificates it issued, a trusted server certificate only itself.",
 						"example": false
 					},
+					"keyType": {
+						"type": "string",
+						"nullable": true,
+						"description": "The type of the key of the certificate, as Node.js names it: `rsa`, `ec`, or another one for a trusted certificate\n(`ed25519`, `rsa-pss`...); null when the certificate cannot be read.",
+						"example": "rsa"
+					},
+					"keySize": {
+						"type": "number",
+						"format": "double",
+						"nullable": true,
+						"description": "The size of the key in bits: the modulus of an RSA key, the size of the curve of an EC key; null when unknown.",
+						"example": 4096
+					},
+					"keyCurve": {
+						"type": "string",
+						"nullable": true,
+						"description": "The curve of an EC key: its NIST name (`P-256`, `P-384`, `P-521`) or its OpenSSL name; null for another key type.",
+						"example": "P-256"
+					},
 					"fingerprint": {
 						"type": "string",
 						"description": "The SHA-256 fingerprint of the certificate, to compare with the one shown by the server or its administrator.",
@@ -51114,6 +51180,9 @@
 					"certificateChain",
 					"kind",
 					"certificationAuthority",
+					"keyType",
+					"keySize",
+					"keyCurve",
 					"fingerprint"
 				],
 				"type": "object",

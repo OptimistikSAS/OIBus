@@ -277,6 +277,7 @@ const manifest: SouthConnectorManifest = {
             type: 'certificate',
             key: 'certificateId',
             translationKey: 'configuration.oibus.manifest.south.oianalytics.specific-settings.certificate-id',
+            keyTypes: ['rsa'],
             validators: [
               {
                 type: 'REQUIRED',

@@ -35,6 +35,7 @@
           <tr>
             <th class="first-column" translate="engine.certificate.name"></th>
             <th translate="engine.certificate.kind.title"></th>
+            <th translate="engine.certificate.key"></th>
             <th translate="engine.certificate.description"></th>
             <th translate="engine.certificate.public-key"></th>
             <th class="copy-column oib-fixed-column"></th>
@@ -62,6 +63,7 @@
                   "
                 ></span>
               </td>
+              <td class="certificate-key">{{ certificate | certificateKey }}</td>
               <td>{{ certificate.description }}</td>
               <td>{{ certificate.publicKey }}</td>
               <td>

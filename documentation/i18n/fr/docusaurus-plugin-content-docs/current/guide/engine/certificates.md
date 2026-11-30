@@ -14,8 +14,16 @@ certification externe.
 ## Générer un certificat auto-signé {#generating-a-self-signed-certificate}
 
 Utilisez le bouton **+** et renseignez les champs du sujet (nom commun, pays, état/province, localité, organisation),
-la taille de clé et le nombre de jours avant expiration. OIBus génère une paire de clés RSA, signe lui-même le
-certificat et stocke la clé privée chiffrée.
+le type de clé et le nombre de jours avant expiration. OIBus génère la paire de clés, signe lui-même le certificat et
+stocke la clé privée chiffrée. Le type de clé est :
+
+- **RSA**, de la taille de clé choisie (4096 bits par défaut, de 2048 à 16384 bits) ;
+- **EC (ECDSA)**, sur la courbe **P-256** ou **P-384** : plus petite et plus rapide que RSA pour une même sécurité, pour
+  HTTPS et les connexions TLS (MQTT, REST...).
+
+OPC UA et l'authentification Azure (connecteurs Azure Data Explorer et OIAnalytics) n'acceptent que les certificats RSA :
+leurs champs de certificat ne proposent que les certificats RSA du magasin, et un certificat créé depuis ces champs est un
+certificat RSA. Régénérer un certificat conserve par défaut son type et sa taille de clé.
 
 L'expiration affichée est la date `notAfter` réelle du certificat.
 
@@ -38,7 +46,7 @@ Chacun est choisi ou déposé sous forme de fichier, ou collé sous forme de tex
 contenu DER ne peut être fourni que sous forme de fichier).
 
 OIBus vérifie que la clé privée correspond à la clé publique du certificat et rejette l'import dans le cas contraire.
-L'expiration est lue depuis le certificat lui-même. Seules les clés RSA sont prises en charge.
+L'expiration est lue depuis le certificat lui-même. Les clés RSA et EC sont prises en charge.
 
 La chaîne CA est stockée telle que fournie ; OIBus ne vérifie pas qu'elle remonte effectivement jusqu'au certificat
 feuille.

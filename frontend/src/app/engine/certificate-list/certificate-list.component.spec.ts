@@ -83,6 +83,16 @@ describe('CertificateListComponent', () => {
     await expect.element(tester.row(1).getByCss('td.certificate-kind')).toHaveTextContent('Trusted server certificate');
   });
 
+  test('should show the key of each certificate', async () => {
+    certificateService.list.mockReturnValue(
+      of([testData.certificates.list[0], { ...testData.certificates.list[1], keyType: 'ec', keySize: 384, keyCurve: 'P-384' }])
+    );
+    const tester = new CertificateListComponentTester();
+
+    await expect.element(tester.row(0).getByCss('td.certificate-key')).toHaveTextContent('RSA 2048');
+    await expect.element(tester.row(1).getByCss('td.certificate-key')).toHaveTextContent('EC P-384');
+  });
+
   describe('with certificates', () => {
     let tester: CertificateListComponentTester;
 
@@ -97,13 +107,14 @@ describe('CertificateListComponent', () => {
       await expect.element(tester.rows).toHaveLength(2);
 
       const secondCertificateCells = tester.row(1).getByCss('td');
-      await expect.element(tester.row(0).getByCss('td')).toHaveLength(10);
+      await expect.element(tester.row(0).getByCss('td')).toHaveLength(11);
       await expect.element(secondCertificateCells.nth(0)).toHaveTextContent('Certificate 2');
       await expect.element(secondCertificateCells.nth(1)).toHaveTextContent('Presented by OIBus');
-      await expect.element(secondCertificateCells.nth(2)).toHaveTextContent('');
-      await expect.element(secondCertificateCells.nth(3)).toHaveTextContent('public key');
-      await expect.element(secondCertificateCells.nth(5)).toHaveTextContent('certificate');
-      await expect.element(secondCertificateCells.nth(7)).toMatchTextContent('20 Mar 2020');
+      await expect.element(secondCertificateCells.nth(2)).toHaveTextContent('RSA 2048');
+      await expect.element(secondCertificateCells.nth(3)).toHaveTextContent('');
+      await expect.element(secondCertificateCells.nth(4)).toHaveTextContent('public key');
+      await expect.element(secondCertificateCells.nth(6)).toHaveTextContent('certificate');
+      await expect.element(secondCertificateCells.nth(8)).toMatchTextContent('20 Mar 2020');
       await expect.element(tester.rowButton(1, 'Edit certificate')).toBeInTheDocument();
       await expect.element(tester.rowButton(1, 'Delete certificate')).toBeInTheDocument();
     });

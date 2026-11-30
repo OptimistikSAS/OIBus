@@ -2034,9 +2034,12 @@ export const upgrade: ConfigUpgrade = {
       setMissing(settings, 'certificateChain', null);
       // Every certificate exported until now is presented by OIBus, with its private key
       setMissing(settings, 'kind', 'key-pair');
-      const { certificationAuthority, fingerprint } = describeCertificate(String(settings.certificate ?? ''));
+      const { certificationAuthority, fingerprint, keyType, keySize, keyCurve } = describeCertificate(String(settings.certificate ?? ''));
       setMissing(settings, 'certificationAuthority', certificationAuthority);
       setMissing(settings, 'fingerprint', fingerprint);
+      setMissing(settings, 'keyType', keyType);
+      setMissing(settings, 'keySize', keySize);
+      setMissing(settings, 'keyCurve', keyCurve);
     }
 
     migrateSqlSouthItems(config, catalog);

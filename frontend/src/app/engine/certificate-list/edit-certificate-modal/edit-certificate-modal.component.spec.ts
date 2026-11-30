@@ -31,6 +31,9 @@ class EditCertificateModalComponentTester {
   readonly localityName = this.root.getByLabelText('Locality name');
   readonly organizationName = this.root.getByLabelText('Organization name');
   readonly keySize = this.root.getByLabelText('Key size');
+  readonly keyType = this.root.getByLabelText('Key type');
+  readonly keyCurve = this.root.getByLabelText('Curve');
+  readonly ecHint = this.root.getByCss('#key-type-ec-hint');
   readonly daysBeforeExpiry = this.root.getByLabelText('Days before expiry');
   readonly validationErrors = this.root.getByCss('val-errors div');
   readonly saveButton = this.root.getByRole('button', { name: 'Save' });
@@ -91,6 +94,33 @@ describe('EditCertificateModalComponent', () => {
       await expect.element(tester.daysBeforeExpiry).toHaveValue(3650);
     });
 
+    test('should create an EC certificate on the curve chosen', async () => {
+      certificateService.create.mockReturnValue(of(certificateToUpdate));
+      await expect.element(tester.ecHint).not.toBeInTheDocument();
+
+      await tester.name.fill('cert1');
+      await tester.fillCertificateOptions();
+      await tester.keyType.selectOptions('EC (ECDSA)');
+      await expect.element(tester.keySize).not.toBeInTheDocument();
+      await expect.element(tester.keyCurve).toHaveDisplayValue('P-256');
+      await expect
+        .element(tester.ecHint)
+        .toHaveTextContent(
+          'Smaller and faster than RSA, for HTTPS and the TLS connections (MQTT, REST...). OPC UA and the Azure authentication only accept RSA certificates.'
+        );
+      await tester.keyCurve.selectOptions('P-384');
+      await tester.saveButton.click();
+
+      expect(certificateService.create.mock.lastCall![0].options).toEqual(expect.objectContaining({ keyType: 'ec', keySize: 384 }));
+    });
+
+    test('should get back to the default RSA key size', async () => {
+      await tester.keyType.selectOptions('EC (ECDSA)');
+      await tester.keyType.selectOptions('RSA');
+
+      await expect.element(tester.keySize).toHaveValue(4096);
+    });
+
     test('should not save if invalid', async () => {
       await tester.saveButton.click();
 
@@ -137,6 +167,7 @@ describe('EditCertificateModalComponent', () => {
           localityName: 'ch',
           organizationName: 'opt',
           daysBeforeExpiry: 4,
+          keyType: 'rsa',
           keySize: 2048
         }
       };
@@ -169,6 +200,32 @@ describe('EditCertificateModalComponent', () => {
 
     await expect.element(tester.name).toHaveValue('cert1');
     await expect.element(tester.regenerateCertificate).not.toBeInTheDocument();
+  });
+
+  test('should only offer the key types asked for', async () => {
+    tester.componentInstance.prepareForCreation(['rsa']);
+
+    await expect.element(tester.keyType).toHaveDisplayValue('RSA');
+    expect(Array.from((tester.keyType.element() as HTMLSelectElement).options).map(option => option.text)).toEqual(['RSA']);
+  });
+
+  describe('regenerating an EC certificate', () => {
+    test('should keep its key type and curve by default', async () => {
+      tester.componentInstance.prepareForEdition({ ...certificateToUpdate, keyType: 'ec', keySize: 384, keyCurve: 'P-384' });
+
+      await tester.regenerateCertificate.click();
+
+      await expect.element(tester.keyType).toHaveDisplayValue('EC (ECDSA)');
+      await expect.element(tester.keyCurve).toHaveDisplayValue('P-384');
+    });
+
+    test('should get the default curve when its own is not one OIBus generates', async () => {
+      tester.componentInstance.prepareForEdition({ ...certificateToUpdate, keyType: 'ec', keySize: 521, keyCurve: 'P-521' });
+
+      await tester.regenerateCertificate.click();
+
+      await expect.element(tester.keyCurve).toHaveDisplayValue('P-256');
+    });
   });
 
   describe('edit mode', () => {
@@ -227,7 +284,9 @@ describe('EditCertificateModalComponent', () => {
           localityName: 'ch',
           organizationName: 'opt',
           daysBeforeExpiry: 3650,
-          keySize: 4096
+          // regenerated with the same key by default
+          keyType: 'rsa',
+          keySize: 2048
         }
       };
       expect(certificateService.update).toHaveBeenCalledWith('id1', expectedCommand);

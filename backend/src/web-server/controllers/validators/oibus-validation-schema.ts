@@ -2,6 +2,7 @@ import Joi from 'joi';
 import { DateTime } from 'luxon';
 
 import { INPUT_TYPES, OUTPUT_TYPES } from '../../../../shared/model/connector/transformer-manifest.model';
+import { CERTIFICATE_KEY_TYPES, EC_KEY_SIZES } from '../../../../shared/model/domain/certificate.model';
 import { AUTH_TOKEN_DURATIONS, WEB_SERVER_CERTIFICATE_SOURCES } from '../../../../shared/model/domain/engine.model';
 import { INTERVAL_UNITS, SCAN_MODE_TYPES, ScanModeInterval } from '../../../../shared/model/domain/scan-mode.model';
 import { SERVER_CERTIFICATE_VALIDATIONS } from '../../../../shared/model/domain/server-identity.model';
@@ -69,9 +70,15 @@ const certificateSchema: Joi.ObjectSchema = Joi.object({
     organizationName: Joi.string().required(),
     stateOrProvinceName: Joi.string().required(),
     daysBeforeExpiry: Joi.number().min(1),
-    // RSA keys of at least 2048 bits, as security policies such as OPC UA Basic256Sha256 require; beyond 16384 bits, the
-    // generation takes minutes
-    keySize: Joi.number().integer().min(2048).max(16384)
+    keyType: Joi.string().valid(...CERTIFICATE_KEY_TYPES),
+    keySize: Joi.when('keyType', {
+      is: 'ec',
+      // the NIST curves P-256 and P-384
+      then: Joi.number().valid(...EC_KEY_SIZES),
+      // RSA keys of at least 2048 bits, as security policies such as OPC UA Basic256Sha256 require; beyond 16384 bits, the
+      // generation takes minutes
+      otherwise: Joi.number().integer().min(2048).max(16384)
+    })
   }).when('regenerateCertificate', {
     is: true,
     then: Joi.required(),

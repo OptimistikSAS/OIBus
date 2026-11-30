@@ -40,7 +40,7 @@ import {
 } from '../../shared/model/connector/south-settings.model';
 import { ServerIdentity } from '../../shared/model/domain/server-identity.model';
 
-import type { CertificateKeyPair } from '../model/certificate.model';
+import { type CertificateKeyPair, OPCUA_CERTIFICATE_KEY_TYPES } from '../model/certificate.model';
 import type { ILogger } from '../model/logger.model';
 import type CertificateService from './certificate.service';
 import { encryptionService } from './encryption.service';
@@ -304,7 +304,7 @@ export const createSessionConfigs = async (
   isServerTrusted: (identity: ServerIdentity) => boolean
 ) => {
   const { provider, applicationUri } = await getOPCUACertificate(
-    settings.certificateId ? certificateService.getKeyPair(settings.certificateId) : null
+    settings.certificateId ? certificateService.getKeyPair(settings.certificateId, OPCUA_CERTIFICATE_KEY_TYPES) : null
   );
   const options: OPCUAClientOptions = {
     applicationName: 'OIBus',
@@ -341,7 +341,10 @@ export const createSessionConfigs = async (
       break;
     case 'cert': {
       // The certificate identifying the user, from the store: it is not the one securing the connection
-      const { certificate, privateKey } = certificateService.getKeyPair(settings.authentication.certificateId!);
+      const { certificate, privateKey } = certificateService.getKeyPair(
+        settings.authentication.certificateId!,
+        OPCUA_CERTIFICATE_KEY_TYPES
+      );
       userIdentity = {
         type: UserTokenType.Certificate,
         certificateData: convertPEMtoDER(certificate),

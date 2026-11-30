@@ -56,6 +56,8 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
 ## 引擎与管理 {#engine-and-administration}
 
 - Web 服务器可以使用证书库中的证书或 PEM 文件提供 [**HTTPS**](./engine/engine-settings.mdx#https) 服务。
+- [**证书库**](./engine/certificates.md#generating-a-self-signed-certificate)除 RSA 证书外，还可生成和导入 EC（ECDSA P-256
+  和 P-384）证书，用于 HTTPS 和 TLS 连接，并显示每个证书的密钥。
 - OPC UA 和 SFTP 连接器只连接到提供[**其所信任身份**](./advanced/oibus-security.md#server-identity)（证书或主机密钥）
   的服务器，该身份由用户在测试连接或保存连接器时信任，也可从 OIAnalytics 信任。主页会列出拒绝其服务器身份的连接器、
   历史查询和注册。

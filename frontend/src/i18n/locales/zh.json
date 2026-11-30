@@ -2512,7 +2512,15 @@
       "state-or-province-name": "省/州名称",
       "locality-name": "地区名称",
       "organization-name": "组织名称",
+      "key": "密钥",
+      "key-type": "密钥类型",
+      "key-types": {
+        "rsa": "RSA",
+        "ec": "EC (ECDSA)"
+      },
+      "key-type-ec-hint": "比 RSA 更小、更快，适用于 HTTPS 和 TLS 连接（MQTT、REST 等）。OPC UA 和 Azure 身份验证仅接受 RSA 证书。",
       "key-size": "密钥长度",
+      "key-curve": "曲线",
       "days-before-expiry": "距过期天数",
       "tooltips": {
         "add": "添加新证书",

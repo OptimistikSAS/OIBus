@@ -51,3 +51,9 @@ export interface CertificateImportCommand {
   privateKeyPassphrase: string | null;
   certificateChainContent: Buffer | null;
 }
+
+/** OPC UA presents RSA certificates only: node-opcua implements no ECC security policy */
+export const OPCUA_CERTIFICATE_KEY_TYPES = { accepted: ['rsa'], usage: 'OPC UA' } as const;
+
+/** Microsoft Entra only accepts RSA certificates as the credentials of an application */
+export const AZURE_CERTIFICATE_KEY_TYPES = { accepted: ['rsa'], usage: 'the Azure authentication' } as const;

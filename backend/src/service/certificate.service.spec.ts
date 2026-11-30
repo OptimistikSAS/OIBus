@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import { CertificateCommandDTO } from '../../shared/model/api/certificate.model';
@@ -43,6 +44,7 @@ const EC_CA_FINGERPRINT = 'DD:2D:19:AD:56:3D:B4:7E:87:00:FF:EE:EF:A7:99:FA:4C:DC
 
 describe('Certificate Service', () => {
   let decryptTextMock: Mock<(text: string) => string>;
+  let generateSelfSignedCertificateMock: Mock<typeof encryptionService.generateSelfSignedCertificate>;
   let validator: Mocked<JoiValidator>;
   let certificateRepository: Mocked<CertificateRepository>;
   let oIAnalyticsMessageService: Mocked<OIAnalyticsMessageService>;
@@ -78,7 +80,11 @@ describe('Certificate Service', () => {
   beforeEach(() => {
     validator = createMock<JoiValidator>();
     certificateRepository = createMock<CertificateRepository>({ findUsages: () => [] });
-    mock.method(encryptionService, 'generateSelfSignedCertificate', async () => ({ public: 'public', private: 'private', cert: certPem }));
+    generateSelfSignedCertificateMock = mock.method(encryptionService, 'generateSelfSignedCertificate', async () => ({
+      public: 'public',
+      private: 'private',
+      cert: certPem
+    }));
     mock.method(encryptionService, 'encryptText', (text: string) => text);
     decryptTextMock = mock.method(encryptionService, 'decryptText', (text: string) => text);
     oIAnalyticsMessageService = createMock<OIAnalyticsMessageService>();
@@ -108,6 +114,41 @@ describe('Certificate Service', () => {
     });
     // decrypted by the encryption service
     assert.deepStrictEqual(decryptTextMock.mock.calls[0].arguments, ['encrypted private key']);
+  });
+
+  describe('key pair of a usage accepting some key types', () => {
+    const rsaOnly = { accepted: ['rsa'], usage: 'OPC UA' } as const;
+    let ecCertificatePem: string;
+
+    before(async () => {
+      ecCertificatePem = (await createTestCertificate('EC', { keyType: 'ec' })).certificate;
+    });
+
+    it('should give a certificate of a key type the usage accepts', () => {
+      certificateRepository.findById.mock.mockImplementation(() => ({ ...testData.certificates.list[0], certificate: certPem }));
+
+      assert.strictEqual(service.getKeyPair(testData.certificates.list[0].id, rsaOnly).certificate, certPem);
+    });
+
+    it('should not give a certificate of a key type the usage does not accept', () => {
+      certificateRepository.findById.mock.mockImplementation(() => ({ ...testData.certificates.list[0], certificate: ecCertificatePem }));
+
+      assert.throws(
+        () => service.getKeyPair(testData.certificates.list[0].id, rsaOnly),
+        new OIBusValidationError(`Certificate "${testData.certificates.list[0].name}" has an EC key: OPC UA only accepts RSA certificates`)
+      );
+    });
+
+    it('should not give a certificate whose key type cannot be read', () => {
+      certificateRepository.findById.mock.mockImplementation(() => ({ ...testData.certificates.list[0], certificate: '' }));
+
+      assert.throws(
+        () => service.getKeyPair(testData.certificates.list[0].id, { accepted: ['rsa', 'ec'], usage: 'HTTPS' }),
+        new OIBusValidationError(
+          `Certificate "${testData.certificates.list[0].name}" has an unknown key: HTTPS only accepts RSA or EC certificates`
+        )
+      );
+    });
   });
 
   it('should not give a certificate which does not exist', () => {
@@ -163,6 +204,19 @@ describe('Certificate Service', () => {
     assert.strictEqual(createArgs.createdBy, 'userTest');
     assert.strictEqual(createArgs.updatedBy, 'userTest');
     assert.deepStrictEqual(result, testData.certificates.list[0]);
+  });
+
+  it('should create a certificate of the key type asked for', async () => {
+    certificateRepository.create.mock.mockImplementationOnce(() => testData.certificates.list[0]);
+    const command: CertificateCommandDTO = {
+      ...testData.certificates.command,
+      options: { ...testData.certificates.command.options!, keyType: 'ec', keySize: 384 }
+    };
+
+    await service.create(command, 'userTest');
+
+    assert.strictEqual(generateSelfSignedCertificateMock.mock.calls[0].arguments[0].keyType, 'ec');
+    assert.strictEqual(generateSelfSignedCertificateMock.mock.calls[0].arguments[0].keySize, 384);
   });
 
   it('should create a self-signed certificate without validating its options', async () => {
@@ -301,6 +355,23 @@ describe('Certificate Service', () => {
     await service.import(importCommand(), 'userTest');
 
     assert.strictEqual(certificateRepository.create.mock.calls[0].arguments[0].kind, 'key-pair');
+  });
+
+  it('should import an EC certificate with its private key, stored in PKCS#8', async () => {
+    certificateRepository.create.mock.mockImplementationOnce(() => testData.certificates.list[0]);
+    const ec = await createTestCertificate('EC', { keyType: 'ec' });
+    const sec1Key = crypto.createPrivateKey(ec.privateKey).export({ type: 'sec1', format: 'pem' });
+
+    await service.import(
+      importCommand({ certificateContent: Buffer.from(ec.certificate), privateKeyContent: Buffer.from(sec1Key) }),
+      'userTest'
+    );
+
+    const created = certificateRepository.create.mock.calls[0].arguments[0];
+    assert.strictEqual(created.kind, 'key-pair');
+    assert.strictEqual(created.certificate, new crypto.X509Certificate(ec.certificate).toString());
+    // encrypted by the encryption service, an identity here
+    assert.strictEqual(created.privateKey, ec.privateKey);
   });
 
   it('should not import a trusted certificate with a chain', async () => {
@@ -484,6 +555,9 @@ describe('Certificate Service', () => {
       // not a parsable certificate in the test data
       certificationAuthority: false,
       fingerprint: '',
+      keyType: null,
+      keySize: null,
+      keyCurve: null,
       createdBy: getUserInfo(certificate.createdBy),
       updatedBy: getUserInfo(certificate.updatedBy),
       createdAt: certificate.createdAt,

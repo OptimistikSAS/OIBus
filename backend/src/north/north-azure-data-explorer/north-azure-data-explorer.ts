@@ -9,6 +9,7 @@ import { HttpsProxyAgent } from 'https-proxy-agent';
 import { NorthAzureDataExplorerSettings } from '../../../shared/model/connector/north-settings.model';
 import { CacheMetadata, OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
 
+import { AZURE_CERTIFICATE_KEY_TYPES } from '../../model/certificate.model';
 import { NorthConnectorEntity } from '../../model/north-connector.model';
 import type CacheService from '../../service/cache/cache.service';
 import type CertificateService from '../../service/certificate.service';
@@ -122,7 +123,7 @@ export default class NorthAzureDataExplorer extends NorthConnector<NorthAzureDat
           : new ClientSecretCredential(settings.tenantId!, settings.clientId!, clientSecret);
       }
       case 'aad-app-certificate': {
-        const { certificate, privateKey } = this.certificateService.getKeyPair(settings.certificateId!);
+        const { certificate, privateKey } = this.certificateService.getKeyPair(settings.certificateId!, AZURE_CERTIFICATE_KEY_TYPES);
         const configuration = { certificate: `${certificate}\n${privateKey}` };
         return proxyOptions
           ? new ClientCertificateCredential(settings.tenantId!, settings.clientId!, configuration, { proxyOptions })

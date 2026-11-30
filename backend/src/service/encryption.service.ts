@@ -82,13 +82,17 @@ export default class EncryptionService<TInitialized extends boolean = false> {
   }
 
   async generateSelfSignedCertificate(options: CertificateOptions): Promise<{ private: string; public: string; cert: string }> {
-    // 1. Generate the RSA key pair natively, off the event loop
-    const algorithm: webcrypto.RsaHashedKeyGenParams = {
-      name: 'RSASSA-PKCS1-v1_5',
-      hash: 'SHA-256', // SHA-256 is standard for OPC UA
-      publicExponent: new Uint8Array([1, 0, 1]),
-      modulusLength: options.keySize
-    };
+    // 1. Generate the key pair natively, off the event loop: RSA unless asked otherwise
+    const ec = options.keyType === 'ec';
+    const algorithm: webcrypto.RsaHashedKeyGenParams | (webcrypto.EcKeyGenParams & { hash: string }) = ec
+      ? // the hash of the size of the curve, as TLS 1.3 pairs them (ecdsa_secp256r1_sha256, ecdsa_secp384r1_sha384)
+        { name: 'ECDSA', namedCurve: `P-${options.keySize}`, hash: `SHA-${options.keySize}` }
+      : {
+          name: 'RSASSA-PKCS1-v1_5',
+          hash: 'SHA-256', // SHA-256 is standard for OPC UA
+          publicExponent: new Uint8Array([1, 0, 1]),
+          modulusLength: options.keySize
+        };
     const keys = await crypto.webcrypto.subtle.generateKey(algorithm, true, ['sign', 'verify']);
 
     // 2. Subject & Issuer are the same for self-signed. @peculiar/x509 encodes each attribute as a PrintableString when it
@@ -116,11 +120,15 @@ export default class EncryptionService<TInitialized extends boolean = false> {
         extensions: [
           new x509.BasicConstraintsExtension(false, undefined, true),
           new x509.KeyUsagesExtension(
-            x509.KeyUsageFlags.keyCertSign |
-              x509.KeyUsageFlags.digitalSignature |
-              x509.KeyUsageFlags.nonRepudiation |
-              x509.KeyUsageFlags.keyEncipherment |
-              x509.KeyUsageFlags.dataEncipherment
+            ec
+              ? // an EC key only signs: it encrypts no key nor data
+                x509.KeyUsageFlags.digitalSignature | x509.KeyUsageFlags.nonRepudiation
+              : // the key usages of the self-signed application certificates of OPC UA
+                x509.KeyUsageFlags.keyCertSign |
+                  x509.KeyUsageFlags.digitalSignature |
+                  x509.KeyUsageFlags.nonRepudiation |
+                  x509.KeyUsageFlags.keyEncipherment |
+                  x509.KeyUsageFlags.dataEncipherment
           ),
           new x509.ExtendedKeyUsageExtension([x509.ExtendedKeyUsage.serverAuth, x509.ExtendedKeyUsage.clientAuth]),
           new x509.SubjectAlternativeNameExtension([
@@ -136,9 +144,11 @@ export default class EncryptionService<TInitialized extends boolean = false> {
       crypto.webcrypto as Crypto
     );
 
-    // 4. Export to PEM: the private key in PKCS#1 and the public key in SPKI
+    // 4. Export to PEM: the private key in PKCS#1 (RSA) or PKCS#8 (EC, which PKCS#1 cannot hold), the public key in SPKI
     return {
-      private: crypto.KeyObject.from(keys.privateKey).export({ type: 'pkcs1', format: 'pem' }).toString(),
+      private: crypto.KeyObject.from(keys.privateKey)
+        .export({ type: ec ? 'pkcs8' : 'pkcs1', format: 'pem' })
+        .toString(),
       public: crypto.KeyObject.from(keys.publicKey).export({ type: 'spki', format: 'pem' }).toString(),
       cert: certificate.toString('pem')
     };

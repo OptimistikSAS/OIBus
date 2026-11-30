@@ -1966,6 +1966,9 @@ const certificateList: Array<CertificateDTO> = [
     kind: 'key-pair',
     certificationAuthority: false,
     fingerprint: 'AA:BB',
+    keyType: 'rsa',
+    keySize: 2048,
+    keyCurve: null,
     expiry: '2020-03-15T00:00:00.000Z',
     createdBy: {
       id: '',
@@ -1988,6 +1991,9 @@ const certificateList: Array<CertificateDTO> = [
     kind: 'key-pair',
     certificationAuthority: false,
     fingerprint: 'AA:BB',
+    keyType: 'rsa',
+    keySize: 2048,
+    keyCurve: null,
     expiry: '2020-03-20T00:00:00.000Z',
     createdBy: {
       id: '',
