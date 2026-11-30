@@ -37,38 +37,34 @@
     </div>
 
     <div class="row">
-      <!-- Certificate file -->
       <div class="col-6">
-        <div class="form-group">
-          <label class="form-label" for="certificate-file" translate="engine.certificate.import.certificate-file"></label>
-          <button
-            type="button"
-            class="btn btn-secondary w-100"
-            id="certificate-file-button"
-            (click)="certificateFileInput.click()"
-            (drop)="onDrop('certificateFile', $event)"
-            (dragover)="onDragOver($event)"
-          >
-            <span>{{ certificateFile().name }}</span>
-          </button>
-        </div>
+        <ng-container
+          *ngTemplateOutlet="
+            contentInput;
+            context: {
+              field: 'certificate',
+              id: 'certificate',
+              label: 'engine.certificate.import.certificate',
+              accept: '.pem,.crt,.cer,.der',
+              placeholder: '-----BEGIN CERTIFICATE-----'
+            }
+          "
+        />
       </div>
       @if (kind() === 'key-pair') {
-        <!-- Private key file -->
         <div class="col-6">
-          <div class="form-group">
-            <label class="form-label" for="private-key-file" translate="engine.certificate.import.private-key-file"></label>
-            <button
-              type="button"
-              class="btn btn-secondary w-100"
-              id="private-key-file-button"
-              (click)="privateKeyFileInput.click()"
-              (drop)="onDrop('privateKeyFile', $event)"
-              (dragover)="onDragOver($event)"
-            >
-              <span>{{ privateKeyFile().name }}</span>
-            </button>
-          </div>
+          <ng-container
+            *ngTemplateOutlet="
+              contentInput;
+              context: {
+                field: 'privateKey',
+                id: 'private-key',
+                label: 'engine.certificate.import.private-key',
+                accept: '.pem,.key,.p8,.der',
+                placeholder: '-----BEGIN PRIVATE KEY-----'
+              }
+            "
+          />
         </div>
       }
     </div>
@@ -88,54 +84,88 @@
             />
           </div>
         </div>
-        <!-- Certificate chain file -->
         <div class="col-6">
-          <div class="form-group">
-            <label class="form-label" for="certificate-chain-file" translate="engine.certificate.import.certificate-chain-file"></label>
-            <button
-              type="button"
-              class="btn btn-secondary w-100"
-              id="certificate-chain-file-button"
-              (click)="certificateChainFileInput.click()"
-              (drop)="onDrop('certificateChainFile', $event)"
-              (dragover)="onDragOver($event)"
-            >
-              <span>{{ certificateChainFile().name }}</span>
-            </button>
-          </div>
+          <ng-container
+            *ngTemplateOutlet="
+              contentInput;
+              context: {
+                field: 'certificateChain',
+                id: 'certificate-chain',
+                label: 'engine.certificate.import.certificate-chain',
+                accept: '.pem,.crt,.cer,.der',
+                placeholder: '-----BEGIN CERTIFICATE-----'
+              }
+            "
+          />
         </div>
       </div>
     }
+
+    <!-- A content of the import, from a file chosen or dropped, or from its PEM text pasted -->
+    <ng-template #contentInput let-field="field" let-id="id" let-label="label" let-accept="accept" let-placeholder="placeholder">
+      <div class="form-group">
+        <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+          <label
+            class="form-label mb-0"
+            [id]="id + '-label'"
+            [for]="source(field) === 'text' ? id + '-text' : id + '-file'"
+            [translate]="label"
+          ></label>
+          <div class="btn-group btn-group-sm oib-content-source" role="radiogroup" [attr.aria-labelledby]="id + '-label'">
+            <input
+              type="radio"
+              class="btn-check"
+              autocomplete="off"
+              value="file"
+              [id]="id + '-source-file'"
+              [name]="field + 'Source'"
+              [formControlName]="field + 'Source'"
+            />
+            <label class="btn btn-outline-secondary" [for]="id + '-source-file'" translate="engine.certificate.import.source.file"></label>
+            <input
+              type="radio"
+              class="btn-check"
+              autocomplete="off"
+              value="text"
+              [id]="id + '-source-text'"
+              [name]="field + 'Source'"
+              [formControlName]="field + 'Source'"
+            />
+            <label class="btn btn-outline-secondary" [for]="id + '-source-text'" translate="engine.certificate.import.source.text"></label>
+          </div>
+        </div>
+        @if (source(field) === 'text') {
+          <textarea
+            class="form-control font-monospace oib-pem-text"
+            rows="5"
+            spellcheck="false"
+            autocomplete="off"
+            [id]="id + '-text'"
+            [formControlName]="field + 'Text'"
+            [placeholder]="placeholder"
+          ></textarea>
+          <val-errors [controlName]="field + 'Text'" />
+        } @else {
+          <button
+            type="button"
+            class="btn btn-secondary w-100"
+            [id]="id + '-file-button'"
+            (click)="fileInput.click()"
+            (drop)="onDrop(field, $event)"
+            (dragover)="onDragOver($event)"
+          >
+            <span>{{ fileName(field) }}</span>
+          </button>
+        }
+        <input #fileInput type="file" class="d-none" [id]="id + '-file'" [accept]="accept" (change)="onInputChange(field, $event)" />
+      </div>
+    </ng-template>
 
     @if (fileError()) {
       <div class="alert alert-danger" role="alert" translate="engine.certificate.import.file-too-large"></div>
     }
   </form>
 </div>
-<input
-  #certificateFileInput
-  id="certificate-file"
-  type="file"
-  class="d-none"
-  accept=".pem,.crt,.cer,.der"
-  (change)="onInputChange('certificateFile', $event)"
-/>
-<input
-  #privateKeyFileInput
-  id="private-key-file"
-  type="file"
-  class="d-none"
-  accept=".pem,.key,.p8,.der"
-  (change)="onInputChange('privateKeyFile', $event)"
-/>
-<input
-  #certificateChainFileInput
-  id="certificate-chain-file"
-  type="file"
-  class="d-none"
-  accept=".pem,.crt,.cer,.der"
-  (change)="onInputChange('certificateChainFile', $event)"
-/>
 <div class="modal-footer">
   <div class="btn-group">
     <button type="submit" [oib-save-button]="state" form="form" [forceDisabled]="!canSave()"></button>
