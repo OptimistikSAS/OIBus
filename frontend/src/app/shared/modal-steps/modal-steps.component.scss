@@ -1,9 +1,8 @@
 @import '../../../common';
 
-// Between the modal header and body: the global modal styles leave .modal-content transparent, each of its
-// parts sets its own background (styles.scss) - so does this one
+// Between the modal header and body: a light band, as the footer of the modal
 .modal-steps {
-  background-color: var(--bs-white);
+  background-color: $veryLightGrey;
 }
 
 .modal-step {

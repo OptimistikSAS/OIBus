@@ -522,7 +522,8 @@ export class HistoryQueryDetailComponent {
   deleteItem(item: HistoryQueryItemDTO) {
     this.confirmationService
       .confirm({
-        messageKey: 'history-query.items.confirm-deletion'
+        messageKey: 'history-query.items.confirm-deletion',
+        danger: true
       })
       .pipe(switchMap(() => this.historyQueryService.deleteItem(this.historyQuery()!.id, item.id)))
       .subscribe(() => {
@@ -534,7 +535,8 @@ export class HistoryQueryDetailComponent {
   deleteAllItems() {
     this.confirmationService
       .confirm({
-        messageKey: 'history-query.items.confirm-delete-all'
+        messageKey: 'history-query.items.confirm-delete-all',
+        danger: true
       })
       .pipe(switchMap(() => this.historyQueryService.deleteAllItems(this.historyQuery()!.id)))
       .subscribe(() => {
@@ -628,6 +630,7 @@ export class HistoryQueryDetailComponent {
     this.confirmationService
       .confirm({
         messageKey: 'history-query.items.delete-multiple-message',
+        danger: true,
         interpolateParams: { count: itemIds.length.toString() }
       })
       .pipe(switchMap(() => this.historyQueryService.deleteItems(this.historyQuery()!.id, itemIds)))

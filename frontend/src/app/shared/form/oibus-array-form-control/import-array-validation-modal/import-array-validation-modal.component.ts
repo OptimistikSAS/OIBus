@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 
 import { NgbActiveModal, NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
-import { TranslateDirective } from '@ngx-translate/core';
+import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 
 import { createPageFromArray, Page } from '@oibus/shared/common/types';
 import { OIBusArrayAttribute } from '@oibus/shared/connector/form.model';
@@ -17,7 +17,7 @@ const PAGE_SIZE = 20;
   templateUrl: './import-array-validation-modal.component.html',
   styleUrl: './import-array-validation-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ResizableColumnsDirective, TranslateDirective, PaginationComponent, NgbTooltip]
+  imports: [TranslatePipe, ResizableColumnsDirective, TranslateDirective, PaginationComponent, NgbTooltip]
 })
 export class ImportArrayValidationModalComponent {
   private readonly modal = inject(NgbActiveModal);

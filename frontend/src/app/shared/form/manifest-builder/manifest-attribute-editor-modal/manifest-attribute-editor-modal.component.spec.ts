@@ -29,7 +29,7 @@ class ManifestAttributeEditorModalComponentTester {
   readonly nestedPath = this.root.getByCss('.nested-attributes-path');
   readonly info = this.root.getByCss('.alert-info');
   readonly saveButton = this.root.getByRole('button', { name: 'Save' });
-  readonly closeButton = this.root.getByRole('button', { name: 'Close' });
+  readonly closeButton = this.root.getByCss('.modal-footer').getByRole('button', { name: 'Close' });
 }
 
 const displayProperties = { row: 1, columns: 6, displayInViewMode: false };

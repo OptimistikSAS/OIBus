@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal, viewChild } from '@angular/core';
 
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
-import { TranslateDirective } from '@ngx-translate/core';
+import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 
 import { FileCacheContent } from '@oibus/shared/domain/engine.model';
 
@@ -10,7 +10,7 @@ import { OibCodeBlockComponent } from '../../../form/oib-code-block/oib-code-blo
 
 @Component({
   selector: 'oib-file-content-modal',
-  imports: [TranslateDirective, OibCodeBlockComponent, FileSizePipe],
+  imports: [TranslatePipe, TranslateDirective, OibCodeBlockComponent, FileSizePipe],
   templateUrl: './file-content-modal.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './file-content-modal.component.scss'

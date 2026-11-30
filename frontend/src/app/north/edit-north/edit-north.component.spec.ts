@@ -543,7 +543,7 @@ describe('EditNorthComponent', () => {
       await expect.element(tester.step('connector')).toHaveAttribute('aria-current', 'step');
       expect(confirmationService.confirm).not.toHaveBeenCalled();
       await tester.nextButton.click();
-      expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'north.steps.confirm-connector-change' });
+      expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'north.steps.confirm-connector-change', danger: true });
       await expect.element(tester.step('settings')).toHaveAttribute('aria-current', 'step');
       expect(northConnectorService.getNorthManifest).toHaveBeenLastCalledWith('console');
       await tester.goTo('general');

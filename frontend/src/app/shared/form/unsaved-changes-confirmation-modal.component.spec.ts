@@ -15,6 +15,7 @@ class UnsavedChangesConfirmationModalComponentTester {
   readonly message = this.root.getByText('You have unsaved changes. Are you sure you want to leave without saving?');
   readonly continueEditingButton = this.root.getByRole('button', { name: 'Continue editing' });
   readonly leaveWithoutSavingButton = this.root.getByRole('button', { name: 'Leave without saving' });
+  readonly closeButton = this.root.getByRole('button', { name: 'Close' });
 }
 
 describe('UnsavedChangesConfirmationModalComponent', () => {
@@ -46,6 +47,12 @@ describe('UnsavedChangesConfirmationModalComponent', () => {
 
   test('should close with false when continuing editing', async () => {
     await tester.continueEditingButton.click();
+
+    expect(fakeActiveModal.close).toHaveBeenCalledWith(false);
+  });
+
+  test('should continue editing when closed', async () => {
+    await tester.closeButton.click();
 
     expect(fakeActiveModal.close).toHaveBeenCalledWith(false);
   });

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, forwardRef, inject, signal } from '
 import { AbstractControl, FormGroup, NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
-import { TranslateDirective } from '@ngx-translate/core';
+import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 
 import { CertificateDTO } from '@oibus/shared/api/certificate.model';
 import { ScanModeDTO } from '@oibus/shared/api/scan-mode.model';
@@ -18,7 +18,7 @@ import type { ArrayElement } from '../oibus-array-form-control.component';
   selector: 'oib-oibus-edit-array-element-modal',
   templateUrl: './oibus-edit-array-element-modal.component.html',
   // Remove circular dependencies between OIBusObjectFormControlComponent and OIBusEditArrayElementModalComponent with forwardRef
-  imports: [ReactiveFormsModule, TranslateDirective, SaveButtonComponent, forwardRef(() => OIBusObjectFormControlComponent)],
+  imports: [TranslatePipe, ReactiveFormsModule, TranslateDirective, SaveButtonComponent, forwardRef(() => OIBusObjectFormControlComponent)],
   changeDetection: ChangeDetectionStrategy.OnPush,
   viewProviders: [
     {

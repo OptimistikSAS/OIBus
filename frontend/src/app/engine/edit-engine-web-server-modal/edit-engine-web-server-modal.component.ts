@@ -3,7 +3,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
-import { TranslateDirective } from '@ngx-translate/core';
+import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { map } from 'rxjs';
 
 import { EngineSettingsDTO } from '@oibus/shared/api/engine.model';
@@ -23,7 +23,7 @@ import { CertificateCreator } from '../certificate-list/certificate-creator.serv
   templateUrl: './edit-engine-web-server-modal.component.html',
   styleUrl: './edit-engine-web-server-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslateDirective, ReactiveFormsModule, OI_FORM_VALIDATION_DIRECTIVES, SelectOrCreateComponent]
+  imports: [TranslatePipe, TranslateDirective, ReactiveFormsModule, OI_FORM_VALIDATION_DIRECTIVES, SelectOrCreateComponent]
 })
 export class EditEngineWebServerModalComponent {
   private readonly modal = inject(NgbActiveModal);

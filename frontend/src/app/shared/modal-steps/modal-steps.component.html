@@ -1,4 +1,4 @@
-<nav class="modal-steps border-bottom px-3 py-2 d-flex flex-wrap gap-3" [attr.aria-label]="ariaLabel() | translate">
+<nav class="modal-steps border-bottom px-4 py-2 d-flex flex-wrap gap-3" [attr.aria-label]="ariaLabel() | translate">
   @for (step of steps(); track step) {
     @let invalid = invalidSteps().includes(step);
     <button

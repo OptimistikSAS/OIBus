@@ -55,7 +55,7 @@ class ManageWorkflowsModalComponentTester {
   readonly exploreButton = this.root.getByCss('#explore');
   readonly spinner = this.root.getByRole('status');
   readonly addButton = this.root.getByRole('button', { name: 'New synchronisation' });
-  readonly closeButton = this.root.getByRole('button', { name: 'Close' });
+  readonly closeButton = this.root.getByCss('.modal-footer').getByRole('button', { name: 'Close' });
   readonly search = this.root.getByPlaceholder('Search synchronisations by name');
   readonly rows = this.root.getByCss('tbody tr');
   readonly none = this.root.getByCss('#no-workflow');
@@ -309,6 +309,7 @@ describe('ManageWorkflowsModalComponent', () => {
 
       expect(confirmationService.confirm).toHaveBeenCalledWith({
         messageKey: 'south.workflows.confirm-deletion',
+        danger: true,
         interpolateParams: { name: 'Alpha' }
       });
       expect(configurationWorkflowService.delete).toHaveBeenCalledWith('southId1', 'workflow1');

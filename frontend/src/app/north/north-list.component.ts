@@ -136,6 +136,7 @@ export class NorthListComponent {
     this.confirmationService
       .confirm({
         messageKey: 'north.confirm-deletion',
+        danger: true,
         interpolateParams: { name: north.name }
       })
       .pipe(switchMap(() => this.northConnectorService.delete(north.id)))

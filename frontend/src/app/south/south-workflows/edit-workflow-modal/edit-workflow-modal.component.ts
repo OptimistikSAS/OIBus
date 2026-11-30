@@ -1061,7 +1061,7 @@ export default class EditWorkflowModalComponent implements AfterViewInit {
     };
     const query = this.discoveryQuery().trim();
     if (query && query !== template.query) {
-      this.confirmationService.confirm({ messageKey: 'south.workflows.discovery-template-replace' }).subscribe(apply);
+      this.confirmationService.confirm({ messageKey: 'south.workflows.discovery-template-replace', danger: true }).subscribe(apply);
     } else {
       apply();
     }

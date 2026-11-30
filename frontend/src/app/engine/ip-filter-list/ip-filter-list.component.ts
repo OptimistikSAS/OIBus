@@ -115,6 +115,7 @@ export class IpFilterListComponent {
     this.confirmationService
       .confirm({
         messageKey: 'engine.ip-filter.confirm-deletion',
+        danger: true,
         interpolateParams: { address: ipFilter.address }
       })
       .pipe(

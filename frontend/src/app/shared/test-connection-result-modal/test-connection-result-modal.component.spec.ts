@@ -26,7 +26,7 @@ class TestConnectionResultModalComponentTester {
   readonly spinner = this.root.getByRole('status');
   readonly error = this.root.getByCss('#connection-error');
   readonly success = this.root.getByCss('#success');
-  readonly cancel = this.root.getByRole('button', { name: 'Close' });
+  readonly cancel = this.root.getByCss('.modal-footer').getByRole('button', { name: 'Close' });
   readonly resultRows = this.root.getByRole('row');
   readonly notTrusted = this.root.getByCss('#server-not-trusted');
   readonly trustedBadge = this.root.getByCss('#server-trusted');

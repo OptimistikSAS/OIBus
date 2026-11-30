@@ -1,5 +1,6 @@
 <div class="modal-header">
   <h4 class="modal-title">{{ 'common.unsaved-changes' | translate }}</h4>
+  <button type="button" class="btn-close" [attr.aria-label]="'common.close' | translate" (click)="continueEditing()"></button>
 </div>
 <div class="modal-body">
   <p>{{ 'common.unsaved-changes-message' | translate }}</p>

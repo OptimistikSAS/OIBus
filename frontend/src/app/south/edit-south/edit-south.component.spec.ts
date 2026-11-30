@@ -416,7 +416,7 @@ describe('EditSouthComponent', () => {
       await expect.element(tester.step('connector')).toHaveAttribute('aria-current', 'step');
       expect(confirmationService.confirm).not.toHaveBeenCalled();
       await tester.nextButton.click();
-      expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'south.steps.confirm-connector-change' });
+      expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'south.steps.confirm-connector-change', danger: true });
       await expect.element(tester.step('settings')).toHaveAttribute('aria-current', 'step');
       expect(southConnectorService.getSouthManifest).toHaveBeenLastCalledWith('mssql');
       await tester.goTo('items');
@@ -907,7 +907,7 @@ describe('EditSouthComponent', () => {
 
       await tester.itemAction(1, 'Delete item').click();
 
-      expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'south.items.confirm-deletion' });
+      expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'south.items.confirm-deletion', danger: true });
       await tester.expectItems('item b', 'item c');
     });
 
@@ -918,7 +918,7 @@ describe('EditSouthComponent', () => {
 
       await tester.deleteAllButton.click();
 
-      expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'south.items.confirm-delete-all' });
+      expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'south.items.confirm-delete-all', danger: true });
       await expect.element(tester.noItems).toBeVisible();
       await expect.element(tester.deleteAllButton).toBeDisabled();
       expect((await lastSavedCommand(tester)).items).toEqual([]);
@@ -1090,6 +1090,7 @@ describe('EditSouthComponent', () => {
 
       expect(confirmationService.confirm).toHaveBeenCalledWith({
         messageKey: 'south.items.delete-multiple-message',
+        danger: true,
         interpolateParams: { count: '2' }
       });
       await tester.expectItems('item b');
@@ -1175,6 +1176,7 @@ describe('EditSouthComponent', () => {
 
       expect(confirmationService.confirm).toHaveBeenLastCalledWith({
         messageKey: 'south.groups.confirm-deletion',
+        danger: true,
         interpolateParams: { name: 'Group A' }
       });
       await expect.element(tester.row(2)).toMatchTextContent(/None\s*\(scanMode2\)/);

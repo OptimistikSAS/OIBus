@@ -520,14 +520,14 @@ describe('HistoryQueryDetailComponent', () => {
     const tester = new HistoryQueryDetailComponentTester();
 
     await tester.item(0).getByRole('button', { name: 'Delete item' }).click();
-    expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'history-query.items.confirm-deletion' });
+    expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'history-query.items.confirm-deletion', danger: true });
     expect(historyQueryService.deleteItem).toHaveBeenCalledWith(historyQuery.id, historyQuery.items[0].id);
     expect(notificationService.success).toHaveBeenCalledWith('history-query.items.deleted');
 
     await tester.itemsMenu.click();
 
     await tester.deleteAllButton.click();
-    expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'history-query.items.confirm-delete-all' });
+    expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'history-query.items.confirm-delete-all', danger: true });
     expect(historyQueryService.deleteAllItems).toHaveBeenCalledWith(historyQuery.id);
     expect(notificationService.success).toHaveBeenCalledWith('history-query.items.all-deleted');
   });
@@ -560,6 +560,7 @@ describe('HistoryQueryDetailComponent', () => {
     await tester.root.getByRole('button', { name: 'Delete', exact: true }).click();
     expect(confirmationService.confirm).toHaveBeenCalledWith({
       messageKey: 'history-query.items.delete-multiple-message',
+      danger: true,
       interpolateParams: { count: '2' }
     });
     expect(historyQueryService.deleteItems).toHaveBeenCalledWith(historyQuery.id, itemIds);

@@ -120,6 +120,7 @@ export class SouthListComponent {
     this.confirmationService
       .confirm({
         messageKey: 'south.confirm-deletion',
+        danger: true,
         interpolateParams: { name: south.name }
       })
       .pipe(switchMap(() => this.southConnectorService.delete(south.id)))

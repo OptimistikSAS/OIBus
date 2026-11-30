@@ -3,7 +3,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
-import { TranslateDirective } from '@ngx-translate/core';
+import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { distinctUntilChanged, Observable, switchMap } from 'rxjs';
 
 import { CertificateCommandDTO, CertificateDTO } from '@oibus/shared/api/certificate.model';
@@ -23,7 +23,7 @@ const RSA_KEY_SIZE_VALIDATORS = [Validators.required, Validators.min(2048), Vali
   templateUrl: './edit-certificate-modal.component.html',
   styleUrl: './edit-certificate-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, TranslateDirective, OI_FORM_VALIDATION_DIRECTIVES, SaveButtonComponent]
+  imports: [TranslatePipe, ReactiveFormsModule, TranslateDirective, OI_FORM_VALIDATION_DIRECTIVES, SaveButtonComponent]
 })
 export class EditCertificateModalComponent {
   private readonly modal = inject(NgbActiveModal);

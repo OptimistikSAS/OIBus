@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 
 import { NgbActiveModal, NgbCollapse } from '@ng-bootstrap/ng-bootstrap';
-import { TranslateDirective } from '@ngx-translate/core';
+import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { switchMap } from 'rxjs';
 
 import { UserSettingsService } from '../../services/user-settings.service';
@@ -22,7 +22,7 @@ import {
   templateUrl: './change-password-modal.component.html',
   styleUrl: './change-password-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslateDirective, NgbCollapse, ReactiveFormsModule, ChangePasswordFieldsComponent]
+  imports: [TranslatePipe, TranslateDirective, NgbCollapse, ReactiveFormsModule, ChangePasswordFieldsComponent]
 })
 export class ChangePasswordModalComponent {
   private modal = inject(NgbActiveModal);
