@@ -17,7 +17,7 @@ import { CustomTransformerCommandDTO, TransformerTestRequest } from '../../../sh
 import { CacheContentUpdateCommand, CacheSearchParam, DataFolderType } from '../../../shared/model/domain/engine.model';
 import { HistoryQueryStatus } from '../../../shared/model/domain/history-query.model';
 import { SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
-import { OIBusTestTransformerItemCommandContent } from '../../../shared/model/oia/command.model';
+import { CertificateImportCommandContentDTO, OIBusTestTransformerItemCommandContent } from '../../../shared/model/oia/command.model';
 
 //
 // DTO fetch from OIAnalytics
@@ -59,6 +59,7 @@ export const OIANALYTICS_FETCH_COMMAND_TYPES = [
   'update-ip-filter',
   'delete-ip-filter',
   'create-certificate',
+  'import-certificate',
   'update-certificate',
   'delete-certificate',
   'create-south',
@@ -196,6 +197,11 @@ export interface OIAnalyticsFetchDeleteIPFilterCommandDTO extends BaseOIAnalytic
 export interface OIAnalyticsFetchCreateCertificateCommandDTO extends BaseOIAnalyticsFetchCommandDTO {
   type: 'create-certificate';
   commandContent: CertificateCommandDTO;
+}
+
+export interface OIAnalyticsFetchImportCertificateCommandDTO extends BaseOIAnalyticsFetchCommandDTO {
+  type: 'import-certificate';
+  commandContent: CertificateImportCommandContentDTO;
 }
 
 export interface OIAnalyticsFetchUpdateCertificateCommandDTO extends BaseOIAnalyticsFetchCommandDTO {
@@ -451,6 +457,7 @@ export type OIAnalyticsFetchCommandDTO =
   | OIAnalyticsFetchUpdateIPFilterCommandDTO
   | OIAnalyticsFetchDeleteIPFilterCommandDTO
   | OIAnalyticsFetchCreateCertificateCommandDTO
+  | OIAnalyticsFetchImportCertificateCommandDTO
   | OIAnalyticsFetchUpdateCertificateCommandDTO
   | OIAnalyticsFetchDeleteCertificateCommandDTO
   | OIAnalyticsFetchCreateSouthConnectorCommandDTO

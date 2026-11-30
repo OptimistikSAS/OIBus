@@ -31,6 +31,7 @@ import {
   OIAnalyticsFetchDumpMemoryCommandDTO,
   OIAnalyticsFetchGetHistoryCacheFileContentCommandDTO,
   OIAnalyticsFetchGetNorthCacheFileContentCommandDTO,
+  OIAnalyticsFetchImportCertificateCommandDTO,
   OIAnalyticsFetchImportConfigurationCommandDTO,
   OIAnalyticsFetchRestartEngineCommandDTO,
   OIAnalyticsFetchRetrieveLogsDatabaseCommandDTO,
@@ -777,6 +778,37 @@ describe('OIAnalyticsCommandRepository', () => {
       completedDate: null,
       result: null,
       commandContent: { name: 'name', description: 'desc', regenerateCertificate: false, options: null }
+    });
+  });
+
+  it('should create an import certificate command', () => {
+    const commandContent = {
+      kind: 'key-pair' as const,
+      name: 'name',
+      description: 'desc',
+      certificate: '-----BEGIN CERTIFICATE-----',
+      privateKey: { encryptedKey: 'key', iv: 'iv', ciphertext: 'ciphertext' },
+      privateKeyPassphrase: 'passphrase',
+      certificateChain: null
+    };
+    const command: OIAnalyticsFetchImportCertificateCommandDTO = {
+      id: 'importCertificateCommandId',
+      targetVersion: 'v4.0.0',
+      type: 'import-certificate',
+      commandContent
+    };
+    repository.create(command);
+
+    assert.deepStrictEqual(stripAuditFields(repository.findById(command.id)), {
+      id: command.id,
+      type: command.type,
+      status: 'RETRIEVED',
+      ack: false,
+      targetVersion: command.targetVersion,
+      retrievedDate: testData.constants.dates.FAKE_NOW,
+      completedDate: null,
+      result: null,
+      commandContent
     });
   });
 

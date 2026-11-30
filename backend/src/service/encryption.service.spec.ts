@@ -309,6 +309,74 @@ describe('Encryption Service', () => {
     assert.throws(() => encryptionService.decryptTextWithPrivateKey('encrypted', []), { message: 'No private key to decrypt the text' });
   });
 
+  it('should decrypt a secret encrypted with an AES key wrapped with the public key of OIBus', () => {
+    const key = crypto.randomBytes(32);
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+    const ciphertext = Buffer.concat([cipher.update('-----BEGIN PRIVATE KEY-----', 'utf8'), cipher.final(), cipher.getAuthTag()]);
+    privateDecryptMock.mock.mockImplementation(() => key);
+    const secret = {
+      encryptedKey: Buffer.from('wrapped key').toString('base64'),
+      iv: iv.toString('base64'),
+      ciphertext: ciphertext.toString('base64')
+    };
+
+    assert.strictEqual(encryptionService.decryptSecretWithPrivateKey(secret, ['private key']), '-----BEGIN PRIVATE KEY-----');
+    assert.deepStrictEqual(privateDecryptMock.mock.calls[0].arguments[1], Buffer.from('wrapped key'));
+  });
+
+  it('should decrypt a secret whose AES key was wrapped with the previous public key of OIBus', () => {
+    const key = crypto.randomBytes(32);
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+    const ciphertext = Buffer.concat([cipher.update('secret', 'utf8'), cipher.final(), cipher.getAuthTag()]);
+    privateDecryptMock.mock.mockImplementation((options: { key: string }) => {
+      if (options.key === 'current key') throw new Error('oaep decoding error');
+      return key;
+    });
+
+    assert.strictEqual(
+      encryptionService.decryptSecretWithPrivateKey(
+        { encryptedKey: '', iv: iv.toString('base64'), ciphertext: ciphertext.toString('base64') },
+        ['current key', 'previous key']
+      ),
+      'secret'
+    );
+    assert.deepStrictEqual(
+      privateDecryptMock.mock.calls.map(call => (call.arguments[0] as { key: string }).key),
+      ['current key', 'previous key']
+    );
+  });
+
+  it('should not decrypt an altered secret', () => {
+    const key = crypto.randomBytes(32);
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+    const ciphertext = Buffer.concat([cipher.update('secret', 'utf8'), cipher.final(), cipher.getAuthTag()]);
+    ciphertext[0] ^= 1;
+    privateDecryptMock.mock.mockImplementation(() => key);
+
+    assert.throws(() =>
+      encryptionService.decryptSecretWithPrivateKey(
+        { encryptedKey: '', iv: iv.toString('base64'), ciphertext: ciphertext.toString('base64') },
+        ['private key']
+      )
+    );
+  });
+
+  it('should not decrypt a secret whose key or initialization vector has a wrong size', () => {
+    privateDecryptMock.mock.mockImplementation(() => crypto.randomBytes(16));
+
+    assert.throws(
+      () =>
+        encryptionService.decryptSecretWithPrivateKey(
+          { encryptedKey: '', iv: crypto.randomBytes(12).toString('base64'), ciphertext: crypto.randomBytes(32).toString('base64') },
+          ['private key']
+        ),
+      { message: 'Invalid encrypted secret' }
+    );
+  });
+
   it('should generate a self-signed certificate with its RSA key pair', async () => {
     const result = await encryptionService.generateSelfSignedCertificate({
       commonName: 'Test CN',

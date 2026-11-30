@@ -264,6 +264,7 @@
       "update-ip-filter": "Update IP filter",
       "delete-ip-filter": "Delete IP filter",
       "create-certificate": "Create certificate",
+      "import-certificate": "Import certificate",
       "update-certificate": "Update certificate",
       "delete-certificate": "Delete certificate",
       "create-south": "Create south connector",
