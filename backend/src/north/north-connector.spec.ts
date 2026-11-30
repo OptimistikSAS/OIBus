@@ -67,7 +67,6 @@ describe('NorthConnector', () => {
 
   const realUtils: typeof Utils = nodeRequire('../service/utils');
   const createUtilsMocks = () => ({
-    delay: mock.fn(async (_timeout: number) => undefined),
     generateRandomId: mock.fn((_size?: number) => '1234567890')
   });
   const utilsExports = { ...realUtils, ...createUtilsMocks() };
@@ -224,25 +223,109 @@ describe('NorthConnector', () => {
     assert.strictEqual(runMock.mock.calls.length, 1);
   });
 
-  it('should properly run a task', async () => {
+  it('should properly run a task and queue a wait task after it', async () => {
+    north['taskJobQueue'] = [{ id: 'scanModeId1', name: 'scan' }];
     const handleContentWrapperMock = mock.fn(async () => undefined);
     north.handleContentWrapper = handleContentWrapperMock;
-    const triggerRunIfNecessaryMock = mock.fn(async (_timeToWait: number) => undefined);
+    const triggerRunIfNecessaryMock = mock.fn(() => undefined);
     north['triggerRunIfNecessary'] = triggerRunIfNecessaryMock;
     await north.run({ id: 'scanModeId1', name: 'scan' });
 
     assert.strictEqual(handleContentWrapperMock.mock.calls.length, 1);
-    assert.strictEqual(triggerRunIfNecessaryMock.mock.calls.length, 1);
-    assert.deepStrictEqual(triggerRunIfNecessaryMock.mock.calls[0].arguments[0], north['connector'].caching.throttling.runMinDelay);
+    const runMinDelay = north['connector'].caching.throttling.runMinDelay;
+    assert.deepStrictEqual(north['taskJobQueue'], [{ id: 'wait', name: `Wait ${runMinDelay} ms before the next run` }]);
+    // The next check comes after the wait
+    assert.strictEqual(triggerRunIfNecessaryMock.mock.calls.length, 0);
   });
 
-  it('should properly run a task and trigger next after error', async () => {
+  it('should queue a wait task of the retry interval after an error', async () => {
+    north['taskJobQueue'] = [{ id: 'scanModeId1', name: 'scan' }];
     north['errorCount'] = 1;
     north.handleContentWrapper = mock.fn(async () => undefined);
-    const triggerRunIfNecessaryMock = mock.fn(async (_timeToWait: number) => undefined);
+    await north.run({ id: 'scanModeId1', name: 'scan' });
+
+    const retryInterval = north['connector'].caching.error.retryInterval;
+    assert.deepStrictEqual(north['taskJobQueue'], [{ id: 'wait', name: `Wait ${retryInterval} ms before the next run` }]);
+  });
+
+  it('should not queue a wait task without run min delay', async () => {
+    const connector = north['connector'];
+    north.connectorConfiguration = {
+      ...connector,
+      caching: { ...connector.caching, throttling: { ...connector.caching.throttling, runMinDelay: 0 } }
+    };
+    north['taskJobQueue'] = [{ id: 'scanModeId1', name: 'scan' }];
+    north.handleContentWrapper = mock.fn(async () => undefined);
+    const triggerRunIfNecessaryMock = mock.fn(() => undefined);
     north['triggerRunIfNecessary'] = triggerRunIfNecessaryMock;
     await north.run({ id: 'scanModeId1', name: 'scan' });
-    assert.deepStrictEqual(triggerRunIfNecessaryMock.mock.calls[0].arguments[0], north['connector'].caching.error.retryInterval);
+
+    assert.deepStrictEqual(north['taskJobQueue'], []);
+    assert.strictEqual(triggerRunIfNecessaryMock.mock.calls.length, 1);
+  });
+
+  it('should only wait when running a wait task, then check for a next run', async () => {
+    const waitTask = { id: 'wait', name: 'Wait' };
+    north['taskJobQueue'] = [waitTask];
+    const handleContentWrapperMock = mock.fn(async () => undefined);
+    north.handleContentWrapper = handleContentWrapperMock;
+    const triggerRunIfNecessaryMock = mock.fn(() => undefined);
+    north['triggerRunIfNecessary'] = triggerRunIfNecessaryMock;
+
+    const run = north.run(waitTask);
+    mock.timers.tick(north['connector'].caching.throttling.runMinDelay - 1);
+    await flushPromises();
+    assert.strictEqual(triggerRunIfNecessaryMock.mock.calls.length, 0);
+    mock.timers.tick(1);
+    await run;
+
+    assert.strictEqual(handleContentWrapperMock.mock.calls.length, 0);
+    assert.deepStrictEqual(north['taskJobQueue'], []);
+    assert.strictEqual(triggerRunIfNecessaryMock.mock.calls.length, 1);
+  });
+
+  it('should keep a single run loop whatever the number of triggers', async () => {
+    await north.start();
+    const handleContentWrapperMock = mock.fn(async () => undefined);
+    north.handleContentWrapper = handleContentWrapperMock;
+    const scanMode = testData.scanMode.list[0];
+
+    north.trigger(scanMode);
+    await flushPromises();
+    assert.strictEqual(handleContentWrapperMock.mock.calls.length, 1);
+
+    // Triggers arriving during the wait run after it, once: they used to each start a run loop of their own
+    north.trigger(scanMode);
+    north.trigger(scanMode);
+    north.addTaskToQueue({ id: 'limit-reach', name: 'limit reach' });
+    north.addTaskToQueue({ id: 'limit-reach', name: 'limit reach' });
+    await flushPromises();
+    assert.strictEqual(handleContentWrapperMock.mock.calls.length, 1);
+
+    mock.timers.tick(north['connector'].caching.throttling.runMinDelay);
+    await flushPromises();
+    assert.strictEqual(handleContentWrapperMock.mock.calls.length, 2);
+    mock.timers.tick(north['connector'].caching.throttling.runMinDelay);
+    await flushPromises();
+    assert.strictEqual(handleContentWrapperMock.mock.calls.length, 3);
+    await north.stop();
+  });
+
+  it('should end the wait task in progress when stopping', async () => {
+    const waitTask = { id: 'wait', name: 'Wait' };
+    north['taskJobQueue'] = [waitTask];
+    north['errorCount'] = 1;
+    const addTaskToQueueMock = mock.fn((_taskDescription: { id: string; name: string }) => undefined);
+    north.addTaskToQueue = addTaskToQueueMock;
+
+    const run = north.run(waitTask);
+    // Resolves without the retry interval elapsing
+    await north.stop();
+    await run;
+
+    assert.strictEqual(north['runProgress$'], null);
+    // A stopping connector does not queue the retry
+    assert.strictEqual(addTaskToQueueMock.mock.calls.length, 0);
   });
 
   it('should clean up queue and deferred promise when run() throws unexpectedly', async () => {
@@ -273,9 +356,16 @@ describe('NorthConnector', () => {
     ];
     const handleContentWrapperMock = mock.fn(async () => undefined);
     north.handleContentWrapper = handleContentWrapperMock;
-    const triggerRunIfNecessaryMock = mock.fn(async (_timeToWait: number) => undefined);
+    const triggerRunIfNecessaryMock = mock.fn(() => undefined);
     north['triggerRunIfNecessary'] = triggerRunIfNecessaryMock;
     await north.run({ id: 'scanModeId1', name: 'scan' });
+    // The queued task runs after the wait following the first one
+    assert.strictEqual(handleContentWrapperMock.mock.calls.length, 1);
+    mock.timers.tick(north['connector'].caching.throttling.runMinDelay);
+    await flushPromises();
+    assert.strictEqual(triggerRunIfNecessaryMock.mock.calls.length, 0);
+    mock.timers.tick(north['connector'].caching.throttling.runMinDelay);
+    await flushPromises();
     assert.ok(logged(logger.trace, `North run triggered by task "scan" (scanModeId1)`));
     assert.ok(logged(logger.trace, `North run triggered by task "previous task" (previous-task)`));
     assert.strictEqual(handleContentWrapperMock.mock.calls.length, 2);
@@ -386,8 +476,7 @@ describe('NorthConnector', () => {
     const runMock = mock.fn(async (_taskDescription: { id: string; name: string }) => undefined);
     north.run = runMock;
     north['errorCount'] = 1;
-    await north['triggerRunIfNecessary'](0);
-    assert.strictEqual(utilsExports.delay.mock.calls.length, 0);
+    north['triggerRunIfNecessary']();
     assert.strictEqual(addTaskToQueueMock.mock.calls.length, 1);
     assert.deepStrictEqual(addTaskToQueueMock.mock.calls[0].arguments[0], {
       id: 'retry',
@@ -407,8 +496,7 @@ describe('NorthConnector', () => {
     north.addTaskToQueue = addTaskToQueueMock;
     const runMock = mock.fn(async (_taskDescription: { id: string; name: string }) => undefined);
     north.run = runMock;
-    await north['triggerRunIfNecessary'](0);
-    assert.strictEqual(utilsExports.delay.mock.calls.length, 0);
+    north['triggerRunIfNecessary']();
     assert.strictEqual(addTaskToQueueMock.mock.calls.length, 1);
     assert.deepStrictEqual(addTaskToQueueMock.mock.calls[0].arguments[0], {
       id: 'limit-reach',
@@ -738,19 +826,99 @@ describe('NorthConnector', () => {
     assert.ok(logged(logger.trace, `No transformer configured for data of type ${testData.oibusContent[0].type}. Data will be ignored.`));
   });
 
+  describe('waitForCacheSpace', () => {
+    const withMaxSize = (maxSize: number) => {
+      const connector = north['connector'];
+      north.connectorConfiguration = {
+        ...connector,
+        caching: { ...connector.caching, throttling: { ...connector.caching.throttling, maxSize } }
+      };
+    };
+    // Only the cache folder counts: the error and archive folders have their own maximum sizes
+    const withCacheSize = (cache: number) =>
+      cacheService.getCacheContentSizes.mock.mockImplementation(() => ({ cache, error: 100 * 1024 * 1024, archive: 100 * 1024 * 1024 }));
+
+    it('should not wait when the cache has no maximum size or is below it', async () => {
+      withCacheSize(10 * 1024 * 1024);
+      withMaxSize(0);
+      await north.waitForCacheSpace(new AbortController().signal);
+      withMaxSize(11);
+      await north.waitForCacheSpace(new AbortController().signal);
+
+      assert.strictEqual(cacheService.cacheSizeEventEmitter.listenerCount('cache-size'), 0);
+      assert.strictEqual(logger.warn.mock.calls.length, 0);
+    });
+
+    it('should wait until the cache goes below its maximum size', async () => {
+      withMaxSize(1);
+      withCacheSize(2 * 1024 * 1024);
+      let resumed = false;
+      const wait = north.waitForCacheSpace(new AbortController().signal).then(() => (resumed = true));
+      await flushPromises();
+
+      // Still full after a change
+      cacheService.cacheSizeEventEmitter.emit('cache-size', { cache: 2 * 1024 * 1024, error: 0, archive: 0 });
+      await flushPromises();
+      assert.strictEqual(resumed, false);
+
+      withCacheSize(1024);
+      cacheService.cacheSizeEventEmitter.emit('cache-size', { cache: 1024, error: 0, archive: 0 });
+      await wait;
+
+      assert.strictEqual(cacheService.cacheSizeEventEmitter.listenerCount('cache-size'), 0);
+      // Never the warning of cacheIsFull, which announces data being discarded
+      assert.strictEqual(cacheService.cacheIsFull.mock.calls.length, 0);
+      assert.strictEqual(logger.warn.mock.calls.length, 1);
+      assert.ok(logged(logger.warn, 'Waiting for the cache to go below its maximum size (1 MB) before caching more content. Cache: 2 MB'));
+      assert.ok(logged(logger.debug, 'Cache below its maximum size: resuming'));
+    });
+
+    it('should warn at most once a minute', async () => {
+      withMaxSize(1);
+      withCacheSize(2 * 1024 * 1024);
+      const controller = new AbortController();
+      const waits = [north.waitForCacheSpace(controller.signal), north.waitForCacheSpace(controller.signal)];
+      mock.timers.tick(60_000);
+      waits.push(north.waitForCacheSpace(controller.signal));
+      controller.abort(new Error('stopping'));
+      await Promise.allSettled(waits);
+
+      assert.strictEqual(logger.warn.mock.calls.length, 2);
+      assert.strictEqual(logger.trace.mock.calls.filter(c => String(c.arguments[0]).startsWith('Waiting for the cache')).length, 1);
+    });
+
+    it('should stop waiting when aborted', async () => {
+      withMaxSize(1);
+      withCacheSize(2 * 1024 * 1024);
+      const controller = new AbortController();
+      const wait = north.waitForCacheSpace(controller.signal);
+      await flushPromises();
+
+      controller.abort(new Error('stopping'));
+
+      await assert.rejects(wait, { message: 'stopping' });
+      assert.strictEqual(cacheService.cacheSizeEventEmitter.listenerCount('cache-size'), 0);
+      // Already aborted: does not wait at all
+      await assert.rejects(north.waitForCacheSpace(controller.signal), { message: 'stopping' });
+
+      // With space left, the results of the interval ending during the stop are cached instead of being queried again
+      withCacheSize(0);
+      await north.waitForCacheSpace(controller.signal);
+    });
+  });
+
   it('should trigger a run check after caching content', async () => {
     north['findTransformer'] = mock.fn((_metadataSource: CacheMetadataSource) => undefined as NorthTransformerWithOptions | undefined);
-    const triggerRunIfNecessaryMock = mock.fn(async (_timeToWait: number) => undefined);
+    const triggerRunIfNecessaryMock = mock.fn(() => undefined);
     north['triggerRunIfNecessary'] = triggerRunIfNecessaryMock;
     await north.cacheContent(testData.oibusContent[0], { source: 'test' });
 
     assert.strictEqual(triggerRunIfNecessaryMock.mock.calls.length, 1);
-    assert.strictEqual(triggerRunIfNecessaryMock.mock.calls[0].arguments[0], 0);
   });
 
   it('should not trigger an immediate retry after caching content while a send is failing', async () => {
     north['errorCount'] = 1;
-    const triggerRunIfNecessaryMock = mock.fn(async (_timeToWait: number) => undefined);
+    const triggerRunIfNecessaryMock = mock.fn(() => undefined);
     north['triggerRunIfNecessary'] = triggerRunIfNecessaryMock;
     await north.cacheContent(testData.oibusContent[0], southSource);
 

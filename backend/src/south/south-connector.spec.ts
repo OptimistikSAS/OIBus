@@ -734,6 +734,55 @@ describe('SouthConnector', () => {
       });
     });
 
+    it('should wait for a history query driven directly, which stops at the next interval', async () => {
+      utilsExports.generateIntervals = mock.fn(() => [
+        { start: '2020-01-01T00:00:00.000Z', end: '2020-02-01T00:00:00.000Z' },
+        { start: '2020-02-01T00:00:00.000Z', end: '2020-03-01T00:00:00.000Z' },
+        { start: '2020-03-01T00:00:00.000Z', end: '2020-04-01T00:00:00.000Z' }
+      ]);
+      let releaseQuery!: () => void;
+      const historyQueryMock = mock.fn(async () => {
+        await new Promise<void>(resolve => (releaseQuery = resolve));
+        return { trackedInstant: null, value: null };
+      });
+      south.historyQuery = historyQueryMock;
+      const items = [testData.south.list[1].items[0]] as Array<SouthConnectorItemEntity<SouthMSSQLItemSettings>>;
+
+      // Driven directly, as by a history query: not a scheduled task
+      const run = south.historyQueryHandler(items, '2020-01-01T00:00:00.000Z', '2020-04-01T00:00:00.000Z');
+      await flushPromises();
+      let stopped = false;
+      const stop = south.stop().then(() => (stopped = true));
+      await flushPromises();
+      assert.strictEqual(stopped, false);
+
+      releaseQuery();
+      await stop;
+      await run;
+
+      // The remaining intervals are not queried: they kept writing into the cache of a stopped north
+      assert.strictEqual(historyQueryMock.mock.calls.length, 1);
+      assert.strictEqual(south.historyIsRunning, false);
+    });
+
+    it('should not query the next items of a single-item connector once stopped', async () => {
+      utilsExports.generateIntervals = mock.fn(() => [{ start: '2020-02-02T02:02:02.222Z', end: '2021-02-02T02:02:02.222Z' }]);
+      let stop: Promise<void> | undefined;
+      const historyQueryMock = mock.fn(async (_items: Array<SouthConnectorItemEntity<SouthMSSQLItemSettings>>) => {
+        // A stop requested while the first item is queried
+        stop ??= south.stop();
+        return { trackedInstant: null, value: null };
+      });
+      south.historyQuery = historyQueryMock;
+
+      const items = testData.south.list[1].items as Array<SouthConnectorItemEntity<SouthMSSQLItemSettings>>;
+      await south.historyQueryHandler(items, '2020-02-02T02:02:02.222Z', '2021-02-02T02:02:02.222Z');
+      await stop;
+
+      assert.strictEqual(historyQueryMock.mock.calls.length, 1);
+      assert.deepStrictEqual(historyQueryMock.mock.calls[0].arguments[0], [items[0]]);
+    });
+
     describe('time variables of the query', () => {
       const windowStart = '2020-02-02T02:02:02.222Z';
       const windowEnd = '2021-02-02T02:02:02.222Z';
@@ -1031,19 +1080,53 @@ describe('SouthConnector', () => {
       const interval1 = { start: '2020-02-02T02:02:02.222Z', end: '2020-06-02T02:02:02.222Z' };
       const interval2 = { start: '2020-06-02T02:02:02.222Z', end: '2021-02-02T02:02:02.222Z' };
       utilsExports.generateIntervals = mock.fn(() => [interval1, interval2]);
-      south.historyQuery = mock.fn(async () => {
-        // Simulate a stop being requested mid-run
-        south['stopping'] = true;
+      let stop: Promise<void> | undefined;
+      const historyQueryMock = mock.fn(async () => {
+        // A stop requested mid-run
+        stop ??= south.stop();
         return { trackedInstant: '2021-02-02T02:02:02.222Z', value: null };
       });
+      south.historyQuery = historyQueryMock;
 
       const items = [{ ...testData.south.list[1].items[0], recoveryStrategy: 'newest' }] as Array<
         SouthConnectorItemEntity<SouthMSSQLItemSettings>
       >;
       await south.historyQueryHandler(items, '2020-02-02T02:02:02.222Z', '2021-02-02T02:02:02.222Z');
+      await stop;
 
       const saveCalls = southCacheRepository.saveItemLastValue.mock.calls;
       assert.strictEqual(saveCalls.length, 0);
+      assert.strictEqual(historyQueryMock.mock.calls.length, 1);
+    });
+
+    it('should stop waiting for a hung history query, which still ends at its next interval', async () => {
+      utilsExports.generateIntervals = mock.fn(() => [
+        { start: '2020-01-01T00:00:00.000Z', end: '2020-02-01T00:00:00.000Z' },
+        { start: '2020-02-01T00:00:00.000Z', end: '2020-03-01T00:00:00.000Z' }
+      ]);
+      let releaseQuery!: () => void;
+      const historyQueryMock = mock.fn(async () => {
+        await new Promise<void>(resolve => (releaseQuery = resolve));
+        return { trackedInstant: null, value: null };
+      });
+      south.historyQuery = historyQueryMock;
+      const items = [testData.south.list[1].items[0]] as Array<SouthConnectorItemEntity<SouthMSSQLItemSettings>>;
+      const run = south.historyQueryHandler(items, '2020-01-01T00:00:00.000Z', '2020-03-01T00:00:00.000Z');
+      await flushPromises();
+
+      // The source does not answer: a pause, an update or the shutdown of OIBus must not wait for it forever
+      const stop = south.stop();
+      await flushPromises();
+      mock.timers.tick(10_000);
+      await stop;
+      assert.ok(
+        logger.warn.mock.calls.some(c => String(c.arguments[0]).startsWith('1 history query(ies) still waiting for the source after 10 s'))
+      );
+
+      // Once stop() returned, the run still does not go on with the next interval
+      releaseQuery();
+      await run;
+      assert.strictEqual(historyQueryMock.mock.calls.length, 1);
     });
 
     describe('with an empty interval strategy', () => {
@@ -1122,12 +1205,37 @@ describe('SouthConnector', () => {
       });
 
       it('should not advance the tracked instant over an interval interrupted by a stop (oldest strategy)', async () => {
+        let stop: Promise<void> | undefined;
+        const historyQueryMock = mock.fn(async () => {
+          // A stop requested mid-run
+          stop ??= south.stop();
+          return { trackedInstant: null, value: null };
+        });
+        south.historyQuery = historyQueryMock;
+
+        await south.historyQueryHandler(historyItems('oldest', 'advance'), '2020-02-02T02:02:02.222Z', interval2.end);
+        await stop;
+
+        assert.strictEqual(southCacheRepository.saveItemLastValue.mock.calls.length, 0);
+        assert.strictEqual(historyQueryMock.mock.calls.length, 1);
+      });
+
+      it('should not advance the tracked instant over an interval which ended after stop() returned (oldest strategy)', async () => {
+        let releaseQuery!: () => void;
         south.historyQuery = mock.fn(async () => {
-          south['stopping'] = true;
+          await new Promise<void>(resolve => (releaseQuery = resolve));
           return { trackedInstant: null, value: null };
         });
 
-        await south.historyQueryHandler(historyItems('oldest', 'advance'), '2020-02-02T02:02:02.222Z', interval2.end);
+        const run = south.historyQueryHandler(historyItems('oldest', 'advance'), '2020-02-02T02:02:02.222Z', interval2.end);
+        await flushPromises();
+        // stop() gives up waiting for the hung query: once it returned, `stopping` is reset but the run stays cancelled
+        const stop = south.stop();
+        await flushPromises();
+        mock.timers.tick(10_000);
+        await stop;
+        releaseQuery();
+        await run;
 
         assert.strictEqual(southCacheRepository.saveItemLastValue.mock.calls.length, 0);
       });
@@ -1173,12 +1281,15 @@ describe('SouthConnector', () => {
       });
 
       it('should not advance the tracked instant when stopped mid newest run', async () => {
+        let stop: Promise<void> | undefined;
         south.historyQuery = mock.fn(async () => {
-          south['stopping'] = true;
+          // A stop requested mid-run
+          stop ??= south.stop();
           return { trackedInstant: null, value: null };
         });
 
         await south.historyQueryHandler(historyItems('newest', 'advance'), '2020-02-02T02:02:02.222Z', interval2.end);
+        await stop;
 
         assert.strictEqual(southCacheRepository.saveItemLastValue.mock.calls.length, 0);
       });

@@ -824,7 +824,6 @@ describe('SouthOPCUA', () => {
 
   it('should not go on reading HA values once the history query is stopping', async () => {
     utilsOpcuaExports.getHistoryReadRequest.mock.mockImplementation(() => ({ requestHeader: {} }) as unknown as HistoryReadRequest);
-    nodeOPCUAMock.resolveNodeId.mock.mockImplementation((nodeId: unknown) => nodeId);
     const historyRead = mock.fn(async () => ({
       responseHeader: { serviceResult: { isNot: () => false } },
       results: [{ statusCode: { value: -1, name: 'BadSomething', description: 'bad' } }]
