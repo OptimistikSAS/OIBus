@@ -14,6 +14,7 @@ import {
   ReadProcessedDetails,
   StatusCodes,
   TimestampsToReturn,
+  UserIdentityInfoX509,
   UserTokenType,
   Variant
 } from 'node-opcua';
@@ -607,15 +608,17 @@ describe('Service utils OPCUA', () => {
         writeTimeout: 5000,
         retryInterval: 10_000
       };
+      const { options, userIdentity } = await createSessionConfigs(
+        'connectorId',
+        'connectorName',
+        northSettings,
+        northSettings.writeTimeout,
+        certificateService,
+        isServerTrusted
+      );
+      const { keyOperations, ...identity } = userIdentity as UserIdentityInfoX509;
       assert.deepStrictEqual(
-        await createSessionConfigs(
-          'connectorId',
-          'connectorName',
-          northSettings,
-          northSettings.writeTimeout,
-          certificateService,
-          isServerTrusted
-        ),
+        { options, userIdentity: identity },
         {
           options: {
             applicationName: 'OIBus',
@@ -634,11 +637,14 @@ describe('Service utils OPCUA', () => {
           },
           userIdentity: {
             type: UserTokenType.Certificate,
-            certificateData: new crypto.X509Certificate(userCertificate.cert).raw,
-            privateKey: userCertificate.private
+            certificateData: new crypto.X509Certificate(userCertificate.cert).raw
           }
         }
       );
+      // the user token is signed with the key of the user certificate, which is not handed to node-opcua as a raw PEM
+      const data = Buffer.from('user token');
+      const signature = await keyOperations!.sign(data, { padding: 'RSA-PKCS1-v1_5', hash: 'SHA-256' });
+      assert.ok(crypto.verify('sha256', data, new crypto.X509Certificate(userCertificate.cert).publicKey, signature));
       // the certificate of the user, from the store, and not the one securing the connection (none here)
       assert.deepStrictEqual(
         certificateService.getKeyPair.mock.calls.map(call => call.arguments),

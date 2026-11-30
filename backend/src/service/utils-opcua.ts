@@ -23,7 +23,7 @@ import {
   UserTokenType,
   Variant
 } from 'node-opcua';
-import { Certificate, convertPEMtoDER, exploreCertificate, split_der } from 'node-opcua-crypto';
+import { Certificate, convertPEMtoDER, exploreCertificate, keyOperationsFromPrivateKey, split_der } from 'node-opcua-crypto';
 import { HistoryReadValueIdOptions } from 'node-opcua-types/source/_generated_opcua_types';
 
 import { Instant } from '../../shared/model/common/types';
@@ -345,7 +345,8 @@ export const createSessionConfigs = async (
       userIdentity = {
         type: UserTokenType.Certificate,
         certificateData: convertPEMtoDER(certificate),
-        privateKey
+        // The key signs the user token without being handed to node-opcua as a raw PEM
+        keyOperations: keyOperationsFromPrivateKey({ hidden: privateKey })
       };
       break;
     }
