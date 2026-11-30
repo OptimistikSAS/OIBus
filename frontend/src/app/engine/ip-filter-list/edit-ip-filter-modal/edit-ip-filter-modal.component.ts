@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
-import { TranslateDirective } from '@ngx-translate/core';
+import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { Observable, switchMap } from 'rxjs';
 
 import { IPFilterCommandDTO, IPFilterDTO } from '@oibus/shared/api/ip-filter.model';
@@ -17,7 +17,7 @@ import { UnsavedChangesConfirmationService } from '../../../shared/unsaved-chang
   templateUrl: './edit-ip-filter-modal.component.html',
   styleUrl: './edit-ip-filter-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, TranslateDirective, OI_FORM_VALIDATION_DIRECTIVES, SaveButtonComponent]
+  imports: [TranslatePipe, ReactiveFormsModule, TranslateDirective, OI_FORM_VALIDATION_DIRECTIVES, SaveButtonComponent]
 })
 export class EditIpFilterModalComponent {
   private readonly modal = inject(NgbActiveModal);

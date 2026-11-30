@@ -203,6 +203,14 @@ describe('EditScanModeModalComponent', () => {
       expect(activeModal.dismiss).toHaveBeenCalled();
     });
 
+    test('should cancel from the close button of its header', async () => {
+      const tester = createTester();
+
+      await tester.root.getByCss('.modal-header').getByRole('button', { name: 'Close' }).click();
+
+      expect(activeModal.dismiss).toHaveBeenCalled();
+    });
+
     test('should allow dismissal without confirmation when nothing was changed', () => {
       const tester = createTester();
 

@@ -477,7 +477,7 @@ export class EditSouthComponent implements CanComponentDeactivate {
       this.connectorChoice.next(choice);
     };
     if (this.form()) {
-      this.confirmationService.confirm({ messageKey: 'south.steps.confirm-connector-change' }).subscribe(apply);
+      this.confirmationService.confirm({ messageKey: 'south.steps.confirm-connector-change', danger: true }).subscribe(apply);
     } else {
       apply();
     }
@@ -713,7 +713,8 @@ export class EditSouthComponent implements CanComponentDeactivate {
   deleteItem(item: SouthConnectorItemCommandDTO) {
     this.confirmationService
       .confirm({
-        messageKey: 'south.items.confirm-deletion'
+        messageKey: 'south.items.confirm-deletion',
+        danger: true
       })
       .subscribe(() => {
         this.inMemoryItems.update(items => items.filter(element => element.name !== item.name));
@@ -723,7 +724,8 @@ export class EditSouthComponent implements CanComponentDeactivate {
   deleteAllItems() {
     this.confirmationService
       .confirm({
-        messageKey: 'south.items.confirm-delete-all'
+        messageKey: 'south.items.confirm-delete-all',
+        danger: true
       })
       .subscribe(() => {
         this.inMemoryItems.set([]);
@@ -849,6 +851,7 @@ export class EditSouthComponent implements CanComponentDeactivate {
     return this.confirmationService
       .confirm({
         messageKey: 'south.groups.confirm-deletion',
+        danger: true,
         interpolateParams: { name: group.standardSettings.name }
       })
       .pipe(
@@ -1114,6 +1117,7 @@ export class EditSouthComponent implements CanComponentDeactivate {
     this.confirmationService
       .confirm({
         messageKey: 'south.items.delete-multiple-message',
+        danger: true,
         interpolateParams: { count: this.selectedItems().size.toString() }
       })
       .subscribe(() => {

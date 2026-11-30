@@ -136,6 +136,7 @@ describe('SouthListComponent', () => {
 
     expect(confirmationService.confirm).toHaveBeenCalledWith({
       messageKey: 'south.confirm-deletion',
+      danger: true,
       interpolateParams: { name: 'South 1' }
     });
     expect(southConnectorService.delete).toHaveBeenCalledWith('southId1');

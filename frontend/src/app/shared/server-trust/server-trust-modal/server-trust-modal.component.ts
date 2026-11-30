@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
-import { TranslateDirective } from '@ngx-translate/core';
+import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { catchError, EMPTY, map, Observable, of, switchMap, timeout } from 'rxjs';
 
 import { PresentedServerIdentity, ServerIdentity } from '@oibus/shared/domain/server-identity.model';
@@ -27,7 +27,7 @@ export type ServerTrustDecision = 'trust' | 'skip';
   selector: 'oib-server-trust-modal',
   templateUrl: './server-trust-modal.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslateDirective, ServerIdentityComponent]
+  imports: [TranslatePipe, TranslateDirective, ServerIdentityComponent]
 })
 export class ServerTrustModalComponent {
   private readonly modal = inject(NgbActiveModal);

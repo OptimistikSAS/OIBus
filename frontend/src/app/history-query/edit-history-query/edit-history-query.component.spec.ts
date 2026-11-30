@@ -521,13 +521,13 @@ describe('EditHistoryQueryComponent', () => {
       const tester = await createTester('items');
 
       await tester.items.nth(0).getByRole('button', { name: 'Delete item' }).click();
-      expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'history-query.items.confirm-deletion' });
+      expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'history-query.items.confirm-deletion', danger: true });
       await tester.expectItemNames('item2');
 
       await tester.itemsMenu.click();
 
       await tester.deleteAllButton.click();
-      expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'history-query.items.confirm-delete-all' });
+      expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'history-query.items.confirm-delete-all', danger: true });
       await expect.element(tester.items).not.toBeInTheDocument();
       await expect.element(tester.root.getByText('No History query items')).toBeInTheDocument();
       await expect.element(tester.deleteAllButton).toBeDisabled();
@@ -553,6 +553,7 @@ describe('EditHistoryQueryComponent', () => {
       await tester.root.getByRole('button', { name: 'Delete', exact: true }).click();
       expect(confirmationService.confirm).toHaveBeenCalledWith({
         messageKey: 'history-query.items.delete-multiple-message',
+        danger: true,
         interpolateParams: { count: '1' }
       });
       await tester.expectItemNames('item1');
@@ -715,7 +716,10 @@ describe('EditHistoryQueryComponent', () => {
       await expect.element(tester.step('connectors')).toHaveAttribute('aria-current', 'step');
       expect(confirmationService.confirm).not.toHaveBeenCalled();
       await tester.nextButton.click();
-      expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'history-query.steps.confirm-connectors-change' });
+      expect(confirmationService.confirm).toHaveBeenCalledWith({
+        messageKey: 'history-query.steps.confirm-connectors-change',
+        danger: true
+      });
       await expect.element(tester.step('south')).toHaveAttribute('aria-current', 'step');
       expect(northConnectorService.getNorthManifest).toHaveBeenLastCalledWith('file-writer');
       await tester.goTo('general');

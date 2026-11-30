@@ -182,7 +182,8 @@ export class OIARegistrationComponent {
   unregister() {
     this.confirmationService
       .confirm({
-        messageKey: 'oia-module.registration.confirm-unregistration'
+        messageKey: 'oia-module.registration.confirm-unregistration',
+        danger: true
       })
       .pipe(
         switchMap(() => this.oibusService.unregister()),
@@ -222,7 +223,8 @@ export class OIARegistrationComponent {
   deleteCommand(command: OIBusCommandDTO) {
     this.confirmationService
       .confirm({
-        messageKey: 'oia-module.commands.confirm-delete'
+        messageKey: 'oia-module.commands.confirm-delete',
+        danger: true
       })
       .pipe(
         switchMap(() => this.oibusCommandService.delete(command)),

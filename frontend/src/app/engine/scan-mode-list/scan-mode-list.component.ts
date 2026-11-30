@@ -99,6 +99,7 @@ export class ScanModeListComponent {
     this.confirmationService
       .confirm({
         messageKey: 'engine.scan-mode.confirm-deletion',
+        danger: true,
         interpolateParams: { name: scanMode.name }
       })
       .pipe(

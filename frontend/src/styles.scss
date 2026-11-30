@@ -949,40 +949,71 @@ val-errors > div {
   }
 }
 
-// customization of modal colors
-.modal-body {
-  background-color: $white !important;
-}
-
-// customization of modal footer colors
-.modal-footer {
-  background-color: $white !important;
-  border-bottom-left-radius: 1rem;
-  border-bottom-right-radius: 1rem;
-  border: 0;
-}
-
-// customization of modal content colors
+// A modal: a white card, its title on a light header with the close button on its right, and its actions on a light band
+// at the bottom, apart from each other, Cancel being the quiet one
 .modal-content {
-  background-color: transparent;
+  background-color: $white;
   border: 0;
-  // customization of modal header colors in modal content
+  border-radius: 1rem;
+  box-shadow: 0 1rem 3rem rgba($darkGrey, 0.25);
+
   .modal-header {
-    background-color: $darkGrey;
-    color: white;
-    padding-top: 0.5rem;
-    padding-bottom: 0.5rem;
-    border-top-left-radius: 1rem;
-    border-top-right-radius: 1rem;
-    // customization of modal title font size in modal content
+    gap: 1rem;
+    padding: 1rem 1.5rem;
+    color: $darkGrey;
+    border-bottom: 1px solid $lightGrey;
+
     .modal-title {
-      font-size: 1.1rem;
+      font-size: 1.25rem;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
+    .btn-close {
+      flex: none;
+      margin: 0 0 0 auto;
     }
   }
 
-  .modal-body,
+  .modal-body {
+    padding: 1.25rem 1.5rem;
+  }
+
   .modal-footer {
-    background-color: $lightGrey;
+    gap: 0.5rem;
+    padding: 0.75rem 1.5rem;
+    background-color: $veryLightGrey;
+    border-top: 1px solid $lightGrey;
+    border-bottom-left-radius: 1rem;
+    border-bottom-right-radius: 1rem;
+
+    > * {
+      margin: 0;
+    }
+
+    // the actions of a modal stand apart, not glued as the buttons of a group
+    .btn-group {
+      gap: 0.5rem;
+
+      > .btn {
+        margin-left: 0;
+        border-radius: 0.5rem;
+      }
+    }
+
+    .btn-cancel {
+      border: 1px solid $blue;
+      color: $darkGrey;
+      background-color: $white;
+
+      &:hover,
+      &:focus-visible,
+      &:active {
+        border-color: $darkGrey;
+        color: $darkGrey;
+        background-color: $white;
+      }
+    }
   }
 }
 
@@ -992,8 +1023,8 @@ val-errors > div {
   align-items: center;
 }
 
-// Suppression of border on not-first and not-last child of btn-group
-.btn-group {
+// Suppression of border on not-first and not-last child of btn-group (but the actions of a modal, which stand apart)
+.btn-group:not(.modal-footer .btn-group) {
   .btn:not(:last-child) {
     border-right-color: white;
   }

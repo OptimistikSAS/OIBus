@@ -1,5 +1,6 @@
 <div class="modal-header">
   <h4 class="modal-title" translate="engine.general-settings.title"></h4>
+  <button type="button" class="btn-close" [attr.aria-label]="'common.close' | translate" (click)="cancel()"></button>
 </div>
 <div class="modal-body">
   <form id="engine-general-form" [formGroup]="form" (ngSubmit)="save()">

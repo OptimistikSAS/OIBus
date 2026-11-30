@@ -2,7 +2,7 @@ import { JsonPipe, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
-import { TranslateDirective } from '@ngx-translate/core';
+import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 
 import { OIBusCommandDTO } from '@oibus/shared/oia/command.model';
 
@@ -15,7 +15,7 @@ import { OibusCommandTypeEnumPipe } from '../../../shared/oibus-command-type-enu
   templateUrl: './oia-command-details-modal.component.html',
   styleUrl: './oia-command-details-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslateDirective, OibusCommandTypeEnumPipe, DatetimePipe, JsonPipe, BooleanEnumPipe, NgTemplateOutlet]
+  imports: [TranslatePipe, TranslateDirective, OibusCommandTypeEnumPipe, DatetimePipe, JsonPipe, BooleanEnumPipe, NgTemplateOutlet]
 })
 export class OiaCommandDetailsModalComponent {
   private readonly activeModal = inject(NgbActiveModal);

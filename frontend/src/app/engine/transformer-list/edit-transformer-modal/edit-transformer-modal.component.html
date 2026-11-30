@@ -1,5 +1,6 @@
 <div class="modal-header">
   <h4 class="modal-title" [translate]="'configuration.oibus.manifest.transformers.edit-transformer-modal.' + mode() + '-title'"></h4>
+  <button type="button" class="btn-close" [attr.aria-label]="'common.close' | translate" (click)="cancel()"></button>
 </div>
 @if (form) {
   <div class="modal-body">

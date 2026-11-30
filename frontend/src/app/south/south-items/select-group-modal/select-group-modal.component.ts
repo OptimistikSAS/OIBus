@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { NgbActiveModal, NgbDropdownModule } from '@ng-bootstrap/ng-bootstrap';
-import { TranslateDirective } from '@ngx-translate/core';
+import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 
 import { ScanModeDTO } from '@oibus/shared/api/scan-mode.model';
 import { SouthConnectorManifest } from '@oibus/shared/connector/south-manifest.model';
@@ -14,7 +14,7 @@ import { openGroupModal, SouthItemGroups } from '../south-item-groups';
   templateUrl: './select-group-modal.component.html',
   styleUrl: './select-group-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslateDirective, NgbDropdownModule]
+  imports: [TranslatePipe, TranslateDirective, NgbDropdownModule]
 })
 export class SelectGroupModalComponent {
   private modal = inject(NgbActiveModal);

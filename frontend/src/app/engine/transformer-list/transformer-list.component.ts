@@ -122,6 +122,7 @@ export class TransformerListComponent {
     this.confirmationService
       .confirm({
         messageKey: 'configuration.oibus.manifest.transformers.confirm-deletion',
+        danger: true,
         interpolateParams: { name: transformer.name }
       })
       .pipe(

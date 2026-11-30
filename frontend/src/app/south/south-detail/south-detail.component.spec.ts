@@ -676,7 +676,7 @@ describe('SouthDetailComponent', () => {
 
       await tester.itemAction(1, 'Delete item').click();
 
-      expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'south.items.confirm-deletion' });
+      expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'south.items.confirm-deletion', danger: true });
       expect(southConnectorService.deleteItem).toHaveBeenCalledWith('southId1', 'itemA');
       expect(notificationService.success).toHaveBeenCalledWith('south.items.deleted');
       await tester.expectItems('item b', 'item c');
@@ -691,7 +691,7 @@ describe('SouthDetailComponent', () => {
 
       await tester.deleteAllButton.click();
 
-      expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'south.items.confirm-delete-all' });
+      expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'south.items.confirm-delete-all', danger: true });
       expect(southConnectorService.deleteAllItems).toHaveBeenCalledWith('southId1');
       expect(notificationService.success).toHaveBeenCalledWith('south.items.all-deleted');
       await expect.element(tester.noItems).toBeVisible();
@@ -1050,6 +1050,7 @@ describe('SouthDetailComponent', () => {
 
       expect(confirmationService.confirm).toHaveBeenCalledWith({
         messageKey: 'south.items.delete-multiple-message',
+        danger: true,
         interpolateParams: { count: '2' }
       });
       expect(southConnectorService.deleteItems).toHaveBeenCalledWith('southId1', ['itemA', 'itemC']);
@@ -1152,6 +1153,7 @@ describe('SouthDetailComponent', () => {
       expect(groups.list()).toEqual([]);
       expect(confirmationService.confirm).toHaveBeenCalledWith({
         messageKey: 'south.groups.confirm-deletion',
+        danger: true,
         interpolateParams: { name: 'Group A' }
       });
       expect(callOrder).toEqual(['delete', 'findById']);

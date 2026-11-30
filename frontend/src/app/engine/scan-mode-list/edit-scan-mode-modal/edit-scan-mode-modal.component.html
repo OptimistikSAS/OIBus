@@ -1,6 +1,7 @@
 @let value = formValue();
 <div class="modal-header">
   <h4 class="modal-title" [translate]="'engine.scan-mode.title-' + mode()"></h4>
+  <button type="button" class="btn-close" [attr.aria-label]="'common.close' | translate" (click)="cancel()"></button>
 </div>
 <div class="modal-body">
   <form [formGroup]="form" (ngSubmit)="save()" id="form">

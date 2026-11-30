@@ -28,7 +28,7 @@ class ManageGroupsModalComponentTester {
   readonly addButton = this.root.getByRole('button', { name: 'Create a new group' });
   readonly exportButton = this.root.getByRole('button', { name: 'Export' });
   readonly importInput = this.root.getByLabelText('Import');
-  readonly closeButton = this.root.getByRole('button', { name: 'Close' });
+  readonly closeButton = this.root.getByCss('.modal-footer').getByRole('button', { name: 'Close' });
   readonly search = this.root.getByPlaceholder('Search groups by name');
   readonly scheduleFilter = this.root.getByRole('combobox', { name: 'Schedule' });
   readonly nameHeader = this.root.getByRole('button', { name: 'Group name' });

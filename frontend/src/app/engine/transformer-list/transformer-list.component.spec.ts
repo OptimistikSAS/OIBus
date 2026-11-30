@@ -146,6 +146,7 @@ describe('TransformerListComponent', () => {
 
     expect(confirmationService.confirm).toHaveBeenCalledWith({
       messageKey: 'configuration.oibus.manifest.transformers.confirm-deletion',
+      danger: true,
       interpolateParams: { name: 'transformer 02' }
     });
     expect(transformerService.delete).toHaveBeenCalledWith('transformer2');

@@ -163,7 +163,10 @@ describe('OIARegistrationComponent', () => {
 
       tester.root.getByRole('button', { name: 'Unregister' }).element().dispatchEvent(new MouseEvent('click'));
 
-      expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'oia-module.registration.confirm-unregistration' });
+      expect(confirmationService.confirm).toHaveBeenCalledWith({
+        messageKey: 'oia-module.registration.confirm-unregistration',
+        danger: true
+      });
       expect(engineService.unregister).toHaveBeenCalled();
       expect(notificationService.success).toHaveBeenCalledWith('oia-module.registration.unregistered');
       expect(tester.fixture.componentInstance.registration()).toEqual(notRegistered);
@@ -246,7 +249,7 @@ describe('OIARegistrationComponent', () => {
 
       await tester.commandRows.nth(0).getByRole('button', { name: 'Delete command' }).click();
 
-      expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'oia-module.commands.confirm-delete' });
+      expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'oia-module.commands.confirm-delete', danger: true });
       expect(oibusCommandService.delete).toHaveBeenCalledWith(commands[0]);
       expect(notificationService.success).toHaveBeenCalledWith('oia-module.commands.deleted');
       await expect.element(tester.commandRows).toHaveLength(1);

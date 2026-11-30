@@ -297,6 +297,7 @@ export default class ManageWorkflowsModalComponent {
   onDelete(workflow: ConfigurationWorkflowCommandDTO) {
     const confirmation$ = this.confirmationService.confirm({
       messageKey: 'south.workflows.confirm-deletion',
+      danger: true,
       interpolateParams: { name: workflow.name }
     });
     const removeFromList = () => this.workflowSource().update(workflows => workflows.filter(w => w.id !== workflow.id));

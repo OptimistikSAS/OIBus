@@ -96,6 +96,7 @@ describe('IpFilterListComponent', () => {
 
       expect(confirmationService.confirm).toHaveBeenCalledWith({
         messageKey: 'engine.ip-filter.confirm-deletion',
+        danger: true,
         interpolateParams: { address: '192.168.1.1' }
       });
       expect(ipFilterService.delete).toHaveBeenCalledWith('ipFilterId1');

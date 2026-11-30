@@ -12,6 +12,8 @@ import { ModalService } from './modal.service';
  * If there is no title and no title key, then the common confirmation key is used. Same for yes and no button labels.
  * If errorOnClose is true, then clicking "No" in the modal makes the returned observable emit an error. Otherwise,
  * the observable just doesn't emit anything and completes.
+ * If danger is true, what is confirmed destroys something (e.g. a deletion, or the settings of a form started over): the
+ * "Yes" button is red, and "No" the quiet one.
  */
 export interface ConfirmationOptions {
   message?: string;
@@ -23,6 +25,7 @@ export interface ConfirmationOptions {
   no?: string;
   noKey?: string;
   errorOnClose?: boolean;
+  danger?: boolean;
   interpolateParams?: Record<string, string>;
 }
 
@@ -42,7 +45,7 @@ export class ConfirmationService {
     const yes = options.yes || this.translateService.instant(options.yesKey || 'common.yes');
     const no = options.no || this.translateService.instant(options.noKey || 'common.no');
     const message = options.message || this.translateService.instant(options.messageKey!, options.interpolateParams);
-    modalRef.componentInstance.initialize(title, message, yes, no);
+    modalRef.componentInstance.initialize(title, message, yes, no, options.danger);
     return modalRef.result;
   }
 }

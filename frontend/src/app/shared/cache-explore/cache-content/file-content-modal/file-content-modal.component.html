@@ -5,6 +5,7 @@
       [translateParams]="{ filename: filename(), contentFilename: fileCacheContent()?.contentFilename }"
     ></span>
   </h4>
+  <button type="button" class="btn-close" [attr.aria-label]="'common.close' | translate" (click)="dismiss()"></button>
 </div>
 <div class="modal-body">
   @if (fileCacheContent(); as fileCacheContent) {

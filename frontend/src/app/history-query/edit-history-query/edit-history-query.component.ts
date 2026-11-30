@@ -548,7 +548,7 @@ export class EditHistoryQueryComponent implements CanComponentDeactivate {
       this.connectorChoice.next(choice);
     };
     if (this.form()) {
-      this.confirmationService.confirm({ messageKey: 'history-query.steps.confirm-connectors-change' }).subscribe(apply);
+      this.confirmationService.confirm({ messageKey: 'history-query.steps.confirm-connectors-change', danger: true }).subscribe(apply);
     } else {
       apply();
     }
@@ -1115,13 +1115,13 @@ export class EditHistoryQueryComponent implements CanComponentDeactivate {
   }
 
   deleteItem(item: HistoryQueryItemCommandDTO) {
-    this.confirmationService.confirm({ messageKey: 'history-query.items.confirm-deletion' }).subscribe(() => {
+    this.confirmationService.confirm({ messageKey: 'history-query.items.confirm-deletion', danger: true }).subscribe(() => {
       this.inMemoryItems.update(items => items.filter(i => i.name !== item.name));
     });
   }
 
   deleteAllItems() {
-    this.confirmationService.confirm({ messageKey: 'history-query.items.confirm-delete-all' }).subscribe(() => {
+    this.confirmationService.confirm({ messageKey: 'history-query.items.confirm-delete-all', danger: true }).subscribe(() => {
       this.inMemoryItems.set([]);
       this.itemTable()?.goToFirstPage();
     });
@@ -1193,6 +1193,7 @@ export class EditHistoryQueryComponent implements CanComponentDeactivate {
     this.confirmationService
       .confirm({
         messageKey: 'history-query.items.delete-multiple-message',
+        danger: true,
         interpolateParams: { count: selectedItems.size.toString() }
       })
       .subscribe(() => {

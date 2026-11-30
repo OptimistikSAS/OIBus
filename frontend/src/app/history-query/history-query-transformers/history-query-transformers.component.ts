@@ -177,7 +177,8 @@ export class HistoryQueryTransformersComponent {
   deleteTransformer(transformer: HistoryTransformerDTOWithOptions) {
     this.confirmationService
       .confirm({
-        messageKey: `history-query.transformers.confirm-deletion`
+        messageKey: `history-query.transformers.confirm-deletion`,
+        danger: true
       })
       .pipe(
         switchMap(() => {
