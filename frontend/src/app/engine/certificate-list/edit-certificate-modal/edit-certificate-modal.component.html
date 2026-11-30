@@ -72,14 +72,39 @@
           </div>
         </div>
         <div class="row">
-          <!-- Key size -->
+          <!-- Key type -->
           <div class="col-6">
             <div class="form-group">
-              <label class="form-label" for="key-size" translate="engine.certificate.key-size"></label>
-              <input type="number" formControlName="keySize" id="key-size" class="form-control" />
-              <val-errors controlName="keySize" />
+              <label class="form-label" for="key-type" translate="engine.certificate.key-type"></label>
+              <select formControlName="keyType" id="key-type" class="form-select">
+                @for (keyType of keyTypes(); track keyType) {
+                  <option [ngValue]="keyType" [translate]="'engine.certificate.key-types.' + keyType"></option>
+                }
+              </select>
+              @if (keyType() === 'ec') {
+                <div class="form-text" id="key-type-ec-hint" translate="engine.certificate.key-type-ec-hint"></div>
+              }
             </div>
           </div>
+          <!-- Key size, or curve of an EC key -->
+          <div class="col-6">
+            <div class="form-group">
+              @if (keyType() === 'ec') {
+                <label class="form-label" for="key-curve" translate="engine.certificate.key-curve"></label>
+                <select formControlName="keySize" id="key-curve" class="form-select">
+                  @for (keySize of ecKeySizes; track keySize) {
+                    <option [ngValue]="keySize">P-{{ keySize }}</option>
+                  }
+                </select>
+              } @else {
+                <label class="form-label" for="key-size" translate="engine.certificate.key-size"></label>
+                <input type="number" formControlName="keySize" id="key-size" class="form-control" />
+                <val-errors controlName="keySize" />
+              }
+            </div>
+          </div>
+        </div>
+        <div class="row">
           <!-- Days before expiry -->
           <div class="col-6">
             <div class="form-group">

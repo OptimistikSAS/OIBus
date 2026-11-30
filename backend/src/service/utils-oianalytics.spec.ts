@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, it, type Mock, mock } from 'node:test'
 
 import { NorthOIAnalyticsSettingsSpecificSettings } from '../../shared/model/connector/north-settings.model';
 
+import { AZURE_CERTIFICATE_KEY_TYPES } from '../model/certificate.model';
 import { OIAnalyticsRegistration } from '../model/oianalytics-registration.model';
 import { NotFoundError } from '../model/types';
 import { createMockResponse } from '../tests/__mocks__/undici.mock';
@@ -126,7 +127,7 @@ describe('utils-oianalytics', () => {
       const result = await getAuthorizationOptions(false, mockRegistration, settings, certificateService);
 
       // the private key comes decrypted from the certificate service
-      assert.deepStrictEqual(certificateService.getKeyPair.mock.calls[0].arguments, ['cert-1']);
+      assert.deepStrictEqual(certificateService.getKeyPair.mock.calls[0].arguments, ['cert-1', AZURE_CERTIFICATE_KEY_TYPES]);
       assert.strictEqual(mockGetTokenCCC.mock.calls.length, 1);
       assert.deepStrictEqual(mockGetTokenCCC.mock.calls[0].arguments, ['scope']);
       assert.deepStrictEqual(encryptTextMock.mock.calls[0].arguments, ['Bearer azure-token']);

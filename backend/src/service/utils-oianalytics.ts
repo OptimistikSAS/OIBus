@@ -19,6 +19,7 @@ import { DateTime } from 'luxon';
 
 import { OIBusPointRecord } from '../../shared/model/common/content.model';
 
+import { AZURE_CERTIFICATE_KEY_TYPES } from '../model/certificate.model';
 import { Instant } from '../model/types';
 import type CertificateService from './certificate.service';
 import { encryptionService } from './encryption.service';
@@ -88,7 +89,7 @@ export const getAuthorizationOptions = async (
       const cacheKey = `aad-certificate|${specificSettings!.tenantId}|${specificSettings!.clientId}|${specificSettings!.certificateId}|${specificSettings!.scope}`;
       let credential = credentialCache.get(cacheKey);
       if (!credential) {
-        const { certificate, privateKey } = certificateService.getKeyPair(specificSettings!.certificateId!);
+        const { certificate, privateKey } = certificateService.getKeyPair(specificSettings!.certificateId!, AZURE_CERTIFICATE_KEY_TYPES);
         credential = new ClientCertificateCredential(specificSettings!.tenantId!, specificSettings!.clientId!, {
           certificate: `${certificate}\n${privateKey}`
         });

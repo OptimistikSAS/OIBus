@@ -297,6 +297,7 @@ const models: TsoaRoute.Models = {
             "validators": {"dataType":"array","array":{"dataType":"refObject","ref":"OIBusAttributeValidator"},"required":true},
             "displayProperties": {"ref":"OIBusAttributeDisplayProperties","required":true},
             "trusted": {"dataType":"boolean"},
+            "keyTypes": {"dataType":"array","array":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["rsa"]},{"dataType":"enum","enums":["ec"]}]}},
         },
         "additionalProperties": false,
     },
@@ -5682,6 +5683,11 @@ const models: TsoaRoute.Models = {
         "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "CertificateKeyType": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["rsa"]},{"dataType":"enum","enums":["ec"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "CertificateOptions": {
         "dataType": "refObject",
         "properties": {
@@ -5690,6 +5696,7 @@ const models: TsoaRoute.Models = {
             "stateOrProvinceName": {"dataType":"string","required":true},
             "localityName": {"dataType":"string","required":true},
             "organizationName": {"dataType":"string","required":true},
+            "keyType": {"ref":"CertificateKeyType"},
             "keySize": {"dataType":"double","required":true},
             "daysBeforeExpiry": {"dataType":"double","required":true},
         },
@@ -10934,7 +10941,7 @@ const models: TsoaRoute.Models = {
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "Pick_CertificateDTO.Exclude_keyofCertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy__": {
         "dataType": "refAlias",
-        "type": {"dataType":"nestedObjectLiteral","nestedProperties":{"certificate":{"dataType":"string","required":true},"name":{"dataType":"string","required":true},"description":{"dataType":"string","required":true},"publicKey":{"dataType":"string","required":true},"expiry":{"dataType":"string","required":true},"certificateChain":{"dataType":"string","required":true},"kind":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["trusted"]},{"dataType":"enum","enums":["key-pair"]}],"required":true},"certificationAuthority":{"dataType":"boolean","required":true},"fingerprint":{"dataType":"string","required":true}},"validators":{}},
+        "type": {"dataType":"nestedObjectLiteral","nestedProperties":{"certificate":{"dataType":"string","required":true},"name":{"dataType":"string","required":true},"description":{"dataType":"string","required":true},"publicKey":{"dataType":"string","required":true},"expiry":{"dataType":"string","required":true},"certificateChain":{"dataType":"string","required":true},"kind":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["trusted"]},{"dataType":"enum","enums":["key-pair"]}],"required":true},"certificationAuthority":{"dataType":"boolean","required":true},"keyType":{"dataType":"string","required":true},"keySize":{"dataType":"double","required":true},"keyCurve":{"dataType":"string","required":true},"fingerprint":{"dataType":"string","required":true}},"validators":{}},
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "Omit_CertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy_": {
@@ -11091,6 +11098,9 @@ const models: TsoaRoute.Models = {
             "certificateChain": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
             "kind": {"ref":"CertificateKind","required":true},
             "certificationAuthority": {"dataType":"boolean","required":true},
+            "keyType": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "keySize": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "keyCurve": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
             "fingerprint": {"dataType":"string","required":true},
         },
         "additionalProperties": false,

@@ -3,6 +3,7 @@ import { inject, Service } from '@angular/core';
 import { firstValueFrom, Observable, tap } from 'rxjs';
 
 import { CertificateDTO } from '@oibus/shared/api/certificate.model';
+import { CertificateKeyType } from '@oibus/shared/domain/certificate.model';
 
 import { CertificateService } from '../../services/certificate.service';
 import { OptionCreator } from '../../shared/form/select-or-create/select-or-create.component';
@@ -22,7 +23,10 @@ export class CertificateCreator implements OptionCreator<CertificateDTO> {
   readonly createLabel = 'engine.certificate.create-new';
   readonly created = this.certificateService.created;
 
-  create(): Observable<CertificateDTO> {
+  /**
+   * @param keyTypes the key types the certificate may have: all of them by default
+   */
+  create(keyTypes?: ReadonlyArray<CertificateKeyType>): Observable<CertificateDTO> {
     const modalRef = this.modalService.open(EditCertificateModalComponent, {
       size: 'lg',
       beforeDismiss: () => {
@@ -31,7 +35,7 @@ export class CertificateCreator implements OptionCreator<CertificateDTO> {
         return typeof result === 'boolean' ? result : firstValueFrom(result);
       }
     });
-    modalRef.componentInstance.prepareForCreation();
+    modalRef.componentInstance.prepareForCreation(keyTypes);
     return modalRef.result.pipe(
       tap((certificate: CertificateDTO) => this.notificationService.success('engine.certificate.created', { name: certificate.name }))
     );

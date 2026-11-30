@@ -11,3 +11,19 @@ export const CERTIFICATE_KINDS = ['key-pair', 'trusted'] as const;
  * @example "trusted"
  */
 export type CertificateKind = (typeof CERTIFICATE_KINDS)[number];
+
+/**
+ * The types of key OIBus generates and presents its certificates with:
+ * - `rsa`: RSA, required by OPC UA and by the Azure (Microsoft Entra) authentication
+ * - `ec`: elliptic curve (ECDSA on the NIST curves P-256 or P-384), smaller and faster, for TLS (HTTPS, MQTT, REST...)
+ */
+export const CERTIFICATE_KEY_TYPES = ['rsa', 'ec'] as const;
+
+/**
+ * The type of key of a certificate OIBus presents.
+ * @example "ec"
+ */
+export type CertificateKeyType = (typeof CERTIFICATE_KEY_TYPES)[number];
+
+/** The sizes of the curves of the EC keys OIBus generates: P-256 and P-384 */
+export const EC_KEY_SIZES = [256, 384] as const;

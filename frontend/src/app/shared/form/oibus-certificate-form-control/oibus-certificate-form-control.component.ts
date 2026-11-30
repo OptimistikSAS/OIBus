@@ -9,7 +9,7 @@ import { OIBusCertificateAttribute } from '@oibus/shared/connector/form.model';
 import { CertificateCreator } from '../../../engine/certificate-list/certificate-creator.service';
 import { TrustedCertificateCreator } from '../../../engine/certificate-list/trusted-certificate-creator.service';
 import { OI_FORM_VALIDATION_DIRECTIVES } from '../form-validation-directives';
-import { SelectOrCreateComponent } from '../select-or-create/select-or-create.component';
+import { OptionCreator, SelectOrCreateComponent } from '../select-or-create/select-or-create.component';
 
 @Component({
   selector: 'oib-oibus-certificate-form-control',
@@ -37,15 +37,34 @@ export class OibusCertificateFormControlComponent {
    */
   readonly offeredCertificates = computed(() => {
     const kind = this.certificateAttribute().trusted ? 'trusted' : 'key-pair';
-    return this.certificates().filter(certificate => certificate.kind === kind);
+    return this.certificates().filter(certificate => certificate.kind === kind && this.hasAcceptedKeyType(certificate));
   });
+  /**
+   * Creates a certificate OIBus presents, of a key type the attribute accepts (OPC UA and the Azure authentication only
+   * accept RSA), offering only the created certificates of these key types
+   */
+  private readonly presentedCertificateOfKeyTypesCreator: OptionCreator<CertificateDTO> = {
+    createLabel: this.presentedCertificateCreator.createLabel,
+    created: computed(() =>
+      this.presentedCertificateCreator
+        .created()
+        .filter(certificate => certificate.kind === 'key-pair' && this.hasAcceptedKeyType(certificate))
+    ),
+    create: () => this.presentedCertificateCreator.create(this.certificateAttribute().keyTypes)
+  };
   /** Creates a certificate OIBus presents, or imports one it trusts */
   readonly certificateCreator = computed(() =>
-    this.certificateAttribute().trusted ? this.trustedCertificateCreator : this.presentedCertificateCreator
+    this.certificateAttribute().trusted ? this.trustedCertificateCreator : this.presentedCertificateOfKeyTypesCreator
   );
   /**
    * Prefixed by the groups nesting the control under the settings, when there are: nested settings can have the key of
    * another certificate (the OPC UA certificate and the certificate authenticating the user are both `certificateId`)
    */
   readonly inputId = computed(() => [...(this.controlContainer.path ?? []).slice(1), this.certificateAttribute().key].join('-'));
+
+  /** Whether the attribute accepts the key type of the certificate: any when it names none */
+  private hasAcceptedKeyType(certificate: CertificateDTO): boolean {
+    const keyTypes: ReadonlyArray<string> | undefined = this.certificateAttribute().keyTypes;
+    return !keyTypes || (certificate.keyType !== null && keyTypes.includes(certificate.keyType));
+  }
 }

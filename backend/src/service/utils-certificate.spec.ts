@@ -9,6 +9,8 @@ import {
   assertTlsCredentials,
   certificateContentToPem,
   certificatePemToDer,
+  describeCertificate,
+  keyTypeOf,
   privateKeyContentToPem,
   privateKeyToEncryptedPkcs8Pem,
   readCertificate,
@@ -34,6 +36,7 @@ describe('utils-certificate', () => {
   let certificate: TestCertificate;
   let other: TestCertificate;
   let ecCertificate: TestCertificate;
+  let ed25519Certificate: TestCertificate;
   let certPem: string;
   let privateKeyPkcs1Pem: string;
   let privateKey: crypto.KeyObject;
@@ -42,6 +45,7 @@ describe('utils-certificate', () => {
     certificate = await createTestCertificate('oibus-test');
     other = await createTestCertificate('oibus-test-2');
     ecCertificate = await createTestCertificate('oibus-ec', { keyType: 'ec' });
+    ed25519Certificate = await createTestCertificate('oibus-ed25519', { keyType: 'ed25519' });
     certPem = certificate.certificate;
     privateKeyPkcs1Pem = certificate.privateKey;
     privateKey = crypto.createPrivateKey(privateKeyPkcs1Pem);
@@ -99,8 +103,69 @@ describe('utils-certificate', () => {
       assert.throws(() => readCertificate('not a certificate'), OIBusValidationError);
     });
 
-    it('throws an OIBusValidationError when the certificate public key is not RSA', () => {
-      assert.throws(() => readCertificate(ecCertificate.certificate), new OIBusValidationError('Only RSA certificates are supported'));
+    it('reads an EC certificate', () => {
+      const result = readCertificate(ecCertificate.certificate);
+      assert.strictEqual(serialNumberOf(result.pem), serialNumberOf(ecCertificate.certificate));
+      assert.strictEqual(result.publicKeyPem, crypto.createPublicKey(ecCertificate.privateKey).export({ type: 'spki', format: 'pem' }));
+    });
+
+    it('throws an OIBusValidationError when the certificate public key is neither RSA nor EC', () => {
+      assert.throws(
+        () => readCertificate(ed25519Certificate.certificate),
+        new OIBusValidationError('Only RSA and EC certificates are supported')
+      );
+    });
+  });
+
+  describe('describeCertificate', () => {
+    it('describes an RSA certificate', () => {
+      assert.deepStrictEqual(describeCertificate(certPem), {
+        certificationAuthority: false,
+        fingerprint: new crypto.X509Certificate(certPem).fingerprint256,
+        keyType: 'rsa',
+        keySize: 2048,
+        keyCurve: null
+      });
+    });
+
+    it('describes an EC certificate by the NIST name of its curve, and a certification authority', async () => {
+      const authority = await createTestCertificate('EC CA', { keyType: 'ec', ca: true });
+
+      assert.deepStrictEqual(describeCertificate(authority.certificate), {
+        certificationAuthority: true,
+        fingerprint: new crypto.X509Certificate(authority.certificate).fingerprint256,
+        keyType: 'ec',
+        keySize: 256,
+        keyCurve: 'P-256'
+      });
+    });
+
+    it('describes a certificate of another key type, without size nor curve', () => {
+      assert.deepStrictEqual(describeCertificate(ed25519Certificate.certificate), {
+        certificationAuthority: false,
+        fingerprint: new crypto.X509Certificate(ed25519Certificate.certificate).fingerprint256,
+        keyType: 'ed25519',
+        keySize: null,
+        keyCurve: null
+      });
+    });
+
+    it('describes nothing of a certificate it cannot read', () => {
+      assert.deepStrictEqual(describeCertificate(''), {
+        certificationAuthority: false,
+        fingerprint: '',
+        keyType: null,
+        keySize: null,
+        keyCurve: null
+      });
+    });
+  });
+
+  describe('keyTypeOf', () => {
+    it('gives the type of the key of a certificate', () => {
+      assert.strictEqual(keyTypeOf(certPem), 'rsa');
+      assert.strictEqual(keyTypeOf(ecCertificate.certificate), 'ec');
+      assert.strictEqual(keyTypeOf('not a certificate'), undefined);
     });
   });
 
@@ -170,10 +235,36 @@ describe('utils-certificate', () => {
       assert.strictEqual(privateKeyContentToPem(der, null), privateKeyPkcs1Pem);
     });
 
-    it('throws an OIBusValidationError for a private key which is not RSA', () => {
+    describe('EC private key', () => {
+      let ecPrivateKey: crypto.KeyObject;
+
+      before(() => {
+        ecPrivateKey = crypto.createPrivateKey(ecCertificate.privateKey);
+      });
+
+      it('normalizes it to PKCS#8, which holds EC keys, from PKCS#8 or SEC1 PEM', () => {
+        const sec1Pem = ecPrivateKey.export({ type: 'sec1', format: 'pem' });
+        assert.match(sec1Pem.toString(), /BEGIN EC PRIVATE KEY/);
+
+        assert.strictEqual(privateKeyContentToPem(Buffer.from(ecCertificate.privateKey), null), ecCertificate.privateKey);
+        assert.strictEqual(privateKeyContentToPem(Buffer.from(sec1Pem), null), ecCertificate.privateKey);
+      });
+
+      it('converts it from SEC1 DER', () => {
+        assert.strictEqual(privateKeyContentToPem(ecPrivateKey.export({ type: 'sec1', format: 'der' }), null), ecCertificate.privateKey);
+      });
+
+      it('decrypts it from an encrypted PKCS#8 PEM', () => {
+        const encryptedPem = ecPrivateKey.export({ type: 'pkcs8', format: 'pem', cipher: 'aes-256-cbc', passphrase: 'ec-pass' });
+
+        assert.strictEqual(privateKeyContentToPem(Buffer.from(encryptedPem), 'ec-pass'), ecCertificate.privateKey);
+      });
+    });
+
+    it('throws an OIBusValidationError for a private key which is neither RSA nor EC', () => {
       assert.throws(
-        () => privateKeyContentToPem(Buffer.from(ecCertificate.privateKey), null),
-        new OIBusValidationError('Only RSA private keys are supported')
+        () => privateKeyContentToPem(Buffer.from(ed25519Certificate.privateKey), null),
+        new OIBusValidationError('Only RSA and EC private keys are supported')
       );
     });
 
@@ -185,7 +276,7 @@ describe('utils-certificate', () => {
     it('throws an OIBusValidationError for garbage DER content that is not a valid private key', () => {
       assert.throws(
         () => privateKeyContentToPem(Buffer.from([1, 2, 3, 4, 5]), null),
-        new OIBusValidationError('Unable to parse the private key: neither a PKCS#8 nor a PKCS#1 DER private key')
+        new OIBusValidationError('Unable to parse the private key: neither a PKCS#8, a PKCS#1 nor a SEC1 DER private key')
       );
     });
   });
@@ -202,10 +293,14 @@ describe('utils-certificate', () => {
       );
     });
 
-    it('throws an OIBusValidationError when the certificate is not RSA', () => {
+    it('does not throw for an EC certificate and its private key', () => {
+      assert.doesNotThrow(() => assertKeyMatchesCertificate(ecCertificate.certificate, ecCertificate.privateKey));
+    });
+
+    it('throws an OIBusValidationError when the certificate is neither RSA nor EC', () => {
       assert.throws(
-        () => assertKeyMatchesCertificate(ecCertificate.certificate, ecCertificate.privateKey),
-        new OIBusValidationError('Only RSA certificates are supported')
+        () => assertKeyMatchesCertificate(ed25519Certificate.certificate, ed25519Certificate.privateKey),
+        new OIBusValidationError('Only RSA and EC certificates are supported')
       );
     });
   });

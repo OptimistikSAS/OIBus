@@ -1,5 +1,5 @@
 import { BaseEntity, Instant } from '../common/types';
-import { CertificateKind } from '../domain/certificate.model';
+import { CertificateKeyType, CertificateKind } from '../domain/certificate.model';
 
 /**
  * Data Transfer Object for a certificate.
@@ -55,6 +55,25 @@ export interface CertificateDTO extends BaseEntity {
    * @example false
    */
   certificationAuthority: boolean;
+
+  /**
+   * The type of the key of the certificate, as Node.js names it: `rsa`, `ec`, or another one for a trusted certificate
+   * (`ed25519`, `rsa-pss`...); null when the certificate cannot be read.
+   * @example "rsa"
+   */
+  keyType: string | null;
+
+  /**
+   * The size of the key in bits: the modulus of an RSA key, the size of the curve of an EC key; null when unknown.
+   * @example 4096
+   */
+  keySize: number | null;
+
+  /**
+   * The curve of an EC key: its NIST name (`P-256`, `P-384`, `P-521`) or its OpenSSL name; null for another key type.
+   * @example "P-256"
+   */
+  keyCurve: string | null;
 
   /**
    * The SHA-256 fingerprint of the certificate, to compare with the one shown by the server or its administrator.
@@ -129,7 +148,14 @@ export interface CertificateOptions {
   organizationName: string;
 
   /**
-   * The key size in bits for the certificate.
+   * The type of key: RSA when omitted.
+   * @example "rsa"
+   */
+  keyType?: CertificateKeyType;
+
+  /**
+   * The size of the key in bits: the modulus of an RSA key (2048 to 16384), or the curve of an EC key (256 for P-256, 384
+   * for P-384).
    * @example 2048
    */
   keySize: number;

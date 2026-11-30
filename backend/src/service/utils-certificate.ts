@@ -3,6 +3,7 @@ import { createCipheriv, createPrivateKey, KeyObject, pbkdf2Sync, randomBytes, X
 import { DateTime } from 'luxon';
 
 import { Instant } from '../../shared/model/common/types';
+import { CERTIFICATE_KEY_TYPES, CertificateKeyType } from '../../shared/model/domain/certificate.model';
 
 import { OIBusValidationError } from '../model/types';
 
@@ -40,13 +41,17 @@ export interface ParsedCertificate {
   expiry: Instant;
 }
 
+/** Whether a key type is one of the certificates OIBus presents (RSA, EC) */
+const isPresentedKeyType = (keyType: string | undefined): keyType is CertificateKeyType =>
+  (CERTIFICATE_KEY_TYPES as ReadonlyArray<string | undefined>).includes(keyType);
+
 /**
- * Parses a PEM certificate OIBus presents, asserts it is RSA, and extracts its public key and real notAfter.
+ * Parses a PEM certificate OIBus presents, asserts its key is RSA or EC, and extracts its public key and real notAfter.
  */
 export const readCertificate = (pem: string): ParsedCertificate => {
   const certificate = parseCertificate(pem);
-  if (certificate.publicKey.asymmetricKeyType !== 'rsa') {
-    throw new OIBusValidationError('Only RSA certificates are supported');
+  if (!isPresentedKeyType(certificate.publicKey.asymmetricKeyType)) {
+    throw new OIBusValidationError('Only RSA and EC certificates are supported');
   }
   return toParsedCertificate(certificate);
 };
@@ -73,22 +78,57 @@ const toParsedCertificate = (certificate: X509Certificate): ParsedCertificate =>
   expiry: DateTime.fromJSDate(certificate.validToDate).toUTC().toISO()!
 });
 
+/** The NIST names of the curves OpenSSL names otherwise, with their size */
+const NIST_CURVES: Record<string, { name: string; size: number }> = {
+  prime256v1: { name: 'P-256', size: 256 },
+  secp384r1: { name: 'P-384', size: 384 },
+  secp521r1: { name: 'P-521', size: 521 }
+};
+
+export interface CertificateDescription {
+  certificationAuthority: boolean;
+  fingerprint: string;
+  keyType: string | null;
+  keySize: number | null;
+  keyCurve: string | null;
+}
+
 /**
- * What the DTO of a certificate of the store tells about it: whether it is a certification authority, and its SHA-256
- * fingerprint
+ * What the DTO of a certificate of the store tells about it: whether it is a certification authority, its SHA-256
+ * fingerprint, and its key (type, size, curve)
  */
-export const describeCertificate = (pem: string): { certificationAuthority: boolean; fingerprint: string } => {
+export const describeCertificate = (pem: string): CertificateDescription => {
+  let certificate: X509Certificate;
   try {
-    const certificate = new X509Certificate(pem);
-    return { certificationAuthority: certificate.ca, fingerprint: certificate.fingerprint256 };
+    certificate = new X509Certificate(pem);
   } catch {
     // a certificate imported from a configuration file without its content
-    return { certificationAuthority: false, fingerprint: '' };
+    return { certificationAuthority: false, fingerprint: '', keyType: null, keySize: null, keyCurve: null };
+  }
+  const { asymmetricKeyType, asymmetricKeyDetails } = certificate.publicKey;
+  const namedCurve = asymmetricKeyDetails?.namedCurve;
+  const curve = namedCurve ? (NIST_CURVES[namedCurve] ?? { name: namedCurve, size: null }) : null;
+  return {
+    certificationAuthority: certificate.ca,
+    fingerprint: certificate.fingerprint256,
+    keyType: asymmetricKeyType ?? null,
+    keySize: curve ? curve.size : (asymmetricKeyDetails?.modulusLength ?? null),
+    keyCurve: curve?.name ?? null
+  };
+};
+
+/** The type of the key of a certificate (RSA, EC...), as Node.js names it: undefined when it cannot be read */
+export const keyTypeOf = (pem: string): string | undefined => {
+  try {
+    return new X509Certificate(pem).publicKey.asymmetricKeyType;
+  } catch {
+    return undefined;
   }
 };
 
 /**
- * PEM (PKCS#1 / PKCS#8 / encrypted) or DER (PKCS#1 / PKCS#8) RSA key content -> canonical PKCS#1 PEM (the at-rest format).
+ * PEM (PKCS#1 / PKCS#8 / SEC1 / encrypted) or DER (PKCS#8 / PKCS#1 / SEC1) RSA or EC key content -> canonical PEM (the
+ * at-rest format): PKCS#1 for an RSA key, PKCS#8 for an EC key.
  */
 export const privateKeyContentToPem = (content: Buffer, passphrase: string | null): string => {
   const text = content.toString('utf8');
@@ -121,16 +161,21 @@ export const privateKeyContentToPem = (content: Buffer, passphrase: string | nul
         try {
           return createPrivateKey({ key: content, format: 'der', type: 'pkcs1' });
         } catch {
-          // The error of either format would point to the wrong one
-          throw new Error('neither a PKCS#8 nor a PKCS#1 DER private key');
+          try {
+            return createPrivateKey({ key: content, format: 'der', type: 'sec1' });
+          } catch {
+            // The error of any format would point to the wrong one
+            throw new Error('neither a PKCS#8, a PKCS#1 nor a SEC1 DER private key');
+          }
         }
       }
     });
   }
-  if (key.asymmetricKeyType !== 'rsa') {
-    throw new OIBusValidationError('Only RSA private keys are supported');
+  if (!isPresentedKeyType(key.asymmetricKeyType)) {
+    throw new OIBusValidationError('Only RSA and EC private keys are supported');
   }
-  return key.export({ type: 'pkcs1', format: 'pem' }).toString();
+  // PKCS#1 holds RSA keys only
+  return key.export({ type: key.asymmetricKeyType === 'rsa' ? 'pkcs1' : 'pkcs8', format: 'pem' }).toString();
 };
 
 const parsePrivateKey = (parse: () => KeyObject): KeyObject => {

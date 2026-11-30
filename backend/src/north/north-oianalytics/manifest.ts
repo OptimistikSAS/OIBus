@@ -288,6 +288,7 @@ const manifest: NorthConnectorManifest = {
             type: 'certificate',
             key: 'certificateId',
             translationKey: 'configuration.oibus.manifest.north.oianalytics.specific-settings.certificate-id',
+            keyTypes: ['rsa'],
             validators: [],
             displayProperties: {
               row: 2,
