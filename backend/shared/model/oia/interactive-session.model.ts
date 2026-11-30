@@ -2,9 +2,9 @@ import { ConfigurationWorkflowCommandDTO } from '../api/configuration-workflow.m
 import { Instant } from '../common/types';
 import { OIBusSouthType } from '../connector/south-manifest.model';
 import { SouthItemSettings, SouthSettings } from '../connector/south-settings.model';
-import { CommandPermission } from '../domain/engine.model';
 import { PresentedServerIdentity, ServerTrustState } from '../domain/server-identity.model';
 import { SouthConnectorExploreEntry, SouthConnectorItemTestingSettings } from '../domain/south-connector.model';
+import { OIBusCommandType } from './command.model';
 
 /**
  * The operations OIAnalytics can request through an interactive session, opened by an `open-interactive-session`
@@ -23,21 +23,31 @@ export const OIBUS_INTERACTIVE_SESSION_REQUEST_TYPES = [
 export type OIBusInteractiveSessionRequestType = (typeof OIBUS_INTERACTIVE_SESSION_REQUEST_TYPES)[number];
 
 /**
- * The permissions a request of an interactive session requires, all of them, on top of `connectToDataSources` which opening
- * the session requires. Trusting the identity of a server changes the configuration of a connector: it decides which server
- * receives its credentials and its data, as changing its URL does.
+ * The commands a request of an interactive session requires OIAnalytics to be allowed to send, all of them: a request does
+ * what these commands do. Trusting the identity of a server also requires the command updating its target (see
+ * `OIBUS_SERVER_TRUST_TARGET_COMMANDS`), as it changes which server receives the credentials and the data of a connector,
+ * as changing its URL does.
  */
-export const OIBUS_INTERACTIVE_SESSION_REQUEST_REQUIRED_PERMISSIONS: Readonly<
-  Record<OIBusInteractiveSessionRequestType, ReadonlyArray<CommandPermission>>
+export const OIBUS_INTERACTIVE_SESSION_REQUEST_REQUIRED_COMMANDS: Readonly<
+  Record<OIBusInteractiveSessionRequestType, ReadonlyArray<OIBusCommandType>>
 > = {
-  START_EXPLORE: ['connectToDataSources'],
-  BROWSE: ['connectToDataSources'],
-  CLOSE_EXPLORE: ['connectToDataSources'],
-  TEST_SOUTH_CONNECTION: ['connectToDataSources'],
-  TEST_SOUTH_ITEM: ['connectToDataSources'],
-  PREVIEW_WORKFLOW: ['connectToDataSources'],
-  GET_SERVER_TRUST: ['connectToDataSources'],
-  TRUST_SERVER_IDENTITY: ['connectToDataSources', 'configureDataFlow']
+  START_EXPLORE: ['open-interactive-session'],
+  BROWSE: ['open-interactive-session'],
+  CLOSE_EXPLORE: ['open-interactive-session'],
+  TEST_SOUTH_CONNECTION: ['open-interactive-session', 'test-south-connection'],
+  TEST_SOUTH_ITEM: ['open-interactive-session', 'test-south-item'],
+  PREVIEW_WORKFLOW: ['open-interactive-session'],
+  GET_SERVER_TRUST: ['open-interactive-session'],
+  TRUST_SERVER_IDENTITY: ['open-interactive-session']
+};
+
+/**
+ * The command updating each target of a server trust: trusting the identity of its server changes its configuration.
+ */
+export const OIBUS_SERVER_TRUST_TARGET_COMMANDS: Readonly<Record<OIBusServerTrustTarget['target'], OIBusCommandType>> = {
+  south: 'update-south',
+  north: 'update-north',
+  'history-query': 'update-history-query'
 };
 
 /**

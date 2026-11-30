@@ -8,7 +8,6 @@ import {
   applyRemoteCommandPermissions,
   getAllowedNewCommands,
   getPartialCommandPermissions,
-  hasCommandPermission,
   isCommandAllowed,
   toAllowedCommands,
   toCommandPermissions
@@ -85,13 +84,6 @@ describe('Command permissions', () => {
 
     it('should list none when the permissions apply to all their commands', () => {
       assert.deepStrictEqual(getPartialCommandPermissions(toAllowedCommands(permissions(true, { setpoint: false }))), []);
-    });
-  });
-
-  describe('hasCommandPermission', () => {
-    it('should tell whether every command of the permission is allowed', () => {
-      assert.ok(hasCommandPermission(ALL_COMMANDS, 'configureDataFlow'));
-      assert.ok(!hasCommandPermission(without('update-north'), 'configureDataFlow'));
     });
   });
 
