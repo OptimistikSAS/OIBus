@@ -511,6 +511,8 @@ export default class OIBusService {
   /**
    * The connectors, the sides of the history queries and the registration with OIAnalytics refusing their server, which
    * presented an identity not trusted at their last connection: each awaits a user to review this identity and trust it.
+   * Only the enabled connectors and the running history queries, as their page shows the identity refused (a stopped one
+   * refuses nothing).
    */
   getServerIdentityReviews(): Array<ServerIdentityReviewDTO> {
     const reviews: Array<ServerIdentityReviewDTO> = [];
@@ -525,17 +527,17 @@ export default class OIBusService {
         reviews.push({ ...review, status: pending.status });
       }
     };
-    for (const south of this.southService.list()) {
+    for (const south of this.southService.list().filter(south => south.enabled)) {
       add({ type: 'south', id: south.id, name: south.name, side: null }, () =>
         this.engine.getSouth(south.id).south.getPendingServerIdentity()
       );
     }
-    for (const north of this.northService.list()) {
+    for (const north of this.northService.list().filter(north => north.enabled)) {
       add({ type: 'north', id: north.id, name: north.name, side: null }, () =>
         this.engine.getNorth(north.id).north.getPendingServerIdentity()
       );
     }
-    for (const historyQuery of this.historyQueryService.list()) {
+    for (const historyQuery of this.historyQueryService.list().filter(historyQuery => historyQuery.status === 'RUNNING')) {
       for (const side of ['south', 'north'] as const) {
         add(
           { type: 'history-query', id: historyQuery.id, name: historyQuery.name, side },

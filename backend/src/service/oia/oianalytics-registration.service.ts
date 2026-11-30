@@ -374,15 +374,15 @@ export default class OIAnalyticsRegistrationService {
     );
   }
 
-  /**
-   * The trust of the registration in the identity of OIAnalytics: the certificate of the store it validates the certificate
-   * of OIAnalytics against, and the identity OIAnalytics presented at the last request refused
-   */
   /** The identity OIAnalytics presented at the last connection refused, `null` when the last connection was not refused */
   get pendingServerIdentity(): PresentedServerIdentity | null {
     return this.oIAnalyticsClient.pendingServerIdentity;
   }
 
+  /**
+   * The trust of the registration in the identity of OIAnalytics: the certificate of the store it validates the certificate
+   * of OIAnalytics against, and the identity OIAnalytics presented at the last request refused
+   */
   getServerTrustState(): ServerTrustState {
     const registration = this.getRegistrationSettings();
     return {
@@ -426,6 +426,8 @@ export default class OIAnalyticsRegistrationService {
 
   unregister(): void {
     this.oIAnalyticsRegistrationRepository.unregister();
+    // no request is sent to OIAnalytics anymore: the identity it presented no longer awaits a review
+    this.oIAnalyticsClient.forgetPendingServerIdentity();
     if (this.intervalCheckRegistration) {
       clearInterval(this.intervalCheckRegistration);
       this.intervalCheckRegistration = null;

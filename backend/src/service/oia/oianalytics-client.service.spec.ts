@@ -685,6 +685,17 @@ describe('OIAnalytics Client', () => {
       assert.strictEqual(service.pendingServerIdentity, null);
     });
 
+    it('should forget the identity of OIAnalytics refused, once no request is sent anymore', async () => {
+      httpRequestExports.HTTPRequest.mock.mockImplementation(async () => {
+        throw certificateError();
+      });
+      await assert.rejects(service.sendConfiguration(registration, 'payload'));
+
+      service.forgetPendingServerIdentity();
+
+      assert.strictEqual(service.pendingServerIdentity, null);
+    });
+
     it('should not keep the identity refused when testing settings with an identity trusted in their form', async () => {
       httpRequestExports.HTTPRequest.mock.mockImplementation(async () => {
         throw certificateError();

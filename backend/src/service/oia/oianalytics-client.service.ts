@@ -104,6 +104,11 @@ export default class OIAnalyticsClient {
     return this.pending;
   }
 
+  /** Forget the identity refused, when no request is sent to OIAnalytics anymore (OIBus unregistered) */
+  forgetPendingServerIdentity(): void {
+    this.pending = null;
+  }
+
   /** The validation of the certificate of OIAnalytics, as the registration (or its form) validates it */
   private tlsServerTrust(registration: OIAnalyticsRegistration, formIdentity: ServerIdentity | null, refuse: boolean): TlsServerTrust {
     return new TlsServerTrust(

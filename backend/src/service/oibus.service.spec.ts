@@ -820,9 +820,13 @@ describe('OIBus Service', () => {
     const [south, otherSouth] = testData.south.list;
     const [north, otherNorth] = testData.north.list;
     const [historyQuery, otherHistoryQuery] = testData.historyQueries.listLight;
-    southService.list.mock.mockImplementation(() => [south, otherSouth].map(entity => ({ ...entity, itemCount: 0, enabledItemCount: 0 })));
-    northService.list.mock.mockImplementation(() => [north, otherNorth]);
-    historyQueryService.list.mock.mockImplementation(() => [historyQuery, otherHistoryQuery]);
+    southService.list.mock.mockImplementation(() =>
+      [south, otherSouth].map(entity => ({ ...entity, enabled: true, itemCount: 0, enabledItemCount: 0 }))
+    );
+    northService.list.mock.mockImplementation(() => [north, otherNorth].map(entity => ({ ...entity, enabled: true })));
+    historyQueryService.list.mock.mockImplementation(() =>
+      [historyQuery, otherHistoryQuery].map(entity => ({ ...entity, status: 'RUNNING' as const }))
+    );
     engine.getSouth.mock.mockImplementation(id => {
       if (id !== south.id) {
         throw new Error('not in the engine');
@@ -858,6 +862,21 @@ describe('OIBus Service', () => {
       { type: 'history-query', id: historyQuery.id, name: historyQuery.name, side: 'north', status: 'unknown' },
       { type: 'registration', id: null, name: null, side: null, status: 'changed' }
     ]);
+  });
+
+  it('should not list the stopped connectors and history queries, whose page shows no identity refused', () => {
+    const [south] = testData.south.list;
+    const [north] = testData.north.list;
+    const [historyQuery] = testData.historyQueries.listLight;
+    southService.list.mock.mockImplementation(() => [{ ...south, enabled: false, itemCount: 0, enabledItemCount: 0 }]);
+    northService.list.mock.mockImplementation(() => [{ ...north, enabled: false }]);
+    historyQueryService.list.mock.mockImplementation(() => [{ ...historyQuery, status: 'FINISHED' as const }]);
+    Object.assign(oIAnalyticsRegistrationService, { pendingServerIdentity: null });
+
+    assert.deepStrictEqual(service.getServerIdentityReviews(), []);
+    assert.strictEqual(engine.getSouth.mock.callCount(), 0);
+    assert.strictEqual(engine.getNorth.mock.callCount(), 0);
+    assert.strictEqual(engine.getHistoryQuery.mock.callCount(), 0);
   });
 
   it('should list nothing to review when every server is trusted', () => {
