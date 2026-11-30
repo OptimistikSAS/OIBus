@@ -522,10 +522,7 @@ describe('South Modbus', () => {
       settings: { ...configuration.settings, batchQuery: true }
     };
     const disconnectMock = mock.fn(async (): Promise<void> => undefined);
-    const addContentMock = mock.fn(
-      async (_data: OIBusContent, _queryTime: Instant, _items: Array<SouthConnectorItemEntity<SouthItemSettings>>): Promise<void> =>
-        undefined
-    );
+    const addContentMock = mock.fn<SouthModbusClass['addContent']>(async () => undefined);
     south.disconnect = disconnectMock;
     south.addContent = addContentMock;
 
@@ -560,7 +557,7 @@ describe('South Modbus', () => {
       settings: { ...configuration.settings, batchQuery: true }
     };
     const disconnectMock = mock.fn(async (): Promise<void> => undefined);
-    const addContentMock = mock.fn(async (_data: OIBusContent): Promise<void> => undefined);
+    const addContentMock = mock.fn<SouthModbusClass['addContent']>(async () => undefined);
     south.disconnect = disconnectMock;
     south.addContent = addContentMock;
 
@@ -615,7 +612,7 @@ describe('South Modbus', () => {
     const modbusClient = {};
     (south as unknown as Record<string, unknown>)['modbusClient'] = modbusClient;
     const disconnectMock = mock.fn(async (): Promise<void> => undefined);
-    const addContentMock = mock.fn(async (_data: OIBusContent): Promise<void> => undefined);
+    const addContentMock = mock.fn<SouthModbusClass['addContent']>(async () => undefined);
     south.disconnect = disconnectMock;
     south.addContent = addContentMock;
 

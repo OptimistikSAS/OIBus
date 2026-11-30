@@ -169,7 +169,7 @@ describe('HistoryQuery enabled', () => {
     await historyQuery.start();
     let releaseSpace!: () => void;
     north.waitForCacheSpace = mock.fn(() => new Promise<void>(resolve => (releaseSpace = resolve)));
-    const content = { type: 'time-values', content: [] } as OIBusContent;
+    const content = { type: 'record-list', content: [] } as OIBusContent;
     const source = { source: 'south', southId: 'id', queryTime: '', items: [] } as unknown as CacheMetadataSource;
 
     const caching = historyQuery.cacheContent(content, source);
@@ -189,7 +189,7 @@ describe('HistoryQuery enabled', () => {
       signal = waitSignal;
     });
     await historyQuery.cacheContent(
-      { type: 'time-values', content: [] } as OIBusContent,
+      { type: 'record-list', content: [] } as OIBusContent,
       {
         source: 'south'
       } as unknown as CacheMetadataSource
@@ -208,7 +208,7 @@ describe('HistoryQuery enabled', () => {
     // A restart waits again
     await historyQuery.start();
     await historyQuery.cacheContent(
-      { type: 'time-values', content: [] } as OIBusContent,
+      { type: 'record-list', content: [] } as OIBusContent,
       {
         source: 'south'
       } as unknown as CacheMetadataSource

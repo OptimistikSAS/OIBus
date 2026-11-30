@@ -451,6 +451,40 @@ describe('CacheService', () => {
     );
   });
 
+  it('should not queue again at startup an entry already removed whose files are still locked', async () => {
+    mockDisk({
+      [service.cacheFolder]: { file1: fileList[0].metadata, sent: fileList[1].metadata },
+      [service.errorFolder]: {},
+      [service.archiveFolder]: {}
+    });
+    service['pendingRemovals'] = {
+      cache: new Map([
+        ['sent', fileList[1].metadata.contentSize],
+        // Its metadata is already gone: nothing left to remove or count
+        ['gone', 100]
+      ]),
+      error: new Map(),
+      archive: new Map()
+    };
+    rmMock.mock.mockImplementation(async () => {
+      throw new Error('EBUSY');
+    });
+
+    await service.start();
+
+    assert.deepStrictEqual(
+      service['queue'].map(element => element.filename),
+      ['file1']
+    );
+    assert.deepStrictEqual([...service['pendingRemovals'].cache.keys()], ['sent']);
+    // Still on disk: still counted
+    assert.deepStrictEqual(service.getCacheContentSizes(), { cache: 200, error: 0, archive: 0 });
+    assert.deepStrictEqual(
+      rmMock.mock.calls.map(c => c.arguments[0]),
+      [path.join(service.cacheFolder, METADATA_FOLDER, 'sent')]
+    );
+  });
+
   it('should remove the metadata files without content at startup', async () => {
     const metadataFiles: Record<string, Array<string>> = {
       // "added" got its content and metadata written between the two listings: it is not an orphan
@@ -504,6 +538,45 @@ describe('CacheService', () => {
     assert.deepStrictEqual(service.getCacheContentSizes(), { cache: 200, error: 0, archive: 0 });
   });
 
+  it('should queue the content added while the cache folder is scanned', async () => {
+    utilsExports.generateRandomId.mock.mockImplementation(() => 'added');
+    writeFileMock.mock.mockImplementation(async () => undefined);
+    readdirMock.mock.mockImplementation(async (folder: string) =>
+      folder === path.join(service.cacheFolder, METADATA_FOLDER) || folder === path.join(service.cacheFolder, CONTENT_FOLDER)
+        ? ['file1']
+        : []
+    );
+    // A south keeps sending data while the north restarts: content is added once the folders are listed
+    readFileMock.mock.mockImplementation(async () => {
+      await service.addCacheContent(Buffer.from('abc'), { contentType: 'file' });
+      return JSON.stringify(fileList[0].metadata);
+    });
+
+    await service.start();
+
+    // Missing from the scan, it used to stay in the cache folder, never sent nor removed
+    assert.deepStrictEqual(
+      service['queue'].map(element => element.filename),
+      ['file1', 'added']
+    );
+    assert.deepStrictEqual(service.getCacheContentSizes(), { cache: 103, error: 0, archive: 0 });
+    assert.strictEqual(service.getNumberOfRawFilesInQueue(), 1);
+    assert.strictEqual(service['addedWhileRebuilding'], null);
+  });
+
+  it('should wait for the end of the scan before updating the cache content', async () => {
+    readdirMock.mock.mockImplementation(async () => []);
+    const startPromise = service.start();
+    const order: Array<string> = [];
+    const updatePromise = service
+      .updateCacheContent({ cache: { remove: [], move: [] }, error: { remove: [], move: [] }, archive: { remove: [], move: [] } })
+      .then(() => order.push('update'));
+    await startPromise.then(() => order.push('start'));
+    await updatePromise;
+
+    assert.deepStrictEqual(order, ['start', 'update']);
+  });
+
   it('should drop the queued entries whose content is missing instead of sending them', async () => {
     const missing1 = { filename: 'missing1', metadata: { ...fileList[2].metadata, contentSize: 10 } };
     const missing2 = { filename: 'missing2', metadata: { ...fileList[4].metadata, contentSize: 20 } };
@@ -528,10 +601,10 @@ describe('CacheService', () => {
     assert.deepStrictEqual(
       rmMock.mock.calls.map(c => c.arguments[0]),
       [
-        path.join(service.cacheFolder, CONTENT_FOLDER, 'missing1'),
         path.join(service.cacheFolder, METADATA_FOLDER, 'missing1'),
-        path.join(service.cacheFolder, CONTENT_FOLDER, 'missing2'),
-        path.join(service.cacheFolder, METADATA_FOLDER, 'missing2')
+        path.join(service.cacheFolder, CONTENT_FOLDER, 'missing1'),
+        path.join(service.cacheFolder, METADATA_FOLDER, 'missing2'),
+        path.join(service.cacheFolder, CONTENT_FOLDER, 'missing2')
       ]
     );
     assert.ok(
@@ -755,7 +828,7 @@ describe('CacheService', () => {
 
     assert.deepStrictEqual(
       rmMock.mock.calls.map(c => c.arguments[0]),
-      [path.join(service.cacheFolder, CONTENT_FOLDER, 'random'), path.join(service.cacheFolder, METADATA_FOLDER, 'random')]
+      [path.join(service.cacheFolder, METADATA_FOLDER, 'random'), path.join(service.cacheFolder, CONTENT_FOLDER, 'random')]
     );
     assert.strictEqual(service.cacheIsEmpty(), true);
     assert.deepStrictEqual(service.getCacheContentSizes(), { cache: 0, error: 0, archive: 0 });
@@ -788,6 +861,98 @@ describe('CacheService', () => {
     } finally {
       await fs.rm(tmpFolder, { recursive: true, force: true });
     }
+  });
+
+  it('should not send again after a restart an entry removed whose files could not be deleted', async () => {
+    // On a real disk: the removal to retry must survive a new instance of the service
+    mock.restoreAll();
+    utilsExports.generateRandomId.mock.mockImplementation(() => 'locked');
+    const baseFolder = await fs.mkdtemp(path.join(os.tmpdir(), 'oibus-cache-'));
+    const [tmpFolder, errorFolder, archiveFolder] = ['cache', 'error', 'archive'].map(folder => path.join(baseFolder, folder));
+    try {
+      for (const folder of [tmpFolder, errorFolder, archiveFolder]) {
+        await fs.mkdir(path.join(folder, CONTENT_FOLDER), { recursive: true });
+        await fs.mkdir(path.join(folder, METADATA_FOLDER), { recursive: true });
+      }
+      service = new CacheService(logger, tmpFolder, errorFolder, archiveFolder);
+      await service.start();
+      await service.addCacheContent(Buffer.from('[1]'), { contentType: 'any' });
+
+      // Sent, but its metadata is locked (by an antivirus...) until OIBus restarts
+      const realRm = fs.rm;
+      const lockedMetadata = path.join(tmpFolder, METADATA_FOLDER, 'locked');
+      const lockedRm = mock.method(fs, 'rm', async (filePath: string, options: Parameters<typeof fs.rm>[1]) => {
+        if (filePath === lockedMetadata) {
+          throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' });
+        }
+        return realRm(filePath, options);
+      });
+      await service.updateCacheContent({
+        cache: { remove: ['locked'], move: [] },
+        error: { remove: [], move: [] },
+        archive: { remove: [], move: [] }
+      });
+      assert.deepStrictEqual(JSON.parse(await fs.readFile(path.join(tmpFolder, 'pending-removals.json'), { encoding: 'utf8' })), {
+        cache: [['locked', 3]],
+        error: [],
+        archive: []
+      });
+      service.stop();
+      lockedRm.mock.restore();
+
+      const restarted = new CacheService(logger, tmpFolder, errorFolder, archiveFolder);
+      await restarted.start();
+
+      // Not queued again: removed at startup instead
+      assert.strictEqual(await restarted.getCacheContentToSend(100), null);
+      assert.strictEqual(restarted.cacheIsEmpty(), true);
+      assert.deepStrictEqual(restarted.getCacheContentSizes(), { cache: 0, error: 0, archive: 0 });
+      assert.deepStrictEqual(await fs.readdir(path.join(tmpFolder, METADATA_FOLDER)), []);
+      assert.deepStrictEqual(await fs.readdir(path.join(tmpFolder, CONTENT_FOLDER)), []);
+      assert.deepStrictEqual((await fs.readdir(tmpFolder)).sort(), [CONTENT_FOLDER, METADATA_FOLDER].sort());
+      restarted.stop();
+    } finally {
+      await fs.rm(baseFolder, { recursive: true, force: true });
+    }
+  });
+
+  it('should not leave the temporary file of the removals to retry behind', async () => {
+    renameMock.mock.mockImplementation(async () => {
+      throw Object.assign(new Error('EPERM'), { code: 'EPERM' });
+    });
+    rmMock.mock.mockImplementation(async (filePath: string) => {
+      if (!filePath.endsWith('.tmp')) {
+        throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' });
+      }
+    });
+
+    await service['deleteCacheEntry']('cache', 'file', 0);
+
+    assert.ok(logger.warn.mock.calls.some(c => String(c.arguments[0]).startsWith('Could not save the removals to retry into')));
+    assert.ok(rmMock.mock.calls.some(c => c.arguments[0] === path.join(service.cacheFolder, 'pending-removals.json.tmp')));
+  });
+
+  it('should start even when the removals to retry cannot be read or saved', async () => {
+    readdirMock.mock.mockImplementation(async () => []);
+    readFileMock.mock.mockImplementation(async () => 'not json');
+
+    await service.start();
+
+    assert.ok(
+      logger.warn.mock.calls.some(c => String(c.arguments[0]).startsWith('Could not parse the removals to retry from')),
+      'a corrupted file is reported'
+    );
+    assert.strictEqual(service.cacheIsEmpty(), true);
+
+    // A failing save does not fail the removal
+    writeFileMock.mock.mockImplementation(async () => {
+      throw new Error('ENOSPC');
+    });
+    rmMock.mock.mockImplementation(async () => {
+      throw new Error('EBUSY');
+    });
+    assert.strictEqual(await service['deleteCacheEntry']('cache', 'file', 0), false);
+    assert.ok(logger.warn.mock.calls.some(c => String(c.arguments[0]).startsWith('Could not save the removals to retry into')));
   });
 
   describe('Debounce Logging', () => {
@@ -1015,7 +1180,7 @@ describe('CacheService', () => {
         )
       );
 
-      const deleteCacheEntry = mock.fn(async () => undefined);
+      const deleteCacheEntry = mock.fn(async () => true);
       service['deleteCacheEntry'] = deleteCacheEntry;
 
       const result = await service['accumulateContent'](queueItems, 0);
@@ -1025,7 +1190,7 @@ describe('CacheService', () => {
 
       // Verify Error Handling
       assert.ok(logger.error.mock.calls.some(c => String(c.arguments[0]).includes('Error while reading file')));
-      assert.deepStrictEqual(deleteCacheEntry.mock.calls[0].arguments, ['cache', 'bad.json']);
+      assert.deepStrictEqual(deleteCacheEntry.mock.calls[0].arguments, ['cache', 'bad.json', fileList[1].metadata.contentSize]);
       assert.strictEqual(
         service['queue'].find(f => f.filename === 'bad.json'),
         undefined
@@ -1046,7 +1211,7 @@ describe('CacheService', () => {
           async () => JSON.stringify({ timestamps: ['t'], values: [[1]], references: ['p'] })
         )
       );
-      const deleteCacheEntry = mock.fn(async () => undefined);
+      const deleteCacheEntry = mock.fn(async () => true);
       service['deleteCacheEntry'] = deleteCacheEntry;
 
       const result = await service['accumulateContent'](queueItems, 0);
@@ -1181,7 +1346,7 @@ describe('CacheService', () => {
       // Merged file is smaller than the sum of its parts: one pair of JSON brackets is gone
       const overwriteCacheFile = mock.fn<CacheServiceType['overwriteCacheFile']>(async () => 21);
       service['overwriteCacheFile'] = overwriteCacheFile;
-      const deleteCacheEntry = mock.fn<CacheServiceType['deleteCacheEntry']>(async () => undefined);
+      const deleteCacheEntry = mock.fn<CacheServiceType['deleteCacheEntry']>(async () => true);
       service['deleteCacheEntry'] = deleteCacheEntry;
 
       await service.compactQueue(100, 'typeB'); // nothing to do on this type
@@ -1230,6 +1395,62 @@ describe('CacheService', () => {
       assert.strictEqual(logger.error.mock.calls.length, 0);
     });
 
+    it('should keep counting a merged file that cannot be deleted yet, and retry its removal', async () => {
+      const item1 = { filename: '1.json', metadata: { contentType: 'typeA', contentSize: 10 } as CacheMetadata };
+      const item2 = { filename: '2.json', metadata: { contentType: 'typeA', contentSize: 12 } as CacheMetadata };
+      service['queue'] = [item1, item2];
+      service['cacheSize'] = { cache: 22, error: 0, archive: 0 };
+      service['accumulateContent'] = mock.fn(async () => ({
+        newListOfContent: [{ a: 1 }, { b: 2 }],
+        remainder: [],
+        compactedFiles: [item1, item2]
+      }));
+      service['overwriteCacheFile'] = mock.fn(async () => 21);
+      // The merged file is locked: its metadata is removed, not its content
+      rmMock.mock.mockImplementation(async (filePath: string) => {
+        if (filePath === path.join(service.cacheFolder, CONTENT_FOLDER, '2.json')) {
+          throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' });
+        }
+      });
+
+      await service.compactQueue(100, 'typeA');
+
+      // Out of the queue (its elements are in 1.json), but still on disk: counted until removed, so a history query
+      // does not finish with it left behind
+      assert.deepStrictEqual(service['queue'], [item1]);
+      assert.strictEqual(service['cacheSize'].cache, 33);
+      assert.strictEqual(service.cacheIsEmpty(), false);
+
+      // Removed at the next send
+      rmMock.mock.mockImplementation(async () => undefined);
+      service['queue'] = [];
+      assert.strictEqual(await service.getCacheContentToSend(100), null);
+      assert.strictEqual(service['cacheSize'].cache, 21);
+      assert.strictEqual(service.cacheIsEmpty(), true);
+    });
+
+    it('should save the removals to retry once per compaction', async () => {
+      const items = ['1.json', '2.json', '3.json', '4.json'].map(filename => ({
+        filename,
+        metadata: { contentType: 'typeA', contentSize: 10 } as CacheMetadata
+      }));
+      service['queue'] = [...items];
+      service['cacheSize'] = { cache: 40, error: 0, archive: 0 };
+      service['accumulateContent'] = mock.fn(async () => ({ newListOfContent: [{ a: 1 }], remainder: [], compactedFiles: [...items] }));
+      service['overwriteCacheFile'] = mock.fn(async () => 10);
+      // Every merged file is locked
+      rmMock.mock.mockImplementation(async () => {
+        throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' });
+      });
+
+      await service.compactQueue(100, 'typeA');
+
+      assert.strictEqual(service['pendingRemovals'].cache.size, 3);
+      // Not once per locked file
+      assert.strictEqual(writeFileMock.mock.calls.length, 1);
+      assert.strictEqual(renameMock.mock.calls.length, 1);
+    });
+
     it('should handle remainder by writing to last file', async () => {
       const item1 = { filename: '1.json', metadata: { contentType: 'typeA', contentSize: 10 } as CacheMetadata };
       const item2 = { filename: '2.json', metadata: { contentType: 'typeA', contentSize: 12 } as CacheMetadata };
@@ -1250,7 +1471,7 @@ describe('CacheService', () => {
         )
       );
       service['overwriteCacheFile'] = overwriteCacheFile;
-      service['deleteCacheEntry'] = mock.fn(async () => undefined);
+      service['deleteCacheEntry'] = mock.fn(async () => true);
 
       await service.compactQueue(1, 'typeA');
 
@@ -1280,7 +1501,7 @@ describe('CacheService', () => {
       service['accumulateContent'] = accumulateContent;
       const overwriteCacheFile = mock.fn(async () => 0);
       service['overwriteCacheFile'] = overwriteCacheFile;
-      const deleteCacheEntry = mock.fn(async () => undefined);
+      const deleteCacheEntry = mock.fn(async () => true);
       service['deleteCacheEntry'] = deleteCacheEntry;
 
       await service.compactQueue(100, 'typeA');
@@ -1399,63 +1620,137 @@ describe('CacheService', () => {
       assert.ok(logger.trace.mock.calls.some(c => String(c.arguments[0]).includes('removed from cache')));
     });
 
-    it('should handle errors during removal', async () => {
-      const filename = 'file.json';
-      const metadata = { contentSize: 100 } as CacheMetadata;
+    it('should remove the metadata before the content', async () => {
+      service['readCacheMetadataFile'] = mock.fn(async () => ({ contentSize: 100 }) as CacheMetadata);
 
-      service['readCacheMetadataFile'] = mock.fn(async () => metadata);
-      service['deleteCacheEntry'] = mock.fn(async () => {
-        throw new Error('Rm Error');
+      await service['removeContent']('cache', 'file.json');
+
+      const rmOptions = { recursive: true, force: true, maxRetries: 5, retryDelay: 100 };
+      assert.deepStrictEqual(
+        rmMock.mock.calls.map(c => c.arguments),
+        [
+          [path.join(service.cacheFolder, METADATA_FOLDER, 'file.json'), rmOptions],
+          [path.join(service.cacheFolder, CONTENT_FOLDER, 'file.json'), rmOptions]
+        ]
+      );
+    });
+
+    it('should keep a removed entry out of the queue and retry deleting its files when they are locked', async () => {
+      const filename = 'file.json';
+      const metadata = { ...fileList[2].metadata, contentSize: 100 };
+      service['queue'] = [{ filename, metadata }];
+      service['recomputeQueueCounters']();
+      service['cacheSize'] = { cache: 100, error: 0, archive: 0 };
+      readFileMock.mock.mockImplementation(async () => JSON.stringify(metadata));
+      // The content file is locked (antivirus...) on the first attempt only
+      let contentLocked = true;
+      rmMock.mock.mockImplementation(async (filePath: string) => {
+        if (filePath.includes(CONTENT_FOLDER) && contentLocked) {
+          contentLocked = false;
+          throw new Error('EBUSY');
+        }
       });
 
-      await service['removeContent']('archive', filename);
+      await service.updateCacheContent({
+        cache: { remove: [filename], move: [] },
+        error: { remove: [], move: [] },
+        archive: { remove: [], move: [] }
+      });
 
-      assert.ok(logger.error.mock.calls.some(c => String(c.arguments[0]).includes('Error while removing file')));
+      // Never sent again, but not forgotten: its size is still counted and the cache is not empty
+      assert.strictEqual(service['queue'].length, 0);
+      assert.strictEqual(service.getNumberOfRawFilesInQueue(), 0);
+      assert.strictEqual(service.getCacheContentSizes().cache, 100);
+      assert.strictEqual(service.cacheIsEmpty(), false);
+      assert.deepStrictEqual(
+        logger.warn.mock.calls.map(c => c.arguments[0]),
+        [
+          `Could not remove file "${path.join(service.cacheFolder, CONTENT_FOLDER, filename)}" from cache, the removal will be retried: EBUSY`
+        ]
+      );
+
+      // The next send retries the removal
+      assert.strictEqual(await service.getCacheContentToSend(100), null);
+
+      assert.strictEqual(service.getCacheContentSizes().cache, 0);
+      assert.strictEqual(service.cacheIsEmpty(), true);
+      assert.strictEqual(service['pendingRemovals'].cache.size, 0);
+      assert.ok(logger.info.mock.calls.some(c => c.arguments[0] === '1 file(s) that previously could not be removed are now removed'));
+    });
+
+    it('should log the failed retries of a removal as trace', async () => {
+      service['pendingRemovals'] = { cache: new Map(), error: new Map([['file.json', 100]]), archive: new Map() };
+      service['cacheSize'] = { cache: 0, error: 100, archive: 0 };
+      rmMock.mock.mockImplementation(async () => {
+        throw new Error('EPERM');
+      });
+
+      await service['retryPendingRemovals']();
+
+      assert.strictEqual(logger.warn.mock.calls.length, 0);
+      assert.ok(logger.trace.mock.calls.some(c => String(c.arguments[0]).includes('the removal will be retried: EPERM')));
+      assert.deepStrictEqual(service.getCacheContentSizes(), { cache: 0, error: 100, archive: 0 });
+      // A removal pending in the error folder leaves nothing to send or clean in the cache folder
+      assert.strictEqual(service.cacheIsEmpty(), true);
+    });
+
+    it('should not retry the removals while a retry is already running', async () => {
+      service['pendingRemovals'] = { cache: new Map([['file.json', 100]]), error: new Map(), archive: new Map() };
+      service['retryingRemovals'] = true;
+
+      await service['retryPendingRemovals']();
+
+      assert.strictEqual(rmMock.mock.calls.length, 0);
     });
 
     it('should handle empty metadata', async () => {
       const filename = 'file.json';
 
       service['readCacheMetadataFile'] = mock.fn(async () => null);
-      const deleteCacheEntry = mock.fn(async () => undefined);
-      service['deleteCacheEntry'] = deleteCacheEntry;
 
       await service['removeContent']('archive', filename);
 
-      assert.strictEqual(deleteCacheEntry.mock.calls.length, 0);
+      assert.strictEqual(rmMock.mock.calls.length, 0);
     });
   });
 
-  it('should delete cache entry content before its metadata', async () => {
-    await service['deleteCacheEntry']('error', 'file');
+  it('should delete cache entry metadata before its content', async () => {
+    const deleted = await service['deleteCacheEntry']('error', 'file', 10);
 
     const rmOptions = { recursive: true, force: true, maxRetries: 5, retryDelay: 100 };
+    assert.strictEqual(deleted, true);
     assert.deepStrictEqual(
       rmMock.mock.calls.map(c => c.arguments),
       [
-        [path.join(service.errorFolder, CONTENT_FOLDER, 'file'), rmOptions],
-        [path.join(service.errorFolder, METADATA_FOLDER, 'file'), rmOptions]
+        [path.join(service.errorFolder, METADATA_FOLDER, 'file'), rmOptions],
+        [path.join(service.errorFolder, CONTENT_FOLDER, 'file'), rmOptions]
       ]
     );
     assert.strictEqual(logger.warn.mock.calls.length, 0);
+    assert.strictEqual(service['pendingRemovals'].error.size, 0);
   });
 
-  it('should keep the metadata when the cache entry content cannot be deleted', async () => {
+  it('should retry deleting a cache entry whose files cannot be deleted yet', async () => {
+    service['cacheSize'] = { cache: 10, error: 0, archive: 0 };
     rmMock.mock.mockImplementation(async () => {
       throw new Error('EBUSY');
     });
 
-    await service['deleteCacheEntry']('cache', 'file');
+    const deleted = await service['deleteCacheEntry']('cache', 'file', 10);
 
-    // The metadata still tracks the content left on disk
-    assert.deepStrictEqual(
-      rmMock.mock.calls.map(c => c.arguments[0]),
-      [path.join(service.cacheFolder, CONTENT_FOLDER, 'file')]
-    );
+    assert.strictEqual(deleted, false);
     assert.deepStrictEqual(
       logger.warn.mock.calls.map(c => c.arguments[0]),
-      ['Could not delete cache entry "file" from cache: EBUSY']
+      [`Could not remove file "${path.join(service.cacheFolder, METADATA_FOLDER, 'file')}" from cache, the removal will be retried: EBUSY`]
     );
+    // Still counted, and keeps the cache from being reported empty, until removed
+    assert.deepStrictEqual([...service['pendingRemovals'].cache], [['file', 10]]);
+    assert.strictEqual(service.cacheIsEmpty(), false);
+
+    rmMock.mock.mockImplementation(async () => undefined);
+    assert.strictEqual(await service.getCacheContentToSend(100), null);
+    assert.strictEqual(service.cacheIsEmpty(), true);
+    assert.deepStrictEqual(service.getCacheContentSizes(), { cache: 0, error: 0, archive: 0 });
   });
 
   it('should empty cache', async () => {
@@ -1477,9 +1772,54 @@ describe('CacheService', () => {
     await service.removeAllCacheContent();
 
     assert.strictEqual(readdirMock.mock.calls.length, 6);
-    assert.strictEqual(rmMock.mock.calls.length, 18);
-    assert.strictEqual(logger.error.mock.calls.length, 6);
+    // Metadata then content of each listed entry; the locked ones stop at their metadata
+    assert.strictEqual(rmMock.mock.calls.length, 15);
+    assert.strictEqual(logger.warn.mock.calls.length, 3);
+    // The locked ones are retried instead of being left on disk, and sent again once scanned after a restart
+    assert.deepStrictEqual(
+      (['cache', 'error', 'archive'] as const).map(folder => [...service['pendingRemovals'][folder]]),
+      [[['bad', 0]], [['bad', 0]], [['bad', 0]]]
+    );
+    assert.strictEqual(service.cacheIsEmpty(), false);
+    assert.deepStrictEqual(
+      renameMock.mock.calls.map(c => c.arguments[1]),
+      [path.join(service.cacheFolder, 'pending-removals.json')]
+    );
+    assert.deepStrictEqual(service.getCacheContentSizes(), { cache: 0, error: 0, archive: 0 });
     assert.ok(emitEventMock.mock.calls.some(c => c.arguments[0] === 'cache-size'));
+  });
+
+  it('should keep the content added while the cache is emptied', async () => {
+    utilsExports.generateRandomId.mock.mockImplementation(
+      seq(
+        () => 'listed',
+        () => 'added'
+      )
+    );
+    writeFileMock.mock.mockImplementation(async () => undefined);
+    rmMock.mock.mockImplementation(async () => undefined);
+    // A south keeps sending data during the reset: one entry is listed (so removed), one is added after
+    readdirMock.mock.mockImplementation(async (folder: string) => {
+      if (folder === path.join(service.cacheFolder, METADATA_FOLDER)) {
+        await service.addCacheContent(Buffer.from('ab'), { contentType: 'any' });
+        return ['listed'];
+      }
+      if (folder === path.join(service.cacheFolder, CONTENT_FOLDER)) {
+        await service.addCacheContent(Buffer.from('abc'), { contentType: 'any' });
+        return ['listed'];
+      }
+      return [];
+    });
+
+    await service.removeAllCacheContent();
+
+    // Not removed: it used to be dropped from the queue but left on disk, never sent nor removed
+    assert.deepStrictEqual(
+      service['queue'].map(element => element.filename),
+      ['added']
+    );
+    assert.deepStrictEqual(service.getCacheContentSizes(), { cache: 3, error: 0, archive: 0 });
+    assert.strictEqual(service['addedWhileRebuilding'], null);
   });
 
   it('should release the update lock when emptying the cache fails', async () => {
