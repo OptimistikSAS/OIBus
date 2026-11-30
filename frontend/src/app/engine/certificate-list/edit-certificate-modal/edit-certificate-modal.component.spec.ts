@@ -99,6 +99,22 @@ describe('EditCertificateModalComponent', () => {
       expect(certificateService.create).not.toHaveBeenCalled();
     });
 
+    test('should not save a key size out of bounds', async () => {
+      await tester.name.fill('cert1');
+      await tester.fillCertificateOptions();
+
+      for (const [keySize, message] of [
+        ['1024', 'This field must be at least 2,048'],
+        ['16385', 'This field must be at most 16,384']
+      ]) {
+        await tester.keySize.fill(keySize);
+        await tester.saveButton.click();
+
+        await expect.element(tester.validationErrors).toHaveTextContent(message);
+      }
+      expect(certificateService.create).not.toHaveBeenCalled();
+    });
+
     test('should save if valid', async () => {
       const createdCertificate: CertificateDTO = { ...certificateToUpdate, name: 'cert1' };
       certificateService.create.mockReturnValue(of(createdCertificate));

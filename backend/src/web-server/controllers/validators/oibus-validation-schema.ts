@@ -69,7 +69,9 @@ const certificateSchema: Joi.ObjectSchema = Joi.object({
     organizationName: Joi.string().required(),
     stateOrProvinceName: Joi.string().required(),
     daysBeforeExpiry: Joi.number().min(1),
-    keySize: Joi.number().min(1)
+    // RSA keys of at least 2048 bits, as security policies such as OPC UA Basic256Sha256 require; beyond 16384 bits, the
+    // generation takes minutes
+    keySize: Joi.number().integer().min(2048).max(16384)
   }).when('regenerateCertificate', {
     is: true,
     then: Joi.required(),
