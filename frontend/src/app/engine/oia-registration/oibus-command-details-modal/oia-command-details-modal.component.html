@@ -180,7 +180,8 @@
                 [translateParams]="{ ipFilterId: cmd.ipFilterId }"
               ></li>
             }
-            @case ('create-certificate') {
+            @case ('create-certificate')
+            @case ('import-certificate') {
               <ng-container [ngTemplateOutlet]="content" [ngTemplateOutletContext]="{ $implicit: cmd.commandContent }" />
             }
             @case ('update-certificate') {

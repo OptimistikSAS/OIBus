@@ -6,6 +6,7 @@ import { DateTime } from 'luxon';
 import { CertificateOptions } from '../../shared/model/api/certificate.model';
 import { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
 import { CryptoSettings } from '../../shared/model/domain/engine.model';
+import { OIAnalyticsEncryptedSecretDTO } from '../../shared/model/oia/command.model';
 
 const SECRET_ENCRYPTION_ALGORITHM = 'aes-256-gcm';
 // An encrypted secret is the base64 of nonce | ciphertext | authentication tag
@@ -290,19 +291,34 @@ export default class EncryptionService<TInitialized extends boolean = false> {
    * @param privateKeys the current private key, then the previous one if any
    */
   decryptTextWithPrivateKey(encryptedText: string, privateKeys: Array<string>): string {
+    return this.privateDecrypt(Buffer.from(encryptedText, 'base64'), privateKeys).toString();
+  }
+
+  /**
+   * Decrypt a secret too large for RSA-OAEP (a private key in PEM format), encrypted by OIAnalytics with the public key of
+   * OIBus: its AES-256-GCM key is decrypted with the private key of OIBus, then the secret with this AES key.
+   * @param privateKeys the current private key, then the previous one if any
+   */
+  decryptSecretWithPrivateKey(secret: OIAnalyticsEncryptedSecretDTO, privateKeys: Array<string>): string {
+    const key = this.privateDecrypt(Buffer.from(secret.encryptedKey, 'base64'), privateKeys);
+    const iv = Buffer.from(secret.iv, 'base64');
+    const data = Buffer.from(secret.ciphertext, 'base64');
+    if (key.length !== 32 || iv.length !== NONCE_LENGTH || data.length < AUTH_TAG_LENGTH) {
+      throw new Error('Invalid encrypted secret');
+    }
+    const decipher = crypto.createDecipheriv(SECRET_ENCRYPTION_ALGORITHM, key, iv, { authTagLength: AUTH_TAG_LENGTH });
+    decipher.setAuthTag(data.subarray(data.length - AUTH_TAG_LENGTH));
+    return Buffer.concat([decipher.update(data.subarray(0, data.length - AUTH_TAG_LENGTH)), decipher.final()]).toString('utf8');
+  }
+
+  /**
+   * Decrypt data encrypted with the public key of OIBus (RSA-OAEP, SHA-256), trying the private keys in turn.
+   */
+  private privateDecrypt(data: Buffer, privateKeys: Array<string>): Buffer {
     let lastError: unknown = new Error('No private key to decrypt the text');
     for (const privateKey of privateKeys) {
       try {
-        return crypto
-          .privateDecrypt(
-            {
-              key: privateKey,
-              padding: crypto.constants.RSA_PKCS1_OAEP_PADDING,
-              oaepHash: 'sha256'
-            },
-            Buffer.from(encryptedText, 'base64')
-          )
-          .toString();
+        return crypto.privateDecrypt({ key: privateKey, padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, data);
       } catch (error: unknown) {
         lastError = error;
       }

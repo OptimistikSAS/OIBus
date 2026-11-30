@@ -2771,6 +2771,7 @@
       "update-ip-filter": "Mettre à jour le filtre IP",
       "delete-ip-filter": "Supprimer le filtre IP",
       "create-certificate": "Créer un certificat",
+      "import-certificate": "Importer un certificat",
       "update-certificate": "Mettre à jour le certificat",
       "delete-certificate": "Supprimer le certificat",
       "create-south": "Créer un connecteur South",
