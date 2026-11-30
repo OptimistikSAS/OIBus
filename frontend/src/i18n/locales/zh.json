@@ -3461,6 +3461,10 @@
     "title": "OIAnalytics 注册",
     "registration": {
       "title": "注册 OIBus",
+      "section": {
+        "connection": "连接",
+        "intervals": "间隔"
+      },
       "host": "主机",
       "certificate-validation": {
         "title": "服务器证书验证",
