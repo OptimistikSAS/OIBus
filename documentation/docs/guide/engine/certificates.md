@@ -19,14 +19,18 @@ The displayed expiry is the certificate's actual `notAfter` date.
 
 ## Importing a certificate signed by your own CA {#importing-a-certificate-signed-by-your-own-ca}
 
-Use the **upload** button to import an existing certificate instead of generating one. You must supply:
+Click **Import** to import an existing certificate instead of generating one. You must supply:
 
-- **Certificate file** (required) — the leaf certificate, PEM (`.pem`, `.crt`, `.cer`) or DER (`.der`, `.cer`) encoded.
-- **Private key file** (required) — the matching private key, PKCS#1 (`-----BEGIN RSA PRIVATE KEY-----`) or PKCS#8
+- **Certificate** (required) — the leaf certificate, PEM (`.pem`, `.crt`, `.cer`) or DER (`.der`, `.cer`) encoded.
+- **Private key** (required) — the matching private key, PKCS#1 (`-----BEGIN RSA PRIVATE KEY-----`) or PKCS#8
   (`-----BEGIN PRIVATE KEY-----`), PEM or DER encoded. Encrypted keys are accepted — supply the passphrase in the
-  **Private key passphrase** field.
-- **CA chain file** (optional) — the intermediate and root CA certificates. Because a DER file can only hold a single certificate, a
+  **Private key passphrase** field. A key encrypted with a legacy algorithm (DES, RC2) is refused: encrypt it again with
+  AES first (`openssl pkcs8 -topk8 -v2 aes-256-cbc -in private-key.pem -out private-key-aes.pem`).
+- **Certificate chain** (optional) — the intermediate and root CA certificates. Because a DER file can only hold a single certificate, a
   multi-certificate chain must be supplied as a concatenated PEM bundle.
+
+Each of them is chosen or dropped as a file, or pasted as PEM text with its **Paste** switch (a DER content can only be
+given as a file).
 
 OIBus verifies that the private key matches the certificate's public key and rejects the import otherwise. The expiry is read from the
 certificate itself. Only RSA keys are supported.
@@ -53,7 +57,7 @@ presents when it uses an internal or self-signed certificate:
 - the **certificate of a server** (self-signed, or any certificate trusted as is): the server must present exactly this
   certificate, whatever its host name.
 
-Click **Import**, select **Certificate trusted by OIBus**, and choose the certificate file (PEM, CRT, CER or DER). OIBus
+Click **Import**, select **Certificate trusted by OIBus**, and choose the certificate file (PEM, CRT, CER or DER) or paste its PEM text. OIBus
 tells a certification authority from a server certificate by its content, and shows the kind in the list. A trusted
 certificate is never offered where OIBus presents its own certificate (HTTPS, OPC UA), and it can be neither regenerated
 nor exported with a private key.
