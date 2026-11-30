@@ -50,6 +50,16 @@
       "groupSlug": "node-opcua",
       "schedule": ["before 3am on Monday"]
     },
+    // node-opcua-crypto (OPC UA certificates) depends on @peculiar/x509 2 and the asn1 packages of
+    // its release: a major bump of @peculiar/x509 alone ships two @peculiar stacks, and the hoisted
+    // node_modules duplicates the asn1-schema of the new one, whose registries then refuse each
+    // other's types (EC certificates can no longer be generated). Hold the majors until
+    // node-opcua-crypto moves to the same one.
+    {
+      "matchPackageNames": ["@peculiar/x509"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
 
     // ── AWS / Azure SDKs ──────────────────────────────────────────────────
     // @aws-sdk/* and @smithy/* form a monorepo; group them together.
