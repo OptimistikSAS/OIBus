@@ -490,6 +490,10 @@
     "title": "OIAnalytics registration",
     "registration": {
       "title": "Register OIBus",
+      "section": {
+        "connection": "Connection",
+        "intervals": "Intervals"
+      },
       "host": "Host",
       "certificate-validation": {
         "title": "Server certificate validation",
