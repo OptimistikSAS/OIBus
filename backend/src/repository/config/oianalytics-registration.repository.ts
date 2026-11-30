@@ -1,13 +1,9 @@
 import { Database } from 'better-sqlite3';
 
 import { Instant } from '../../../shared/model/common/types';
-import {
-  COMMAND_PERMISSIONS,
-  CommandPermission,
-  RegistrationCommandPermissions,
-  RegistrationStatus
-} from '../../../shared/model/domain/engine.model';
+import { RegistrationStatus } from '../../../shared/model/domain/engine.model';
 import { ServerCertificateValidation } from '../../../shared/model/domain/server-identity.model';
+import { OIBUS_COMMAND_TYPES, OIBusCommandType } from '../../../shared/model/oia/command.model';
 
 import {
   OIAnalyticsRegistration,
@@ -15,32 +11,12 @@ import {
   OIAnalyticsRegistrationTokens
 } from '../../model/oianalytics-registration.model';
 import AuditService, { redactAuditSnapshots } from '../../service/audit.service';
+import { getAllowedNewCommands, toAllowedCommands } from '../../service/oia/command-permissions.utils';
 import { generateRandomId } from '../../service/utils';
 
 const REGISTRATIONS_TABLE = 'registrations';
 
-/**
- * The column storing each permission granted to OIAnalytics.
- */
-const PERMISSION_COLUMNS: Readonly<Record<CommandPermission, string>> = {
-  updateVersion: 'command_update_version',
-  operate: 'command_operate',
-  configureEngine: 'command_configure_engine',
-  configureDataFlow: 'command_configure_data_flow',
-  configureCustomCode: 'command_configure_custom_code',
-  manageAccess: 'command_manage_access',
-  manageRegistration: 'command_manage_registration',
-  connectToDataSources: 'command_connect_to_data_sources',
-  manageCache: 'command_manage_cache',
-  diagnostics: 'command_diagnostics',
-  setpoint: 'command_setpoint'
-};
-const PERMISSION_COLUMN_LIST = COMMAND_PERMISSIONS.map(permission => PERMISSION_COLUMNS[permission]);
-const PERMISSION_COLUMNS_SELECT = PERMISSION_COLUMN_LIST.join(', ');
-const PERMISSION_COLUMNS_UPDATE = PERMISSION_COLUMN_LIST.map(column => `${column} = ?`).join(', ');
-
-const toPermissionValues = (permissions: RegistrationCommandPermissions): Array<number> =>
-  COMMAND_PERMISSIONS.map(permission => +permissions[permission]);
+const COMMAND_PERMISSIONS_TABLE = 'registration_command_permissions';
 
 export default class OIAnalyticsRegistrationRepository {
   constructor(
@@ -62,7 +38,7 @@ export default class OIAnalyticsRegistrationRepository {
       commandRefreshInterval: 60,
       commandRetryInterval: 5,
       messageRetryInterval: 5,
-      commandPermissions: {
+      allowedCommands: toAllowedCommands({
         updateVersion: true,
         operate: true,
         configureEngine: true,
@@ -74,15 +50,16 @@ export default class OIAnalyticsRegistrationRepository {
         manageCache: true,
         diagnostics: false,
         setpoint: false
-      }
+      })
     });
+    this.addNewCommands();
   }
 
   get(): OIAnalyticsRegistration | null {
     const query =
       `SELECT id, host, token, refresh_token, token_expiration_date, refresh_token_expiration_date, public_key, private_key, previous_private_key, cipher_key_rotation_date, activation_code, status, activation_date, check_url, ` +
       `activation_expiration_date, use_proxy, proxy_url, proxy_username, proxy_password, certificate_validation, trusted_certificate_id, use_api_gateway, api_gateway_header_key, api_gateway_header_value, api_gateway_base_endpoint, ` +
-      `command_refresh_interval, command_retry_interval, message_retry_interval, ${PERMISSION_COLUMNS_SELECT}, ` +
+      `command_refresh_interval, command_retry_interval, message_retry_interval, ` +
       `created_by, updated_by, created_at, updated_at ` +
       `FROM ${REGISTRATIONS_TABLE};`;
     const results = this.database.prepare(query).all();
@@ -115,34 +92,36 @@ export default class OIAnalyticsRegistrationRepository {
       `check_url = ?, activation_expiration_date = ?, use_proxy = ?, proxy_url = ?, proxy_username = ?, proxy_password = ?, ` +
       `use_api_gateway = ?, api_gateway_header_key = ?, api_gateway_header_value = ?, api_gateway_base_endpoint = ?,` +
       `certificate_validation = ?, trusted_certificate_id = ?, public_key = ?, private_key = ?, previous_private_key = NULL, cipher_key_rotation_date = NULL, command_refresh_interval = ?, command_retry_interval = ?, message_retry_interval = ?, ` +
-      `${PERMISSION_COLUMNS_UPDATE}, ` +
       `updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') ` +
       `WHERE rowid=(SELECT MIN(rowid) FROM ${REGISTRATIONS_TABLE});`;
-    this.database
-      .prepare(query)
-      .run(
-        command.host,
-        activationCode,
-        checkUrl,
-        expirationDate,
-        +command.useProxy,
-        command.proxyUrl,
-        command.proxyUsername,
-        command.proxyPassword,
-        +command.useApiGateway,
-        command.apiGatewayHeaderKey,
-        command.apiGatewayHeaderValue,
-        command.apiGatewayBaseEndpoint,
-        command.certificateValidation,
-        command.trustedCertificateId,
-        publicKey,
-        privateKey,
-        command.commandRefreshInterval,
-        command.commandRetryInterval,
-        command.messageRetryInterval,
-        ...toPermissionValues(command.commandPermissions),
-        updatedBy
-      );
+    const registrationId = this.get()!.id;
+    this.database.transaction(() => {
+      this.database
+        .prepare(query)
+        .run(
+          command.host,
+          activationCode,
+          checkUrl,
+          expirationDate,
+          +command.useProxy,
+          command.proxyUrl,
+          command.proxyUsername,
+          command.proxyPassword,
+          +command.useApiGateway,
+          command.apiGatewayHeaderKey,
+          command.apiGatewayHeaderValue,
+          command.apiGatewayBaseEndpoint,
+          command.certificateValidation,
+          command.trustedCertificateId,
+          publicKey,
+          privateKey,
+          command.commandRefreshInterval,
+          command.commandRetryInterval,
+          command.messageRetryInterval,
+          updatedBy
+        );
+      this.saveAllowedCommands(registrationId, command.allowedCommands);
+    })();
   }
 
   /**
@@ -191,28 +170,29 @@ export default class OIAnalyticsRegistrationRepository {
       `use_proxy = ?, proxy_url = ?, proxy_username = ?, proxy_password = ?, use_api_gateway = ?, api_gateway_header_key = ?, api_gateway_header_value = ?, api_gateway_base_endpoint = ?, ` +
       `certificate_validation = ?, trusted_certificate_id = ?, ` +
       `command_refresh_interval = ?, command_retry_interval = ?, message_retry_interval = ?, ` +
-      `${PERMISSION_COLUMNS_UPDATE}, ` +
       `updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') ` +
       `WHERE rowid=(SELECT MIN(rowid) FROM ${REGISTRATIONS_TABLE});`;
-    this.database
-      .prepare(query)
-      .run(
-        +command.useProxy,
-        command.proxyUrl,
-        command.proxyUsername,
-        command.proxyPassword,
-        +command.useApiGateway,
-        command.apiGatewayHeaderKey,
-        command.apiGatewayHeaderValue,
-        command.apiGatewayBaseEndpoint,
-        command.certificateValidation,
-        command.trustedCertificateId,
-        command.commandRefreshInterval,
-        command.commandRetryInterval,
-        command.messageRetryInterval,
-        ...toPermissionValues(command.commandPermissions),
-        updatedBy
-      );
+    this.database.transaction(() => {
+      this.database
+        .prepare(query)
+        .run(
+          +command.useProxy,
+          command.proxyUrl,
+          command.proxyUsername,
+          command.proxyPassword,
+          +command.useApiGateway,
+          command.apiGatewayHeaderKey,
+          command.apiGatewayHeaderValue,
+          command.apiGatewayBaseEndpoint,
+          command.certificateValidation,
+          command.trustedCertificateId,
+          command.commandRefreshInterval,
+          command.commandRetryInterval,
+          command.messageRetryInterval,
+          updatedBy
+        );
+      this.saveAllowedCommands(before!.id, command.allowedCommands);
+    })();
     const after = this.get();
     this.auditService.record(
       'oianalytics_registration',
@@ -263,32 +243,81 @@ export default class OIAnalyticsRegistrationRepository {
     }
     const query =
       `INSERT INTO ${REGISTRATIONS_TABLE} (id, host, status, use_proxy, proxy_url, proxy_username, proxy_password, use_api_gateway, api_gateway_header_key, api_gateway_header_value, api_gateway_base_endpoint, ` +
-      `certificate_validation, trusted_certificate_id, command_refresh_interval, command_retry_interval, message_retry_interval, ${PERMISSION_COLUMNS_SELECT}, ` +
+      `certificate_validation, trusted_certificate_id, command_refresh_interval, command_retry_interval, message_retry_interval, ` +
       `created_by, updated_by, created_at, updated_at` +
-      `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${PERMISSION_COLUMN_LIST.map(() => '?').join(', ')}, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
-    this.database
-      .prepare(query)
-      .run(
-        generateRandomId(),
-        command.host,
-        'NOT_REGISTERED',
-        +command.useProxy,
-        command.proxyUrl,
-        command.proxyUsername,
-        command.proxyPassword,
-        +command.useApiGateway,
-        command.apiGatewayHeaderKey,
-        command.apiGatewayHeaderValue,
-        command.apiGatewayBaseEndpoint,
-        command.certificateValidation,
-        command.trustedCertificateId,
-        command.commandRefreshInterval,
-        command.commandRetryInterval,
-        command.messageRetryInterval,
-        ...toPermissionValues(command.commandPermissions),
-        'system',
-        'system'
-      );
+      `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
+    const id = generateRandomId();
+    this.database.transaction(() => {
+      this.database
+        .prepare(query)
+        .run(
+          id,
+          command.host,
+          'NOT_REGISTERED',
+          +command.useProxy,
+          command.proxyUrl,
+          command.proxyUsername,
+          command.proxyPassword,
+          +command.useApiGateway,
+          command.apiGatewayHeaderKey,
+          command.apiGatewayHeaderValue,
+          command.apiGatewayBaseEndpoint,
+          command.certificateValidation,
+          command.trustedCertificateId,
+          command.commandRefreshInterval,
+          command.commandRetryInterval,
+          command.messageRetryInterval,
+          'system',
+          'system'
+        );
+      this.saveAllowedCommands(id, command.allowedCommands);
+    })();
+  }
+
+  /**
+   * Stores whether each command is allowed, replacing the stored ones.
+   */
+  private saveAllowedCommands(registrationId: string, allowedCommands: ReadonlyArray<OIBusCommandType>): void {
+    this.database.prepare(`DELETE FROM ${COMMAND_PERMISSIONS_TABLE} WHERE registration_id = ?;`).run(registrationId);
+    const insert = this.database.prepare(
+      `INSERT INTO ${COMMAND_PERMISSIONS_TABLE} (registration_id, command_type, allowed) VALUES (?, ?, ?);`
+    );
+    for (const type of OIBUS_COMMAND_TYPES) {
+      insert.run(registrationId, type, +allowedCommands.includes(type));
+    }
+  }
+
+  /**
+   * Stores the commands added by an update, not stored yet: a new command is allowed when the stored commands grant every
+   * permission it requires. The commands removed by an update are deleted.
+   */
+  private addNewCommands(): void {
+    const registration = this.get();
+    if (!registration) {
+      return;
+    }
+    const rows = this.database
+      .prepare(`SELECT command_type, allowed FROM ${COMMAND_PERMISSIONS_TABLE} WHERE registration_id = ?;`)
+      .all(registration.id) as Array<{ command_type: string; allowed: number }>;
+    const storedCommands = rows.map(row => row.command_type);
+    if (OIBUS_COMMAND_TYPES.every(type => storedCommands.includes(type)) && storedCommands.length === OIBUS_COMMAND_TYPES.length) {
+      return;
+    }
+    const knownCommands = OIBUS_COMMAND_TYPES.filter(type => storedCommands.includes(type));
+    this.database.transaction(() => {
+      this.saveAllowedCommands(registration.id, [
+        ...registration.allowedCommands,
+        ...getAllowedNewCommands(knownCommands, registration.allowedCommands)
+      ]);
+    })();
+  }
+
+  private getAllowedCommands(registrationId: string): Array<OIBusCommandType> {
+    const rows = this.database
+      .prepare(`SELECT command_type FROM ${COMMAND_PERMISSIONS_TABLE} WHERE registration_id = ? AND allowed = 1;`)
+      .all(registrationId) as Array<{ command_type: string }>;
+    const allowed = rows.map(row => row.command_type);
+    return OIBUS_COMMAND_TYPES.filter(type => allowed.includes(type));
   }
 
   /**
@@ -343,9 +372,7 @@ export default class OIAnalyticsRegistrationRepository {
       commandRefreshInterval: result.command_refresh_interval as number,
       commandRetryInterval: result.command_retry_interval as number,
       messageRetryInterval: result.message_retry_interval as number,
-      commandPermissions: Object.fromEntries(
-        COMMAND_PERMISSIONS.map(permission => [permission, Boolean(result[PERMISSION_COLUMNS[permission]])])
-      ) as Record<CommandPermission, boolean>
+      allowedCommands: this.getAllowedCommands(result.id as string)
     };
   }
 }

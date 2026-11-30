@@ -525,6 +525,7 @@
         "all": "All",
         "none": "None",
         "remote-update-disabled": "Remote update is disabled on this OIBus (started with --ignoreRemoteUpdate), so the Update version permission cannot be granted.",
+        "partial": "Partly allowed: an OIBus update changed the commands this permission covers, so it is shown revoked. Saving applies this setting to all of them.",
         "group": {
           "lifecycle": "Lifecycle",
           "configuration": "Configuration",

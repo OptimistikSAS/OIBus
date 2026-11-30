@@ -178,7 +178,7 @@ describe('OIAnalytics Client', () => {
       const mockResponse = { redirectUrl: 'url', expirationDate: 'date', activationCode: '123ABC' };
       respondWith(200, mockResponse);
 
-      const result = await service.register(testData.oIAnalytics.registration.completed, testData.engine.oIBusInfo, 'public key');
+      const result = await service.register(testData.oIAnalytics.registration.command, testData.engine.oIBusInfo, 'public key');
 
       assert.strictEqual(httpRequestExports.HTTPRequest.mock.calls.length, 1);
       const [calledUrl, calledOptions] = sentRequest();
@@ -202,7 +202,7 @@ describe('OIAnalytics Client', () => {
     it('should throw on error response', async () => {
       respondWith(400, 'Bad Request');
       await assert.rejects(
-        () => service.register(testData.oIAnalytics.registration.completed, testData.engine.oIBusInfo, 'public key'),
+        () => service.register(testData.oIAnalytics.registration.command, testData.engine.oIBusInfo, 'public key'),
         /400 - Bad Request/
       );
     });
@@ -691,7 +691,7 @@ describe('OIAnalytics Client', () => {
         throw certificateError();
       });
       const command: RegistrationSettingsCommandDTO = {
-        ...registration,
+        ...testData.oIAnalytics.registration.command,
         serverTrust: { identity: presentedIdentity }
       };
 

@@ -2180,19 +2180,21 @@ describe('Entity migration v4.0.0: reworkRegistrationPermissions', () => {
     command_test_custom_transformer: true
   };
 
-  const PERMISSION_COLUMNS = [
-    'command_update_version',
-    'command_operate',
-    'command_configure_engine',
-    'command_configure_data_flow',
-    'command_configure_custom_code',
-    'command_manage_access',
-    'command_manage_registration',
-    'command_connect_to_data_sources',
-    'command_manage_cache',
-    'command_diagnostics',
-    'command_setpoint'
-  ];
+  /** A command of each permission scoped by risk, named after the column the permission would have */
+  const PERMISSION_COMMANDS: Record<string, string> = {
+    command_update_version: 'update-version',
+    command_operate: 'restart-engine',
+    command_configure_engine: 'update-engine-general',
+    command_configure_data_flow: 'create-south',
+    command_configure_custom_code: 'create-custom-transformer',
+    command_manage_access: 'create-ip-filter',
+    command_manage_registration: 'update-registration-settings',
+    command_connect_to_data_sources: 'test-south-item',
+    command_manage_cache: 'search-north-cache-content',
+    command_diagnostics: 'dump-memory',
+    command_setpoint: 'setpoint'
+  };
+  const PERMISSION_COLUMNS = Object.keys(PERMISSION_COMMANDS);
 
   beforeEach(async () => {
     await harness.beforeEach();
@@ -2200,18 +2202,40 @@ describe('Entity migration v4.0.0: reworkRegistrationPermissions', () => {
   });
   afterEach(() => harness.afterEach());
 
-  async function permissionsAfterMigration(permissions: Record<string, boolean | null>): Promise<Record<string, number>> {
+  async function allowedCommandsAfterMigration(permissions: Record<string, boolean | null>): Promise<Record<string, number>> {
     await db('registrations').insert({ id: 'registration-id', host: 'http://localhost:4200', status: 'REGISTERED', ...permissions });
     await reworkRegistrationPermissions(db);
-    const registration = await db('registrations').where('id', 'registration-id').first();
-    return Object.fromEntries(PERMISSION_COLUMNS.map(column => [column, registration[column]]));
+    const rows: Array<{ command_type: string; allowed: number }> = await db('registration_command_permissions')
+      .where('registration_id', 'registration-id')
+      .select('command_type', 'allowed');
+    return Object.fromEntries(rows.map(row => [row.command_type, row.allowed]));
   }
 
-  it('should replace the former permissions by the permissions scoped by risk', async () => {
-    await reworkRegistrationPermissions(db);
+  async function permissionsAfterMigration(permissions: Record<string, boolean | null>): Promise<Record<string, number>> {
+    const commands = await allowedCommandsAfterMigration(permissions);
+    return Object.fromEntries(PERMISSION_COLUMNS.map(column => [column, commands[PERMISSION_COMMANDS[column]]]));
+  }
+
+  it('should store whether each command is allowed instead of the former permissions', async () => {
+    const commands = await allowedCommandsAfterMigration(FORMER_PERMISSIONS);
 
     const columns = (await columnNames(db, 'registrations')).filter(column => column.startsWith('command_'));
-    assert.deepStrictEqual(columns.sort(), [...PERMISSION_COLUMNS, 'command_refresh_interval', 'command_retry_interval'].sort());
+    assert.deepStrictEqual(columns.sort(), ['command_refresh_interval', 'command_retry_interval']);
+    assert.strictEqual(Object.keys(commands).length, 53);
+    assert.ok(
+      Object.entries(commands).every(([type, allowed]) => allowed === (['dump-memory', 'retrieve-logs-database'].includes(type) ? 0 : 1))
+    );
+  });
+
+  it('should only allow importing a configuration when every configuration and access permission is granted', async () => {
+    assert.strictEqual((await allowedCommandsAfterMigration(FORMER_PERMISSIONS))['import-configuration'], 1);
+  });
+
+  it('should not allow importing a configuration when a configuration permission is revoked', async () => {
+    const commands = await allowedCommandsAfterMigration({ ...FORMER_PERMISSIONS, command_test_custom_transformer: false });
+
+    assert.strictEqual(commands['import-configuration'], 0);
+    assert.strictEqual(commands['create-south'], 1);
   });
 
   it('should keep every permission but the diagnostics when every former permission is granted', async () => {
@@ -2316,8 +2340,7 @@ describe('Entity migration v4.0.0: reworkRegistrationPermissions', () => {
     await runStepsFrom(reworkRegistrationPermissions, db);
     await down(db);
 
-    const columns = await columnNames(db, 'registrations');
-    assert.ok(!columns.includes('command_configure_data_flow'));
+    assert.ok(!(await db.schema.hasTable('registration_command_permissions')));
     const registration = await db('registrations').where('id', 'registration-id').first();
     assert.strictEqual(registration.command_update_engine_settings, 0);
     assert.strictEqual(registration.command_create_south, 0);
@@ -2325,6 +2348,8 @@ describe('Entity migration v4.0.0: reworkRegistrationPermissions', () => {
     assert.strictEqual(registration.command_create_ip_filter, 0);
     assert.strictEqual(registration.command_test_south_item, 1);
     assert.strictEqual(registration.command_restart_engine, 1);
+    assert.strictEqual(registration.command_update_version, 1);
+    assert.strictEqual(registration.command_setpoint, 1);
   });
 });
 

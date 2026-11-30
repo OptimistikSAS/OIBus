@@ -12,6 +12,7 @@ import type {
   NorthConnectorMetrics,
   SouthConnectorMetrics
 } from '../../../shared/model/domain/engine.model';
+import { OIBUS_COMMAND_TYPES } from '../../../shared/model/oia/command.model';
 
 import { migrateCrypto, migrateEntities, migrateLogs, migrateMetrics, migrateSouthCache } from '../../migration/migration-service';
 import type { Certificate } from '../../model/certificate.model';
@@ -378,23 +379,21 @@ const createOIAnalyticsRegistration = async (database: knex.Knex, registration: 
       command_refresh_interval: registration.commandRefreshInterval,
       command_retry_interval: registration.commandRetryInterval,
       message_retry_interval: registration.messageRetryInterval,
-      command_update_version: registration.commandPermissions.updateVersion,
-      command_operate: registration.commandPermissions.operate,
-      command_configure_engine: registration.commandPermissions.configureEngine,
-      command_configure_data_flow: registration.commandPermissions.configureDataFlow,
-      command_configure_custom_code: registration.commandPermissions.configureCustomCode,
-      command_manage_access: registration.commandPermissions.manageAccess,
-      command_manage_registration: registration.commandPermissions.manageRegistration,
-      command_connect_to_data_sources: registration.commandPermissions.connectToDataSources,
-      command_manage_cache: registration.commandPermissions.manageCache,
-      command_diagnostics: registration.commandPermissions.diagnostics,
-      command_setpoint: registration.commandPermissions.setpoint,
       created_by: registration.createdBy,
       updated_by: registration.updatedBy,
       created_at: registration.createdAt,
       updated_at: registration.updatedAt
     })
     .into('registrations');
+  await database.batchInsert(
+    'registration_command_permissions',
+    OIBUS_COMMAND_TYPES.map(type => ({
+      registration_id: registration.id,
+      command_type: type,
+      allowed: registration.allowedCommands.includes(type)
+    })),
+    100
+  );
 };
 
 const createOIAnalyticsCommand = async (database: knex.Knex, command: OIBusCommand) => {

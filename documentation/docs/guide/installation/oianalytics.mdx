@@ -94,6 +94,11 @@ and **Connect to data sources**.
 Revoking **Connect to data sources** closes the interactive sessions open on OIBus. When upgrading from OIBus 3, a
 permission is granted only if every former permission it gathers was, and **Diagnostics** is revoked.
 
+OIBus stores whether each command is allowed, and applies a permission to all its commands when it is saved. When an OIBus
+update changes the permission a command requires, a permission whose commands are only partly allowed is shown revoked,
+with a warning: saving it applies its value to all its commands. A command added by an update is allowed when its
+permissions are granted.
+
 ## Using the Registration in Connectors {#using-the-registration-in-connectors}
 
 Once registered, the [OIAnalytics South Connector](../south-connectors/oianalytics.mdx),

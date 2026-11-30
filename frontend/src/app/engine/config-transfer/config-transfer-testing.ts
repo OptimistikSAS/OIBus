@@ -92,6 +92,7 @@ export const configImportPreview: ConfigImportPreviewDTO = {
         commandRetryInterval: 5,
         messageRetryInterval: 5,
         commandPermissions: testData.oIAnalytics.registration.completed.commandPermissions,
+        partialCommandPermissions: [],
         allowedCommands: ['update-version', 'restart-engine']
       }
     },
