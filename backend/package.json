@@ -53,7 +53,7 @@
     "@bacnet-js/client": "3.3.2",
     "@influxdata/influxdb-client": "1.35.0",
     "@influxdata/influxdb3-client": "2.4.0",
-    "@peculiar/x509": "2.2.0",
+    "@peculiar/x509": "3.1.0",
     "@smithy/node-http-handler": "4.14.2",
     "ads-client": "2.2.0",
     "argon2": "0.45.2",
