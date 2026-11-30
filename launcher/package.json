@@ -40,8 +40,8 @@
   "devDependencies": {
     "@types/better-sqlite3": "9.6.0",
     "@types/minimist": "1.2.5",
-    "@types/node": "26.6.6",
-    "@yao-pkg/pkg": "6.25.0",
+    "@types/node": "26.6.9",
+    "@yao-pkg/pkg": "6.26.0",
     "eslint": "9.39.5",
     "eslint-config-prettier": "10.1.8",
     "eslint-plugin-prettier": "5.5.7",
@@ -51,7 +51,7 @@
     "tslib": "2.9.1",
     "tsx": "4.23.15",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.73.0"
+    "typescript-eslint": "8.74.0"
   },
   "pkg": {
     "assets": [

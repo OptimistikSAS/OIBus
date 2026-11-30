@@ -24,8 +24,8 @@ importers:
         specifier: 2.1.1
         version: 2.1.1
       cronstrue:
-        specifier: 3.41.0
-        version: 3.41.0
+        specifier: 3.50.0
+        version: 3.50.0
       prism-react-renderer:
         specifier: 2.4.1
         version: 2.4.1(react@19.3.1)
@@ -2597,8 +2597,8 @@ packages:
       typescript:
         optional: true
 
-  cronstrue@3.41.0:
-    resolution: {integrity: sha512-1B5JJP3vsZbP4NOoz9OboFljpcc+aGg6WBQsyGr/Q0LS7ZYoSH9oimGpEglTGMS4ywwY1aYfr1So2GgfdeXj0w==}
+  cronstrue@3.50.0:
+    resolution: {integrity: sha512-TEyCgvAnGrM/AZDct9CSx70x7J92MehX+vx12hXb1ZlkyXLpFHmviL1wAnH/3NGq+pknzaVbmmwonvBMUUnG1g==}
     hasBin: true
 
   cross-env@10.1.0:
@@ -10427,7 +10427,7 @@ snapshots:
       parse-json: 5.2.0
       path-type: 4.0.0
 
-  cronstrue@3.41.0: {}
+  cronstrue@3.50.0: {}
 
   cross-env@10.1.0:
     dependencies:
