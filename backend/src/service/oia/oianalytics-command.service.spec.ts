@@ -21,7 +21,7 @@ import { OIBUS_NORTH_TYPES } from '../../../shared/model/connector/north-manifes
 import { OIBUS_SOUTH_TYPES } from '../../../shared/model/connector/south-manifest.model';
 import { CacheSearchResult, FileCacheContent, RegistrationCommandPermissions } from '../../../shared/model/domain/engine.model';
 import { SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
-import { OIBUS_COMMAND_TYPES } from '../../../shared/model/oia/command.model';
+import { OIBUS_COMMAND_TYPES, OIBusImportCertificateCommandDTO } from '../../../shared/model/oia/command.model';
 
 import { version } from '../../../package.json';
 import {
@@ -46,6 +46,7 @@ import {
   OIBusDumpMemoryCommand,
   OIBusGetHistoryCacheFileContentCommand,
   OIBusGetNorthCacheFileContentCommand,
+  OIBusImportCertificateCommand,
   OIBusImportConfigurationCommand,
   OIBusOpenInteractiveSessionCommand,
   OIBusRetrieveLogsDatabaseCommand,
@@ -1625,6 +1626,156 @@ describe('OIAnalytics Command Service', () => {
     assert.deepStrictEqual(oIBusService.updateEngineLogger.mock.calls[0].arguments, [command.commandContent, 'oianalytics']);
     assert.strictEqual(encryptionService.decryptTextWithPrivateKey.mock.calls.length, 1);
     assertCompleted(command, 'Engine logger settings updated successfully');
+  });
+
+  it('should execute import-certificate command with a key pair, decrypting its private key and passphrase', async () => {
+    const command = buildCommand<OIBusImportCertificateCommand>({
+      id: 'importCertificateId',
+      type: 'import-certificate',
+      commandContent: {
+        kind: 'key-pair',
+        name: 'imported',
+        description: null,
+        certificate: '-----BEGIN CERTIFICATE-----',
+        privateKey: { encryptedKey: 'encrypted key', iv: 'iv', ciphertext: '-----BEGIN PRIVATE KEY-----' },
+        privateKeyPassphrase: 'encrypted passphrase',
+        certificateChain: '-----BEGIN CERTIFICATE----- chain'
+      }
+    });
+
+    await executeCommand(command);
+
+    assert.strictEqual(encryptionService.decryptSecretWithPrivateKey.mock.calls.length, 1);
+    assert.strictEqual(encryptionService.decryptTextWithPrivateKey.mock.calls[0].arguments[0], 'encrypted passphrase');
+    assert.deepStrictEqual(certificateService.import.mock.calls[0].arguments, [
+      {
+        name: 'imported',
+        description: '',
+        certificateContent: Buffer.from('-----BEGIN CERTIFICATE-----'),
+        privateKeyContent: Buffer.from('-----BEGIN PRIVATE KEY-----'),
+        privateKeyPassphrase: 'encrypted passphrase',
+        certificateChainContent: Buffer.from('-----BEGIN CERTIFICATE----- chain')
+      },
+      'oianalytics'
+    ]);
+    assertCompleted(command, 'Certificate imported successfully');
+  });
+
+  it('should execute import-certificate command with a trusted certificate, without private key', async () => {
+    const command = buildCommand<OIBusImportCertificateCommand>({
+      id: 'importCertificateId',
+      type: 'import-certificate',
+      commandContent: { kind: 'trusted', name: 'trusted', description: 'CA', certificate: '-----BEGIN CERTIFICATE-----' }
+    });
+
+    await executeCommand(command);
+
+    assert.strictEqual(encryptionService.decryptSecretWithPrivateKey.mock.calls.length, 0);
+    assert.deepStrictEqual(certificateService.import.mock.calls[0].arguments, [
+      {
+        name: 'trusted',
+        description: 'CA',
+        certificateContent: Buffer.from('-----BEGIN CERTIFICATE-----'),
+        privateKeyContent: null,
+        privateKeyPassphrase: null,
+        certificateChainContent: null
+      },
+      'oianalytics'
+    ]);
+    assertCompleted(command, 'Certificate imported successfully');
+  });
+
+  it('should not import a key pair without its private key', async () => {
+    const command = buildCommand<OIBusImportCertificateCommand>({
+      id: 'importCertificateId',
+      type: 'import-certificate',
+      commandContent: { kind: 'key-pair', name: 'imported', description: null, certificate: '-----BEGIN CERTIFICATE-----' }
+    });
+
+    await executeCommand(command);
+
+    assert.strictEqual(certificateService.import.mock.calls.length, 0);
+    assertErrored(command, 'The private key of the certificate to import is missing');
+  });
+
+  for (const { title, content, error } of [
+    {
+      title: 'of an unknown kind',
+      content: {
+        kind: 'keypair' as unknown as 'key-pair',
+        name: 'imported',
+        description: null,
+        certificate: '-----BEGIN CERTIFICATE-----'
+      },
+      error: 'Unknown kind of certificate to import: keypair'
+    },
+    {
+      title: 'without certificate',
+      content: { kind: 'trusted' as const, name: 'trusted', description: null, certificate: undefined as unknown as string },
+      error: 'The certificate to import is missing'
+    },
+    {
+      title: 'trusted, with a private key',
+      content: {
+        kind: 'trusted' as const,
+        name: 'trusted',
+        description: null,
+        certificate: '-----BEGIN CERTIFICATE-----',
+        privateKey: { encryptedKey: 'key', iv: 'iv', ciphertext: 'ciphertext' }
+      },
+      error: 'A trusted certificate is imported without private key nor chain: import each certificate to trust'
+    },
+    {
+      title: 'trusted, with a chain',
+      content: {
+        kind: 'trusted' as const,
+        name: 'trusted',
+        description: null,
+        certificate: '-----BEGIN CERTIFICATE-----',
+        certificateChain: '-----BEGIN CERTIFICATE----- chain'
+      },
+      error: 'A trusted certificate is imported without private key nor chain: import each certificate to trust'
+    }
+  ]) {
+    it(`should not import a certificate ${title}`, async () => {
+      const command = buildCommand<OIBusImportCertificateCommand>({
+        id: 'importCertificateId',
+        type: 'import-certificate',
+        commandContent: content
+      });
+
+      await executeCommand(command);
+
+      assert.strictEqual(certificateService.import.mock.calls.length, 0);
+      assert.strictEqual(encryptionService.decryptSecretWithPrivateKey.mock.calls.length, 0);
+      assertErrored(command, error);
+    });
+  }
+
+  it('should convert an import-certificate command to DTO without its private key and passphrase, even encrypted', () => {
+    const command = buildCommand<OIBusImportCertificateCommand>({
+      id: 'importCertificateId',
+      type: 'import-certificate',
+      commandContent: {
+        kind: 'key-pair',
+        name: 'imported',
+        description: null,
+        certificate: '-----BEGIN CERTIFICATE-----',
+        privateKey: { encryptedKey: 'wrapped key', iv: 'iv', ciphertext: 'encrypted key' },
+        privateKeyPassphrase: 'encrypted passphrase',
+        certificateChain: null
+      }
+    });
+
+    assert.deepStrictEqual((toOIBusCommandDTO(command) as OIBusImportCertificateCommandDTO).commandContent, {
+      kind: 'key-pair',
+      name: 'imported',
+      description: null,
+      certificate: '-----BEGIN CERTIFICATE-----',
+      privateKey: { encryptedKey: '***', iv: '***', ciphertext: '***' },
+      privateKeyPassphrase: '***',
+      certificateChain: null
+    });
   });
 
   it('should execute update-registration-settings command', async () => {

@@ -23791,6 +23791,7 @@
 					"update-ip-filter",
 					"delete-ip-filter",
 					"create-certificate",
+					"import-certificate",
 					"update-certificate",
 					"delete-certificate",
 					"create-south",
@@ -25750,6 +25751,167 @@
 					"commandContent": {
 						"$ref": "#/components/schemas/CertificateCommandDTO",
 						"description": "The content of the command, including certificate details."
+					}
+				},
+				"required": [
+					"id",
+					"type",
+					"status",
+					"ack",
+					"retrievedDate",
+					"completedDate",
+					"result",
+					"targetVersion",
+					"commandContent"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"CertificateKind": {
+				"type": "string",
+				"enum": [
+					"trusted",
+					"key-pair"
+				],
+				"example": "trusted",
+				"description": "The kind of a certificate of the store."
+			},
+			"OIAnalyticsEncryptedSecretDTO": {
+				"description": "A secret too large for a single RSA-OAEP block (a private key in PEM format), encrypted by OIAnalytics with the public key\nof OIBus: the secret (UTF-8 text) is encrypted with a random AES-256-GCM key, itself encrypted with the public key of OIBus\n(RSA-OAEP, SHA-256). All the values are base64 encoded.",
+				"properties": {
+					"encryptedKey": {
+						"type": "string",
+						"description": "The AES-256 key (32 bytes), encrypted with RSA-OAEP (SHA-256) using the public key of OIBus."
+					},
+					"iv": {
+						"type": "string",
+						"description": "The AES-GCM initialization vector (12 bytes)."
+					},
+					"ciphertext": {
+						"type": "string",
+						"description": "The AES-GCM encrypted secret, followed by its 16 bytes authentication tag."
+					}
+				},
+				"required": [
+					"encryptedKey",
+					"iv",
+					"ciphertext"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"CertificateImportCommandContentDTO": {
+				"description": "The content of a command importing a certificate: a certificate presented by OIBus, with its private key (`key-pair`), or a\ncertificate OIBus trusts (`trusted`, without private key).",
+				"properties": {
+					"kind": {
+						"$ref": "#/components/schemas/CertificateKind",
+						"description": "Whether OIBus presents the certificate with its private key, or trusts it.",
+						"example": "key-pair"
+					},
+					"name": {
+						"type": "string",
+						"description": "The name of the certificate.",
+						"example": "Server SSL Certificate"
+					},
+					"description": {
+						"type": "string",
+						"nullable": true,
+						"description": "A description of the certificate.",
+						"example": "SSL certificate for securing server communications"
+					},
+					"certificate": {
+						"type": "string",
+						"description": "The certificate, in PEM format.",
+						"example": "-----BEGIN CERTIFICATE-----\nMIIDXTCCAkWgAwIBAgIJAKoK/heBjcOuMA0GCSqGSIb3DQEBBQUAMEUx..."
+					},
+					"privateKey": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/OIAnalyticsEncryptedSecretDTO"
+							}
+						],
+						"nullable": true,
+						"description": "The private key in PEM format, encrypted with the public key of OIBus. Required for a `key-pair` certificate, absent for a\n`trusted` one."
+					},
+					"privateKeyPassphrase": {
+						"type": "string",
+						"nullable": true,
+						"description": "The passphrase of an encrypted private key, encrypted with the public key of OIBus (RSA-OAEP, SHA-256, base64); absent or\nempty when the private key is not encrypted."
+					},
+					"certificateChain": {
+						"type": "string",
+						"nullable": true,
+						"description": "The PEM bundle of the intermediate/root CA certificates of a `key-pair` certificate."
+					}
+				},
+				"required": [
+					"kind",
+					"name",
+					"description",
+					"certificate"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"OIBusImportCertificateCommandDTO": {
+				"description": "Command DTO for importing a certificate.",
+				"properties": {
+					"id": {
+						"type": "string",
+						"description": "The unique identifier of the command.",
+						"example": "cmd123"
+					},
+					"type": {
+						"type": "string",
+						"enum": [
+							"import-certificate"
+						],
+						"nullable": false,
+						"description": "The type of the command."
+					},
+					"status": {
+						"$ref": "#/components/schemas/OIBusCommandStatus",
+						"description": "The current status of the command."
+					},
+					"ack": {
+						"type": "boolean",
+						"description": "Whether the command has been acknowledged.",
+						"example": true
+					},
+					"retrievedDate": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/Instant"
+							}
+						],
+						"nullable": true,
+						"description": "The date and time when the command was retrieved.",
+						"example": "2023-10-31T12:34:56.789Z"
+					},
+					"completedDate": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/Instant"
+							}
+						],
+						"nullable": true,
+						"description": "The date and time when the command was completed.",
+						"example": "2023-10-31T12:35:56.789Z"
+					},
+					"result": {
+						"type": "string",
+						"nullable": true,
+						"description": "The result of the command execution.",
+						"example": "Success"
+					},
+					"targetVersion": {
+						"type": "string",
+						"description": "The OIBus version the command was issued for.",
+						"example": "3.7.0"
+					},
+					"commandContent": {
+						"$ref": "#/components/schemas/CertificateImportCommandContentDTO",
+						"description": "The content of the command: the certificate, and the encrypted private key of a `key-pair` certificate."
 					}
 				},
 				"required": [
@@ -40916,6 +41078,9 @@
 						"$ref": "#/components/schemas/OIBusCreateCertificateCommandDTO"
 					},
 					{
+						"$ref": "#/components/schemas/OIBusImportCertificateCommandDTO"
+					},
+					{
 						"$ref": "#/components/schemas/OIBusUpdateCertificateCommandDTO"
 					},
 					{
@@ -51066,15 +51231,6 @@
 				"type": "object",
 				"additionalProperties": false
 			},
-			"CertificateKind": {
-				"type": "string",
-				"enum": [
-					"trusted",
-					"key-pair"
-				],
-				"example": "trusted",
-				"description": "The kind of a certificate of the store."
-			},
 			"CertificateDTO": {
 				"description": "Data Transfer Object for a certificate.\nRepresents a certificate with its metadata, public key, and expiry information.",
 				"properties": {
@@ -51388,7 +51544,7 @@
 	},
 	"info": {
 		"title": "OIBus API",
-		"version": "4.0.0",
+		"version": "3.9.8",
 		"description": "OIBus API is a RESTful interface for managing industrial data flows. It allows you to configure connectors, schedule data collection, transform and route data, monitor system health, and secure communications. Designed for developers and system integrators, it enables seamless integration between industrial systems and enterprise applications.",
 		"license": {
 			"name": "EUPL"

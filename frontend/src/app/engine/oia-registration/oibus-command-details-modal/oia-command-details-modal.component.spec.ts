@@ -154,6 +154,20 @@ describe('OiaCommandDetailsModalComponent', () => {
   test.each<OIBusCommandDTO>([
     { ...base, type: 'create-ip-filter', commandContent: testData.ipFilters.command },
     { ...base, type: 'create-certificate', commandContent: testData.certificates.command },
+    {
+      ...base,
+      type: 'import-certificate',
+      // the secrets are masked by the backend
+      commandContent: {
+        kind: 'key-pair',
+        name: 'imported',
+        description: null,
+        certificate: '-----BEGIN CERTIFICATE-----',
+        privateKey: { encryptedKey: '***', iv: '***', ciphertext: '***' },
+        privateKeyPassphrase: '***',
+        certificateChain: null
+      }
+    },
     { ...base, type: 'create-custom-transformer', commandContent: testData.transformers.command },
     {
       ...base,

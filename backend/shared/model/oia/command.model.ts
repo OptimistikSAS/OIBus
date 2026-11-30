@@ -9,6 +9,7 @@ import { CustomTransformerCommandDTO, TransformerTestRequest } from '../api/tran
 import { Instant } from '../common/types';
 import { OIBusSouthType } from '../connector/south-manifest.model';
 import { SouthItemSettings, SouthSettings } from '../connector/south-settings.model';
+import { CertificateKind } from '../domain/certificate.model';
 import {
   CacheContentUpdateCommand,
   CacheSearchParam,
@@ -41,6 +42,7 @@ export const OIBUS_COMMAND_TYPES = [
   'update-ip-filter',
   'delete-ip-filter',
   'create-certificate',
+  'import-certificate',
   'update-certificate',
   'delete-certificate',
   'create-south',
@@ -100,6 +102,7 @@ export const COMMAND_REQUIRED_PERMISSIONS: Readonly<Record<OIBusCommandType, Rea
   'update-scan-mode': ['configureDataFlow'],
   'delete-scan-mode': ['configureDataFlow'],
   'create-certificate': ['configureDataFlow'],
+  'import-certificate': ['configureDataFlow'],
   'update-certificate': ['configureDataFlow'],
   'delete-certificate': ['configureDataFlow'],
   'create-south': ['configureDataFlow'],
@@ -564,6 +567,90 @@ export interface OIBusCreateCertificateCommandDTO extends BaseOIBusCommandDTO {
    * The content of the command, including certificate details.
    */
   commandContent: CertificateCommandDTO;
+}
+
+/**
+ * A secret too large for a single RSA-OAEP block (a private key in PEM format), encrypted by OIAnalytics with the public key
+ * of OIBus: the secret (UTF-8 text) is encrypted with a random AES-256-GCM key, itself encrypted with the public key of OIBus
+ * (RSA-OAEP, SHA-256). All the values are base64 encoded.
+ */
+export interface OIAnalyticsEncryptedSecretDTO {
+  /**
+   * The AES-256 key (32 bytes), encrypted with RSA-OAEP (SHA-256) using the public key of OIBus.
+   */
+  encryptedKey: string;
+
+  /**
+   * The AES-GCM initialization vector (12 bytes).
+   */
+  iv: string;
+
+  /**
+   * The AES-GCM encrypted secret, followed by its 16 bytes authentication tag.
+   */
+  ciphertext: string;
+}
+
+/**
+ * The content of a command importing a certificate: a certificate presented by OIBus, with its private key (`key-pair`), or a
+ * certificate OIBus trusts (`trusted`, without private key).
+ */
+export interface CertificateImportCommandContentDTO {
+  /**
+   * Whether OIBus presents the certificate with its private key, or trusts it.
+   * @example "key-pair"
+   */
+  kind: CertificateKind;
+
+  /**
+   * The name of the certificate.
+   * @example "Server SSL Certificate"
+   */
+  name: string;
+
+  /**
+   * A description of the certificate.
+   * @example "SSL certificate for securing server communications"
+   */
+  description: string | null;
+
+  /**
+   * The certificate, in PEM format.
+   * @example "-----BEGIN CERTIFICATE-----\nMIIDXTCCAkWgAwIBAgIJAKoK/heBjcOuMA0GCSqGSIb3DQEBBQUAMEUx..."
+   */
+  certificate: string;
+
+  /**
+   * The private key in PEM format, encrypted with the public key of OIBus. Required for a `key-pair` certificate, absent for a
+   * `trusted` one.
+   */
+  privateKey?: OIAnalyticsEncryptedSecretDTO | null;
+
+  /**
+   * The passphrase of an encrypted private key, encrypted with the public key of OIBus (RSA-OAEP, SHA-256, base64); absent or
+   * empty when the private key is not encrypted.
+   */
+  privateKeyPassphrase?: string | null;
+
+  /**
+   * The PEM bundle of the intermediate/root CA certificates of a `key-pair` certificate.
+   */
+  certificateChain?: string | null;
+}
+
+/**
+ * Command DTO for importing a certificate.
+ */
+export interface OIBusImportCertificateCommandDTO extends BaseOIBusCommandDTO {
+  /**
+   * The type of the command.
+   */
+  type: 'import-certificate';
+
+  /**
+   * The content of the command: the certificate, and the encrypted private key of a `key-pair` certificate.
+   */
+  commandContent: CertificateImportCommandContentDTO;
 }
 
 /**
@@ -1380,6 +1467,7 @@ export type OIBusCommandDTO =
   | OIBusUpdateIPFilterCommandDTO
   | OIBusDeleteIPFilterCommandDTO
   | OIBusCreateCertificateCommandDTO
+  | OIBusImportCertificateCommandDTO
   | OIBusUpdateCertificateCommandDTO
   | OIBusDeleteCertificateCommandDTO
   | OIBusCreateSouthConnectorCommandDTO

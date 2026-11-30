@@ -2771,6 +2771,7 @@
       "update-ip-filter": "更新 IP 过滤器",
       "delete-ip-filter": "删除 IP 过滤器",
       "create-certificate": "创建证书",
+      "import-certificate": "导入证书",
       "update-certificate": "更新证书",
       "delete-certificate": "删除证书",
       "create-south": "创建 South 连接器",
