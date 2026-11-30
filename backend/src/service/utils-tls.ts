@@ -166,7 +166,7 @@ export const probeTlsServer = async (
   const remaining = () => Math.max(deadline - Date.now(), 0);
   let socket = proxy ? await openProxyTunnel(proxy, host, port, remaining()) : null;
   if (startTls === 'postgresql') {
-    socket = await requestPostgreSQLTls(socket ?? net.connect({ host, port }), host, port, remaining());
+    socket = await requestPostgreSQLTls(socket ?? net.connect({ host, port }), host, port, remaining(), timeoutMs);
   }
   const handshakeTimeoutMs = remaining();
   return await new Promise((resolve, reject) => {
@@ -198,13 +198,16 @@ export const probeTlsServer = async (
   });
 };
 
-/** Sends the SSL request of the PostgreSQL protocol on the connection: the TLS handshake follows when the server accepts it */
-const requestPostgreSQLTls = (socket: net.Socket, host: string, port: number, timeoutMs: number): Promise<net.Socket> =>
+/**
+ * Sends the SSL request of the PostgreSQL protocol on the connection: the TLS handshake follows when the server accepts it.
+ * It waits `waitMs` (what is left of the connection timeout), and reports the whole `timeoutMs` when the server does not answer.
+ */
+const requestPostgreSQLTls = (socket: net.Socket, host: string, port: number, waitMs: number, timeoutMs: number): Promise<net.Socket> =>
   new Promise((resolve, reject) => {
     const timeout = setTimeout(() => {
       socket.destroy();
       reject(new Error(`Connection timeout: ${host}:${port} did not answer the SSL request after ${timeoutMs} ms`));
-    }, timeoutMs);
+    }, waitMs);
     const send = () => socket.write(POSTGRESQL_SSL_REQUEST);
     socket.once('data', (answer: Buffer) => {
       clearTimeout(timeout);
