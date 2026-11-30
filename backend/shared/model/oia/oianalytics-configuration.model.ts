@@ -8,7 +8,7 @@ import { SouthConnectorCommandDTO } from '../api/south-connector.model';
 import { CustomTransformerCommandDTO } from '../api/transformer.model';
 import { UserCommandDTO } from '../api/user.model';
 import { OIBusObjectAttribute } from '../connector/form.model';
-import { RegistrationCommandPermissions } from '../domain/engine.model';
+import { CommandPermission, RegistrationCommandPermissions } from '../domain/engine.model';
 import { OIBusCommandType } from './command.model';
 
 /*
@@ -60,7 +60,15 @@ export interface OIAnalyticsRegistrationCommandDTO extends BaseAuditFields {
     commandRefreshInterval: number;
     commandRetryInterval: number;
     messageRetryInterval: number;
+    /**
+     * The permissions granted to OIAnalytics. A permission whose commands are only partly allowed is revoked.
+     */
     commandPermissions: RegistrationCommandPermissions;
+    /**
+     * The permissions whose commands are only partly allowed, which happens when an update changes the permission a command
+     * requires. Saving them applies their value to all their commands.
+     */
+    partialCommandPermissions: Array<CommandPermission>;
     /**
      * The commands OIBus accepts with these permissions: OIAnalytics only offers those, without knowing which permission
      * each one requires.

@@ -1,5 +1,6 @@
-import { RegistrationCommandPermissions, RegistrationStatus } from '../../shared/model/domain/engine.model';
+import { RegistrationStatus } from '../../shared/model/domain/engine.model';
 import { ServerCertificateValidation } from '../../shared/model/domain/server-identity.model';
+import { OIBusCommandType } from '../../shared/model/oia/command.model';
 
 import { BaseEntity, Instant } from './types';
 
@@ -44,7 +45,11 @@ export interface OIAnalyticsRegistration extends BaseEntity {
   commandRefreshInterval: number;
   commandRetryInterval: number;
   messageRetryInterval: number;
-  commandPermissions: RegistrationCommandPermissions;
+  /**
+   * The commands OIAnalytics is allowed to send, edited through the permissions scoped by risk (see
+   * `command-permissions.utils.ts`)
+   */
+  allowedCommands: Array<OIBusCommandType>;
 }
 
 export interface OIAnalyticsRegistrationEditCommand {
@@ -64,7 +69,11 @@ export interface OIAnalyticsRegistrationEditCommand {
   commandRefreshInterval: number;
   commandRetryInterval: number;
   messageRetryInterval: number;
-  commandPermissions: RegistrationCommandPermissions;
+  /**
+   * The commands OIAnalytics is allowed to send, edited through the permissions scoped by risk (see
+   * `command-permissions.utils.ts`)
+   */
+  allowedCommands: Array<OIBusCommandType>;
 }
 
 /**

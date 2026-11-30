@@ -3496,6 +3496,7 @@
         "all": "Tout",
         "none": "Aucun",
         "remote-update-disabled": "La mise à jour à distance est désactivée sur cet OIBus (démarré avec --ignoreRemoteUpdate), la permission Mettre à jour la version ne peut donc pas être accordée.",
+        "partial": "Partiellement accordée : une mise à jour d'OIBus a changé les commandes que couvre cette permission, elle est donc affichée retirée. Enregistrer applique ce réglage à toutes ces commandes.",
         "group": {
           "lifecycle": "Cycle de vie",
           "configuration": "Configuration",

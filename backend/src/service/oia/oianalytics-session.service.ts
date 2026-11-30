@@ -28,6 +28,7 @@ import type HistoryQueryService from '../history-query.service';
 import type NorthService from '../north.service';
 import type SouthService from '../south.service';
 import { getErrorMessage, withTimeout } from '../utils';
+import { hasCommandPermission, isCommandAllowed, toCommandPermissions } from './command-permissions.utils';
 import type OIAnalyticsClient from './oianalytics-client.service';
 import type OIAnalyticsRegistrationService from './oianalytics-registration.service';
 import { getPrivateCipherKeys } from './oianalytics-registration.service';
@@ -148,8 +149,8 @@ export default class OIAnalyticsSessionService {
       await this.closeLocally(session);
       return;
     }
-    if (!registration.commandPermissions.connectToDataSources) {
-      this.logger.info(`OIAnalytics is not allowed to connect to the data sources anymore: interactive session ${session.id} closed`);
+    if (!isCommandAllowed('open-interactive-session', registration.allowedCommands)) {
+      this.logger.info(`OIAnalytics is not allowed to open interactive sessions anymore: interactive session ${session.id} closed`);
       await this.closeLocally(session);
       try {
         await this.oIAnalyticsClient.closeSession(registration, session.id);
@@ -235,8 +236,9 @@ export default class OIAnalyticsSessionService {
     registration: OIAnalyticsRegistration,
     request: OIBusInteractiveSessionRequestDTO
   ): Promise<unknown> {
+    const permissions = toCommandPermissions(registration.allowedCommands);
     const missingPermissions = (OIBUS_INTERACTIVE_SESSION_REQUEST_REQUIRED_PERMISSIONS[request.type] ?? []).filter(
-      permission => !registration.commandPermissions[permission]
+      permission => !permissions[permission]
     );
     if (missingPermissions.length > 0) {
       throw new Error(
@@ -361,7 +363,7 @@ export default class OIAnalyticsSessionService {
    * server presents it: ignored when OIAnalytics is not allowed to configure the data flow, as trusting an identity requires.
    */
   private formFingerprint(content: OIBusInteractiveSessionSouthContent, registration: OIAnalyticsRegistration): string | null {
-    return registration.commandPermissions.configureDataFlow ? (content.trustedFingerprint ?? null) : null;
+    return hasCommandPermission(registration.allowedCommands, 'configureDataFlow') ? (content.trustedFingerprint ?? null) : null;
   }
 
   /**

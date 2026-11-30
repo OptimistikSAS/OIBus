@@ -30,7 +30,7 @@ import TransformerRepository from '../../repository/config/transformer.repositor
 import UserRepository from '../../repository/config/user.repository';
 import { encryptionService } from '../encryption.service';
 import { northManifestList } from '../north-manifests';
-import { getAllowedCommands } from '../oia/command-permissions.utils';
+import { getPartialCommandPermissions, toCommandPermissions } from '../oia/command-permissions.utils';
 import { southManifestList } from '../south-manifests';
 import { getStandardManifest } from '../transformer.service';
 import { getOIBusInfo } from '../utils';
@@ -237,8 +237,9 @@ export default class ConfigTransferBuilderService {
         commandRefreshInterval: registration.commandRefreshInterval,
         commandRetryInterval: registration.commandRetryInterval,
         messageRetryInterval: registration.messageRetryInterval,
-        commandPermissions: registration.commandPermissions,
-        allowedCommands: getAllowedCommands(registration.commandPermissions)
+        commandPermissions: toCommandPermissions(registration.allowedCommands),
+        partialCommandPermissions: getPartialCommandPermissions(registration.allowedCommands),
+        allowedCommands: registration.allowedCommands
       }
     };
   }

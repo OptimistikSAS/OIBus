@@ -81,7 +81,7 @@ import {
   OIBusUpdateSouthConnectorStatusCommand,
   OIBusUpdateVersionCommand
 } from '../../model/oianalytics-command.model';
-import { OIAnalyticsRegistration, OIAnalyticsRegistrationEditCommand } from '../../model/oianalytics-registration.model';
+import { OIAnalyticsRegistration } from '../../model/oianalytics-registration.model';
 import { NotFoundError } from '../../model/types';
 import OIAnalyticsCommandRepository from '../../repository/config/oianalytics-command.repository';
 import type CertificateService from '../certificate.service';
@@ -98,7 +98,7 @@ import type SouthService from '../south.service';
 import { toSouthConnectorItemDTO } from '../south-connector-dto.utils';
 import type TransformerService from '../transformer.service';
 import { delay, getErrorMessage, getOIBusInfo, makeExecutable, sanitizeFilename, unzip, withTimeout, zipFile } from '../utils';
-import { applyRemoteCommandPermissions, isCommandAllowed } from './command-permissions.utils';
+import { hasCommandPermission, isCommandAllowed } from './command-permissions.utils';
 import { OIANALYTICS_FETCH_COMMAND_TYPES } from './oianalytics.model';
 import OIAnalyticsClient from './oianalytics-client.service';
 import type OIAnalyticsMessageService from './oianalytics-message.service';
@@ -377,7 +377,7 @@ export default class OIAnalyticsCommandService {
       return;
     }
 
-    if (!isCommandAllowed(command.type, registration.commandPermissions)) {
+    if (!isCommandAllowed(command.type, registration.allowedCommands)) {
       this.oIAnalyticsCommandRepository.markAsErrored(command.id, `Command ${command.id} of type ${command.type} is not authorized`);
       this.commandEvent.emit('next');
       return;
@@ -422,7 +422,7 @@ export default class OIAnalyticsCommandService {
           await this.executeRetrieveLogsDatabaseCommand(command);
           break;
         case 'update-registration-settings':
-          await this.executeUpdateRegistrationSettingsCommand(command, registration);
+          await this.executeUpdateRegistrationSettingsCommand(command);
           break;
         case 'create-scan-mode':
           await this.executeCreateScanModeCommand(command);
@@ -849,28 +849,8 @@ export default class OIAnalyticsCommandService {
     }
   }
 
-  private async executeUpdateRegistrationSettingsCommand(
-    command: OIBusUpdateRegistrationSettingsCommand,
-    registration: OIAnalyticsRegistration
-  ) {
-    const registrationCommand: OIAnalyticsRegistrationEditCommand = {
-      host: registration.host,
-      useProxy: registration.useProxy,
-      proxyUrl: registration.proxyUrl,
-      proxyUsername: registration.proxyUsername,
-      proxyPassword: '', // Won't update password in editConnectionSettings method
-      useApiGateway: registration.useApiGateway,
-      apiGatewayHeaderKey: registration.apiGatewayHeaderKey,
-      apiGatewayHeaderValue: '', // Won't update secret in editConnectionSettings method
-      apiGatewayBaseEndpoint: registration.apiGatewayBaseEndpoint,
-      certificateValidation: registration.certificateValidation,
-      trustedCertificateId: registration.trustedCertificateId,
-      commandRefreshInterval: command.commandContent.commandRefreshInterval,
-      commandRetryInterval: command.commandContent.commandRetryInterval,
-      messageRetryInterval: command.commandContent.messageRetryInterval,
-      commandPermissions: applyRemoteCommandPermissions(registration.commandPermissions, command.commandContent.commandPermissions)
-    };
-    await this.oIAnalyticsRegistrationService.editRegistrationSettings(registrationCommand, 'oianalytics');
+  private async executeUpdateRegistrationSettingsCommand(command: OIBusUpdateRegistrationSettingsCommand) {
+    await this.oIAnalyticsRegistrationService.updateFromOIAnalytics(command.commandContent);
 
     this.oIAnalyticsCommandRepository.markAsCompleted(
       command.id,
@@ -1132,7 +1112,8 @@ export default class OIAnalyticsCommandService {
     withServerIdentity: boolean;
   } {
     const identity = serverTrust?.identity;
-    const canTrust = !!this.oIAnalyticsRegistrationService.getRegistrationSettings()?.commandPermissions.configureDataFlow;
+    const registration = this.oIAnalyticsRegistrationService.getRegistrationSettings();
+    const canTrust = !!registration && hasCommandPermission(registration.allowedCommands, 'configureDataFlow');
     return {
       trustedFingerprint: identity && !identity.trustedBy && canTrust ? identity.fingerprint : null,
       withServerIdentity: serverTrust !== undefined

@@ -23507,6 +23507,23 @@
 				"type": "object",
 				"additionalProperties": false
 			},
+			"CommandPermission": {
+				"type": "string",
+				"enum": [
+					"updateVersion",
+					"operate",
+					"configureEngine",
+					"configureDataFlow",
+					"configureCustomCode",
+					"manageAccess",
+					"manageRegistration",
+					"connectToDataSources",
+					"manageCache",
+					"diagnostics",
+					"setpoint"
+				],
+				"description": "A permission granted to OIAnalytics."
+			},
 			"RegistrationSettingsDTO": {
 				"description": "Registration settings Data Transfer Object.\nRepresents the registration settings for the engine.",
 				"properties": {
@@ -23629,7 +23646,15 @@
 					},
 					"commandPermissions": {
 						"$ref": "#/components/schemas/RegistrationCommandPermissions",
-						"description": "Permissions for various commands."
+						"description": "The permissions granted to OIAnalytics. A permission whose commands are only partly allowed is revoked."
+					},
+					"partialCommandPermissions": {
+						"items": {
+							"$ref": "#/components/schemas/CommandPermission"
+						},
+						"type": "array",
+						"description": "The permissions whose commands are only partly allowed, which happens when an update changes the permission a command\nrequires. Saving them applies their value to all their commands.",
+						"example": []
 					}
 				},
 				"required": [
@@ -23654,7 +23679,8 @@
 					"commandRefreshInterval",
 					"commandRetryInterval",
 					"messageRetryInterval",
-					"commandPermissions"
+					"commandPermissions",
+					"partialCommandPermissions"
 				],
 				"type": "object",
 				"additionalProperties": false
@@ -23773,6 +23799,7 @@
 			"OIBusCommandType": {
 				"type": "string",
 				"enum": [
+					"setpoint",
 					"update-version",
 					"restart-engine",
 					"update-engine-general",
@@ -23814,7 +23841,6 @@
 					"test-history-query-south-item",
 					"create-or-update-history-query-south-items-from-csv",
 					"update-history-query-status",
-					"setpoint",
 					"search-north-cache-content",
 					"search-history-cache-content",
 					"get-north-cache-file-content",
@@ -50630,8 +50656,16 @@
 								"type": "array",
 								"description": "The commands OIBus accepts with these permissions: OIAnalytics only offers those, without knowing which permission\neach one requires."
 							},
+							"partialCommandPermissions": {
+								"items": {
+									"$ref": "#/components/schemas/CommandPermission"
+								},
+								"type": "array",
+								"description": "The permissions whose commands are only partly allowed, which happens when an update changes the permission a command\nrequires. Saving them applies their value to all their commands."
+							},
 							"commandPermissions": {
-								"$ref": "#/components/schemas/RegistrationCommandPermissions"
+								"$ref": "#/components/schemas/RegistrationCommandPermissions",
+								"description": "The permissions granted to OIAnalytics. A permission whose commands are only partly allowed is revoked."
 							},
 							"messageRetryInterval": {
 								"type": "number",
@@ -50648,6 +50682,7 @@
 						},
 						"required": [
 							"allowedCommands",
+							"partialCommandPermissions",
 							"commandPermissions",
 							"messageRetryInterval",
 							"commandRetryInterval",
@@ -51544,7 +51579,7 @@
 	},
 	"info": {
 		"title": "OIBus API",
-		"version": "3.9.8",
+		"version": "4.0.0",
 		"description": "OIBus API is a RESTful interface for managing industrial data flows. It allows you to configure connectors, schedule data collection, transform and route data, monitor system health, and secure communications. Designed for developers and system integrators, it enables seamless integration between industrial systems and enterprise applications.",
 		"license": {
 			"name": "EUPL"

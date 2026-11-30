@@ -3496,6 +3496,7 @@
         "all": "全部",
         "none": "无",
         "remote-update-disabled": "此 OIBus 已禁用远程更新（以 --ignoreRemoteUpdate 启动），因此无法授予“更新版本”权限。",
+        "partial": "部分允许：OIBus 更新改变了此权限涵盖的命令，因此显示为已撤销。保存会将此设置应用到所有这些命令。",
         "group": {
           "lifecycle": "生命周期",
           "configuration": "配置",
