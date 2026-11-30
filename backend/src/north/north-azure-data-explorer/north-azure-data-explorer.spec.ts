@@ -10,6 +10,7 @@ import type { NorthAzureDataExplorerSettings } from '../../../shared/model/conne
 import type { CacheMetadata } from '../../../shared/model/domain/engine.model';
 
 import type { Certificate, CertificateKeyPair } from '../../model/certificate.model';
+import { AZURE_CERTIFICATE_KEY_TYPES } from '../../model/certificate.model';
 import { NotFoundError } from '../../model/types';
 import type CertificateService from '../../service/certificate.service';
 import type EncryptionService from '../../service/encryption.service';
@@ -238,7 +239,7 @@ describe('NorthAzureDataExplorer', () => {
     certificateService.getKeyPair.mock.mockImplementationOnce(() => toKeyPair(testData.certificates.list[0]));
     prepareConnection({ authentication: 'aad-app-certificate', clientSecret: undefined, certificateId: 'certificate1' });
     assert.strictEqual(certificateService.getKeyPair.mock.calls.length, 1);
-    assert.deepStrictEqual(certificateService.getKeyPair.mock.calls[0].arguments, ['certificate1']);
+    assert.deepStrictEqual(certificateService.getKeyPair.mock.calls[0].arguments, ['certificate1', AZURE_CERTIFICATE_KEY_TYPES]);
     assert.strictEqual(ClientCertificateCredentialMock.mock.calls.length, 1);
     assert.deepStrictEqual(ClientCertificateCredentialMock.mock.calls[0].arguments, ['tenantId', 'clientId', expectedCertificate]);
   });

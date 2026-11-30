@@ -71,6 +71,9 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
 
 - Le serveur web peut servir en [**HTTPS**](./engine/engine-settings.mdx#https), avec un certificat du magasin de
   certificats ou des fichiers PEM.
+- Le [**magasin de certificats**](./engine/certificates.md#generating-a-self-signed-certificate) génère et importe des
+  certificats EC (ECDSA P-256 et P-384) en plus des certificats RSA, pour HTTPS et les connexions TLS, et affiche la clé de
+  chaque certificat.
 - Les [**connecteurs OPC UA**](./south-connectors/opcua.mdx#security-configuration) présentent un certificat du
   magasin de certificats, sélectionné dans chacun d'eux, au lieu d'un certificat généré dans le dossier de données
   (celui utilisé jusqu'ici est importé dans le magasin lors de la mise à niveau, pour que les serveurs continuent de faire

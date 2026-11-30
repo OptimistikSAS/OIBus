@@ -4,14 +4,19 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective } from '@ngx-translate/core';
-import { Observable, switchMap } from 'rxjs';
+import { distinctUntilChanged, Observable, switchMap } from 'rxjs';
 
 import { CertificateCommandDTO, CertificateDTO } from '@oibus/shared/api/certificate.model';
+import { CERTIFICATE_KEY_TYPES, CertificateKeyType, EC_KEY_SIZES } from '@oibus/shared/domain/certificate.model';
 
 import { CertificateService } from '../../../services/certificate.service';
 import { OI_FORM_VALIDATION_DIRECTIVES } from '../../../shared/form/form-validation-directives';
 import { ObservableState, SaveButtonComponent } from '../../../shared/save-button/save-button.component';
 import { UnsavedChangesConfirmationService } from '../../../shared/unsaved-changes-confirmation.service';
+
+/** The key size of a new certificate: RSA 4096, or EC P-256 */
+const DEFAULT_KEY_SIZES: Record<CertificateKeyType, number> = { rsa: 4096, ec: 256 };
+const RSA_KEY_SIZE_VALIDATORS = [Validators.required, Validators.min(2048), Validators.max(16384)];
 
 @Component({
   selector: 'oib-edit-certificate-modal',
@@ -31,6 +36,9 @@ export class EditCertificateModalComponent {
   readonly trusted = signal(false);
   readonly state = new ObservableState();
   private certificate: CertificateDTO | null = null;
+  /** The key types offered: only RSA when the certificate is created for OPC UA or the Azure authentication */
+  readonly keyTypes = signal<ReadonlyArray<CertificateKeyType>>(CERTIFICATE_KEY_TYPES);
+  readonly ecKeySizes = EC_KEY_SIZES;
   readonly form = this.fb.group({
     name: ['', Validators.required],
     description: '',
@@ -41,9 +49,14 @@ export class EditCertificateModalComponent {
       stateOrProvinceName: ['', Validators.required],
       localityName: ['', Validators.required],
       organizationName: ['', Validators.required],
-      keySize: [4096, [Validators.required, Validators.min(2048), Validators.max(16384)]],
+      keyType: this.fb.control<CertificateKeyType>('rsa'),
+      keySize: [DEFAULT_KEY_SIZES.rsa, RSA_KEY_SIZE_VALIDATORS],
       daysBeforeExpiry: [3650, Validators.required]
     })
+  });
+
+  readonly keyType = toSignal(this.form.controls.certificateOptions.controls.keyType.valueChanges, {
+    initialValue: this.form.controls.certificateOptions.controls.keyType.value
   });
 
   /** Whether the certificate is (re)generated, as a signal for the template (the form is also patched by `prepareForEdition()`) */
@@ -59,10 +72,23 @@ export class EditCertificateModalComponent {
         this.form.controls.certificateOptions.disable();
       }
     });
+    // An RSA key size is a number of bits, an EC key size the size of its curve. Enabling the options emits the key type
+    // again: only a change of key type resets the size
+    const { keyType, keySize } = this.form.controls.certificateOptions.controls;
+    keyType.valueChanges.pipe(distinctUntilChanged(), takeUntilDestroyed()).subscribe(next => {
+      keySize.setValidators(next === 'ec' ? Validators.required : RSA_KEY_SIZE_VALIDATORS);
+      keySize.setValue(DEFAULT_KEY_SIZES[next]);
+    });
   }
 
-  prepareForCreation() {
+  /**
+   * @param keyTypes the key types the certificate may have: all of them by default, only RSA for OPC UA or the Azure
+   * authentication
+   */
+  prepareForCreation(keyTypes: ReadonlyArray<CertificateKeyType> = CERTIFICATE_KEY_TYPES) {
     this.mode.set('create');
+    this.keyTypes.set(keyTypes);
+    this.form.controls.certificateOptions.controls.keyType.setValue(keyTypes[0]);
   }
 
   prepareForEdition(certificate: CertificateDTO) {
@@ -75,6 +101,15 @@ export class EditCertificateModalComponent {
       description: certificate.description,
       regenerateCertificate: false
     });
+    // Regenerated with the same key by default
+    const { keyType, keySize } = this.form.controls.certificateOptions.controls;
+    if (certificate.keyType === 'rsa' || certificate.keyType === 'ec') {
+      keyType.setValue(certificate.keyType);
+      // An imported EC key may be on a curve OIBus does not generate (P-521): its default curve is kept then
+      if (certificate.keySize && (certificate.keyType === 'rsa' || (EC_KEY_SIZES as ReadonlyArray<number>).includes(certificate.keySize))) {
+        keySize.setValue(certificate.keySize);
+      }
+    }
   }
 
   canDismiss(): Observable<boolean> | boolean {
@@ -108,6 +143,7 @@ export class EditCertificateModalComponent {
               stateOrProvinceName: formValue.certificateOptions.stateOrProvinceName!,
               localityName: formValue.certificateOptions.localityName!,
               organizationName: formValue.certificateOptions.organizationName!,
+              keyType: formValue.certificateOptions.keyType!,
               keySize: formValue.certificateOptions.keySize!,
               daysBeforeExpiry: formValue.certificateOptions.daysBeforeExpiry!
             }

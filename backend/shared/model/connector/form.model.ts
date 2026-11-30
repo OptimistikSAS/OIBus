@@ -401,6 +401,13 @@ export interface OIBusCertificateAttribute extends BaseOIBusDisplayableAttribute
    * @example true
    */
   trusted?: boolean;
+
+  /**
+   * The types of key of the certificates OIBus presents that the attribute accepts (`rsa`, `ec`): all of them when omitted.
+   * OPC UA and the Azure authentication only accept RSA.
+   * @example ["rsa"]
+   */
+  keyTypes?: Array<'rsa' | 'ec'>;
 }
 
 /**

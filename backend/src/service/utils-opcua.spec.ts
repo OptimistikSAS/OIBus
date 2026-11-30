@@ -25,6 +25,7 @@ import { SouthOPCUAItemSettings, SouthOPCUASettings } from '../../shared/model/c
 import { ServerIdentity } from '../../shared/model/domain/server-identity.model';
 
 import type { CertificateKeyPair } from '../model/certificate.model';
+import { OPCUA_CERTIFICATE_KEY_TYPES } from '../model/certificate.model';
 import { NotFoundError } from '../model/types';
 import PinoLogger from '../tests/__mocks__/service/logger/logger.mock';
 import { createMock, Mocked } from '../tests/utils/test-utils';
@@ -459,7 +460,7 @@ describe('Service utils OPCUA', () => {
         isServerTrusted
       );
 
-      assert.deepStrictEqual(certificateService.getKeyPair.mock.calls[0].arguments, ['certificate-id']);
+      assert.deepStrictEqual(certificateService.getKeyPair.mock.calls[0].arguments, ['certificate-id', OPCUA_CERTIFICATE_KEY_TYPES]);
       const provider = sessionOptions.certificateKeyPairProvider as InMemoryCertificateKeyPairProvider;
       assert.ok(provider.getCertificate().equals(new crypto.X509Certificate(certificate.certificate).raw));
       assert.strictEqual(sessionOptions.applicationUri, `urn:${os.hostname()}:OIBus`);
@@ -648,7 +649,7 @@ describe('Service utils OPCUA', () => {
       // the certificate of the user, from the store, and not the one securing the connection (none here)
       assert.deepStrictEqual(
         certificateService.getKeyPair.mock.calls.map(call => call.arguments),
-        [['user-certificate-id']]
+        [['user-certificate-id', OPCUA_CERTIFICATE_KEY_TYPES]]
       );
     });
   });

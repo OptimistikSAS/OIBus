@@ -195,6 +195,7 @@ const manifest: NorthConnectorManifest = {
         type: 'certificate',
         key: 'certificateId',
         translationKey: 'configuration.oibus.manifest.north.opcua.certificate-id',
+        keyTypes: ['rsa'],
         validators: [],
         displayProperties: {
           row: 2,
@@ -284,6 +285,7 @@ const manifest: NorthConnectorManifest = {
             type: 'certificate',
             key: 'certificateId',
             translationKey: 'configuration.oibus.manifest.north.opcua.authentication-certificate-id',
+            keyTypes: ['rsa'],
             validators: [],
             displayProperties: {
               row: 0,

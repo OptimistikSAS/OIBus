@@ -9,7 +9,7 @@ export interface TestCertificate {
   certificate: string;
   /** The certificate, in DER */
   der: Buffer;
-  /** The private key, in PEM: PKCS#1 for RSA, PKCS#8 for EC */
+  /** The private key, in PEM: PKCS#1 for RSA, PKCS#8 for the others */
   privateKey: string;
   /** The keys, to issue other certificates with */
   keys: webcrypto.CryptoKeyPair;
@@ -28,7 +28,7 @@ export interface TestCertificateOptions {
   notAfter?: Date;
   /** Hexadecimal, random by default */
   serialNumber?: string;
-  keyType?: 'rsa' | 'ec';
+  keyType?: 'rsa' | 'ec' | 'ed25519';
 }
 
 const RSA_ALGORITHM: webcrypto.RsaHashedKeyGenParams = {
@@ -38,13 +38,15 @@ const RSA_ALGORITHM: webcrypto.RsaHashedKeyGenParams = {
   modulusLength: 2048
 };
 const EC_ALGORITHM: webcrypto.EcKeyGenParams & { hash: string } = { name: 'ECDSA', namedCurve: 'P-256', hash: 'SHA-256' };
+const ED25519_ALGORITHM: webcrypto.Algorithm = { name: 'Ed25519' };
+const ALGORITHMS = { rsa: RSA_ALGORITHM, ec: EC_ALGORITHM, ed25519: ED25519_ALGORITHM };
 
 /**
  * A certificate of `commonName` and its private key, for the tests: self-signed, or issued by `options.issuer`
  */
 export const createTestCertificate = async (commonName: string, options: TestCertificateOptions = {}): Promise<TestCertificate> => {
-  const algorithm = options.keyType === 'ec' ? EC_ALGORITHM : RSA_ALGORITHM;
-  const keys = await crypto.webcrypto.subtle.generateKey(algorithm, true, ['sign', 'verify']);
+  const algorithm = ALGORITHMS[options.keyType ?? 'rsa'];
+  const keys = (await crypto.webcrypto.subtle.generateKey(algorithm, true, ['sign', 'verify'])) as webcrypto.CryptoKeyPair;
   const altNames: Array<x509.JsonGeneralName> = [
     ...(options.uris ?? []).map(value => ({ type: 'url' as const, value })),
     ...(options.dnsNames ?? []).map(value => ({ type: 'dns' as const, value }))
@@ -64,7 +66,8 @@ export const createTestCertificate = async (commonName: string, options: TestCer
       notAfter: options.notAfter ?? new Date(Date.now() + 365 * 24 * 3600_000),
       publicKey: keys.publicKey,
       signingKey: options.issuer ? options.issuer.keys.privateKey : keys.privateKey,
-      signingAlgorithm: { ...issuerAlgorithm, hash: 'SHA-256' },
+      // Ed25519 hashes what it signs itself
+      signingAlgorithm: issuerAlgorithm.name === 'Ed25519' ? issuerAlgorithm : { ...issuerAlgorithm, hash: 'SHA-256' },
       extensions
     },
     crypto.webcrypto as Crypto
@@ -73,7 +76,7 @@ export const createTestCertificate = async (commonName: string, options: TestCer
   return {
     certificate: certificate.toString('pem'),
     der: Buffer.from(certificate.rawData),
-    privateKey: privateKey.export({ type: options.keyType === 'ec' ? 'pkcs8' : 'pkcs1', format: 'pem' }).toString(),
+    privateKey: privateKey.export({ type: (options.keyType ?? 'rsa') === 'rsa' ? 'pkcs1' : 'pkcs8', format: 'pem' }).toString(),
     keys
   };
 };
