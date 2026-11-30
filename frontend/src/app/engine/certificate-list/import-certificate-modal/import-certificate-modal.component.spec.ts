@@ -29,6 +29,14 @@ class ImportCertificateModalComponentTester {
   readonly certificateFileButton = this.root.getByCss('#certificate-file-button');
   readonly privateKeyFile = this.root.getByCss('#private-key-file');
   readonly certificateChainFile = this.root.getByCss('#certificate-chain-file');
+  readonly certificateSourceFile = this.root.getByCss('label[for="certificate-source-file"]');
+  readonly certificateSourceText = this.root.getByCss('label[for="certificate-source-text"]');
+  readonly privateKeySourceText = this.root.getByCss('label[for="private-key-source-text"]');
+  readonly certificateChainSourceText = this.root.getByCss('label[for="certificate-chain-source-text"]');
+  readonly certificateText = this.root.getByRole('textbox', { name: 'Certificate', exact: true });
+  readonly privateKeyText = this.root.getByRole('textbox', { name: 'Private key', exact: true });
+  readonly certificateChainText = this.root.getByRole('textbox', { name: 'Certificate chain (optional)' });
+  readonly validationErrors = this.root.getByCss('val-errors div');
   readonly save = this.root.getByRole('button', { name: 'Save' });
   readonly cancel = this.root.getByRole('button', { name: 'Cancel' });
   readonly error = this.root.getByCss('.alert-danger');
@@ -37,6 +45,19 @@ class ImportCertificateModalComponentTester {
 
 const certificateFile = new File(['cert'], 'cert.pem');
 const privateKeyFile = new File(['key'], 'key.pem');
+const certificatePem = '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----';
+const privateKeyPem = '-----BEGIN PRIVATE KEY-----\nMIIE\n-----END PRIVATE KEY-----';
+
+/** The files sent by the last import, with their names and contents */
+async function importedFiles(certificateService: MockObject<CertificateService>) {
+  const files = certificateService.importCertificate.mock.lastCall![1];
+  const describe = async (file: File | null) => (file ? { name: file.name, content: await file.text() } : null);
+  return {
+    certificate: await describe(files.certificate),
+    privateKey: await describe(files.privateKey),
+    certificateChain: await describe(files.certificateChain)
+  };
+}
 
 describe('ImportCertificateModalComponent', () => {
   let tester: ImportCertificateModalComponentTester;
@@ -157,6 +178,102 @@ describe('ImportCertificateModalComponent', () => {
 
     await expect.element(tester.fileError).toHaveTextContent('The selected file is too large. Maximum size is 1 MB');
     await expect.element(tester.certificateFileButton).toHaveTextContent('Choose a file');
+  });
+
+  describe('pasted contents', () => {
+    test('should import the PEM texts pasted, as files', async () => {
+      certificateService.importCertificate.mockReturnValue(of(testData.certificates.list[0]));
+
+      await tester.name.fill('my cert');
+      await tester.certificateSourceText.click();
+      await tester.certificateText.fill(`  ${certificatePem}  `);
+      await tester.privateKeySourceText.click();
+      await tester.privateKeyText.fill(privateKeyPem);
+      await tester.certificateChainSourceText.click();
+      await tester.certificateChainText.fill(certificatePem);
+      await tester.privateKeyPassphrase.fill('secret');
+      await tester.save.click();
+
+      expect(certificateService.importCertificate.mock.lastCall![0]).toEqual({
+        name: 'my cert',
+        description: '',
+        privateKeyPassphrase: 'secret'
+      });
+      expect(await importedFiles(certificateService)).toEqual({
+        certificate: { name: 'certificate.pem', content: `${certificatePem}\n` },
+        privateKey: { name: 'private-key.pem', content: `${privateKeyPem}\n` },
+        certificateChain: { name: 'certificate-chain.pem', content: `${certificatePem}\n` }
+      });
+    });
+
+    test('should not save until the pasted texts are given', async () => {
+      await tester.name.fill('my cert');
+      await tester.certificateFile.upload(certificateFile);
+      await tester.privateKeyFile.upload(privateKeyFile);
+      await expect.element(tester.save).toBeEnabled();
+
+      // pasting replaces the file chosen
+      await tester.certificateSourceText.click();
+      await expect.element(tester.save).toBeDisabled();
+      await tester.certificateText.fill('   ');
+      await expect.element(tester.save).toBeDisabled();
+      await tester.certificateText.fill(certificatePem);
+      await expect.element(tester.save).toBeEnabled();
+    });
+
+    test('should import the file chosen again when switching back to it', async () => {
+      certificateService.importCertificate.mockReturnValue(of(testData.certificates.list[0]));
+
+      await tester.name.fill('my cert');
+      await tester.certificateFile.upload(certificateFile);
+      await tester.certificateSourceText.click();
+      await tester.certificateText.fill(certificatePem);
+      await tester.certificateSourceFile.click();
+      await expect.element(tester.certificateFileButton).toHaveTextContent('cert.pem');
+      await tester.privateKeyFile.upload(privateKeyFile);
+      await tester.save.click();
+
+      expect(await importedFiles(certificateService)).toEqual({
+        certificate: { name: 'cert.pem', content: 'cert' },
+        privateKey: { name: 'key.pem', content: 'key' },
+        certificateChain: null
+      });
+    });
+
+    test('should import a trusted certificate pasted', async () => {
+      certificateService.importCertificate.mockReturnValue(of(testData.certificates.list[0]));
+
+      await tester.trustedKind.click();
+      await tester.name.fill('my CA');
+      await tester.certificateSourceText.click();
+      await tester.certificateText.fill(certificatePem);
+      await tester.save.click();
+
+      expect(await importedFiles(certificateService)).toEqual({
+        certificate: { name: 'certificate.pem', content: `${certificatePem}\n` },
+        privateKey: null,
+        certificateChain: null
+      });
+    });
+
+    test('should refuse a pasted text larger than a file can be', async () => {
+      await tester.name.fill('my cert');
+      await tester.privateKeyFile.upload(privateKeyFile);
+      await tester.certificateSourceText.click();
+      tester.componentInstance.form.controls.certificateText.setValue('a'.repeat(1024 * 1024 + 1));
+      tester.componentInstance.form.controls.certificateText.markAsTouched();
+
+      await expect.element(tester.validationErrors).toHaveTextContent('This field must have at most 1,048,576 characters');
+      await expect.element(tester.save).toBeDisabled();
+    });
+
+    test('should confirm unsaved changes when a text was pasted', async () => {
+      unsavedChangesConfirmationService.confirmUnsavedChanges.mockReturnValue(of(true));
+      await tester.certificateSourceText.click();
+      await tester.certificateText.fill(certificatePem);
+
+      expect(isObservable(tester.componentInstance.canDismiss())).toBe(true);
+    });
   });
 
   test('should cancel', async () => {
