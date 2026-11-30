@@ -100,6 +100,7 @@ describe('ScanModeListComponent', () => {
 
       expect(confirmationService.confirm).toHaveBeenCalledWith({
         messageKey: 'engine.scan-mode.confirm-deletion',
+        danger: true,
         interpolateParams: { name: 'scanMode1' }
       });
       expect(scanModeService.delete).toHaveBeenCalledWith('scanModeId1');

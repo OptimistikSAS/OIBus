@@ -4,7 +4,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
-import { TranslateDirective } from '@ngx-translate/core';
+import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { map } from 'rxjs';
 
 import { RegistrationSettingsCommandDTO, RegistrationSettingsDTO } from '@oibus/shared/api/engine.model';
@@ -50,6 +50,7 @@ const COMMAND_PERMISSION_GROUPS: ReadonlyArray<CommandPermissionGroup> = [
   styleUrl: './register-oibus-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    TranslatePipe,
     ReactiveFormsModule,
     TranslateDirective,
     BoxComponent,

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
-import { TranslateDirective } from '@ngx-translate/core';
+import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { DateTime } from 'luxon';
 
 import { ALL_CSV_CHARACTERS, CsvCharacter } from '@oibus/shared/common/types';
@@ -14,7 +14,7 @@ import { convertCsvDelimiter } from '../utils/csv.utils';
   templateUrl: './export-item-modal.component.html',
   styleUrl: './export-item-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslateDirective, ReactiveFormsModule]
+  imports: [TranslatePipe, TranslateDirective, ReactiveFormsModule]
 })
 export class ExportItemModalComponent {
   private readonly modal = inject(NgbActiveModal);

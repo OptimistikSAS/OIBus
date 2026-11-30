@@ -78,4 +78,23 @@ describe('ConfirmationModalComponent and ConfirmationService', () => {
     await expect(result).resolves.toBe('completed');
     await expect.element(modalWindow).not.toBeInTheDocument();
   });
+
+  test('should make "No" the main action of a confirmation', async () => {
+    confirmationService.confirm({ message: 'Really?' });
+    await expect.element(yesButton).toHaveClass('btn-cancel');
+    await expect.element(noButton).toHaveClass('btn-primary');
+  });
+
+  test('should show the confirmation of what destroys something in red, "No" being the quiet action', async () => {
+    confirmationService.confirm({ message: 'Really?', danger: true });
+    await expect.element(yesButton).toHaveClass('btn-danger');
+    await expect.element(noButton).toHaveClass('btn-cancel');
+  });
+
+  test('should not confirm when closed from its header', async () => {
+    const result = firstValueFrom(confirmationService.confirm({ message: 'Really?' }), { defaultValue: 'completed' });
+    await modalWindow.getByCss('.modal-header').getByRole('button', { name: 'Close' }).click();
+    await expect(result).resolves.toBe('completed');
+    await expect.element(modalWindow).not.toBeInTheDocument();
+  });
 });

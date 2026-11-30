@@ -3,7 +3,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
-import { TranslateDirective } from '@ngx-translate/core';
+import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 
 import { EngineSettingsDTO } from '@oibus/shared/api/engine.model';
 
@@ -16,7 +16,7 @@ import { NotificationService } from '../../shared/notification.service';
   templateUrl: './edit-engine-proxy-modal.component.html',
   styleUrl: './edit-engine-proxy-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslateDirective, ReactiveFormsModule, OI_FORM_VALIDATION_DIRECTIVES]
+  imports: [TranslatePipe, TranslateDirective, ReactiveFormsModule, OI_FORM_VALIDATION_DIRECTIVES]
 })
 export class EditEngineProxyModalComponent {
   private readonly modal = inject(NgbActiveModal);

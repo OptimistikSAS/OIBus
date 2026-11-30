@@ -158,6 +158,7 @@ export class HistoryQueryListComponent {
     this.confirmationService
       .confirm({
         messageKey: 'history-query.confirm-deletion',
+        danger: true,
         interpolateParams: { name: historyQuery.name }
       })
       .pipe(switchMap(() => this.historyQueryService.delete(historyQuery.id)))

@@ -3,7 +3,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
 
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
-import { TranslateDirective } from '@ngx-translate/core';
+import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 
 import { EngineSettingsDTO } from '@oibus/shared/api/engine.model';
 import { LOG_LEVELS, LogLevel } from '@oibus/shared/domain/logs.model';
@@ -22,7 +22,7 @@ type LevelDependentOutput = (typeof LEVEL_DEPENDENT_OUTPUTS)[number];
   templateUrl: './edit-engine-logger-modal.component.html',
   styleUrl: './edit-engine-logger-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslateDirective, ReactiveFormsModule, OI_FORM_VALIDATION_DIRECTIVES]
+  imports: [TranslatePipe, TranslateDirective, ReactiveFormsModule, OI_FORM_VALIDATION_DIRECTIVES]
 })
 export class EditEngineLoggerModalComponent {
   private readonly modal = inject(NgbActiveModal);

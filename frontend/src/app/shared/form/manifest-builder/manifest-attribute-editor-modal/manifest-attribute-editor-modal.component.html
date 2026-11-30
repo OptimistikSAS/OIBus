@@ -3,6 +3,7 @@
     class="modal-title"
     [translate]="'configuration.oibus.manifest.transformers.attributes.edit-transformer-modal.' + mode() + '-title'"
   ></h3>
+  <button type="button" class="btn-close" [attr.aria-label]="'common.close' | translate" (click)="dismiss()"></button>
 </div>
 <div class="modal-body">
   <form [id]="uniqueFormId()" [formGroup]="form" (ngSubmit)="submit()" (keydown.enter)="onGlobalKeydown($event)">

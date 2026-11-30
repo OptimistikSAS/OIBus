@@ -341,7 +341,7 @@ export class NorthTransformersComponent {
   }
 
   deleteTransformer(transformer: TransformerDTOWithOptions) {
-    this.confirmationService.confirm({ messageKey: `north.transformers.confirm-deletion` }).subscribe(() => {
+    this.confirmationService.confirm({ messageKey: `north.transformers.confirm-deletion`, danger: true }).subscribe(() => {
       this.transformersWithOptions.update(transformersWithOptions =>
         transformersWithOptions.filter(element => element.id !== transformer.id)
       );

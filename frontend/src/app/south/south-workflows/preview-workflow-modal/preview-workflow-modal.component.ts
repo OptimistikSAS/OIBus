@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
-import { TranslateDirective } from '@ngx-translate/core';
+import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 
 import { WorkflowRunDetailDTO } from '@oibus/shared/api/workflow-run.model';
 
@@ -19,7 +19,7 @@ import { WorkflowPreviewComponent } from '../workflow-preview/workflow-preview.c
   selector: 'oib-preview-workflow-modal',
   templateUrl: './preview-workflow-modal.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslateDirective, LoadingSpinnerComponent, WorkflowPreviewComponent]
+  imports: [TranslatePipe, TranslateDirective, LoadingSpinnerComponent, WorkflowPreviewComponent]
 })
 export default class PreviewWorkflowModalComponent {
   private modal = inject(NgbActiveModal);

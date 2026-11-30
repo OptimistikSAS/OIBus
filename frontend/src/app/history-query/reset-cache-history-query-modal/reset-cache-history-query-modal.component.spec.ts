@@ -14,6 +14,7 @@ class ResetCacheHistoryQueryModalComponentTester {
   readonly message = this.root.getByText('Do you want to reset the history query cache?');
   readonly yesButton = this.root.getByRole('button', { name: 'Yes' });
   readonly noButton = this.root.getByRole('button', { name: 'No' });
+  readonly closeButton = this.root.getByRole('button', { name: 'Close' });
 }
 
 describe('ResetCacheHistoryQueryModalComponent', () => {
@@ -42,5 +43,14 @@ describe('ResetCacheHistoryQueryModalComponent', () => {
     await tester.noButton.click();
 
     expect(activeModal.close).toHaveBeenCalledWith(false);
+  });
+
+  test('should cancel the save when closed', async () => {
+    const tester = new ResetCacheHistoryQueryModalComponentTester();
+
+    await tester.closeButton.click();
+
+    expect(activeModal.dismiss).toHaveBeenCalled();
+    expect(activeModal.close).not.toHaveBeenCalled();
   });
 });

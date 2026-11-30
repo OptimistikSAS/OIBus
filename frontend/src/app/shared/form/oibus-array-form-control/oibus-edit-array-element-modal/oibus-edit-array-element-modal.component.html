@@ -1,5 +1,6 @@
 <div class="modal-header">
   <h4 class="modal-title" [translate]="'configuration.oibus.edit-array-element-modal.title.' + mode()"></h4>
+  <button type="button" class="btn-close" [attr.aria-label]="'common.close' | translate" (click)="dismiss()"></button>
 </div>
 <div class="modal-body">
   @if (elementManifest(); as elementManifest) {

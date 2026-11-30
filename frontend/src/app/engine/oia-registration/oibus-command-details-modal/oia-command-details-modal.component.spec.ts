@@ -22,7 +22,7 @@ class OiaCommandDetailsModalComponentTester {
   readonly result = this.root.getByCss('.command-result');
   readonly contentLines = this.root.getByCss('.command-content li');
   readonly json = this.root.getByCss('.command-json');
-  readonly closeButton = this.root.getByRole('button', { name: 'Close' });
+  readonly closeButton = this.root.getByCss('.modal-footer').getByRole('button', { name: 'Close' });
 
   constructor(command: OIBusCommandDTO) {
     this.fixture.componentInstance.prepare(command);

@@ -184,7 +184,7 @@ describe('ImportConfigModalComponent', () => {
     await tester.fileInput.upload(file);
     await tester.importButton.click();
 
-    expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'engine.config-transfer.import.confirm-message' });
+    expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'engine.config-transfer.import.confirm-message', danger: true });
     expect(configTransferService.import).toHaveBeenCalledWith(expect.objectContaining({ name: 'export.json' }));
     await expect.element(tester.success).toBeInTheDocument();
     await expect.element(tester.root.getByText('No configuration upgrade was necessary.')).toBeInTheDocument();

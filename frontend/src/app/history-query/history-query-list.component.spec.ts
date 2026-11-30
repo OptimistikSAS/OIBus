@@ -210,6 +210,7 @@ describe('HistoryQueryListComponent', () => {
 
     expect(confirmationService.confirm).toHaveBeenCalledWith({
       messageKey: 'history-query.confirm-deletion',
+      danger: true,
       interpolateParams: { name: running.name }
     });
     expect(historyQueryService.delete).toHaveBeenCalledWith(running.id);

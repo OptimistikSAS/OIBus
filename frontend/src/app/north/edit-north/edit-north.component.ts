@@ -375,7 +375,7 @@ export class EditNorthComponent implements CanComponentDeactivate {
       this.connectorChoice.next(choice);
     };
     if (this.form()) {
-      this.confirmationService.confirm({ messageKey: 'north.steps.confirm-connector-change' }).subscribe(apply);
+      this.confirmationService.confirm({ messageKey: 'north.steps.confirm-connector-change', danger: true }).subscribe(apply);
     } else {
       apply();
     }

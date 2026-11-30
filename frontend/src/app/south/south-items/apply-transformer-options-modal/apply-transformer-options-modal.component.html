@@ -1,6 +1,7 @@
 @if (change(); as change) {
   <div class="modal-header">
     <h4 class="modal-title" translate="south.items.norths.apply-modal.title"></h4>
+    <button type="button" class="btn-close" [attr.aria-label]="'common.close' | translate" (click)="cancel()"></button>
   </div>
   <div class="modal-body">
     <!-- The transformer changed: of this North only -->

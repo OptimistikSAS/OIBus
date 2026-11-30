@@ -225,7 +225,7 @@ class EditWorkflowModalComponentTester {
   readonly keepInSyncButton = this.root.getByRole('button', { name: 'Keep in sync…' });
   readonly addAsItemsButton = this.root.getByRole('button', { name: 'Add as items' });
   readonly flowActionButtons = this.root.getByCss('.explore-checked-action');
-  readonly closeButton = this.root.getByRole('button', { name: 'Close' });
+  readonly closeButton = this.root.getByCss('.modal-footer').getByRole('button', { name: 'Close' });
   readonly discoveredItemsTable = this.root.getByCss('#discovered-items-table');
   readonly discoveredItemNames = this.root.getByCss('.discovered-item-name');
   readonly discoveredItemsError = this.root.getByCss('#discovered-items-error');
@@ -738,7 +738,7 @@ describe('EditWorkflowModalComponent', () => {
       await tester.templateButton.click();
       await tester.wonderwareTemplate.click();
 
-      expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'south.workflows.discovery-template-replace' });
+      expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'south.workflows.discovery-template-replace', danger: true });
       await expect.element(tester.discoveryQueryInput).toHaveTextContent('SELECT TagName FROM Tag');
     });
 

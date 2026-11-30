@@ -6,6 +6,7 @@
       [translateParams]="{ type: cmd.type | oibusCommandTypeEnum }"
     ></h4>
   }
+  <button type="button" class="btn-close" [attr.aria-label]="'common.close' | translate" (click)="close()"></button>
 </div>
 <div class="modal-body">
   @if (command(); as cmd) {

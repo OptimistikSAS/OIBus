@@ -128,6 +128,7 @@ describe('CertificateListComponent', () => {
 
       expect(confirmationService.confirm).toHaveBeenCalledWith({
         messageKey: 'engine.certificate.confirm-deletion',
+        danger: true,
         interpolateParams: { name: 'Certificate 1' }
       });
       expect(certificateService.delete).toHaveBeenCalledWith('certificate1');

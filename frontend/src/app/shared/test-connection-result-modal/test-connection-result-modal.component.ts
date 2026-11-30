@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
-import { TranslateDirective } from '@ngx-translate/core';
+import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { finalize, Observable } from 'rxjs';
 
 import { OIBusNorthType } from '@oibus/shared/connector/north-manifest.model';
@@ -31,7 +31,7 @@ export interface ServerTrustOptions {
   templateUrl: './test-connection-result-modal.component.html',
   styleUrl: './test-connection-result-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslateDirective, ServerIdentityComponent]
+  imports: [TranslatePipe, TranslateDirective, ServerIdentityComponent]
 })
 export class TestConnectionResultModalComponent {
   private readonly modal = inject(NgbActiveModal);

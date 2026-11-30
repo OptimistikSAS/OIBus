@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 
 import { NgbActiveModal, NgbCollapse } from '@ng-bootstrap/ng-bootstrap';
-import { TranslateDirective } from '@ngx-translate/core';
+import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { concat, Observable } from 'rxjs';
 
 import { ALL_CERTIFICATE_EXPORT_FORMATS, CertificateDTO, CertificateExportFormat } from '@oibus/shared/api/certificate.model';
@@ -30,7 +30,7 @@ function samePassphraseValidator(passphraseForm: AbstractControl): ValidationErr
   templateUrl: './export-certificate-modal.component.html',
   styleUrl: './export-certificate-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, TranslateDirective, OI_FORM_VALIDATION_DIRECTIVES, SaveButtonComponent, NgbCollapse]
+  imports: [TranslatePipe, ReactiveFormsModule, TranslateDirective, OI_FORM_VALIDATION_DIRECTIVES, SaveButtonComponent, NgbCollapse]
 })
 export class ExportCertificateModalComponent {
   private readonly modal = inject(NgbActiveModal);

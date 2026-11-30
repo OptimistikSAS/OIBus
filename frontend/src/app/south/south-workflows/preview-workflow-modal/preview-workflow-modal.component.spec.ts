@@ -22,7 +22,7 @@ class PreviewWorkflowModalComponentTester {
   readonly runCounts = this.root.getByCss('#run-payload-counts');
   readonly none = this.root.getByCss('#preview-none');
   readonly rows = this.root.getByCss('tbody tr');
-  readonly closeButton = this.root.getByRole('button', { name: 'Close' });
+  readonly closeButton = this.root.getByCss('.modal-footer').getByRole('button', { name: 'Close' });
 }
 
 const detail: WorkflowRunDetailDTO = {

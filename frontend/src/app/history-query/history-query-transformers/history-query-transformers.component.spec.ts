@@ -187,7 +187,7 @@ describe('HistoryQueryTransformersComponent', () => {
 
     await tester.rows.nth(0).getByRole('button', { name: 'Delete transformer' }).click();
 
-    expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'history-query.transformers.confirm-deletion' });
+    expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'history-query.transformers.confirm-deletion', danger: true });
     await expect.element(tester.rows).toHaveLength(1);
     expect(historyQueryService.removeTransformer).not.toHaveBeenCalled();
     expect(tester.emitted).toHaveBeenCalledWith([transformer2]);
