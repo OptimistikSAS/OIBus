@@ -5,7 +5,12 @@ import { DateTime } from 'luxon';
 
 import { RegistrationSettingsCommandDTO, RegistrationSettingsDTO } from '../../../shared/model/api/engine.model';
 import { GetUserInfo } from '../../../shared/model/common/types';
-import { OIBusConnectionTestResult, RegistrationCommandPermissions } from '../../../shared/model/domain/engine.model';
+import {
+  COMMAND_PERMISSIONS,
+  CommandPermission,
+  OIBusConnectionTestResult,
+  RegistrationCommandPermissions
+} from '../../../shared/model/domain/engine.model';
 import { PresentedServerIdentity, ServerTrustState, X509ServerIdentityDetails } from '../../../shared/model/domain/server-identity.model';
 
 import type { ILogger } from '../../model/logger.model';
@@ -356,6 +361,16 @@ export default class OIAnalyticsRegistrationService {
     messageRetryInterval: number;
     commandPermissions: RegistrationCommandPermissions;
   }): Promise<void> {
+    // Only the fields applied are validated and used: OIAnalytics may send others, ignored
+    const applied = {
+      commandRefreshInterval: settings.commandRefreshInterval,
+      commandRetryInterval: settings.commandRetryInterval,
+      messageRetryInterval: settings.messageRetryInterval,
+      commandPermissions: Object.fromEntries(
+        COMMAND_PERMISSIONS.map(permission => [permission, settings.commandPermissions?.[permission]])
+      ) as Record<CommandPermission, boolean>
+    };
+    await this.validator.validate(oianalyticsRegistrationSettingsSchema, applied);
     const current = this.oIAnalyticsRegistrationRepository.get()!;
     const command: OIAnalyticsRegistrationEditCommand = {
       host: current.host,
@@ -369,12 +384,11 @@ export default class OIAnalyticsRegistrationService {
       apiGatewayBaseEndpoint: current.apiGatewayBaseEndpoint,
       certificateValidation: current.certificateValidation,
       trustedCertificateId: current.trustedCertificateId,
-      commandRefreshInterval: settings.commandRefreshInterval,
-      commandRetryInterval: settings.commandRetryInterval,
-      messageRetryInterval: settings.messageRetryInterval,
-      allowedCommands: applyRemoteCommandPermissions(current.allowedCommands, settings.commandPermissions)
+      commandRefreshInterval: applied.commandRefreshInterval,
+      commandRetryInterval: applied.commandRetryInterval,
+      messageRetryInterval: applied.messageRetryInterval,
+      allowedCommands: applyRemoteCommandPermissions(current.allowedCommands, applied.commandPermissions)
     };
-    await this.validator.validate(oianalyticsRegistrationSettingsSchema, settings);
     this.oIAnalyticsRegistrationRepository.update(command, 'oianalytics');
     this.registrationEvent.emit('updated');
   }

@@ -2334,6 +2334,19 @@ describe('Entity migration v4.0.0: reworkRegistrationPermissions', () => {
     assert.strictEqual(converted[2].command_content, '{"commandPermissions":{}}');
   });
 
+  it('should restore the former permissions of the other permissions when custom code is revoked', async () => {
+    await db('registrations').insert({ id: 'registration-id', host: 'http://localhost:4200', status: 'REGISTERED', ...FORMER_PERMISSIONS });
+    await db('registrations').update({ command_test_custom_transformer: false });
+    await runStepsFrom(reworkRegistrationPermissions, db);
+    await down(db);
+
+    const registration = await db('registrations').where('id', 'registration-id').first();
+    assert.strictEqual(registration.command_create_custom_transformer, 0);
+    assert.strictEqual(registration.command_create_south, 1);
+    assert.strictEqual(registration.command_update_engine_settings, 1);
+    assert.strictEqual(registration.command_create_ip_filter, 1);
+  });
+
   it('should restore the former permissions', async () => {
     await db('registrations').insert({ id: 'registration-id', host: 'http://localhost:4200', status: 'REGISTERED', ...FORMER_PERMISSIONS });
     await db('registrations').update({ command_update_engine_settings: false, command_create_south: false });

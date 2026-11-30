@@ -523,7 +523,7 @@ describe('OIAnalytics Session Service', () => {
       );
     });
 
-    it('should not trust the identity of a server when OIAnalytics is not allowed to configure the data flow', async () => {
+    it('should not trust the identity of a server when OIAnalytics is not allowed to update its connector', async () => {
       registration = { ...REGISTRATION, allowedCommands: allowedCommandsWithout('configureDataFlow') };
       southService.testSouth.mock.mockImplementation(async () => ({ items: [] }));
       respondWith(
@@ -542,11 +542,39 @@ describe('OIAnalytics Session Service', () => {
             {
               status: 'ERRORED',
               result:
-                'OIAnalytics is not allowed to request TRUST_SERVER_IDENTITY: it requires the permission Data flow (configureDataFlow)'
+                'OIAnalytics is not allowed to request TRUST_SERVER_IDENTITY: it requires the command update-south (Data flow permission)'
             }
           ],
           // the review of the identity only requires connecting to the data sources
           ['test', { status: 'COMPLETED', result: { items: [] } }]
+        ]
+      );
+    });
+
+    it('should refuse a request whose command is not allowed, keeping the session open', async () => {
+      registration = { ...REGISTRATION, allowedCommands: REGISTRATION.allowedCommands.filter(type => type !== 'test-south-item') };
+      southService.testSouth.mock.mockImplementation(async () => ({ items: [] }));
+      respondWith(
+        request('TEST_SOUTH_ITEM', { ...southContent(), itemName: 'item', itemSettings: {}, testingSettings: {} }, 'item'),
+        request('TEST_SOUTH_CONNECTION', southContent(), 'connection')
+      );
+
+      await openSession();
+
+      assert.strictEqual(southService.testItem.mock.calls.length, 0);
+      assert.deepStrictEqual(service.getOpenSessionIds(), ['session1']);
+      assert.deepStrictEqual(
+        completions().map(([, , id, completion]) => [id, completion]),
+        [
+          [
+            'item',
+            {
+              status: 'ERRORED',
+              result:
+                'OIAnalytics is not allowed to request TEST_SOUTH_ITEM: it requires the command test-south-item (Connect to data sources permission)'
+            }
+          ],
+          ['connection', { status: 'COMPLETED', result: { items: [] } }]
         ]
       );
     });
