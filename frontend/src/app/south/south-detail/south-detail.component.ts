@@ -496,7 +496,8 @@ export class SouthDetailComponent {
   deleteItem(item: SouthConnectorItemDTO) {
     this.confirmationService
       .confirm({
-        messageKey: 'south.items.confirm-deletion'
+        messageKey: 'south.items.confirm-deletion',
+        danger: true
       })
       .pipe(
         switchMap(() => {
@@ -515,7 +516,8 @@ export class SouthDetailComponent {
   deleteAllItems() {
     this.confirmationService
       .confirm({
-        messageKey: 'south.items.confirm-delete-all'
+        messageKey: 'south.items.confirm-delete-all',
+        danger: true
       })
       .pipe(
         switchMap(() => {
@@ -671,6 +673,7 @@ export class SouthDetailComponent {
     return this.confirmationService
       .confirm({
         messageKey: 'south.groups.confirm-deletion',
+        danger: true,
         interpolateParams: { name: group.standardSettings.name }
       })
       .pipe(
@@ -738,6 +741,7 @@ export class SouthDetailComponent {
     this.confirmationService
       .confirm({
         messageKey: 'south.items.delete-multiple-message',
+        danger: true,
         interpolateParams: { count: this.selectedItems().size.toString() }
       })
       .pipe(

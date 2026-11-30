@@ -16,7 +16,7 @@ class AuditHistoryModalComponentTester {
   readonly fixture = TestBed.createComponent(AuditHistoryModalComponent);
   readonly root = page.elementLocator(this.fixture.nativeElement);
   readonly rows = this.root.getByCss('.list-group-item');
-  readonly closeButton = this.root.getByRole('button', { name: 'Close' });
+  readonly closeButton = this.root.getByCss('.modal-footer').getByRole('button', { name: 'Close' });
   readonly modeDropdown = this.root.getByCss('[ngbDropdownToggle]');
   readonly expandButtons = this.root.getByRole('button', { name: 'Show details' });
   readonly collapseButton = this.root.getByRole('button', { name: 'Hide details' });

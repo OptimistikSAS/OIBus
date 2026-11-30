@@ -138,6 +138,7 @@ describe('NorthListComponent', () => {
 
     expect(confirmationService.confirm).toHaveBeenCalledWith({
       messageKey: 'north.confirm-deletion',
+      danger: true,
       interpolateParams: { name: 'North 1' }
     });
     expect(northConnectorService.delete).toHaveBeenCalledWith('northId1');

@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
-import { TranslateDirective } from '@ngx-translate/core';
+import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { catchError, EMPTY, Observable, Subject, switchMap } from 'rxjs';
 
 import {
@@ -25,7 +25,7 @@ const MAX_FILE_SIZE = MAX_FILE_SIZE_MB * 1024 * 1024;
   templateUrl: './import-config-modal.component.html',
   styleUrl: './import-config-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslateDirective, SaveButtonComponent, AsyncPipe, ConfigImportPreviewComponent]
+  imports: [TranslatePipe, TranslateDirective, SaveButtonComponent, AsyncPipe, ConfigImportPreviewComponent]
 })
 export class ImportConfigModalComponent {
   private readonly modal = inject(NgbActiveModal);
@@ -139,7 +139,8 @@ export class ImportConfigModalComponent {
     this.validationErrors.set([]);
     this.confirmationService
       .confirm({
-        messageKey: 'engine.config-transfer.import.confirm-message'
+        messageKey: 'engine.config-transfer.import.confirm-message',
+        danger: true
       })
       .pipe(switchMap(() => this.configTransferService.import(this.file()).pipe(this.state.pendingUntilFinalization())))
       .subscribe({

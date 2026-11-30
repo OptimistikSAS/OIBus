@@ -392,7 +392,7 @@ describe('NorthTransformersComponent', () => {
       expect(tester.emitted).toEqual([]);
 
       await tester.dataSourceRow.getByRole('button', { name: 'Delete transformer' }).click();
-      expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'north.transformers.confirm-deletion' });
+      expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'north.transformers.confirm-deletion', danger: true });
       expect(tester.emitted).toEqual([[northConnector.transformers[0], northConnector.transformers[2]]]);
       expect(northConnectorService.removeTransformer).not.toHaveBeenCalled();
     });

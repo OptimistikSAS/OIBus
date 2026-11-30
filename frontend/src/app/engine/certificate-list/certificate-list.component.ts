@@ -158,6 +158,7 @@ export class CertificateListComponent {
     this.confirmationService
       .confirm({
         messageKey: 'engine.certificate.confirm-deletion',
+        danger: true,
         interpolateParams: { name: certificate.name }
       })
       .pipe(switchMap(() => this.certificateService.delete(certificate.id)))

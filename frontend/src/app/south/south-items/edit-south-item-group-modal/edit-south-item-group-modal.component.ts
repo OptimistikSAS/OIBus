@@ -11,7 +11,7 @@ import {
 } from '@angular/forms';
 
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
-import { TranslateDirective } from '@ngx-translate/core';
+import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 
 import { ScanModeDTO } from '@oibus/shared/api/scan-mode.model';
@@ -35,7 +35,14 @@ import { getScanModeAttribute } from '../south-item-summary';
   templateUrl: './edit-south-item-group-modal.component.html',
   styleUrl: './edit-south-item-group-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, TranslateDirective, OI_FORM_VALIDATION_DIRECTIVES, SaveButtonComponent, SelectOrCreateComponent]
+  imports: [
+    TranslatePipe,
+    ReactiveFormsModule,
+    TranslateDirective,
+    OI_FORM_VALIDATION_DIRECTIVES,
+    SaveButtonComponent,
+    SelectOrCreateComponent
+  ]
 })
 export class EditSouthItemGroupModalComponent {
   private modal = inject(NgbActiveModal);

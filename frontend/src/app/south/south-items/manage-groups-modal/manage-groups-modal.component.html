@@ -1,5 +1,6 @@
 <div class="modal-header">
   <h4 class="modal-title" [translate]="'south.groups.manage-title'" [translateParams]="{ count: groups().length }"></h4>
+  <button type="button" class="btn-close" [attr.aria-label]="'common.close' | translate" (click)="close()"></button>
 </div>
 <div class="modal-body">
   <div class="d-flex justify-content-between align-items-center mb-3">
