@@ -96,6 +96,11 @@ Retirer **Se connecter aux sources de données** ferme les sessions interactives
 jour depuis OIBus 3, une permission n'est accordée que si toutes les anciennes permissions qu'elle regroupe l'étaient, et
 **Diagnostic** est retirée.
 
+OIBus enregistre si chaque commande est autorisée, et applique une permission à toutes ses commandes quand elle est
+enregistrée. Quand une mise à jour d'OIBus change la permission requise par une commande, une permission dont les
+commandes ne sont que partiellement autorisées est affichée retirée, avec un avertissement : l'enregistrer applique sa
+valeur à toutes ses commandes. Une commande ajoutée par une mise à jour est autorisée quand ses permissions sont accordées.
+
 ## Utilisation de l'enregistrement dans les connecteurs {#using-the-registration-in-connectors}
 
 Une fois enregistrés, le [connecteur South OIAnalytics](../south-connectors/oianalytics.mdx),

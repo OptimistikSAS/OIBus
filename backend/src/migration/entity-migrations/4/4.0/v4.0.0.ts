@@ -79,6 +79,7 @@ const SCAN_MODES_TABLE = 'scan_modes';
 const CERTIFICATES_TABLE = 'certificates';
 const REGISTRATIONS_TABLE = 'registrations';
 const COMMANDS_TABLE = 'commands';
+const REGISTRATION_COMMAND_PERMISSIONS_TABLE = 'registration_command_permissions';
 const TRANSFORMERS_TABLE = 'transformers';
 const SOUTH_CONNECTORS_TABLE = 'south_connectors';
 const SOUTH_ITEMS_TABLE = 'south_items';
@@ -201,28 +202,38 @@ export async function down(knex: Knex): Promise<void> {
     'https_private_key_path'
   ]);
   await knex.schema.alterTable(REGISTRATIONS_TABLE, table => {
-    for (const column of FORMER_PERMISSION_COLUMNS) {
+    for (const column of [...KEPT_PERMISSION_COLUMNS, ...FORMER_PERMISSION_COLUMNS]) {
       table.boolean(column);
     }
   });
-  // A former permission gathered by several permissions is only granted when all of them are
-  await knex(REGISTRATIONS_TABLE).update(
-    Object.fromEntries(
-      FORMER_PERMISSION_COLUMNS.map(formerColumn => [
-        formerColumn,
-        knex.raw(
-          `CASE WHEN ${REGISTRATION_PERMISSIONS.filter(({ formerColumns }) => formerColumns.includes(formerColumn))
-            .map(({ column }) => `${column} = 1`)
-            .join(' AND ')} THEN 1 ELSE 0 END`
+  const commandPermissions: Array<{ registration_id: string; command_type: string; allowed: number }> = await knex(
+    REGISTRATION_COMMAND_PERMISSIONS_TABLE
+  ).select('registration_id', 'command_type', 'allowed');
+  for (const registrationId of new Set(commandPermissions.map(row => row.registration_id))) {
+    const allowedCommands = new Set(
+      commandPermissions.filter(row => row.registration_id === registrationId && row.allowed).map(row => row.command_type)
+    );
+    // A scoped permission is granted when every command requiring it is allowed
+    const isPermissionGranted = (permission: string) =>
+      Object.entries(COMMAND_REQUIRED_PERMISSIONS_4_0)
+        .filter(([, requiredPermissions]) => requiredPermissions.includes(permission))
+        .every(([commandType]) => allowedCommands.has(commandType));
+    // A former permission gathered by several permissions is only granted when all of them are
+    await knex(REGISTRATIONS_TABLE)
+      .where('id', registrationId)
+      .update({
+        ...Object.fromEntries(KEPT_PERMISSION_COLUMNS.map(column => [column, isPermissionGranted(toPermissionKey(column))])),
+        ...Object.fromEntries(
+          FORMER_PERMISSION_COLUMNS.map(formerColumn => [
+            formerColumn,
+            REGISTRATION_PERMISSIONS.filter(({ formerColumns }) => formerColumns.includes(formerColumn)).every(({ column }) =>
+              isPermissionGranted(toPermissionKey(column))
+            )
+          ])
         )
-      ])
-    )
-  );
-  await dropColumns(
-    knex,
-    REGISTRATIONS_TABLE,
-    REGISTRATION_PERMISSIONS.map(({ column }) => column)
-  );
+      });
+  }
+  await knex.schema.dropTableIfExists(REGISTRATION_COMMAND_PERMISSIONS_TABLE);
 
   await dropColumns(knex, SOUTH_ITEM_GROUPS_TABLE, ['caching_strategy']);
   await dropColumns(knex, SOUTH_ITEMS_TABLE, [
@@ -774,8 +785,9 @@ export async function addOIAnalyticsReferenceProcess(knex: Knex): Promise<void> 
 }
 
 /**
- * The permissions granted to OIAnalytics scoped by risk, with the former permissions (one per command) each one gathers.
- * `command_update_version` and `command_setpoint` keep their column.
+ * The permissions granted to OIAnalytics scoped by risk, with the former permissions (one per command) each one gathers,
+ * named after the column they would have (`toPermissionKey`). Update version and setpoints keep their former permission
+ * (`KEPT_PERMISSION_COLUMNS`).
  */
 const REGISTRATION_PERMISSIONS: ReadonlyArray<{ column: string; formerColumns: ReadonlyArray<string> }> = [
   { column: 'command_operate', formerColumns: ['command_restart_engine', 'command_update_history_query'] },
@@ -849,31 +861,122 @@ const toPermissionKey = (column: string): string =>
   column.replace(/^command_/, '').replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
 
 /**
- * Replaces the permissions granted to OIAnalytics, one per command, by fewer permissions scoped by risk (see
- * `RegistrationCommandPermissions`). A permission is only granted when every former permission it gathers was: an OIBus
- * never grants OIAnalytics more than before the upgrade. A missing former permission (null) counts as revoked.
- *
- * The permissions sent by the update-registration-settings commands already received are converted the same way, so that
- * a command not executed yet revokes what it asked to. As OIAnalytics can only revoke a permission, a permission it did
- * not send counts as granted there.
+ * The commands of OIBus 4.0, with the permissions scoped by risk each one requires (all of them). Kept here rather than read
+ * from `COMMAND_REQUIRED_PERMISSIONS`, which describes the commands of the latest version, not the ones of this migration.
  */
-export async function reworkRegistrationPermissions(knex: Knex): Promise<void> {
-  await knex.schema.alterTable(REGISTRATIONS_TABLE, table => {
-    for (const { column } of REGISTRATION_PERMISSIONS) {
-      table.boolean(column);
-    }
-  });
-  await knex(REGISTRATIONS_TABLE).update(
-    Object.fromEntries(
+const COMMAND_REQUIRED_PERMISSIONS_4_0: Readonly<Record<string, ReadonlyArray<string>>> = {
+  'update-version': ['updateVersion'],
+  'restart-engine': ['operate'],
+  'update-south-status': ['operate'],
+  'update-north-status': ['operate'],
+  'update-history-query-status': ['operate'],
+  'update-engine-general': ['configureEngine'],
+  'update-engine-proxy': ['configureEngine'],
+  'update-engine-logger': ['configureEngine'],
+  'create-scan-mode': ['configureDataFlow'],
+  'update-scan-mode': ['configureDataFlow'],
+  'delete-scan-mode': ['configureDataFlow'],
+  'create-certificate': ['configureDataFlow'],
+  'import-certificate': ['configureDataFlow'],
+  'update-certificate': ['configureDataFlow'],
+  'delete-certificate': ['configureDataFlow'],
+  'create-south': ['configureDataFlow'],
+  'update-south': ['configureDataFlow'],
+  'delete-south': ['configureDataFlow'],
+  'create-or-update-south-items-from-csv': ['configureDataFlow'],
+  'create-north': ['configureDataFlow'],
+  'update-north': ['configureDataFlow'],
+  'delete-north': ['configureDataFlow'],
+  'create-history-query': ['configureDataFlow'],
+  'update-history-query': ['configureDataFlow'],
+  'delete-history-query': ['configureDataFlow'],
+  'create-or-update-history-query-south-items-from-csv': ['configureDataFlow'],
+  'create-custom-transformer': ['configureCustomCode'],
+  'update-custom-transformer': ['configureCustomCode'],
+  'delete-custom-transformer': ['configureCustomCode'],
+  'test-custom-transformer': ['configureCustomCode'],
+  'update-engine-web-server': ['manageAccess'],
+  'create-ip-filter': ['manageAccess'],
+  'update-ip-filter': ['manageAccess'],
+  'delete-ip-filter': ['manageAccess'],
+  'import-configuration': ['configureEngine', 'configureDataFlow', 'configureCustomCode', 'manageAccess'],
+  'update-registration-settings': ['manageRegistration'],
+  'test-south-connection': ['connectToDataSources'],
+  'test-south-item': ['connectToDataSources'],
+  'test-north-connection': ['connectToDataSources'],
+  'test-history-query-north-connection': ['connectToDataSources'],
+  'test-history-query-south-connection': ['connectToDataSources'],
+  'test-history-query-south-item': ['connectToDataSources'],
+  'test-transformer': ['connectToDataSources'],
+  'open-interactive-session': ['connectToDataSources'],
+  'search-north-cache-content': ['manageCache'],
+  'search-history-cache-content': ['manageCache'],
+  'get-north-cache-file-content': ['manageCache'],
+  'get-history-cache-file-content': ['manageCache'],
+  'update-north-cache-content': ['manageCache'],
+  'update-history-cache-content': ['manageCache'],
+  'dump-memory': ['diagnostics'],
+  'retrieve-logs-database': ['diagnostics'],
+  setpoint: ['setpoint']
+};
+
+/** The former permissions keeping their name as permissions scoped by risk */
+const KEPT_PERMISSION_COLUMNS = ['command_update_version', 'command_setpoint'];
+
+/**
+ * The permissions scoped by risk a registration grants, from its former permissions (one per command): a permission is only
+ * granted when every former permission it gathers was. A missing former permission (null) counts as revoked.
+ */
+function toScopedPermissions(registration: Record<string, unknown>): Record<string, boolean> {
+  const isGranted = (column: string) => registration[column] === 1 || registration[column] === true;
+  return {
+    ...Object.fromEntries(KEPT_PERMISSION_COLUMNS.map(column => [toPermissionKey(column), isGranted(column)])),
+    ...Object.fromEntries(
       REGISTRATION_PERMISSIONS.map(({ column, formerColumns }) => [
-        column,
-        formerColumns.length > 0
-          ? knex.raw(`CASE WHEN ${formerColumns.map(formerColumn => `${formerColumn} = 1`).join(' AND ')} THEN 1 ELSE 0 END`)
-          : false
+        toPermissionKey(column),
+        formerColumns.length > 0 && formerColumns.every(isGranted)
       ])
     )
+  };
+}
+
+/**
+ * Replaces the permissions granted to OIAnalytics, one column per command, by a row per command in the
+ * `registration_command_permissions` table. OIBus and OIAnalytics only edit them through permissions scoped by risk (see
+ * `RegistrationCommandPermissions`): a command is allowed when every permission it requires is granted. The scoped
+ * permissions are first computed from the former ones, so that an OIBus never grants OIAnalytics more than before the
+ * upgrade (see `toScopedPermissions`), and retrieving a memory dump or the logs database, which is new and may expose
+ * secrets, is never allowed on upgrade.
+ *
+ * The permissions sent by the update-registration-settings commands already received are converted to the scoped
+ * permissions the same way, so that a command not executed yet revokes what it asked to. As OIAnalytics can only revoke a
+ * permission, a permission it did not send counts as granted there.
+ */
+export async function reworkRegistrationPermissions(knex: Knex): Promise<void> {
+  await knex.schema.createTable(REGISTRATION_COMMAND_PERMISSIONS_TABLE, table => {
+    table.string('registration_id', 36).notNullable().references('id').inTable(REGISTRATIONS_TABLE).onDelete('CASCADE');
+    table.string('command_type').notNullable();
+    table.boolean('allowed').notNullable();
+    table.primary(['registration_id', 'command_type']);
+  });
+  const registrations: Array<Record<string, unknown>> = await knex(REGISTRATIONS_TABLE).select(
+    'id',
+    ...KEPT_PERMISSION_COLUMNS,
+    ...FORMER_PERMISSION_COLUMNS
   );
-  await dropColumns(knex, REGISTRATIONS_TABLE, FORMER_PERMISSION_COLUMNS);
+  for (const registration of registrations) {
+    const permissions = toScopedPermissions(registration);
+    await knex.batchInsert(
+      REGISTRATION_COMMAND_PERMISSIONS_TABLE,
+      Object.entries(COMMAND_REQUIRED_PERMISSIONS_4_0).map(([commandType, requiredPermissions]) => ({
+        registration_id: registration.id,
+        command_type: commandType,
+        allowed: requiredPermissions.every(permission => permissions[permission])
+      })),
+      100
+    );
+  }
+  await dropColumns(knex, REGISTRATIONS_TABLE, [...KEPT_PERMISSION_COLUMNS, ...FORMER_PERMISSION_COLUMNS]);
 
   const commands: Array<{ id: string; command_content: string | null }> = await knex(COMMANDS_TABLE)
     .select('id', 'command_content')

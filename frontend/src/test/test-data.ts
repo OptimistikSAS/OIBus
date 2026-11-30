@@ -2400,7 +2400,8 @@ const registrationCompleted: RegistrationSettingsDTO = {
     manageCache: true,
     diagnostics: true,
     setpoint: true
-  }
+  },
+  partialCommandPermissions: []
 };
 
 const registrationCommand: RegistrationSettingsCommandDTO = {

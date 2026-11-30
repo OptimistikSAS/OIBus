@@ -5,7 +5,8 @@ import {
   EngineProxyCommandDTO,
   EngineSettingsCommandDTO,
   EngineWebServerCommandDTO,
-  OIBusInfo
+  OIBusInfo,
+  RegistrationSettingsCommandDTO
 } from '../../../shared/model/api/engine.model';
 import { HistoryQueryCommandDTO, HistoryQueryItemCommandDTO } from '../../../shared/model/api/history-query.model';
 import { IPFilterCommandDTO } from '../../../shared/model/api/ip-filter.model';
@@ -26,6 +27,7 @@ import {
   SouthConnectorMetrics
 } from '../../../shared/model/domain/engine.model';
 import { SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
+import { OIBUS_COMMAND_TYPES } from '../../../shared/model/oia/command.model';
 
 import { Certificate } from '../../model/certificate.model';
 import { EngineSettings } from '../../model/engine.model';
@@ -1907,19 +1909,7 @@ const oIAnalyticsRegistrationRegistered: OIAnalyticsRegistration = {
   commandRefreshInterval: 10,
   commandRetryInterval: 5,
   messageRetryInterval: 5,
-  commandPermissions: {
-    updateVersion: true,
-    operate: true,
-    configureEngine: true,
-    configureDataFlow: true,
-    configureCustomCode: true,
-    manageAccess: true,
-    manageRegistration: true,
-    connectToDataSources: true,
-    manageCache: true,
-    diagnostics: true,
-    setpoint: true
-  },
+  allowedCommands: [...OIBUS_COMMAND_TYPES],
   createdBy: '',
   updatedBy: '',
   createdAt: '',
@@ -1954,25 +1944,13 @@ const oIAnalyticsRegistrationPending: OIAnalyticsRegistration = {
   commandRefreshInterval: 10,
   commandRetryInterval: 5,
   messageRetryInterval: 5,
-  commandPermissions: {
-    updateVersion: true,
-    operate: true,
-    configureEngine: true,
-    configureDataFlow: true,
-    configureCustomCode: true,
-    manageAccess: true,
-    manageRegistration: true,
-    connectToDataSources: true,
-    manageCache: true,
-    diagnostics: true,
-    setpoint: true
-  },
+  allowedCommands: [...OIBUS_COMMAND_TYPES],
   createdBy: '',
   updatedBy: '',
   createdAt: '',
   updatedAt: ''
 };
-const oIAnalyticsRegistrationCommand: OIAnalyticsRegistrationEditCommand = {
+const oIAnalyticsRegistrationCommand: RegistrationSettingsCommandDTO = {
   host: 'http://localhost:4200',
   certificateValidation: 'standard',
   trustedCertificateId: null,
@@ -2000,6 +1978,24 @@ const oIAnalyticsRegistrationCommand: OIAnalyticsRegistrationEditCommand = {
     diagnostics: true,
     setpoint: true
   }
+};
+
+const oIAnalyticsRegistrationEditCommand: OIAnalyticsRegistrationEditCommand = {
+  host: 'http://localhost:4200',
+  certificateValidation: 'standard',
+  trustedCertificateId: null,
+  useProxy: false,
+  proxyUrl: null,
+  proxyUsername: null,
+  proxyPassword: null,
+  useApiGateway: false,
+  apiGatewayHeaderKey: null,
+  apiGatewayHeaderValue: null,
+  apiGatewayBaseEndpoint: null,
+  commandRefreshInterval: 10,
+  commandRetryInterval: 5,
+  messageRetryInterval: 5,
+  allowedCommands: [...OIBUS_COMMAND_TYPES]
 };
 
 const oIBusCommands: Array<OIBusCommand> = [
@@ -2450,7 +2446,8 @@ export default Object.freeze({
     registration: {
       completed: oIAnalyticsRegistrationRegistered,
       pending: oIAnalyticsRegistrationPending,
-      command: oIAnalyticsRegistrationCommand
+      command: oIAnalyticsRegistrationCommand,
+      editCommand: oIAnalyticsRegistrationEditCommand
     },
     commands: {
       oIBusList: oIBusCommands,

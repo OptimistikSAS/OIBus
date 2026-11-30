@@ -5,17 +5,21 @@ import { DateTime } from 'luxon';
 
 import { RegistrationSettingsCommandDTO, RegistrationSettingsDTO } from '../../../shared/model/api/engine.model';
 import { GetUserInfo } from '../../../shared/model/common/types';
-import { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
+import { OIBusConnectionTestResult, RegistrationCommandPermissions } from '../../../shared/model/domain/engine.model';
 import { PresentedServerIdentity, ServerTrustState, X509ServerIdentityDetails } from '../../../shared/model/domain/server-identity.model';
 
 import type { ILogger } from '../../model/logger.model';
-import { OIAnalyticsRegistration, OIAnalyticsRegistrationTokens } from '../../model/oianalytics-registration.model';
+import {
+  OIAnalyticsRegistration,
+  OIAnalyticsRegistrationEditCommand,
+  OIAnalyticsRegistrationTokens
+} from '../../model/oianalytics-registration.model';
 import { NotFoundError, OIBusValidationError } from '../../model/types';
 import CertificateRepository from '../../repository/config/certificate.repository';
 import EngineRepository from '../../repository/config/engine.repository';
 import OIAnalyticsRegistrationRepository from '../../repository/config/oianalytics-registration.repository';
 import JoiValidator from '../../web-server/controllers/validators/joi.validator';
-import { registrationSchema } from '../../web-server/controllers/validators/oibus-validation-schema';
+import { oianalyticsRegistrationSettingsSchema, registrationSchema } from '../../web-server/controllers/validators/oibus-validation-schema';
 import { encryptionService } from '../encryption.service';
 import {
   retrieveServerIdentityToTrust,
@@ -24,11 +28,18 @@ import {
   trustFormCertificateInStore
 } from '../server-trust.utils';
 import { getErrorMessage, getOIBusInfo } from '../utils';
+import {
+  applyRemoteCommandPermissions,
+  getPartialCommandPermissions,
+  toAllowedCommands,
+  toCommandPermissions
+} from './command-permissions.utils';
 import { OIAnalyticsTokensDTO } from './oianalytics.model';
 import OIAnalyticsClient, {
   formServerIdentity,
   OIAnalyticsInvalidGrantError,
-  OIAnalyticsTokenRefreshUnsupportedError
+  OIAnalyticsTokenRefreshUnsupportedError,
+  toFormRegistration
 } from './oianalytics-client.service';
 
 const CHECK_REGISTRATION_INTERVAL = 10_000;
@@ -172,7 +183,7 @@ export default class OIAnalyticsRegistrationService {
     const result = await this.oIAnalyticsClient.register(command, oibusInfo, publicKey);
     trustFormCertificate(command, trustCertificate);
     this.oIAnalyticsRegistrationRepository.register(
-      command,
+      toRegistrationEditCommand(command),
       result.activationCode,
       result.redirectUrl,
       result.expirationDate,
@@ -331,7 +342,40 @@ export default class OIAnalyticsRegistrationService {
     } else {
       command.apiGatewayHeaderValue = encryptionService.encryptText(command.apiGatewayHeaderValue);
     }
-    this.oIAnalyticsRegistrationRepository.update(command, updatedBy);
+    this.oIAnalyticsRegistrationRepository.update(toRegistrationEditCommand(command), updatedBy);
+    this.registrationEvent.emit('updated');
+  }
+
+  /**
+   * Applies the registration settings OIAnalytics sends: its intervals, and the permissions it revokes. OIAnalytics can only
+   * revoke a permission, never grant it, and only the commands of the permissions it revokes are forbidden.
+   */
+  async updateFromOIAnalytics(settings: {
+    commandRefreshInterval: number;
+    commandRetryInterval: number;
+    messageRetryInterval: number;
+    commandPermissions: RegistrationCommandPermissions;
+  }): Promise<void> {
+    const current = this.oIAnalyticsRegistrationRepository.get()!;
+    const command: OIAnalyticsRegistrationEditCommand = {
+      host: current.host,
+      useProxy: current.useProxy,
+      proxyUrl: current.proxyUrl,
+      proxyUsername: current.proxyUsername,
+      proxyPassword: current.proxyPassword,
+      useApiGateway: current.useApiGateway,
+      apiGatewayHeaderKey: current.apiGatewayHeaderKey,
+      apiGatewayHeaderValue: current.apiGatewayHeaderValue,
+      apiGatewayBaseEndpoint: current.apiGatewayBaseEndpoint,
+      certificateValidation: current.certificateValidation,
+      trustedCertificateId: current.trustedCertificateId,
+      commandRefreshInterval: settings.commandRefreshInterval,
+      commandRetryInterval: settings.commandRetryInterval,
+      messageRetryInterval: settings.messageRetryInterval,
+      allowedCommands: applyRemoteCommandPermissions(current.allowedCommands, settings.commandPermissions)
+    };
+    await this.validator.validate(oianalyticsRegistrationSettingsSchema, settings);
+    this.oIAnalyticsRegistrationRepository.update(command, 'oianalytics');
     this.registrationEvent.emit('updated');
   }
 
@@ -360,7 +404,7 @@ export default class OIAnalyticsRegistrationService {
     return await testConnectionWithServerIdentity(
       {
         retrieveServerIdentity: async () => {
-          presented = await this.oIAnalyticsClient.retrieveServerIdentity(command as OIAnalyticsRegistration, formServerIdentity(command));
+          presented = await this.oIAnalyticsClient.retrieveServerIdentity(toFormRegistration(command), formServerIdentity(command));
           return presented?.identity ?? null;
         },
         getServerIdentityTrustStatus: identity => (presented?.identity.fingerprint === identity.fingerprint ? presented.status : 'unknown'),
@@ -473,6 +517,15 @@ export const toOIAnalyticsRegistrationDTO = (registration: OIAnalyticsRegistrati
     commandRefreshInterval: registration.commandRefreshInterval,
     commandRetryInterval: registration.commandRetryInterval,
     messageRetryInterval: registration.messageRetryInterval,
-    commandPermissions: registration.commandPermissions
+    commandPermissions: toCommandPermissions(registration.allowedCommands),
+    partialCommandPermissions: getPartialCommandPermissions(registration.allowedCommands)
   };
+};
+
+/**
+ * The registration settings to save: the permissions granted to OIAnalytics apply to all their commands.
+ */
+const toRegistrationEditCommand = (command: RegistrationSettingsCommandDTO): OIAnalyticsRegistrationEditCommand => {
+  const { commandPermissions, serverTrust: _serverTrust, ...settings } = command;
+  return { ...settings, allowedCommands: toAllowedCommands(commandPermissions) };
 };

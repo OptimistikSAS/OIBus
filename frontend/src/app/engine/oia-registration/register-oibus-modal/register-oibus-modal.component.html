@@ -203,7 +203,11 @@
                   <input
                     [formControlName]="permission"
                     [id]="'permission-' + permission"
-                    [attr.aria-describedby]="'permission-description-' + permission"
+                    [attr.aria-describedby]="
+                      'permission-description-' +
+                      permission +
+                      (partialPermissions().includes(permission) ? ' permission-partial-' + permission : '')
+                    "
                     type="checkbox"
                     role="switch"
                     class="form-check-input"
@@ -218,6 +222,12 @@
                     [id]="'permission-description-' + permission"
                     [translate]="'oia-module.registration.permissions.permission.' + permission + '.description'"
                   ></div>
+                  @if (partialPermissions().includes(permission)) {
+                    <div class="form-text mt-0 text-warning-emphasis" [id]="'permission-partial-' + permission">
+                      <i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>
+                      <span translate="oia-module.registration.permissions.partial"></span>
+                    </div>
+                  }
                 </div>
               </div>
             }
