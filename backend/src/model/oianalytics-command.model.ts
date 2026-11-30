@@ -19,7 +19,12 @@ import {
 } from '../../shared/model/domain/engine.model';
 import { HistoryQueryStatus } from '../../shared/model/domain/history-query.model';
 import { SouthConnectorItemTestingSettings } from '../../shared/model/domain/south-connector.model';
-import { OIBusCommandStatus, OIBusCommandType, OIBusTestTransformerItemCommandContent } from '../../shared/model/oia/command.model';
+import {
+  CertificateImportCommandContentDTO,
+  OIBusCommandStatus,
+  OIBusCommandType,
+  OIBusTestTransformerItemCommandContent
+} from '../../shared/model/oia/command.model';
 
 import { BaseEntity, Instant } from './types';
 
@@ -130,6 +135,11 @@ export interface OIBusDeleteIPFilterCommand extends BaseOIBusCommand {
 export interface OIBusCreateCertificateCommand extends BaseOIBusCommand {
   type: 'create-certificate';
   commandContent: CertificateCommandDTO;
+}
+
+export interface OIBusImportCertificateCommand extends BaseOIBusCommand {
+  type: 'import-certificate';
+  commandContent: CertificateImportCommandContentDTO;
 }
 
 export interface OIBusUpdateCertificateCommand extends BaseOIBusCommand {
@@ -395,6 +405,7 @@ export type OIBusCommand =
   | OIBusUpdateIPFilterCommand
   | OIBusDeleteIPFilterCommand
   | OIBusCreateCertificateCommand
+  | OIBusImportCertificateCommand
   | OIBusUpdateCertificateCommand
   | OIBusDeleteCertificateCommand
   | OIBusCreateSouthConnectorCommand

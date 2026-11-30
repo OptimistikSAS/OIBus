@@ -17,6 +17,7 @@ export default class EncryptionServiceMock {
   encryptText = mock.fn((pass: string | null | undefined): string => pass ?? '');
   decryptText = mock.fn((pass: string | null | undefined): string => pass ?? '');
   decryptTextWithPrivateKey = mock.fn((pass: string): string => pass);
+  decryptSecretWithPrivateKey = mock.fn((secret: { ciphertext: string }): string => secret.ciphertext);
   decryptSecretsWithPrivateKey = mock.fn(<T>(secrets: T): T => secrets);
   getTokenSecret = mock.fn((): Buffer => Buffer.from('token-secret'));
 }

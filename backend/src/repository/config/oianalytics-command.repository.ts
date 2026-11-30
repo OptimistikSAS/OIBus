@@ -173,6 +173,10 @@ export default class OIAnalyticsCommandRepository {
         queryParams.push(JSON.stringify(command.commandContent));
         insertQuery += `(id, retrieved_date, type, status, ack, target_version, command_content) VALUES (?, ?, ?, ?, ?, ?, ?);`;
         break;
+      case 'import-certificate':
+        queryParams.push(JSON.stringify(command.commandContent));
+        insertQuery += `(id, retrieved_date, type, status, ack, target_version, command_content) VALUES (?, ?, ?, ?, ?, ?, ?);`;
+        break;
       case 'update-certificate':
         queryParams.push(command.certificateId);
         queryParams.push(JSON.stringify(command.commandContent));
@@ -618,6 +622,12 @@ export default class OIAnalyticsCommandRepository {
         return {
           ...baseCommandFields(command),
           type: 'create-certificate',
+          commandContent: JSON.parse(command.command_content as string)
+        };
+      case 'import-certificate':
+        return {
+          ...baseCommandFields(command),
+          type: 'import-certificate',
           commandContent: JSON.parse(command.command_content as string)
         };
       case 'update-certificate':

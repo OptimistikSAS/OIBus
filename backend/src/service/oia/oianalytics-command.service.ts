@@ -46,6 +46,7 @@ import {
   OIBusDumpMemoryCommand,
   OIBusGetHistoryCacheFileContentCommand,
   OIBusGetNorthCacheFileContentCommand,
+  OIBusImportCertificateCommand,
   OIBusImportConfigurationCommand,
   OIBusOpenInteractiveSessionCommand,
   OIBusRestartEngineCommand,
@@ -443,6 +444,12 @@ export default class OIAnalyticsCommandService {
           break;
         case 'create-certificate':
           await this.executeCreateCertificateCommand(command);
+          break;
+        case 'import-certificate':
+          {
+            const privateKeys = getPrivateCipherKeys(registration);
+            await this.executeImportCertificateCommand(command, privateKeys);
+          }
           break;
         case 'update-certificate':
           await this.executeUpdateCertificateCommand(command);
@@ -921,6 +928,44 @@ export default class OIAnalyticsCommandService {
   private async executeCreateCertificateCommand(command: OIBusCreateCertificateCommand) {
     await this.certificateService.create(command.commandContent, 'oianalytics');
     this.oIAnalyticsCommandRepository.markAsCompleted(command.id, DateTime.now().toUTC().toISO(), 'Certificate created successfully');
+  }
+
+  /**
+   * Imports a certificate: with its private key, decrypted with the private key of OIBus (as its passphrase), or a trusted
+   * certificate, without private key.
+   */
+  private async executeImportCertificateCommand(command: OIBusImportCertificateCommand, privateKeys: Array<string>) {
+    const content = command.commandContent;
+    if (content.kind !== 'key-pair' && content.kind !== 'trusted') {
+      throw new Error(`Unknown kind of certificate to import: ${content.kind}`);
+    }
+    if (typeof content.certificate !== 'string' || !content.certificate.trim()) {
+      throw new Error('The certificate to import is missing');
+    }
+    const keyPair = content.kind === 'key-pair';
+    if (keyPair && !content.privateKey) {
+      throw new Error('The private key of the certificate to import is missing');
+    }
+    if (!keyPair && (content.privateKey || content.certificateChain)) {
+      throw new Error('A trusted certificate is imported without private key nor chain: import each certificate to trust');
+    }
+    const privateKey = keyPair ? encryptionService.decryptSecretWithPrivateKey(content.privateKey!, privateKeys) : null;
+    const privateKeyPassphrase =
+      keyPair && content.privateKeyPassphrase
+        ? encryptionService.decryptTextWithPrivateKey(content.privateKeyPassphrase, privateKeys)
+        : null;
+    await this.certificateService.import(
+      {
+        name: content.name,
+        description: content.description ?? '',
+        certificateContent: Buffer.from(content.certificate, 'utf8'),
+        privateKeyContent: privateKey === null ? null : Buffer.from(privateKey, 'utf8'),
+        privateKeyPassphrase,
+        certificateChainContent: keyPair && content.certificateChain ? Buffer.from(content.certificateChain, 'utf8') : null
+      },
+      'oianalytics'
+    );
+    this.oIAnalyticsCommandRepository.markAsCompleted(command.id, DateTime.now().toUTC().toISO(), 'Certificate imported successfully');
   }
 
   private async executeUpdateCertificateCommand(command: OIBusUpdateCertificateCommand) {
@@ -1692,6 +1737,17 @@ export const toOIBusCommandDTO = (command: OIBusCommand): OIBusCommandDTO => {
         ...toBaseOIBusCommandDTO(command),
         type: command.type,
         commandContent: command.commandContent
+      };
+    case 'import-certificate':
+      return {
+        ...toBaseOIBusCommandDTO(command),
+        type: command.type,
+        // the private key and its passphrase are encrypted, but never returned, even encrypted
+        commandContent: {
+          ...command.commandContent,
+          privateKey: command.commandContent.privateKey ? { encryptedKey: '***', iv: '***', ciphertext: '***' } : null,
+          privateKeyPassphrase: command.commandContent.privateKeyPassphrase ? '***' : null
+        }
       };
     case 'update-certificate':
       return {
