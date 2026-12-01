@@ -1,54 +1,18 @@
-<!-- On the home page, a box with a link to the engine; on the engine page, a group of its general settings -->
-@if (displayButton()) {
-  <oib-box>
-    <ng-template oibBoxTitle>
-      <div class="d-flex justify-content-between align-items-center">
-        <span translate="engine.monitoring.title" id="title"></span>
-        <div class="d-flex align-items-center">
-          <ng-container [ngTemplateOutlet]="since" />
-          <a
-            class="btn btn-link display-engine px-1 py-0"
-            id="display-link"
-            tabindex="0"
-            [ngbTooltip]="'engine.monitoring.tooltips.view-metrics' | translate"
-            [attr.aria-label]="'engine.monitoring.tooltips.view-metrics' | translate"
-            (click)="navigateToDisplay()"
-            (keyup.enter)="navigateToDisplay()"
-          >
-            <span class="fa-solid fa-search" aria-hidden="true"></span>
-          </a>
-        </div>
-      </div>
-    </ng-template>
-    <!-- the box pads its content with a div in it -->
-    <div class="pt-2">
-      <ng-container [ngTemplateOutlet]="content" />
-    </div>
-  </oib-box>
-} @else {
-  <div class="oib-summary-group">
-    <div class="oib-summary-group-title d-flex align-items-center flex-wrap gap-2">
-      <span class="me-auto" translate="engine.monitoring.title" id="title"></span>
-      <ng-container [ngTemplateOutlet]="since" />
-      <button type="button" class="btn btn-subtle btn-sm" (click)="resetMetrics()">
-        <span class="fa-solid fa-rotate-left me-1" aria-hidden="true"></span>
-        <span translate="engine.monitoring.reset-metrics"></span>
-      </button>
-    </div>
-    <ng-container [ngTemplateOutlet]="content" />
+<!-- A group of the engine page, among its general settings -->
+@let metrics = this.metrics();
+<div class="oib-summary-group">
+  <div class="oib-summary-group-title d-flex align-items-center flex-wrap gap-2">
+    <span class="me-auto" translate="engine.monitoring.title" id="title"></span>
+    <span
+      class="oib-section-note"
+      translate="engine.monitoring.since"
+      [translateParams]="{ date: metrics.metricsStart | datetime: 'mediumWithSeconds' }"
+    ></span>
+    <button type="button" class="btn btn-subtle btn-sm" (click)="resetMetrics()">
+      <span class="fa-solid fa-rotate-left me-1" aria-hidden="true"></span>
+      <span translate="engine.monitoring.reset-metrics"></span>
+    </button>
   </div>
-}
-
-<ng-template #since>
-  <span
-    class="oib-section-note"
-    translate="engine.monitoring.since"
-    [translateParams]="{ date: metrics().metricsStart | datetime: 'mediumWithSeconds' }"
-  ></span>
-</ng-template>
-
-<ng-template #content>
-  @let metrics = this.metrics();
   <dl class="oib-summary">
     <div class="oib-summary-entry">
       <dt translate="engine.monitoring.cpu-usage-instant"></dt>
@@ -89,4 +53,4 @@
       </dd>
     </div>
   </dl>
-</ng-template>
+</div>

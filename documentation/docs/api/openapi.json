@@ -50003,6 +50003,118 @@
 				"type": "object",
 				"additionalProperties": false
 			},
+			"DataFlowStandardTransformerDTO": {
+				"description": "A standard transformer of a data flow link, named by its function in the UI",
+				"properties": {
+					"id": {
+						"type": "string",
+						"description": "The transformer ID",
+						"example": "iso"
+					},
+					"type": {
+						"type": "string",
+						"enum": [
+							"standard"
+						],
+						"nullable": false
+					},
+					"functionName": {
+						"type": "string",
+						"description": "The function of the standard transformer",
+						"example": "iso"
+					}
+				},
+				"required": [
+					"id",
+					"type",
+					"functionName"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"DataFlowCustomTransformerDTO": {
+				"description": "A custom transformer of a data flow link",
+				"properties": {
+					"id": {
+						"type": "string",
+						"description": "The transformer ID",
+						"example": "transformerId"
+					},
+					"type": {
+						"type": "string",
+						"enum": [
+							"custom"
+						],
+						"nullable": false
+					},
+					"name": {
+						"type": "string",
+						"description": "The name of the custom transformer",
+						"example": "My transformer"
+					}
+				},
+				"required": [
+					"id",
+					"type",
+					"name"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"DataFlowTransformerDTO": {
+				"anyOf": [
+					{
+						"$ref": "#/components/schemas/DataFlowStandardTransformerDTO"
+					},
+					{
+						"$ref": "#/components/schemas/DataFlowCustomTransformerDTO"
+					}
+				]
+			},
+			"DataFlowLinkDTO": {
+				"description": "A link of the data flow shown on the home page: the data of a source a north connector takes, through its transformers.\nA north takes only the data one of its transformers applies to, so there is one link per north and source it has a\ntransformer for.",
+				"properties": {
+					"northId": {
+						"type": "string",
+						"description": "The north connector taking the data",
+						"example": "northId"
+					},
+					"sourceType": {
+						"$ref": "#/components/schemas/DataSourceType",
+						"description": "Where the data comes from",
+						"example": "south"
+					},
+					"southId": {
+						"type": "string",
+						"nullable": true,
+						"description": "The south connector the data comes from, null for the other sources",
+						"example": "southId"
+					},
+					"transformers": {
+						"items": {
+							"$ref": "#/components/schemas/DataFlowTransformerDTO"
+						},
+						"type": "array",
+						"description": "The transformers of the north applying to the data of this source"
+					},
+					"itemCount": {
+						"type": "number",
+						"format": "double",
+						"nullable": true,
+						"description": "The number of enabled items of the south whose data the north takes, null for the other sources",
+						"example": 12
+					}
+				},
+				"required": [
+					"northId",
+					"sourceType",
+					"southId",
+					"transformers",
+					"itemCount"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
 			"ServerIdentityReviewDTO": {
 				"description": "A connector, a side of a history query or the registration with OIAnalytics whose server presented an identity which is\nnot trusted at its last connection: it refuses its server until a user reviews this identity and trusts it from its page.",
 				"properties": {
@@ -51815,7 +51927,7 @@
 	},
 	"info": {
 		"title": "OIBus API",
-		"version": "3.9.8",
+		"version": "4.0.0",
 		"description": "OIBus API is a RESTful interface for managing industrial data flows. It allows you to configure connectors, schedule data collection, transform and route data, monitor system health, and secure communications. Designed for developers and system integrators, it enables seamless integration between industrial systems and enterprise applications.",
 		"license": {
 			"name": "EUPL"
@@ -58072,6 +58184,33 @@
 				"parameters": []
 			}
 		},
+		"/api/engine/data-flow": {
+			"get": {
+				"operationId": "GetDataFlow",
+				"responses": {
+					"200": {
+						"description": "One link per north connector and source of its transformers",
+						"content": {
+							"application/json": {
+								"schema": {
+									"items": {
+										"$ref": "#/components/schemas/DataFlowLinkDTO"
+									},
+									"type": "array"
+								}
+							}
+						}
+					}
+				},
+				"description": "Returns the data flow displayed on the home page: for each north connector, enabled or not, the sources it takes data\nfrom through its transformers and, for a south connector, the number of its enabled items whose data the north takes",
+				"summary": "Retrieve the data flow from the souths to the norths",
+				"tags": [
+					"Engine"
+				],
+				"security": [],
+				"parameters": []
+			}
+		},
 		"/api/engine/server-identity-reviews": {
 			"get": {
 				"operationId": "GetServerIdentityReviews",
@@ -58766,7 +58905,7 @@
 						}
 					}
 				},
-				"description": "Upgrades and validates a configuration export file exactly like the import does, and returns the\nresulting configuration (engine settings, scan modes, ip filters, certificates, transformers, south\nconnectors with their items and configuration workflows, north connectors, history queries and users) without\nwriting anything, so it can be reviewed before running the actual import. Rejects for the same\nreasons the import would.",
+				"description": "Upgrades and validates a configuration export file exactly like the import does, and returns the\nresulting configuration (engine settings, scan modes, certificates, transformers, south\nconnectors with their items and configuration workflows, north connectors, history queries and users) without\nwriting anything, so it can be reviewed before running the actual import. Rejects for the same\nreasons the import would.",
 				"summary": "Preview configuration import",
 				"tags": [
 					"Config Transfer"
@@ -58810,7 +58949,7 @@
 						}
 					}
 				},
-				"description": "Imports a configuration export file (from OIBus or OIAnalytics), transactionally wiping and\nrecreating every in-scope section of the local configuration (scan modes, ip filters, certificates,\ntransformers, south connectors and their configuration workflows, north connectors, history queries\nand users) from it, preserving each entity's original id. This is a full replace, not a merge, and\ncannot be undone. The engine settings (name, web server, proxy\nserver, logging) are overwritten too; only the OIAnalytics registration is never touched. When the\nweb server port changes, the response's `newPort` gives the port OIBus listens on once restarted.\nA configuration from an older OIBus is brought to the current shape by the config upgrade chain\nbefore being applied; nothing is written if the file is malformed, comes from a newer OIBus (or one\nolder than 3.9.0), or fails validation after the upgrades.\n\nOn success, OIBus restarts itself so the running engine picks up the newly written configuration\n— the wipe+recreate only touches the database, and the in-memory south/north connectors and\nhistory queries the engine is already running would otherwise keep operating against rows that\nno longer exist.",
+				"description": "Imports a configuration export file (from OIBus or OIAnalytics), transactionally wiping and\nrecreating every in-scope section of the local configuration (scan modes, certificates,\ntransformers, south connectors and their configuration workflows, north connectors, history queries\nand users) from it, preserving each entity's original id. This is a full replace, not a merge, and\ncannot be undone. The engine settings (name, web server, proxy\nserver, logging) are overwritten too; only the OIAnalytics registration is never touched. When the\nweb server port changes, the response's `newPort` gives the port OIBus listens on once restarted.\nA configuration from an older OIBus is brought to the current shape by the config upgrade chain\nbefore being applied; nothing is written if the file is malformed, comes from a newer OIBus (or one\nolder than 3.9.0), or fails validation after the upgrades.\n\nOn success, OIBus restarts itself so the running engine picks up the newly written configuration\n— the wipe+recreate only touches the database, and the in-memory south/north connectors and\nhistory queries the engine is already running would otherwise keep operating against rows that\nno longer exist.",
 				"summary": "Import configuration",
 				"tags": [
 					"Config Transfer"

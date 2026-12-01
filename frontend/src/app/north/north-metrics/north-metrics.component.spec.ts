@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
 
 import { of, Subject } from 'rxjs';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -9,7 +8,6 @@ import { NorthConnectorManifest } from '@oibus/shared/connector/north-manifest.m
 import { NorthConnectorMetrics } from '@oibus/shared/domain/engine.model';
 
 import { provideI18nTesting } from '../../../i18n/mock-i18n';
-import { EmptyRouteComponent } from '../../../test/empty-route.component';
 import testData from '../../../test/test-data';
 import { createMock, MockObject } from '../../../test/vitest-create-mock';
 import { NorthConnectorService } from '../../services/north-connector.service';
@@ -23,16 +21,12 @@ class NorthMetricsComponentTester {
   readonly title = this.root.getByCss('#title');
   readonly entries = this.root.getByCss('.oib-summary-entry');
   readonly resetButton = this.root.getByRole('button', { name: 'Reset metrics' });
-  readonly displayLink = this.root.getByRole('button', { name: 'View north connector metrics' });
 
-  constructor(options: { manifest?: NorthConnectorManifest | null; displayButton?: boolean; metrics?: NorthConnectorMetrics } = {}) {
+  constructor(options: { manifest?: NorthConnectorManifest | null; metrics?: NorthConnectorMetrics } = {}) {
     this.fixture.componentRef.setInput('northConnector', testData.north.listLight[0]);
     this.fixture.componentRef.setInput('connectorMetrics', options.metrics ?? testData.north.metrics);
     if (options.manifest !== undefined) {
       this.fixture.componentRef.setInput('manifest', options.manifest);
-    }
-    if (options.displayButton !== undefined) {
-      this.fixture.componentRef.setInput('displayButton', options.displayButton);
     }
   }
 }
@@ -48,7 +42,6 @@ describe('NorthMetricsComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         provideI18nTesting(),
-        provideRouter([{ path: 'north/:northId', component: EmptyRouteComponent }]),
         provideCurrentUser(),
         { provide: NorthConnectorService, useValue: northConnectorService },
         { provide: NotificationService, useValue: notificationService }
@@ -103,31 +96,10 @@ describe('NorthMetricsComponent', () => {
   test('should reset the metrics', async () => {
     northConnectorService.resetMetrics.mockReturnValue(of(undefined));
     const tester = new NorthMetricsComponentTester({ manifest: testData.north.manifest });
-    await expect.element(tester.displayLink).not.toBeInTheDocument();
 
     await tester.resetButton.click();
 
     expect(northConnectorService.resetMetrics).toHaveBeenCalledWith('northId1');
     expect(notificationService.success).toHaveBeenCalledWith('north.monitoring.metrics-reset');
-  });
-
-  test('should navigate to the connector when the display button is shown', async () => {
-    const tester = new NorthMetricsComponentTester({ manifest: testData.north.manifest, displayButton: true });
-    await expect.element(tester.title).toHaveTextContent('North 1 metrics');
-    await expect.element(tester.entries).toHaveLength(3);
-    await expect.element(tester.resetButton).not.toBeInTheDocument();
-
-    await tester.displayLink.click();
-
-    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/north/northId1'));
-  });
-
-  test('should navigate to the connector with the keyboard', async () => {
-    const tester = new NorthMetricsComponentTester({ manifest: testData.north.manifest, displayButton: true });
-    await expect.element(tester.displayLink).toBeInTheDocument();
-
-    tester.displayLink.element().dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter' }));
-
-    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/north/northId1'));
   });
 });

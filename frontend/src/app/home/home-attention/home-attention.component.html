@@ -1,0 +1,48 @@
+@if (count() > 0) {
+  <section id="attention" class="alert" [class.alert-danger]="critical()" [class.alert-warning]="!critical()" role="alert">
+    <h2 class="attention-title" translate="home.attention.title" [translateParams]="{ count: count() }"></h2>
+    <ul class="attention-list">
+      @for (certificate of certificatesToRenew(); track certificate.id) {
+        <li class="attention-item certificate">
+          <span class="fa-solid fa-certificate attention-icon" aria-hidden="true"></span>
+          <span>
+            <a
+              routerLink="/certificates"
+              [queryParams]="storeQueryParams"
+              translate="home.attention.certificate"
+              [translateParams]="{ name: certificate.name }"
+            ></a
+            >:
+            <span
+              [translate]="'home.attention.certificate-' + certificate.validity"
+              [translateParams]="{ date: certificate.expiry ?? '' | datetime: 'mediumDate', users: usageNames(certificate) }"
+            ></span>
+          </span>
+        </li>
+      }
+      @for (item of serverIdentityReviews(); track $index) {
+        <li class="attention-item server-identity">
+          <span class="fa-solid fa-shield-halved attention-icon" aria-hidden="true"></span>
+          <span>
+            <a [routerLink]="item.link" [translate]="item.labelKey" [translateParams]="{ name: item.review.name }"></a>:
+            <span [translate]="'home.attention.server-identity-' + item.review.status"></span>
+          </span>
+        </li>
+      }
+      @for (item of northsInError(); track item.north.id) {
+        <li class="attention-item north-errors">
+          <span class="fa-solid fa-triangle-exclamation attention-icon" aria-hidden="true"></span>
+          <span>
+            <a
+              [routerLink]="['/north', item.north.id, 'cache']"
+              translate="home.attention.north"
+              [translateParams]="{ name: item.north.name }"
+            ></a
+            >:
+            <span translate="home.attention.north-errors" [translateParams]="{ size: item.errorSize | fileSize }"></span>
+          </span>
+        </li>
+      }
+    </ul>
+  </section>
+}

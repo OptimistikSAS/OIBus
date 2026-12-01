@@ -17,6 +17,9 @@ import type DataStreamEngine from '../engine/data-stream-engine';
 import type HistoryQuery from '../engine/history-query';
 import type { Certificate, CertificateKeyPair } from '../model/certificate.model';
 import { EngineSettings } from '../model/engine.model';
+import type { NorthConnectorEntity } from '../model/north-connector.model';
+import type { SouthItemGroupEntity } from '../model/south-connector.model';
+import type { CustomTransformer, Transformer } from '../model/transformer.model';
 import { NotFoundError, OIBusValidationError } from '../model/types';
 import type NorthConnector from '../north/north-connector';
 import type EngineRepository from '../repository/config/engine.repository';
@@ -949,6 +952,87 @@ describe('OIBus Service', () => {
     Object.assign(oIAnalyticsRegistrationService, { pendingServerIdentity: null });
 
     assert.deepStrictEqual(service.getServerIdentityReviews(), []);
+  });
+
+  it('should give the data flow of every north, one link per source with the enabled items taken', () => {
+    const [north, disabledNorth] = testData.north.list;
+    const [southA, southB] = testData.south.list;
+    const itemOf = (id: string, enabled = true) => ({ ...southA.items[0], id, name: id, enabled });
+    const light = (item: ReturnType<typeof itemOf>) => ({
+      id: item.id,
+      name: item.name,
+      enabled: item.enabled,
+      createdBy: '',
+      updatedBy: '',
+      createdAt: '',
+      updatedAt: ''
+    });
+    const southAItems = [itemOf('a1'), itemOf('a2'), itemOf('a3', false), itemOf('a4')];
+    const southBItems = [itemOf('b1'), itemOf('b2'), itemOf('b3')];
+    const southLight = (south: typeof southA) => ({ ...light(itemOf(south.id)), type: south.type, description: '' });
+    const custom = testData.transformers.list[0];
+    const iso: Transformer = { id: 'iso', type: 'standard', functionName: 'iso', inputType: 'record-list', outputType: 'record-list' };
+    const group: SouthItemGroupEntity = {
+      ...light(itemOf('groupId')),
+      southId: southB.id,
+      scanMode: testData.scanMode.list[0],
+      startTimeOffset: null,
+      endTimeOffset: null,
+      maxReadInterval: null,
+      readDelay: null,
+      recoveryStrategy: null,
+      emptyIntervalStrategy: null,
+      cachingStrategy: null,
+      items: [light(southBItems[0]), light(southBItems[1])]
+    };
+    const transformersOf: NorthConnectorEntity<NorthSettings>['transformers'] = [
+      // south A: a1 by its item, and every item but a2 by the south
+      { id: 'nt1', transformer: custom, options: {}, source: { type: 'south', south: southLight(southA), items: [light(southAItems[0])] } },
+      {
+        id: 'nt2',
+        transformer: iso,
+        options: {},
+        source: { type: 'south', south: southLight(southA), items: [], excludedItems: [light(southAItems[1])] }
+      },
+      // south B: the items of the group but b2
+      {
+        id: 'nt3',
+        transformer: iso,
+        options: {},
+        source: { type: 'south', south: southLight(southB), group, items: [], excludedItems: [light(southBItems[1])] }
+      },
+      { id: 'nt4', transformer: custom, options: {}, source: { type: 'oibus-api', dataSourceId: 'ds1' } },
+      { id: 'nt5', transformer: iso, options: {}, source: { type: 'oibus-api', dataSourceId: 'ds2' } },
+      { id: 'nt6', transformer: iso, options: {}, source: { type: 'oianalytics-setpoint' } }
+    ];
+    northService.list.mock.mockImplementation(() => [
+      { ...north, enabled: true },
+      { ...disabledNorth, enabled: false }
+    ]);
+    // a disabled north keeps its links: the home page shows them as inactive
+    northService.findById.mock.mockImplementation(id =>
+      id === north.id ? { ...north, transformers: transformersOf } : { ...disabledNorth, transformers: [transformersOf[2]] }
+    );
+    southService.listItems.mock.mockImplementation(southId => (southId === southA.id ? southAItems : southBItems));
+
+    const customLink = { id: custom.id, type: 'custom', name: (custom as CustomTransformer).name };
+    const isoLink = { id: 'iso', type: 'standard', functionName: 'iso' };
+    assert.deepStrictEqual(service.getDataFlow(), [
+      { northId: north.id, sourceType: 'south', southId: southA.id, transformers: [customLink, isoLink], itemCount: 2 },
+      { northId: north.id, sourceType: 'south', southId: southB.id, transformers: [isoLink], itemCount: 1 },
+      { northId: north.id, sourceType: 'oibus-api', southId: null, transformers: [customLink, isoLink], itemCount: null },
+      { northId: north.id, sourceType: 'oianalytics-setpoint', southId: null, transformers: [isoLink], itemCount: null },
+      { northId: disabledNorth.id, sourceType: 'south', southId: southB.id, transformers: [isoLink], itemCount: 1 }
+    ]);
+    assert.deepStrictEqual(
+      northService.findById.mock.calls.map(call => call.arguments),
+      [[north.id], [disabledNorth.id]]
+    );
+    // the items of a south are listed once
+    assert.deepStrictEqual(
+      southService.listItems.mock.calls.map(call => call.arguments),
+      [[southA.id], [southB.id]]
+    );
   });
 
   it('should get OIBus info', () => {
