@@ -1,0 +1,109 @@
+@import '../../common';
+
+// The data flow, and the engine in the top right corner; the engine above the flow on a narrow screen
+.home-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 15rem;
+  gap: 1rem;
+  align-items: start;
+
+  // in its corner even while the connectors load
+  .home-engine {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  @media (max-width: 991.98px) {
+    grid-template-columns: minmax(0, 1fr);
+
+    .home-engine {
+      grid-column: 1;
+    }
+
+    .home-flow,
+    .home-empty {
+      grid-row: 2;
+    }
+  }
+}
+
+// a new OIBus: what a data flow is made of, and the buttons to create its connectors
+.home-empty {
+  grid-row: 1;
+  padding: 2rem;
+  text-align: center;
+}
+
+.home-empty-title {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.home-empty-text {
+  max-width: 40rem;
+  margin: 0.5rem auto 1.25rem;
+  color: $new-link-color;
+}
+
+.home-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+// the flow keeps the room its three columns need, and scrolls on a narrow screen
+.home-flow {
+  grid-row: 1;
+  overflow-x: auto;
+}
+
+// As the cards of the engine page
+.home-engine {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid $lightGrey;
+  border-radius: 0.75rem;
+  background-color: $veryLightGrey;
+  color: $darkGrey;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
+
+  &:hover,
+  &:focus-visible {
+    border-color: $new-link-color;
+    background-color: white;
+    color: $darkGrey;
+  }
+}
+
+.home-engine-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: $new-link-color;
+}
+
+.home-engine-metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem 1rem;
+  margin: 0;
+
+  dt {
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: var(--bs-secondary-color);
+  }
+
+  dd {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+}

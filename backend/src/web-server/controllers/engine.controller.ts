@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Post, Put, Request, Route, SuccessResponse, Tags } from 'tsoa';
 
 import {
+  DataFlowLinkDTO,
   EngineGeneralCommandDTO,
   EngineLoggerCommandDTO,
   EngineMemoryDumpDTO,
@@ -121,6 +122,17 @@ export class EngineController extends Controller {
   @Get('/engine/home-metrics')
   getHomeMetrics(@Request() request: CustomExpressRequest): HomeMetrics {
     return request.services.oIBusService.getHomeMetrics();
+  }
+
+  /**
+   * Returns the data flow displayed on the home page: for each north connector, enabled or not, the sources it takes data
+   * from through its transformers and, for a south connector, the number of its enabled items whose data the north takes
+   * @summary Retrieve the data flow from the souths to the norths
+   * @returns {Array<DataFlowLinkDTO>} One link per north connector and source of its transformers
+   */
+  @Get('/engine/data-flow')
+  getDataFlow(@Request() request: CustomExpressRequest): Array<DataFlowLinkDTO> {
+    return request.services.oIBusService.getDataFlow();
   }
 
   /**

@@ -5,6 +5,7 @@
  */
 import { CertificateCommandDTO, CertificateDTO } from '@oibus/shared/api/certificate.model';
 import {
+  DataFlowLinkDTO,
   EngineGeneralCommandDTO,
   EngineLoggerCommandDTO,
   EngineProxyCommandDTO,
@@ -2415,6 +2416,34 @@ const engineMetrics: EngineMetrics = {
   maxArrayBuffers: 5
 };
 
+/** North 1 takes the data of South 1 and South 3, and of the OIBus API */
+const dataFlow: Array<DataFlowLinkDTO> = [
+  {
+    northId: 'northId1',
+    sourceType: 'south',
+    southId: 'southId1',
+    transformers: [{ id: 'record-list-to-oianalytics', type: 'standard', functionName: 'record-list-to-oianalytics' }],
+    itemCount: 2
+  },
+  {
+    northId: 'northId1',
+    sourceType: 'south',
+    southId: 'southId3',
+    transformers: [
+      { id: 'record-list-to-oianalytics', type: 'standard', functionName: 'record-list-to-oianalytics' },
+      { id: 'customTransformerId1', type: 'custom', name: 'My transformer' }
+    ],
+    itemCount: 5
+  },
+  {
+    northId: 'northId1',
+    sourceType: 'oibus-api',
+    southId: null,
+    transformers: [{ id: 'file-to-file', type: 'standard', functionName: 'file-to-file' }],
+    itemCount: null
+  }
+];
+
 const oIBusInfo: OIBusInfo = {
   version: '3.4.9',
   launcherVersion: '3.4.9',
@@ -3058,6 +3087,7 @@ const testData = {
     proxyCommand: engineProxyCommand,
     loggerCommand: engineLoggerCommand,
     metrics: engineMetrics,
+    dataFlow,
     oIBusInfo
   },
   oIAnalytics: {
