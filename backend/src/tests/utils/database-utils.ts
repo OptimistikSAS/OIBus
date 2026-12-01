@@ -18,7 +18,6 @@ import { migrateCrypto, migrateEntities, migrateLogs, migrateMetrics, migrateSou
 import type { Certificate } from '../../model/certificate.model';
 import type { EngineSettings } from '../../model/engine.model';
 import type { HistoryQueryEntity, HistoryQueryItemEntity } from '../../model/histor-query.model';
-import type { IPFilter } from '../../model/ip-filter.model';
 import type { NorthConnectorEntity } from '../../model/north-connector.model';
 import type {
   OIBusCommand,
@@ -270,9 +269,6 @@ const populateConfigDatabase = async (dbPath = CONFIG_TEST_DATABASE) => {
   for (const message of testData.oIAnalytics.messages.oIBusList) {
     await createOIAnalyticsMessage(testDatabase, message);
   }
-  for (const element of testData.ipFilters.list) {
-    await createIpFilter(testDatabase, element);
-  }
   for (const element of testData.scanMode.list) {
     await createScanMode(testDatabase, element);
   }
@@ -312,7 +308,9 @@ const createEngineSettings = async (database: knex.Knex, engineSettings: EngineS
       https_certificate_id: engineSettings.webServer.https.certificateId,
       https_certificate_path: engineSettings.webServer.https.certificatePath,
       https_private_key_path: engineSettings.webServer.https.privateKeyPath,
-      enable_content_endpoint: +engineSettings.webServer.enableContentEndpoint,
+      allowed_addresses: JSON.stringify(engineSettings.webServer.allowedAddresses),
+      enable_content_endpoint: +engineSettings.webServer.contentEndpoint.enabled,
+      content_endpoint_allowed_addresses: JSON.stringify(engineSettings.webServer.contentEndpoint.allowedAddresses),
       log_console_level: engineSettings.logger.console.level,
       log_file_level: engineSettings.logger.file.level,
       log_file_max_file_size: engineSettings.logger.file.maxFileSize,
@@ -338,6 +336,7 @@ const createEngineSettings = async (database: knex.Knex, engineSettings: EngineS
       forward_proxy_password: engineSettings.proxyServer.forward.password,
       proxy_username: engineSettings.proxyServer.username,
       proxy_password: engineSettings.proxyServer.password,
+      proxy_allowed_addresses: JSON.stringify(engineSettings.proxyServer.allowedAddresses),
       oibus_version: engineSettings.version,
       oibus_launcher_version: engineSettings.launcherVersion,
       created_by: engineSettings.createdBy,
@@ -532,20 +531,6 @@ const createSouthConnectorItem = async (
       empty_interval_strategy: item.emptyIntervalStrategy
     })
     .into('south_items');
-};
-
-const createIpFilter = async (database: knex.Knex, ipFilter: IPFilter) => {
-  await database
-    .insert({
-      id: ipFilter.id,
-      description: ipFilter.description,
-      address: ipFilter.address,
-      created_by: ipFilter.createdBy,
-      updated_by: ipFilter.updatedBy,
-      created_at: ipFilter.createdAt,
-      updated_at: ipFilter.updatedAt
-    })
-    .into('ip_filters');
 };
 
 const createScanMode = async (database: knex.Knex, scanMode: ScanMode) => {

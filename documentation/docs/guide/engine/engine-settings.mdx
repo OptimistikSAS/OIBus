@@ -48,11 +48,22 @@ missing), OIBus serves HTTP and logs an error, so that the web interface remains
 certificate of the store regenerated or re-imported while in use is only applied once the web server restarts.
 :::
 
+### Allowed Addresses {#allowed-addresses}
+
+The **Allowed addresses** of the web server are the remote machines allowed to reach the web interface and the API of
+OIBus (the content endpoints excepted): IP addresses (`192.168.1.10`) or ranges in CIDR notation (`192.168.1.0/24`),
+each with a description. Local connections are always allowed, so a new OIBus is only reachable from its own machine.
+See [Allowed Addresses](./allowed-addresses.mdx) for the address format.
+
 ### Content Endpoints {#content-endpoints}
 
 Enable **Enable the content endpoints** to let external systems push files and JSON content to the North connectors
 through the OIBus API (`/api/content`). They are disabled by default: their calls are then rejected (HTTP 403), and the
 OIBus API is not offered as a source in the [transformers](./transformers.mdx) of the North connectors.
+
+The content endpoints have their own **allowed addresses**, the systems allowed to push content: they are checked
+instead of the ones of the web server, so that these systems don't reach the web interface, nor the users of the web
+interface push content.
 
 ## Proxy Server {#proxy-server}
 
@@ -66,7 +77,7 @@ By configuring **OIBus1** as a proxy server, **OIBus2** can send data to the int
 ### Prerequisites {#prerequisites}
 
 1. **Firewall Configuration**: Ensure your firewall allows inbound connections from **OIBus2** to **OIBus1** on the specified proxy port.
-2. **IP Filter**: Authorize the IP address of **OIBus2** in the [IP Filter](./ip-filters.mdx) section of **OIBus1**.
+2. **Allowed addresses**: Allow the IP address of **OIBus2** in the [allowed addresses](./allowed-addresses.mdx) of the proxy server of **OIBus1**.
 
 ### Configuration Steps {#configuration-steps}
 
@@ -76,7 +87,7 @@ By configuring **OIBus1** as a proxy server, **OIBus2** can send data to the int
 2. Set the **listening port** (e.g., `2224`).
 3. Optionally, set a **Username** and **Password** to require clients to authenticate before using the proxy (see [Authentication](#authentication) below).
 4. Ensure the firewall allows inbound connections on this port.
-5. Authorize the IP address of **OIBus2** in the **IP Filter** section.
+5. Add the IP address of **OIBus2** to the **Allowed addresses** of the proxy server.
 
 #### On OIBus2 (Proxy Client) {#on-oibus2-proxy-client}
 
@@ -89,7 +100,7 @@ By configuring **OIBus1** as a proxy server, **OIBus2** can send data to the int
 The proxy server can require clients to authenticate with a **Username** and **Password** (HTTP Basic authentication) before it will forward any request. Leave these fields empty to allow anonymous access.
 
 :::tip
-IP filtering is checked before authentication: a request from a non-authorized host is rejected before its credentials are even checked. Both can be used together for defense in depth: the IP filter limits which hosts may reach the proxy, and authentication controls who may use it from those hosts.
+The allowed addresses are checked before authentication: a request from a host that is not allowed is rejected before its credentials are even checked. Both can be used together for defense in depth: the allowed addresses limit which hosts may reach the proxy, and authentication controls who may use it from those hosts.
 :::
 
 ### Forward to an Upstream Proxy {#forward-to-an-upstream-proxy}
@@ -126,7 +137,7 @@ This is independent from the [Authentication](#authentication) settings above: t
 1. **On OIBus1**:
 
 - Enable the proxy server and set it to listen on port `2224`.
-- Authorize **OIBus2**’s IP address in the **IP Filter**.
+- Add **OIBus2**’s IP address to the **Allowed addresses** of the proxy server.
 
 <div style={{ textAlign: 'center' }}>![Proxy server example](@site/static/img/guide/engine/proxy-server-example.png)</div>
 

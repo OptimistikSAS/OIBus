@@ -282,7 +282,6 @@ describe('AuditListComponent', () => {
       { entry: entry('history_query_item', true, null), link: null },
       // engine-level entities: the engine page
       { entry: entry('scan_mode', true, null), link: ['/engine'] },
-      { entry: entry('ip_filter', true, null), link: ['/engine'] },
       { entry: entry('certificate', true, null), link: ['/engine'] },
       { entry: entry('transformer', true, null), link: ['/engine'] },
       { entry: entry('engine_general', true, null), link: ['/engine'] },

@@ -1,4 +1,4 @@
-import { AsyncPipe } from '@angular/common';
+import { AsyncPipe, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -29,7 +29,6 @@ import { EditEngineLoggerModalComponent } from './edit-engine-logger-modal/edit-
 import { EditEngineProxyModalComponent } from './edit-engine-proxy-modal/edit-engine-proxy-modal.component';
 import { EditEngineWebServerModalComponent } from './edit-engine-web-server-modal/edit-engine-web-server-modal.component';
 import { EngineMetricsComponent } from './engine-metrics/engine-metrics.component';
-import { IpFilterListComponent } from './ip-filter-list/ip-filter-list.component';
 import { ScanModeListComponent } from './scan-mode-list/scan-mode-list.component';
 import { TransformerListComponent } from './transformer-list/transformer-list.component';
 
@@ -38,14 +37,14 @@ import { TransformerListComponent } from './transformer-list/transformer-list.co
   imports: [
     TranslateDirective,
     ScanModeListComponent,
-    IpFilterListComponent,
     AsyncPipe,
     LogLevelsEnumPipe,
     EngineMetricsComponent,
     RouterLink,
     NgbTooltip,
     TranslatePipe,
-    TransformerListComponent
+    TransformerListComponent,
+    NgTemplateOutlet
   ],
   templateUrl: './engine-detail.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

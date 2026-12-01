@@ -58,7 +58,6 @@ export function auditEntityLink(entry: AuditLogDTO): Array<string> | null {
     case 'user':
       return null;
     case 'scan_mode':
-    case 'ip_filter':
     case 'certificate':
     case 'transformer':
     case 'engine_general':

@@ -103,7 +103,6 @@ export const configImportPreview: ConfigImportPreviewDTO = {
         settings: { name: 'every second', description: 'fast', type: 'cron', cron: '* * * * * *', interval: null, activationWindow: null }
       }
     ],
-    ipFilters: [{ ...audit, oIBusInternalId: 'ipFilter1', settings: { address: '192.168.1.1', description: 'local' } }],
     certificates: [],
     users: [
       {

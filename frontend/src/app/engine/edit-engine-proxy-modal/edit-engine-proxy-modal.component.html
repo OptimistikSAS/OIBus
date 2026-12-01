@@ -76,6 +76,12 @@
           </div>
         </div>
       }
+      <h5 class="oib-section-title" translate="engine.allowed-addresses.title"></h5>
+      @if (ignoreAllowedAddresses()) {
+        <div class="alert alert-info" role="alert" translate="engine.allowed-addresses.ignored"></div>
+      }
+      <div class="form-text mb-2" translate="engine.proxy-settings.allowed-addresses-hint"></div>
+      <oib-allowed-addresses arrayName="allowedAddresses" idPrefix="proxy" />
     }
   </form>
 </div>

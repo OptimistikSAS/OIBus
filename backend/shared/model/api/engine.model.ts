@@ -1,7 +1,9 @@
 import { BaseEntity, Instant } from '../common/types';
 import {
+  AllowedAddress,
   AuthTokenDuration,
   CommandPermission,
+  ContentEndpointSettings,
   DataFolderType,
   EngineMetrics,
   NorthConnectorMetrics,
@@ -78,10 +80,15 @@ export interface EngineSettingsDTO extends BaseEntity {
     https: WebServerHttpsSettings;
 
     /**
-     * Whether the content endpoints (`/api/content`) accept data pushed by external systems to the North connectors.
-     * @example false
+     * The remote addresses allowed to reach the web interface and the API (the content endpoints excepted). Local
+     * connections are always allowed.
      */
-    enableContentEndpoint: boolean;
+    allowedAddresses: Array<AllowedAddress>;
+
+    /**
+     * The content endpoints (`/api/content`), through which external systems push data to the North connectors.
+     */
+    contentEndpoint: ContentEndpointSettings;
   };
 
   /**
@@ -140,6 +147,11 @@ export interface EngineSettingsDTO extends BaseEntity {
      * @example null
      */
     password: string | null;
+
+    /**
+     * The remote addresses allowed to use the proxy server. Local connections are always allowed.
+     */
+    allowedAddresses: Array<AllowedAddress>;
   };
 
   /**
@@ -540,8 +552,8 @@ export interface EngineGeneralCommandDTO {
 
 /**
  * Engine web server command Data Transfer Object.
- * Used as the request body for updating only the web server port, authentication token duration, HTTPS and content endpoint
- * settings.
+ * Used as the request body for updating only the web server port, authentication token duration, HTTPS, allowed addresses
+ * and content endpoint settings.
  */
 export interface EngineWebServerCommandDTO {
   /**
@@ -562,11 +574,15 @@ export interface EngineWebServerCommandDTO {
   https?: WebServerHttpsSettings;
 
   /**
-   * Whether the content endpoints (`/api/content`) accept data pushed by external systems to the North connectors. When
-   * omitted (callers predating this setting), the current value is kept.
-   * @example false
+   * The remote addresses allowed to reach the web interface and the API (the content endpoints excepted). When omitted
+   * (callers predating this setting), the current ones are kept.
    */
-  enableContentEndpoint?: boolean;
+  allowedAddresses?: Array<AllowedAddress>;
+
+  /**
+   * The content endpoints settings. When omitted (callers predating this setting), the current ones are kept.
+   */
+  contentEndpoint?: ContentEndpointSettings;
 }
 
 /**
@@ -626,6 +642,12 @@ export interface EngineProxyCommandDTO {
      */
     password?: string | null;
   };
+
+  /**
+   * The remote addresses allowed to use the proxy server. When omitted (callers predating this setting), the current ones
+   * are kept.
+   */
+  allowedAddresses?: Array<AllowedAddress>;
 }
 
 /**

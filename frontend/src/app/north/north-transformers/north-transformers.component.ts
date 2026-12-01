@@ -132,7 +132,7 @@ export class NorthTransformersComponent {
   private readonly engineSettings = toSignal(this.engineService.getEngineSettings(), { initialValue: null });
   private readonly registration = toSignal(this.engineService.getRegistrationSettings(), { initialValue: null });
   /** The OIBus API is a source only when the content endpoints of the web server are enabled */
-  readonly oibusApiAvailable = computed(() => this.engineSettings()?.webServer.enableContentEndpoint ?? false);
+  readonly oibusApiAvailable = computed(() => this.engineSettings()?.webServer.contentEndpoint.enabled ?? false);
   /** The OIAnalytics setpoints are a source only when OIBus is registered and OIAnalytics is allowed to send setpoints */
   readonly setpointsAvailable = computed(() => {
     const registration = this.registration();

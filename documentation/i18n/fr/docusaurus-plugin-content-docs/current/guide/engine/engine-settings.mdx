@@ -52,12 +52,24 @@ paramètres. Un certificat du magasin régénéré ou réimporté pendant son ut
 serveur web.
 :::
 
+### Adresses autorisées {#allowed-addresses}
+
+Les **Adresses autorisées** du serveur web sont les machines distantes autorisées à accéder à l'interface web et à
+l'API d'OIBus (hors points d'accès de contenu) : des adresses IP (`192.168.1.10`) ou des plages en notation CIDR
+(`192.168.1.0/24`), chacune avec une description. Les connexions locales sont toujours autorisées : un nouvel OIBus
+n'est donc accessible que depuis sa propre machine. Voir [Adresses autorisées](./allowed-addresses.mdx) pour le format
+des adresses.
+
 ### Points d'accès de contenu {#content-endpoints}
 
 Cochez **Activer les points d'accès de contenu** pour permettre à des systèmes externes d'envoyer des fichiers et du
 contenu JSON aux connecteurs North via l'API OIBus (`/api/content`). Ils sont désactivés par défaut : leurs appels sont
 alors rejetés (HTTP 403), et l'API OIBus n'est pas proposée comme source des [transformateurs](./transformers.mdx) des
 connecteurs North.
+
+Les points d'accès de contenu ont leurs propres **adresses autorisées**, les systèmes autorisés à envoyer du contenu :
+elles sont vérifiées à la place de celles du serveur web, afin que ces systèmes n'atteignent pas l'interface web, et que
+les utilisateurs de l'interface web n'envoient pas de contenu.
 
 ## Serveur proxy {#proxy-server}
 
@@ -74,7 +86,8 @@ En configurant **OIBus1** comme serveur proxy, **OIBus2** peut envoyer des donn�
 
 1. **Configuration du pare-feu** : assurez-vous que votre pare-feu autorise les connexions entrantes d'**OIBus2** vers
    **OIBus1** sur le port proxy spécifié.
-2. **Filtre IP** : autorisez l'adresse IP d'**OIBus2** dans la section [Filtre IP](./ip-filters.mdx) d'**OIBus1**.
+2. **Adresses autorisées** : autorisez l'adresse IP d'**OIBus2** dans les [adresses autorisées](./allowed-addresses.mdx)
+   du serveur proxy d'**OIBus1**.
 
 ### Étapes de configuration {#configuration-steps}
 
@@ -85,7 +98,7 @@ En configurant **OIBus1** comme serveur proxy, **OIBus2** peut envoyer des donn�
 3. Facultativement, définissez un **Nom d'utilisateur** et un **Mot de passe** pour exiger que les clients s'authentifient avant
    d'utiliser le proxy (voir [Authentification](#authentication) ci-dessous).
 4. Assurez-vous que le pare-feu autorise les connexions entrantes sur ce port.
-5. Autorisez l'adresse IP d'**OIBus2** dans la section **Filtre IP**.
+5. Ajoutez l'adresse IP d'**OIBus2** aux **Adresses autorisées** du serveur proxy.
 
 #### Sur OIBus2 (client proxy) {#on-oibus2-proxy-client}
 
@@ -102,10 +115,10 @@ Le serveur proxy peut exiger que les clients s'authentifient avec un **Nom d'uti
 l'accès anonyme.
 
 :::tip
-Le filtrage IP est vérifié avant l'authentification : une requête provenant d'un hôte non autorisé est rejetée avant
-même que ses identifiants ne soient vérifiés. Les deux peuvent être utilisés ensemble pour une défense en profondeur :
-le filtre IP limite quels hôtes peuvent atteindre le proxy, et l'authentification contrôle qui peut l'utiliser parmi
-ces hôtes.
+Les adresses autorisées sont vérifiées avant l'authentification : une requête provenant d'un hôte non autorisé est
+rejetée avant même que ses identifiants ne soient vérifiés. Les deux peuvent être utilisés ensemble pour une défense en
+profondeur : les adresses autorisées limitent quels hôtes peuvent atteindre le proxy, et l'authentification contrôle qui
+peut l'utiliser parmi ces hôtes.
 :::
 
 ### Transférer vers un proxy en amont {#forward-to-an-upstream-proxy}
@@ -149,7 +162,7 @@ serveur proxy (s'il est défini) continue de contrôler quels clients (par exemp
 1. **Sur OIBus1** :
 
 - Activez le serveur proxy et configurez-le pour écouter sur le port `2224`.
-- Autorisez l'adresse IP d'**OIBus2** dans le **Filtre IP**.
+- Ajoutez l'adresse IP d'**OIBus2** aux **Adresses autorisées** du serveur proxy.
 
 <div style={{ textAlign: 'center' }}>![Exemple de serveur proxy](@site/static/img/guide/engine/proxy-server-example.png)</div>
 

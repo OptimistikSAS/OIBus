@@ -207,7 +207,6 @@ describe('Audit Service', () => {
     });
 
     it('should use the relevant snapshot field for entities without name', () => {
-      assert.strictEqual(service.getEntityInfo({ ...baseLog, entityType: 'ip_filter', newState: { address: '1.1.1.1' } }).name, '1.1.1.1');
       assert.strictEqual(service.getEntityInfo({ ...baseLog, entityType: 'user', newState: { login: 'john' } }).name, 'john');
       assert.strictEqual(
         service.getEntityInfo({ ...baseLog, entityType: 'oianalytics_registration', newState: { host: 'http://oia' } }).name,

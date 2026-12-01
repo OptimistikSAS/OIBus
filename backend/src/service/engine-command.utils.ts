@@ -4,6 +4,7 @@ import {
   EngineSettingsCommandDTO,
   EngineWebServerCommandDTO
 } from '../../shared/model/api/engine.model';
+import { AllowedAddress } from '../../shared/model/domain/engine.model';
 
 import { EngineLoggerCommand, EngineProxyCommand, EngineSettingsCommand, EngineWebServerCommand } from '../model/engine.model';
 
@@ -21,9 +22,13 @@ export interface EngineSecrets {
   lokiPassword: string | null;
 }
 
+/** Keeps only the fields of the allowed addresses, trimmed */
+export const toAllowedAddresses = (allowedAddresses: Array<AllowedAddress>): Array<AllowedAddress> =>
+  allowedAddresses.map(({ address, description }) => ({ address: address.trim(), description: description?.trim() ?? '' }));
+
 /**
- * The HTTPS and content endpoint settings are optional in the API command (callers predating them, like OIAnalytics, don't
- * send them): the current ones are then kept.
+ * The HTTPS, allowed addresses and content endpoint settings are optional in the API command (callers predating them,
+ * like OIAnalytics, don't send them): the current ones are then kept.
  */
 export const toEngineWebServerCommand = (command: EngineWebServerCommandDTO, current: EngineWebServerCommand): EngineWebServerCommand => ({
   port: command.port,
@@ -37,12 +42,17 @@ export const toEngineWebServerCommand = (command: EngineWebServerCommandDTO, cur
         privateKeyPath: command.https.privateKeyPath || null
       }
     : current.https,
-  enableContentEndpoint: command.enableContentEndpoint ?? current.enableContentEndpoint
+  allowedAddresses: command.allowedAddresses ? toAllowedAddresses(command.allowedAddresses) : current.allowedAddresses,
+  contentEndpoint: command.contentEndpoint
+    ? { enabled: command.contentEndpoint.enabled, allowedAddresses: toAllowedAddresses(command.contentEndpoint.allowedAddresses) }
+    : current.contentEndpoint
 });
 
+/** The allowed addresses are optional in the API command (callers predating them don't send them): the current ones are then kept */
 export const toEngineProxyCommand = (
   command: EngineProxyCommandDTO,
-  secrets: Pick<EngineSecrets, 'proxyPassword' | 'forwardProxyPassword'>
+  secrets: Pick<EngineSecrets, 'proxyPassword' | 'forwardProxyPassword'>,
+  current: EngineProxyCommand
 ): EngineProxyCommand => ({
   enabled: command.enabled,
   port: command.port ?? null,
@@ -55,7 +65,8 @@ export const toEngineProxyCommand = (
         username: command.forward.username ?? null,
         password: secrets.forwardProxyPassword
       }
-    : DISABLED_FORWARD
+    : DISABLED_FORWARD,
+  allowedAddresses: command.allowedAddresses ? toAllowedAddresses(command.allowedAddresses) : current.allowedAddresses
 });
 
 export const toEngineLoggerCommand = (
@@ -80,14 +91,14 @@ export const toEngineLoggerCommand = (
 export const toEngineSettingsCommand = (
   command: EngineSettingsCommandDTO,
   secrets: EngineSecrets,
-  currentWebServer: EngineWebServerCommand
+  current: { webServer: EngineWebServerCommand; proxyServer: EngineProxyCommand }
 ): EngineSettingsCommand => {
   const { auditRetentionDuration: _, ...logger } = toEngineLoggerCommand(command.logger, secrets);
   return {
     auditRetentionDuration: command.auditRetentionDuration,
     general: { name: command.general.name, description: command.general.description },
-    webServer: toEngineWebServerCommand(command.webServer, currentWebServer),
-    proxyServer: toEngineProxyCommand(command.proxyServer, secrets),
+    webServer: toEngineWebServerCommand(command.webServer, current.webServer),
+    proxyServer: toEngineProxyCommand(command.proxyServer, secrets, current.proxyServer),
     logger
   };
 };

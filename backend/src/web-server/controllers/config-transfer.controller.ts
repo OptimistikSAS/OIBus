@@ -36,7 +36,7 @@ export class ConfigTransferController extends Controller {
 
   /**
    * Upgrades and validates a configuration export file exactly like the import does, and returns the
-   * resulting configuration (engine settings, scan modes, ip filters, certificates, transformers, south
+   * resulting configuration (engine settings, scan modes, certificates, transformers, south
    * connectors with their items and configuration workflows, north connectors, history queries and users) without
    * writing anything, so it can be reviewed before running the actual import. Rejects for the same
    * reasons the import would.
@@ -50,12 +50,12 @@ export class ConfigTransferController extends Controller {
     @Request() request: CustomExpressRequest
   ): Promise<ConfigImportPreviewDTO> {
     const parsed = await this.readUploadedJson(file);
-    return request.services.configImportService.previewConfiguration(parsed);
+    return request.services.configImportService.previewConfiguration(parsed, this.importerAddress(request));
   }
 
   /**
    * Imports a configuration export file (from OIBus or OIAnalytics), transactionally wiping and
-   * recreating every in-scope section of the local configuration (scan modes, ip filters, certificates,
+   * recreating every in-scope section of the local configuration (scan modes, certificates,
    * transformers, south connectors and their configuration workflows, north connectors, history queries
    * and users) from it, preserving each entity's original id. This is a full replace, not a merge, and
    * cannot be undone. The engine settings (name, web server, proxy
@@ -79,9 +79,14 @@ export class ConfigTransferController extends Controller {
     @Request() request: CustomExpressRequest
   ): Promise<ConfigImportResponseDTO> {
     const parsed = await this.readUploadedJson(file);
-    const response = await request.services.configImportService.importConfiguration(parsed, request.user.id);
+    const response = await request.services.configImportService.importConfiguration(parsed, request.user.id, this.importerAddress(request));
     request.services.oIBusService.restart();
     return response;
+  }
+
+  /** The address the configuration is imported from, which must stay allowed unless OIBus ignores the allowed addresses */
+  private importerAddress(request: CustomExpressRequest): string | undefined {
+    return request.services.oIBusService.getInfo().ignoreIpFilters ? undefined : request.ip;
   }
 
   /**

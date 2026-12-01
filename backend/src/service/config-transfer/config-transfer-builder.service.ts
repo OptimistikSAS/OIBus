@@ -5,7 +5,6 @@ import { OIBusObjectAttribute } from '../../../shared/model/connector/form.model
 import {
   OIAnalyticsCertificateCommandDTO,
   OIAnalyticsEngineCommandDTO,
-  OIAnalyticsIPFilterCommandDTO,
   OIAnalyticsNorthCommandDTO,
   OIAnalyticsRegistrationCommandDTO,
   OIAnalyticsScanModeCommandDTO,
@@ -22,7 +21,6 @@ import CertificateRepository from '../../repository/config/certificate.repositor
 import ConfigurationWorkflowRepository from '../../repository/config/configuration-workflow.repository';
 import EngineRepository from '../../repository/config/engine.repository';
 import HistoryQueryRepository from '../../repository/config/history-query.repository';
-import IpFilterRepository from '../../repository/config/ip-filter.repository';
 import NorthConnectorRepository from '../../repository/config/north-connector.repository';
 import ScanModeRepository from '../../repository/config/scan-mode.repository';
 import SouthConnectorRepository from '../../repository/config/south-connector.repository';
@@ -57,7 +55,6 @@ export default class ConfigTransferBuilderService {
   constructor(
     private engineRepository: EngineRepository,
     private scanModeRepository: ScanModeRepository,
-    private ipFilterRepository: IpFilterRepository,
     private certificateRepository: CertificateRepository,
     private userRepository: UserRepository,
     private southRepository: SouthConnectorRepository,
@@ -74,7 +71,6 @@ export default class ConfigTransferBuilderService {
       engine: this.createEngineCommand(),
       registration: this.createRegistrationCommand(registration),
       scanModes: this.createScanModesCommand(),
-      ipFilters: this.createIPFiltersCommand(),
       certificates: this.createCertificatesCommand(),
       southConnectors: this.createSouthConnectorsCommand(),
       northConnectors: this.createNorthConnectorsCommand(),
@@ -173,7 +169,11 @@ export default class ConfigTransferBuilderService {
           port: engine.webServer.port,
           authTokenDuration: engine.webServer.authTokenDuration,
           https: { ...engine.webServer.https },
-          enableContentEndpoint: engine.webServer.enableContentEndpoint
+          allowedAddresses: engine.webServer.allowedAddresses.map(allowed => ({ ...allowed })),
+          contentEndpoint: {
+            enabled: engine.webServer.contentEndpoint.enabled,
+            allowedAddresses: engine.webServer.contentEndpoint.allowedAddresses.map(allowed => ({ ...allowed }))
+          }
         },
         proxyServer: {
           enabled: engine.proxyServer.enabled,
@@ -185,7 +185,8 @@ export default class ConfigTransferBuilderService {
             url: engine.proxyServer.forward.url,
             username: engine.proxyServer.forward.username,
             password: null
-          }
+          },
+          allowedAddresses: engine.proxyServer.allowedAddresses.map(allowed => ({ ...allowed }))
         },
         logger: {
           auditRetentionDuration: engine.auditRetentionDuration,
@@ -257,21 +258,6 @@ export default class ConfigTransferBuilderService {
         cron: scanMode.cron,
         interval: scanMode.interval,
         activationWindow: scanMode.activationWindow
-      }
-    }));
-  }
-
-  private createIPFiltersCommand(): Array<OIAnalyticsIPFilterCommandDTO> {
-    const ipFilters = this.ipFilterRepository.list();
-    return ipFilters.map(ipFilter => ({
-      oIBusInternalId: ipFilter.id,
-      oIBusCreatedBy: ipFilter.createdBy,
-      oIBusUpdatedBy: ipFilter.updatedBy,
-      oIBusCreatedAt: ipFilter.createdAt,
-      oIBusUpdatedAt: ipFilter.updatedAt,
-      settings: {
-        description: ipFilter.description,
-        address: ipFilter.address
       }
     }));
   }

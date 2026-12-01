@@ -83,6 +83,9 @@
   <ng-template valError="mustBeUnique">
     <span translate="common.validation-errors.must-be-unique"></span>
   </ng-template>
+  <ng-template valError="invalidAddress">
+    <span translate="common.validation-errors.invalid-address"></span>
+  </ng-template>
   <ng-template valError="intervalTooSmall" let-error="error">
     <span translate="common.validation-errors.interval-too-small" [translateParams]="{ min: error.min }"></span>
   </ng-template>

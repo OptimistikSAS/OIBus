@@ -72,6 +72,74 @@ export interface WebServerHttpsSettings {
 }
 
 /**
+ * A remote address allowed to reach a service of OIBus (its web server, content endpoints or proxy server). Local
+ * connections (127.0.0.1, ::1) are always allowed.
+ */
+export interface AllowedAddress {
+  /**
+   * An IPv4 or IPv6 address, or a range of addresses in CIDR notation. An IPv4 address or range also matches its
+   * IPv4-mapped IPv6 form (`::ffff:192.168.1.10`). `0.0.0.0/0` and `::/0` allow every address.
+   * @example "192.168.1.0/24"
+   */
+  address: string;
+
+  /**
+   * What the address is allowed for, or who uses it.
+   * @example "Workstations of the maintenance team"
+   */
+  description: string;
+}
+
+const IPV4_BYTE = '(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)';
+const IPV4_PATTERN = new RegExp(`^${IPV4_BYTE}(?:\\.${IPV4_BYTE}){3}$`);
+const HEXTET_PATTERN = /^[0-9a-fA-F]{1,4}$/;
+const PREFIX_PATTERN = /^(?:0|[1-9]\d{0,2})$/;
+
+const isIPv6Address = (address: string): boolean => {
+  const halves = address.split('::');
+  if (halves.length > 2) return false;
+  const toGroups = (half: string): Array<string> => (half === '' ? [] : half.split(':'));
+  const groups = halves.flatMap(toGroups);
+  // An embedded IPv4 address (`::ffff:192.168.1.10`) ends the address and counts as two groups
+  const last = groups[groups.length - 1];
+  const embeddedIPv4 = last !== undefined && last.includes('.');
+  if (embeddedIPv4 && !IPV4_PATTERN.test(last)) return false;
+  const hextets = embeddedIPv4 ? groups.slice(0, -1) : groups;
+  if (!hextets.every(group => HEXTET_PATTERN.test(group))) return false;
+  const groupCount = hextets.length + (embeddedIPv4 ? 2 : 0);
+  return halves.length === 2 ? groupCount < 8 : groupCount === 8;
+};
+
+/**
+ * The IP version of an allowed address (an IPv4 or IPv6 address, or a CIDR range), or null when it is not one.
+ */
+export const getAllowedAddressFamily = (address: string): 'ipv4' | 'ipv6' | null => {
+  const [ip, prefix, ...rest] = address.split('/');
+  if (rest.length > 0) return null;
+  const family = IPV4_PATTERN.test(ip) ? 'ipv4' : isIPv6Address(ip) ? 'ipv6' : null;
+  if (!family || prefix === undefined) return family;
+  if (!PREFIX_PATTERN.test(prefix)) return null;
+  return Number(prefix) <= (family === 'ipv4' ? 32 : 128) ? family : null;
+};
+
+/**
+ * Settings of the content endpoints of the web server (`/api/content`), through which external systems push data to the
+ * North connectors.
+ */
+export interface ContentEndpointSettings {
+  /**
+   * Whether the content endpoints accept data.
+   * @example false
+   */
+  enabled: boolean;
+
+  /**
+   * The remote addresses allowed to push data. They are checked instead of the ones of the web server.
+   */
+  allowedAddresses: Array<AllowedAddress>;
+}
+
+/**
  * List of possible registration statuses.
  */
 export const REGISTRATION_STATUS = ['NOT_REGISTERED', 'PENDING', 'REGISTERED'] as const;

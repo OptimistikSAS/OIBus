@@ -7,7 +7,6 @@ import ConfigTransferService from '../../service/config-transfer/config-transfer
 import ConfigurationWorkflowService from '../../service/configuration-workflow.service';
 import ConfigurationWorkflowRunService from '../../service/configuration-workflow-run.service';
 import HistoryQueryService from '../../service/history-query.service';
-import IPFilterService from '../../service/ip-filter.service';
 import LogService from '../../service/log.service';
 import NorthService from '../../service/north.service';
 import OIAnalyticsCommandService from '../../service/oia/oianalytics-command.service';
@@ -27,7 +26,6 @@ export function createInjectServicesMiddleware(
   configurationWorkflowRunService: ConfigurationWorkflowRunService,
   configurationWorkflowService: ConfigurationWorkflowService,
   historyQueryService: HistoryQueryService,
-  ipFilterService: IPFilterService,
   logService: LogService,
   northService: NorthService,
   oIAnalyticsCommandService: OIAnalyticsCommandService,
@@ -47,7 +45,6 @@ export function createInjectServicesMiddleware(
       configurationWorkflowRunService,
       configurationWorkflowService,
       historyQueryService,
-      ipFilterService,
       logService,
       northService,
       oIAnalyticsCommandService,

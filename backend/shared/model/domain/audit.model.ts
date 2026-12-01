@@ -22,7 +22,6 @@ export const AUDIT_ENTITY_TYPES = [
   'history_query_item',
   'history_query_transformer',
   'scan_mode',
-  'ip_filter',
   'certificate',
   'user',
   'transformer',

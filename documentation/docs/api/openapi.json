@@ -23807,9 +23807,6 @@
 					"create-scan-mode",
 					"update-scan-mode",
 					"delete-scan-mode",
-					"create-ip-filter",
-					"update-ip-filter",
-					"delete-ip-filter",
 					"create-certificate",
 					"import-certificate",
 					"update-certificate",
@@ -24196,8 +24193,52 @@
 				"type": "object",
 				"additionalProperties": false
 			},
+			"AllowedAddress": {
+				"description": "A remote address allowed to reach a service of OIBus (its web server, content endpoints or proxy server). Local\nconnections (127.0.0.1, ::1) are always allowed.",
+				"properties": {
+					"address": {
+						"type": "string",
+						"description": "An IPv4 or IPv6 address, or a range of addresses in CIDR notation. An IPv4 address or range also matches its\nIPv4-mapped IPv6 form (`::ffff:192.168.1.10`). `0.0.0.0/0` and `::/0` allow every address.",
+						"example": "192.168.1.0/24"
+					},
+					"description": {
+						"type": "string",
+						"description": "What the address is allowed for, or who uses it.",
+						"example": "Workstations of the maintenance team"
+					}
+				},
+				"required": [
+					"address",
+					"description"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"ContentEndpointSettings": {
+				"description": "Settings of the content endpoints of the web server (`/api/content`), through which external systems push data to the\nNorth connectors.",
+				"properties": {
+					"enabled": {
+						"type": "boolean",
+						"description": "Whether the content endpoints accept data.",
+						"example": false
+					},
+					"allowedAddresses": {
+						"items": {
+							"$ref": "#/components/schemas/AllowedAddress"
+						},
+						"type": "array",
+						"description": "The remote addresses allowed to push data. They are checked instead of the ones of the web server."
+					}
+				},
+				"required": [
+					"enabled",
+					"allowedAddresses"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
 			"EngineWebServerCommandDTO": {
-				"description": "Engine web server command Data Transfer Object.\nUsed as the request body for updating only the web server port, authentication token duration, HTTPS and content endpoint\nsettings.",
+				"description": "Engine web server command Data Transfer Object.\nUsed as the request body for updating only the web server port, authentication token duration, HTTPS, allowed addresses\nand content endpoint settings.",
 				"properties": {
 					"port": {
 						"type": "number",
@@ -24214,10 +24255,16 @@
 						"$ref": "#/components/schemas/WebServerHttpsSettings",
 						"description": "HTTPS settings. When omitted (callers predating HTTPS support), the current ones are kept."
 					},
-					"enableContentEndpoint": {
-						"type": "boolean",
-						"description": "Whether the content endpoints (`/api/content`) accept data pushed by external systems to the North connectors. When\nomitted (callers predating this setting), the current value is kept.",
-						"example": false
+					"allowedAddresses": {
+						"items": {
+							"$ref": "#/components/schemas/AllowedAddress"
+						},
+						"type": "array",
+						"description": "The remote addresses allowed to reach the web interface and the API (the content endpoints excepted). When omitted\n(callers predating this setting), the current ones are kept."
+					},
+					"contentEndpoint": {
+						"$ref": "#/components/schemas/ContentEndpointSettings",
+						"description": "The content endpoints settings. When omitted (callers predating this setting), the current ones are kept."
 					}
 				},
 				"required": [
@@ -24360,6 +24407,13 @@
 						],
 						"type": "object",
 						"description": "Upstream forward proxy settings."
+					},
+					"allowedAddresses": {
+						"items": {
+							"$ref": "#/components/schemas/AllowedAddress"
+						},
+						"type": "array",
+						"description": "The remote addresses allowed to use the proxy server. When omitted (callers predating this setting), the current ones\nare kept."
 					}
 				},
 				"required": [
@@ -25352,259 +25406,6 @@
 					"result",
 					"targetVersion",
 					"scanModeId"
-				],
-				"type": "object",
-				"additionalProperties": false
-			},
-			"IPFilterCommandDTO": {
-				"description": "Command DTO for creating or updating an IP filter.\nUsed as the request body for IP filter creation/update endpoints.",
-				"properties": {
-					"address": {
-						"type": "string",
-						"description": "A regex pattern matched against the remote client's IP address.\nA plain IP address (e.g. `192.168.1.1`) is treated as a literal pattern.\nUse `*` to allow all addresses, or a regex prefix like `192\\.168\\.` to allow an entire subnet.\nBoth IPv4 and IPv6 addresses (including IPv4-mapped IPv6) are supported.",
-						"example": "192\\.168\\.1\\..*"
-					},
-					"description": {
-						"type": "string",
-						"description": "A description of the purpose or reason for this IP filter.",
-						"example": "Allow traffic from the local admin workstation"
-					}
-				},
-				"required": [
-					"address",
-					"description"
-				],
-				"type": "object",
-				"additionalProperties": false
-			},
-			"OIBusCreateIPFilterCommandDTO": {
-				"description": "Command DTO for creating an IP filter.",
-				"properties": {
-					"id": {
-						"type": "string",
-						"description": "The unique identifier of the command.",
-						"example": "cmd123"
-					},
-					"type": {
-						"type": "string",
-						"enum": [
-							"create-ip-filter"
-						],
-						"nullable": false,
-						"description": "The type of the command."
-					},
-					"status": {
-						"$ref": "#/components/schemas/OIBusCommandStatus",
-						"description": "The current status of the command."
-					},
-					"ack": {
-						"type": "boolean",
-						"description": "Whether the command has been acknowledged.",
-						"example": true
-					},
-					"retrievedDate": {
-						"allOf": [
-							{
-								"$ref": "#/components/schemas/Instant"
-							}
-						],
-						"nullable": true,
-						"description": "The date and time when the command was retrieved.",
-						"example": "2023-10-31T12:34:56.789Z"
-					},
-					"completedDate": {
-						"allOf": [
-							{
-								"$ref": "#/components/schemas/Instant"
-							}
-						],
-						"nullable": true,
-						"description": "The date and time when the command was completed.",
-						"example": "2023-10-31T12:35:56.789Z"
-					},
-					"result": {
-						"type": "string",
-						"nullable": true,
-						"description": "The result of the command execution.",
-						"example": "Success"
-					},
-					"targetVersion": {
-						"type": "string",
-						"description": "The OIBus version the command was issued for.",
-						"example": "3.7.0"
-					},
-					"commandContent": {
-						"$ref": "#/components/schemas/IPFilterCommandDTO",
-						"description": "The content of the command, including IP filter details."
-					}
-				},
-				"required": [
-					"id",
-					"type",
-					"status",
-					"ack",
-					"retrievedDate",
-					"completedDate",
-					"result",
-					"targetVersion",
-					"commandContent"
-				],
-				"type": "object",
-				"additionalProperties": false
-			},
-			"OIBusUpdateIPFilterCommandDTO": {
-				"description": "Command DTO for updating an IP filter.",
-				"properties": {
-					"id": {
-						"type": "string",
-						"description": "The unique identifier of the command.",
-						"example": "cmd123"
-					},
-					"type": {
-						"type": "string",
-						"enum": [
-							"update-ip-filter"
-						],
-						"nullable": false,
-						"description": "The type of the command."
-					},
-					"status": {
-						"$ref": "#/components/schemas/OIBusCommandStatus",
-						"description": "The current status of the command."
-					},
-					"ack": {
-						"type": "boolean",
-						"description": "Whether the command has been acknowledged.",
-						"example": true
-					},
-					"retrievedDate": {
-						"allOf": [
-							{
-								"$ref": "#/components/schemas/Instant"
-							}
-						],
-						"nullable": true,
-						"description": "The date and time when the command was retrieved.",
-						"example": "2023-10-31T12:34:56.789Z"
-					},
-					"completedDate": {
-						"allOf": [
-							{
-								"$ref": "#/components/schemas/Instant"
-							}
-						],
-						"nullable": true,
-						"description": "The date and time when the command was completed.",
-						"example": "2023-10-31T12:35:56.789Z"
-					},
-					"result": {
-						"type": "string",
-						"nullable": true,
-						"description": "The result of the command execution.",
-						"example": "Success"
-					},
-					"targetVersion": {
-						"type": "string",
-						"description": "The OIBus version the command was issued for.",
-						"example": "3.7.0"
-					},
-					"ipFilterId": {
-						"type": "string",
-						"description": "The ID of the IP filter to update.",
-						"example": "filter123"
-					},
-					"commandContent": {
-						"$ref": "#/components/schemas/IPFilterCommandDTO",
-						"description": "The content of the command, including updated IP filter details."
-					}
-				},
-				"required": [
-					"id",
-					"type",
-					"status",
-					"ack",
-					"retrievedDate",
-					"completedDate",
-					"result",
-					"targetVersion",
-					"ipFilterId",
-					"commandContent"
-				],
-				"type": "object",
-				"additionalProperties": false
-			},
-			"OIBusDeleteIPFilterCommandDTO": {
-				"description": "Command DTO for deleting an IP filter.",
-				"properties": {
-					"id": {
-						"type": "string",
-						"description": "The unique identifier of the command.",
-						"example": "cmd123"
-					},
-					"type": {
-						"type": "string",
-						"enum": [
-							"delete-ip-filter"
-						],
-						"nullable": false,
-						"description": "The type of the command."
-					},
-					"status": {
-						"$ref": "#/components/schemas/OIBusCommandStatus",
-						"description": "The current status of the command."
-					},
-					"ack": {
-						"type": "boolean",
-						"description": "Whether the command has been acknowledged.",
-						"example": true
-					},
-					"retrievedDate": {
-						"allOf": [
-							{
-								"$ref": "#/components/schemas/Instant"
-							}
-						],
-						"nullable": true,
-						"description": "The date and time when the command was retrieved.",
-						"example": "2023-10-31T12:34:56.789Z"
-					},
-					"completedDate": {
-						"allOf": [
-							{
-								"$ref": "#/components/schemas/Instant"
-							}
-						],
-						"nullable": true,
-						"description": "The date and time when the command was completed.",
-						"example": "2023-10-31T12:35:56.789Z"
-					},
-					"result": {
-						"type": "string",
-						"nullable": true,
-						"description": "The result of the command execution.",
-						"example": "Success"
-					},
-					"targetVersion": {
-						"type": "string",
-						"description": "The OIBus version the command was issued for.",
-						"example": "3.7.0"
-					},
-					"ipFilterId": {
-						"type": "string",
-						"description": "The ID of the IP filter to delete.",
-						"example": "filter123"
-					}
-				},
-				"required": [
-					"id",
-					"type",
-					"status",
-					"ack",
-					"retrievedDate",
-					"completedDate",
-					"result",
-					"targetVersion",
-					"ipFilterId"
 				],
 				"type": "object",
 				"additionalProperties": false
@@ -41314,15 +41115,6 @@
 						"$ref": "#/components/schemas/OIBusDeleteScanModeCommandDTO"
 					},
 					{
-						"$ref": "#/components/schemas/OIBusCreateIPFilterCommandDTO"
-					},
-					{
-						"$ref": "#/components/schemas/OIBusUpdateIPFilterCommandDTO"
-					},
-					{
-						"$ref": "#/components/schemas/OIBusDeleteIPFilterCommandDTO"
-					},
-					{
 						"$ref": "#/components/schemas/OIBusCreateCertificateCommandDTO"
 					},
 					{
@@ -44903,55 +44695,6 @@
 					"groupName",
 					"scopeId",
 					"scopeName"
-				],
-				"type": "object",
-				"additionalProperties": false
-			},
-			"IPFilterDTO": {
-				"description": "Data Transfer Object for an IP filter.\nRepresents a configured IP filter with its address and description.",
-				"properties": {
-					"id": {
-						"type": "string",
-						"description": "The unique identifier of the entity.",
-						"example": "entity123"
-					},
-					"createdBy": {
-						"$ref": "#/components/schemas/UserInfo",
-						"description": "The user who created the entity."
-					},
-					"updatedBy": {
-						"$ref": "#/components/schemas/UserInfo",
-						"description": "The user who last updated the entity."
-					},
-					"createdAt": {
-						"$ref": "#/components/schemas/Instant",
-						"description": "The date and time when the entity was created.",
-						"example": "2023-10-31T12:34:56.789Z"
-					},
-					"updatedAt": {
-						"$ref": "#/components/schemas/Instant",
-						"description": "The date and time when the entity was last updated.",
-						"example": "2023-10-31T13:45:00.123Z"
-					},
-					"address": {
-						"type": "string",
-						"description": "A regex pattern matched against the remote client's IP address.\nA plain IP address (e.g. `192.168.1.1`) is treated as a literal pattern.\nUse `*` to allow all addresses, or a regex prefix like `192\\.168\\.` to allow an entire subnet.\nBoth IPv4 and IPv6 addresses (including IPv4-mapped IPv6) are supported.",
-						"example": "192\\.168\\.1\\..*"
-					},
-					"description": {
-						"type": "string",
-						"description": "A description of the purpose or reason for this IP filter.",
-						"example": "Allow traffic from the local admin workstation"
-					}
-				},
-				"required": [
-					"id",
-					"createdBy",
-					"updatedBy",
-					"createdAt",
-					"updatedAt",
-					"address",
-					"description"
 				],
 				"type": "object",
 				"additionalProperties": false
@@ -49686,10 +49429,16 @@
 					},
 					"webServer": {
 						"properties": {
-							"enableContentEndpoint": {
-								"type": "boolean",
-								"description": "Whether the content endpoints (`/api/content`) accept data pushed by external systems to the North connectors.",
-								"example": false
+							"contentEndpoint": {
+								"$ref": "#/components/schemas/ContentEndpointSettings",
+								"description": "The content endpoints (`/api/content`), through which external systems push data to the North connectors."
+							},
+							"allowedAddresses": {
+								"items": {
+									"$ref": "#/components/schemas/AllowedAddress"
+								},
+								"type": "array",
+								"description": "The remote addresses allowed to reach the web interface and the API (the content endpoints excepted). Local\nconnections are always allowed."
 							},
 							"https": {
 								"$ref": "#/components/schemas/WebServerHttpsSettings",
@@ -49708,7 +49457,8 @@
 							}
 						},
 						"required": [
-							"enableContentEndpoint",
+							"contentEndpoint",
+							"allowedAddresses",
 							"https",
 							"authTokenDuration",
 							"port"
@@ -49718,6 +49468,13 @@
 					},
 					"proxyServer": {
 						"properties": {
+							"allowedAddresses": {
+								"items": {
+									"$ref": "#/components/schemas/AllowedAddress"
+								},
+								"type": "array",
+								"description": "The remote addresses allowed to use the proxy server. Local connections are always allowed."
+							},
 							"password": {
 								"type": "string",
 								"nullable": true,
@@ -49779,6 +49536,7 @@
 							}
 						},
 						"required": [
+							"allowedAddresses",
 							"password",
 							"username",
 							"forward",
@@ -50958,72 +50716,7 @@
 				"type": "object",
 				"additionalProperties": false
 			},
-			"OIAnalyticsIPFilterCommandDTO": {
-				"properties": {
-					"oIBusInternalId": {
-						"type": "string"
-					},
-					"oIBusCreatedBy": {
-						"type": "string"
-					},
-					"oIBusUpdatedBy": {
-						"type": "string"
-					},
-					"oIBusCreatedAt": {
-						"type": "string"
-					},
-					"oIBusUpdatedAt": {
-						"type": "string"
-					},
-					"settings": {
-						"$ref": "#/components/schemas/IPFilterCommandDTO"
-					}
-				},
-				"required": [
-					"oIBusInternalId",
-					"oIBusCreatedBy",
-					"oIBusUpdatedBy",
-					"oIBusCreatedAt",
-					"oIBusUpdatedAt",
-					"settings"
-				],
-				"type": "object",
-				"additionalProperties": false
-			},
-			"CertificateChainEntry": {
-				"description": "A certificate of the chain of a certificate of the store (its intermediate and root certification authorities), as read\nfrom it.",
-				"properties": {
-					"subject": {
-						"type": "string",
-						"description": "The distinguished name of the certificate, most specific attribute first.",
-						"example": "CN=Intermediate CA, O=Example Inc., C=FR"
-					},
-					"issuer": {
-						"type": "string",
-						"description": "The distinguished name of the certification authority which issued the certificate, most specific attribute first.",
-						"example": "CN=Root CA, O=Example Inc., C=FR"
-					},
-					"expiry": {
-						"$ref": "#/components/schemas/Instant",
-						"description": "When the certificate expires.",
-						"example": "2030-01-01T00:00:00.000Z"
-					},
-					"fingerprint": {
-						"type": "string",
-						"description": "The SHA-256 fingerprint of the certificate, colon-separated hexadecimal.",
-						"example": "C3:5D:A2:4A:30:F6:52:27:1F:C4:30:16:79:99:DD:60:8A:D4:43:9C:EA:12:94:D7:F4:88:63:CE:A4:73:B6:1A"
-					}
-				},
-				"required": [
-					"subject",
-					"issuer",
-					"expiry",
-					"fingerprint"
-				],
-				"type": "object",
-				"additionalProperties": false
-			},
-			"Pick_CertificateDTO.Exclude_keyofCertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy-or-revokedBy-or-validity-or-usages__": {
+			"Pick_CertificateDTO.Exclude_keyofCertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy-or-revokedBy-or-validity-or-usages-or-subject-or-issuer-or-subjectAltNames-or-chain__": {
 				"properties": {
 					"certificate": {
 						"type": "string",
@@ -51131,34 +50824,6 @@
 						"type": "string",
 						"description": "The SHA-256 fingerprint of the certificate, to compare with the one shown by the server or its administrator:\ncolon-separated hexadecimal for an X.509 certificate, `SHA256:` then base64 for the host key of an SSH server (as\n`ssh-keygen -l` shows it).",
 						"example": "C3:5D:A2:4A:30:F6:52:27:1F:C4:30:16:79:99:DD:60:8A:D4:43:9C:EA:12:94:D7:F4:88:63:CE:A4:73:B6:1A"
-					},
-					"subject": {
-						"type": "string",
-						"description": "The distinguished name of the certificate, most specific attribute first; null for the host key of an SSH server, or\nwhen the certificate cannot be read.",
-						"example": "CN=opcua.example.com, O=Example Inc., C=FR"
-					},
-					"issuer": {
-						"type": "string",
-						"description": "The distinguished name of the certification authority which issued the certificate (its subject when self-signed); null\nfor the host key of an SSH server, or when the certificate cannot be read.",
-						"example": "CN=Example CA, O=Example Inc., C=FR"
-					},
-					"subjectAltNames": {
-						"items": {
-							"type": "string"
-						},
-						"type": "array",
-						"description": "The subject alternative names of the certificate, as `<type>:<value>`: the host names and addresses it is valid for.",
-						"example": [
-							"DNS:opcua.example.com",
-							"IP Address:10.0.0.12"
-						]
-					},
-					"chain": {
-						"items": {
-							"$ref": "#/components/schemas/CertificateChainEntry"
-						},
-						"type": "array",
-						"description": "The certificates of the chain supplied with the certificate (intermediate and root certification authorities), in the\norder of the bundle; empty without chain."
 					}
 				},
 				"required": [
@@ -51178,17 +50843,13 @@
 					"keyType",
 					"keySize",
 					"keyCurve",
-					"fingerprint",
-					"subject",
-					"issuer",
-					"subjectAltNames",
-					"chain"
+					"fingerprint"
 				],
 				"type": "object",
 				"description": "From T, pick a set of properties whose keys are in the union K"
 			},
-			"Omit_CertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy-or-revokedBy-or-validity-or-usages_": {
-				"$ref": "#/components/schemas/Pick_CertificateDTO.Exclude_keyofCertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy-or-revokedBy-or-validity-or-usages__",
+			"Omit_CertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy-or-revokedBy-or-validity-or-usages-or-subject-or-issuer-or-subjectAltNames-or-chain_": {
+				"$ref": "#/components/schemas/Pick_CertificateDTO.Exclude_keyofCertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy-or-revokedBy-or-validity-or-usages-or-subject-or-issuer-or-subjectAltNames-or-chain__",
 				"description": "Construct a type with the properties of T except for those in type K."
 			},
 			"OIAnalyticsCertificateCommandDTO": {
@@ -51211,7 +50872,7 @@
 					"settings": {
 						"allOf": [
 							{
-								"$ref": "#/components/schemas/Omit_CertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy-or-revokedBy-or-validity-or-usages_"
+								"$ref": "#/components/schemas/Omit_CertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy-or-revokedBy-or-validity-or-usages-or-subject-or-issuer-or-subjectAltNames-or-chain_"
 							},
 							{
 								"properties": {
@@ -51226,7 +50887,7 @@
 								"type": "object"
 							}
 						],
-						"description": "The certificate, without what OIBus computes when it is read (its validity and usages), and with the id of the user\nwho revoked it"
+						"description": "The certificate, without what OIBus computes when it is read (its validity, usages, subject, issuer, alternative names\nand chain), and with the id of the user who revoked it"
 					}
 				},
 				"required": [
@@ -51411,12 +51072,6 @@
 						},
 						"type": "array"
 					},
-					"ipFilters": {
-						"items": {
-							"$ref": "#/components/schemas/OIAnalyticsIPFilterCommandDTO"
-						},
-						"type": "array"
-					},
 					"certificates": {
 						"items": {
 							"$ref": "#/components/schemas/OIAnalyticsCertificateCommandDTO"
@@ -51452,7 +51107,6 @@
 					"engine",
 					"registration",
 					"scanModes",
-					"ipFilters",
 					"certificates",
 					"southConnectors",
 					"northConnectors",
@@ -51681,6 +51335,39 @@
 					"id",
 					"name",
 					"purpose"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"CertificateChainEntry": {
+				"description": "A certificate of the chain of a certificate of the store (its intermediate and root certification authorities), as read\nfrom it.",
+				"properties": {
+					"subject": {
+						"type": "string",
+						"description": "The distinguished name of the certificate, most specific attribute first.",
+						"example": "CN=Intermediate CA, O=Example Inc., C=FR"
+					},
+					"issuer": {
+						"type": "string",
+						"description": "The distinguished name of the certification authority which issued the certificate, most specific attribute first.",
+						"example": "CN=Root CA, O=Example Inc., C=FR"
+					},
+					"expiry": {
+						"$ref": "#/components/schemas/Instant",
+						"description": "When the certificate expires.",
+						"example": "2030-01-01T00:00:00.000Z"
+					},
+					"fingerprint": {
+						"type": "string",
+						"description": "The SHA-256 fingerprint of the certificate, colon-separated hexadecimal.",
+						"example": "C3:5D:A2:4A:30:F6:52:27:1F:C4:30:16:79:99:DD:60:8A:D4:43:9C:EA:12:94:D7:F4:88:63:CE:A4:73:B6:1A"
+					}
+				},
+				"required": [
+					"subject",
+					"issuer",
+					"expiry",
+					"fingerprint"
 				],
 				"type": "object",
 				"additionalProperties": false
@@ -51965,7 +51652,6 @@
 					"history_query_item",
 					"history_query_transformer",
 					"scan_mode",
-					"ip_filter",
 					"user",
 					"transformer",
 					"engine_general",
@@ -56294,156 +55980,6 @@
 					{
 						"in": "path",
 						"name": "groupId",
-						"required": true,
-						"schema": {
-							"type": "string"
-						}
-					}
-				]
-			}
-		},
-		"/api/ip-filters": {
-			"get": {
-				"operationId": "List",
-				"responses": {
-					"200": {
-						"description": "Array of IP filter objects",
-						"content": {
-							"application/json": {
-								"schema": {
-									"items": {
-										"$ref": "#/components/schemas/IPFilterDTO"
-									},
-									"type": "array"
-								}
-							}
-						}
-					}
-				},
-				"description": "Retrieves a list of all IP filters",
-				"summary": "List all IP filters",
-				"tags": [
-					"IP Filters"
-				],
-				"security": [],
-				"parameters": []
-			},
-			"post": {
-				"operationId": "Create",
-				"responses": {
-					"201": {
-						"description": "IP filter created successfully",
-						"content": {
-							"application/json": {
-								"schema": {
-									"$ref": "#/components/schemas/IPFilterDTO"
-								}
-							}
-						}
-					}
-				},
-				"description": "Creates a new IP filter with the provided configuration",
-				"summary": "Create IP filter",
-				"tags": [
-					"IP Filters"
-				],
-				"security": [],
-				"parameters": [],
-				"requestBody": {
-					"required": true,
-					"content": {
-						"application/json": {
-							"schema": {
-								"$ref": "#/components/schemas/IPFilterCommandDTO"
-							}
-						}
-					}
-				}
-			}
-		},
-		"/api/ip-filters/{ipFilterId}": {
-			"get": {
-				"operationId": "FindById",
-				"responses": {
-					"200": {
-						"description": "The IP filter object",
-						"content": {
-							"application/json": {
-								"schema": {
-									"$ref": "#/components/schemas/IPFilterDTO"
-								}
-							}
-						}
-					}
-				},
-				"description": "Retrieves a specific IP filter by its unique identifier",
-				"summary": "Get an IP filter",
-				"tags": [
-					"IP Filters"
-				],
-				"security": [],
-				"parameters": [
-					{
-						"in": "path",
-						"name": "ipFilterId",
-						"required": true,
-						"schema": {
-							"type": "string"
-						}
-					}
-				]
-			},
-			"put": {
-				"operationId": "Update",
-				"responses": {
-					"204": {
-						"description": "IP filter updated successfully"
-					}
-				},
-				"description": "Updates an existing IP filter with new configuration",
-				"summary": "Update IP filter",
-				"tags": [
-					"IP Filters"
-				],
-				"security": [],
-				"parameters": [
-					{
-						"in": "path",
-						"name": "ipFilterId",
-						"required": true,
-						"schema": {
-							"type": "string"
-						}
-					}
-				],
-				"requestBody": {
-					"required": true,
-					"content": {
-						"application/json": {
-							"schema": {
-								"$ref": "#/components/schemas/IPFilterCommandDTO"
-							}
-						}
-					}
-				}
-			},
-			"delete": {
-				"operationId": "Delete",
-				"responses": {
-					"204": {
-						"description": "IP filter deleted successfully"
-					}
-				},
-				"description": "Deletes an IP filter by its unique identifier",
-				"summary": "Delete IP filter",
-				"tags": [
-					"IP Filters"
-				],
-				"security": [],
-				"parameters": [
-					{
-						"in": "path",
-						"name": "ipFilterId",
 						"required": true,
 						"schema": {
 							"type": "string"

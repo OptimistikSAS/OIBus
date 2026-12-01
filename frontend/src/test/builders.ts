@@ -119,14 +119,16 @@ export function buildEngineSettings(overrides: Partial<EngineSettingsDTO> = {}):
       port: 2223,
       authTokenDuration: '7d',
       https: { enabled: false, certificateSource: 'store', certificateId: null, certificatePath: null, privateKeyPath: null },
-      enableContentEndpoint: false
+      allowedAddresses: [],
+      contentEndpoint: { enabled: false, allowedAddresses: [] }
     },
     proxyServer: {
       enabled: true,
       port: 8888,
       username: null,
       password: null,
-      forward: { enabled: false, url: null, username: null, password: null }
+      forward: { enabled: false, url: null, username: null, password: null },
+      allowedAddresses: []
     },
     logger: {
       console: { level: 'silent' },

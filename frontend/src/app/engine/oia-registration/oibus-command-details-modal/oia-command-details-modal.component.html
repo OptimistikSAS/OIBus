@@ -165,22 +165,6 @@
                 [translateParams]="{ enabled: cmd.commandContent.enabled }"
               ></li>
             }
-            @case ('create-ip-filter') {
-              <ng-container [ngTemplateOutlet]="content" [ngTemplateOutletContext]="{ $implicit: cmd.commandContent }" />
-            }
-            @case ('update-ip-filter') {
-              <li
-                translate="oia-module.commands.details-modal.command-content.ip-filter.ip-filter-id"
-                [translateParams]="{ ipFilterId: cmd.ipFilterId }"
-              ></li>
-              <ng-container [ngTemplateOutlet]="content" [ngTemplateOutletContext]="{ $implicit: cmd.commandContent }" />
-            }
-            @case ('delete-ip-filter') {
-              <li
-                translate="oia-module.commands.details-modal.command-content.ip-filter.ip-filter-id"
-                [translateParams]="{ ipFilterId: cmd.ipFilterId }"
-              ></li>
-            }
             @case ('create-certificate')
             @case ('import-certificate') {
               <ng-container [ngTemplateOutlet]="content" [ngTemplateOutletContext]="{ $implicit: cmd.commandContent }" />

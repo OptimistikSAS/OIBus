@@ -42,6 +42,7 @@ describe('EngineController', () => {
     userService = createMock<UserService>();
     mockRequest = {
       user: { id: testData.users.list[0].id, login: testData.users.list[0].login },
+      ip: '192.168.1.12',
       services: createMockServices({ oIBusService, userService })
     } as Partial<CustomExpressRequest>;
     mockOIBusServiceModule.toEngineSettingsDTO = mock.fn((settings: unknown) => settings);
@@ -65,7 +66,8 @@ describe('EngineController', () => {
     await controller.updateEngineSettings(command, mockRequest as CustomExpressRequest);
 
     assert.strictEqual(oIBusService.updateEngineSettings.mock.calls.length, 1);
-    assert.deepStrictEqual(oIBusService.updateEngineSettings.mock.calls[0].arguments, [command, testData.users.list[0].id]);
+    // the address the settings are saved from must stay allowed
+    assert.deepStrictEqual(oIBusService.updateEngineSettings.mock.calls[0].arguments, [command, testData.users.list[0].id, '192.168.1.12']);
   });
 
   it('should return engine metrics', async () => {
@@ -150,7 +152,12 @@ describe('EngineController', () => {
     await controller.updateEngineWebServer(command, mockRequest as CustomExpressRequest);
 
     assert.strictEqual(oIBusService.updateEngineWebServer.mock.calls.length, 1);
-    assert.deepStrictEqual(oIBusService.updateEngineWebServer.mock.calls[0].arguments, [command, testData.users.list[0].id]);
+    // the address the settings are saved from must stay allowed
+    assert.deepStrictEqual(oIBusService.updateEngineWebServer.mock.calls[0].arguments, [
+      command,
+      testData.users.list[0].id,
+      '192.168.1.12'
+    ]);
   });
 
   it('should update engine proxy settings', async () => {

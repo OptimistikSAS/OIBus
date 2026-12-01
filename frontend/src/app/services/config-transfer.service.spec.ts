@@ -73,7 +73,6 @@ const previewResponse: ConfigImportPreviewDTO = {
       }
     },
     scanModes: [],
-    ipFilters: [],
     certificates: [],
     southConnectors: [],
     northConnectors: [],

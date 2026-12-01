@@ -9,7 +9,6 @@ import {
   engineLoggerSchema,
   engineProxySchema,
   engineWebServerSchema,
-  ipFilterSchema,
   scanModeSchema,
   userSchema
 } from '../../web-server/controllers/validators/oibus-validation-schema';
@@ -334,9 +333,6 @@ export const CONFIG_SCHEMA = Joi.object({
   }).required(),
   registration: Joi.object().required(),
   scanModes: Joi.array().items(scanModeEntry).required(),
-  ipFilters: Joi.array()
-    .items(Joi.object({ ...auditFields, settings: ipFilterSchema.required() }))
-    .required(),
   certificates: Joi.array().items(certificateEntry).required(),
   southConnectors: Joi.array().items(southEntry).required(),
   northConnectors: Joi.array().items(northEntry).required(),

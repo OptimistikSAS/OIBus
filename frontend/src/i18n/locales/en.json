@@ -62,6 +62,7 @@
       "all-access-control-tag-keys-must-be-valued": "All the tag keys used for access control must have a value. Missing tag key(s): {{ missingTagKeys }}.",
       "parsing-processor-error": "The parsing processor is not valid. {{ error }}",
       "must-be-unique": "Must be unique",
+      "invalid-address": "Must be an IP address (192.168.1.10) or a range in CIDR notation (192.168.1.0/24)",
       "resolve-pending-changes": "Please validate or discard pending changes before saving",
       "bad-start-date-range": "Start time must be before end time",
       "bad-end-date-range": "End time must be after start time",
@@ -195,7 +196,6 @@
       "history_query_item": "History query item",
       "history_query_transformer": "History query transformer",
       "scan_mode": "Scan mode",
-      "ip_filter": "IP filter",
       "certificate": "Certificate",
       "user": "User",
       "transformer": "Transformer",
@@ -260,9 +260,6 @@
       "create-scan-mode": "Create scan mode",
       "update-scan-mode": "Update scan mode",
       "delete-scan-mode": "Delete scan mode",
-      "create-ip-filter": "Create IP filter",
-      "update-ip-filter": "Update IP filter",
-      "delete-ip-filter": "Delete IP filter",
       "create-certificate": "Create certificate",
       "import-certificate": "Import certificate",
       "update-certificate": "Update certificate",
@@ -562,7 +559,7 @@
           },
           "manageAccess": {
             "label": "Manage access",
-            "description": "Change the web server settings and the IP filters, which control who can reach this OIBus"
+            "description": "Change the web server settings and their allowed addresses, which control who can reach this OIBus"
           },
           "manageRegistration": {
             "label": "Manage registration",
@@ -658,9 +655,6 @@
             "north-id": "North connector ID: {{ northConnectorId }}",
             "enabled": "Enabled: {{ enabled }}"
           },
-          "ip-filter": {
-            "ip-filter-id": "IP filter ID: {{ ipFilterId }}"
-          },
           "certificate": {
             "certificate-id": "Certificate ID: {{ certificateId }}"
           },
@@ -736,6 +730,7 @@
     },
     "web-server-settings": {
       "title": "Web server",
+      "connection": "Connection",
       "auth-token-duration": "Authentication duration",
       "auth-token-duration-options": {
         "1h": "1 hour",
@@ -761,7 +756,10 @@
       "content-endpoint": "Content endpoints",
       "content-endpoint-enabled": "Enable the content endpoints",
       "content-endpoint-hint": "Lets external systems push files and JSON content to the Norths through the OIBus API (/api/content). When disabled, these calls are rejected and the OIBus API is not offered as a transformer source.",
-      "file-hint": "PEM files (the certificate may be followed by its CA chain, the private key must not be encrypted). A relative path is resolved from the OIBus data folder."
+      "content-endpoint-allowed-addresses": "Allowed on the content endpoints",
+      "content-endpoint-allowed-addresses-hint": "The remote addresses allowed to push content, checked instead of the ones of the web server. Local connections are always allowed.",
+      "file-hint": "PEM files (the certificate may be followed by its CA chain, the private key must not be encrypted). A relative path is resolved from the OIBus data folder.",
+      "allowed-addresses-hint": "The remote addresses allowed to reach the web interface and the API of OIBus, the content endpoints excepted. Local connections are always allowed. An address is an IP address (192.168.1.10) or a range in CIDR notation (192.168.1.0/24, fd00::/8)."
     },
     "proxy-settings": {
       "title": "Proxy server",
@@ -774,7 +772,8 @@
       "forward-proxy-enabled": "Forward to upstream proxy",
       "forward-proxy-url": "URL",
       "forward-proxy-username": "Username",
-      "forward-proxy-password": "Password"
+      "forward-proxy-password": "Password",
+      "allowed-addresses-hint": "The remote addresses allowed to use the proxy server. Local connections are always allowed. An address is an IP address (192.168.1.10) or a range in CIDR notation (192.168.1.0/24, fd00::/8)."
     },
     "logger": {
       "title": "Logging and audit",
@@ -1105,28 +1104,15 @@
         }
       }
     },
-    "ip-filter": {
-      "list": "IP filters",
-      "title-create": "Create an IP filter",
-      "title-edit": "Edit IP filter",
-      "confirm-deletion": "Are you sure you want to delete the IP filter {{ address }}? Beforehand, be sure it is not used.",
-      "updated": "IP filter {{ address }} successfully updated",
-      "created": "IP filter {{ address }} successfully created",
-      "deleted": "IP filter {{ address }} deleted",
-      "none": "No IP filter",
-      "disabled": "IP filtering is disabled on this OIBus (started with --ignoreIpFilters). Existing IP filters are not applied and cannot be configured here.",
-      "name": "Name",
-      "description": "Description",
+    "allowed-addresses": {
+      "title": "Allowed addresses",
       "address": "Address",
-      "created-by": "Created by",
-      "created-at": "Created on",
-      "updated-at": "Updated on",
-      "tooltips": {
-        "add": "Add a new IP filter",
-        "edit": "Edit IP filter",
-        "delete": "Delete IP filter",
-        "audit": "View IP filter audit history"
-      }
+      "description": "Description",
+      "add": "Add an address",
+      "remove": "Remove the address",
+      "none": "No address: only local connections are allowed.",
+      "local-only": "Local connections only",
+      "ignored": "OIBus was started with --ignoreIpFilters: the allowed addresses are not checked."
     },
     "transformer": {
       "created-by": "Created by",
@@ -1138,8 +1124,8 @@
       "import": {
         "button": "Import configuration",
         "title": "Import configuration",
-        "warning": "This replaces all connectors, history queries, scan modes, ip filters, transformers, certificates, users and engine settings on this instance and cannot be undone.",
-        "confirm-message": "This replaces all connectors, history queries, scan modes, ip filters, transformers, certificates, users and engine settings on this instance and cannot be undone. Are you sure you want to continue?",
+        "warning": "This replaces all connectors, history queries, scan modes, transformers, certificates, users and engine settings on this instance and cannot be undone.",
+        "confirm-message": "This replaces all connectors, history queries, scan modes, transformers, certificates, users and engine settings on this instance and cannot be undone. Are you sure you want to continue?",
         "file": "Configuration file",
         "file-too-large": "The selected file is too large. Maximum size is {{ maxSize }} MB",
         "success": "Configuration successfully imported.",
@@ -1159,7 +1145,6 @@
           "north": "North connectors",
           "history": "History queries",
           "scan-modes": "Scan modes",
-          "ip-filters": "IP filters",
           "certificates": "Certificates",
           "transformers": "Custom transformers",
           "users": "Users",

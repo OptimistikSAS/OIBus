@@ -11,6 +11,7 @@ import type ConfigImportService from '../../service/config-transfer/config-impor
 import { ConfigImportError } from '../../service/config-transfer/config-import.service';
 import type ConfigTransferService from '../../service/config-transfer/config-transfer.service';
 import type OIBusService from '../../service/oibus.service';
+import testData from '../../tests/utils/test-data';
 import { createMock, createMockServices, fixTsoaModuleResolution, Mocked, reloadModule } from '../../tests/utils/test-utils';
 import { CustomExpressRequest } from '../express';
 import type { ConfigTransferController as ConfigTransferControllerShape } from './config-transfer.controller';
@@ -37,14 +38,15 @@ describe('ConfigTransferController', () => {
     controller = new ConfigTransferController();
     configTransferService = createMock<ConfigTransferService>();
     configImportService = createMock<ConfigImportService>();
-    oIBusService = createMock<OIBusService>();
+    oIBusService = createMock<OIBusService>({ getInfo: () => testData.engine.oIBusInfo });
     mockRes = createMock<express.Response>();
     mockRes.status.mock.mockImplementation(() => mockRes);
     mockRequest = {
       services: createMockServices({ configTransferService, configImportService, oIBusService }),
       user: { id: 'test', login: 'testUser' },
+      ip: '192.168.1.12',
       res: mockRes
-    };
+    } as Partial<CustomExpressRequest>;
   });
 
   afterEach(() => {
@@ -85,7 +87,8 @@ describe('ConfigTransferController', () => {
 
       const result = await controller.previewConfiguration(file, mockRequest as CustomExpressRequest);
 
-      assert.deepStrictEqual(configImportService.previewConfiguration.mock.calls[0].arguments, [parsedEnvelope]);
+      // the address the configuration is previewed from must stay allowed
+      assert.deepStrictEqual(configImportService.previewConfiguration.mock.calls[0].arguments, [parsedEnvelope, '192.168.1.12']);
       assert.deepStrictEqual(unlinkMock.mock.calls[0].arguments, ['previewPath']);
       assert.deepStrictEqual(result, preview);
       assert.strictEqual(configImportService.importConfiguration.mock.calls.length, 0);
@@ -130,13 +133,23 @@ describe('ConfigTransferController', () => {
 
       assert.strictEqual(readFileMock.mock.calls.length, 1);
       assert.strictEqual(configImportService.importConfiguration.mock.calls.length, 1);
-      assert.deepStrictEqual(configImportService.importConfiguration.mock.calls[0].arguments, [parsedEnvelope, 'test']);
+      assert.deepStrictEqual(configImportService.importConfiguration.mock.calls[0].arguments, [parsedEnvelope, 'test', '192.168.1.12']);
       assert.strictEqual(unlinkMock.mock.calls.length, 1);
       assert.deepStrictEqual(unlinkMock.mock.calls[0].arguments, ['importPath']);
       assert.deepStrictEqual(result, response);
       // The engine must restart on a successful import so the running south/north connectors and
       // history queries pick up the newly wiped+recreated configuration.
       assert.strictEqual(oIBusService.restart.mock.calls.length, 1);
+    });
+
+    it('should not check the importer address when OIBus ignores the allowed addresses', async () => {
+      mock.method(fs, 'readFile', async () => '{}');
+      mock.method(fs, 'unlink', async () => undefined);
+      oIBusService.getInfo.mock.mockImplementation(() => ({ ...testData.engine.oIBusInfo, ignoreIpFilters: true }));
+
+      await controller.importConfiguration(file, mockRequest as CustomExpressRequest);
+
+      assert.deepStrictEqual(configImportService.importConfiguration.mock.calls[0].arguments, [{}, 'test', undefined]);
     });
 
     it('should reject with a validation error when the file is missing', async () => {

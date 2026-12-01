@@ -59,7 +59,7 @@ OIBus uses five SQLite databases:
 
 | Database         | Contents                                                                                                                   |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| **`oibus.db`**   | All configuration: connectors, items, scan modes, IP filters, users (hashed passwords), encrypted secrets.                 |
+| **`oibus.db`**   | All configuration: connectors, items, scan modes, allowed addresses, users (hashed passwords), encrypted secrets.          |
 | **`crypto.db`**  | Key from which the AES-256-GCM key that encrypts/decrypts the secrets is derived.                                          |
 | **`logs.db`**    | Runtime log entries. Stored under the `logs/` subfolder.                                                                   |
 | **`metrics.db`** | South/North/history-query runtime metrics, updated on every scan and every North send. Stored under the `logs/` subfolder. |
@@ -132,22 +132,25 @@ the host come from them.
 A failed authentication takes as long, and gets the same response, whether the login exists or not: it does not
 tell which logins exist.
 
-## IP Filtering {#ip-filtering}
+## Allowed Addresses {#allowed-addresses}
 
-OIBus enforces IP-based access control at the HTTP request level. Requests from unlisted addresses
-receive an HTTP 401 response before any authentication is attempted.
+OIBus enforces IP-based access control at the HTTP request level, separately for each service it exposes: the web
+server, the content endpoints (`/api/content`) and the proxy server each have their own list of allowed addresses.
+Requests from an address that is not allowed on the service receive an HTTP 403 response before any authentication is
+attempted.
 
 Key behaviours:
 
-| Behaviour               | Detail                                                                                                        |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------- |
-| **Localhost bypass**    | `127.0.0.1`, `::1`, and other loopback addresses are always allowed, regardless of the filter list.           |
-| **Wildcard**            | An entry of `*` allows all remote addresses.                                                                  |
-| **IPv4 / IPv6**         | Both formats are supported. IPv4-mapped IPv6 addresses (e.g. `::ffff:192.168.1.1`) are handled transparently. |
-| **Pattern matching**    | Entries support `*` as a wildcard (compiled internally to a regular expression), allowing subnet-style rules. |
-| **Disable for testing** | Pass `--ignore-ip-filters` to `oibus-launcher` to bypass all IP checks without modifying the configuration.   |
+| Behaviour               | Detail                                                                                                              |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| **Localhost bypass**    | `127.0.0.1`, `::1`, and their other notations are always allowed, regardless of the lists.                          |
+| **Separate lists**      | An address allowed to push content does not reach the web interface, nor the proxy server, and the reverse.         |
+| **IP addresses, CIDR**  | Entries are IP addresses or CIDR ranges (`192.168.1.0/24`, `fd00::/8`); `::/0` allows every address.                |
+| **IPv4 / IPv6**         | Both are supported. IPv4-mapped IPv6 addresses (e.g. `::ffff:192.168.1.1`) match the IPv4 entries transparently.    |
+| **No self lock-out**    | Web server settings, or an imported configuration, no longer allowing the address of their user are rejected.       |
+| **Disable for testing** | Pass `--ignoreIpFilters true` to `oibus-launcher` to bypass all address checks without modifying the configuration. |
 
-See [IP Filters](../engine/ip-filters.mdx) for configuration details.
+See [Allowed Addresses](../engine/allowed-addresses.mdx) for configuration details.
 
 ## OIAnalytics Secret Exchange {#oianalytics-secret-exchange}
 
@@ -178,7 +181,7 @@ from being reached over the network until HTTPS is enabled.
 
 For production environments where the interface is accessed remotely:
 
-1. Use [IP filters](../engine/ip-filters.mdx) to restrict who can reach port 2223.
+1. Use the [allowed addresses](../engine/allowed-addresses.mdx) to restrict who can reach port 2223.
 2. To terminate TLS in a **reverse proxy** (nginx, Apache, Caddy) instead, forward its requests to OIBus, and prevent
    direct access to port 2223 from outside the host.
 3. For external access, prefer a **VPN** over exposing OIBus or the reverse proxy to the public internet.

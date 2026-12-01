@@ -1,5 +1,5 @@
 import { SouthItemSettings } from '../../shared/model/connector/south-settings.model';
-import { AuthTokenDuration, WebServerHttpsSettings } from '../../shared/model/domain/engine.model';
+import { AllowedAddress, AuthTokenDuration, ContentEndpointSettings, WebServerHttpsSettings } from '../../shared/model/domain/engine.model';
 import { LogLevel } from '../../shared/model/domain/logs.model';
 
 import { HistoryQueryItemEntity } from './histor-query.model';
@@ -18,7 +18,8 @@ export interface EngineSettings extends BaseEntity {
     port: number;
     authTokenDuration: AuthTokenDuration;
     https: WebServerHttpsSettings;
-    enableContentEndpoint: boolean;
+    allowedAddresses: Array<AllowedAddress>;
+    contentEndpoint: ContentEndpointSettings;
   };
   proxyServer: {
     enabled: boolean;
@@ -31,6 +32,7 @@ export interface EngineSettings extends BaseEntity {
       username: string | null;
       password: string | null;
     };
+    allowedAddresses: Array<AllowedAddress>;
   };
   logger: {
     console: {

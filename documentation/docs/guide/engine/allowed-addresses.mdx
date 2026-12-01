@@ -1,0 +1,114 @@
+---
+sidebar_position: 3
+---
+
+import AllowedAddressTester from '../../../src/components/AllowedAddressTester/index';
+
+# Allowed Addresses
+
+By default, OIBus only accepts connections from the local machine. A remote machine reaches a service of OIBus only
+when its address is allowed on that service. Each service has its own list of allowed addresses, edited with its
+settings in the [engine settings](./engine-settings.mdx):
+
+| Service                                                      | What the allowed addresses can do                                                                                  |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| [Web server](./engine-settings.mdx#web-server)               | Reach the web interface and the API of OIBus, to configure it (the content endpoints excepted).                    |
+| [Content endpoints](./engine-settings.mdx#content-endpoints) | Push files and JSON content to the North connectors through the OIBus API (`/api/content`), when they are enabled. |
+| [Proxy server](./engine-settings.mdx#proxy-server)           | Use OIBus as a proxy, when it is enabled.                                                                          |
+
+The lists are independent: an address allowed to push content does not reach the web interface, and an address allowed
+on the web interface does not push content unless it is also allowed on the content endpoints. A request from an
+address that is not allowed is rejected (HTTP 403).
+
+:::info Local connections are always allowed
+Connections from the machine running OIBus (`127.0.0.1` and `::1`, in any notation) are always allowed, on every
+service. An empty list therefore only allows local connections.
+:::
+
+## Address Format {#address-format}
+
+Each allowed address has an **address** and a free-text **description** (e.g. `Production SCADA server`). The address
+is either an IP address or a range of addresses in CIDR notation:
+
+| Format     | Example          | Allows                                                         |
+| ---------- | ---------------- | -------------------------------------------------------------- |
+| IPv4       | `192.168.1.100`  | Only that address                                              |
+| IPv4 range | `192.168.1.0/24` | Every address from `192.168.1.0` to `192.168.1.255`            |
+| IPv6       | `2001:db8::1`    | Only that address, whatever its notation                       |
+| IPv6 range | `fd00::/8`       | Every address starting with `fd`                               |
+| Any        | `::/0`           | Every address, IPv4 included (`0.0.0.0/0`: every IPv4 address) |
+
+:::note IPv4 and IPv6 equivalence
+An IPv4 address or range also matches the IPv4-mapped IPv6 form of the addresses (`::ffff:192.168.1.100`), the form in
+which OIBus sees IPv4 clients when it listens on both IP versions: a single entry covers both connection types.
+:::
+
+The same address cannot be listed twice in a list, and an address that is neither an IP address nor a CIDR range is
+rejected when the settings are saved.
+
+## Editing the Allowed Addresses {#editing-the-allowed-addresses}
+
+The allowed addresses are edited in the settings of their service, on the **Engine** page: **Web server** (for the web
+server and the content endpoints) and **Proxy server**. Changes apply to the next requests, without restarting OIBus or
+its web server.
+
+:::warning Keep your own access
+OIBus refuses web server settings that would no longer allow the address they are saved from, so that a user editing
+them remotely does not lose the access to OIBus, and the same for an [imported configuration](./config-export-import.mdx)
+whose web server would no longer allow the address it is imported from. To remove that address anyway, save the
+settings from the machine running OIBus.
+:::
+
+## Editing the Allowed Addresses with the API {#editing-the-allowed-addresses-with-the-api}
+
+The web server settings, allowed addresses included, can also be updated with the API, for example to allow a network
+during an automated setup. Every OIBus API endpoint requires authentication (Basic or Bearer token):
+
+```bash title="Allow a network to reach the web server"
+curl --insecure --location --request PUT 'https://localhost:2223/api/engine/web-server' \
+--user 'admin:<password>' \
+--header 'Content-Type: application/json' \
+--data '{
+  "port": 2223,
+  "authTokenDuration": "7d",
+  "allowedAddresses": [{ "address": "192.168.1.0/24", "description": "Plant network" }]
+}'
+```
+
+The HTTPS and content endpoint settings, missing from this request, are kept. The addresses allowed on the proxy
+server are updated the same way with `PUT /api/engine/proxy`.
+
+:::info
+For a complete list of available endpoints, visit the [API documentation page](../../api/index.mdx).
+:::
+
+:::danger Open access and the proxy server
+Allowing every address (`0.0.0.0/0`) on the proxy server lets any machine of the network relay traffic through OIBus.
+The proxy server can also require a username and a password (see
+[Authentication](./engine-settings.mdx#authentication)): when they are left empty, any allowed host can use it. Always
+restrict the proxy server to the machines that need it.
+:::
+
+:::note Not checking the allowed addresses
+If OIBus is started with the `--ignoreIpFilters` option, the allowed addresses are not checked, on any service: every
+address reaches them. The settings tell it, and the allowed addresses can still be edited, to apply once OIBus is
+started without this option.
+:::
+
+:::tip Best practices
+
+- Allow the narrowest range that covers your needs (e.g. `192.168.10.0/24` rather than `0.0.0.0/0`).
+- Only allow on the content endpoints the systems pushing data, and on the proxy server the machines using it: they
+  don't need the web interface.
+- Add a clear description to each address, so you can identify and clean up stale entries later.
+
+:::
+
+## Test the Allowed Addresses {#test-the-allowed-addresses}
+
+Use the tester below to check which addresses a list allows before applying it to a live instance. Enter one allowed
+address per line, then the IP address you want to check, and click **Test**. The tester applies the same matching as
+OIBus: local connections are always allowed, and an IPv4 address or range also matches the IPv4-mapped IPv6 form of the
+addresses.
+
+<AllowedAddressTester />

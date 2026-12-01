@@ -95,6 +95,10 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   certificat.
 - Les [**points d'accès de contenu**](./engine/engine-settings.mdx#content-endpoints) de l'API OIBus (`/api/content`)
   peuvent être désactivés.
+- Les filtres IP sont remplacés par des [**adresses autorisées**](./engine/allowed-addresses.mdx), une liste pour chaque
+  service : le serveur web, les points d'accès de contenu et le serveur proxy. Une adresse est une adresse IP ou une
+  plage CIDR (`192.168.1.0/24`), et les paramètres du serveur web sont refusés lorsqu'ils bloqueraient l'utilisateur qui
+  les enregistre.
 - Le moteur a une [**description**](./engine/engine-settings.mdx#description).
 - Une [**piste d'audit**](./engine/audit-trail.mdx) enregistre qui a modifié quoi dans la configuration, avec une durée
   de rétention.
@@ -185,6 +189,18 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   (l'authentification serveur et l'authentification client quand ils n'en ont pas) et d'après ce qui les utilise (le
   serveur web : authentification serveur, un connecteur : authentification client). Un certificat n'est proposé que là où
   son usage convient : modifiez ses usages depuis sa boîte de dialogue de modification si besoin.
+- **Vérifiez vos adresses autorisées** : les filtres IP deviennent les adresses autorisées du serveur web, des points
+  d'accès de contenu et du serveur proxy, chaque liste commençant avec tous les filtres, comme ils s'appliquaient aux trois
+  services. Restreignez chaque liste aux machines qui ont besoin du service. Les filtres sont convertis en adresses IP et
+  en plages CIDR : un filtre se terminant par `*` devient la plage de ses nombres de tête (`192.168.1.*` devient
+  `192.168.1.0/24`), `*` devient `0.0.0.0/0` et `::/0`, et un filtre autorisant plus que son motif ne le faisait
+  (`192.168.1*` devient `192.168.0.0/16`) l'indique dans sa description. Un filtre qui ne peut pas être converti (un
+  motif IPv6 avec `*`), ou qui ne correspondait à aucune adresse (`192.168.01.*`), est supprimé : autorisez de nouveau ces adresses après la mise à niveau. Les commandes OIAnalytics
+  de création, de modification et de suppression des filtres IP sont supprimées : OIAnalytics modifie les adresses
+  autorisées avec les paramètres du serveur web et du serveur proxy.
 - **API REST** : les paramètres généraux du moteur se mettent à jour avec `PUT /api/engine/general` (au lieu de
   `PUT /api/engine/name`), et les points d'accès de contenu sont désactivés quand aucun transformateur North ne
-  s'appliquait à l'API OIBus.
+  s'appliquait à l'API OIBus. Les points de terminaison `/api/ip-filters` sont supprimés : les adresses autorisées font
+  partie des paramètres du serveur web (`PUT /api/engine/web-server`) et du serveur proxy (`PUT /api/engine/proxy`), et
+  le paramètre des points d'accès de contenu passe de `webServer.enableContentEndpoint` à
+  `webServer.contentEndpoint.enabled`.

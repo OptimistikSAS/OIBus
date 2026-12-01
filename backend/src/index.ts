@@ -22,7 +22,6 @@ import ConfigurationWorkflowService from './service/configuration-workflow.servi
 import ConfigurationWorkflowRunService from './service/configuration-workflow-run.service';
 import { encryptionService } from './service/encryption.service';
 import HistoryQueryService from './service/history-query.service';
-import IPFilterService from './service/ip-filter.service';
 import LogService from './service/log.service';
 import { loggerService } from './service/logger/logger.service';
 import NorthService from './service/north.service';
@@ -161,7 +160,6 @@ export async function bootstrap(): Promise<void> {
   const configTransferBuilderService = new ConfigTransferBuilderService(
     repositoryService.engineRepository,
     repositoryService.scanModeRepository,
-    repositoryService.ipFilterRepository,
     repositoryService.certificateRepository,
     repositoryService.userRepository,
     repositoryService.southConnectorRepository,
@@ -198,7 +196,6 @@ export async function bootstrap(): Promise<void> {
     new JoiValidator(),
     repositoryService.oibusConfigDatabase,
     repositoryService.scanModeRepository,
-    repositoryService.ipFilterRepository,
     repositoryService.certificateRepository,
     repositoryService.transformerRepository,
     repositoryService.southConnectorRepository,
@@ -301,13 +298,11 @@ export async function bootstrap(): Promise<void> {
 
   const userService = new UserService(new JoiValidator(), repositoryService.userRepository);
   const logService = new LogService(new JoiValidator(), repositoryService.logRepository);
-  const ipFilterService = new IPFilterService(new JoiValidator(), repositoryService.ipFilterRepository, oIAnalyticsMessageService);
   const oIBusService = new OIBusService(
     new JoiValidator(),
     repositoryService.engineRepository,
     repositoryService.engineMetricsRepository,
     certificateService,
-    ipFilterService,
     oIAnalyticsRegistrationService,
     oIAnalyticsMessageService,
     southService,
@@ -345,7 +340,6 @@ export async function bootstrap(): Promise<void> {
     oIAnalyticsClient,
     oIBusService,
     scanModeService,
-    ipFilterService,
     certificateService,
     southService,
     northService,
@@ -383,7 +377,6 @@ export async function bootstrap(): Promise<void> {
     oIBusService.getEngineSettings().webServer,
     repositoryService.auditService,
     scanModeService,
-    ipFilterService,
     certificateService,
     logService,
     userService,

@@ -3,7 +3,11 @@ import { DateTime } from 'luxon';
 
 import { INPUT_TYPES, OUTPUT_TYPES } from '../../../../shared/model/connector/transformer-manifest.model';
 import { CERTIFICATE_KEY_TYPES, CERTIFICATE_PURPOSES, EC_KEY_SIZES } from '../../../../shared/model/domain/certificate.model';
-import { AUTH_TOKEN_DURATIONS, WEB_SERVER_CERTIFICATE_SOURCES } from '../../../../shared/model/domain/engine.model';
+import {
+  AUTH_TOKEN_DURATIONS,
+  getAllowedAddressFamily,
+  WEB_SERVER_CERTIFICATE_SOURCES
+} from '../../../../shared/model/domain/engine.model';
 import { INTERVAL_UNITS, SCAN_MODE_TYPES, ScanModeInterval } from '../../../../shared/model/domain/scan-mode.model';
 import { SERVER_CERTIFICATE_VALIDATIONS } from '../../../../shared/model/domain/server-identity.model';
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../../../../shared/model/domain/user.model';
@@ -171,13 +175,31 @@ const engineWebServerHttpsSchema: Joi.ObjectSchema = Joi.object({
   })
 });
 
+const allowedAddressesSchema: Joi.ArraySchema = Joi.array()
+  .items(
+    Joi.object({
+      address: Joi.string()
+        .required()
+        .custom((value: string, helpers) =>
+          getAllowedAddressFamily(value.trim()) ? value : helpers.message({ custom: `"${value}" is not an IP address or a CIDR range` })
+        ),
+      description: Joi.string().required().allow(null, '')
+    })
+  )
+  // the addresses are stored trimmed
+  .unique((a: { address: string }, b: { address: string }) => a.address.trim() === b.address.trim());
+
 const engineWebServerSchema: Joi.ObjectSchema = Joi.object({
   port: Joi.number().required().port(),
   authTokenDuration: Joi.string()
     .required()
     .valid(...AUTH_TOKEN_DURATIONS),
   https: engineWebServerHttpsSchema.optional(),
-  enableContentEndpoint: Joi.boolean().optional()
+  allowedAddresses: allowedAddressesSchema.optional(),
+  contentEndpoint: Joi.object({
+    enabled: Joi.boolean().required(),
+    allowedAddresses: allowedAddressesSchema.required()
+  }).optional()
 });
 
 const engineProxySchema: Joi.ObjectSchema = Joi.object({
@@ -190,7 +212,8 @@ const engineProxySchema: Joi.ObjectSchema = Joi.object({
     url: Joi.string().uri().optional().allow(null, ''),
     username: Joi.string().optional().allow(null, ''),
     password: Joi.string().optional().allow(null, '')
-  }).optional()
+  }).optional(),
+  allowedAddresses: allowedAddressesSchema.optional()
 });
 
 const engineSchema: Joi.ObjectSchema = Joi.object({
@@ -242,11 +265,6 @@ const oianalyticsRegistrationSettingsSchema: Joi.ObjectSchema = Joi.object({
   commandRetryInterval: Joi.number().integer().required().min(1),
   messageRetryInterval: Joi.number().integer().required().min(1),
   commandPermissions: commandPermissionsSchema.required()
-});
-
-const ipFilterSchema: Joi.ObjectSchema = Joi.object({
-  address: Joi.string().required(),
-  description: Joi.string().required().allow(null, '')
 });
 
 const userSchema: Joi.ObjectSchema = Joi.object({
@@ -321,7 +339,6 @@ export {
   engineProxySchema,
   engineSchema,
   engineWebServerSchema,
-  ipFilterSchema,
   oianalyticsRegistrationSettingsSchema,
   registrationSchema,
   scanModeSchema,

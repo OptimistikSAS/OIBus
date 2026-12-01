@@ -52,7 +52,7 @@ export class EngineController extends Controller {
     @Request() request: CustomExpressRequest
   ): Promise<EngineSettingsUpdateResultDTO> {
     const oIBusService = request.services.oIBusService;
-    return await oIBusService.updateEngineSettings(command, request.user.id);
+    return await oIBusService.updateEngineSettings(command, request.user.id, request.ip);
   }
 
   /**
@@ -78,7 +78,7 @@ export class EngineController extends Controller {
     @Body() command: EngineWebServerCommandDTO,
     @Request() request: CustomExpressRequest
   ): Promise<EngineSettingsUpdateResultDTO> {
-    return await request.services.oIBusService.updateEngineWebServer(command, request.user.id);
+    return await request.services.oIBusService.updateEngineWebServer(command, request.user.id, request.ip);
   }
 
   /**

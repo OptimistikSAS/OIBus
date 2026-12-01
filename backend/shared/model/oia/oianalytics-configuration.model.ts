@@ -1,7 +1,6 @@
 import { CertificateDTO } from '../api/certificate.model';
 import { EngineSettingsCommandDTO } from '../api/engine.model';
 import { HistoryQueryCommandDTO } from '../api/history-query.model';
-import { IPFilterCommandDTO } from '../api/ip-filter.model';
 import { NorthConnectorCommandDTO } from '../api/north-connector.model';
 import { ScanModeCommandDTO } from '../api/scan-mode.model';
 import { SouthConnectorCommandDTO } from '../api/south-connector.model';
@@ -26,10 +25,6 @@ interface BaseAuditFields {
 
 export interface OIAnalyticsScanModeCommandDTO extends BaseAuditFields {
   settings: ScanModeCommandDTO;
-}
-
-export interface OIAnalyticsIPFilterCommandDTO extends BaseAuditFields {
-  settings: IPFilterCommandDTO;
 }
 
 export interface OIAnalyticsCertificateCommandDTO extends BaseAuditFields {
@@ -129,7 +124,6 @@ export interface OIBusFullConfigurationCommandDTO {
   engine: OIAnalyticsEngineCommandDTO;
   registration: OIAnalyticsRegistrationCommandDTO;
   scanModes: Array<OIAnalyticsScanModeCommandDTO>;
-  ipFilters: Array<OIAnalyticsIPFilterCommandDTO>;
   certificates: Array<OIAnalyticsCertificateCommandDTO>;
   southConnectors: Array<OIAnalyticsSouthCommandDTO>;
   northConnectors: Array<OIAnalyticsNorthCommandDTO>;
