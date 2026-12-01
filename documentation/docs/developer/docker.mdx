@@ -103,7 +103,7 @@ A few things worth knowing:
   release pipeline — see the [Release Process](./release.mdx#-what-the-release-workflow-actually-produces).
 - **`--ignoreIpFilters true`** is baked into the default `CMD`: the container assumes you're already
   isolating access at the network layer (Docker network, reverse proxy, etc.). If you want the in-app
-  IP-filter to apply, override `CMD` or rebuild without that flag.
+  [allowed addresses](../guide/engine/allowed-addresses.mdx) to apply, override `CMD` or rebuild without that flag.
 - **`--ignoreRemoteUpdate true`** disables the launcher's auto-update path: in a container, updates
   happen by replacing the image with a newer tag, not by mutating the running container.
 - The default `VERSION="v3.9.8"` in the Dockerfile is just a placeholder for local builds. {/* <!-- x-release-please-version --> */}

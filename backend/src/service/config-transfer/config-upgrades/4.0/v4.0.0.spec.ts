@@ -13,6 +13,7 @@ import {
   FILE_AS_IS_OPTIONS,
   getCertificationAuthorityFile,
   keepsResolvedTransformer,
+  toAllowedAddresses,
   toCertificatePurposes,
   toCertificateValidation,
   toCsvDelimiter,
@@ -174,11 +175,115 @@ describe('4.0.0 config upgrade', () => {
       northConnectors: [north({ type: 'oibus-api', dataSourceId: 'ds' })]
     };
 
-    const enabled = (config: JsonObject) =>
-      (((upgrade.apply(config).engine as JsonObject).settings as JsonObject).webServer as JsonObject).enableContentEndpoint;
-    assert.strictEqual(enabled(used), true);
-    assert.strictEqual(enabled(unused), false);
-    assert.strictEqual(enabled(kept), false);
+    const contentEndpoint = (config: JsonObject) => {
+      const webServer = ((upgrade.apply(config).engine as JsonObject).settings as JsonObject).webServer as JsonObject;
+      assert.strictEqual(webServer.enableContentEndpoint, undefined);
+      return (webServer.contentEndpoint as JsonObject).enabled;
+    };
+    assert.strictEqual(contentEndpoint(used), true);
+    assert.strictEqual(contentEndpoint(unused), false);
+    assert.strictEqual(contentEndpoint(kept), false);
+  });
+
+  it('replaces the IP filters by the allowed addresses of the web server, content endpoints and proxy server', () => {
+    const config: JsonObject = {
+      engine: { settings: { webServer: { port: 2223, enableContentEndpoint: true }, proxyServer: { enabled: false } } },
+      ipFilters: [
+        { oIBusInternalId: 'f1', settings: { address: '192.168.1.*', description: 'Plant' } },
+        { oIBusInternalId: 'f2', settings: { address: '10.0.0.1', description: null } }
+      ]
+    };
+    const expected = [
+      { address: '192.168.1.0/24', description: 'Plant' },
+      { address: '10.0.0.1', description: '' }
+    ];
+
+    const upgraded = upgrade.apply(config);
+
+    const settings = (upgraded.engine as JsonObject).settings as JsonObject;
+    assert.strictEqual(upgraded.ipFilters, undefined);
+    assert.deepStrictEqual(settings.webServer, {
+      port: 2223,
+      allowedAddresses: expected,
+      contentEndpoint: { enabled: true, allowedAddresses: expected }
+    });
+    assert.deepStrictEqual(settings.proxyServer, { enabled: false, allowedAddresses: expected });
+  });
+
+  it('keeps the allowed addresses of a configuration exported by a 4.0.0 pre-release', () => {
+    const webServer = { port: 2223, allowedAddresses: [], contentEndpoint: { enabled: false, allowedAddresses: [] } };
+    const upgraded = upgrade.apply({
+      engine: { settings: { webServer: structuredClone(webServer), proxyServer: { allowedAddresses: [] } } }
+    });
+    assert.deepStrictEqual(((upgraded.engine as JsonObject).settings as JsonObject).webServer, webServer);
+  });
+
+  describe('toAllowedAddresses', () => {
+    const convert = (address: string, description: string | null = 'description') => toAllowedAddresses([{ address, description }]);
+
+    it('should keep the IP addresses', () => {
+      assert.deepStrictEqual(convert(' 192.168.1.10 '), [{ address: '192.168.1.10', description: 'description' }]);
+      assert.deepStrictEqual(convert('2001:db8::1'), [{ address: '2001:db8::1', description: 'description' }]);
+      assert.deepStrictEqual(convert('::ffff:192.168.1.10', null), [{ address: '192.168.1.10', description: '' }]);
+    });
+
+    it('should allow every address for a filter allowing every address', () => {
+      for (const pattern of ['*', '*.*.*.*']) {
+        assert.deepStrictEqual(convert(pattern), [
+          { address: '0.0.0.0/0', description: 'description' },
+          { address: '::/0', description: 'description' }
+        ]);
+      }
+    });
+
+    it('should convert the IPv4 patterns ending with wildcards to the range of their leading bytes', () => {
+      assert.deepStrictEqual(convert('192.168.1.*'), [{ address: '192.168.1.0/24', description: 'description' }]);
+      assert.deepStrictEqual(convert('192.168.*.*'), [{ address: '192.168.0.0/16', description: 'description' }]);
+      assert.deepStrictEqual(convert('192.168.*'), [{ address: '192.168.0.0/16', description: 'description' }]);
+      assert.deepStrictEqual(convert('10.*'), [{ address: '10.0.0.0/8', description: 'description' }]);
+    });
+
+    it('should widen the other IPv4 patterns to the range of their leading bytes, telling the pattern they come from', () => {
+      assert.deepStrictEqual(convert('192.168.1*'), [
+        { address: '192.168.0.0/16', description: 'description (converted from 192.168.1*)' }
+      ]);
+      assert.deepStrictEqual(convert('192.168.*.10', ''), [{ address: '192.168.0.0/16', description: 'converted from 192.168.*.10' }]);
+      assert.deepStrictEqual(convert('10.0*.*'), [{ address: '10.0.0.0/8', description: 'description (converted from 10.0*.*)' }]);
+    });
+
+    it('should drop the patterns it cannot convert', () => {
+      for (const pattern of [
+        '*.168.1.1',
+        '2001:db8::*',
+        'fe80::1%eth0',
+        '192.168.1.1/24',
+        'localhost',
+        '1.2.3.4.*',
+        // patterns which never matched an address
+        '192.168.01.*',
+        '192.168.*.300',
+        '192.168..*',
+        '192.168.1.a*'
+      ]) {
+        assert.deepStrictEqual(convert(pattern), [], pattern);
+      }
+    });
+
+    it('should not repeat an address', () => {
+      assert.deepStrictEqual(
+        toAllowedAddresses([
+          { address: '192.168.1.*', description: 'first' },
+          { address: '192.168.1.*', description: 'second' },
+          { address: '*', description: 'all' },
+          { address: '*.*.*.*', description: 'all again' }
+        ]),
+        [
+          { address: '192.168.1.0/24', description: 'first' },
+          { address: '0.0.0.0/0', description: 'all' },
+          { address: '::/0', description: 'all' }
+        ]
+      );
+    });
   });
 
   it('adds an empty description to the engine, keeping an existing one', () => {

@@ -69,6 +69,8 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
 - REST、OIAnalytics、MQTT 和 PostgreSQL 连接器，以及 OIBus 在 OIAnalytics 的注册，使用标准验证或根据证书存储中的
   [**受信任的证书**](./engine/certificates.md#importing-a-trusted-certificate)（证书颁发机构，或服务器本身的证书）验证其服务器的证书，不再接受任何证书。
 - 可以禁用 OIBus API 的[**内容端点**](./engine/engine-settings.mdx#content-endpoints)（`/api/content`）。
+- IP 过滤器被[**允许的地址**](./engine/allowed-addresses.mdx)取代，每个服务各有一个列表：Web 服务器、内容端点和代理服务器。
+  地址可以是 IP 地址或 CIDR 范围（`192.168.1.0/24`），当 Web 服务器设置会将保存它们的用户锁定在外时，这些设置会被拒绝。
 - 引擎有了[**描述**](./engine/engine-settings.mdx#description)。
 - [**审计跟踪**](./engine/audit-trail.mdx)记录谁修改了配置中的哪些内容，并可设置保留期限。
 - 可以从文件或从 OIAnalytics [**导出和导入**](./engine/config-export-import.mdx)整个配置，并在导入前预览。
@@ -121,5 +123,13 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
 - **检查证书的用途**：证书存储中的证书在升级时会获得[用途](./engine/certificates.md#purposes)，这些用途来自其扩展密钥用法
   （没有扩展密钥用法时，同时获得服务器认证和客户端认证）以及使用它们的对象（Web 服务器：服务器认证；连接器：客户端认证）。
   证书仅在其用途适用的地方提供：如有需要，请在其编辑对话框中修改其用途。
+- **检查允许的地址**：IP 过滤器会成为 Web 服务器、内容端点和代理服务器的允许的地址，每个列表一开始都包含全部过滤器，
+  与它们以前应用于这三个服务的方式一致。请将每个列表缩小到需要该服务的计算机。过滤器会被转换为 IP 地址和 CIDR 范围：
+  以 `*` 结尾的过滤器会变为其前导数字的范围（`192.168.1.*` 变为 `192.168.1.0/24`），`*` 变为 `0.0.0.0/0` 和 `::/0`，
+  允许范围超出其原模式的过滤器（`192.168.1*` 变为 `192.168.0.0/16`）会在其描述中注明。无法转换的过滤器（带 `*` 的 IPv6
+  模式）或从未匹配任何地址的过滤器（`192.168.01.*`）会被移除：请在升级后重新允许这些地址。创建、更新和删除 IP 过滤器的 OIAnalytics 命令已被移除：OIAnalytics
+  通过 Web 服务器和代理服务器设置编辑允许的地址。
 - **REST API**：引擎通用设置通过 `PUT /api/engine/general` 更新（取代 `PUT /api/engine/name`），当没有 North
-  转换器应用于 OIBus API 时，内容端点会被禁用。
+  转换器应用于 OIBus API 时，内容端点会被禁用。`/api/ip-filters` 端点已被移除：允许的地址是 Web 服务器
+  （`PUT /api/engine/web-server`）和代理服务器（`PUT /api/engine/proxy`）设置的一部分，内容端点设置从
+  `webServer.enableContentEndpoint` 移至 `webServer.contentEndpoint.enabled`。

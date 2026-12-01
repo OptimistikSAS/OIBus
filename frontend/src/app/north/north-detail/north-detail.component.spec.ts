@@ -115,7 +115,7 @@ describe('NorthDetailComponent', () => {
     const engineService = createMock(EngineService, { info$: of(testData.engine.oIBusInfo) });
     const engineSettings = buildEngineSettings();
     engineService.getEngineSettings.mockReturnValue(
-      of({ ...engineSettings, webServer: { ...engineSettings.webServer, enableContentEndpoint: true } })
+      of({ ...engineSettings, webServer: { ...engineSettings.webServer, contentEndpoint: { enabled: true, allowedAddresses: [] } } })
     );
     engineService.getRegistrationSettings.mockReturnValue(of(testData.oIAnalytics.registration.completed));
 

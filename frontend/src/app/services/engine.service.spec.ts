@@ -42,13 +42,19 @@ const engineSettings: EngineSettingsDTO = {
   launcherVersion: '3.4.9',
   auditRetentionDuration: null,
   general: engineCommand.general,
-  webServer: { ...engineCommand.webServer, https: buildEngineSettings().webServer.https, enableContentEndpoint: false },
+  webServer: {
+    ...engineCommand.webServer,
+    https: buildEngineSettings().webServer.https,
+    allowedAddresses: [],
+    contentEndpoint: { enabled: false, allowedAddresses: [] }
+  },
   proxyServer: {
     enabled: true,
     port: 9000,
     forward: { enabled: false, url: null, username: null, password: null },
     username: null,
-    password: null
+    password: null,
+    allowedAddresses: []
   },
   logger: {
     console: { level: 'silent' },

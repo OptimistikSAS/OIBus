@@ -753,6 +753,50 @@
     "message": "Taille maximale de stockage",
     "description": "Data size comparison footer: North cache setting label"
   },
+  "components.allowedAddressTester.localhostRule": {
+    "message": "connexion locale (toujours autorisée)",
+    "description": "Allowed address tester: rule shown for local connections"
+  },
+  "components.allowedAddressTester.allowedAddresses": {
+    "message": "Adresses autorisées",
+    "description": "Allowed address tester: allowed addresses field label"
+  },
+  "components.allowedAddressTester.onePerLine": {
+    "message": "(une par ligne)",
+    "description": "Allowed address tester: allowed addresses field hint"
+  },
+  "components.allowedAddressTester.ipToTest": {
+    "message": "Adresse IP à tester",
+    "description": "Allowed address tester: IP address field label"
+  },
+  "components.allowedAddressTester.ipPlaceholder": {
+    "message": "ex. {ipv4} ou {ipv6}",
+    "description": "Allowed address tester: IP address placeholder; {ipv4} and {ipv6} are example addresses"
+  },
+  "components.allowedAddressTester.test": {
+    "message": "Tester",
+    "description": "Allowed address tester: test button"
+  },
+  "components.allowedAddressTester.allowed": {
+    "message": "Autorisée",
+    "description": "Allowed address tester result: allowed"
+  },
+  "components.allowedAddressTester.blocked": {
+    "message": "Bloquée",
+    "description": "Allowed address tester result: blocked"
+  },
+  "components.allowedAddressTester.matchedRule": {
+    "message": "correspond à",
+    "description": "Allowed address tester: text before the matched allowed address"
+  },
+  "components.allowedAddressTester.noRuleMatched": {
+    "message": "aucune adresse autorisée ne lui correspond",
+    "description": "Allowed address tester: no allowed address matched"
+  },
+  "components.allowedAddressTester.invalid": {
+    "message": "Ni une adresse IP ni une plage CIDR, rejetée par OIBus :",
+    "description": "Allowed address tester: text before the entries that are not IP addresses or CIDR ranges"
+  },
   "components.ipFilterTester.localhostRule": {
     "message": "localhost (toujours autorisé)",
     "description": "IP filter tester: rule shown for localhost addresses"

@@ -1,7 +1,6 @@
 import { CertificateCommandDTO, CertificateRevokeCommandDTO } from '../api/certificate.model';
 import { EngineGeneralCommandDTO, EngineLoggerCommandDTO, EngineProxyCommandDTO, EngineWebServerCommandDTO } from '../api/engine.model';
 import { HistoryQueryCommandDTO, HistoryQueryItemCommandDTO } from '../api/history-query.model';
-import { IPFilterCommandDTO } from '../api/ip-filter.model';
 import { NorthConnectorCommandDTO } from '../api/north-connector.model';
 import { ScanModeCommandDTO } from '../api/scan-mode.model';
 import { SouthConnectorCommandDTO, SouthConnectorItemCommandDTO } from '../api/south-connector.model';
@@ -38,9 +37,6 @@ export const OIBUS_COMMAND_TYPES = [
   'create-scan-mode',
   'update-scan-mode',
   'delete-scan-mode',
-  'create-ip-filter',
-  'update-ip-filter',
-  'delete-ip-filter',
   'create-certificate',
   'import-certificate',
   'update-certificate',
@@ -125,9 +121,6 @@ export const COMMAND_REQUIRED_PERMISSIONS: Readonly<Record<OIBusCommandType, Rea
   'delete-custom-transformer': ['configureCustomCode'],
   'test-custom-transformer': ['configureCustomCode'],
   'update-engine-web-server': ['manageAccess'],
-  'create-ip-filter': ['manageAccess'],
-  'update-ip-filter': ['manageAccess'],
-  'delete-ip-filter': ['manageAccess'],
   'import-configuration': ['configureEngine', 'configureDataFlow', 'configureCustomCode', 'manageAccess'],
   'update-registration-settings': ['manageRegistration'],
   'test-south-connection': ['connectToDataSources'],
@@ -504,58 +497,6 @@ export interface OIBusDeleteScanModeCommandDTO extends BaseOIBusCommandDTO {
    * @example "scan123"
    */
   scanModeId: string;
-}
-
-/**
- * Command DTO for creating an IP filter.
- */
-export interface OIBusCreateIPFilterCommandDTO extends BaseOIBusCommandDTO {
-  /**
-   * The type of the command.
-   */
-  type: 'create-ip-filter';
-
-  /**
-   * The content of the command, including IP filter details.
-   */
-  commandContent: IPFilterCommandDTO;
-}
-
-/**
- * Command DTO for updating an IP filter.
- */
-export interface OIBusUpdateIPFilterCommandDTO extends BaseOIBusCommandDTO {
-  /**
-   * The type of the command.
-   */
-  type: 'update-ip-filter';
-
-  /**
-   * The ID of the IP filter to update.
-   * @example "filter123"
-   */
-  ipFilterId: string;
-
-  /**
-   * The content of the command, including updated IP filter details.
-   */
-  commandContent: IPFilterCommandDTO;
-}
-
-/**
- * Command DTO for deleting an IP filter.
- */
-export interface OIBusDeleteIPFilterCommandDTO extends BaseOIBusCommandDTO {
-  /**
-   * The type of the command.
-   */
-  type: 'delete-ip-filter';
-
-  /**
-   * The ID of the IP filter to delete.
-   * @example "filter123"
-   */
-  ipFilterId: string;
 }
 
 /**
@@ -1518,9 +1459,6 @@ export type OIBusCommandDTO =
   | OIBusCreateScanModeCommandDTO
   | OIBusUpdateScanModeCommandDTO
   | OIBusDeleteScanModeCommandDTO
-  | OIBusCreateIPFilterCommandDTO
-  | OIBusUpdateIPFilterCommandDTO
-  | OIBusDeleteIPFilterCommandDTO
   | OIBusCreateCertificateCommandDTO
   | OIBusImportCertificateCommandDTO
   | OIBusUpdateCertificateCommandDTO

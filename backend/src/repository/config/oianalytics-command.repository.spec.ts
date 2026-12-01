@@ -16,7 +16,6 @@ import {
   OIAnalyticsFetchCreateCertificateCommandDTO,
   OIAnalyticsFetchCreateCustomTransformerCommandDTO,
   OIAnalyticsFetchCreateHistoryQueryCommandDTO,
-  OIAnalyticsFetchCreateIPFilterCommandDTO,
   OIAnalyticsFetchCreateNorthConnectorCommandDTO,
   OIAnalyticsFetchCreateOrUpdateHistoryQuerySouthItemsFromCSVCommandDTO,
   OIAnalyticsFetchCreateOrUpdateSouthConnectorItemsFromCSVCommandDTO,
@@ -24,7 +23,6 @@ import {
   OIAnalyticsFetchDeleteCertificateCommandDTO,
   OIAnalyticsFetchDeleteCustomTransformerCommandDTO,
   OIAnalyticsFetchDeleteHistoryQueryCommandDTO,
-  OIAnalyticsFetchDeleteIPFilterCommandDTO,
   OIAnalyticsFetchDeleteNorthConnectorCommandDTO,
   OIAnalyticsFetchDeleteScanModeCommandDTO,
   OIAnalyticsFetchDeleteSouthConnectorCommandDTO,
@@ -57,7 +55,6 @@ import {
   OIAnalyticsFetchUpdateHistoryCacheContentCommandDTO,
   OIAnalyticsFetchUpdateHistoryQueryCommandDTO,
   OIAnalyticsFetchUpdateHistoryQueryStatusCommandDTO,
-  OIAnalyticsFetchUpdateIPFilterCommandDTO,
   OIAnalyticsFetchUpdateNorthCacheContentCommandDTO,
   OIAnalyticsFetchUpdateNorthConnectorCommandDTO,
   OIAnalyticsFetchUpdateNorthConnectorStatusCommandDTO,
@@ -691,74 +688,6 @@ describe('OIAnalyticsCommandRepository', () => {
   it('should delete a command', () => {
     repository.delete(testData.oIAnalytics.commands.oIBusList[5].id);
     assert.strictEqual(repository.findById(testData.oIAnalytics.commands.oIBusList[5].id), null);
-  });
-
-  it('should create a create ip filter command', () => {
-    const command: OIAnalyticsFetchCreateIPFilterCommandDTO = {
-      id: 'createIpFilterCommandId',
-      targetVersion: 'v3.5.0',
-      type: 'create-ip-filter',
-      commandContent: { address: '*', description: 'desc' }
-    };
-    repository.create(command);
-
-    assert.deepStrictEqual(stripAuditFields(repository.findById(command.id)), {
-      id: command.id,
-      type: command.type,
-      status: 'RETRIEVED',
-      ack: false,
-      targetVersion: command.targetVersion,
-      retrievedDate: testData.constants.dates.FAKE_NOW,
-      completedDate: null,
-      result: null,
-      commandContent: { address: '*', description: 'desc' }
-    });
-  });
-
-  it('should create an update ip filter command', () => {
-    const command: OIAnalyticsFetchUpdateIPFilterCommandDTO = {
-      id: 'updateIpFilterCommandId',
-      targetVersion: 'v3.5.0',
-      type: 'update-ip-filter',
-      ipFilterId: 'ipFilterId',
-      commandContent: { address: '*', description: 'desc' }
-    };
-    repository.create(command);
-
-    assert.deepStrictEqual(stripAuditFields(repository.findById(command.id)), {
-      id: command.id,
-      type: command.type,
-      status: 'RETRIEVED',
-      ack: false,
-      targetVersion: command.targetVersion,
-      retrievedDate: testData.constants.dates.FAKE_NOW,
-      completedDate: null,
-      result: null,
-      ipFilterId: 'ipFilterId',
-      commandContent: { address: '*', description: 'desc' }
-    });
-  });
-
-  it('should create a delete ip filter command', () => {
-    const command: OIAnalyticsFetchDeleteIPFilterCommandDTO = {
-      id: 'deleteIpFilterCommandId',
-      targetVersion: 'v3.5.0',
-      type: 'delete-ip-filter',
-      ipFilterId: 'ipFilterId'
-    };
-    repository.create(command);
-
-    assert.deepStrictEqual(stripAuditFields(repository.findById(command.id)), {
-      id: command.id,
-      type: command.type,
-      status: 'RETRIEVED',
-      ack: false,
-      targetVersion: command.targetVersion,
-      retrievedDate: testData.constants.dates.FAKE_NOW,
-      completedDate: null,
-      result: null,
-      ipFilterId: 'ipFilterId'
-    });
   });
 
   it('should create a create certificate command', () => {

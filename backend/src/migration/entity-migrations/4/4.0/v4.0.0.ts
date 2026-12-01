@@ -49,6 +49,7 @@ import {
   SETPOINT_TRANSFORMER_REPLACEMENTS,
   SQL_SOUTH_TYPES,
   TIME_VALUES_TRANSFORMER_REPLACEMENTS,
+  toAllowedAddresses,
   toCertificatePurposes,
   toCertificateValidation,
   toDatabaseSouthSettings,
@@ -98,6 +99,8 @@ const HISTORY_QUERY_TRANSFORMERS_ITEMS_TABLE = 'history_query_transformers_items
 const TRANSFORMER_LINK_TABLES = [NORTH_TRANSFORMERS_TABLE, HISTORY_QUERY_TRANSFORMERS_TABLE];
 const AUDIT_LOGS_TABLE = 'audit_logs';
 const ENGINES_TABLE = 'engines';
+const IP_FILTERS_TABLE = 'ip_filters';
+const IP_FILTER_COMMAND_TYPES = ['create-ip-filter', 'update-ip-filter', 'delete-ip-filter'];
 const CONFIGURATION_WORKFLOWS_TABLE = 'configuration_workflows';
 const WORKFLOW_RUNS_TABLE = 'workflow_runs';
 const ITEM_POINT_METADATA_TABLE = 'item_point_metadata';
@@ -120,6 +123,7 @@ export const STEPS: Array<(knex: Knex) => Promise<void>> = [
   replaceRawResampling,
   addHttpsSettings,
   addContentEndpointSetting,
+  replaceIpFiltersByAllowedAddresses,
   replaceTimeValuesByRecordLists,
   replaceIsoAndIgnoreTransformers,
   groupOIAnalyticsOptions,
@@ -194,6 +198,19 @@ export async function down(knex: Knex): Promise<void> {
   await dropColumns(knex, SOUTH_ITEMS_TABLE, ['description']);
   await dropColumns(knex, HISTORY_ITEMS_TABLE, ['description']);
   await dropColumns(knex, NORTH_TRANSFORMERS_ITEMS_TABLE, ['excluded']);
+  await knex.schema.createTable(IP_FILTERS_TABLE, table => {
+    table.uuid('id').primary();
+    table.datetime('created_at').notNullable().defaultTo(knex.raw(`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`));
+    table.datetime('updated_at').notNullable().defaultTo(knex.raw(`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`));
+    table.string('address').notNullable().unique();
+    table.string('description');
+    table.string('created_by');
+    table.string('updated_by');
+  });
+  await knex.schema.alterTable(COMMANDS_TABLE, table => {
+    table.string('ip_filter_id');
+  });
+  await dropColumns(knex, ENGINES_TABLE, ['allowed_addresses', 'content_endpoint_allowed_addresses', 'proxy_allowed_addresses']);
   await dropColumns(knex, ENGINES_TABLE, ['enable_content_endpoint']);
   await dropColumns(knex, ENGINES_TABLE, [
     'https_enabled',
@@ -912,9 +929,6 @@ const COMMAND_REQUIRED_PERMISSIONS_4_0: Readonly<Record<string, ReadonlyArray<st
   'delete-custom-transformer': ['configureCustomCode'],
   'test-custom-transformer': ['configureCustomCode'],
   'update-engine-web-server': ['manageAccess'],
-  'create-ip-filter': ['manageAccess'],
-  'update-ip-filter': ['manageAccess'],
-  'delete-ip-filter': ['manageAccess'],
   'import-configuration': ['configureEngine', 'configureDataFlow', 'configureCustomCode', 'manageAccess'],
   'update-registration-settings': ['manageRegistration'],
   'test-south-connection': ['connectToDataSources'],
@@ -1080,6 +1094,37 @@ export async function addContentEndpointSetting(knex: Knex): Promise<void> {
   if (apiLink) {
     await knex(ENGINES_TABLE).update({ enable_content_endpoint: true });
   }
+}
+
+/**
+ * The IP filters of the engine, which applied to its web server, content endpoints and proxy server together, are replaced
+ * by allowed addresses, one list for each of them, stored as JSON in the engine settings. Each list starts with the former
+ * filters, so that the same remote addresses reach OIBus after the upgrade. An allowed address is an IP address or a CIDR
+ * range, instead of a pattern where `*` matched any characters: the patterns are converted by `toAllowedAddresses`, which
+ * drops the ones it can't convert.
+ *
+ * The create/update/delete-ip-filter commands of OIAnalytics are removed with the filters: the ones already received are
+ * deleted, with the column of the commands holding their IP filter.
+ */
+export async function replaceIpFiltersByAllowedAddresses(knex: Knex): Promise<void> {
+  await knex.schema.alterTable(ENGINES_TABLE, t => {
+    t.text('allowed_addresses').notNullable().defaultTo('[]');
+    t.text('content_endpoint_allowed_addresses').notNullable().defaultTo('[]');
+    t.text('proxy_allowed_addresses').notNullable().defaultTo('[]');
+  });
+  const ipFilters: Array<{ address: string; description: string | null }> = await knex(IP_FILTERS_TABLE)
+    .select('address', 'description')
+    .orderBy('created_at');
+  const allowedAddresses = JSON.stringify(toAllowedAddresses(ipFilters));
+  await knex(ENGINES_TABLE).update({
+    allowed_addresses: allowedAddresses,
+    content_endpoint_allowed_addresses: allowedAddresses,
+    proxy_allowed_addresses: allowedAddresses
+  });
+  await knex.schema.dropTable(IP_FILTERS_TABLE);
+
+  await knex(COMMANDS_TABLE).whereIn('type', IP_FILTER_COMMAND_TYPES).delete();
+  await dropColumns(knex, COMMANDS_TABLE, ['ip_filter_id']);
 }
 
 /**

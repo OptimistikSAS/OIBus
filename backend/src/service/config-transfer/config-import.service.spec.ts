@@ -9,7 +9,6 @@ import type CertificateRepository from '../../repository/config/certificate.repo
 import type ConfigurationWorkflowRepository from '../../repository/config/configuration-workflow.repository';
 import type EngineRepository from '../../repository/config/engine.repository';
 import type HistoryQueryRepository from '../../repository/config/history-query.repository';
-import type IpFilterRepository from '../../repository/config/ip-filter.repository';
 import type NorthConnectorRepository from '../../repository/config/north-connector.repository';
 import type ScanModeRepository from '../../repository/config/scan-mode.repository';
 import type SouthConnectorRepository from '../../repository/config/south-connector.repository';
@@ -35,7 +34,6 @@ describe('Config Import Service', () => {
   beforeEach(() => {
     const engineRepository = createMock<EngineRepository>();
     const scanModeRepository = createMock<ScanModeRepository>();
-    const ipFilterRepository = createMock<IpFilterRepository>();
     const certificateRepository = createMock<CertificateRepository>();
     const userRepository = createMock<UserRepository>();
     const southRepository = createMock<SouthConnectorRepository>();
@@ -46,7 +44,6 @@ describe('Config Import Service', () => {
 
     engineRepository.get.mock.mockImplementation(() => testData.engine.settings);
     scanModeRepository.findAll.mock.mockImplementation(() => testData.scanMode.list);
-    ipFilterRepository.list.mock.mockImplementation(() => testData.ipFilters.list);
     certificateRepository.list.mock.mockImplementation(() => testData.certificates.list);
     userRepository.list.mock.mockImplementation(() => testData.users.list);
     southRepository.findAllSouth.mock.mockImplementation(() => testData.south.listed);
@@ -64,7 +61,6 @@ describe('Config Import Service', () => {
     const builderService = new ConfigTransferBuilderService(
       engineRepository,
       scanModeRepository,
-      ipFilterRepository,
       certificateRepository,
       userRepository,
       southRepository,
@@ -474,6 +470,29 @@ describe('Config Import Service', () => {
 
     it('rejects a file the import would reject', async () => {
       await assert.rejects(() => service.previewConfiguration({ config: {} }), ConfigImportError);
+    });
+    it('rejects a configuration whose web server would no longer allow the address it is imported from', async () => {
+      const validateAndUpgrade = service.validateAndUpgrade.bind(service);
+      mock.method(service, 'validateAndUpgrade', (rawInput: unknown) => validateAndUpgrade(rawInput, CURRENT_VERSION));
+      const file = { ...validFile(), oibusVersion: CURRENT_VERSION };
+      file.config.engine.settings.webServer.allowedAddresses = [{ address: '192.168.1.0/24', description: 'Plant' }];
+
+      const error = (await service.previewConfiguration(file, '10.0.0.5').catch(caught => caught)) as ConfigImportError;
+      assert.ok(error instanceof ConfigImportError);
+      assert.deepStrictEqual(error.validationErrors, [
+        {
+          scope: 'engine',
+          message:
+            'The address 10.0.0.5 you are connected from would no longer be allowed to reach the web server: add it to the ' +
+            'allowed addresses of the web server of the configuration'
+        }
+      ]);
+      await assert.rejects(service.importConfiguration(file, 'some-user-id', '10.0.0.5'), ConfigImportError);
+
+      // an allowed or local address, or none (OIBus ignoring the allowed addresses), can import it
+      await assert.doesNotReject(service.previewConfiguration(file, '::ffff:192.168.1.5'));
+      await assert.doesNotReject(service.previewConfiguration(file, '127.0.0.1'));
+      await assert.doesNotReject(service.previewConfiguration(file));
     });
   });
 

@@ -20,8 +20,8 @@ Each audit log entry records:
 | **Before / After**   | A JSON snapshot of the entity before and after the change — before is empty for `Create`, after is empty for `Delete`. |
 
 The following entity types are audited: South connector, South item, South item group, North connector,
-North transformer, History query, History query item, History query transformer, Scan mode, IP filter,
-Certificate, User, Transformer, and OIAnalytics registration.
+North transformer, History query, History query item, History query transformer, Scan mode, Certificate, User,
+Transformer, and OIAnalytics registration.
 
 Engine settings are audited per section, matching what is edited on the Engine page: **general settings**,
 **web server**, **proxy server**, and **logging and audit**. Each entry only contains the settings of its section,
@@ -41,16 +41,15 @@ default), then click the 🔍 icon on any row to open its full history.
 
 The **Entity** column shows the entity name. When the entity still exists, the name links to the page where it
 can be found: the connector or history query page for connectors, history queries and their items, groups,
-items synchronisations and transformers; the Engine page for scan modes, IP filters, certificates, transformers
-and engine settings. Deleted entities are greyed out and show their last known name.
+items synchronisations and transformers; the Engine page for scan modes, certificates, transformers and engine
+settings. Deleted entities are greyed out and show their last known name.
 
 The **User** column shows the name of the user who performed the change, or **OIAnalytics** when the change was
 pushed from OIAnalytics.
 
 ### From an Entity's Own List {#from-an-entitys-own-list}
 
-Most configuration list pages — South, North, History Queries, Scan modes, IP filters, Certificates, and
-Transformers — also have an audit icon on each row, opening that entity's own history directly without
+Most configuration list pages — South, North, History Queries, Scan modes, Certificates, and Transformers — also have an audit icon on each row, opening that entity's own history directly without
 going through the global Audit page. The South, North and History query pages also have an audit icon next to
 their edit button, as well as on each row of their item and transformer lists. On the Engine page, each settings
 section has its own audit icon next to its edit button.

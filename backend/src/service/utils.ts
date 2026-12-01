@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { createWriteStream, existsSync, readFileSync } from 'node:fs';
 import fs from 'node:fs/promises';
+import { BlockList, isIPv4 } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import Stream from 'node:stream';
@@ -22,6 +23,7 @@ import { CsvCharacter, DateTimeType, Instant, Interval, Timezone } from '../../s
 import { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
 import { OIBusSouthType, SOUTH_SINGLE_ITEMS } from '../../shared/model/connector/south-manifest.model';
 import { SouthFolderScannerItemSettings, SouthItemSettings } from '../../shared/model/connector/south-settings.model';
+import { getAllowedAddressFamily } from '../../shared/model/domain/engine.model';
 import { SouthHistoryRecoveryStrategy } from '../../shared/model/domain/south-connector.model';
 
 import { CacheMetadataSource, OIBusError } from '../model/engine.model';
@@ -882,74 +884,43 @@ export const stringToBoolean = (value: string): boolean => {
   return false;
 };
 
-const formatRegex = (ip: string) => {
-  // Escape backslashes, then replace . and *
-  return `^${ip.replace(/\\/g, '\\\\').replace(/\./g, '\\.').replace(/\*/g, '.*')}$`;
-};
-
 const LOCALHOST_ADDRESSES = ['127.0.0.1', '::1', '::ffff:127.0.0.1', '::ffff:7f00:1', '0:0:0:0:0:0:0:1'];
 
 export const isLocalhostAddress = (ip: string): boolean => LOCALHOST_ADDRESSES.includes(ip);
 
 /**
- * Per-filter compiled regex cache. `testIPOnFilter` runs on every HTTP request
- * via the IP-filter middleware; The set of filters
- * is bounded by the operator's configuration, so an unbounded cache is fine.
+ * The remote addresses allowed to reach a service of OIBus (web server, content endpoints, proxy server): IP addresses and
+ * CIDR ranges, local connections being always allowed. An IPv4 address or range also matches its IPv4-mapped IPv6 form
+ * (`::ffff:192.168.1.10`), as the remote address of a socket listening on both IP versions is.
  */
-const ipFilterRegexCache = new Map<string, RegExp>();
-const getFilterRegex = (filter: string): RegExp => {
-  let regex = ipFilterRegexCache.get(filter);
-  if (!regex) {
-    regex = new RegExp(formatRegex(filter));
-    ipFilterRegexCache.set(filter, regex);
-  }
-  return regex;
-};
+export class AddressAllowList {
+  private readonly blockList = new BlockList();
 
-// Hoisted (was `new RegExp(...)` per call before): the request's IP shape only
-// needs to be classified once, not once per filter.
-const IPV4_PATTERN = /^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$/;
-const IPV4_MAPPED_PATTERN = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/;
-
-export const testIPOnFilter = (ipFilters: Array<string>, ipToCheck: string): boolean => {
-  // Classify the inbound IP once.
-  const isIPv4 = IPV4_PATTERN.test(ipToCheck);
-  const ipv4MappedMatch = !isIPv4 ? ipToCheck.match(IPV4_MAPPED_PATTERN) : null;
-  // For an IPv4 request, the mapped form (`::ffff:1.2.3.4`) lets a v4-shaped
-  // filter still match — keep that behaviour but compute the string once.
-  const mappedIpv4Form = isIPv4 ? `::ffff:${ipToCheck}` : null;
-
-  for (const filter of LOCALHOST_ADDRESSES) {
-    if (matchesFilter(filter, ipToCheck, isIPv4, mappedIpv4Form, ipv4MappedMatch)) return true;
+  constructor(allowedAddresses: Array<string>) {
+    this.blockList.addAddress('127.0.0.1', 'ipv4');
+    this.blockList.addAddress('::1', 'ipv6');
+    for (const allowedAddress of allowedAddresses) {
+      const family = getAllowedAddressFamily(allowedAddress);
+      // Invalid addresses are rejected when the settings are saved: one still there (edited in the database) allows nothing
+      if (!family) continue;
+      const [network, prefix] = allowedAddress.split('/');
+      if (prefix === undefined) {
+        this.blockList.addAddress(network, family);
+      } else {
+        this.blockList.addSubnet(network, Number(prefix), family);
+      }
+    }
   }
-  for (const filter of ipFilters) {
-    if (matchesFilter(filter, ipToCheck, isIPv4, mappedIpv4Form, ipv4MappedMatch)) return true;
-  }
-  return false;
-};
 
-const matchesFilter = (
-  filter: string,
-  ipToCheck: string,
-  isIPv4: boolean,
-  mappedIpv4Form: string | null,
-  ipv4MappedMatch: RegExpMatchArray | null
-): boolean => {
-  if (filter === '*') return true;
-  const regex = getFilterRegex(filter);
-
-  if (isIPv4) {
-    // Plain IPv4: test the v4 form first; also try the mapped form so a
-    // `192.168.*.*`-style filter matches an `::ffff:192.168.x.x` peer.
-    return regex.test(ipToCheck) || regex.test(mappedIpv4Form!);
+  allows(ip: string): boolean {
+    try {
+      return this.blockList.check(ip, isIPv4(ip) ? 'ipv4' : 'ipv6');
+    } catch {
+      // Not an IP address (e.g. with an IPv6 zone index)
+      return false;
+    }
   }
-  if (ipv4MappedMatch) {
-    // Inbound is `::ffff:1.2.3.4` — try both the raw form and the v4 part.
-    return regex.test(ipv4MappedMatch[1]) || regex.test(ipToCheck);
-  }
-  // Pure IPv6 (or other) — single test.
-  return regex.test(ipToCheck);
-};
+}
 
 export const sanitizeFilename = (originalName: string): string => {
   return originalName.replace(/['"]/g, '').replace(/[^a-zA-Z0-9-_.]/g, '-');

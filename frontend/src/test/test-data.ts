@@ -20,7 +20,6 @@ import {
   HistoryQueryItemCommandDTO,
   HistoryQueryLightDTO
 } from '@oibus/shared/api/history-query.model';
-import { IPFilterCommandDTO, IPFilterDTO } from '@oibus/shared/api/ip-filter.model';
 import { NorthConnectorCommandDTO, NorthConnectorDTO, NorthConnectorLightDTO } from '@oibus/shared/api/north-connector.model';
 import { ScanModeCommandDTO, ScanModeDTO } from '@oibus/shared/api/scan-mode.model';
 import { ServerIdentityReviewDTO, ServerTrustStateDTO, TrustedServerIdentityDTO } from '@oibus/shared/api/server-identity.model';
@@ -2134,44 +2133,6 @@ const certificateCommand: CertificateCommandDTO = {
   }
 };
 
-const ipFilterList: Array<IPFilterDTO> = [
-  {
-    id: 'ipFilterId1',
-    address: '192.168.1.1',
-    description: 'my first ip filter',
-    createdBy: {
-      id: '',
-      friendlyName: ''
-    },
-    updatedBy: {
-      id: '',
-      friendlyName: ''
-    },
-    createdAt: '',
-    updatedAt: ''
-  },
-  {
-    id: 'ipFilterId2',
-    address: '*',
-    description: 'All ips',
-    createdBy: {
-      id: '',
-      friendlyName: ''
-    },
-    updatedBy: {
-      id: '',
-      friendlyName: ''
-    },
-    createdAt: '',
-    updatedAt: ''
-  }
-];
-
-const ipFilterCommand: IPFilterCommandDTO = {
-  address: '1.1.1.1',
-  description: 'my first ip filter'
-};
-
 const userList: Array<UserDTO> = [
   {
     id: 'user1',
@@ -3088,7 +3049,6 @@ const testData = {
   },
   scanMode: { list: scanModeList, command: scanModeCommand },
   certificates: { list: certificateList, store: certificateStore, command: certificateCommand },
-  ipFilters: { list: ipFilterList, command: ipFilterCommand },
   users: { list: userList, command: userCommand },
   transformers: { customList: customTransformerList, command: transformerCommand },
   engine: {

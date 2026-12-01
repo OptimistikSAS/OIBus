@@ -1459,77 +1459,52 @@ describe('Service utils', () => {
     });
   });
 
-  describe('testIPOnFilter', () => {
-    it('should return false for an empty filter list', () => {
-      assert.deepStrictEqual(utils.testIPOnFilter([], '192.168.1.1'), false);
+  describe('AddressAllowList', () => {
+    it('should only allow local connections when empty', () => {
+      const allowList = new utils.AddressAllowList([]);
+      assert.strictEqual(allowList.allows('127.0.0.1'), true);
+      assert.strictEqual(allowList.allows('::1'), true);
+      assert.strictEqual(allowList.allows('::ffff:127.0.0.1'), true);
+      assert.strictEqual(allowList.allows('0:0:0:0:0:0:0:1'), true);
+      assert.strictEqual(allowList.allows('192.168.1.1'), false);
+      assert.strictEqual(allowList.allows('2001:db8::1'), false);
     });
 
-    it('should cache compiled regexes across repeated calls (perf contract)', () => {
-      // Sanity: repeated calls against the same filter set must keep working —
-      // protects against any future regression that drops the regex cache.
-      const ipFilters = ['10.0.*.*', '192.168.1.*'];
-      for (let i = 0; i < 50; i++) {
-        assert.strictEqual(utils.testIPOnFilter(ipFilters, '10.0.0.1'), true);
-        assert.strictEqual(utils.testIPOnFilter(ipFilters, '192.168.1.42'), true);
-        assert.strictEqual(utils.testIPOnFilter(ipFilters, '172.16.0.1'), false);
-      }
+    it('should allow an IPv4 address, also in its IPv4-mapped IPv6 form', () => {
+      const allowList = new utils.AddressAllowList(['192.168.1.1']);
+      assert.strictEqual(allowList.allows('192.168.1.1'), true);
+      assert.strictEqual(allowList.allows('::ffff:192.168.1.1'), true);
+      assert.strictEqual(allowList.allows('192.168.1.10'), false);
     });
 
-    it('should return true for a matching IPv4 address', () => {
-      assert.deepStrictEqual(utils.testIPOnFilter(['192.168.1.*'], '192.168.1.1'), true);
-      assert.deepStrictEqual(utils.testIPOnFilter(['192.168.*.*'], '192.168.1.1'), true);
+    it('should allow an IPv4 range', () => {
+      const allowList = new utils.AddressAllowList(['192.168.1.0/24', '10.0.0.0/8']);
+      assert.strictEqual(allowList.allows('192.168.1.42'), true);
+      assert.strictEqual(allowList.allows('::ffff:192.168.1.42'), true);
+      assert.strictEqual(allowList.allows('10.20.30.40'), true);
+      assert.strictEqual(allowList.allows('192.168.2.1'), false);
+      assert.strictEqual(allowList.allows('172.16.0.1'), false);
     });
 
-    it('should return true for a matching IPv6-mapped IPv4 address', () => {
-      const ipFilters = ['192.168.1.*'];
-      assert.deepStrictEqual(utils.testIPOnFilter(ipFilters, '::ffff:192.168.1.1'), true);
+    it('should allow an IPv6 address and range, whatever their notation', () => {
+      const allowList = new utils.AddressAllowList(['2001:db8::1', 'fd00::/8']);
+      assert.strictEqual(allowList.allows('2001:0db8:0000:0000:0000:0000:0000:0001'), true);
+      assert.strictEqual(allowList.allows('fd12:3456::1'), true);
+      assert.strictEqual(allowList.allows('2001:db8::2'), false);
     });
 
-    it('should return false for a non-matching IPv4 address', () => {
-      const ipFilters = ['192.168.2.*'];
-      assert.deepStrictEqual(utils.testIPOnFilter(ipFilters, '192.168.1.1'), false);
+    it('should allow every address', () => {
+      const allowList = new utils.AddressAllowList(['0.0.0.0/0', '::/0']);
+      assert.strictEqual(allowList.allows('192.168.1.1'), true);
+      assert.strictEqual(allowList.allows('::ffff:192.168.1.1'), true);
+      assert.strictEqual(allowList.allows('2001:db8::1'), true);
     });
 
-    it('should return false for a non-matching IPv6-mapped IPv4 address', () => {
-      const ipFilters = ['192.168.2.*'];
-      assert.deepStrictEqual(utils.testIPOnFilter(ipFilters, '::ffff:192.168.1.1'), false);
-    });
-
-    it('should return true for a direct matching IPv4 address', () => {
-      const ipFilters = ['192.168.1.1'];
-      assert.deepStrictEqual(utils.testIPOnFilter(ipFilters, '192.168.1.1'), true);
-    });
-
-    it('should return true for a direct matching IPv6-mapped IPv4 address', () => {
-      const ipFilters = ['192.168.1.1'];
-      assert.deepStrictEqual(utils.testIPOnFilter(ipFilters, '::ffff:192.168.1.1'), true);
-    });
-
-    it('should return true for a matching IPv6 address', () => {
-      const ipFilters = ['2001:0db8:85a3:0000:0000:8a2e:0370:*'];
-      assert.deepStrictEqual(utils.testIPOnFilter(ipFilters, '2001:0db8:85a3:0000:0000:8a2e:0370:7334'), true);
-    });
-
-    it('should return false for a non-matching IPv6 address', () => {
-      const ipFilters = ['2001:0db8:85a3:0000:0000:8a2e:0370:*'];
-      assert.deepStrictEqual(utils.testIPOnFilter(ipFilters, '2001:0db8:85a3:0000:0000:8a2e:0371:7334'), false);
-    });
-
-    it('should return true for localhost IPv4', () => {
-      const ipFilters = ['127.0.0.1'];
-      assert.deepStrictEqual(utils.testIPOnFilter(ipFilters, '127.0.0.1'), true);
-    });
-
-    it('should return true for localhost IPv6', () => {
-      const ipFilters = ['::1'];
-      assert.deepStrictEqual(utils.testIPOnFilter(ipFilters, '::1'), true);
-    });
-
-    it('should return true for any IP with wildcard *', () => {
-      const ipFilters = ['*'];
-      assert.deepStrictEqual(utils.testIPOnFilter(ipFilters, '192.168.1.1'), true);
-      assert.deepStrictEqual(utils.testIPOnFilter(ipFilters, '::ffff:192.168.1.1'), true);
-      assert.deepStrictEqual(utils.testIPOnFilter(ipFilters, '2001:0db8:85a3:0000:0000:8a2e:0370:7334'), true);
+    it('should ignore invalid allowed addresses and reject what is not an IP address', () => {
+      const allowList = new utils.AddressAllowList(['192.168.1.*', 'not an address', '192.168.1.0/24']);
+      assert.strictEqual(allowList.allows('192.168.1.1'), true);
+      assert.strictEqual(allowList.allows('fe80::1%eth0'), false);
+      assert.strictEqual(allowList.allows('unknown'), false);
     });
   });
 

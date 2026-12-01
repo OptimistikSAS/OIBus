@@ -156,19 +156,6 @@ export default class OIAnalyticsCommandRepository {
         queryParams.push(command.scanModeId);
         insertQuery += `(id, retrieved_date, type, status, ack, target_version, scan_mode_id) VALUES (?, ?, ?, ?, ?, ?, ?);`;
         break;
-      case 'create-ip-filter':
-        queryParams.push(JSON.stringify(command.commandContent));
-        insertQuery += `(id, retrieved_date, type, status, ack, target_version, command_content) VALUES (?, ?, ?, ?, ?, ?, ?);`;
-        break;
-      case 'update-ip-filter':
-        queryParams.push(command.ipFilterId);
-        queryParams.push(JSON.stringify(command.commandContent));
-        insertQuery += `(id, retrieved_date, type, status, ack, target_version, ip_filter_id, command_content) VALUES (?, ?, ?, ?, ?, ?, ?, ?);`;
-        break;
-      case 'delete-ip-filter':
-        queryParams.push(command.ipFilterId);
-        insertQuery += `(id, retrieved_date, type, status, ack, target_version, ip_filter_id) VALUES (?, ?, ?, ?, ?, ?, ?);`;
-        break;
       case 'create-certificate':
         queryParams.push(JSON.stringify(command.commandContent));
         insertQuery += `(id, retrieved_date, type, status, ack, target_version, command_content) VALUES (?, ?, ?, ?, ?, ?, ?);`;
@@ -607,25 +594,6 @@ export default class OIAnalyticsCommandRepository {
           ...baseCommandFields(command),
           type: 'delete-scan-mode',
           scanModeId: command.scan_mode_id as string
-        };
-      case 'create-ip-filter':
-        return {
-          ...baseCommandFields(command),
-          type: 'create-ip-filter',
-          commandContent: JSON.parse(command.command_content as string)
-        };
-      case 'update-ip-filter':
-        return {
-          ...baseCommandFields(command),
-          type: 'update-ip-filter',
-          ipFilterId: command.ip_filter_id as string,
-          commandContent: JSON.parse(command.command_content as string)
-        };
-      case 'delete-ip-filter':
-        return {
-          ...baseCommandFields(command),
-          type: 'delete-ip-filter',
-          ipFilterId: command.ip_filter_id as string
         };
       case 'create-certificate':
         return {

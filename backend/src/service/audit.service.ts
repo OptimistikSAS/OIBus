@@ -90,7 +90,6 @@ export function redactAuditSnapshots<T>(
 
 // Snapshot field holding the display name of an entity, when it is not `name`
 const SNAPSHOT_NAME_FIELDS: Partial<Record<AuditEntityType, string>> = {
-  ip_filter: 'address',
   user: 'login',
   oianalytics_registration: 'host'
 };

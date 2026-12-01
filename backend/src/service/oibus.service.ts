@@ -54,14 +54,13 @@ import type CertificateService from './certificate.service';
 import { encryptionService } from './encryption.service';
 import { toEngineLoggerCommand, toEngineProxyCommand, toEngineSettingsCommand, toEngineWebServerCommand } from './engine-command.utils';
 import HistoryQueryService from './history-query.service';
-import IPFilterService from './ip-filter.service';
 import { loggerService } from './logger/logger.service';
 import NorthService from './north.service';
 import type OIAnalyticsMessageService from './oia/oianalytics-message.service';
 import OIAnalyticsRegistrationService from './oia/oianalytics-registration.service';
 import SouthService from './south.service';
 import UserService from './user.service';
-import { getOIBusInfo } from './utils';
+import { AddressAllowList, getOIBusInfo } from './utils';
 import { assertTlsCredentials } from './utils-certificate';
 const HEALTH_SIGNAL_INTERVAL = 1_800_000; // 30 minutes
 const UPDATE_ENGINE_METRICS_INTERVAL = 1000; // every second
@@ -82,14 +81,14 @@ export default class OIBusService {
   private readonly logger: ILogger;
 
   public loggerEvent: EventEmitter = new EventEmitter(); // Used to trigger logger update for Web server
-  public webServerChangeEvent: EventEmitter = new EventEmitter(); // Used to restart the Web server when its port or HTTPS settings change
+  // Used to restart the Web server when its port or HTTPS settings change ('updated'), or to apply its other settings ('access-updated')
+  public webServerChangeEvent: EventEmitter = new EventEmitter();
 
   constructor(
     protected readonly validator: JoiValidator,
     private engineRepository: EngineRepository,
     private engineMetricsRepository: EngineMetricsRepository,
     private certificateService: CertificateService,
-    private ipFilterService: IPFilterService,
     private oIAnalyticsRegistrationService: OIAnalyticsRegistrationService,
     private oIAnalyticsMessageService: OIAnalyticsMessageService,
     private southService: SouthService,
@@ -108,13 +107,6 @@ export default class OIBusService {
       const engineSettings = this.getEngineSettings();
       if (engineSettings.logger.oia.level !== 'silent') {
         await this.resetLogger(engineSettings);
-      }
-    });
-
-    this.ipFilterService.whiteListEvent.on('update-white-list', (newWhiteList: Array<string>) => {
-      const engineSettings = this.getEngineSettings();
-      if (engineSettings.proxyServer.enabled) {
-        this.proxyServer.refreshIpFilters(newWhiteList);
       }
     });
   }
@@ -139,12 +131,6 @@ export default class OIBusService {
     this.logHealthSignal();
 
     if (settings.proxyServer.enabled) {
-      this.proxyServer.refreshIpFilters([
-        '127.0.0.1',
-        '::1',
-        '::ffff:127.0.0.1',
-        ...this.ipFilterService.list().map(filter => filter.address)
-      ]);
       this.proxyServer.start(settings.proxyServer);
     }
     const startDuration = DateTime.now().toMillis() - start;
@@ -198,7 +184,14 @@ export default class OIBusService {
     return this.proxyServer;
   }
 
-  async updateEngineSettings(command: EngineSettingsCommandDTO, updatedBy: string): Promise<EngineSettingsUpdateResultDTO> {
+  /**
+   * @param remoteAddress the address the settings are updated from, through the web server: it must stay allowed to reach it
+   */
+  async updateEngineSettings(
+    command: EngineSettingsCommandDTO,
+    updatedBy: string,
+    remoteAddress?: string
+  ): Promise<EngineSettingsUpdateResultDTO> {
     await this.validator.validate(engineSchema, command);
 
     if (command.webServer.port === command.proxyServer.port) {
@@ -213,8 +206,9 @@ export default class OIBusService {
         forwardProxyPassword: encryptedOrCurrent(command.proxyServer.forward?.password, oldEngineSettings.proxyServer.forward.password),
         lokiPassword: encryptedOrCurrent(command.logger.loki.password, oldEngineSettings.logger.loki.password)
       },
-      oldEngineSettings.webServer
+      oldEngineSettings
     );
+    this.assertRemoteAddressStaysAllowed(engineCommand.webServer, remoteAddress);
     await this.assertWebServerCanStart(oldEngineSettings.webServer, engineCommand.webServer);
 
     this.engineRepository.update(engineCommand, updatedBy);
@@ -243,13 +237,21 @@ export default class OIBusService {
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
   }
 
-  async updateEngineWebServer(command: EngineWebServerCommandDTO, updatedBy: string): Promise<EngineSettingsUpdateResultDTO> {
+  /**
+   * @param remoteAddress the address the settings are updated from, through the web server: it must stay allowed to reach it
+   */
+  async updateEngineWebServer(
+    command: EngineWebServerCommandDTO,
+    updatedBy: string,
+    remoteAddress?: string
+  ): Promise<EngineSettingsUpdateResultDTO> {
     await this.validator.validate(engineWebServerSchema, command);
     const oldEngineSettings = this.getEngineSettings();
     if (command.port === oldEngineSettings.proxyServer.port) {
       throw new Error('Web server port and proxy port can not be the same');
     }
     const webServerCommand = toEngineWebServerCommand(command, oldEngineSettings.webServer);
+    this.assertRemoteAddressStaysAllowed(webServerCommand, remoteAddress);
     await this.assertWebServerCanStart(oldEngineSettings.webServer, webServerCommand);
     this.engineRepository.updateWebServer(webServerCommand, updatedBy);
     const result = this.restartWebServerIfChanged(oldEngineSettings.webServer, this.getEngineSettings().webServer);
@@ -296,6 +298,20 @@ export default class OIBusService {
   }
 
   /**
+   * Rejects the web server settings which would no longer allow the address they are saved from: the user would lose the
+   * access to OIBus, only regained locally (or with the ignoreIpFilters option).
+   */
+  private assertRemoteAddressStaysAllowed(next: EngineSettings['webServer'], remoteAddress: string | undefined): void {
+    if (!remoteAddress || this.ignoreIpFilters) return;
+    if (!new AddressAllowList(next.allowedAddresses.map(allowed => allowed.address)).allows(remoteAddress)) {
+      throw new OIBusValidationError(
+        `The address ${remoteAddress} you are connected from would no longer be allowed to reach the web server: add it to ` +
+          `the allowed addresses`
+      );
+    }
+  }
+
+  /**
    * When the web server is about to restart with HTTPS, checks that its certificate can be loaded: the settings are
    * rejected rather than leaving the web server unable to serve HTTPS (it then falls back to HTTP).
    */
@@ -308,12 +324,14 @@ export default class OIBusService {
   /**
    * Restarts the web server when its port or HTTPS settings changed: the event is emitted asynchronously to ensure the HTTP
    * response is sent first. The client must then be redirected when the port or protocol it reaches OIBus with changed.
+   * The other settings (allowed addresses, content endpoints) apply to the next requests, without restarting it.
    */
   private restartWebServerIfChanged(
     previous: EngineSettings['webServer'],
     next: EngineSettings['webServer']
   ): EngineSettingsUpdateResultDTO {
     if (!webServerChanged(previous, next)) {
+      this.webServerChangeEvent.emit('access-updated', next);
       return { needsRedirect: false, newPort: null, newProtocol: null };
     }
     setImmediate(() => {
@@ -334,10 +352,14 @@ export default class OIBusService {
       throw new Error('Web server port and proxy port can not be the same');
     }
     this.engineRepository.updateProxy(
-      toEngineProxyCommand(command, {
-        proxyPassword: await hashedOrCurrent(command.password, oldEngineSettings.proxyServer.password),
-        forwardProxyPassword: encryptedOrCurrent(command.forward?.password, oldEngineSettings.proxyServer.forward.password)
-      }),
+      toEngineProxyCommand(
+        command,
+        {
+          proxyPassword: await hashedOrCurrent(command.password, oldEngineSettings.proxyServer.password),
+          forwardProxyPassword: encryptedOrCurrent(command.forward?.password, oldEngineSettings.proxyServer.forward.password)
+        },
+        oldEngineSettings.proxyServer
+      ),
       updatedBy
     );
     const settings = this.getEngineSettings();
@@ -569,7 +591,11 @@ export const toEngineSettingsDTO = (engineSettings: EngineSettings, getUserInfo:
       port: engineSettings.webServer.port,
       authTokenDuration: engineSettings.webServer.authTokenDuration,
       https: { ...engineSettings.webServer.https },
-      enableContentEndpoint: engineSettings.webServer.enableContentEndpoint
+      allowedAddresses: engineSettings.webServer.allowedAddresses.map(allowed => ({ ...allowed })),
+      contentEndpoint: {
+        enabled: engineSettings.webServer.contentEndpoint.enabled,
+        allowedAddresses: engineSettings.webServer.contentEndpoint.allowedAddresses.map(allowed => ({ ...allowed }))
+      }
     },
     proxyServer: {
       enabled: engineSettings.proxyServer.enabled,
@@ -581,7 +607,8 @@ export const toEngineSettingsDTO = (engineSettings: EngineSettings, getUserInfo:
         password: ''
       },
       username: engineSettings.proxyServer.username,
-      password: ''
+      password: '',
+      allowedAddresses: engineSettings.proxyServer.allowedAddresses.map(allowed => ({ ...allowed }))
     },
     logger: {
       console: {

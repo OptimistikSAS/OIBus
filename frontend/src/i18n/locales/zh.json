@@ -2324,6 +2324,7 @@
     },
     "web-server-settings": {
       "title": "Web 服务器",
+      "connection": "连接",
       "auth-token-duration": "身份验证有效期",
       "auth-token-duration-options": {
         "1h": "1 小时",
@@ -2349,7 +2350,10 @@
       "content-endpoint": "内容端点",
       "content-endpoint-enabled": "启用内容端点",
       "content-endpoint-hint": "允许外部系统通过 OIBus API（/api/content）向 North 推送文件和 JSON 内容。禁用后，这些调用将被拒绝，OIBus API 也不会作为转换器来源提供。",
-      "file-hint": "PEM 文件（证书后可附带其 CA 链，私钥不能加密）。相对路径从 OIBus 数据文件夹解析。"
+      "content-endpoint-allowed-addresses": "内容端点允许的地址",
+      "content-endpoint-allowed-addresses-hint": "允许推送内容的远程地址，将代替 Web 服务器的允许地址进行检查。始终允许本地连接。",
+      "file-hint": "PEM 文件（证书后可附带其 CA 链，私钥不能加密）。相对路径从 OIBus 数据文件夹解析。",
+      "allowed-addresses-hint": "允许访问 OIBus Web 界面和 API（内容端点除外）的远程地址。始终允许本地连接。地址可以是 IP 地址（192.168.1.10）或 CIDR 表示法的地址范围（192.168.1.0/24、fd00::/8）。"
     },
     "proxy-settings": {
       "title": "代理服务器",
@@ -2362,7 +2366,8 @@
       "forward-proxy-enabled": "转发到上游代理",
       "forward-proxy-url": "URL",
       "forward-proxy-username": "用户名",
-      "forward-proxy-password": "密码"
+      "forward-proxy-password": "密码",
+      "allowed-addresses-hint": "允许使用代理服务器的远程地址。始终允许本地连接。地址可以是 IP 地址（192.168.1.10）或 CIDR 表示法的地址范围（192.168.1.0/24、fd00::/8）。"
     },
     "logger": {
       "title": "日志与审计",
@@ -2693,28 +2698,15 @@
         }
       }
     },
-    "ip-filter": {
-      "list": "IP 过滤器",
-      "title-create": "创建 IP 过滤器",
-      "title-edit": "编辑 IP 过滤器",
-      "confirm-deletion": "确定要删除 IP 过滤器 {{ address }} 吗？请提前确认它未被使用。",
-      "updated": "IP 过滤器 {{ address }} 已成功更新",
-      "created": "IP 过滤器 {{ address }} 已成功创建",
-      "deleted": "IP 过滤器 {{ address }} 已删除",
-      "none": "无 IP 过滤器",
-      "disabled": "此 OIBus 已禁用 IP 过滤（以 --ignoreIpFilters 启动）。现有的 IP 过滤器不会生效，也无法在此处配置。",
-      "name": "名称",
-      "description": "描述",
+    "allowed-addresses": {
+      "title": "允许的地址",
       "address": "地址",
-      "created-by": "创建者",
-      "created-at": "创建于",
-      "updated-at": "更新于",
-      "tooltips": {
-        "add": "添加新的 IP 过滤器",
-        "edit": "编辑 IP 过滤器",
-        "delete": "删除 IP 过滤器",
-        "audit": "查看 IP 过滤器审计历史"
-      }
+      "description": "描述",
+      "add": "添加地址",
+      "remove": "移除地址",
+      "none": "无地址：仅允许本地连接。",
+      "local-only": "仅本地连接",
+      "ignored": "OIBus 以 --ignoreIpFilters 启动：不检查允许的地址。"
     },
     "transformer": {
       "created-by": "创建者",
@@ -2726,8 +2718,8 @@
       "import": {
         "button": "导入配置",
         "title": "导入配置",
-        "warning": "这将替换此实例上的所有连接器、历史查询、扫描模式、IP 过滤器、转换器、证书、用户和引擎设置，且无法撤销。",
-        "confirm-message": "这将替换此实例上的所有连接器、历史查询、扫描模式、IP 过滤器、转换器、证书、用户和引擎设置，且无法撤销。确定要继续吗？",
+        "warning": "这将替换此实例上的所有连接器、历史查询、扫描模式、转换器、证书、用户和引擎设置，且无法撤销。",
+        "confirm-message": "这将替换此实例上的所有连接器、历史查询、扫描模式、转换器、证书、用户和引擎设置，且无法撤销。确定要继续吗？",
         "file": "配置文件",
         "file-too-large": "所选文件过大。最大大小为 {{ maxSize }} MB",
         "success": "配置已成功导入。",
@@ -2747,7 +2739,6 @@
           "north": "北向连接器",
           "history": "历史查询",
           "scan-modes": "扫描模式",
-          "ip-filters": "IP 过滤器",
           "certificates": "证书",
           "transformers": "自定义转换器",
           "users": "用户",
@@ -2827,7 +2818,6 @@
       "history_query_item": "历史查询项",
       "history_query_transformer": "历史查询转换器",
       "scan_mode": "扫描模式",
-      "ip_filter": "IP 过滤器",
       "certificate": "证书",
       "user": "用户",
       "transformer": "转换器",
@@ -2892,9 +2882,6 @@
       "create-scan-mode": "创建扫描模式",
       "update-scan-mode": "更新扫描模式",
       "delete-scan-mode": "删除扫描模式",
-      "create-ip-filter": "创建 IP 过滤器",
-      "update-ip-filter": "更新 IP 过滤器",
-      "delete-ip-filter": "删除 IP 过滤器",
       "create-certificate": "创建证书",
       "import-certificate": "导入证书",
       "update-certificate": "更新证书",
@@ -3657,7 +3644,7 @@
           },
           "manageAccess": {
             "label": "管理访问",
-            "description": "修改 Web 服务器设置和 IP 过滤器，它们控制谁可以访问此 OIBus"
+            "description": "修改 Web 服务器设置及其允许的地址，它们控制谁可以访问此 OIBus"
           },
           "manageRegistration": {
             "label": "管理注册",
@@ -3752,9 +3739,6 @@
           "north": {
             "north-id": "North 连接器 ID：{{ northConnectorId }}",
             "enabled": "已启用：{{ enabled }}"
-          },
-          "ip-filter": {
-            "ip-filter-id": "IP 过滤器 ID：{{ ipFilterId }}"
           },
           "certificate": {
             "certificate-id": "证书 ID：{{ certificateId }}"
@@ -3891,6 +3875,7 @@
       "all-access-control-tag-keys-must-be-valued": "用于访问控制的所有标签键都必须有值。缺少的标签键：{{ missingTagKeys }}。",
       "parsing-processor-error": "解析处理器无效。{{ error }}",
       "must-be-unique": "必须唯一",
+      "invalid-address": "必须是 IP 地址（192.168.1.10）或 CIDR 表示法的地址范围（192.168.1.0/24）",
       "resolve-pending-changes": "保存前请先验证或放弃待处理的更改",
       "bad-start-date-range": "开始时间必须早于结束时间",
       "bad-end-date-range": "结束时间必须晚于开始时间",

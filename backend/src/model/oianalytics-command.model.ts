@@ -6,7 +6,6 @@ import {
   EngineWebServerCommandDTO
 } from '../../shared/model/api/engine.model';
 import { HistoryQueryCommandDTO, HistoryQueryItemCommandDTO } from '../../shared/model/api/history-query.model';
-import { IPFilterCommandDTO } from '../../shared/model/api/ip-filter.model';
 import { NorthConnectorCommandDTO } from '../../shared/model/api/north-connector.model';
 import { ScanModeCommandDTO } from '../../shared/model/api/scan-mode.model';
 import { SouthConnectorCommandDTO, SouthConnectorItemCommandDTO } from '../../shared/model/api/south-connector.model';
@@ -114,22 +113,6 @@ export interface OIBusUpdateScanModeCommand extends BaseOIBusCommand {
 export interface OIBusDeleteScanModeCommand extends BaseOIBusCommand {
   type: 'delete-scan-mode';
   scanModeId: string;
-}
-
-export interface OIBusCreateIPFilterCommand extends BaseOIBusCommand {
-  type: 'create-ip-filter';
-  commandContent: IPFilterCommandDTO;
-}
-
-export interface OIBusUpdateIPFilterCommand extends BaseOIBusCommand {
-  type: 'update-ip-filter';
-  ipFilterId: string;
-  commandContent: IPFilterCommandDTO;
-}
-
-export interface OIBusDeleteIPFilterCommand extends BaseOIBusCommand {
-  type: 'delete-ip-filter';
-  ipFilterId: string;
 }
 
 export interface OIBusCreateCertificateCommand extends BaseOIBusCommand {
@@ -412,9 +395,6 @@ export type OIBusCommand =
   | OIBusCreateScanModeCommand
   | OIBusUpdateScanModeCommand
   | OIBusDeleteScanModeCommand
-  | OIBusCreateIPFilterCommand
-  | OIBusUpdateIPFilterCommand
-  | OIBusDeleteIPFilterCommand
   | OIBusCreateCertificateCommand
   | OIBusImportCertificateCommand
   | OIBusUpdateCertificateCommand

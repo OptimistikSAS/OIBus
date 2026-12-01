@@ -4,19 +4,26 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
+import { map } from 'rxjs';
 
 import { EngineSettingsDTO } from '@oibus/shared/api/engine.model';
 
 import { EngineService } from '../../services/engine.service';
 import { OI_FORM_VALIDATION_DIRECTIVES } from '../../shared/form/form-validation-directives';
 import { NotificationService } from '../../shared/notification.service';
+import {
+  AllowedAddressesComponent,
+  allowedAddressesForm,
+  setAllowedAddresses,
+  toAllowedAddresses
+} from '../allowed-addresses/allowed-addresses.component';
 
 @Component({
   selector: 'oib-edit-engine-proxy-modal',
   templateUrl: './edit-engine-proxy-modal.component.html',
   styleUrl: './edit-engine-proxy-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, TranslateDirective, ReactiveFormsModule, OI_FORM_VALIDATION_DIRECTIVES]
+  imports: [TranslatePipe, TranslateDirective, ReactiveFormsModule, OI_FORM_VALIDATION_DIRECTIVES, AllowedAddressesComponent]
 })
 export class EditEngineProxyModalComponent {
   private readonly modal = inject(NgbActiveModal);
@@ -32,7 +39,8 @@ export class EditEngineProxyModalComponent {
     forwardProxyEnabled: [false as boolean],
     forwardProxyUrl: [null as string | null, Validators.required],
     forwardProxyUsername: [null as string | null],
-    forwardProxyPassword: [null as string | null]
+    forwardProxyPassword: [null as string | null],
+    allowedAddresses: allowedAddressesForm(this.fb)
   });
 
   /** Whether the proxy server is enabled, as a signal for the template (the form is also patched by `initialize()`) */
@@ -40,6 +48,8 @@ export class EditEngineProxyModalComponent {
   readonly forwardProxyEnabled = toSignal(this.form.controls.forwardProxyEnabled.valueChanges, {
     initialValue: this.form.controls.forwardProxyEnabled.value
   });
+  /** OIBus started with the ignoreIpFilters option does not check the allowed addresses */
+  readonly ignoreAllowedAddresses = toSignal(this.engineService.getInfo().pipe(map(info => info.ignoreIpFilters)), { initialValue: false });
 
   constructor() {
     this.form.controls.proxyEnabled.valueChanges.pipe(takeUntilDestroyed()).subscribe(enabled => {
@@ -48,6 +58,7 @@ export class EditEngineProxyModalComponent {
         this.form.controls.proxyUsername.enable();
         this.form.controls.proxyPassword.enable();
         this.form.controls.forwardProxyEnabled.enable();
+        this.form.controls.allowedAddresses.enable();
       } else {
         this.form.controls.proxyPort.disable();
         this.form.controls.proxyPort.setValue(null);
@@ -63,6 +74,8 @@ export class EditEngineProxyModalComponent {
         this.form.controls.forwardProxyUsername.setValue(null);
         this.form.controls.forwardProxyPassword.disable();
         this.form.controls.forwardProxyPassword.setValue(null);
+        // kept, for the proxy server to allow them again once enabled
+        this.form.controls.allowedAddresses.disable();
       }
     });
 
@@ -94,7 +107,9 @@ export class EditEngineProxyModalComponent {
       forwardProxyUsername: settings.proxyServer.forward.username ?? null,
       forwardProxyPassword: settings.proxyServer.forward.password ?? null
     });
+    setAllowedAddresses(this.fb, this.form.controls.allowedAddresses, settings.proxyServer.allowedAddresses);
     if (!settings.proxyServer.enabled) {
+      this.form.controls.allowedAddresses.disable();
       this.form.controls.proxyPort.disable();
       this.form.controls.proxyUsername.disable();
       this.form.controls.proxyPassword.disable();
@@ -126,7 +141,8 @@ export class EditEngineProxyModalComponent {
           url: forwardActive ? formValue.forwardProxyUrl! : undefined,
           username: forwardActive ? formValue.forwardProxyUsername || null : null,
           password: forwardActive ? formValue.forwardProxyPassword || null : null
-        }
+        },
+        allowedAddresses: toAllowedAddresses(this.form.controls.allowedAddresses)
       })
       .subscribe(() => {
         this.notificationService.success('engine.updated');
