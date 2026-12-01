@@ -7,10 +7,9 @@ import { TranslateDirective, TranslateService } from '@ngx-translate/core';
 import { CertificateDTO } from '@oibus/shared/api/certificate.model';
 import { OIBusCertificateAttribute } from '@oibus/shared/connector/form.model';
 
-import { CertificateCreator } from '../../../engine/certificate-list/certificate-creator.service';
-import { TrustedCertificateCreator } from '../../../engine/certificate-list/trusted-certificate-creator.service';
+import { CertificateCreator } from '../../../certificates/certificate-creator.service';
 import { OI_FORM_VALIDATION_DIRECTIVES } from '../form-validation-directives';
-import { OptionCreator, SelectOrCreateComponent } from '../select-or-create/select-or-create.component';
+import { SelectOrCreateComponent } from '../select-or-create/select-or-create.component';
 
 @Component({
   selector: 'oib-oibus-certificate-form-control',
@@ -26,8 +25,7 @@ import { OptionCreator, SelectOrCreateComponent } from '../select-or-create/sele
   imports: [ReactiveFormsModule, TranslateDirective, OI_FORM_VALIDATION_DIRECTIVES, SelectOrCreateComponent]
 })
 export class OibusCertificateFormControlComponent implements OnInit {
-  private readonly presentedCertificateCreator = inject(CertificateCreator);
-  private readonly trustedCertificateCreator = inject(TrustedCertificateCreator);
+  private readonly certificateCreatorService = inject(CertificateCreator);
   private readonly controlContainer = inject(ControlContainer);
   private readonly translateService = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
@@ -54,18 +52,13 @@ export class OibusCertificateFormControlComponent implements OnInit {
     })
   );
   /**
-   * Creates a certificate OIBus presents, of a key type the attribute accepts (OPC UA and the Azure authentication only
-   * accept RSA), offering only the created certificates of these key types
+   * Adds a certificate the attribute can select: of its purpose and format (an SSH host key, a certificate trusted, or a
+   * key pair generated or imported), of a key type it accepts (OPC UA and the Azure authentication only accept RSA)
    */
-  private readonly presentedCertificateOfKeyTypesCreator: OptionCreator<CertificateDTO> = {
-    createLabel: this.presentedCertificateCreator.createLabel,
-    created: computed(() => this.presentedCertificateCreator.created().filter(certificate => this.isSelectable(certificate))),
-    create: () => this.presentedCertificateCreator.create(this.certificateAttribute().keyTypes)
-  };
-  /** Creates a certificate OIBus presents, or imports one it trusts */
-  readonly certificateCreator = computed(() =>
-    this.certificateAttribute().purpose === 'trust' ? this.trustedCertificateCreator : this.presentedCertificateOfKeyTypesCreator
-  );
+  readonly certificateCreator = computed(() => {
+    const { purpose, format, keyTypes } = this.certificateAttribute();
+    return this.certificateCreatorService.creatorFor({ purpose, format, keyTypes }, certificate => this.isSelectable(certificate));
+  });
   /**
    * Prefixed by the groups nesting the control under the settings, when there are: nested settings can have the key of
    * another certificate (the OPC UA certificate and the certificate authenticating the user are both `certificateId`)

@@ -8,10 +8,10 @@ import { concat, Observable } from 'rxjs';
 
 import { ALL_CERTIFICATE_EXPORT_FORMATS, CertificateDTO, CertificateExportFormat } from '@oibus/shared/api/certificate.model';
 
-import { CertificateService } from '../../../services/certificate.service';
-import { OI_FORM_VALIDATION_DIRECTIVES } from '../../../shared/form/form-validation-directives';
-import { ObservableState, SaveButtonComponent } from '../../../shared/save-button/save-button.component';
-import { UnsavedChangesConfirmationService } from '../../../shared/unsaved-changes-confirmation.service';
+import { CertificateService } from '../../services/certificate.service';
+import { OI_FORM_VALIDATION_DIRECTIVES } from '../../shared/form/form-validation-directives';
+import { ObservableState, SaveButtonComponent } from '../../shared/save-button/save-button.component';
+import { UnsavedChangesConfirmationService } from '../../shared/unsaved-changes-confirmation.service';
 
 interface PassphraseFormValue {
   passphrase: string;

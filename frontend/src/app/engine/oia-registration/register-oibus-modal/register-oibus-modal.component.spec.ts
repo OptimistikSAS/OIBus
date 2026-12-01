@@ -13,12 +13,12 @@ import { ServerIdentity } from '@oibus/shared/domain/server-identity.model';
 import { provideI18nTesting } from '../../../../i18n/mock-i18n';
 import testData from '../../../../test/test-data';
 import { createMock, MockObject } from '../../../../test/vitest-create-mock';
+import { CertificateCreator } from '../../../certificates/certificate-creator.service';
 import { CertificateService } from '../../../services/certificate.service';
 import { EngineService } from '../../../services/engine.service';
 import { DefaultValidationErrorsComponent } from '../../../shared/default-validation-errors/default-validation-errors.component';
 import { chooseSelectOrCreateEntry, selectOrCreateEntryNames } from '../../../shared/form/select-or-create/select-or-create.testing';
 import { NotificationService } from '../../../shared/notification.service';
-import { TrustedCertificateCreator } from '../../certificate-list/trusted-certificate-creator.service';
 import { RegisterOibusModalComponent } from './register-oibus-modal.component';
 
 const registration = testData.oIAnalytics.registration.completed;
@@ -72,13 +72,20 @@ describe('RegisterOibusModalComponent', () => {
     certificateService.list.mockReturnValue(
       of([
         { ...testData.certificates.list[0], id: 'presented', name: 'Presented', kind: 'key-pair' as const },
-        { ...testData.certificates.list[1], id: 'trusted', name: 'OIAnalytics CA', kind: 'trusted' as const }
+        { ...testData.certificates.list[1], id: 'trusted', name: 'OIAnalytics CA', kind: 'trusted' as const, purposes: ['trust' as const] },
+        // never offered: revoked
+        {
+          ...testData.certificates.list[1],
+          id: 'revoked',
+          name: 'Revoked CA',
+          kind: 'trusted' as const,
+          purposes: ['trust' as const],
+          status: 'revoked' as const
+        }
       ])
     );
-    const trustedCertificateCreator = createMock(TrustedCertificateCreator, {
-      createLabel: 'engine.certificate.import-trusted',
-      created: signal([])
-    });
+    const certificateCreator = createMock(CertificateCreator, { created: signal([]) });
+    certificateCreator.creatorFor.mockImplementation(CertificateCreator.prototype.creatorFor.bind(certificateCreator));
 
     TestBed.configureTestingModule({
       providers: [
@@ -86,7 +93,7 @@ describe('RegisterOibusModalComponent', () => {
         { provide: NgbActiveModal, useValue: activeModal },
         { provide: EngineService, useValue: engineService },
         { provide: CertificateService, useValue: certificateService },
-        { provide: TrustedCertificateCreator, useValue: trustedCertificateCreator },
+        { provide: CertificateCreator, useValue: certificateCreator },
         { provide: NotificationService, useValue: notificationService }
       ]
     });

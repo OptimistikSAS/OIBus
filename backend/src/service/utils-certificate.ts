@@ -6,6 +6,7 @@ import { Instant } from '../../shared/model/common/types';
 import {
   CERTIFICATE_EXPIRING_DAYS,
   CERTIFICATE_KEY_TYPES,
+  CertificateChainEntry,
   CertificateKeyType,
   CertificatePurpose,
   CertificateValidity,
@@ -122,6 +123,58 @@ export const describeCertificate = (pem: string): CertificateDescription => {
     keyType: asymmetricKeyType ?? null,
     keySize: curve ? curve.size : (asymmetricKeyDetails?.modulusLength ?? null),
     keyCurve: curve?.name ?? null
+  };
+};
+
+export interface CertificateSubjectDescription {
+  subject: string | null;
+  issuer: string | null;
+  subjectAltNames: Array<string>;
+  chain: Array<CertificateChainEntry>;
+}
+
+/** A distinguished name as Node.js gives it (one attribute per line, least specific first), most specific first on one line */
+const toDistinguishedName = (name: string): string =>
+  name
+    .split('\n')
+    .filter(attribute => attribute)
+    .reverse()
+    .join(', ');
+
+/**
+ * What the DTO of a certificate of the store tells about whom it identifies: its subject, its issuer, its subject alternative
+ * names, and the certificates of its chain. Kept apart from `describeCertificate`, whose fields are also exported with the
+ * configuration.
+ */
+export const describeCertificateSubject = (pem: string, chainPem: string | null): CertificateSubjectDescription => {
+  let certificate: X509Certificate;
+  try {
+    certificate = new X509Certificate(pem);
+  } catch {
+    return { subject: null, issuer: null, subjectAltNames: [], chain: [] };
+  }
+  return {
+    subject: toDistinguishedName(certificate.subject),
+    issuer: toDistinguishedName(certificate.issuer),
+    // `DNS:a.example.com, IP Address:10.0.0.1`: a value holding a comma is quoted, so only a comma followed by a type splits
+    subjectAltNames: certificate.subjectAltName ? certificate.subjectAltName.split(/, (?=[A-Za-z ]+:)/) : [],
+    chain: chainPem
+      ? splitPemChain(chainPem).flatMap(part => {
+          try {
+            const chainCertificate = new X509Certificate(part);
+            return [
+              {
+                subject: toDistinguishedName(chainCertificate.subject),
+                issuer: toDistinguishedName(chainCertificate.issuer),
+                expiry: DateTime.fromJSDate(chainCertificate.validToDate).toUTC().toISO()!,
+                fingerprint: chainCertificate.fingerprint256
+              }
+            ];
+          } catch {
+            return [];
+          }
+        })
+      : []
   };
 };
 

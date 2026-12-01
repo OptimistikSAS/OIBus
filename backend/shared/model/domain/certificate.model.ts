@@ -1,3 +1,5 @@
+import { Instant } from '../common/types';
+
 /**
  * The kinds of certificates of the store:
  * - `key-pair`: a certificate OIBus presents, with its private key (HTTPS, OPC UA application and user certificates)
@@ -119,6 +121,36 @@ export interface CertificateUsage {
    * @example "client-authentication"
    */
   purpose: CertificatePurpose;
+}
+
+/**
+ * A certificate of the chain of a certificate of the store (its intermediate and root certification authorities), as read
+ * from it.
+ */
+export interface CertificateChainEntry {
+  /**
+   * The distinguished name of the certificate, most specific attribute first.
+   * @example "CN=Intermediate CA, O=Example Inc., C=FR"
+   */
+  subject: string;
+
+  /**
+   * The distinguished name of the certification authority which issued the certificate, most specific attribute first.
+   * @example "CN=Root CA, O=Example Inc., C=FR"
+   */
+  issuer: string;
+
+  /**
+   * When the certificate expires.
+   * @example "2030-01-01T00:00:00.000Z"
+   */
+  expiry: Instant;
+
+  /**
+   * The SHA-256 fingerprint of the certificate, colon-separated hexadecimal.
+   * @example "C3:5D:A2:4A:30:F6:52:27:1F:C4:30:16:79:99:DD:60:8A:D4:43:9C:EA:12:94:D7:F4:88:63:CE:A4:73:B6:1A"
+   */
+  fingerprint: string;
 }
 
 /**

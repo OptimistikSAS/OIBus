@@ -1,0 +1,43 @@
+<div class="modal-header">
+  <h4 class="modal-title" translate="engine.certificate.add.title"></h4>
+  <button type="button" class="btn-close" [attr.aria-label]="'common.close' | translate" (click)="cancel()"></button>
+</div>
+<div class="modal-body">
+  <form [formGroup]="form" (ngSubmit)="next()" id="add-form">
+    @if (!purposePreset()) {
+      <fieldset class="form-group">
+        <legend class="form-label fs-6" translate="engine.certificate.add.purpose"></legend>
+        @for (purpose of purposes; track purpose) {
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="radio" formControlName="purpose" [value]="purpose" [id]="'purpose-' + purpose" />
+            <label class="form-check-label" [for]="'purpose-' + purpose">
+              <span class="fw-semibold" [translate]="'engine.certificate.add.purposes.' + purpose"></span>
+              <span class="d-block small text-muted" [translate]="'engine.certificate.add.purpose-hints.' + purpose"></span>
+            </label>
+          </div>
+        }
+      </fieldset>
+    }
+    <fieldset class="form-group">
+      <legend class="form-label fs-6" translate="engine.certificate.add.method"></legend>
+      @for (method of methods(); track method) {
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="radio" formControlName="method" [value]="method" [id]="'method-' + method" />
+          <label class="form-check-label" [for]="'method-' + method">
+            <span class="fw-semibold" [translate]="'engine.certificate.add.methods.' + method"></span>
+            <span class="d-block small text-muted" [translate]="'engine.certificate.add.method-hints.' + method"></span>
+          </label>
+        </div>
+      }
+    </fieldset>
+  </form>
+</div>
+<div class="modal-footer">
+  <div class="btn-group">
+    <button type="submit" class="btn btn-primary" form="add-form" id="next-button">
+      <span translate="common.next"></span>
+      <span class="fa-solid fa-arrow-right ms-2" aria-hidden="true"></span>
+    </button>
+    <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-button"></button>
+  </div>
+</div>

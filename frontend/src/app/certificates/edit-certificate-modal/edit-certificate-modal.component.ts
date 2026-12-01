@@ -7,12 +7,13 @@ import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { distinctUntilChanged, Observable, switchMap } from 'rxjs';
 
 import { CertificateCommandDTO, CertificateDTO } from '@oibus/shared/api/certificate.model';
-import { CERTIFICATE_KEY_TYPES, CertificateKeyType, EC_KEY_SIZES } from '@oibus/shared/domain/certificate.model';
+import { CERTIFICATE_KEY_TYPES, CertificateKeyType, CertificatePurpose, EC_KEY_SIZES } from '@oibus/shared/domain/certificate.model';
 
-import { CertificateService } from '../../../services/certificate.service';
-import { OI_FORM_VALIDATION_DIRECTIVES } from '../../../shared/form/form-validation-directives';
-import { ObservableState, SaveButtonComponent } from '../../../shared/save-button/save-button.component';
-import { UnsavedChangesConfirmationService } from '../../../shared/unsaved-changes-confirmation.service';
+import { CertificateService } from '../../services/certificate.service';
+import { OI_FORM_VALIDATION_DIRECTIVES } from '../../shared/form/form-validation-directives';
+import { ObservableState, SaveButtonComponent } from '../../shared/save-button/save-button.component';
+import { UnsavedChangesConfirmationService } from '../../shared/unsaved-changes-confirmation.service';
+import { checkedPurposes, KeyPairPurposesComponent, keyPairPurposesGroup, setKeyPairPurposes } from '../key-pair-purposes';
 
 /** The key size of a new certificate: RSA 4096, or EC P-256 */
 const DEFAULT_KEY_SIZES: Record<CertificateKeyType, number> = { rsa: 4096, ec: 256 };
@@ -23,7 +24,14 @@ const RSA_KEY_SIZE_VALIDATORS = [Validators.required, Validators.min(2048), Vali
   templateUrl: './edit-certificate-modal.component.html',
   styleUrl: './edit-certificate-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, ReactiveFormsModule, TranslateDirective, OI_FORM_VALIDATION_DIRECTIVES, SaveButtonComponent]
+  imports: [
+    TranslatePipe,
+    ReactiveFormsModule,
+    TranslateDirective,
+    OI_FORM_VALIDATION_DIRECTIVES,
+    SaveButtonComponent,
+    KeyPairPurposesComponent
+  ]
 })
 export class EditCertificateModalComponent {
   private readonly modal = inject(NgbActiveModal);
@@ -42,6 +50,8 @@ export class EditCertificateModalComponent {
   readonly form = this.fb.group({
     name: ['', Validators.required],
     description: '',
+    // what a certificate OIBus presents is for (a trusted certificate is only trusted)
+    purposes: keyPairPurposesGroup(this.fb),
     regenerateCertificate: true,
     certificateOptions: this.fb.group({
       commonName: ['', Validators.required],
@@ -82,13 +92,20 @@ export class EditCertificateModalComponent {
   }
 
   /**
-   * @param keyTypes the key types the certificate may have: all of them by default, only RSA for OPC UA or the Azure
+   * @param options.keyTypes the key types the certificate may have: all of them by default, only RSA for OPC UA or the Azure
    * authentication
+   * @param options.purpose what the certificate is for, checked
+   * @param options.purposeLocked whether the purpose cannot be unchecked: the one of the field the certificate is created for
    */
-  prepareForCreation(keyTypes: ReadonlyArray<CertificateKeyType> = CERTIFICATE_KEY_TYPES) {
+  prepareForCreation(
+    options: { keyTypes?: ReadonlyArray<CertificateKeyType>; purpose?: CertificatePurpose; purposeLocked?: boolean } = {}
+  ) {
+    const keyTypes = options.keyTypes ?? CERTIFICATE_KEY_TYPES;
     this.mode.set('create');
     this.keyTypes.set(keyTypes);
     this.form.controls.certificateOptions.controls.keyType.setValue(keyTypes[0]);
+    const purpose = options.purpose ?? 'client-authentication';
+    setKeyPairPurposes(this.form.controls.purposes, [purpose], options.purposeLocked ? purpose : undefined);
   }
 
   prepareForEdition(certificate: CertificateDTO) {
@@ -101,6 +118,11 @@ export class EditCertificateModalComponent {
       description: certificate.description,
       regenerateCertificate: false
     });
+    if (certificate.kind === 'key-pair') {
+      setKeyPairPurposes(this.form.controls.purposes, certificate.purposes);
+    } else {
+      this.form.controls.purposes.disable();
+    }
     // Regenerated with the same key by default
     const { keyType, keySize } = this.form.controls.certificateOptions.controls;
     if (certificate.keyType === 'rsa' || certificate.keyType === 'ec') {
@@ -133,6 +155,8 @@ export class EditCertificateModalComponent {
     const command: CertificateCommandDTO = {
       name: formValue.name!,
       description: formValue.description!,
+      // kept for a trusted certificate
+      ...(this.trusted() ? {} : { purposes: checkedPurposes(this.form.controls.purposes) }),
       regenerateCertificate: formValue.regenerateCertificate!,
       options:
         formValue.certificateOptions == null

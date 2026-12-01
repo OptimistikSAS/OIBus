@@ -8,12 +8,13 @@ import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { map, Observable } from 'rxjs';
 
 import { CertificateDTO } from '@oibus/shared/api/certificate.model';
-import { CertificateKind } from '@oibus/shared/domain/certificate.model';
+import { CertificateKind, CertificatePurpose } from '@oibus/shared/domain/certificate.model';
 
-import { CertificateService } from '../../../services/certificate.service';
-import { OI_FORM_VALIDATION_DIRECTIVES } from '../../../shared/form/form-validation-directives';
-import { ObservableState, SaveButtonComponent } from '../../../shared/save-button/save-button.component';
-import { UnsavedChangesConfirmationService } from '../../../shared/unsaved-changes-confirmation.service';
+import { CertificateService } from '../../services/certificate.service';
+import { OI_FORM_VALIDATION_DIRECTIVES } from '../../shared/form/form-validation-directives';
+import { ObservableState, SaveButtonComponent } from '../../shared/save-button/save-button.component';
+import { UnsavedChangesConfirmationService } from '../../shared/unsaved-changes-confirmation.service';
+import { checkedPurposes, KeyPairPurposesComponent, keyPairPurposesGroup, setKeyPairPurposes } from '../key-pair-purposes';
 
 const MAX_FILE_SIZE = 1024 * 1024; // 1 MB
 
@@ -41,7 +42,8 @@ const PASTED_FILE_NAMES: Record<ContentField, string> = {
     OI_FORM_VALIDATION_DIRECTIVES,
     SaveButtonComponent,
     NgbCollapse,
-    NgTemplateOutlet
+    NgTemplateOutlet,
+    KeyPairPurposesComponent
   ]
 })
 export class ImportCertificateModalComponent {
@@ -59,9 +61,11 @@ export class ImportCertificateModalComponent {
   readonly privateKeyFile = signal<File>(this.initializeFile);
   readonly certificateChainFile = signal<File>(this.initializeFile);
 
+  /** A certificate OIBus presents, with its private key, or a certificate it trusts (certification authority, server) */
+  readonly kind = signal<CertificateKind>('key-pair');
   readonly form = this.fb.group({
-    // A certificate OIBus presents, with its private key, or a certificate it trusts (certification authority, server)
-    kind: this.fb.control<CertificateKind>('key-pair'),
+    // what a certificate OIBus presents is for
+    purposes: keyPairPurposesGroup(this.fb),
     name: ['', Validators.required],
     description: '',
     privateKeyPassphrase: '',
@@ -78,15 +82,24 @@ export class ImportCertificateModalComponent {
   private readonly formValue = toSignal(this.form.valueChanges.pipe(map(() => this.form.getRawValue())), {
     initialValue: this.form.getRawValue()
   });
-  readonly kind = computed(() => this.formValue().kind);
 
   readonly canSave = computed(
     () => this.formValid() && this.content('certificate') !== null && (this.kind() === 'trusted' || this.content('privateKey') !== null)
   );
 
-  /** Imports a certificate OIBus trusts, from a select of trusted certificates */
-  prepareForTrusted() {
-    this.form.controls.kind.setValue('trusted');
+  /**
+   * @param purpose what the certificate imported is for: trusted, or presented with its private key
+   * @param purposeLocked whether the purpose of a certificate presented cannot be unchecked: the one of the field the
+   * certificate is imported for
+   */
+  prepare(purpose: CertificatePurpose, purposeLocked = false) {
+    if (purpose === 'trust') {
+      this.kind.set('trusted');
+      this.form.controls.purposes.disable();
+    } else {
+      this.kind.set('key-pair');
+      setKeyPairPurposes(this.form.controls.purposes, [purpose], purposeLocked ? purpose : undefined);
+    }
   }
 
   source(field: ContentField): ContentSource {
@@ -166,7 +179,8 @@ export class ImportCertificateModalComponent {
         {
           name: formValue.name,
           description: formValue.description,
-          privateKeyPassphrase: !trusted && formValue.privateKeyPassphrase ? formValue.privateKeyPassphrase : null
+          privateKeyPassphrase: !trusted && formValue.privateKeyPassphrase ? formValue.privateKeyPassphrase : null,
+          purposes: trusted ? null : checkedPurposes(this.form.controls.purposes)
         },
         {
           certificate: this.content('certificate')!,
