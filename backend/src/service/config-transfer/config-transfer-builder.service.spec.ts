@@ -8,7 +8,6 @@ import type CertificateRepository from '../../repository/config/certificate.repo
 import type ConfigurationWorkflowRepository from '../../repository/config/configuration-workflow.repository';
 import type EngineRepository from '../../repository/config/engine.repository';
 import type HistoryQueryRepository from '../../repository/config/history-query.repository';
-import type IpFilterRepository from '../../repository/config/ip-filter.repository';
 import type NorthConnectorRepository from '../../repository/config/north-connector.repository';
 import type ScanModeRepository from '../../repository/config/scan-mode.repository';
 import type SouthConnectorRepository from '../../repository/config/south-connector.repository';
@@ -31,7 +30,6 @@ const standardTransformer: StandardTransformer = {
 describe('Config Transfer Builder Service', () => {
   let engineRepository: Mocked<EngineRepository>;
   let scanModeRepository: Mocked<ScanModeRepository>;
-  let ipFilterRepository: Mocked<IpFilterRepository>;
   let certificateRepository: Mocked<CertificateRepository>;
   let userRepository: Mocked<UserRepository>;
   let southRepository: Mocked<SouthConnectorRepository>;
@@ -45,7 +43,6 @@ describe('Config Transfer Builder Service', () => {
   beforeEach(() => {
     engineRepository = createMock<EngineRepository>();
     scanModeRepository = createMock<ScanModeRepository>();
-    ipFilterRepository = createMock<IpFilterRepository>();
     certificateRepository = createMock<CertificateRepository>();
     userRepository = createMock<UserRepository>();
     southRepository = createMock<SouthConnectorRepository>();
@@ -57,7 +54,6 @@ describe('Config Transfer Builder Service', () => {
 
     engineRepository.get.mock.mockImplementation(() => testData.engine.settings);
     scanModeRepository.findAll.mock.mockImplementation(() => testData.scanMode.list);
-    ipFilterRepository.list.mock.mockImplementation(() => testData.ipFilters.list);
     certificateRepository.list.mock.mockImplementation(() => testData.certificates.list);
     userRepository.list.mock.mockImplementation(() => testData.users.list);
     southRepository.findAllSouth.mock.mockImplementation(() => testData.south.listed);
@@ -72,7 +68,6 @@ describe('Config Transfer Builder Service', () => {
     service = new ConfigTransferBuilderService(
       engineRepository,
       scanModeRepository,
-      ipFilterRepository,
       certificateRepository,
       userRepository,
       southRepository,
@@ -253,12 +248,11 @@ describe('Config Transfer Builder Service', () => {
     });
   });
 
-  it('should build the ip filters command', () => {
-    const configuration = service.buildFullConfiguration(testData.oIAnalytics.registration.completed);
-    assert.deepStrictEqual(
-      configuration.ipFilters.map(ipFilter => ipFilter.settings),
-      testData.ipFilters.list.map(ipFilter => ({ description: ipFilter.description, address: ipFilter.address }))
-    );
+  it('should build the allowed addresses with the engine settings', () => {
+    const { settings } = service.buildFullConfiguration(testData.oIAnalytics.registration.completed).engine;
+    assert.deepStrictEqual(settings.webServer.allowedAddresses, testData.engine.settings.webServer.allowedAddresses);
+    assert.deepStrictEqual(settings.webServer.contentEndpoint, testData.engine.settings.webServer.contentEndpoint);
+    assert.deepStrictEqual(settings.proxyServer.allowedAddresses, testData.engine.settings.proxyServer.allowedAddresses);
   });
 
   it('should build the certificates command without any private-key field', () => {
@@ -411,7 +405,6 @@ describe('Config Transfer Builder Service', () => {
     assert.deepStrictEqual(Object.keys(configuration).sort(), [
       'certificates',
       'engine',
-      'ipFilters',
       'northConnectors',
       'registration',
       'scanModes',

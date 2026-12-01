@@ -34,7 +34,6 @@ import CertificateRepository from '../../repository/config/certificate.repositor
 import ConfigurationWorkflowRepository from '../../repository/config/configuration-workflow.repository';
 import EngineRepository from '../../repository/config/engine.repository';
 import HistoryQueryRepository from '../../repository/config/history-query.repository';
-import IpFilterRepository from '../../repository/config/ip-filter.repository';
 import NorthConnectorRepository from '../../repository/config/north-connector.repository';
 import ScanModeRepository from '../../repository/config/scan-mode.repository';
 import SouthConnectorRepository from '../../repository/config/south-connector.repository';
@@ -44,6 +43,7 @@ import JoiValidator from '../../web-server/controllers/validators/joi.validator'
 import { toEngineSettingsCommand } from '../engine-command.utils';
 import { northManifestList } from '../north-manifests';
 import { southManifestList } from '../south-manifests';
+import { AddressAllowList } from '../utils';
 import { CONFIG_SCHEMA, EXPORT_FILE_SCHEMA, RESERVED_SCAN_MODE_ID } from './config-schema';
 import { ConfigUpgrade, JsonObject } from './config-upgrades/config-upgrade';
 import { getUpgradesBetween } from './config-upgrades/registry';
@@ -84,7 +84,6 @@ const settingsField = (entry: JsonObject, field: string): unknown => (entry.sett
 /** How to attribute a structural validation error to an entry of each configuration section. */
 const SECTION_SCOPES: Record<string, (entry: JsonObject) => { scope: string; entityName: unknown }> = {
   scanModes: entry => ({ scope: 'scanMode', entityName: settingsField(entry, 'name') }),
-  ipFilters: entry => ({ scope: 'ipFilter', entityName: settingsField(entry, 'address') }),
   certificates: entry => ({ scope: 'certificate', entityName: settingsField(entry, 'name') }),
   users: entry => ({ scope: 'user', entityName: settingsField(entry, 'login') }),
   transformers: entry => ({ scope: `transformer:${entry.type}`, entityName: settingsField(entry, 'name') }),
@@ -113,7 +112,6 @@ export default class ConfigImportService {
     // wipe+recreate write path) — `validateAndUpgrade` alone needs none of them.
     private database?: Database,
     private scanModeRepository?: ScanModeRepository,
-    private ipFilterRepository?: IpFilterRepository,
     private certificateRepository?: CertificateRepository,
     private transformerRepository?: TransformerRepository,
     private southConnectorRepository?: SouthConnectorRepository,
@@ -183,14 +181,36 @@ export default class ConfigImportService {
    * `ConfigImportError`), so a file that previews successfully only fails to import on a write-time
    * conflict (e.g. two entries sharing an id).
    */
-  async previewConfiguration(rawInput: unknown): Promise<ConfigImportPreviewDTO> {
+  async previewConfiguration(rawInput: unknown, remoteAddress?: string): Promise<ConfigImportPreviewDTO> {
     const { fromVersion, toVersion, appliedUpgrades, config } = await this.validateAndUpgrade(rawInput);
+    this.assertImporterStaysAllowed(config, remoteAddress);
     return {
       fromVersion,
       toVersion,
       appliedUpgrades: appliedUpgrades.map(upgrade => ({ version: upgrade.version, description: upgrade.description })),
       config
     };
+  }
+
+  /**
+   * Rejects a configuration whose web server would no longer allow the address it is imported from: once OIBus restarts,
+   * the user would lose the access to it, only regained locally (or with the ignoreIpFilters option). A configuration
+   * without allowed addresses keeps the local ones.
+   * @param remoteAddress the address the configuration is imported from, through the web server, when it must stay allowed
+   */
+  private assertImporterStaysAllowed(config: OIBusConfigurationDTO, remoteAddress: string | undefined): void {
+    const allowedAddresses = config.engine.settings.webServer.allowedAddresses;
+    if (!remoteAddress || !allowedAddresses) return;
+    if (!new AddressAllowList(allowedAddresses.map(allowed => allowed.address.trim())).allows(remoteAddress)) {
+      throw new ConfigImportError('Imported configuration would lock you out of OIBus; nothing was imported', [
+        {
+          scope: 'engine',
+          message:
+            `The address ${remoteAddress} you are connected from would no longer be allowed to reach the web server: add it ` +
+            `to the allowed addresses of the web server of the configuration`
+        }
+      ]);
+    }
   }
 
   private validationFailureMessage(appliedUpgrades: Array<ConfigUpgrade>): string {
@@ -384,8 +404,9 @@ export default class ConfigImportService {
    *  - The reserved `'subscription'` scan mode (used by push-driven south connectors) is never
    *    deleted; if the configuration also describes it, it is updated in place instead of recreated.
    */
-  async importConfiguration(rawInput: unknown, importedBy: string): Promise<ConfigImportResponseDTO> {
+  async importConfiguration(rawInput: unknown, importedBy: string, remoteAddress?: string): Promise<ConfigImportResponseDTO> {
     const upgraded = await this.validateAndUpgrade(rawInput);
+    this.assertImporterStaysAllowed(upgraded.config, remoteAddress);
     this.assertWritable();
 
     const currentUser = this.userRepository!.findById(importedBy);
@@ -437,7 +458,6 @@ export default class ConfigImportService {
     if (
       !this.database ||
       !this.scanModeRepository ||
-      !this.ipFilterRepository ||
       !this.certificateRepository ||
       !this.transformerRepository ||
       !this.southConnectorRepository ||
@@ -588,7 +608,7 @@ export default class ConfigImportService {
       toEngineSettingsCommand(
         { ...imported, auditRetentionDuration: logger.auditRetentionDuration },
         { proxyPassword, forwardProxyPassword, lokiPassword },
-        local.webServer
+        local
       ),
       importedBy
     );
@@ -640,9 +660,6 @@ export default class ConfigImportService {
     for (const certificate of this.certificateRepository!.list()) {
       this.certificateRepository!.delete(certificate.id, deletedBy);
     }
-    for (const ipFilter of this.ipFilterRepository!.list()) {
-      this.ipFilterRepository!.delete(ipFilter.id, deletedBy);
-    }
     for (const scanMode of this.scanModeRepository!.findAll()) {
       if (scanMode.id === RESERVED_SCAN_MODE_ID) continue;
       this.scanModeRepository!.delete(scanMode.id, deletedBy);
@@ -650,7 +667,7 @@ export default class ConfigImportService {
   }
 
   /**
-   * Recreates every in-scope section from the configuration, in FK-safe order: scan modes → ip filters →
+   * Recreates every in-scope section from the configuration, in FK-safe order: scan modes →
    * certificates → transformers → south connectors (+ items/groups, then their configuration workflows
    * and item ownership) → north connectors → history queries → users. Every entity is written under its
    * original exported id.
@@ -669,10 +686,6 @@ export default class ConfigImportService {
       } else {
         this.scanModeRepository!.create(scanMode.settings, importedBy, scanMode.oIBusInternalId);
       }
-    }
-
-    for (const ipFilter of config.ipFilters) {
-      this.ipFilterRepository!.create(ipFilter.settings, importedBy, ipFilter.oIBusInternalId);
     }
 
     for (const certificate of config.certificates) {

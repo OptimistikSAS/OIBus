@@ -18,6 +18,12 @@ import { SelectOrCreateComponent } from '../../shared/form/select-or-create/sele
 import { ModalService } from '../../shared/modal.service';
 import { NotificationService } from '../../shared/notification.service';
 import { PortRedirectModalComponent } from '../../shared/port-redirect-modal/port-redirect-modal.component';
+import {
+  AllowedAddressesComponent,
+  allowedAddressesForm,
+  setAllowedAddresses,
+  toAllowedAddresses
+} from '../allowed-addresses/allowed-addresses.component';
 
 /** Whether HTTPS can be served with a certificate: active, presented as a server */
 function isServerCertificate(certificate: CertificateDTO): boolean {
@@ -29,7 +35,14 @@ function isServerCertificate(certificate: CertificateDTO): boolean {
   templateUrl: './edit-engine-web-server-modal.component.html',
   styleUrl: './edit-engine-web-server-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, TranslateDirective, ReactiveFormsModule, OI_FORM_VALIDATION_DIRECTIVES, SelectOrCreateComponent]
+  imports: [
+    TranslatePipe,
+    TranslateDirective,
+    ReactiveFormsModule,
+    OI_FORM_VALIDATION_DIRECTIVES,
+    SelectOrCreateComponent,
+    AllowedAddressesComponent
+  ]
 })
 export class EditEngineWebServerModalComponent {
   private readonly modal = inject(NgbActiveModal);
@@ -69,7 +82,9 @@ export class EditEngineWebServerModalComponent {
     certificateId: [null as string | null, Validators.required],
     certificatePath: [null as string | null, Validators.required],
     privateKeyPath: [null as string | null, Validators.required],
-    enableContentEndpoint: [false as boolean]
+    allowedAddresses: allowedAddressesForm(this.fb),
+    contentEndpointEnabled: [false as boolean],
+    contentEndpointAllowedAddresses: allowedAddressesForm(this.fb)
   });
 
   /** Signals of the controls showing the https fields, for the template (the form is also patched by `initialize()`) */
@@ -77,11 +92,18 @@ export class EditEngineWebServerModalComponent {
   readonly certificateSource = toSignal(this.form.controls.certificateSource.valueChanges, {
     initialValue: this.form.controls.certificateSource.value
   });
+  readonly contentEndpointEnabled = toSignal(this.form.controls.contentEndpointEnabled.valueChanges, {
+    initialValue: this.form.controls.contentEndpointEnabled.value
+  });
+  /** OIBus started with the ignoreIpFilters option does not check the allowed addresses */
+  readonly ignoreAllowedAddresses = toSignal(this.engineService.getInfo().pipe(map(info => info.ignoreIpFilters)), { initialValue: false });
 
   constructor() {
     this.updateHttpsControls();
     this.form.controls.httpsEnabled.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.updateHttpsControls());
     this.form.controls.certificateSource.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.updateHttpsControls());
+    this.updateContentEndpointControls();
+    this.form.controls.contentEndpointEnabled.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.updateContentEndpointControls());
   }
 
   initialize(settings: EngineSettingsDTO) {
@@ -94,8 +116,12 @@ export class EditEngineWebServerModalComponent {
       certificateId: https.certificateId,
       certificatePath: https.certificatePath,
       privateKeyPath: https.privateKeyPath,
-      enableContentEndpoint: settings.webServer.enableContentEndpoint
+      contentEndpointEnabled: settings.webServer.contentEndpoint.enabled
     });
+    setAllowedAddresses(this.fb, this.form.controls.allowedAddresses, settings.webServer.allowedAddresses);
+    setAllowedAddresses(this.fb, this.form.controls.contentEndpointAllowedAddresses, settings.webServer.contentEndpoint.allowedAddresses);
+    // the addresses just set are enabled
+    this.updateContentEndpointControls();
   }
 
   /** Only the certificate fields of the selected source are validated, and only when https is enabled */
@@ -121,6 +147,16 @@ export class EditEngineWebServerModalComponent {
     }
   }
 
+  /** The addresses allowed on the content endpoints are kept, but only validated when they are enabled */
+  private updateContentEndpointControls() {
+    const { contentEndpointEnabled, contentEndpointAllowedAddresses } = this.form.controls;
+    if (contentEndpointEnabled.value) {
+      contentEndpointAllowedAddresses.enable();
+    } else {
+      contentEndpointAllowedAddresses.disable();
+    }
+  }
+
   save() {
     if (!this.form.valid) {
       return;
@@ -133,7 +169,7 @@ export class EditEngineWebServerModalComponent {
       certificateId,
       certificatePath,
       privateKeyPath,
-      enableContentEndpoint
+      contentEndpointEnabled
     } = this.form.getRawValue();
     this.engineService
       .updateEngineWebServer({
@@ -146,7 +182,11 @@ export class EditEngineWebServerModalComponent {
           certificatePath: certificatePath || null,
           privateKeyPath: privateKeyPath || null
         },
-        enableContentEndpoint
+        allowedAddresses: toAllowedAddresses(this.form.controls.allowedAddresses),
+        contentEndpoint: {
+          enabled: contentEndpointEnabled,
+          allowedAddresses: toAllowedAddresses(this.form.controls.contentEndpointAllowedAddresses)
+        }
       })
       .subscribe(result => {
         if (result.needsRedirect && result.newPort && result.newProtocol) {

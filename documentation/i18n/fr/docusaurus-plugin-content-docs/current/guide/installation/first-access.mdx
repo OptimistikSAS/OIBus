@@ -42,7 +42,7 @@ La page du moteur est le centre de contrôle des paramètres globaux d'OIBus. De
 - Le [serveur proxy](../engine/engine-settings.mdx#proxy-server)
 - Les [paramètres de journalisation](../engine/engine-settings.mdx#logging-parameters)
 - Les [modes de scan](../engine/scan-modes.mdx)
-- Les [filtres IP](../engine/ip-filters.mdx)
+- Les [adresses autorisées](../engine/allowed-addresses.mdx)
 - Les certificats
 - Les transformateurs
 
@@ -60,8 +60,9 @@ redémarrage arrêtera le processus sans le relancer automatiquement.
 :::
 
 :::tip Autoriser l'accès à distance
-Pour accéder à OIBus depuis une autre machine, ajoutez un filtre IP — y compris via curl pour les configurations automatisées.
-Consultez [Filtres IP](../engine/ip-filters.mdx) pour plus de détails.
+Pour accéder à OIBus depuis une autre machine, ajoutez son adresse aux adresses autorisées du serveur web — y compris
+via curl pour les configurations automatisées. Consultez [Adresses autorisées](../engine/allowed-addresses.mdx) pour plus
+de détails.
 :::
 
 ### Métriques du moteur {#engine-metrics}

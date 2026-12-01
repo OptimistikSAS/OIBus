@@ -2324,6 +2324,7 @@
     },
     "web-server-settings": {
       "title": "Serveur web",
+      "connection": "Connexion",
       "auth-token-duration": "Durée d'authentification",
       "auth-token-duration-options": {
         "1h": "1 heure",
@@ -2349,7 +2350,10 @@
       "content-endpoint": "Points d'accès de contenu",
       "content-endpoint-enabled": "Activer les points d'accès de contenu",
       "content-endpoint-hint": "Permet à des systèmes externes d'envoyer des fichiers et du contenu JSON aux Norths via l'API OIBus (/api/content). Désactivés, ces appels sont rejetés et l'API OIBus n'est pas proposée comme source des transformateurs.",
-      "file-hint": "Fichiers PEM (le certificat peut être suivi de sa chaîne de certification, la clé privée ne doit pas être chiffrée). Un chemin relatif est résolu depuis le dossier de données d'OIBus."
+      "content-endpoint-allowed-addresses": "Autorisées sur les points d'accès de contenu",
+      "content-endpoint-allowed-addresses-hint": "Les adresses distantes autorisées à envoyer du contenu, vérifiées à la place de celles du serveur web. Les connexions locales sont toujours autorisées.",
+      "file-hint": "Fichiers PEM (le certificat peut être suivi de sa chaîne de certification, la clé privée ne doit pas être chiffrée). Un chemin relatif est résolu depuis le dossier de données d'OIBus.",
+      "allowed-addresses-hint": "Les adresses distantes autorisées à accéder à l'interface web et à l'API d'OIBus, hors points d'accès de contenu. Les connexions locales sont toujours autorisées. Une adresse est une adresse IP (192.168.1.10) ou une plage en notation CIDR (192.168.1.0/24, fd00::/8)."
     },
     "proxy-settings": {
       "title": "Serveur proxy",
@@ -2362,7 +2366,8 @@
       "forward-proxy-enabled": "Transférer vers un proxy en amont",
       "forward-proxy-url": "URL",
       "forward-proxy-username": "Nom d'utilisateur",
-      "forward-proxy-password": "Mot de passe"
+      "forward-proxy-password": "Mot de passe",
+      "allowed-addresses-hint": "Les adresses distantes autorisées à utiliser le serveur proxy. Les connexions locales sont toujours autorisées. Une adresse est une adresse IP (192.168.1.10) ou une plage en notation CIDR (192.168.1.0/24, fd00::/8)."
     },
     "logger": {
       "title": "Journalisation et audit",
@@ -2693,28 +2698,15 @@
         }
       }
     },
-    "ip-filter": {
-      "list": "Filtres IP",
-      "title-create": "Créer un filtre IP",
-      "title-edit": "Modifier le filtre IP",
-      "confirm-deletion": "Êtes-vous sûr de vouloir supprimer le filtre IP {{ address }} ? Assurez-vous au préalable qu'il n'est pas utilisé.",
-      "updated": "Filtre IP {{ address }} mis à jour avec succès",
-      "created": "Filtre IP {{ address }} créé avec succès",
-      "deleted": "Filtre IP {{ address }} supprimé",
-      "none": "Aucun filtre IP",
-      "disabled": "Le filtrage IP est désactivé sur cet OIBus (démarré avec --ignoreIpFilters). Les filtres IP existants ne sont pas appliqués et ne peuvent pas être configurés ici.",
-      "name": "Nom",
-      "description": "Description",
+    "allowed-addresses": {
+      "title": "Adresses autorisées",
       "address": "Adresse",
-      "created-by": "Créé par",
-      "created-at": "Créé le",
-      "updated-at": "Mis à jour le",
-      "tooltips": {
-        "add": "Ajouter un nouveau filtre IP",
-        "edit": "Modifier le filtre IP",
-        "delete": "Supprimer le filtre IP",
-        "audit": "Voir l'historique d'audit du filtre IP"
-      }
+      "description": "Description",
+      "add": "Ajouter une adresse",
+      "remove": "Retirer l'adresse",
+      "none": "Aucune adresse : seules les connexions locales sont autorisées.",
+      "local-only": "Connexions locales uniquement",
+      "ignored": "OIBus a été démarré avec --ignoreIpFilters : les adresses autorisées ne sont pas vérifiées."
     },
     "transformer": {
       "created-by": "Créé par",
@@ -2726,8 +2718,8 @@
       "import": {
         "button": "Importer la configuration",
         "title": "Importer la configuration",
-        "warning": "Cela remplace tous les connecteurs, requêtes d'historique, modes de scan, filtres IP, transformateurs, certificats, utilisateurs et paramètres du moteur de cette instance et ne peut pas être annulé.",
-        "confirm-message": "Cela remplace tous les connecteurs, requêtes d'historique, modes de scan, filtres IP, transformateurs, certificats, utilisateurs et paramètres du moteur de cette instance et ne peut pas être annulé. Êtes-vous sûr de vouloir continuer ?",
+        "warning": "Cela remplace tous les connecteurs, requêtes d'historique, modes de scan, transformateurs, certificats, utilisateurs et paramètres du moteur de cette instance et ne peut pas être annulé.",
+        "confirm-message": "Cela remplace tous les connecteurs, requêtes d'historique, modes de scan, transformateurs, certificats, utilisateurs et paramètres du moteur de cette instance et ne peut pas être annulé. Êtes-vous sûr de vouloir continuer ?",
         "file": "Fichier de configuration",
         "file-too-large": "Le fichier sélectionné est trop volumineux. La taille maximale est de {{ maxSize }} Mo",
         "success": "Configuration importée avec succès.",
@@ -2747,7 +2739,6 @@
           "north": "Connecteurs North",
           "history": "Requêtes d'historique",
           "scan-modes": "Modes d'acquisition",
-          "ip-filters": "Filtres IP",
           "certificates": "Certificats",
           "transformers": "Transformateurs personnalisés",
           "users": "Utilisateurs",
@@ -2827,7 +2818,6 @@
       "history_query_item": "Point de requête d'historique",
       "history_query_transformer": "Transformateur de requête d'historique",
       "scan_mode": "Mode de scan",
-      "ip_filter": "Filtre IP",
       "certificate": "Certificat",
       "user": "Utilisateur",
       "transformer": "Transformateur",
@@ -2892,9 +2882,6 @@
       "create-scan-mode": "Créer un mode de scan",
       "update-scan-mode": "Mettre à jour le mode de scan",
       "delete-scan-mode": "Supprimer le mode de scan",
-      "create-ip-filter": "Créer un filtre IP",
-      "update-ip-filter": "Mettre à jour le filtre IP",
-      "delete-ip-filter": "Supprimer le filtre IP",
       "create-certificate": "Créer un certificat",
       "import-certificate": "Importer un certificat",
       "update-certificate": "Mettre à jour le certificat",
@@ -3657,7 +3644,7 @@
           },
           "manageAccess": {
             "label": "Gérer les accès",
-            "description": "Modifier les paramètres du serveur web et les filtres IP, qui contrôlent qui peut accéder à cet OIBus"
+            "description": "Modifier les paramètres du serveur web et leurs adresses autorisées, qui contrôlent qui peut accéder à cet OIBus"
           },
           "manageRegistration": {
             "label": "Gérer l'enregistrement",
@@ -3752,9 +3739,6 @@
           "north": {
             "north-id": "ID du connecteur North : {{ northConnectorId }}",
             "enabled": "Activé : {{ enabled }}"
-          },
-          "ip-filter": {
-            "ip-filter-id": "ID du filtre IP : {{ ipFilterId }}"
           },
           "certificate": {
             "certificate-id": "ID du certificat : {{ certificateId }}"
@@ -3891,6 +3875,7 @@
       "all-access-control-tag-keys-must-be-valued": "Toutes les clés de tag utilisées pour le contrôle d'accès doivent avoir une valeur. Clé(s) de tag manquante(s) : {{ missingTagKeys }}.",
       "parsing-processor-error": "Le processeur d'analyse n'est pas valide. {{ error }}",
       "must-be-unique": "Doit être unique",
+      "invalid-address": "Doit être une adresse IP (192.168.1.10) ou une plage en notation CIDR (192.168.1.0/24)",
       "resolve-pending-changes": "Veuillez valider ou annuler les modifications en attente avant d'enregistrer",
       "bad-start-date-range": "L'heure de début doit être antérieure à l'heure de fin",
       "bad-end-date-range": "L'heure de fin doit être postérieure à l'heure de début",

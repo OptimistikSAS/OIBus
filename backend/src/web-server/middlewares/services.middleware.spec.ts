@@ -17,7 +17,6 @@ describe('createInjectServicesMiddleware', () => {
       services.configurationWorkflowRunService,
       services.configurationWorkflowService,
       services.historyQueryService,
-      services.ipFilterService,
       services.logService,
       services.northService,
       services.oIAnalyticsCommandService,
@@ -43,7 +42,6 @@ describe('createInjectServicesMiddleware', () => {
     assert.strictEqual(req.services.configurationWorkflowRunService, services.configurationWorkflowRunService);
     assert.strictEqual(req.services.configurationWorkflowService, services.configurationWorkflowService);
     assert.strictEqual(req.services.historyQueryService, services.historyQueryService);
-    assert.strictEqual(req.services.ipFilterService, services.ipFilterService);
     assert.strictEqual(req.services.logService, services.logService);
     assert.strictEqual(req.services.northService, services.northService);
     assert.strictEqual(req.services.oIAnalyticsCommandService, services.oIAnalyticsCommandService);

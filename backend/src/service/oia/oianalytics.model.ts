@@ -9,7 +9,6 @@ import {
   EngineWebServerCommandDTO
 } from '../../../shared/model/api/engine.model';
 import { HistoryQueryCommandDTO, HistoryQueryItemCommandDTO } from '../../../shared/model/api/history-query.model';
-import { IPFilterCommandDTO } from '../../../shared/model/api/ip-filter.model';
 import { NorthConnectorCommandDTO } from '../../../shared/model/api/north-connector.model';
 import { ScanModeCommandDTO } from '../../../shared/model/api/scan-mode.model';
 import { SouthConnectorCommandDTO, SouthConnectorItemCommandDTO } from '../../../shared/model/api/south-connector.model';
@@ -55,9 +54,6 @@ export const OIANALYTICS_FETCH_COMMAND_TYPES = [
   'create-scan-mode',
   'update-scan-mode',
   'delete-scan-mode',
-  'create-ip-filter',
-  'update-ip-filter',
-  'delete-ip-filter',
   'create-certificate',
   'import-certificate',
   'update-certificate',
@@ -178,22 +174,6 @@ export interface OIAnalyticsFetchUpdateScanModeCommandDTO extends BaseOIAnalytic
 export interface OIAnalyticsFetchDeleteScanModeCommandDTO extends BaseOIAnalyticsFetchCommandDTO {
   type: 'delete-scan-mode';
   scanModeId: string;
-}
-
-export interface OIAnalyticsFetchCreateIPFilterCommandDTO extends BaseOIAnalyticsFetchCommandDTO {
-  type: 'create-ip-filter';
-  commandContent: IPFilterCommandDTO;
-}
-
-export interface OIAnalyticsFetchUpdateIPFilterCommandDTO extends BaseOIAnalyticsFetchCommandDTO {
-  type: 'update-ip-filter';
-  ipFilterId: string;
-  commandContent: IPFilterCommandDTO;
-}
-
-export interface OIAnalyticsFetchDeleteIPFilterCommandDTO extends BaseOIAnalyticsFetchCommandDTO {
-  type: 'delete-ip-filter';
-  ipFilterId: string;
 }
 
 export interface OIAnalyticsFetchCreateCertificateCommandDTO extends BaseOIAnalyticsFetchCommandDTO {
@@ -466,9 +446,6 @@ export type OIAnalyticsFetchCommandDTO =
   | OIAnalyticsFetchCreateScanModeCommandDTO
   | OIAnalyticsFetchUpdateScanModeCommandDTO
   | OIAnalyticsFetchDeleteScanModeCommandDTO
-  | OIAnalyticsFetchCreateIPFilterCommandDTO
-  | OIAnalyticsFetchUpdateIPFilterCommandDTO
-  | OIAnalyticsFetchDeleteIPFilterCommandDTO
   | OIAnalyticsFetchCreateCertificateCommandDTO
   | OIAnalyticsFetchImportCertificateCommandDTO
   | OIAnalyticsFetchUpdateCertificateCommandDTO

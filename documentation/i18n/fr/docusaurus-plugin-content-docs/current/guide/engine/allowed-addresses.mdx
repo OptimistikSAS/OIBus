@@ -1,0 +1,117 @@
+---
+sidebar_position: 3
+---
+
+import AllowedAddressTester from '../../../../../../src/components/AllowedAddressTester/index';
+
+# Adresses autorisées
+
+Par défaut, OIBus n'accepte que les connexions provenant de la machine locale. Une machine distante n'atteint un
+service d'OIBus que si son adresse est autorisée sur ce service. Chaque service a sa propre liste d'adresses
+autorisées, modifiée avec ses paramètres dans les [paramètres du moteur](./engine-settings.mdx) :
+
+| Service                                                              | Ce que permettent les adresses autorisées                                                                                |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| [Serveur web](./engine-settings.mdx#web-server)                      | Accéder à l'interface web et à l'API d'OIBus, pour le configurer (hors points d'accès de contenu).                       |
+| [Points d'accès de contenu](./engine-settings.mdx#content-endpoints) | Envoyer des fichiers et du contenu JSON aux connecteurs North via l'API OIBus (`/api/content`), lorsqu'ils sont activés. |
+| [Serveur proxy](./engine-settings.mdx#proxy-server)                  | Utiliser OIBus comme proxy, lorsqu'il est activé.                                                                        |
+
+Les listes sont indépendantes : une adresse autorisée à envoyer du contenu n'atteint pas l'interface web, et une
+adresse autorisée sur l'interface web n'envoie pas de contenu si elle n'est pas aussi autorisée sur les points d'accès
+de contenu. Une requête provenant d'une adresse non autorisée est rejetée (HTTP 403).
+
+:::info Les connexions locales sont toujours autorisées
+Les connexions provenant de la machine qui exécute OIBus (`127.0.0.1` et `::1`, quelle que soit leur notation) sont
+toujours autorisées, sur chaque service. Une liste vide n'autorise donc que les connexions locales.
+:::
+
+## Format de l'adresse {#address-format}
+
+Chaque adresse autorisée a une **adresse** et une **description** libre (par ex. `Production SCADA server`).
+L'adresse est soit une adresse IP, soit une plage d'adresses en notation CIDR :
+
+| Format     | Exemple          | Autorise                                                                     |
+| ---------- | ---------------- | ---------------------------------------------------------------------------- |
+| IPv4       | `192.168.1.100`  | Uniquement cette adresse                                                     |
+| Plage IPv4 | `192.168.1.0/24` | Toutes les adresses de `192.168.1.0` à `192.168.1.255`                       |
+| IPv6       | `2001:db8::1`    | Uniquement cette adresse, quelle que soit sa notation                        |
+| Plage IPv6 | `fd00::/8`       | Toutes les adresses commençant par `fd`                                      |
+| Toutes     | `::/0`           | Toutes les adresses, IPv4 comprises (`0.0.0.0/0` : toutes les adresses IPv4) |
+
+:::note Équivalence IPv4 et IPv6
+Une adresse ou une plage IPv4 correspond aussi à la forme IPv6 mappée IPv4 des adresses (`::ffff:192.168.1.100`), la
+forme sous laquelle OIBus voit les clients IPv4 lorsqu'il écoute sur les deux versions d'IP : une seule entrée couvre
+les deux types de connexion.
+:::
+
+Une même adresse ne peut pas figurer deux fois dans une liste, et une adresse qui n'est ni une adresse IP ni une plage
+CIDR est rejetée à l'enregistrement des paramètres.
+
+## Modifier les adresses autorisées {#editing-the-allowed-addresses}
+
+Les adresses autorisées se modifient dans les paramètres de leur service, sur la page **Moteur** : **Serveur web**
+(pour le serveur web et les points d'accès de contenu) et **Serveur proxy**. Les modifications s'appliquent aux
+requêtes suivantes, sans redémarrer OIBus ni son serveur web.
+
+:::warning Conserver votre propre accès
+OIBus refuse les paramètres du serveur web qui n'autoriseraient plus l'adresse depuis laquelle ils sont enregistrés,
+afin qu'un utilisateur qui les modifie à distance ne perde pas l'accès à OIBus, de même qu'une
+[configuration importée](./config-export-import.mdx) dont le serveur web n'autoriserait plus l'adresse depuis laquelle
+elle est importée. Pour retirer malgré tout cette adresse, enregistrez les paramètres depuis la machine qui exécute OIBus.
+:::
+
+## Modifier les adresses autorisées via l'API {#editing-the-allowed-addresses-with-the-api}
+
+Les paramètres du serveur web, adresses autorisées comprises, peuvent aussi être mis à jour via l'API, par exemple pour
+autoriser un réseau lors d'une installation automatisée. Chaque point de terminaison de l'API OIBus nécessite une
+authentification (Basic ou jeton Bearer) :
+
+```bash title="Allow a network to reach the web server"
+curl --insecure --location --request PUT 'https://localhost:2223/api/engine/web-server' \
+--user 'admin:<password>' \
+--header 'Content-Type: application/json' \
+--data '{
+  "port": 2223,
+  "authTokenDuration": "7d",
+  "allowedAddresses": [{ "address": "192.168.1.0/24", "description": "Plant network" }]
+}'
+```
+
+Les paramètres HTTPS et des points d'accès de contenu, absents de cette requête, sont conservés. Les adresses
+autorisées sur le serveur proxy se mettent à jour de la même manière avec `PUT /api/engine/proxy`.
+
+:::info
+Pour une liste complète des points de terminaison disponibles, consultez la
+[page de documentation de l'API](../../api/index.mdx).
+:::
+
+:::danger Accès ouvert et serveur proxy
+Autoriser toutes les adresses (`0.0.0.0/0`) sur le serveur proxy permet à n'importe quelle machine du réseau de relayer
+du trafic à travers OIBus. Le serveur proxy peut aussi exiger un nom d'utilisateur et un mot de passe (voir
+[Authentification](./engine-settings.mdx#authentication)) : s'ils sont laissés vides, tout hôte autorisé peut
+l'utiliser. Restreignez toujours le serveur proxy aux machines qui en ont besoin.
+:::
+
+:::note Ne pas vérifier les adresses autorisées
+Si OIBus est démarré avec l'option `--ignoreIpFilters`, les adresses autorisées ne sont vérifiées sur aucun service :
+toute adresse les atteint. Les paramètres l'indiquent, et les adresses autorisées restent modifiables, pour s'appliquer
+une fois OIBus démarré sans cette option.
+:::
+
+:::tip Bonnes pratiques
+
+- Autorisez la plage la plus restreinte qui couvre vos besoins (par ex. `192.168.10.0/24` plutôt que `0.0.0.0/0`).
+- N'autorisez sur les points d'accès de contenu que les systèmes qui envoient des données, et sur le serveur proxy que
+  les machines qui l'utilisent : ils n'ont pas besoin de l'interface web.
+- Ajoutez une description claire à chaque adresse pour pouvoir identifier et nettoyer les entrées obsolètes plus tard.
+
+:::
+
+## Tester les adresses autorisées {#test-the-allowed-addresses}
+
+Utilisez le testeur ci-dessous pour vérifier quelles adresses une liste autorise avant de l'appliquer à une instance en
+production. Saisissez une adresse autorisée par ligne, puis l'adresse IP que vous souhaitez vérifier, et cliquez sur
+**Tester**. Le testeur applique la même correspondance qu'OIBus : les connexions locales sont toujours autorisées, et
+une adresse ou une plage IPv4 correspond aussi à la forme IPv6 mappée IPv4 des adresses.
+
+<AllowedAddressTester />

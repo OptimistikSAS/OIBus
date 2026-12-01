@@ -41,12 +41,21 @@ class EditEngineWebServerModalTester {
   readonly certificatePath = this.root.getByLabelText('Certificate file');
   readonly privateKeyPath = this.root.getByLabelText('Private key file');
   readonly enableContentEndpoint = this.root.getByLabelText('Enable the content endpoints');
+  readonly addWebServerAddress = this.root.getByCss('#web-server-add');
+  readonly addContentEndpointAddress = this.root.getByCss('#content-endpoint-add');
+  readonly addresses = this.root.getByRole('textbox', { name: 'Address' });
+  readonly descriptions = this.root.getByRole('textbox', { name: 'Description' });
+  readonly removeButtons = this.root.getByRole('button', { name: 'Remove the address' });
   readonly saveButton = this.root.getByRole('button', { name: 'Save' });
   readonly cancelButton = this.root.getByRole('button', { name: 'Cancel' });
 
-  initialize(https: EngineSettingsDTO['webServer']['https'] = HTTP, enableContentEndpoint = false) {
+  initialize(
+    https: EngineSettingsDTO['webServer']['https'] = HTTP,
+    contentEndpoint: EngineSettingsDTO['webServer']['contentEndpoint'] = { enabled: false, allowedAddresses: [] },
+    allowedAddresses: EngineSettingsDTO['webServer']['allowedAddresses'] = []
+  ) {
     this.fixture.componentInstance.initialize(
-      buildEngineSettings({ webServer: { port: 2223, authTokenDuration: '1d', https, enableContentEndpoint } })
+      buildEngineSettings({ webServer: { port: 2223, authTokenDuration: '1d', https, allowedAddresses, contentEndpoint } })
     );
   }
 }
@@ -61,6 +70,7 @@ describe('EditEngineWebServerModalComponent', () => {
   beforeEach(() => {
     activeModal = createMock(NgbActiveModal);
     engineService = createMock(EngineService);
+    engineService.getInfo.mockReturnValue(of(testData.engine.oIBusInfo));
     certificateService = createMock(CertificateService, { created: signal([]) });
     certificateService.list.mockReturnValue(of(testData.certificates.list));
     notificationService = createMock(NotificationService);
@@ -129,18 +139,111 @@ describe('EditEngineWebServerModalComponent', () => {
       port: 2223,
       authTokenDuration: '30d',
       https: HTTP,
-      enableContentEndpoint: false
+      allowedAddresses: [],
+      contentEndpoint: { enabled: false, allowedAddresses: [] }
     });
     expect(notificationService.success).toHaveBeenCalledWith('engine.updated');
     expect(activeModal.close).toHaveBeenCalled();
   });
 
-  test('should initialize and save the content endpoint setting', async () => {
+  test('should initialize and save the content endpoint setting, keeping its allowed addresses', async () => {
     engineService.updateEngineWebServer.mockReturnValue(of({ needsRedirect: false, newPort: null, newProtocol: null }));
     const tester = new EditEngineWebServerModalTester();
-    tester.initialize(HTTP, true);
+    tester.initialize(HTTP, { enabled: true, allowedAddresses: [{ address: '10.0.0.12', description: 'MES' }] });
 
     await expect.element(tester.enableContentEndpoint).toBeChecked();
+    await expect.element(tester.addresses).toHaveValue('10.0.0.12');
+    await tester.enableContentEndpoint.click();
+    await expect.element(tester.addresses).not.toBeInTheDocument();
+    await tester.saveButton.click();
+
+    expect(engineService.updateEngineWebServer).toHaveBeenCalledWith({
+      port: 2223,
+      authTokenDuration: '1d',
+      https: HTTP,
+      allowedAddresses: [],
+      contentEndpoint: { enabled: false, allowedAddresses: [{ address: '10.0.0.12', description: 'MES' }] }
+    });
+  });
+
+  test('should edit the addresses allowed on the web server', async () => {
+    engineService.updateEngineWebServer.mockReturnValue(of({ needsRedirect: false, newPort: null, newProtocol: null }));
+    const tester = new EditEngineWebServerModalTester();
+    tester.initialize(HTTP, undefined, [
+      { address: '192.168.1.0/24', description: 'Plant' },
+      { address: '192.168.2.10', description: 'Removed' }
+    ]);
+
+    await expect.element(tester.addresses).toHaveLength(2);
+    await tester.removeButtons.nth(1).click();
+    await tester.addWebServerAddress.click();
+    await tester.addresses.nth(1).fill(' fd00::/8 ');
+    await tester.descriptions.nth(1).fill('IPv6 network');
+    await tester.saveButton.click();
+
+    expect(engineService.updateEngineWebServer).toHaveBeenCalledWith({
+      port: 2223,
+      authTokenDuration: '1d',
+      https: HTTP,
+      allowedAddresses: [
+        { address: '192.168.1.0/24', description: 'Plant' },
+        { address: 'fd00::/8', description: 'IPv6 network' }
+      ],
+      contentEndpoint: { enabled: false, allowedAddresses: [] }
+    });
+  });
+
+  test('should tell that only local connections are allowed without address', async () => {
+    const tester = new EditEngineWebServerModalTester();
+    tester.initialize();
+
+    await expect.element(tester.root.getByTestId('web-server-none')).toMatchTextContent('No address: only local connections are allowed.');
+  });
+
+  test('should not save an invalid or repeated address', async () => {
+    const tester = new EditEngineWebServerModalTester();
+    tester.initialize(HTTP, undefined, [{ address: '192.168.1.0/24', description: '' }]);
+
+    await tester.addWebServerAddress.click();
+    await tester.addresses.nth(1).fill('192.168.1.*');
+    await tester.saveButton.click();
+
+    await expect.element(tester.root.getByText(/^Must be an IP address/)).toBeInTheDocument();
+    await tester.addresses.nth(1).fill('192.168.1.0/24');
+    await tester.saveButton.click();
+
+    await expect.element(tester.root.getByText('Must be unique')).toBeInTheDocument();
+    expect(engineService.updateEngineWebServer).not.toHaveBeenCalled();
+  });
+
+  test('should add an address allowed on the content endpoints once they are enabled', async () => {
+    engineService.updateEngineWebServer.mockReturnValue(of({ needsRedirect: false, newPort: null, newProtocol: null }));
+    const tester = new EditEngineWebServerModalTester();
+    tester.initialize();
+
+    await expect.element(tester.addContentEndpointAddress).not.toBeInTheDocument();
+    await tester.enableContentEndpoint.click();
+    await tester.addContentEndpointAddress.click();
+    await tester.addresses.fill('10.0.0.12');
+    await tester.saveButton.click();
+
+    expect(engineService.updateEngineWebServer).toHaveBeenCalledWith({
+      port: 2223,
+      authTokenDuration: '1d',
+      https: HTTP,
+      allowedAddresses: [],
+      contentEndpoint: { enabled: true, allowedAddresses: [{ address: '10.0.0.12', description: '' }] }
+    });
+  });
+
+  test('should leave out the invalid addresses of the disabled content endpoints', async () => {
+    engineService.updateEngineWebServer.mockReturnValue(of({ needsRedirect: false, newPort: null, newProtocol: null }));
+    const tester = new EditEngineWebServerModalTester();
+    tester.initialize(HTTP, { enabled: true, allowedAddresses: [{ address: '10.0.0.12', description: 'MES' }] });
+
+    await tester.addContentEndpointAddress.click();
+    await tester.addContentEndpointAddress.click();
+    await tester.addresses.nth(2).fill('10.0.0.12');
     await tester.enableContentEndpoint.click();
     await tester.saveButton.click();
 
@@ -148,8 +251,17 @@ describe('EditEngineWebServerModalComponent', () => {
       port: 2223,
       authTokenDuration: '1d',
       https: HTTP,
-      enableContentEndpoint: false
+      allowedAddresses: [],
+      contentEndpoint: { enabled: false, allowedAddresses: [{ address: '10.0.0.12', description: 'MES' }] }
     });
+  });
+
+  test('should tell when OIBus does not check the allowed addresses', async () => {
+    engineService.getInfo.mockReturnValue(of({ ...testData.engine.oIBusInfo, ignoreIpFilters: true }));
+    const tester = new EditEngineWebServerModalTester();
+    tester.initialize();
+
+    await expect.element(tester.root.getByText(/started with --ignoreIpFilters/)).toBeInTheDocument();
   });
 
   test('should close and open the redirect modal when the port changed', async () => {
@@ -167,7 +279,8 @@ describe('EditEngineWebServerModalComponent', () => {
       port: 3333,
       authTokenDuration: '1d',
       https: HTTP,
-      enableContentEndpoint: false
+      allowedAddresses: [],
+      contentEndpoint: { enabled: false, allowedAddresses: [] }
     });
     expect(activeModal.close).toHaveBeenCalled();
     expect(openSpy).toHaveBeenCalledWith(PortRedirectModalComponent, { backdrop: 'static', keyboard: false });
@@ -196,7 +309,8 @@ describe('EditEngineWebServerModalComponent', () => {
       port: 2223,
       authTokenDuration: '1d',
       https: { ...HTTP, enabled: true, certificateId: testData.certificates.list[0].id },
-      enableContentEndpoint: false
+      allowedAddresses: [],
+      contentEndpoint: { enabled: false, allowedAddresses: [] }
     });
     expect(redirectComponent.initialize).toHaveBeenCalledWith(2223, 'https');
   });
@@ -229,7 +343,8 @@ describe('EditEngineWebServerModalComponent', () => {
         certificatePath: '/etc/oibus/oibus.crt',
         privateKeyPath: '/etc/oibus/oibus.key'
       },
-      enableContentEndpoint: false
+      allowedAddresses: [],
+      contentEndpoint: { enabled: false, allowedAddresses: [] }
     });
   });
 
@@ -256,7 +371,8 @@ describe('EditEngineWebServerModalComponent', () => {
       port: 2223,
       authTokenDuration: '1d',
       https: { ...https, enabled: false },
-      enableContentEndpoint: false
+      allowedAddresses: [],
+      contentEndpoint: { enabled: false, allowedAddresses: [] }
     });
   });
 

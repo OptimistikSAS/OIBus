@@ -1,5 +1,7 @@
 import path from 'node:path';
 
+import { AllowedAddress, getAllowedAddressFamily } from '../../../../../shared/model/domain/engine.model';
+
 import fileToFileManifest from '../../../../transformers/file/file-to-file/manifest';
 import fileToMqttManifest from '../../../../transformers/file/file-to-mqtt/manifest';
 import fileToOianalyticsManifest from '../../../../transformers/file/file-to-oianalytics/manifest';
@@ -2059,6 +2061,80 @@ function usesOIBusApi(config: JsonObject): boolean {
   return used;
 }
 
+const IPV4_MAPPED_ADDRESS = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i;
+const IPV4_BYTE = /^(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/;
+
+/** Whether a part of an IPv4 pattern (between dots, `*` matching any digits) can match a byte of an address */
+const canMatchAByte = (part: string): boolean => {
+  if (IPV4_BYTE.test(part)) return true;
+  if (!/^[\d*]*\*[\d*]*$/.test(part)) return false;
+  const regex = new RegExp(`^${part.replace(/\*/g, '\\d*')}$`);
+  return Array.from({ length: 256 }, (_, byte) => String(byte)).some(byte => regex.test(byte));
+};
+
+/**
+ * The IP filters (patterns where `*` matches any characters) become allowed addresses: IP addresses and CIDR ranges. A
+ * filter allowing every address (`*`) allows `0.0.0.0/0` and `::/0`. An IPv4 pattern becomes the range of its leading
+ * complete bytes (`192.168.1.*` → `192.168.1.0/24`), wider than the pattern when another byte follows them or one is
+ * partly given (`192.168.1*` → `192.168.0.0/16`): its description then tells the pattern it was converted from, for the
+ * user to narrow it. A filter that is neither (an IPv6 pattern, a pattern starting with `*`), or which never matched an
+ * address (`192.168.01.*`: no byte is written `01`), is dropped, rather than allowing addresses it did not. Mirrors `replaceIpFiltersByAllowedAddresses` in the entity migration of the same version.
+ */
+export function toAllowedAddresses(ipFilters: Array<{ address: string; description: string | null }>): Array<AllowedAddress> {
+  const allowedAddresses: Array<AllowedAddress> = [];
+  const add = (address: string, description: string): void => {
+    if (!allowedAddresses.some(allowed => allowed.address === address)) {
+      allowedAddresses.push({ address, description });
+    }
+  };
+  for (const ipFilter of ipFilters) {
+    const pattern = ipFilter.address.trim();
+    const description = ipFilter.description ?? '';
+    const mapped = pattern.match(IPV4_MAPPED_ADDRESS);
+    if (/^[*.]+$/.test(pattern)) {
+      add('0.0.0.0/0', description);
+      add('::/0', description);
+    } else if (mapped && getAllowedAddressFamily(mapped[1])) {
+      add(mapped[1], description);
+    } else if (getAllowedAddressFamily(pattern) && !pattern.includes('/')) {
+      add(pattern, description);
+    } else if (pattern.includes('*') && !pattern.includes(':')) {
+      const bytes = pattern.split('.');
+      const prefixBytes = bytes.findIndex(byte => !IPV4_BYTE.test(byte));
+      if (prefixBytes <= 0 || bytes.length > 4 || !bytes.every(canMatchAByte)) continue;
+      const network = [...bytes.slice(0, prefixBytes), '0', '0', '0', '0'].slice(0, 4).join('.');
+      const exact = bytes.slice(prefixBytes).every(byte => byte === '*');
+      const note = `converted from ${pattern}`;
+      add(`${network}/${prefixBytes * 8}`, exact ? description : description ? `${description} (${note})` : note);
+    }
+  }
+  return allowedAddresses;
+}
+
+/**
+ * The IP filters of the engine become the allowed addresses of its web server, content endpoints and proxy server (see
+ * `toAllowedAddresses`), which they all applied to, and the setting enabling the content endpoints moves with their
+ * allowed addresses: enabled when the OIBus API was used.
+ */
+function replaceIpFiltersByAllowedAddresses(config: JsonObject, engineSettings: JsonObject | undefined): void {
+  const ipFilters = asObjects(config.ipFilters).map(ipFilter => ipFilter.settings as { address: string; description: string | null });
+  delete config.ipFilters;
+  if (!engineSettings) return;
+  const allowedAddresses = toAllowedAddresses(ipFilters);
+  const webServer = engineSettings.webServer as JsonObject | undefined;
+  if (webServer) {
+    setMissing(webServer, 'allowedAddresses', allowedAddresses);
+    if (!webServer.contentEndpoint) {
+      webServer.contentEndpoint = {
+        enabled: (webServer.enableContentEndpoint as boolean | undefined) ?? usesOIBusApi(config),
+        allowedAddresses
+      };
+    }
+    delete webServer.enableContentEndpoint;
+  }
+  if (engineSettings.proxyServer) setMissing(engineSettings.proxyServer as JsonObject, 'allowedAddresses', allowedAddresses);
+}
+
 /**
  * The error and archive folders get their own maximum size, starting with the cache one: before, the cache maximum size
  * limited the three folders together. A size already set is kept. Mirrors `addErrorAndArchiveMaxSizes` in the entity
@@ -2095,6 +2171,8 @@ export const upgrade: ConfigUpgrade = {
     'and group the connection settings of the InfluxDB, MSSQL, MySQL, Oracle and PostgreSQL souths, with the idle timeout of their connection pool; ' +
     'move the request timeout of the MSSQL and PostgreSQL souths to their items; ' +
     'add the setting enabling the content endpoints of the web server, enabled when a North transformer applies to the OIBus API; ' +
+    'replace the IP filters by the allowed addresses (IP addresses and CIDR ranges) of the web server, content endpoints and proxy ' +
+    'server, each one allowing the former filters; ' +
     'give the error and archive folders of the North connectors and history queries their own maximum size; ' +
     'add the description of the engine; ' +
     'remove the paths of the user certificate of the OPC UA connectors, which select it in the certificate store, as their ' +
@@ -2142,9 +2220,9 @@ export const upgrade: ConfigUpgrade = {
       setMissing(engineSettings, 'auditRetentionDuration', 90);
       if (engineSettings.general) setMissing(engineSettings.general as JsonObject, 'description', null);
       if (engineSettings.logger) setMissing(engineSettings.logger as JsonObject, 'auditRetentionDuration', 90);
-      // Enabled when the OIBus API was used, before replaceIsoAndIgnoreTransformers adds a transformer applying to it to every North
-      if (engineSettings.webServer) setMissing(engineSettings.webServer as JsonObject, 'enableContentEndpoint', usesOIBusApi(config));
     }
+    // Before replaceIsoAndIgnoreTransformers adds a transformer applying to the OIBus API to every North
+    replaceIpFiltersByAllowedAddresses(config, engineSettings);
 
     forEachSouth(config, null, south => {
       const settings = south.settings as JsonObject;

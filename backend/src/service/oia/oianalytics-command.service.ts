@@ -32,7 +32,6 @@ import {
   OIBusCreateCertificateCommand,
   OIBusCreateCustomTransformerCommand,
   OIBusCreateHistoryQueryCommand,
-  OIBusCreateIPFilterCommand,
   OIBusCreateNorthConnectorCommand,
   OIBusCreateOrUpdateHistoryQuerySouthItemsFromCSVCommand,
   OIBusCreateOrUpdateSouthConnectorItemsFromCSVCommand,
@@ -41,7 +40,6 @@ import {
   OIBusDeleteCertificateCommand,
   OIBusDeleteCustomTransformerCommand,
   OIBusDeleteHistoryQueryCommand,
-  OIBusDeleteIPFilterCommand,
   OIBusDeleteNorthConnectorCommand,
   OIBusDeleteScanModeCommand,
   OIBusDeleteSouthConnectorCommand,
@@ -75,7 +73,6 @@ import {
   OIBusUpdateHistoryCacheContentCommand,
   OIBusUpdateHistoryQueryCommand,
   OIBusUpdateHistoryQueryStatusCommand,
-  OIBusUpdateIPFilterCommand,
   OIBusUpdateNorthCacheContentCommand,
   OIBusUpdateNorthConnectorCommand,
   OIBusUpdateNorthConnectorStatusCommand,
@@ -94,7 +91,6 @@ import { ConfigImportError } from '../config-transfer/config-import.service';
 import { encryptionService } from '../encryption.service';
 import type HistoryQueryService from '../history-query.service';
 import { toHistoryQueryItemDTO } from '../history-query-item-dto.utils';
-import type IPFilterService from '../ip-filter.service';
 import type NorthService from '../north.service';
 import type OIBusService from '../oibus.service';
 import type ScanModeService from '../scan-mode.service';
@@ -133,7 +129,6 @@ export default class OIAnalyticsCommandService {
     private oIAnalyticsClient: OIAnalyticsClient,
     private oIBusService: OIBusService,
     private scanModeService: ScanModeService,
-    private ipFilterService: IPFilterService,
     private certificateService: CertificateService,
     private southService: SouthService,
     private northService: NorthService,
@@ -436,15 +431,6 @@ export default class OIAnalyticsCommandService {
           break;
         case 'delete-scan-mode':
           await this.executeDeleteScanModeCommand(command);
-          break;
-        case 'create-ip-filter':
-          await this.executeCreateIPFilterCommand(command);
-          break;
-        case 'update-ip-filter':
-          await this.executeUpdateIPFilterCommand(command);
-          break;
-        case 'delete-ip-filter':
-          await this.executeDeleteIPFilterCommand(command);
           break;
         case 'create-certificate':
           await this.executeCreateCertificateCommand(command);
@@ -898,21 +884,6 @@ export default class OIAnalyticsCommandService {
   private async executeDeleteScanModeCommand(command: OIBusDeleteScanModeCommand) {
     await this.scanModeService.delete(command.scanModeId, 'oianalytics');
     this.oIAnalyticsCommandRepository.markAsCompleted(command.id, DateTime.now().toUTC().toISO(), 'Scan mode deleted successfully');
-  }
-
-  private async executeCreateIPFilterCommand(command: OIBusCreateIPFilterCommand) {
-    await this.ipFilterService.create(command.commandContent, 'oianalytics');
-    this.oIAnalyticsCommandRepository.markAsCompleted(command.id, DateTime.now().toUTC().toISO(), 'IP Filter created successfully');
-  }
-
-  private async executeUpdateIPFilterCommand(command: OIBusUpdateIPFilterCommand) {
-    await this.ipFilterService.update(command.ipFilterId, command.commandContent, 'oianalytics');
-    this.oIAnalyticsCommandRepository.markAsCompleted(command.id, DateTime.now().toUTC().toISO(), 'IP Filter updated successfully');
-  }
-
-  private async executeDeleteIPFilterCommand(command: OIBusDeleteIPFilterCommand) {
-    await this.ipFilterService.delete(command.ipFilterId, 'oianalytics');
-    this.oIAnalyticsCommandRepository.markAsCompleted(command.id, DateTime.now().toUTC().toISO(), 'IP Filter deleted successfully');
   }
 
   private async executeCreateCertificateCommand(command: OIBusCreateCertificateCommand) {
@@ -1726,25 +1697,6 @@ export const toOIBusCommandDTO = (command: OIBusCommand): OIBusCommandDTO => {
         ...toBaseOIBusCommandDTO(command),
         type: command.type,
         scanModeId: command.scanModeId
-      };
-    case 'create-ip-filter':
-      return {
-        ...toBaseOIBusCommandDTO(command),
-        type: command.type,
-        commandContent: command.commandContent
-      };
-    case 'update-ip-filter':
-      return {
-        ...toBaseOIBusCommandDTO(command),
-        type: command.type,
-        ipFilterId: command.ipFilterId,
-        commandContent: command.commandContent
-      };
-    case 'delete-ip-filter':
-      return {
-        ...toBaseOIBusCommandDTO(command),
-        type: command.type,
-        ipFilterId: command.ipFilterId
       };
     case 'create-certificate':
       return {

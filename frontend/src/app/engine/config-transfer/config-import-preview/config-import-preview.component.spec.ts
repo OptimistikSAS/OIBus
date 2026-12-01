@@ -69,7 +69,6 @@ describe('ConfigImportPreviewComponent', () => {
       north: '1',
       history: '1',
       'scan-modes': '1',
-      'ip-filters': '1',
       certificates: '0',
       transformers: '1',
       users: '1'
@@ -84,12 +83,12 @@ describe('ConfigImportPreviewComponent', () => {
 
   test('should expand and collapse a section', async () => {
     createTester();
-    await tester.open('ip-filters');
-    await expect.element(tester.toggle('ip-filters')).toHaveAttribute('aria-expanded', 'true');
-    await expect.element(tester.root.getByText('192.168.1.1')).toBeInTheDocument();
+    await tester.open('scan-modes');
+    await expect.element(tester.toggle('scan-modes')).toHaveAttribute('aria-expanded', 'true');
+    await expect.element(tester.root.getByText('every second')).toBeInTheDocument();
 
-    await tester.open('ip-filters');
-    await expect.element(tester.root.getByText('192.168.1.1')).not.toBeInTheDocument();
+    await tester.open('scan-modes');
+    await expect.element(tester.root.getByText('every second')).not.toBeInTheDocument();
   });
 
   test('should display a south connector and its sub sections', async () => {

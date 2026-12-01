@@ -9,7 +9,6 @@ import {
   RegistrationSettingsCommandDTO
 } from '../../../shared/model/api/engine.model';
 import { HistoryQueryCommandDTO, HistoryQueryItemCommandDTO } from '../../../shared/model/api/history-query.model';
-import { IPFilterCommandDTO } from '../../../shared/model/api/ip-filter.model';
 import { NorthConnectorCommandDTO } from '../../../shared/model/api/north-connector.model';
 import { ScanModeCommandDTO } from '../../../shared/model/api/scan-mode.model';
 import { SouthConnectorCommandDTO, SouthConnectorItemCommandDTO } from '../../../shared/model/api/south-connector.model';
@@ -32,7 +31,6 @@ import { OIBUS_COMMAND_TYPES } from '../../../shared/model/oia/command.model';
 import { Certificate } from '../../model/certificate.model';
 import { EngineSettings } from '../../model/engine.model';
 import { HistoryQueryEntity, HistoryQueryEntityLight } from '../../model/histor-query.model';
-import { IPFilter } from '../../model/ip-filter.model';
 import { OIBusLog } from '../../model/logs.model';
 import { NorthConnectorEntity } from '../../model/north-connector.model';
 import { OIBusCommand } from '../../model/oianalytics-command.model';
@@ -69,31 +67,6 @@ const constants = {
     DATE_3: '2020-03-25T00:00:00.000Z'
   }
 } as const;
-
-const ipFilterCommandDTO: IPFilterCommandDTO = {
-  address: '1.1.1.1',
-  description: 'my first ip filter'
-};
-const ipFilters: Array<IPFilter> = [
-  {
-    id: 'ipFilterId1',
-    address: '192.168.1.1',
-    description: 'my first ip filter',
-    createdBy: '',
-    updatedBy: '',
-    createdAt: '',
-    updatedAt: ''
-  },
-  {
-    id: 'ipFilterId2',
-    address: '*',
-    description: 'All ips',
-    createdBy: '',
-    updatedBy: '',
-    createdAt: '',
-    updatedAt: ''
-  }
-];
 
 const transformerCommandDTO: CustomTransformerCommandDTO = {
   type: 'custom',
@@ -1578,7 +1551,11 @@ const engineSettings: EngineSettings = {
       certificatePath: null,
       privateKeyPath: null
     },
-    enableContentEndpoint: true
+    allowedAddresses: [{ address: '192.168.1.0/24', description: 'Plant network' }],
+    contentEndpoint: {
+      enabled: true,
+      allowedAddresses: [{ address: '10.0.0.12', description: 'MES' }]
+    }
   },
   proxyServer: {
     enabled: true,
@@ -1590,7 +1567,8 @@ const engineSettings: EngineSettings = {
       password: 'encrypted-proxy-password'
     },
     username: 'proxy-server-user',
-    password: 'encrypted-proxy-server-password'
+    password: 'encrypted-proxy-server-password',
+    allowedAddresses: [{ address: '192.168.2.0/24', description: 'Devices' }]
   },
   logger: {
     console: {
@@ -1642,7 +1620,11 @@ const engineWebServerCommand: EngineWebServerCommandDTO = {
     certificatePath: 'oibus.crt',
     privateKeyPath: 'oibus.key'
   },
-  enableContentEndpoint: false
+  allowedAddresses: [{ address: '192.168.1.0/24', description: 'Plant network' }],
+  contentEndpoint: {
+    enabled: false,
+    allowedAddresses: []
+  }
 };
 const engineProxyCommand: EngineProxyCommandDTO = {
   enabled: true,
@@ -1654,7 +1636,8 @@ const engineProxyCommand: EngineProxyCommandDTO = {
     password: null
   },
   username: null,
-  password: null
+  password: null,
+  allowedAddresses: [{ address: '192.168.2.0/24', description: 'Devices' }]
 };
 const engineLoggerCommand: EngineLoggerCommandDTO = {
   auditRetentionDuration: 90,
@@ -2441,10 +2424,6 @@ export default Object.freeze({
     messages: {
       oIBusList: oIBusMessages
     }
-  },
-  ipFilters: {
-    list: ipFilters,
-    command: ipFilterCommandDTO
   },
   scanMode: {
     list: scanModes,

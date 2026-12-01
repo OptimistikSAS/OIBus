@@ -59,7 +59,7 @@ OIBus utilise cinq bases de données SQLite :
 
 | Base de données  | Contenu                                                                                                                                          |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **`oibus.db`**   | Toute la configuration : connecteurs, éléments, modes de scan, filtres IP, utilisateurs (mots de passe hachés), secrets chiffrés.                |
+| **`oibus.db`**   | Toute la configuration : connecteurs, éléments, modes de scan, adresses autorisées, utilisateurs (mots de passe hachés), secrets chiffrés.       |
 | **`crypto.db`**  | Clé dont est dérivée la clé AES-256-GCM qui chiffre/déchiffre les secrets.                                                                       |
 | **`logs.db`**    | Entrées de journal d'exécution. Stockées dans le sous-dossier `logs/`.                                                                           |
 | **`metrics.db`** | Métriques d'exécution South/North/requête d'historique, mises à jour à chaque scan et chaque envoi North. Stockées dans le sous-dossier `logs/`. |
@@ -132,22 +132,25 @@ exécuté sur l'hôte en proviennent.
 Une authentification échouée prend autant de temps, et reçoit la même réponse, que l'identifiant existe ou non : elle ne révèle
 pas quels identifiants existent.
 
-## Filtrage IP {#ip-filtering}
+## Adresses autorisées {#allowed-addresses}
 
-OIBus applique un contrôle d'accès basé sur l'IP au niveau des requêtes HTTP. Les requêtes provenant d'adresses non listées
-reçoivent une réponse HTTP 401 avant toute tentative d'authentification.
+OIBus applique un contrôle d'accès basé sur l'IP au niveau des requêtes HTTP, séparément pour chaque service qu'il
+expose : le serveur web, les points d'accès de contenu (`/api/content`) et le serveur proxy ont chacun leur propre liste
+d'adresses autorisées. Les requêtes provenant d'une adresse non autorisée sur le service reçoivent une réponse HTTP 403
+avant toute tentative d'authentification.
 
 Comportements clés :
 
-| Comportement                  | Détail                                                                                                                                                |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Contournement localhost**   | `127.0.0.1`, `::1`, et les autres adresses de bouclage sont toujours autorisées, quelle que soit la liste de filtres.                                 |
-| **Caractère générique**       | Une entrée `*` autorise toutes les adresses distantes.                                                                                                |
-| **IPv4 / IPv6**               | Les deux formats sont pris en charge. Les adresses IPv6 mappées IPv4 (par ex. `::ffff:192.168.1.1`) sont gérées de manière transparente.              |
-| **Correspondance de motifs**  | Les entrées prennent en charge `*` comme caractère générique (compilé en interne en expression régulière), permettant des règles de type sous-réseau. |
-| **Désactiver pour les tests** | Passez `--ignore-ip-filters` à `oibus-launcher` pour contourner tous les contrôles IP sans modifier la configuration.                                 |
+| Comportement                  | Détail                                                                                                                                              |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Contournement localhost**   | `127.0.0.1`, `::1` et leurs autres notations sont toujours autorisés, quelles que soient les listes.                                                |
+| **Listes séparées**           | Une adresse autorisée à envoyer du contenu n'atteint ni l'interface web, ni le serveur proxy, et inversement.                                       |
+| **Adresses IP, CIDR**         | Les entrées sont des adresses IP ou des plages CIDR (`192.168.1.0/24`, `fd00::/8`) ; `::/0` autorise toutes les adresses.                           |
+| **IPv4 / IPv6**               | Les deux sont pris en charge. Les adresses IPv6 mappées IPv4 (par ex. `::ffff:192.168.1.1`) correspondent de manière transparente aux entrées IPv4. |
+| **Pas d'auto-verrouillage**   | Les paramètres du serveur web, ou une configuration importée, qui n'autorisent plus l'adresse de leur utilisateur sont rejetés.                     |
+| **Désactiver pour les tests** | Passez `--ignoreIpFilters true` à `oibus-launcher` pour contourner tous les contrôles d'adresse sans modifier la configuration.                     |
 
-Voir [Filtres IP](../engine/ip-filters.mdx) pour les détails de configuration.
+Voir [Adresses autorisées](../engine/allowed-addresses.mdx) pour les détails de configuration.
 
 ## Échange de secrets OIAnalytics {#oianalytics-secret-exchange}
 
@@ -178,7 +181,7 @@ depuis une version antérieure à 4.0, qui continue de servir en HTTP, tant que 
 
 Pour les environnements de production où l'interface est accédée à distance :
 
-1. Utilisez les [filtres IP](../engine/ip-filters.mdx) pour restreindre l'accès au port 2223.
+1. Utilisez les [adresses autorisées](../engine/allowed-addresses.mdx) pour restreindre l'accès au port 2223.
 2. Pour terminer le TLS dans un **reverse proxy** (nginx, Apache, Caddy) à la place, faites-lui transmettre ses requêtes
    à OIBus, et empêchez l'accès direct au port 2223 depuis l'extérieur de l'hôte.
 3. Pour un accès externe, privilégiez un **VPN** plutôt que d'exposer OIBus ou le reverse proxy à l'internet public.

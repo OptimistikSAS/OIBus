@@ -15,7 +15,6 @@ import { createMock, MockObject } from '../../test/vitest-create-mock';
 import { CertificateService } from '../services/certificate.service';
 import { ConfigTransferService } from '../services/config-transfer.service';
 import { EngineService } from '../services/engine.service';
-import { IpFilterService } from '../services/ip-filter.service';
 import { ScanModeService } from '../services/scan-mode.service';
 import { TransformerService } from '../services/transformer.service';
 import { AuditHistoryModalComponent } from '../shared/audit-history-modal/audit-history-modal.component';
@@ -75,7 +74,6 @@ describe('EngineDetailComponent', () => {
     notificationService = createMock(NotificationService);
     configTransferService = createMock(ConfigTransferService);
     const scanModeService = createMock(ScanModeService, { created: signal([]) });
-    const ipFilterService = createMock(IpFilterService);
     certificateService = createMock(CertificateService, { created: signal([]) });
     const transformerService = createMock(TransformerService);
 
@@ -85,7 +83,6 @@ describe('EngineDetailComponent', () => {
     engineService.getInfo.mockReturnValue(of(testData.engine.oIBusInfo));
     engineService.getEngineMetrics.mockReturnValue(of(testData.engine.metrics));
     scanModeService.list.mockReturnValue(of([]));
-    ipFilterService.list.mockReturnValue(of([]));
     certificateService.list.mockReturnValue(of([]));
     transformerService.list.mockReturnValue(of([]));
 
@@ -99,7 +96,6 @@ describe('EngineDetailComponent', () => {
         { provide: ConfirmationService, useValue: confirmationService },
         { provide: NotificationService, useValue: notificationService },
         { provide: ScanModeService, useValue: scanModeService },
-        { provide: IpFilterService, useValue: ipFilterService },
         { provide: CertificateService, useValue: certificateService },
         { provide: TransformerService, useValue: transformerService },
         { provide: ConfigTransferService, useValue: configTransferService }
@@ -116,15 +112,17 @@ describe('EngineDetailComponent', () => {
     await expect.element(tester.settingRows.nth(1)).toMatchTextContent('Port2223');
     await expect.element(tester.settingRows.nth(2)).toMatchTextContent('7 days');
     await expect.element(tester.settingRows.nth(3)).toMatchTextContent('HTTPSDisabled');
-    await expect.element(tester.settingRows.nth(4)).toMatchTextContent('Content endpointsDisabled');
-    await expect.element(tester.settingRows.nth(5)).toMatchTextContent('Proxy serverEnabled on port 8888');
-    await expect.element(tester.settingRows.nth(6)).toMatchTextContent('Console levelSilent');
-    await expect.element(tester.settingRows.nth(7)).toMatchTextContent('File levelTrace');
-    await expect.element(tester.settingRows.nth(8)).toMatchTextContent('Database levelSilent');
-    await expect.element(tester.settingRows.nth(9)).toMatchTextContent('Loki levelError');
-    await expect.element(tester.settingRows.nth(10)).toMatchTextContent('Syslog levelSilent');
-    await expect.element(tester.settingRows.nth(11)).toMatchTextContent('OIAnalytics levelSilent');
-    await expect.element(tester.settingRows.nth(12)).toMatchTextContent('90 days');
+    await expect.element(tester.settingRows.nth(4)).toMatchTextContent('Allowed addressesLocal connections only');
+    await expect.element(tester.settingRows.nth(5)).toMatchTextContent('Content endpointsDisabled');
+    await expect.element(tester.settingRows.nth(6)).toMatchTextContent('Proxy serverEnabled on port 8888');
+    await expect.element(tester.settingRows.nth(7)).toMatchTextContent('Allowed addressesLocal connections only');
+    await expect.element(tester.settingRows.nth(8)).toMatchTextContent('Console levelSilent');
+    await expect.element(tester.settingRows.nth(9)).toMatchTextContent('File levelTrace');
+    await expect.element(tester.settingRows.nth(10)).toMatchTextContent('Database levelSilent');
+    await expect.element(tester.settingRows.nth(11)).toMatchTextContent('Loki levelError');
+    await expect.element(tester.settingRows.nth(12)).toMatchTextContent('Syslog levelSilent');
+    await expect.element(tester.settingRows.nth(13)).toMatchTextContent('OIAnalytics levelSilent');
+    await expect.element(tester.settingRows.nth(14)).toMatchTextContent('90 days');
     await expect.element(tester.root.getByCss('#engine-description')).not.toBeInTheDocument();
   });
 
@@ -188,8 +186,35 @@ describe('EngineDetailComponent', () => {
     );
     const tester = new EngineDetailComponentTester();
 
-    await expect.element(tester.settingRows.nth(5)).toMatchTextContent('Proxy serverDisabled');
-    await expect.element(tester.settingRows.nth(12)).toMatchTextContent('0 days');
+    await expect.element(tester.settingRows.nth(6)).toMatchTextContent('Proxy serverDisabled');
+    // the addresses allowed on a disabled proxy server are not displayed
+    await expect.element(tester.settingRows.nth(7)).toMatchTextContent('Console levelSilent');
+    await expect.element(tester.settingRows.nth(13)).toMatchTextContent('0 days');
+  });
+
+  test('should display the addresses allowed on the web server, the content endpoints and the proxy server', async () => {
+    engineService.getEngineSettings.mockReturnValue(
+      of(
+        buildEngineSettings({
+          webServer: {
+            ...engineSettings.webServer,
+            allowedAddresses: [
+              { address: '192.168.1.0/24', description: 'Plant' },
+              { address: 'fd00::/8', description: '' }
+            ],
+            contentEndpoint: { enabled: true, allowedAddresses: [{ address: '10.0.0.12', description: 'MES' }] }
+          },
+          proxyServer: { ...engineSettings.proxyServer, allowedAddresses: [{ address: '192.168.2.0/24', description: 'Devices' }] }
+        })
+      )
+    );
+    const tester = new EngineDetailComponentTester();
+
+    await expect.element(tester.root.getByCss('#web-server-allowed-addresses')).toHaveTextContent('192.168.1.0/24, fd00::/8');
+    await expect.element(tester.root.getByText('192.168.1.0/24')).toHaveAttribute('title', 'Plant');
+    await expect.element(tester.root.getByCss('#content-endpoint')).toHaveTextContent('Enabled');
+    await expect.element(tester.root.getByCss('#content-endpoint-allowed-addresses')).toHaveTextContent('10.0.0.12');
+    await expect.element(tester.root.getByCss('#proxy-allowed-addresses')).toHaveTextContent('192.168.2.0/24');
   });
 
   test.each<[string, Type<EngineSettingsModal>]>([

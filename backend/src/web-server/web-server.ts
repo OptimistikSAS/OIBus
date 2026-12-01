@@ -25,7 +25,6 @@ import ConfigTransferService from '../service/config-transfer/config-transfer.se
 import ConfigurationWorkflowService from '../service/configuration-workflow.service';
 import ConfigurationWorkflowRunService from '../service/configuration-workflow-run.service';
 import HistoryQueryService from '../service/history-query.service';
-import IPFilterService from '../service/ip-filter.service';
 import LogService from '../service/log.service';
 import NorthService from '../service/north.service';
 import OIAnalyticsCommandService from '../service/oia/oianalytics-command.service';
@@ -35,9 +34,10 @@ import ScanModeService from '../service/scan-mode.service';
 import SouthService from '../service/south.service';
 import TransformerService from '../service/transformer.service';
 import UserService from '../service/user.service';
+import { AddressAllowList } from '../service/utils';
+import AllowedAddressesMiddleware from './middlewares/allowed-addresses.middleware';
 import authMiddleware from './middlewares/auth.middleware';
 import AuthenticationLimiter from './middlewares/authentication-limiter';
-import IpFilterMiddleware from './middlewares/ip-filter.middleware';
 import { createInjectServicesMiddleware } from './middlewares/services.middleware';
 import { RegisterRoutes } from './routes';
 
@@ -61,7 +61,7 @@ const setFrontendCacheHeaders = (res: express.Response, filePath: string) => {
 export default class WebServer {
   private _logger: ILogger;
   private _settings: EngineSettings['webServer'];
-  private _whiteList: Array<string> = [];
+  private allowLists: { webServer: AddressAllowList; contentEndpoint: AddressAllowList };
   private app: Express | null = null;
   private webServer: Http.Server | Https.Server | null = null;
   // Kept across the restarts of the web server, so that they do not reset the failed authentications
@@ -71,7 +71,6 @@ export default class WebServer {
     settings: EngineSettings['webServer'],
     private readonly auditService: AuditService,
     private readonly scanModeService: ScanModeService,
-    private readonly ipFilterService: IPFilterService,
     private readonly certificateService: CertificateService,
     private readonly logService: LogService,
     private readonly userService: UserService,
@@ -91,7 +90,7 @@ export default class WebServer {
   ) {
     this._settings = settings;
     this._logger = logger;
-    this._whiteList = this.ipFilterService.list().map(filter => filter.address);
+    this.allowLists = toAllowLists(settings);
   }
 
   get logger(): ILogger {
@@ -106,10 +105,6 @@ export default class WebServer {
     return this._settings;
   }
 
-  get whiteList(): Array<string> {
-    return this._whiteList;
-  }
-
   async init(): Promise<void> {
     this.oIBusService.loggerEvent.on('updated', (logger: ILogger) => {
       this._logger = logger;
@@ -117,12 +112,15 @@ export default class WebServer {
 
     this.oIBusService.webServerChangeEvent.on('updated', async (settings: EngineSettings['webServer']) => {
       this._settings = settings;
+      this.allowLists = toAllowLists(settings);
       await this.stop();
       await this.start();
     });
 
-    this.ipFilterService.whiteListEvent.on('update-white-list', (newWhiteList: Array<string>) => {
-      this._whiteList = newWhiteList;
+    // The allowed addresses and the content endpoint settings apply to the next requests, without restarting the web server
+    this.oIBusService.webServerChangeEvent.on('access-updated', (settings: EngineSettings['webServer']) => {
+      this._settings = settings;
+      this.allowLists = toAllowLists(settings);
     });
 
     this.app = express();
@@ -153,9 +151,12 @@ export default class WebServer {
 
     this.app.use(this.setupRequestLogging());
 
-    // IP filter middleware
-    const ipFilter = new IpFilterMiddleware(this.whiteList, this.logger, this.ignoreIpFilters);
-    this.app.use(ipFilter.middleware());
+    const allowedAddresses = new AllowedAddressesMiddleware(
+      () => this.allowLists,
+      () => this.logger,
+      this.ignoreIpFilters
+    );
+    this.app.use(allowedAddresses.middleware());
 
     this.app.use(
       createInjectServicesMiddleware(
@@ -166,7 +167,6 @@ export default class WebServer {
         this.configurationWorkflowRunService,
         this.configurationWorkflowService,
         this.historyQueryService,
-        this.ipFilterService,
         this.logService,
         this.northService,
         this.oIAnalyticsCommandService,
@@ -233,7 +233,7 @@ export default class WebServer {
     // Content endpoints, through which external systems push data to the Norths: rejected when disabled, before
     // authenticating the request and storing its upload
     this.app.use('/api/content', (req, res, next) => {
-      if (!this.oIBusService.getEngineSettings().webServer.enableContentEndpoint) {
+      if (!this._settings.contentEndpoint.enabled) {
         return res.status(403).json({ error: 'Forbidden', message: 'The content endpoints are disabled in the web server settings' });
       }
       return next();
@@ -449,3 +449,8 @@ export default class WebServer {
     }
   }
 }
+
+const toAllowLists = (settings: EngineSettings['webServer']): { webServer: AddressAllowList; contentEndpoint: AddressAllowList } => ({
+  webServer: new AddressAllowList(settings.allowedAddresses.map(allowed => allowed.address)),
+  contentEndpoint: new AddressAllowList(settings.contentEndpoint.allowedAddresses.map(allowed => allowed.address))
+});

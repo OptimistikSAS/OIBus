@@ -32,7 +32,6 @@ const ENTITY_REFERENCE_QUERIES: Record<AuditEntityType, string> = {
   history_query_transformer: `SELECT COALESCE(t.name, t.function_name) AS name, ht.history_id AS parent_id
                               FROM history_query_transformers ht JOIN transformers t ON t.id = ht.transformer_id WHERE ht.id = ?;`,
   scan_mode: `SELECT name, NULL AS parent_id FROM scan_modes WHERE id = ?;`,
-  ip_filter: `SELECT address AS name, NULL AS parent_id FROM ip_filters WHERE id = ?;`,
   certificate: `SELECT name, NULL AS parent_id FROM certificates WHERE id = ?;`,
   user: `SELECT login AS name, NULL AS parent_id FROM users WHERE id = ?;`,
   transformer: `SELECT name, NULL AS parent_id FROM transformers WHERE id = ?;`,

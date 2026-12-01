@@ -92,6 +92,9 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   certificate of the server itself), instead of accepting any certificate.
 - The [**content endpoints**](./engine/engine-settings.mdx#content-endpoints) of the OIBus API (`/api/content`) can be
   disabled.
+- The IP filters are replaced by [**allowed addresses**](./engine/allowed-addresses.mdx), one list for each service: the
+  web server, the content endpoints and the proxy server. An address is an IP address or a CIDR range
+  (`192.168.1.0/24`), and the web server settings are refused when they would lock out the user saving them.
 - The engine has a [**description**](./engine/engine-settings.mdx#description).
 - An [**audit trail**](./engine/audit-trail.mdx) records who changed what in the configuration, with a retention
   duration.
@@ -173,5 +176,16 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   client authentication when they have none) and from what uses them (the web server: server authentication, a
   connector: client authentication). A certificate is only offered where its purpose fits: change its purposes from its
   edit dialog if needed.
+- **Check your allowed addresses**: the IP filters become the allowed addresses of the web server, the content
+  endpoints and the proxy server, each list starting with all of them, as they applied to the three services. Narrow
+  each list to the machines that need the service. The filters are converted to IP addresses and CIDR ranges: a filter
+  ending with `*` becomes the range of its leading numbers (`192.168.1.*` becomes `192.168.1.0/24`), `*` becomes
+  `0.0.0.0/0` and `::/0`, and a filter allowing more than its pattern did (`192.168.1*` becomes `192.168.0.0/16`) tells
+  it in its description. A filter that can't be converted (an IPv6 pattern with `*`), or which never matched an address
+  (`192.168.01.*`), is removed: allow these addresses again after upgrading. The OIAnalytics commands creating, updating and deleting IP filters are removed: OIAnalytics
+  edits the allowed addresses with the web server and proxy server settings.
 - **REST API**: the engine general settings are updated with `PUT /api/engine/general` (instead of
   `PUT /api/engine/name`), and the content endpoints are disabled when no North transformer applied to the OIBus API.
+  The `/api/ip-filters` endpoints are removed: the allowed addresses are part of the web server
+  (`PUT /api/engine/web-server`) and proxy server (`PUT /api/engine/proxy`) settings, and the content endpoint setting
+  moves from `webServer.enableContentEndpoint` to `webServer.contentEndpoint.enabled`.
