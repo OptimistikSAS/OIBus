@@ -1,0 +1,144 @@
+@let metrics = this.metrics();
+<div class="data-flow" #flow>
+  <!-- the links, under the nodes and the labels -->
+  <svg class="data-flow-links" aria-hidden="true">
+    @for (geometry of geometry(); track geometry.key) {
+      <path
+        class="data-flow-link"
+        [attr.d]="geometry.path"
+        [attr.data-link]="geometry.key"
+        [class.dimmed]="isLinkDimmed(geometry.key)"
+        [class.inactive]="linkOf(geometry.key)?.inactive"
+      />
+    }
+  </svg>
+
+  <div class="data-flow-column">
+    <h2 class="data-flow-title" id="sources-title" translate="home.data-flow.sources"></h2>
+    @for (source of sources(); track source.key) {
+      @if (source.type === 'south') {
+        @let south = source.south;
+        @let southMetrics = metrics?.souths[south.id];
+        <a
+          class="data-flow-node"
+          [routerLink]="['/south', south.id]"
+          [attr.data-node]="source.key"
+          [class.dimmed]="isNodeDimmed(source.key)"
+          [class.disabled]="!south.enabled"
+          [style.min-height.rem]="sourceMinHeight(source.key, south.enabled)"
+          (mouseenter)="highlighted.set(source.key)"
+          (mouseleave)="highlighted.set(null)"
+          (focus)="highlighted.set(source.key)"
+          (blur)="highlighted.set(null)"
+        >
+          <span class="data-flow-node-name">{{ south.name }}</span>
+          <span class="data-flow-node-detail">{{ south.type | oIBusSouthTypeEnum }}</span>
+          @if (!south.enabled) {
+            <span class="data-flow-node-note disabled-note" translate="home.data-flow.disabled"></span>
+          } @else if (southMetrics) {
+            <span class="data-flow-node-detail south-metrics">
+              @if (southMetrics.numberOfFilesRetrieved > 0) {
+                {{ 'home.data-flow.files' | translate: { count: southMetrics.numberOfFilesRetrieved | number } }}
+              } @else {
+                {{ 'home.data-flow.values' | translate: { count: southMetrics.numberOfValuesRetrieved | number } }}
+              }
+            </span>
+          }
+          @if (south.enabled && !isActive(source.key)) {
+            <span class="data-flow-node-note unlinked" translate="home.data-flow.no-north"></span>
+          }
+        </a>
+      } @else {
+        <div
+          class="data-flow-node data-flow-node-other"
+          tabindex="0"
+          [attr.data-node]="source.key"
+          [class.dimmed]="isNodeDimmed(source.key)"
+          [style.min-height.rem]="sourceMinHeight(source.key)"
+          (mouseenter)="highlighted.set(source.key)"
+          (mouseleave)="highlighted.set(null)"
+          (focus)="highlighted.set(source.key)"
+          (blur)="highlighted.set(null)"
+        >
+          <span class="data-flow-node-name" [translate]="'home.data-flow.source-types.' + source.type"></span>
+          <span class="data-flow-node-detail" [translate]="'home.data-flow.source-descriptions.' + source.type"></span>
+        </div>
+      }
+    } @empty {
+      <p class="data-flow-empty" id="no-south">
+        <span translate="home.data-flow.no-south"></span>
+        <a routerLink="/south/create" translate="home.data-flow.create"></a>
+      </p>
+    }
+  </div>
+
+  <!-- the room of the links, and their labels next to their source -->
+  <div class="data-flow-gap">
+    @for (geometry of geometry(); track geometry.key) {
+      <!-- no data goes through an inactive link: no label -->
+      @if (linkOf(geometry.key); as link) {
+        @if (!link.inactive) {
+          <span
+            class="data-flow-label"
+            [attr.data-label]="link.key"
+            [class.dimmed]="isLinkDimmed(link.key)"
+            [style.left.px]="geometry.labelX"
+            [style.top.px]="geometry.labelY"
+            [ngbTooltip]="'home.data-flow.transformers' | translate: { names: link.transformerNames.join(', ') }"
+          >
+            @if (link.itemCount !== null) {
+              {{ 'home.data-flow.items' | translate: { count: link.itemCount } }}
+            } @else {
+              {{ link.transformerNames.join(', ') }}
+            }
+          </span>
+        }
+      }
+    }
+  </div>
+
+  <div class="data-flow-column">
+    <h2 class="data-flow-title" id="norths-title" translate="home.data-flow.norths"></h2>
+    @for (node of northNodes(); track node.key) {
+      @let north = node.north;
+      @let northMetrics = metrics?.norths[north.id];
+      <a
+        class="data-flow-node"
+        [routerLink]="['/north', north.id]"
+        [attr.data-node]="node.key"
+        [class.dimmed]="isNodeDimmed(node.key)"
+        [class.disabled]="!north.enabled"
+        [class.warning]="north.enabled && !!northMetrics && northMetrics.currentErrorSize > 0"
+        (mouseenter)="highlighted.set(node.key)"
+        (mouseleave)="highlighted.set(null)"
+        (focus)="highlighted.set(node.key)"
+        (blur)="highlighted.set(null)"
+      >
+        <span class="data-flow-node-name">{{ north.name }}</span>
+        <span class="data-flow-node-detail">{{ north.type | oIBusNorthTypeEnum }}</span>
+        @if (!north.enabled) {
+          <span class="data-flow-node-note disabled-note" translate="home.data-flow.disabled"></span>
+        } @else if (northMetrics) {
+          <span class="data-flow-node-detail north-metrics">
+            {{ 'home.data-flow.sent' | translate: { size: northMetrics.contentSentSize | fileSize } }} ·
+            {{ 'home.data-flow.cache' | translate: { size: northMetrics.currentCacheSize | fileSize } }}
+          </span>
+          @if (northMetrics.currentErrorSize > 0) {
+            <span class="data-flow-node-note errors">
+              <span class="fa-solid fa-triangle-exclamation status-yellow" aria-hidden="true"></span>
+              {{ 'home.data-flow.errors' | translate: { size: northMetrics.currentErrorSize | fileSize } }}
+            </span>
+          }
+        }
+        @if (north.enabled && !isActive(node.key)) {
+          <span class="data-flow-node-note unlinked" translate="home.data-flow.no-source"></span>
+        }
+      </a>
+    } @empty {
+      <p class="data-flow-empty" id="no-north">
+        <span translate="home.data-flow.no-north-enabled"></span>
+        <a routerLink="/north/create" translate="home.data-flow.create"></a>
+      </p>
+    }
+  </div>
+</div>

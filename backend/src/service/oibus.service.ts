@@ -9,6 +9,8 @@ import argon2 from 'argon2';
 import { DateTime } from 'luxon';
 
 import {
+  DataFlowLinkDTO,
+  DataFlowTransformerDTO,
   EngineGeneralCommandDTO,
   EngineLoggerCommandDTO,
   EngineMemoryDumpDTO,
@@ -38,6 +40,8 @@ import DataStreamEngine from '../engine/data-stream-engine';
 import type { CertificateKeyPair } from '../model/certificate.model';
 import { EngineSettings } from '../model/engine.model';
 import type { ILogger } from '../model/logger.model';
+import type { SouthConnectorItemEntityLight } from '../model/south-connector.model';
+import type { SourceOriginSouth, Transformer } from '../model/transformer.model';
 import { NotFoundError, OIBusValidationError } from '../model/types';
 import EngineRepository from '../repository/config/engine.repository';
 import EngineMetricsRepository from '../repository/metrics/engine-metrics.repository';
@@ -570,7 +574,66 @@ export default class OIBusService {
     add({ type: 'registration', id: null, name: null, side: null }, () => this.oIAnalyticsRegistrationService.pendingServerIdentity);
     return reviews;
   }
+
+  /**
+   * The data flow shown on the home page: for each north, the sources it takes data from, one link per source with the
+   * transformers applying to it and, for a south, the number of its enabled items whose data the north takes. A north
+   * drops the data no transformer applies to, so its transformers are its links. The links of a disabled north are given
+   * too: the home page shows them as inactive.
+   */
+  getDataFlow(): Array<DataFlowLinkDTO> {
+    const southItems = new Map<string, Array<SouthConnectorItemEntityLight>>();
+    const southItemsOf = (southId: string) => {
+      if (!southItems.has(southId)) {
+        southItems.set(southId, this.southService.listItems(southId));
+      }
+      return southItems.get(southId)!;
+    };
+    const links: Array<DataFlowLinkDTO> = [];
+    for (const northLight of this.northService.list()) {
+      const north = this.northService.findById(northLight.id);
+      const bySource = new Map<string, { link: DataFlowLinkDTO; itemIds: Set<string> }>();
+      for (const { transformer, source } of north.transformers) {
+        const southId = source.type === 'south' ? source.south.id : null;
+        const key = southId ? `south:${southId}` : source.type;
+        let entry = bySource.get(key);
+        if (!entry) {
+          entry = { link: { northId: north.id, sourceType: source.type, southId, transformers: [], itemCount: null }, itemIds: new Set() };
+          bySource.set(key, entry);
+        }
+        if (!entry.link.transformers.some(existing => existing.id === transformer.id)) {
+          entry.link.transformers.push(toDataFlowTransformerDTO(transformer));
+        }
+        if (source.type === 'south') {
+          for (const itemId of subscribedItemIds(source, () => southItemsOf(source.south.id))) {
+            entry.itemIds.add(itemId);
+          }
+        }
+      }
+      for (const { link, itemIds } of bySource.values()) {
+        if (link.southId) {
+          link.itemCount = southItemsOf(link.southId).filter(item => item.enabled && itemIds.has(item.id)).length;
+        }
+        links.push(link);
+      }
+    }
+    return links;
+  }
 }
+
+/** The items of a south a north transformer applies to: its items, or every item of its group or of the south but the excluded ones */
+const subscribedItemIds = (source: SourceOriginSouth, southItems: () => Array<SouthConnectorItemEntityLight>): Array<string> => {
+  if (source.items.length > 0) {
+    return source.items.map(item => item.id);
+  }
+  const excludedItemIds = new Set((source.excludedItems ?? []).map(item => item.id));
+  return (source.group ? source.group.items : southItems()).map(item => item.id).filter(itemId => !excludedItemIds.has(itemId));
+};
+
+const toDataFlowTransformerDTO = (transformer: Transformer): DataFlowTransformerDTO =>
+  transformer.type === 'standard'
+    ? { id: transformer.id, type: 'standard', functionName: transformer.functionName }
+    : { id: transformer.id, type: 'custom', name: transformer.name };
 
 /* c8 ignore next */
 export const toEngineSettingsDTO = (engineSettings: EngineSettings, getUserInfo: GetUserInfo): EngineSettingsDTO => {

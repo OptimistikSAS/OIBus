@@ -461,28 +461,63 @@
     }
   },
   "home": {
-    "server-identity-reviews": {
-      "message": "OIBus refuses to connect to the servers below: they present an identity which is not trusted. Open each page, review the identity of the server and trust it to connect.",
+    "attention": {
+      "title": "Needs attention ({{ count }})",
+      "certificate": "Certificate {{ name }}",
+      "certificate-expiring": "expires on {{ date }}, used by {{ users }}: renew it, or select another one, before the connections fail",
+      "certificate-expired": "expired on {{ date }}, still used by {{ users }}: renew it, or select another one",
       "south": "South {{ name }}",
       "north": "North {{ name }}",
       "history-query-south": "History query {{ name }} (South)",
       "history-query-north": "History query {{ name }} (North)",
       "registration": "Registration with OIAnalytics",
-      "changed": "its identity changed"
-    },
-    "south": {
-      "title": "Enabled South"
-    },
-    "north": {
-      "title": "Enabled North"
-    },
-    "engine": {
-      "title": "Engine"
+      "server-identity-unknown": "refuses to connect: its server presents an identity which is not trusted, review it and trust it",
+      "server-identity-changed": "refuses to connect: the identity of its server changed, review it and trust it",
+      "north-errors": "{{ size }} of data in error: retry it or remove it from the cache"
     },
     "history-query": {
       "title": "History query",
       "name": "Name",
       "status": "Status"
+    },
+    "data-flow": {
+      "title": "Data flow",
+      "sources": "Sources",
+      "norths": "North",
+      "items": "{{ count }} items",
+      "transformers": "Transformers: {{ names }}",
+      "values": "{{ count }} values retrieved",
+      "files": "{{ count }} files retrieved",
+      "sent": "sent {{ size }}",
+      "cache": "cache {{ size }}",
+      "errors": "{{ size }} in error",
+      "no-north": "No north takes its data",
+      "no-source": "Takes no data",
+      "no-south": "No South connector",
+      "no-north-enabled": "No North connector",
+      "source-types": {
+        "oibus-api": "OIBus API",
+        "oianalytics-setpoint": "OIAnalytics setpoints"
+      },
+      "source-descriptions": {
+        "oibus-api": "Data sent to the OIBus API",
+        "oianalytics-setpoint": "Setpoints sent by OIAnalytics"
+      },
+      "disabled": "Disabled",
+      "create": "Create one"
+    },
+    "engine": {
+      "title": "Engine",
+      "cpu": "CPU",
+      "memory": "RAM",
+      "free-memory": "Free memory",
+      "uptime": "Uptime"
+    },
+    "empty": {
+      "title": "Set up your first data flow",
+      "text": "A South connector collects the data of a source, a North connector sends it to a destination. Create one of each, then choose in the North connector the data it takes.",
+      "create-south": "Create a South connector",
+      "create-north": "Create a North connector"
     }
   },
   "oia-module": {
@@ -839,10 +874,7 @@
       "external": "External memory (min / current / max)",
       "array-buffer": "Array buffer (min / current / max)",
       "reset-metrics": "Reset metrics",
-      "since": "since {{ date }}",
-      "tooltips": {
-        "view-metrics": "View engine metrics"
-      }
+      "since": "since {{ date }}"
     },
     "scan-mode": {
       "list": "Scan modes",
@@ -1061,11 +1093,7 @@
       },
       "renewal": {
         "expiring": "Expires soon and used by {{ users }}",
-        "expired": "Expired and still used by {{ users }}",
-        "banner": "Certificates in use expire soon or have expired: renew them, or select other ones, before the connections fail.",
-        "banner-expiring": "expires on {{ date }}, used by {{ users }}",
-        "banner-expired": "expired on {{ date }}, still used by {{ users }}",
-        "open-store": "Open the certificate store"
+        "expired": "Expired and still used by {{ users }}"
       },
       "revoke": {
         "title": "Revoke {{ name }}",
@@ -3379,7 +3407,6 @@
       "manage": "Manage"
     },
     "monitoring": {
-      "title": "{{ name }} metrics",
       "since": "since {{ date }}",
       "reset-metrics": "Reset metrics",
       "metrics-reset": "Metrics successfully reset",
@@ -3401,7 +3428,6 @@
       "edit": "Edit south connector",
       "duplicate": "Duplicate south connector",
       "delete": "Delete south connector",
-      "view-metrics": "View south connector metrics",
       "copy-cache-path": "Copy cache path to clipboard",
       "audit": "View south connector audit history"
     },
@@ -3577,7 +3603,6 @@
       }
     },
     "monitoring": {
-      "title": "{{ name }} metrics",
       "since": "since {{ date }}",
       "reset-metrics": "Reset metrics",
       "metrics-reset": "Metrics successfully reset",
@@ -3602,7 +3627,6 @@
       "duplicate": "Duplicate north connector",
       "delete": "Delete north connector",
       "copy-cache-path": "Copy cache path to clipboard",
-      "view-metrics": "View north connector metrics",
       "audit": "View north connector audit history"
     },
     "steps": {

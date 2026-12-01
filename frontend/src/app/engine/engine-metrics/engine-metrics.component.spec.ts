@@ -1,14 +1,12 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
 
 import { of } from 'rxjs';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 
 import { EngineMetrics } from '@oibus/shared/domain/engine.model';
 
 import { provideI18nTesting } from '../../../i18n/mock-i18n';
-import { EmptyRouteComponent } from '../../../test/empty-route.component';
 import testData from '../../../test/test-data';
 import { createMock, MockObject } from '../../../test/vitest-create-mock';
 import { EngineService } from '../../services/engine.service';
@@ -33,11 +31,9 @@ class EngineMetricsComponentTester {
   readonly root = page.elementLocator(this.fixture.nativeElement);
   readonly rows = this.root.getByCss('.oib-summary-entry');
   readonly resetButton = this.root.getByRole('button', { name: 'Reset metrics' });
-  readonly displayLink = this.root.getByLabelText('View engine metrics');
 
-  constructor(displayButton = false) {
+  constructor() {
     this.fixture.componentRef.setInput('metrics', metrics);
-    this.fixture.componentRef.setInput('displayButton', displayButton);
   }
 }
 
@@ -52,7 +48,6 @@ describe('EngineMetricsComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         provideI18nTesting(),
-        provideRouter([{ path: 'engine', component: EmptyRouteComponent }]),
         { provide: EngineService, useValue: engineService },
         { provide: NotificationService, useValue: notificationService }
       ]
@@ -80,14 +75,5 @@ describe('EngineMetricsComponent', () => {
 
     expect(engineService.resetEngineMetrics).toHaveBeenCalled();
     expect(notificationService.success).toHaveBeenCalledWith('engine.monitoring.metrics-reset');
-  });
-
-  test('should display a link to the engine metrics instead of the reset button', async () => {
-    const tester = new EngineMetricsComponentTester(true);
-
-    await expect.element(tester.resetButton).not.toBeInTheDocument();
-    await tester.displayLink.click();
-
-    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/engine'));
   });
 });

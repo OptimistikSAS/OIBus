@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
 
 import { of, Subject } from 'rxjs';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -9,7 +8,6 @@ import { SouthConnectorManifest } from '@oibus/shared/connector/south-manifest.m
 import { SouthConnectorMetrics } from '@oibus/shared/domain/engine.model';
 
 import { provideI18nTesting } from '../../../../i18n/mock-i18n';
-import { EmptyRouteComponent } from '../../../../test/empty-route.component';
 import testData from '../../../../test/test-data';
 import { createMock, MockObject } from '../../../../test/vitest-create-mock';
 import { SouthConnectorService } from '../../../services/south-connector.service';
@@ -23,16 +21,12 @@ class SouthMetricsComponentTester {
   readonly title = this.root.getByCss('#title');
   readonly entries = this.root.getByCss('.oib-summary-entry');
   readonly resetButton = this.root.getByRole('button', { name: 'Reset metrics' });
-  readonly displayButton = this.root.getByRole('button', { name: 'View south connector metrics' });
 
-  constructor(options: { manifest?: SouthConnectorManifest | null; displayButton?: boolean; metrics?: SouthConnectorMetrics } = {}) {
+  constructor(options: { manifest?: SouthConnectorManifest | null; metrics?: SouthConnectorMetrics } = {}) {
     this.fixture.componentRef.setInput('southConnector', testData.south.listLight[0]);
     this.fixture.componentRef.setInput('connectorMetrics', options.metrics ?? testData.south.metrics);
     if (options.manifest !== undefined) {
       this.fixture.componentRef.setInput('manifest', options.manifest);
-    }
-    if (options.displayButton !== undefined) {
-      this.fixture.componentRef.setInput('displayButton', options.displayButton);
     }
   }
 }
@@ -48,7 +42,6 @@ describe('SouthMetricsComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         provideI18nTesting(),
-        provideRouter([{ path: 'south/:southId', component: EmptyRouteComponent }]),
         provideCurrentUser(),
         { provide: SouthConnectorService, useValue: southConnectorService },
         { provide: NotificationService, useValue: notificationService }
@@ -107,22 +100,10 @@ describe('SouthMetricsComponent', () => {
   test('should reset the metrics', async () => {
     southConnectorService.resetMetrics.mockReturnValue(of(undefined));
     const tester = new SouthMetricsComponentTester({ manifest: testData.south.manifest });
-    await expect.element(tester.displayButton).not.toBeInTheDocument();
 
     await tester.resetButton.click();
 
     expect(southConnectorService.resetMetrics).toHaveBeenCalledWith('southId1');
     expect(notificationService.success).toHaveBeenCalledWith('south.monitoring.metrics-reset');
-  });
-
-  test('should navigate to the connector when the display button is shown', async () => {
-    const tester = new SouthMetricsComponentTester({ manifest: testData.south.manifest, displayButton: true });
-    await expect.element(tester.title).toHaveTextContent('South 1 metrics');
-    await expect.element(tester.entries).toHaveLength(2);
-    await expect.element(tester.resetButton).not.toBeInTheDocument();
-
-    await tester.displayButton.click();
-
-    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/south/southId1'));
   });
 });
