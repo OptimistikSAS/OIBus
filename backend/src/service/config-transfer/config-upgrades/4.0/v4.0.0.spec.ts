@@ -30,7 +30,8 @@ import {
   withoutOpcAgentSettings,
   withoutPiAgentSettings,
   withPiValueFilter,
-  withPrefixAndSuffix
+  withPrefixAndSuffix,
+  withTrustedServerEntry
 } from './v4.0.0';
 
 const fixtureConfig = (version: string): JsonObject =>
@@ -616,7 +617,8 @@ describe('4.0.0 config upgrade', () => {
         [{ inputFolder: 'in' }, { host: 'h' }]
       );
       const historyQuery = (config.historyQueries as Array<JsonObject>)[0].settings as JsonObject;
-      assert.deepStrictEqual(historyQuery.southSettings, { host: 'h' });
+      // the SFTP south also gains the host key it trusts, none yet
+      assert.deepStrictEqual(historyQuery.southSettings, { host: 'h', trustedHostKeyId: null });
       assert.deepStrictEqual((historyQuery.northTransformers as Array<JsonObject>)[0].options, COMPRESSED_FILE_OPTIONS);
     });
 
@@ -686,7 +688,7 @@ describe('4.0.0 config upgrade', () => {
       assert.deepStrictEqual(mqtt.settings, { prefix: 'kept' });
       assert.deepStrictEqual((mqtt.transformers as Array<JsonObject>)[0].options, FILE_AS_IS_OPTIONS);
       const historyQuery = (config.historyQueries as Array<JsonObject>)[0].settings as JsonObject;
-      assert.deepStrictEqual(historyQuery.northSettings, { remoteFolder: 'remote' });
+      assert.deepStrictEqual(historyQuery.northSettings, { remoteFolder: 'remote', trustedHostKeyId: null });
       assert.deepStrictEqual((historyQuery.northTransformers as Array<JsonObject>)[0].options, {
         ...FILE_AS_IS_OPTIONS,
         filename: 'pre_@SourceFilename@SourceExtension'
@@ -826,8 +828,7 @@ describe('4.0.0 config upgrade', () => {
     });
   });
 
-  describe('server trust', () => {
-    const NO_TRUST = { identity: null };
+  describe('trusted server entries', () => {
     const buildConfig = (): JsonObject => ({
       southConnectors: [
         { type: 'opcua', settings: { name: 'OPC UA sign', settings: { url: 'u', securityMode: 'sign' } } },
@@ -860,45 +861,79 @@ describe('4.0.0 config upgrade', () => {
         }
       ]
     });
-    const serverTrustOf = (connectors: unknown) => (connectors as Array<JsonObject>).map(c => (c.settings as JsonObject).serverTrust);
+    const entriesOf = (settings: Array<JsonObject>) =>
+      settings.map(values => [
+        values.trustedCertificateId,
+        values.trustedHostKeyId,
+        'trustedCertificateId' in values,
+        'trustedHostKeyId' in values
+      ]);
 
-    it('trusts no identity, for a user to review it', () => {
+    it('selects no entry of the store in the settings of the OPC UA connectors in a Sign mode and of the SFTP connectors', () => {
       const config = upgrade.apply(buildConfig());
 
-      assert.deepStrictEqual(serverTrustOf(config.southConnectors), [NO_TRUST, NO_TRUST, NO_TRUST, NO_TRUST]);
-      assert.deepStrictEqual(serverTrustOf(config.northConnectors), [NO_TRUST, NO_TRUST, NO_TRUST, NO_TRUST]);
+      const settingsOf = (connectors: unknown) =>
+        (connectors as Array<JsonObject>).map(c => (c.settings as JsonObject).settings as JsonObject);
+      assert.deepStrictEqual(entriesOf(settingsOf(config.southConnectors)), [
+        [null, undefined, true, false],
+        [undefined, undefined, false, false],
+        [undefined, null, false, true],
+        [undefined, undefined, false, false]
+      ]);
+      assert.deepStrictEqual(entriesOf(settingsOf(config.northConnectors)), [
+        [null, undefined, true, false],
+        [undefined, undefined, false, false],
+        [undefined, null, false, true],
+        [undefined, undefined, false, false]
+      ]);
       const [opcuaToSftp, opcuaNoneToConsole] = (config.historyQueries as Array<JsonObject>).map(h => h.settings as JsonObject);
-      assert.deepStrictEqual(opcuaToSftp.southServerTrust, NO_TRUST);
-      assert.deepStrictEqual(opcuaToSftp.northServerTrust, NO_TRUST);
-      assert.deepStrictEqual(opcuaNoneToConsole.southServerTrust, NO_TRUST);
-      assert.deepStrictEqual(opcuaNoneToConsole.northServerTrust, NO_TRUST);
+      assert.deepStrictEqual(
+        entriesOf([
+          opcuaToSftp.southSettings,
+          opcuaToSftp.northSettings,
+          opcuaNoneToConsole.southSettings,
+          opcuaNoneToConsole.northSettings
+        ] as Array<JsonObject>),
+        [
+          [null, undefined, true, false],
+          [undefined, null, false, true],
+          [undefined, undefined, false, false],
+          [undefined, undefined, false, false]
+        ]
+      );
+      for (const connector of [...(config.southConnectors as Array<JsonObject>), ...(config.northConnectors as Array<JsonObject>)]) {
+        assert.ok(!('serverTrust' in (connector.settings as JsonObject)));
+      }
     });
 
-    it('keeps the server trust already set', () => {
-      const trusted = {
-        identity: {
-          type: 'ssh-host-key',
-          fingerprint: 'SHA256:abc',
-          details: { keyType: 'ssh-ed25519' },
-          trustedBy: 'admin',
-          trustedAt: '2026-01-01T00:00:00.000Z'
-        }
-      };
+    it('keeps the entry of the store already selected', () => {
       const config = buildConfig();
-      const [, , sftpSouth] = config.southConnectors as Array<JsonObject>;
-      const [, opcuaNoneNorth] = config.northConnectors as Array<JsonObject>;
-      const [historyQuery] = (config.historyQueries as Array<JsonObject>).map(h => h.settings as JsonObject);
-      (sftpSouth.settings as JsonObject).serverTrust = structuredClone(trusted);
-      (opcuaNoneNorth.settings as JsonObject).serverTrust = NO_TRUST;
-      historyQuery.southServerTrust = NO_TRUST;
-      historyQuery.northServerTrust = structuredClone(trusted);
+      const [opcuaSouth, , sftpSouth] = config.southConnectors as Array<JsonObject>;
+      ((opcuaSouth.settings as JsonObject).settings as JsonObject).trustedCertificateId = 'certificate';
+      ((sftpSouth.settings as JsonObject).settings as JsonObject).trustedHostKeyId = 'key';
 
       upgrade.apply(config);
 
-      assert.deepStrictEqual((sftpSouth.settings as JsonObject).serverTrust, trusted);
-      assert.deepStrictEqual((opcuaNoneNorth.settings as JsonObject).serverTrust, NO_TRUST);
-      assert.deepStrictEqual(historyQuery.southServerTrust, NO_TRUST);
-      assert.deepStrictEqual(historyQuery.northServerTrust, trusted);
+      assert.strictEqual(((opcuaSouth.settings as JsonObject).settings as JsonObject).trustedCertificateId, 'certificate');
+      assert.strictEqual(((sftpSouth.settings as JsonObject).settings as JsonObject).trustedHostKeyId, 'key');
+    });
+
+    it('tells the settings of a connector selecting the entry of the store it trusts', () => {
+      assert.deepStrictEqual(withTrustedServerEntry('opcua', { securityMode: 'sign' }), {
+        securityMode: 'sign',
+        trustedCertificateId: null
+      });
+      assert.deepStrictEqual(withTrustedServerEntry('opcua', { securityMode: 'sign-and-encrypt' }), {
+        securityMode: 'sign-and-encrypt',
+        trustedCertificateId: null
+      });
+      const selected = { securityMode: 'sign', trustedCertificateId: 'certificate' };
+      assert.strictEqual(withTrustedServerEntry('opcua', selected), selected);
+      assert.strictEqual(withTrustedServerEntry('opcua', { securityMode: 'none' }), null);
+      assert.deepStrictEqual(withTrustedServerEntry('sftp', { host: 'h' }), { host: 'h', trustedHostKeyId: null });
+      const sftpSelected = { host: 'h', trustedHostKeyId: 'key' };
+      assert.strictEqual(withTrustedServerEntry('sftp', sftpSelected), sftpSelected);
+      assert.strictEqual(withTrustedServerEntry('mqtt', { url: 'u' }), null);
     });
 
     it('is safe to run twice', () => {

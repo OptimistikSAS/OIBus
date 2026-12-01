@@ -325,7 +325,6 @@ describe('OIAnalytics Session Service', () => {
         'opcua',
         { host: 'localhost', decrypted: true },
         null,
-        null,
         true
       ]);
       assert.deepStrictEqual(completions(), [[registration, 'session1', 'request1', { status: 'COMPLETED', result }]]);

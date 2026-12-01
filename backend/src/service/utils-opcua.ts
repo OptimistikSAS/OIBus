@@ -38,13 +38,14 @@ import {
   SouthOPCUASettingsSecurityMode,
   SouthOPCUASettingsSecurityPolicy
 } from '../../shared/model/connector/south-settings.model';
-import { ServerIdentity } from '../../shared/model/domain/server-identity.model';
+import { ServerIdentity, ServerIdentityTrustStatus, X509ServerIdentityDetails } from '../../shared/model/domain/server-identity.model';
 
 import { type CertificateKeyPair, OPCUA_CERTIFICATE_KEY_TYPES } from '../model/certificate.model';
 import type { ILogger } from '../model/logger.model';
 import type CertificateService from './certificate.service';
 import { encryptionService } from './encryption.service';
-import { toX509ServerIdentity } from './utils-server-identity';
+import type ServerIdentityVerifier from './server-identity-verifier';
+import { checkServerNotRevoked, isChainTrusted, toX509ServerIdentity } from './utils-server-identity';
 
 const NUM_VALUES_PER_NODE = 1000;
 export const MAX_NUMBER_OF_NODE_TO_LOG = 10;
@@ -152,18 +153,18 @@ const withTimeout = <T>(task: () => Promise<T>, timeoutMs: number, message: stri
   });
 
 /**
- * The certificate of the server, without its chain: node-opcua gives the certificate of the endpoint, which may be a DER
- * chain, the certificate of the server first.
+ * The certificates the server presents, the certificate of the server first, then its chain: node-opcua gives the
+ * certificate of the endpoint, which may be a DER chain.
  */
-const toServerCertificate = (certificate: Certificate | Array<Certificate>): Buffer =>
-  Array.isArray(certificate) ? certificate[0] : split_der(certificate)[0];
+const toCertificateChain = (certificate: Certificate | Array<Certificate>): Array<Buffer> =>
+  Array.isArray(certificate) ? certificate.flatMap(der => split_der(der)) : split_der(certificate);
 
 /**
  * The trust store node-opcua checks the certificate of the server with (when securing the connection, so not with the
- * security mode None): it asks the connector whether it trusts the server (see `SouthConnector.verifyServerIdentity`),
- * instead of comparing thumbprints in memory. node-opcua checks it when it fetches the endpoint, before opening the secure
- * channel, so before sending any credential. In memory: no rejected/, trusted/, issuers/ folders on disk. The trust is
- * the connector's own, so a certificate is never trusted or rejected through the store itself.
+ * security mode None): it asks the connector whether it trusts the server (see `OPCUAServerTrust`), instead of looking in
+ * trusted/, issuers/ and crl/ folders on disk. node-opcua checks it when it fetches the endpoint, before opening the secure
+ * channel, so before sending any credential. The trust is the connector's own, so a certificate is never trusted or
+ * rejected through the store itself.
  *
  * node-opcua also checks the certificate of OIBus itself with this store, when it connects (a sanity check, expecting it to
  * be untrusted): it is not the certificate of the server, so it is never compared with the identity trusted for the server
@@ -173,10 +174,11 @@ export class ServerIdentityCertificateStore implements ICertificateStore {
   referenceCounter = 0;
 
   /**
+   * @param isServerTrusted whether the server presenting this chain (its certificate first) is trusted
    * @param ownCertificate the certificate OIBus presents to the server, which this store does not check
    */
   constructor(
-    private readonly isServerTrusted: (identity: ServerIdentity) => boolean,
+    private readonly isServerTrusted: (chain: Array<Buffer>) => boolean,
     private readonly ownCertificate: Certificate | null = null
   ) {}
 
@@ -189,12 +191,12 @@ export class ServerIdentityCertificateStore implements ICertificateStore {
   }
 
   checkCertificate(certificate: Certificate | Array<Certificate>): Promise<StatusCode> {
-    const leaf = toServerCertificate(certificate);
-    if (this.ownCertificate && leaf.equals(this.ownCertificate)) {
+    const chain = toCertificateChain(certificate);
+    if (this.ownCertificate && chain[0]?.equals(this.ownCertificate)) {
       // As node-opcua expects for the certificate of the application itself: it is not in its own trust list
       return Promise.resolve(StatusCodes.BadCertificateUntrusted);
     }
-    return Promise.resolve(this.isServerTrusted(toX509ServerIdentity(leaf)) ? StatusCodes.Good : StatusCodes.BadCertificateUntrusted);
+    return Promise.resolve(chain.length > 0 && this.isServerTrusted(chain) ? StatusCodes.Good : StatusCodes.BadCertificateUntrusted);
   }
 
   async verifyCertificate(certificate: Certificate | Array<Certificate>): Promise<string> {
@@ -206,7 +208,7 @@ export class ServerIdentityCertificateStore implements ICertificateStore {
   }
 
   async trustCertificate(): Promise<void> {
-    // Trusted by a user through the connector, never by node-opcua
+    // Trusted by a user through the certificate store of OIBus, never by node-opcua
   }
 
   async rejectCertificate(): Promise<void> {
@@ -214,13 +216,110 @@ export class ServerIdentityCertificateStore implements ICertificateStore {
   }
 
   async addIssuer(): Promise<void> {
-    // The certificate of the server itself is trusted, not its issuer
+    // The authorities trusted are the ones of the certificate store of OIBus
   }
 
   async addRevocationList(): Promise<void> {
-    // The certificate of the server itself is trusted, not its issuer
+    // The certificates revoked are the ones of the certificate store of OIBus
   }
 }
+
+/**
+ * The validation of the certificate of the server of an OPC UA connector (with a security mode other than None), against
+ * the certificate of the store its settings select (`trustedCertificateId`): the certificate of the server trusted as is,
+ * or a certification authority which issued it (see `isChainTrusted`). No revocation list (CRL) is needed: the certificates
+ * revoked in the store are refused, whatever the certificate trusted. A server refused is kept as pending (see
+ * `ServerIdentityVerifier`), until a user trusts it.
+ */
+export class OPCUAServerTrust {
+  private lastProbe: { identity: ServerIdentity; chain: Array<Buffer> } | null = null;
+
+  constructor(
+    private readonly getSettings: () => SouthOPCUASettings | NorthOPCUASettings,
+    private readonly getFormIdentity: () => ServerIdentity | null,
+    private readonly certificateService: CertificateService,
+    private readonly verifier: ServerIdentityVerifier
+  ) {}
+
+  /**
+   * The certificate trusted (PEM): the one trusted in the form of the connector (not saved yet), or the certificate of the
+   * store the settings select, `null` when none is. Fails when the certificate selected was revoked.
+   */
+  private trustedCertificate(): string | null {
+    // the certificate of the server is not checked with the security mode None
+    if (this.getSettings().securityMode === 'none') {
+      return null;
+    }
+    const formIdentity = this.getFormIdentity();
+    const formCertificate = formIdentity?.type === 'x509' ? (formIdentity.details as X509ServerIdentityDetails).certificate : undefined;
+    if (formCertificate) {
+      return formCertificate;
+    }
+    const { trustedCertificateId } = this.getSettings();
+    return trustedCertificateId ? this.certificateService.getTrustedCertificate(trustedCertificateId).certificate : null;
+  }
+
+  /**
+   * The identity the server presents on the endpoint of the settings (see `retrieveOPCUAServerCertificates`), without opening a
+   * session: `null` with the security mode None. Fails when the server presents a certificate revoked in the store.
+   */
+  async retrieveServerIdentity(): Promise<ServerIdentity | null> {
+    const chain = await retrieveOPCUAServerCertificates(this.getSettings());
+    if (!chain) {
+      this.lastProbe = null;
+      return null;
+    }
+    const revoked = checkServerNotRevoked(toFingerprints(chain), this.certificateService.getRevocationList());
+    if (revoked) {
+      this.lastProbe = null;
+      throw revoked;
+    }
+    const identity = toX509ServerIdentity(chain[0]);
+    this.lastProbe = { identity, chain };
+    return identity;
+  }
+
+  /** Whether the identity the server presented at the last `retrieveServerIdentity` validates against the certificate trusted */
+  status(presented: ServerIdentity): ServerIdentityTrustStatus {
+    if (this.lastProbe?.identity.fingerprint !== presented.fingerprint) {
+      return 'unknown';
+    }
+    const trustedCertificate = this.trustedCertificate();
+    if (!trustedCertificate) {
+      return 'unknown';
+    }
+    return isChainTrusted(this.lastProbe.chain, trustedCertificate) ? 'trusted' : 'changed';
+  }
+
+  /**
+   * The check of the certificate of the server for a connection (see `ServerIdentityCertificateStore`), against the
+   * certificate trusted now: a certificate selected but revoked fails the connection, before the server is reached.
+   */
+  connectionCheck(): (chain: Array<Buffer>) => boolean {
+    const trustedCertificate = this.trustedCertificate();
+    // a certificate trusted as is is the identity trusted, an authority is not the certificate of the server
+    const trustedIdentity =
+      trustedCertificate && !new crypto.X509Certificate(trustedCertificate).ca
+        ? toX509ServerIdentity(new crypto.X509Certificate(trustedCertificate).raw)
+        : null;
+    return chain => {
+      const revoked = checkServerNotRevoked(toFingerprints(chain), this.certificateService.getRevocationList());
+      if (revoked) {
+        this.verifier.refuseRevoked(revoked);
+        return false;
+      }
+      if (trustedCertificate && isChainTrusted(chain, trustedCertificate)) {
+        this.verifier.accept();
+        return true;
+      }
+      this.verifier.refuse(toX509ServerIdentity(chain[0]), trustedCertificate ? 'changed' : 'unknown', trustedIdentity);
+      return false;
+    };
+  }
+}
+
+/** The SHA-256 fingerprints of certificates (DER) */
+const toFingerprints = (chain: Array<Buffer>): Array<string> => chain.map(der => new crypto.X509Certificate(der).fingerprint256);
 
 /** Whether two OPC UA URLs designate the same host and port, whatever their path and the case of the host */
 const sameEndpointAddress = (endpointUrl: string | null | undefined, url: string): boolean => {
@@ -239,11 +338,12 @@ const toSecurityPolicyName = (securityPolicyUri: string | null | undefined): str
 };
 
 /**
- * The identity (the application certificate) the OPC UA server presents on the endpoint of the security mode and policy
- * of the settings, read from the endpoints the server advertises: no session is opened, so no credential is sent. `null`
- * with the security mode None, where the certificate of the server is not checked (nothing authenticates the server).
+ * The application certificate the OPC UA server presents on the endpoint of the security mode and policy of the settings,
+ * with its chain (DER, the certificate of the server first), read from the endpoints the server advertises: no session is
+ * opened, so no credential is sent. `null` with the security mode None, where the certificate of the server is not checked
+ * (nothing authenticates the server).
  */
-export const retrieveOPCUAServerIdentity = async (settings: SouthOPCUASettings | NorthOPCUASettings): Promise<ServerIdentity | null> => {
+export const retrieveOPCUAServerCertificates = async (settings: SouthOPCUASettings | NorthOPCUASettings): Promise<Array<Buffer> | null> => {
   if (settings.securityMode === 'none') {
     return null;
   }
@@ -283,7 +383,7 @@ export const retrieveOPCUAServerIdentity = async (settings: SouthOPCUASettings |
         `The server has no endpoint with the security mode "${settings.securityMode}" and the security policy "${settings.securityPolicy}"`
       );
     }
-    return toX509ServerIdentity(toServerCertificate(endpoint.serverCertificate));
+    return toCertificateChain(endpoint.serverCertificate);
   } finally {
     await client.disconnect().catch(() => {
       /* the identity, or the error, is the result worth reporting */
@@ -293,7 +393,7 @@ export const retrieveOPCUAServerIdentity = async (settings: SouthOPCUASettings |
 
 /**
  * The options and user identity to open a session with. `isServerTrusted` decides whether the connection goes on with
- * the server presenting an identity (see `ServerIdentityCertificateStore`).
+ * the server presenting a certificate chain (see `ServerIdentityCertificateStore` and `OPCUAServerTrust.connectionCheck`).
  */
 export const createSessionConfigs = async (
   connectorId: string,
@@ -301,7 +401,7 @@ export const createSessionConfigs = async (
   settings: SouthOPCUASettings | NorthOPCUASettings,
   requestTimeout: number,
   certificateService: CertificateService,
-  isServerTrusted: (identity: ServerIdentity) => boolean
+  isServerTrusted: (chain: Array<Buffer>) => boolean
 ) => {
   const { provider, applicationUri } = await getOPCUACertificate(
     settings.certificateId

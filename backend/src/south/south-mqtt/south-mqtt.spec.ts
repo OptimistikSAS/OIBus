@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { createRequire } from 'node:module';
+import type { PeerCertificate } from 'node:tls';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import type { SouthMQTTItemSettings, SouthMQTTSettings } from '../../../shared/model/connector/south-settings.model';
@@ -9,6 +10,8 @@ import type { ServerIdentity } from '../../../shared/model/domain/server-identit
 import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import type CertificateService from '../../service/certificate.service';
+import { SERVER_REVOKED_ERROR_CODE } from '../../service/utils-server-identity';
+import type { TlsTrust } from '../../service/utils-tls';
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
 import { createTestCertificate } from '../../tests/utils/certificate-utils';
 import testData from '../../tests/utils/test-data';
@@ -73,7 +76,6 @@ const buildConfiguration = (): SouthConnectorEntity<SouthMQTTSettings, SouthMQTT
   type: 'mqtt',
   description: 'my test connector',
   enabled: true,
-  serverTrust: { identity: null },
   settings: {
     url: 'mqtt://localhost:1883',
     qos: '1',
@@ -211,6 +213,25 @@ describe('SouthMQTT', () => {
     await flushPromises();
     assert.ok(logger.error.mock.calls.some(c => (c.arguments[0] as string).includes(`MQTT Client error: `)));
     assert.strictEqual(disconnect.mock.calls.length, 1);
+  });
+
+  it('should retry to connect when the certificate trusted cannot be read, instead of failing', async () => {
+    const disconnect = mock.method(south, 'disconnect', async () => undefined);
+    configuration.settings.certificateValidation = 'trusted';
+    configuration.settings.trustedCertificateId = 'revoked';
+    certificateService.getTrustedCertificate.mock.mockImplementation(() => {
+      throw new Error('Certificate "Broker" was revoked');
+    });
+    try {
+      await south.connect();
+
+      assert.strictEqual(connectAsync.mock.calls.length, 0);
+      assert.ok(logged(logger.error, 'Error while connecting to the MQTT broker: Certificate "Broker" was revoked'));
+      assert.strictEqual(disconnect.mock.calls.length, 1);
+    } finally {
+      configuration.settings.certificateValidation = 'standard';
+      configuration.settings.trustedCertificateId = null;
+    }
   });
 
   it('should properly connect and clear timeout', async () => {
@@ -622,8 +643,15 @@ describe('SouthMQTT', () => {
       await south.connect();
 
       const createConnectionOptions = utilsMqttExports.createConnectionOptions as Mock<(...args: Array<unknown>) => unknown>;
-      assert.deepStrictEqual(createConnectionOptions.mock.calls[0].arguments[3], { ca: [pem] });
+      const tlsTrust = createConnectionOptions.mock.calls[0].arguments[3] as TlsTrust;
+      assert.deepStrictEqual(tlsTrust.ca, [pem]);
       assert.strictEqual(await south.retrieveServerIdentity(), null);
+      // a certificate revoked in the store is refused, whatever the certificate trusted
+      const findRevoked = mock.fn((_fingerprint: string) => ({ name: 'revoked' }));
+      certificateService.getRevocationList.mock.mockImplementation(() => ({ findRevoked }));
+      const presented = { fingerprint256: 'AB:CD' } as PeerCertificate;
+      assert.strictEqual((tlsTrust.checkServerIdentity!('broker', presented) as { code?: string }).code, SERVER_REVOKED_ERROR_CODE);
+      assert.deepStrictEqual(findRevoked.mock.calls[0].arguments, ['AB:CD']);
     });
   });
 

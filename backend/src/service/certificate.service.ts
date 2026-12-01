@@ -13,6 +13,11 @@ import {
   CertificateUsage,
   KEY_PAIR_CERTIFICATE_PURPOSES
 } from '../../shared/model/domain/certificate.model';
+import {
+  ServerIdentity,
+  SshHostKeyServerIdentityDetails,
+  X509ServerIdentityDetails
+} from '../../shared/model/domain/server-identity.model';
 
 import { Certificate, CertificateImportCommand, CertificateKeyPair } from '../model/certificate.model';
 import type { ILogger } from '../model/logger.model';
@@ -35,6 +40,7 @@ import {
   certificatePemToDer,
   describeCertificate,
   describeSshPublicKey,
+  fingerprintOfEntry,
   getCertificateValidity,
   keyTypeOf,
   parseSshPublicKey,
@@ -43,13 +49,15 @@ import {
   purposesFromExtendedKeyUsages,
   readCertificate,
   readTrustedCertificate,
-  splitPemChain
+  splitPemChain,
+  toRevocationList
 } from './utils-certificate';
+import { RevocationList, sameFingerprint } from './utils-server-identity';
 
 export default class CertificateService {
   // restarts what uses a certificate revoked or reinstated, so that it stops or starts again presenting or trusting it (set
   // by the engine, see `index.ts`)
-  private revocationListener: ((usages: Array<CertificateUsage>) => Promise<void>) | null = null;
+  private revocationListener: ((usages: Array<CertificateUsage>, revoked: boolean) => Promise<void>) | null = null;
 
   constructor(
     protected readonly validator: JoiValidator,
@@ -71,8 +79,13 @@ export default class CertificateService {
     return this.certificateRepository.findUsages(certificateId);
   }
 
-  setRevocationListener(listener: (usages: Array<CertificateUsage>) => Promise<void>): void {
+  setRevocationListener(listener: (usages: Array<CertificateUsage>, revoked: boolean) => Promise<void>): void {
     this.revocationListener = listener;
+  }
+
+  /** The entry of the store with this id, `null` when there is none (a connector selecting an entry deleted since) */
+  findEntry(certificateId: string): Certificate | null {
+    return this.certificateRepository.findById(certificateId);
   }
 
   findById(certificateId: string): Certificate {
@@ -341,7 +354,8 @@ export default class CertificateService {
   /**
    * Revokes a certificate: it stays in the store, but is never presented nor trusted any more, and cannot be imported or
    * trusted again (until it is reinstated). What uses it is restarted, and refuses to connect until another certificate is
-   * selected or it is reinstated. Neither the web server nor the registration with OIAnalytics can lose their certificate this
+   * selected or it is reinstated; what checks the identity of its server reconnects, refusing a server presenting it.
+   * Neither the web server nor the registration with OIAnalytics can lose their certificate this
    * way (OIBus would no longer serve HTTPS, or reach OIAnalytics, which could then not reinstate it): select another one there
    * first.
    */
@@ -369,8 +383,9 @@ export default class CertificateService {
         (usages.length > 0 ? `: ${usages.map(describeUsage).join(', ')} can no longer use it` : '')
     );
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
-    if (usages.length > 0 && this.revocationListener) {
-      await this.revocationListener(usages);
+    // what uses it, and what may be connected to a server presenting it
+    if (this.revocationListener) {
+      await this.revocationListener(usages, true);
     }
   }
 
@@ -390,59 +405,35 @@ export default class CertificateService {
     );
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
     if (usages.length > 0 && this.revocationListener) {
-      await this.revocationListener(usages);
+      await this.revocationListener(usages, false);
     }
   }
 
   /**
-   * Trusts the certificate a server presents (PEM), as a connector trusting it reviewed it: added to the store as a trusted
-   * certificate, unless the store already trusts this very certificate, which is then reused
+   * Trusts the identity a server presents, as a connector trusting it reviewed it: its certificate (PEM) or its host key
+   * (OpenSSH format) is added to the store as a trusted entry, unless the store already trusts this very certificate or
+   * key, which is then reused. A revoked one is refused.
    */
-  trustServerCertificate(certificatePem: string, name: string, createdBy: string): Certificate {
-    const trusted = readTrustedCertificate(certificatePem);
-    this.assertNotRevoked(describeCertificate(trusted.pem).fingerprint);
-    const existing = this.findTrustedCertificate(trusted.pem);
-    if (existing) {
-      return existing;
-    }
-    return this.createCertificate(
-      {
-        name,
-        description: 'Certificate of a server, trusted from its connector',
-        kind: 'trusted',
-        format: 'x509',
-        purposes: ['trust'],
-        ...ACTIVE,
-        publicKey: trusted.publicKeyPem,
-        privateKey: '',
-        certificate: trusted.pem,
-        certificateChain: null,
-        expiry: trusted.expiry
-      },
-      createdBy
-    );
+  trustServerIdentity(identity: ServerIdentity, name: string, createdBy: string): Certificate {
+    return this.trustIdentity(identity, name, createdBy).entry;
   }
 
   /**
-   * Saves what `trustAndSave` saves, trusting the certificates of servers it trusts (see `trustServerCertificate`): the ones
+   * Saves what `trustAndSave` saves, trusting the identities of servers it trusts (see `trustServerIdentity`): the entries
    * it added to the store are removed when it fails, so that a failed save leaves no certificate behind
    */
   async saveTrustingServerCertificates<T>(
     trustedBy: string,
-    trustAndSave: (trustCertificate: (certificatePem: string, name: string) => { id: string }) => T | Promise<T>
+    trustAndSave: (trustIdentity: (identity: ServerIdentity, name: string) => { id: string }) => T | Promise<T>
   ): Promise<T> {
     const added: Array<string> = [];
     try {
-      return await trustAndSave((certificatePem, name) => {
-        const pem = readTrustedCertificate(certificatePem).pem;
-        this.assertNotRevoked(describeCertificate(pem).fingerprint);
-        const existing = this.findTrustedCertificate(pem);
-        if (existing) {
-          return existing;
+      return await trustAndSave((identity, name) => {
+        const trusted = this.trustIdentity(identity, name, trustedBy);
+        if (trusted.added) {
+          added.push(trusted.entry.id);
         }
-        const created = this.trustServerCertificate(certificatePem, name, trustedBy);
-        added.push(created.id);
-        return created;
+        return trusted.entry;
       });
     } catch (error: unknown) {
       for (const certificateId of added) {
@@ -455,17 +446,57 @@ export default class CertificateService {
     }
   }
 
-  /** The active trusted certificate of the store with the same fingerprint as this one (PEM), if any */
-  private findTrustedCertificate(certificatePem: string): Certificate | undefined {
-    const fingerprint = describeCertificate(certificatePem).fingerprint;
+  /**
+   * The entries of the store revoked now (certificates, host keys of SSH servers): a server presenting one is refused,
+   * whatever the validation of the connector. Read once per check of a server.
+   */
+  getRevocationList(): RevocationList {
+    return toRevocationList(this.certificateRepository.list().filter(certificate => certificate.status === 'revoked'));
+  }
+
+  /** Trusts the certificate or the host key an identity holds (see `trustServerIdentity`), telling whether it was added */
+  private trustIdentity(identity: ServerIdentity, name: string, createdBy: string): { entry: Certificate; added: boolean } {
+    const toTrust = toTrustedEntry(identity);
+    if (!sameFingerprint(toTrust.fingerprint, identity.fingerprint)) {
+      throw new OIBusValidationError(`The identity to trust does not hold the ${describeKind(toTrust.format)} ${identity.fingerprint}`);
+    }
+    this.assertNotRevoked(toTrust.fingerprint);
+    const existing = this.findActiveTrusted(toTrust.format, toTrust.fingerprint);
+    if (existing) {
+      return { entry: existing, added: false };
+    }
+    const entry = this.createCertificate(
+      {
+        name,
+        description:
+          toTrust.format === 'ssh'
+            ? 'Host key of an SSH server, trusted from its connector'
+            : 'Certificate of a server, trusted from its connector',
+        kind: 'trusted',
+        format: toTrust.format,
+        purposes: ['trust'],
+        ...ACTIVE,
+        publicKey: toTrust.publicKey,
+        privateKey: '',
+        certificate: toTrust.certificate,
+        certificateChain: null,
+        expiry: toTrust.expiry
+      },
+      createdBy
+    );
+    return { entry, added: true };
+  }
+
+  /** The active trusted entry of the store of this format with this fingerprint, if any */
+  private findActiveTrusted(format: Certificate['format'], fingerprint: string): Certificate | undefined {
     return this.certificateRepository
       .list()
       .find(
         certificate =>
           certificate.kind === 'trusted' &&
-          certificate.format === 'x509' &&
+          certificate.format === format &&
           certificate.status === 'active' &&
-          describeCertificate(certificate.certificate).fingerprint === fingerprint
+          fingerprintOf(certificate) === fingerprint
       );
   }
 
@@ -476,11 +507,11 @@ export default class CertificateService {
   private assertNotRevoked(fingerprint: string): void {
     const revoked = this.certificateRepository
       .list()
-      .find(certificate => certificate.status === 'revoked' && fingerprintOf(certificate) === fingerprint);
+      .find(certificate => certificate.status === 'revoked' && sameFingerprint(fingerprintOf(certificate), fingerprint));
     if (revoked) {
       throw new OIBusValidationError(
-        `This certificate was revoked in the store ("${revoked.name}", on ${revoked.revokedAt}): it cannot be trusted or imported again, ` +
-          'reinstate it if it was revoked by mistake'
+        `This ${describeKind(revoked.format)} was revoked in the store ("${revoked.name}", on ${revoked.revokedAt}): ` +
+          'it cannot be trusted or imported again, reinstate it if it was revoked by mistake'
       );
     }
   }
@@ -577,11 +608,40 @@ const ACTIVE = { status: 'active', revokedAt: null, revokedBy: null, revocationR
 const describeUsage = (usage: CertificateUsage): string =>
   usage.type === 'web-server' || usage.type === 'registration' ? USAGE_LABELS[usage.type] : `${USAGE_LABELS[usage.type]} "${usage.name}"`;
 
+/** How an entry of the store is named in the errors */
+const describeKind = (format: Certificate['format']): string => (format === 'ssh' ? 'host key' : 'certificate');
+
+/**
+ * The entry of the store trusting the certificate (PEM) or the host key (OpenSSH format) an identity presented by a server
+ * holds, as a connection test showed it
+ */
+const toTrustedEntry = (
+  identity: ServerIdentity
+): Pick<Certificate, 'format' | 'publicKey' | 'certificate' | 'expiry'> & { fingerprint: string } => {
+  if (identity.type === 'ssh-host-key') {
+    const publicKey = (identity.details as SshHostKeyServerIdentityDetails).publicKey;
+    if (!publicKey) {
+      throw new OIBusValidationError(`The host key ${identity.fingerprint} to trust is missing: test the connection again`);
+    }
+    const parsed = parseSshPublicKey(publicKey);
+    return { format: 'ssh', publicKey: parsed.publicKey, certificate: '', expiry: null, fingerprint: parsed.fingerprint };
+  }
+  const certificate = (identity.details as X509ServerIdentityDetails).certificate;
+  if (!certificate) {
+    throw new OIBusValidationError(`The certificate ${identity.fingerprint} to trust is missing: test the connection again`);
+  }
+  const trusted = readTrustedCertificate(certificate);
+  return {
+    format: 'x509',
+    publicKey: trusted.publicKeyPem,
+    certificate: trusted.pem,
+    expiry: trusted.expiry,
+    fingerprint: describeCertificate(trusted.pem).fingerprint
+  };
+};
+
 /** The fingerprint of an entry of the store, in the format of its kind */
-const fingerprintOf = (certificate: Certificate): string =>
-  certificate.format === 'ssh'
-    ? describeSshPublicKey(certificate.publicKey).fingerprint
-    : describeCertificate(certificate.certificate).fingerprint;
+const fingerprintOf = fingerprintOfEntry;
 
 export const toCertificateDTO = (
   certificate: Certificate,

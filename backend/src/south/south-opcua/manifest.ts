@@ -60,6 +60,11 @@ const manifest: SouthConnectorManifest = {
         referralPathFromRoot: 'securityMode',
         targetPathFromRoot: 'certificateId',
         values: ['sign', 'sign-and-encrypt']
+      },
+      {
+        referralPathFromRoot: 'securityMode',
+        targetPathFromRoot: 'trustedCertificateId',
+        values: ['sign', 'sign-and-encrypt']
       }
     ],
     validators: [],
@@ -168,7 +173,7 @@ const manifest: SouthConnectorManifest = {
         ],
         displayProperties: {
           row: 2,
-          columns: 4,
+          columns: 3,
           displayInViewMode: true
         }
       },
@@ -198,7 +203,7 @@ const manifest: SouthConnectorManifest = {
         ],
         displayProperties: {
           row: 2,
-          columns: 4,
+          columns: 3,
           displayInViewMode: true
         }
       },
@@ -211,7 +216,19 @@ const manifest: SouthConnectorManifest = {
         validators: [],
         displayProperties: {
           row: 2,
-          columns: 4,
+          columns: 3,
+          displayInViewMode: true
+        }
+      },
+      {
+        type: 'certificate',
+        key: 'trustedCertificateId',
+        translationKey: 'configuration.oibus.manifest.south.opcua.trusted-certificate-id',
+        purpose: 'trust',
+        validators: [],
+        displayProperties: {
+          row: 2,
+          columns: 3,
           displayInViewMode: true
         }
       },

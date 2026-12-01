@@ -12,7 +12,7 @@ import { DataType } from 'node-opcua-variant';
 
 import type { NorthOPCUASettings } from '../../../shared/model/connector/north-settings.model';
 import type { CacheMetadata } from '../../../shared/model/domain/engine.model';
-import type { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
+import type { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
 
 import type CertificateService from '../../service/certificate.service';
 import type * as Utils from '../../service/utils';
@@ -48,7 +48,13 @@ describe('NorthOPCUA', () => {
   let sessionWrite: AsyncMock;
   let createSessionConfigs: AsyncMock;
   let createOPCUASession: AsyncMock;
-  let retrieveOPCUAServerIdentity: AsyncMock;
+  // The validation of the certificate of the server (tested in utils-opcua.spec.ts): the connector delegates to it
+  let opcuaServerTrust: {
+    retrieveServerIdentity: Mock<() => Promise<ServerIdentity | null>>;
+    status: Mock<(presented: ServerIdentity) => ServerIdentityTrustStatus>;
+    connectionCheck: Mock<() => (chain: Array<Buffer>) => boolean>;
+  };
+  let opcuaServerTrustArgs: Array<unknown>;
   let resolveNodeId: Mock<(id: unknown) => unknown>;
   let createOPCUAClient: Mock<() => unknown>;
   let streamToString: Mock<typeof Utils.streamToString>;
@@ -87,13 +93,24 @@ describe('NorthOPCUA', () => {
     session = createMock<ClientSession>({ close: sessionClose, read: sessionRead, write: sessionWrite });
     createSessionConfigs = mock.fn(async () => ({ options: {}, userIdentity: {} }));
     createOPCUASession = mock.fn(async () => session);
-    retrieveOPCUAServerIdentity = mock.fn(async () => null);
+    opcuaServerTrust = {
+      retrieveServerIdentity: mock.fn(async (): Promise<ServerIdentity | null> => null),
+      status: mock.fn((_presented: ServerIdentity): ServerIdentityTrustStatus => 'unknown'),
+      connectionCheck: mock.fn(() => (_chain: Array<Buffer>) => true)
+    };
     resolveNodeId = mock.fn((id: unknown) => id);
     createOPCUAClient = mock.fn(() => null);
     streamToString = mock.fn(async () => '[]');
 
     Object.assign(nodeOpcuaExports, { resolveNodeId, OPCUAClient: { create: createOPCUAClient } });
-    Object.assign(utilsOpcuaExports, { createSessionConfigs, createOPCUASession, retrieveOPCUAServerIdentity });
+    Object.assign(utilsOpcuaExports, {
+      createSessionConfigs,
+      createOPCUASession,
+      OPCUAServerTrust: function (...args: Array<unknown>) {
+        opcuaServerTrustArgs = args;
+        return opcuaServerTrust;
+      }
+    });
     // delay: super.connect() waits for runMinDelay before checking the cache, and setTimeout is mocked
     Object.assign(utilsExports, { streamToString, delay: async () => undefined });
     mock.timers.enable({ apis: ['Date', 'setTimeout'], now: new Date(testData.constants.dates.FAKE_NOW) });
@@ -199,33 +216,46 @@ describe('NorthOPCUA', () => {
         selfSigned: true
       }
     };
-    const getIsServerTrusted = () => createSessionConfigs.mock.calls[0].arguments[5] as (identity: ServerIdentity) => boolean;
+    const getConnectionCheck = () => createSessionConfigs.mock.calls[0].arguments[5] as (chain: Array<Buffer>) => boolean;
 
-    it('should verify the identity of the server when creating a session', async () => {
-      await north.createSession();
-
-      const verify = mock.method(north.serverIdentityVerifier, 'verify', () => true);
-      assert.strictEqual(getIsServerTrusted()(presented), true);
-      verify.mock.mockImplementation(() => false);
-      assert.strictEqual(getIsServerTrusted()(presented), false);
-      assert.deepStrictEqual(
-        verify.mock.calls.map(call => call.arguments[0]),
-        [presented, presented]
-      );
+    it('should validate the certificate of the server with its settings, the store and the identity trusted in its form', () => {
+      const [getSettings, getFormIdentity, store, verifier] = opcuaServerTrustArgs as [
+        () => NorthOPCUASettings,
+        () => ServerIdentity | null,
+        CertificateService,
+        unknown
+      ];
+      assert.strictEqual(getSettings(), north['connector'].settings);
+      assert.strictEqual(store, certificateService);
+      assert.strictEqual(verifier, north.serverIdentityVerifier);
+      assert.strictEqual(getFormIdentity(), null);
+      north.trustFormServerIdentity(presented);
+      assert.strictEqual(getFormIdentity(), presented);
     });
 
-    it('should retrieve the identity of the server with its settings', async () => {
-      retrieveOPCUAServerIdentity.mock.mockImplementationOnce(async () => presented);
+    it('should check the certificate of the server when creating a session', async () => {
+      const check = (_chain: Array<Buffer>) => false;
+      opcuaServerTrust.connectionCheck.mock.mockImplementationOnce(() => check);
+
+      await north.createSession();
+
+      assert.strictEqual(opcuaServerTrust.connectionCheck.mock.calls.length, 1);
+      assert.strictEqual(getConnectionCheck(), check);
+    });
+
+    it('should retrieve the identity of the server, and how it compares with the certificate trusted', async () => {
+      opcuaServerTrust.retrieveServerIdentity.mock.mockImplementationOnce(async () => presented);
+      opcuaServerTrust.status.mock.mockImplementationOnce(() => 'changed');
 
       assert.deepStrictEqual(await north.retrieveServerIdentity(), presented);
-      assert.strictEqual(retrieveOPCUAServerIdentity.mock.calls.length, 1);
-      assert.deepStrictEqual(retrieveOPCUAServerIdentity.mock.calls[0].arguments, [north['connector'].settings]);
+      assert.strictEqual(north.getServerIdentityTrustStatus(presented), 'changed');
+      assert.deepStrictEqual(opcuaServerTrust.status.mock.calls[0].arguments, [presented]);
     });
 
     it('should not schedule a reconnect after a connection refused for a server not trusted', async () => {
       // The server certificate is checked during the session creation, before any credential is sent
       createOPCUASession.mock.mockImplementationOnce(async () => {
-        getIsServerTrusted()(presented);
+        north.serverIdentityVerifier.verify(presented, null);
         throw new Error('server certificate refused');
       });
       const disconnectMock = mock.method(north, 'disconnect', async () => undefined);

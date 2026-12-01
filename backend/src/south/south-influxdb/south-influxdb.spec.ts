@@ -89,7 +89,6 @@ const buildConfiguration = (
   type: 'influxdb',
   description: `my influxdb v${connectionSettings.version} connector`,
   enabled: true,
-  serverTrust: { identity: null },
   settings: { connectionSettings, maxParallelRun },
   groups: [],
   items: [baseItem],

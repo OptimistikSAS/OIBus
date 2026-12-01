@@ -89,6 +89,13 @@ describe('OIAnalytics Client', () => {
   const respondWith = (statusCode: number, body?: Parameters<typeof createMockResponse>[1]) =>
     httpRequestExports.HTTPRequest.mock.mockImplementation(async () => createMockResponse(statusCode, body));
   const sentRequest = () => httpRequestExports.HTTPRequest.mock.calls[0].arguments;
+  // The TLS options of the standard validation of the certificate of OIAnalytics: only the check refusing the certificates
+  // revoked in the store
+  const standardTls = () => {
+    const tls = sentRequest()[1].tls;
+    assert.deepStrictEqual(Object.keys(tls ?? {}), ['checkServerIdentity']);
+    return tls;
+  };
 
   beforeEach(() => {
     Object.assign(httpRequestExports, createHttpRequestMocks());
@@ -96,7 +103,10 @@ describe('OIAnalytics Client', () => {
     Object.assign(utilsExports, createUtilsMocks());
     Object.assign(utilsOIAnalyticsExports, createUtilsOIAnalyticsMocks());
 
-    service = new OIAnalyticsClient(certificateId => ({ certificate: `certificate ${certificateId}` }));
+    service = new OIAnalyticsClient({
+      getTrustedCertificate: certificateId => ({ certificate: `certificate ${certificateId}` }),
+      getRevocationList: () => ({ findRevoked: () => null })
+    });
   });
 
   afterEach(() => {
@@ -164,7 +174,7 @@ describe('OIAnalytics Client', () => {
       assert.strictEqual(httpRequestExports.HTTPRequest.mock.calls.length, 1);
       const [calledUrl, calledOptions] = sentRequest();
       assert.ok(calledUrl.href.includes('/api/oianalytics/oibus/commands/pending'));
-      assert.deepStrictEqual(calledOptions, { ...mockHttpOptions, method: 'GET', tls: {} });
+      assert.deepStrictEqual(calledOptions, { ...mockHttpOptions, method: 'GET', tls: standardTls() });
     });
 
     it('should throw on error response', async () => {
@@ -230,7 +240,7 @@ describe('OIAnalytics Client', () => {
         headers: { 'Content-Type': 'application/json' },
         proxy: undefined,
         timeout: 30000,
-        tls: {}
+        tls: standardTls()
       });
       assert.deepStrictEqual(result, mockResponse);
     });
@@ -264,7 +274,7 @@ describe('OIAnalytics Client', () => {
         body: JSON.stringify({ refreshToken: 'decrypted refresh token', publicKey: 'public key' }),
         proxy: undefined,
         timeout: 30000,
-        tls: {}
+        tls: standardTls()
       });
       assert.deepStrictEqual(result, tokens);
     });
@@ -655,11 +665,17 @@ describe('OIAnalytics Client', () => {
 
     it('should validate the certificate of OIAnalytics against the trusted certificate of the registration', async () => {
       const pem = await certificationAuthority();
-      service = new OIAnalyticsClient(() => ({ certificate: pem }));
+      service = new OIAnalyticsClient({
+        getTrustedCertificate: () => ({ certificate: pem }),
+        getRevocationList: () => ({ findRevoked: () => null })
+      });
 
       await service.sendConfiguration({ ...registration, certificateValidation: 'trusted', trustedCertificateId: 'ca' }, 'payload');
 
-      assert.deepStrictEqual(sentRequest()[1].tls, { ca: [pem] });
+      const tls = sentRequest()[1].tls!;
+      assert.deepStrictEqual(tls.ca, [pem]);
+      // the certificates revoked in the store are refused, whatever the validation
+      assert.strictEqual(typeof tls.checkServerIdentity, 'function');
     });
 
     it('should keep the identity of OIAnalytics refused as pending, until a request succeeds', async () => {

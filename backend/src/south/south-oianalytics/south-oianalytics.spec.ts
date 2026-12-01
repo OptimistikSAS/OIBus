@@ -38,7 +38,6 @@ const baseConfiguration: SouthConnectorEntity<SouthOIAnalyticsSettings, SouthOIA
   type: 'oianalytics',
   description: 'test connector',
   enabled: true,
-  serverTrust: { identity: null },
   settings: {
     useOiaModule: false,
     timeout: 30,
@@ -185,7 +184,9 @@ describe('SouthOIAnalytics', () => {
       );
       // the request validates the certificate of OIAnalytics
       await (request as (url: URL, options: ReqOptions) => Promise<ReqResponse>)(new URL('http://localhost:4200/status'), {});
-      assert.deepStrictEqual(HTTPRequest.mock.calls[0].arguments[1], { tls: {} });
+      // the standard validation, refusing the certificates revoked in the store
+      assert.deepStrictEqual(Object.keys(HTTPRequest.mock.calls[0].arguments[1]!), ['tls']);
+      assert.deepStrictEqual(Object.keys(HTTPRequest.mock.calls[0].arguments[1]!.tls!), ['checkServerIdentity']);
     });
   });
 
@@ -330,7 +331,7 @@ describe('SouthOIAnalytics', () => {
 
       await south.queryData(baseConfiguration.items[0], 'start', 'end');
 
-      assert.deepStrictEqual(HTTPRequest.mock.calls[0].arguments[1]!.tls, { ca: [pem] });
+      assert.deepStrictEqual(HTTPRequest.mock.calls[0].arguments[1]!.tls!.ca, [pem]);
       assert.deepStrictEqual(certificateService.getTrustedCertificate.mock.calls[0].arguments, ['ca']);
     });
 
@@ -344,7 +345,7 @@ describe('SouthOIAnalytics', () => {
 
       await south.queryData(baseConfiguration.items[0], 'start', 'end');
 
-      assert.deepStrictEqual(HTTPRequest.mock.calls[0].arguments[1]!.tls, { ca: [pem] });
+      assert.deepStrictEqual(HTTPRequest.mock.calls[0].arguments[1]!.tls!.ca, [pem]);
       assert.deepStrictEqual(certificateService.getTrustedCertificate.mock.calls[0].arguments, ['registrationCa']);
       assert.strictEqual(await south.retrieveServerIdentity(), null);
     });

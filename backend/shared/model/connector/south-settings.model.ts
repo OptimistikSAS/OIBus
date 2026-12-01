@@ -575,6 +575,7 @@ export interface SouthOPCUASettings {
   securityMode: SouthOPCUASettingsSecurityMode;
   securityPolicy?: SouthOPCUASettingsSecurityPolicy;
   certificateId?: string | null;
+  trustedCertificateId?: string | null;
   maxParallelRun: number;
   readTimeout: number;
   authentication: SouthOPCUASettingsAuthentication;
@@ -620,6 +621,7 @@ export interface SouthS7Settings {
 export interface SouthSFTPSettings {
   host: string;
   port: number;
+  trustedHostKeyId: string | null;
   authentication: SouthSFTPSettingsAuthentication;
   username: string;
   password?: string | null;

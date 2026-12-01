@@ -3,7 +3,6 @@ import { SouthConnectorManifest } from '../../../shared/model/connector/south-ma
 const manifest: SouthConnectorManifest = {
   id: 'oianalytics',
   serverIdentity: 'x509',
-  serverTrustInCertificateStore: true,
   serverTrustSettingsKey: 'specificSettings',
   category: 'api',
   modes: {

@@ -39,14 +39,17 @@ describe('OIAnalyticsRegistrationController', () => {
   let registrationService: Mocked<OIAnalyticsRegistrationService>;
   let certificateService: Mocked<CertificateService>;
   let mockRequest: Partial<CustomExpressRequest>;
+  // the certificate OIAnalytics presents, as a connection test showed it, and the certificate of the store trusting it
+  const presented: ServerIdentity = { type: 'x509', fingerprint: 'AB:CD', details: { keyType: 'rsa' } };
+  const trustedCertificate = testData.certificates.list[0];
 
   beforeEach(() => {
     registrationService = createMock<OIAnalyticsRegistrationService>();
     certificateService = createMock<CertificateService>({
-      trustServerCertificate: () => ({ id: 'trustedCertificateId' }),
-      // saves with a trust adding the certificates as `trustServerCertificate` does
+      trustServerIdentity: () => trustedCertificate,
+      // saves with a trust adding the certificates as `trustServerIdentity` does
       saveTrustingServerCertificates: async (trustedBy, trustAndSave) =>
-        trustAndSave((certificatePem, name) => certificateService.trustServerCertificate(certificatePem, name, trustedBy))
+        trustAndSave((identity, name) => certificateService.trustServerIdentity(identity, name, trustedBy))
     });
     mockRequest = {
       user: { id: testData.users.list[0].id, login: testData.users.list[0].login },
@@ -78,9 +81,9 @@ describe('OIAnalyticsRegistrationController', () => {
     assert.strictEqual(registrationService.register.mock.calls.length, 1);
     const [registered, user, trustCertificate] = registrationService.register.mock.calls[0].arguments;
     assert.deepStrictEqual([registered, user], [command, testData.users.list[0].id]);
-    assert.deepStrictEqual(trustCertificate('pem'), { id: 'trustedCertificateId' });
-    assert.deepStrictEqual(certificateService.trustServerCertificate.mock.calls[0].arguments, [
-      'pem',
+    assert.deepStrictEqual(trustCertificate(presented), trustedCertificate);
+    assert.deepStrictEqual(certificateService.trustServerIdentity.mock.calls[0].arguments, [
+      presented,
       'OIAnalytics server',
       testData.users.list[0].id
     ]);
@@ -95,7 +98,7 @@ describe('OIAnalyticsRegistrationController', () => {
     assert.strictEqual(registrationService.editRegistrationSettings.mock.calls.length, 1);
     const [edited, user, trustCertificate] = registrationService.editRegistrationSettings.mock.calls[0].arguments;
     assert.deepStrictEqual([edited, user], [command, testData.users.list[0].id]);
-    assert.deepStrictEqual(trustCertificate!('pem'), { id: 'trustedCertificateId' });
+    assert.deepStrictEqual(trustCertificate!(presented), trustedCertificate);
   });
 
   it('should unregister from OIAnalytics service', async () => {
@@ -137,7 +140,12 @@ describe('OIAnalyticsRegistrationController', () => {
 
       const [fingerprint, user, trustCertificate] = registrationService.trustServerIdentity.mock.calls[0].arguments;
       assert.deepStrictEqual([fingerprint, user], ['AB:CD', testData.users.list[0].id]);
-      assert.deepStrictEqual(trustCertificate('pem'), { id: 'trustedCertificateId' });
+      assert.deepStrictEqual(trustCertificate(presented), trustedCertificate);
+      assert.deepStrictEqual(certificateService.trustServerIdentity.mock.calls[0].arguments, [
+        presented,
+        'OIAnalytics server',
+        testData.users.list[0].id
+      ]);
     });
 
     it('should report the errors of trusting the identity of OIAnalytics', async () => {

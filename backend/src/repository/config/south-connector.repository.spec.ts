@@ -4,7 +4,6 @@ import { after, before, beforeEach, describe, it, mock } from 'node:test';
 import { Database } from 'better-sqlite3';
 
 import { SouthItemSettings, SouthOIAnalyticsSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
-import { ServerTrust } from '../../../shared/model/domain/server-identity.model';
 
 import { ConfigurationWorkflowCommand } from '../../model/configuration-workflow.model';
 import { ScanMode } from '../../model/scan-mode.model';
@@ -28,16 +27,6 @@ const TEST_DB_PATH = 'src/tests/test-config-south.db';
 type South = SouthConnectorEntity<SouthSettings, SouthItemSettings>;
 type SouthItem = SouthConnectorItemEntity<SouthItemSettings>;
 type AuditCall = Parameters<AuditService['record']>;
-
-const trustedSshHostKey: ServerTrust = {
-  identity: {
-    type: 'ssh-host-key',
-    fingerprint: 'SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU',
-    details: { keyType: 'ssh-ed25519' },
-    trustedBy: 'trustUser',
-    trustedAt: '2026-01-01T00:00:00.000Z'
-  }
-};
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
@@ -503,29 +492,33 @@ describe('SouthConnectorRepository', () => {
     assert.strictEqual(repository.findSouthById(testData.south.list[0].id)!.enabled, true);
   });
 
-  it('should save and read back the server trust of a south connector', () => {
-    const south = newSouth('south with a trusted server', { serverTrust: clone(trustedSshHostKey), groups: [] });
-    repository.saveSouth(south, true);
-    assert.deepStrictEqual(repository.findSouthById(south.id)!.serverTrust, trustedSshHostKey);
-    assert.deepStrictEqual(repository.findAllSouthFull().find(s => s.id === south.id)!.serverTrust, trustedSshHostKey);
-
-    repository.saveSouth({ ...repository.findSouthById(south.id)!, serverTrust: { identity: null } }, false);
-    assert.deepStrictEqual(repository.findSouthById(south.id)!.serverTrust, { identity: null });
-  });
-
   it('should select a trusted certificate in the settings of a south connector, and audit it', () => {
-    const south = newSouth('south trusting a certificate', { serverTrust: { identity: null }, groups: [] });
+    const south = newSouth('south trusting a certificate', { groups: [] });
     repository.saveSouth(south, true);
 
-    const calls = auditsDuring(() => repository.trustCertificate(south.id, 'trustedId', 'trustUser'));
+    const calls = auditsDuring(() =>
+      repository.trustCertificate(south.id, { certificateValidation: 'trusted', trustedCertificateId: 'trustedId' }, 'trustUser')
+    );
 
     const updated = repository.findSouthById(south.id)!;
     assert.strictEqual((updated.settings as unknown as Record<string, unknown>).certificateValidation, 'trusted');
     assert.strictEqual((updated.settings as unknown as Record<string, unknown>).trustedCertificateId, 'trustedId');
-    assert.deepStrictEqual(updated.serverTrust, { identity: null });
     assert.strictEqual(updated.updatedBy, 'trustUser');
     assert.strictEqual(calls.length, 1);
-    assert.throws(() => repository.trustCertificate('unknown-south', 'trustedId', 'trustUser'), NotFoundError);
+    const [entityType, entityId, action, , , userId] = calls[0];
+    assert.deepStrictEqual([entityType, entityId, action, userId], ['south_connector', south.id, 'UPDATE', 'trustUser']);
+    assert.throws(() => repository.trustCertificate('unknown-south', { trustedCertificateId: 'trustedId' }, 'trustUser'), NotFoundError);
+  });
+
+  it('should select a trusted host key in the settings of a south connector', () => {
+    const south = newSouth('south trusting a host key', { groups: [] });
+    repository.saveSouth(south, true);
+
+    repository.trustCertificate(south.id, { trustedHostKeyId: 'hostKeyId' }, 'trustUser');
+
+    const settings = repository.findSouthById(south.id)!.settings as unknown as Record<string, unknown>;
+    assert.strictEqual(settings.trustedHostKeyId, 'hostKeyId');
+    assert.strictEqual(settings.certificateValidation, undefined);
   });
 
   it('should select a trusted certificate in the object attribute of the settings holding it', () => {
@@ -543,37 +536,24 @@ describe('SouthConnectorRepository', () => {
     const south = newSouth('south trusting a certificate in its specific settings', { type: 'oianalytics', settings, groups: [] });
     repository.saveSouth(south, true);
 
-    repository.trustCertificate(south.id, 'trustedId', 'trustUser', 'specificSettings');
+    repository.trustCertificate(
+      south.id,
+      { certificateValidation: 'trusted', trustedCertificateId: 'trustedId' },
+      'trustUser',
+      'specificSettings'
+    );
 
     assert.deepStrictEqual((repository.findSouthById(south.id)!.settings as SouthOIAnalyticsSettings).specificSettings, {
       ...settings.specificSettings,
       certificateValidation: 'trusted',
       trustedCertificateId: 'trustedId'
     });
-    assert.throws(() => repository.trustCertificate(south.id, 'trustedId', 'trustUser', "x', 'y"), {
+    assert.throws(() => repository.trustCertificate(south.id, { trustedCertificateId: 'trustedId' }, 'trustUser', "x', 'y"), {
       message: `Invalid settings key "x', 'y"`
     });
-  });
-
-  it('should update the server trust of a south connector and audit it', () => {
-    const south = newSouth('south trusting its server', { serverTrust: { identity: null }, groups: [] });
-    repository.saveSouth(south, true);
-
-    const calls = auditsDuring(() => repository.updateServerTrust(south.id, trustedSshHostKey, 'trustUser'));
-
-    const updated = repository.findSouthById(south.id)!;
-    assert.deepStrictEqual(updated.serverTrust, trustedSshHostKey);
-    assert.strictEqual(updated.updatedBy, 'trustUser');
-    assert.strictEqual(calls.length, 1);
-    const [entityType, entityId, action, previous, next, userId] = calls[0];
-    assert.deepStrictEqual([entityType, entityId, action, userId], ['south_connector', south.id, 'UPDATE', 'trustUser']);
-    assert.deepStrictEqual(previous!.serverTrust, { identity: null });
-    assert.deepStrictEqual(next!.serverTrust, trustedSshHostKey);
-  });
-
-  it('should not update the server trust of an unknown south connector', () => {
-    assert.throws(() => repository.updateServerTrust('unknown-south', trustedSshHostKey, 'trustUser'), NotFoundError);
-    assert.strictEqual(recorded().length, 0);
+    assert.throws(() => repository.trustCertificate(south.id, { "x', 'y": 'trustedId' }, 'trustUser'), {
+      message: `Invalid settings key "x', 'y"`
+    });
   });
 
   it('should list items', () => {

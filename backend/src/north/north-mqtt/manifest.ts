@@ -3,7 +3,6 @@ import { NorthConnectorManifest } from '../../../shared/model/connector/north-ma
 const manifest: NorthConnectorManifest = {
   id: 'mqtt',
   serverIdentity: 'x509',
-  serverTrustInCertificateStore: true,
   category: 'iot',
   types: ['mqtt'],
   settings: {

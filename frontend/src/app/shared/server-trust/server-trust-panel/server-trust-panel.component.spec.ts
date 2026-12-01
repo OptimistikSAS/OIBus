@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { beforeEach, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
@@ -21,7 +22,10 @@ class ServerTrustPanelComponentTester {
   readonly notTrusted = this.root.getByCss('#server-not-trusted');
   readonly notTrustedMessage = this.root.getByCss('#server-not-trusted span');
   readonly reviewButton = this.root.getByRole('button', { name: 'Review and trust' });
+  readonly trustedEntry = this.root.getByCss('#server-trusted-entry');
+  readonly trustedEntryLink = this.root.getByCss('#server-trusted-entry-link');
   readonly trustedBy = this.root.getByCss('#server-trusted-by');
+  readonly certificationAuthority = this.root.getByCss('#server-identity-certification-authority');
   readonly fingerprint = this.root.getByCss('#server-identity-fingerprint');
 
   constructor(serverTrust: ServerTrustStateDTO, titleKey?: string) {
@@ -35,7 +39,7 @@ class ServerTrustPanelComponentTester {
 describe('ServerTrustPanelComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideI18nTesting(), provideCurrentUser()]
+      providers: [provideI18nTesting(), provideCurrentUser(), provideRouter([])]
     });
   });
 
@@ -55,9 +59,25 @@ describe('ServerTrustPanelComponent', () => {
     const tester = new ServerTrustPanelComponentTester(states.trusted);
 
     await expect.element(tester.title).toHaveTextContent('Identity of the server');
-    await expect.element(tester.trustedBy).toHaveTextContent('Trusted by Admin on 1 Jan 2026, 01:00');
+    await expect.element(tester.trustedEntry).toMatchTextContent(/^Trusted host key of the certificate store:\s*SFTP server/);
+    await expect.element(tester.trustedEntryLink).toHaveTextContent('SFTP server');
+    await expect.element(tester.trustedEntryLink).toHaveAttribute('href', '/engine#certificates');
+    await expect.element(tester.trustedBy).toHaveTextContent('(added by Admin on 1 Jan 2026, 01:00)');
     await expect.element(tester.fingerprint).toHaveTextContent(trustedIdentities.sshHostKey.fingerprint);
     await expect.element(tester.notTrusted).not.toBeInTheDocument();
+  });
+
+  test('should display the certification authority trusted', async () => {
+    const tester = new ServerTrustPanelComponentTester({
+      identity: {
+        ...trustedIdentities.x509,
+        details: { ...trustedIdentities.x509.details, certificationAuthority: true }
+      },
+      pending: null
+    });
+
+    await expect.element(tester.trustedEntry).toMatchTextContent(/^Trusted certificate of the certificate store:\s*OPC UA server/);
+    await expect.element(tester.certificationAuthority).toBeInTheDocument();
   });
 
   test('should show no identity when none is trusted nor refused', async () => {

@@ -30,8 +30,8 @@ import {
   addOIAnalyticsReferenceProcess,
   addOPCUATimeoutsAndSubscriptionSettings,
   addRegistrationTokenRefresh,
-  addServerTrust,
   addTrustedCertificates,
+  addTrustedServerEntries,
   convertFieldProcessesToOperations,
   convertFileWriterLinks,
   convertOIAnalyticsSouths,
@@ -5762,14 +5762,13 @@ describe('Entity migration v4.0.0: removeOPCUAUserCertificateFiles', () => {
   });
 });
 
-describe('Entity migration v4.0.0: addServerTrust', () => {
+describe('Entity migration v4.0.0: addTrustedServerEntries', () => {
   const harness = createMigrationSchemaHarness({
-    buildSchema: db => buildSchemaBeforeStep(addServerTrust, db)
+    buildSchema: db => buildSchemaBeforeStep(addTrustedServerEntries, db)
   });
-  const NO_TRUST = { identity: null };
   let db: Knex;
 
-  const trustOf = async (table: string, id: string, column = 'server_trust') =>
+  const settingsOf = async (table: string, id: string, column = 'settings') =>
     JSON.parse((await db(table).where('id', id).first(column))[column]);
 
   before(() => harness.before());
@@ -5843,43 +5842,64 @@ describe('Entity migration v4.0.0: addServerTrust', () => {
   });
   afterEach(() => harness.afterEach());
 
-  it('should add the server trust columns, trusting no identity by default', async () => {
-    await runStepsFrom(addServerTrust, db);
+  it('should select no trusted entry in the settings of the OPC UA connectors in a Sign mode and of the SFTP connectors', async () => {
+    await runStepsFrom(addTrustedServerEntries, db);
 
-    assert.ok((await columnNames(db, 'south_connectors')).includes('server_trust'));
-    assert.ok((await columnNames(db, 'north_connectors')).includes('server_trust'));
-    const historyColumns = await columnNames(db, 'history_queries');
-    assert.ok(historyColumns.includes('south_server_trust'));
-    assert.ok(historyColumns.includes('north_server_trust'));
+    assert.deepStrictEqual(await settingsOf('south_connectors', 'south-opcua-sign'), { securityMode: 'sign', trustedCertificateId: null });
+    assert.deepStrictEqual(await settingsOf('south_connectors', 'south-sftp'), { host: 'server', trustedHostKeyId: null });
+    assert.deepStrictEqual(await settingsOf('south_connectors', 'south-opcua-none'), { securityMode: 'none' });
+    assert.ok(!('trustedCertificateId' in (await settingsOf('south_connectors', 'south-mqtt'))));
+    assert.ok(!('trustedHostKeyId' in (await settingsOf('south_connectors', 'south-mqtt'))));
 
-    await db('south_connectors').insert({ id: 'south-new', name: 'New', type: 'opcua', enabled: true, settings: '{}' });
-    assert.deepStrictEqual(await trustOf('south_connectors', 'south-new'), NO_TRUST);
+    assert.deepStrictEqual(await settingsOf('north_connectors', 'north-opcua-sign-encrypt'), {
+      securityMode: 'sign-and-encrypt',
+      trustedCertificateId: null
+    });
+    assert.deepStrictEqual(await settingsOf('north_connectors', 'north-sftp'), { host: 'server', trustedHostKeyId: null });
+    assert.deepStrictEqual(await settingsOf('north_connectors', 'north-opcua-none'), { securityMode: 'none' });
+    assert.deepStrictEqual(await settingsOf('north_connectors', 'north-console'), {});
+
+    assert.deepStrictEqual(await settingsOf('history_queries', 'history-opcua-sftp', 'south_settings'), {
+      securityMode: 'sign',
+      trustedCertificateId: null
+    });
+    assert.deepStrictEqual(await settingsOf('history_queries', 'history-opcua-sftp', 'north_settings'), {
+      host: 'server',
+      trustedHostKeyId: null
+    });
+    assert.deepStrictEqual(await settingsOf('history_queries', 'history-none-opcua', 'south_settings'), { securityMode: 'none' });
+    assert.deepStrictEqual(await settingsOf('history_queries', 'history-none-opcua', 'north_settings'), {
+      securityMode: 'sign',
+      trustedCertificateId: null
+    });
+    assert.deepStrictEqual(await settingsOf('history_queries', 'history-sftp-console', 'south_settings'), {
+      host: 'server',
+      trustedHostKeyId: null
+    });
+    assert.deepStrictEqual(await settingsOf('history_queries', 'history-sftp-console', 'north_settings'), {});
   });
 
-  it('should trust no identity, for a user to review it', async () => {
-    await runStepsFrom(addServerTrust, db);
+  it('should keep the entry an OPC UA or SFTP connector already selects', async () => {
+    await db('south_connectors')
+      .where('id', 'south-opcua-sign')
+      .update({
+        settings: JSON.stringify({ securityMode: 'sign', trustedCertificateId: 'certificate' })
+      });
+    await db('south_connectors')
+      .where('id', 'south-sftp')
+      .update({ settings: JSON.stringify({ host: 'server', trustedHostKeyId: 'key' }) });
 
-    assert.deepStrictEqual(await trustOf('south_connectors', 'south-opcua-sign'), NO_TRUST);
-    assert.deepStrictEqual(await trustOf('south_connectors', 'south-sftp'), NO_TRUST);
-    assert.deepStrictEqual(await trustOf('south_connectors', 'south-opcua-none'), NO_TRUST);
-    assert.deepStrictEqual(await trustOf('south_connectors', 'south-mqtt'), NO_TRUST);
+    await runStepsFrom(addTrustedServerEntries, db);
 
-    assert.deepStrictEqual(await trustOf('north_connectors', 'north-opcua-sign-encrypt'), NO_TRUST);
-    assert.deepStrictEqual(await trustOf('north_connectors', 'north-sftp'), NO_TRUST);
-    assert.deepStrictEqual(await trustOf('north_connectors', 'north-opcua-none'), NO_TRUST);
-    assert.deepStrictEqual(await trustOf('north_connectors', 'north-console'), NO_TRUST);
-
-    assert.deepStrictEqual(await trustOf('history_queries', 'history-opcua-sftp', 'south_server_trust'), NO_TRUST);
-    assert.deepStrictEqual(await trustOf('history_queries', 'history-opcua-sftp', 'north_server_trust'), NO_TRUST);
-    assert.deepStrictEqual(await trustOf('history_queries', 'history-none-opcua', 'south_server_trust'), NO_TRUST);
-    assert.deepStrictEqual(await trustOf('history_queries', 'history-none-opcua', 'north_server_trust'), NO_TRUST);
-    assert.deepStrictEqual(await trustOf('history_queries', 'history-sftp-console', 'south_server_trust'), NO_TRUST);
-    assert.deepStrictEqual(await trustOf('history_queries', 'history-sftp-console', 'north_server_trust'), NO_TRUST);
+    assert.deepStrictEqual(await settingsOf('south_connectors', 'south-opcua-sign'), {
+      securityMode: 'sign',
+      trustedCertificateId: 'certificate'
+    });
+    assert.deepStrictEqual(await settingsOf('south_connectors', 'south-sftp'), { host: 'server', trustedHostKeyId: 'key' });
   });
 
-  it('should drop the server trust columns on down', async () => {
-    await runStepsFrom(addServerTrust, db);
-    await down(db);
+  it('should add no server trust column', async () => {
+    await runStepsFrom(addTrustedServerEntries, db);
 
     assert.ok(!(await columnNames(db, 'south_connectors')).includes('server_trust'));
     assert.ok(!(await columnNames(db, 'north_connectors')).includes('server_trust'));
@@ -6034,11 +6054,9 @@ describe('Entity migration v4.0.0: useTrustedCertificates', () => {
     });
     for (const id of ['mqtt-ca', 'mqtt-same-ca']) {
       assert.deepStrictEqual(await settingsOf('south_connectors', id), converted('trusted', certificates[0].id));
-      assert.deepStrictEqual(await settingsOf('south_connectors', id, 'server_trust'), { identity: null });
     }
     for (const id of ['mqtt-missing-ca', 'mqtt-bundle', 'mqtt-any']) {
       assert.deepStrictEqual(await settingsOf('south_connectors', id), converted('trusted', null));
-      assert.deepStrictEqual(await settingsOf('south_connectors', id, 'server_trust'), { identity: null });
     }
   });
 
@@ -6058,7 +6076,6 @@ describe('Entity migration v4.0.0: useTrustedCertificates', () => {
       useOiaModule: false,
       specificSettings: { host: 'https://h', certificateValidation: 'trusted', trustedCertificateId: null }
     });
-    assert.deepStrictEqual(await settingsOf('south_connectors', 'oianalytics', 'server_trust'), { identity: null });
   });
 
   it('should validate against a trusted certificate, to select, instead of accepting any certificate', async () => {
@@ -6069,14 +6086,10 @@ describe('Entity migration v4.0.0: useTrustedCertificates', () => {
       certificateValidation: 'trusted',
       trustedCertificateId: null
     });
-    assert.deepStrictEqual(await settingsOf('south_connectors', 'rest-any', 'server_trust'), { identity: null });
     assert.deepStrictEqual(await settingsOf('south_connectors', 'rest-standard'), {
       host: 'https://h',
       certificateValidation: 'standard',
       trustedCertificateId: null
-    });
-    assert.deepStrictEqual(await settingsOf('south_connectors', 'rest-standard', 'server_trust'), {
-      identity: null
     });
     assert.deepStrictEqual(await settingsOf('south_connectors', 'sftp'), { host: 'h' });
   });

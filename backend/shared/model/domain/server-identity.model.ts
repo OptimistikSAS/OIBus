@@ -61,15 +61,14 @@ export interface X509ServerIdentityDetails {
 
   /**
    * Whether the certificate is a certification authority trusted by a connector: the certificate of its server is validated
-   * against it, rather than compared with it. Only set on the identity trusted by a connector trusting a certificate of the
-   * store.
+   * against it, rather than compared with it. Only set on the identity a connector trusts.
    * @example false
    */
   certificationAuthority?: boolean;
 
   /**
-   * The certificate itself (PEM), for the connectors trusting a certificate of the store (the TLS connectors): trusting the
-   * identity adds it to the store.
+   * The certificate itself (PEM): trusting the identity adds it to the certificate store, and selects it in the settings of
+   * the connector.
    * @example "-----BEGIN CERTIFICATE-----\nMIIDXTCCAkWgAwIBAgIJAKoK/heBjcOuMA0GCSqGSIb3DQEBBQUAMEUx...\n-----END CERTIFICATE-----"
    */
   certificate?: string;
@@ -84,6 +83,13 @@ export interface SshHostKeyServerIdentityDetails {
    * @example "ssh-ed25519"
    */
   keyType: string;
+
+  /**
+   * The host key itself, in the OpenSSH format (its algorithm, then the key in base64): trusting the identity adds it to the
+   * certificate store, and selects it in the settings of the connector.
+   * @example "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"
+   */
+  publicKey?: string;
 }
 
 /**
@@ -111,17 +117,30 @@ export interface ServerIdentity {
 }
 
 /**
- * An identity trusted for a connector, with who trusted it and when.
+ * An identity trusted for a connector: the entry of the certificate store its settings select (a certificate, a
+ * certification authority or the host key of an SSH server), with who added it to the store and when.
  */
 export interface TrustedServerIdentity extends ServerIdentity {
   /**
-   * The user who trusted the identity.
+   * The id of the entry of the certificate store trusted.
+   * @example "certificateId"
+   */
+  certificateId: string;
+
+  /**
+   * The name of the entry of the certificate store trusted.
+   * @example "My OPC UA server"
+   */
+  certificateName: string;
+
+  /**
+   * The user who added the entry to the certificate store.
    * @example "admin"
    */
   trustedBy: string;
 
   /**
-   * When the identity was trusted.
+   * When the entry was added to the certificate store.
    * @example "2026-01-01T00:00:00.000Z"
    */
   trustedAt: Instant;
@@ -159,7 +178,7 @@ export interface PresentedServerIdentity {
 }
 
 /**
- * The trust of a connector in the identity of its server.
+ * The trust of a connector in the identity of its server: the entry of the certificate store its settings select.
  */
 export interface ServerTrust {
   /**

@@ -1,9 +1,4 @@
-import {
-  PresentedServerIdentity,
-  ServerIdentity,
-  ServerIdentityTrustStatus,
-  ServerTrust
-} from '../../shared/model/domain/server-identity.model';
+import { PresentedServerIdentity, ServerIdentity, ServerIdentityTrustStatus } from '../../shared/model/domain/server-identity.model';
 
 import type { ILogger } from '../model/logger.model';
 import { describeServerIdentity, getServerIdentityTrustStatus } from './utils-server-identity';
@@ -16,30 +11,41 @@ import { describeServerIdentity, getServerIdentityTrustStatus } from './utils-se
 export default class ServerIdentityVerifier {
   private pending: PresentedServerIdentity | null = null;
 
-  constructor(
-    private readonly getTrust: () => ServerTrust,
-    private readonly getLogger: () => ILogger
-  ) {}
+  constructor(private readonly getLogger: () => ILogger) {}
 
   /**
-   * Whether the connection can go on with a server presenting this identity: the trusted identity only. Otherwise, the
-   * identity is kept as pending, until a user reviews and trusts it, and the connection must be refused before any credential
-   * is sent.
+   * Whether the connection can go on with a server presenting this identity: the trusted identity only (the entry of the
+   * store the connector selects, or the identity trusted in its form). Otherwise, the identity is kept as pending, until a
+   * user reviews and trusts it, and the connection must be refused before any credential is sent.
    */
-  verify(presented: ServerIdentity): boolean {
-    const trust = this.getTrust();
-    const status = getServerIdentityTrustStatus(presented, trust.identity);
+  verify(presented: ServerIdentity, trusted: ServerIdentity | null): boolean {
+    const status = getServerIdentityTrustStatus(presented, trusted);
     if (status === 'trusted') {
       this.pending = null;
       return true;
     }
-    this.refuse(presented, status, trust.identity);
+    this.refuse(presented, status, trusted);
     return false;
   }
 
+  /** Accepts the identity a server presented, validated by the connector itself: nothing is pending anymore */
+  accept(): void {
+    this.pending = null;
+  }
+
   /**
-   * Keeps the identity a server presented as pending, the connection having been refused: by `verify`, or by the TLS
-   * validation of a connector trusting a certificate of the store (which the identity does not validate against).
+   * Refuses a server presenting an identity revoked in the store (see `checkServerNotRevoked`): it is not kept as pending, as
+   * it cannot be trusted again (until the entry of the store is reinstated)
+   */
+  refuseRevoked(revoked: Error): void {
+    this.pending = null;
+    this.getLogger().error(`${revoked.message}: connection refused`);
+  }
+
+  /**
+   * Keeps the identity a server presented as pending, the connection having been refused: by `verify`, or by the
+   * validation of the certificate of the server against the certificate of the store the connector trusts (which the
+   * identity does not validate against).
    */
   refuse(presented: ServerIdentity, status: Exclude<ServerIdentityTrustStatus, 'trusted'>, trusted: ServerIdentity | null = null): void {
     this.pending = { identity: presented, status };

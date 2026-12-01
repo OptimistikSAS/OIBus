@@ -297,7 +297,9 @@ describe('NorthDetailComponent', () => {
       await vi.waitFor(() => expect(northConnectorService.getServerTrust).toHaveBeenCalledTimes(1));
       expect(northConnectorService.getServerTrust).toHaveBeenCalledWith('northId1');
 
-      await expect.element(tester.serverTrustPanel).toMatchTextContent(/Identity of the server\s*Trusted by Admin on/);
+      await expect
+        .element(tester.serverTrustPanel)
+        .toMatchTextContent(/Identity of the server\s*Trusted host key of the certificate store:\s*SFTP server\s*\(added by Admin on/);
       await expect.element(tester.serverNotTrusted).not.toBeInTheDocument();
       await expect.element(tester.reviewServerIdentityButton).not.toBeInTheDocument();
 

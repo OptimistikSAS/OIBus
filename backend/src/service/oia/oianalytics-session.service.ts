@@ -277,7 +277,6 @@ export default class OIAnalyticsSessionService {
           content.southType,
           content.settings,
           this.formFingerprint(content, registration),
-          null,
           true
         );
       }

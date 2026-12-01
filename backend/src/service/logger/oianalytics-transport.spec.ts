@@ -1,13 +1,17 @@
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
+import type tls from 'node:tls';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import type { CryptoSettings } from '../../../shared/model/domain/engine.model';
 
 import type { PinoLog } from '../../model/logs.model';
 import type { OIAnalyticsRegistration } from '../../model/oianalytics-registration.model';
+import { createTestCertificate } from '../../tests/utils/certificate-utils';
 import testData from '../../tests/utils/test-data';
 import { mockModule, reloadModule } from '../../tests/utils/test-utils';
+import type { TlsTrust } from '../utils-tls';
 
 const nodeRequire = createRequire(import.meta.url);
 
@@ -29,6 +33,7 @@ let mockGetUrl: ReturnType<typeof mock.fn>;
 let mockEncryptionInit: ReturnType<typeof mock.fn>;
 let mockDatabase: ReturnType<typeof mock.fn>;
 let mockSelectToken: ReturnType<typeof mock.fn>;
+let mockSelectRevoked: ReturnType<typeof mock.fn>;
 let mockPrepare: ReturnType<typeof mock.fn>;
 let mockDatabaseClose: ReturnType<typeof mock.fn>;
 
@@ -103,7 +108,8 @@ beforeEach(() => {
   mockGetUrl = mock.fn(() => 'http://example.com/api/oianalytics/oibus/logs');
   mockEncryptionInit = mock.fn(async () => undefined);
   mockSelectToken = mock.fn(() => ({ token: 'current token' }));
-  mockPrepare = mock.fn(() => ({ get: mockSelectToken }));
+  mockSelectRevoked = mock.fn(() => []);
+  mockPrepare = mock.fn(() => ({ get: mockSelectToken, all: mockSelectRevoked }));
   mockDatabaseClose = mock.fn();
   mockDatabase = mock.fn(() => ({ prepare: mockPrepare, close: mockDatabaseClose }));
   capturedSourceFn = null;
@@ -221,6 +227,51 @@ describe('OianalyticsTransport (createTransport)', () => {
     await capturedCloseFn!();
 
     assert.strictEqual(mockHTTPRequest.mock.calls.length, 1);
+  });
+
+  it('sendOIALogs should refuse the certificates revoked in the store, whatever the validation', async () => {
+    const revoked = await createTestCertificate('revoked');
+    mockSelectRevoked.mock.mockImplementation(() => [{ name: 'Revoked', format: 'x509', certificate: revoked.certificate, publicKey: '' }]);
+    await createTransport(defaultOpts);
+    await capturedSourceFn!(makeSource([makeLog('hello')]));
+
+    await capturedCloseFn!();
+
+    const { tls } = mockHTTPRequest.mock.calls[0].arguments[1] as { tls: TlsTrust };
+    const presented = { fingerprint256: new crypto.X509Certificate(revoked.certificate).fingerprint256 } as tls.PeerCertificate;
+    assert.match(tls.checkServerIdentity!('host', presented)!.message, /revoked in the certificate store \("Revoked"\)/);
+  });
+
+  it('sendOIALogs should not send the logs when the certificate trusted was revoked', async () => {
+    mockSelectToken.mock.mockImplementation(() => ({ token: 'current token', certificate: 'pem', status: 'revoked' }));
+    const consoleSpy = mock.method(console, 'error', () => undefined);
+    await createTransport({
+      ...defaultOpts,
+      registrationSettings: { ...baseRegistration, certificateValidation: 'trusted', trustedCertificateId: 'trustedId' }
+    });
+    await capturedSourceFn!(makeSource([makeLog('hello')]));
+
+    await capturedCloseFn!();
+
+    assert.strictEqual(mockHTTPRequest.mock.calls.length, 0);
+    assert.ok(consoleSpy.mock.calls.some(c => String(c.arguments[0]).includes('Certificate "trustedId" was revoked')));
+    mock.restoreAll();
+  });
+
+  it('sendOIALogs should not send the logs when the certificate trusted does not exist anymore', async () => {
+    mockSelectToken.mock.mockImplementation((id?: string) => (id === 'trustedId' ? undefined : { token: 'current token' }));
+    const consoleSpy = mock.method(console, 'error', () => undefined);
+    await createTransport({
+      ...defaultOpts,
+      registrationSettings: { ...baseRegistration, certificateValidation: 'trusted', trustedCertificateId: 'trustedId' }
+    });
+    await capturedSourceFn!(makeSource([makeLog('hello')]));
+
+    await capturedCloseFn!();
+
+    assert.strictEqual(mockHTTPRequest.mock.calls.length, 0);
+    assert.ok(consoleSpy.mock.calls.some(c => String(c.arguments[0]).includes('Certificate "trustedId" not found')));
+    mock.restoreAll();
   });
 
   it('sendOIALogs should log console.error on 401 response', async () => {
