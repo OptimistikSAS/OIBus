@@ -24,11 +24,12 @@ UA, ce connecteur North **envoie des données** depuis OIBus vers des serveurs O
 
 ### Paramètres de sécurité {#security-settings}
 
-| Paramètre                 | Description                                                                                                                                                                                                                                                                                                                                           | Exemple de valeur                                     |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| **Mode de sécurité**      | Mode de sécurité de la connexion.                                                                                                                                                                                                                                                                                                                     | `Aucun`, `Signer`, `Signer et chiffrer`               |
-| **Politique de sécurité** | Politique de sécurité de la connexion. Affichée uniquement lorsque **Mode de sécurité** est `Signer` ou `Signer et chiffrer` — non utilisée lorsque Mode de sécurité est `Aucun`. Voir la remarque ci-dessous pour la liste complète.                                                                                                                 | `Aucune`, `Basic256-SHA256`, `AES128-SHA256-RSA-OAEP` |
-| **Certificat**            | Certificat d'OIBus présenté au serveur, sélectionné dans le [magasin de certificats](../engine/certificates.md). Affiché, et requis, uniquement lorsque **Mode de sécurité** est `Signer` ou `Signer et chiffrer`. Le serveur doit lui faire confiance : voir [Certificat de communication](../south-connectors/opcua.mdx#communication-certificate). | `OIBus OPC UA`                                        |
+| Paramètre                       | Description                                                                                                                                                                                                                                                                                                                                           | Exemple de valeur                                     |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| **Mode de sécurité**            | Mode de sécurité de la connexion.                                                                                                                                                                                                                                                                                                                     | `Aucun`, `Signer`, `Signer et chiffrer`               |
+| **Politique de sécurité**       | Politique de sécurité de la connexion. Affichée uniquement lorsque **Mode de sécurité** est `Signer` ou `Signer et chiffrer` — non utilisée lorsque Mode de sécurité est `Aucun`. Voir la remarque ci-dessous pour la liste complète.                                                                                                                 | `Aucune`, `Basic256-SHA256`, `AES128-SHA256-RSA-OAEP` |
+| **Certificat**                  | Certificat d'OIBus présenté au serveur, sélectionné dans le [magasin de certificats](../engine/certificates.md). Affiché, et requis, uniquement lorsque **Mode de sécurité** est `Signer` ou `Signer et chiffrer`. Le serveur doit lui faire confiance : voir [Certificat de communication](../south-connectors/opcua.mdx#communication-certificate). | `OIBus OPC UA`                                        |
+| **Certificat serveur approuvé** | Certificat du [magasin de certificats](../engine/certificates.md#importing-a-trusted-certificate) avec lequel OIBus valide le certificat du serveur : une autorité de certification, ou le certificat du serveur lui-même. Affiché uniquement lorsque **Mode de sécurité** est `Signer` ou `Signer et chiffrer`.                                      | `Serveur OPC UA`                                      |
 
 :::note Valeurs de la politique de sécurité
 
@@ -49,7 +50,9 @@ UA, ce connecteur North **envoie des données** depuis OIBus vers des serveurs O
 :::
 
 En mode `Sign` ou `Sign and encrypt`, OIBus vérifie aussi le certificat du serveur, et ne se connecte qu'à un serveur
-qu'il approuve : voir [Identité des serveurs](../advanced/oibus-security.md#server-identity).
+dont le certificat est validé avec le **Certificat serveur approuvé** : voir
+[Certificat du serveur](../south-connectors/opcua.mdx#server-certificate) et
+[Identité des serveurs](../advanced/oibus-security.md#server-identity).
 
 ### Authentification {#authentication}
 

@@ -10,11 +10,12 @@ Securely transfer and read files from remote SFTP servers.
 
 ## Specific Settings {#specific-settings}
 
-| Setting            | Description                                                                                                       | Example Value   |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------- | --------------- |
-| **Host**           | IP address or hostname of the SFTP server.                                                                        | `192.168.1.100` |
-| **Port**           | Port for the connection. Default: `22`.                                                                           | `22`            |
-| **Retry interval** | Delay (in ms) before reconnecting after a connection failure or an unexpected disconnection. Default: `10000` ms. | `10000`         |
+| Setting              | Description                                                                                                                                                    | Example Value   |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| **Host**             | IP address or hostname of the SFTP server.                                                                                                                     | `192.168.1.100` |
+| **Port**             | Port for the connection. Default: `22`.                                                                                                                        | `22`            |
+| **Trusted host key** | Host key of the SFTP server, selected from the [certificate store](../engine/certificates.md#adding-an-ssh-host-key). See [Server Host Key](#server-host-key). | `SFTP server`   |
+| **Retry interval**   | Delay (in ms) before reconnecting after a connection failure or an unexpected disconnection. Default: `10000` ms.                                              | `10000`         |
 
 To compress the files (gzip), use the [File (as is, renamed or converted)](../engine/transformers.mdx#file-as-is-renamed-or-converted)
 transformer with the file type **Any file** and **Compress file** enabled.
@@ -39,11 +40,14 @@ transformer with the file type **Any file** and **Compress file** enabled.
 
 ### Server Host Key {#server-host-key}
 
-OIBus checks the host key of the SFTP server, and only connects to a server presenting the host key it trusts: it
-otherwise refuses to connect, without sending any credential. Trust it when testing the connection or saving the
-connector, after comparing its fingerprint with the output of `ssh-keygen -l -f <host key file>` on the server, or from
-the page of the connector when the server presents a new host key. See
-[Server Identity](../advanced/oibus-security.md#server-identity).
+OIBus checks the host key of the SFTP server, and only connects to a server presenting the **Trusted host key** selected
+from the [certificate store](../engine/certificates.md#adding-an-ssh-host-key): it otherwise refuses to connect, without
+sending any credential. Add the host key from the selector of the setting (its OpenSSH line, from the `.pub` file of
+the server or a `known_hosts` file), or trust the host key the server presents when testing the connection: OIBus shows
+its fingerprint, to compare with the output of `ssh-keygen -l -f <host key file>` on the server, and **Trust this
+identity** adds it to the store and selects it. When the server later presents another host key, the page of the
+connector shows it, with **Review and trust**. A [revoked](../engine/certificates.md#revoking-a-certificate) host key is
+never trusted. See [Server Identity](../advanced/oibus-security.md#server-identity).
 
 ## File Retrieval Settings {#file-retrieval-settings}
 

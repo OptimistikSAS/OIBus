@@ -5,10 +5,11 @@ Protocol)**.
 
 ## Paramètres spécifiques {#specific-settings}
 
-| Paramètre | Description                               | Exemple de valeur |
-| --------- | ----------------------------------------- | ----------------- |
-| **Hôte**  | Adresse IP ou nom d'hôte du serveur SFTP. | `192.168.1.100`   |
-| **Port**  | Port de connexion (par défaut : `22`).    | `22`              |
+| Paramètre                | Description                                                                                                                  | Exemple de valeur |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| **Hôte**                 | Adresse IP ou nom d'hôte du serveur SFTP.                                                                                    | `192.168.1.100`   |
+| **Port**                 | Port de connexion (par défaut : `22`).                                                                                       | `22`              |
+| **Clé d'hôte approuvée** | Clé d'hôte du serveur SFTP, sélectionnée dans le [magasin de certificats](../engine/certificates.md#adding-an-ssh-host-key). | `Serveur SFTP`    |
 
 ### Authentification {#authentication}
 
@@ -20,8 +21,9 @@ Protocol)**.
 | **Clé privée**        | Chemin vers le fichier de clé privée (format PEM). Requis pour l'authentification par clé privée. | `/path/to/key.pem`                             |
 | **Phrase secrète**    | Phrase secrète pour la clé privée (si protégée).                                                  | `••••••••`                                     |
 
-OIBus vérifie la clé d'hôte du serveur SFTP, et ne se connecte qu'à un serveur présentant la clé d'hôte qu'il approuve :
-voir [Identité des serveurs](../advanced/oibus-security.md#server-identity).
+OIBus vérifie la clé d'hôte du serveur SFTP, et ne se connecte qu'à un serveur présentant la **Clé d'hôte approuvée** :
+voir [Clé d'hôte du serveur](../south-connectors/sftp.mdx#server-host-key) et
+[Identité des serveurs](../advanced/oibus-security.md#server-identity).
 
 ### Configuration des fichiers {#file-configuration}
 

@@ -71,16 +71,23 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
 
 - Le serveur web peut servir en [**HTTPS**](./engine/engine-settings.mdx#https), avec un certificat du magasin de
   certificats ou des fichiers PEM.
-- Le [**magasin de certificats**](./engine/certificates.md#generating-a-self-signed-certificate) génère et importe des
-  certificats EC (ECDSA P-256 et P-384) en plus des certificats RSA, pour HTTPS et les connexions TLS, et affiche la clé de
-  chaque certificat.
+- Le [**magasin de certificats**](./engine/certificates.md) a sa propre page, avec des filtres, le détail et les
+  utilisations de chaque certificat. Ses certificats ont des [**usages**](./engine/certificates.md#purposes) (approuver
+  un serveur ou une autorité de certification, OIBus en tant que serveur, OIBus en tant que client) qui déterminent où ils
+  peuvent être sélectionnés, il contient les [**clés d'hôte des serveurs SFTP**](./engine/certificates.md#adding-an-ssh-host-key),
+  et un certificat peut être [**révoqué**](./engine/certificates.md#revoking-a-certificate) : il n'est plus présenté ni
+  approuvé, et un serveur qui le présente est refusé. Les certificats utilisés qui expirent dans les 30 jours, ou ont
+  expiré, sont affichés sur la page d'accueil.
+- Le magasin de certificats génère et importe des certificats EC (ECDSA P-256 et P-384) en plus des certificats RSA, pour
+  HTTPS et les connexions TLS, et affiche la clé de chaque certificat.
 - Les [**connecteurs OPC UA**](./south-connectors/opcua.mdx#security-configuration) présentent un certificat du
   magasin de certificats, sélectionné dans chacun d'eux, au lieu d'un certificat généré dans le dossier de données
   (celui utilisé jusqu'ici est importé dans le magasin lors de la mise à niveau, pour que les serveurs continuent de faire
   confiance à OIBus), et authentifient leur utilisateur avec un certificat du magasin également.
 - Les connecteurs OPC UA et SFTP ne se connectent qu'à un serveur présentant
-  [**l'identité qu'ils approuvent**](./advanced/oibus-security.md#server-identity) (son certificat ou sa clé d'hôte),
-  approuvée par un utilisateur en testant la connexion ou en enregistrant le connecteur, et depuis OIAnalytics. La page
+  [**l'identité qu'ils approuvent**](./advanced/oibus-security.md#server-identity) : un certificat (une autorité de
+  certification ou le certificat du serveur) ou une clé d'hôte du magasin de certificats, sélectionné dans leurs
+  paramètres, ou approuvé par un utilisateur en testant la connexion ou en enregistrant le connecteur, et depuis OIAnalytics. La page
   d'accueil liste les connecteurs, requêtes d'historique et l'enregistrement qui refusent l'identité de leur serveur.
 - Les connecteurs REST, OIAnalytics, MQTT et PostgreSQL, et l'enregistrement d'OIBus auprès d'OIAnalytics, valident le
   certificat de leur serveur avec la validation standard, ou avec un [**certificat approuvé**](./engine/certificates.md#importing-a-trusted-certificate) du
@@ -151,8 +158,13 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   sont supprimés lors de la mise à niveau : importez le certificat et sa clé privée dans le
   [magasin de certificats](./engine/certificates.md), et sélectionnez-le dans leur paramètre **Certificat utilisateur**.
 - **Vérifiez et approuvez l'identité de vos serveurs après la mise à niveau** : OIBus n'approuve jamais de lui-même
-  l'identité d'un serveur. Après la mise à niveau, les connecteurs et requêtes d'historique OPC UA (avec un mode de
-  sécurité autre que None) et SFTP n'approuvent aucune identité. Les connecteurs et requêtes d'historique REST,
+  l'identité d'un serveur. L'identité qu'approuve un connecteur est une entrée du magasin de certificats, sélectionnée
+  dans son paramètre **Certificat serveur approuvé** (OPC UA) ou **Clé d'hôte approuvée** (SFTP), aucune n'étant
+  sélectionnée lors de la mise à niveau : les connecteurs et requêtes d'historique OPC UA (avec un mode de sécurité autre
+  que None) et SFTP n'approuvent aucune identité après la mise à niveau. Pour approuver d'un coup une autorité de
+  certification interne pour tous vos serveurs OPC UA, importez-la dans le
+  [magasin de certificats](./engine/certificates.md#importing-a-trusted-certificate) et sélectionnez-la dans leurs
+  paramètres. Les connecteurs et requêtes d'historique REST,
   OIAnalytics et MQTT, et l'enregistrement d'OIBus auprès d'OIAnalytics, qui acceptaient tout certificat (**Accepter
   certificat non autorisé** activé, ou **Rejeter les connexions non autorisées** désactivé pour MQTT), valident le
   certificat de leur serveur avec un [certificat approuvé](./engine/certificates.md#importing-a-trusted-certificate) du
@@ -168,6 +180,11 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   lu, ils refusent leur broker jusqu'à ce qu'un utilisateur vérifie son certificat). Les autres gardent la validation
   standard. Un certificat hors de sa période de validité n'est jamais approuvé : renouvelez les certificats expirés de
   vos serveurs avant la mise à niveau.
+- **Vérifiez les usages de vos certificats** : les certificats du magasin reçoivent des
+  [usages](./engine/certificates.md#purposes) lors de la mise à niveau, d'après leurs usages étendus de clé
+  (l'authentification serveur et l'authentification client quand ils n'en ont pas) et d'après ce qui les utilise (le
+  serveur web : authentification serveur, un connecteur : authentification client). Un certificat n'est proposé que là où
+  son usage convient : modifiez ses usages depuis sa boîte de dialogue de modification si besoin.
 - **API REST** : les paramètres généraux du moteur se mettent à jour avec `PUT /api/engine/general` (au lieu de
   `PUT /api/engine/name`), et les points d'accès de contenu sont désactivés quand aucun transformateur North ne
   s'appliquait à l'API OIBus.
