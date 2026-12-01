@@ -177,7 +177,11 @@ export class SouthConnectorController extends Controller {
   @Get('/{southId}')
   findById(@Path() southId: string, @Request() request: CustomExpressRequest): SouthConnectorDTO {
     const southService = request.services.southService as SouthService;
-    return toSouthConnectorDTO(southService.findById(southId), id => request.services.userService.getUserInfo(id)) as SouthConnectorDTO;
+    return toSouthConnectorDTO(
+      southService.findById(southId),
+      id => request.services.userService.getUserInfo(id),
+      id => request.services.certificateService.findEntry(id)
+    ) as SouthConnectorDTO;
   }
 
   /**
@@ -194,8 +198,10 @@ export class SouthConnectorController extends Controller {
   ): Promise<SouthConnectorDTO> {
     const southService = request.services.southService as SouthService;
     // The service checks the connector and item settings against the manifest of the South type
-    return toSouthConnectorDTO(await southService.create(command as SouthConnectorCommandDTO, duplicate || null, request.user.id), id =>
-      request.services.userService.getUserInfo(id)
+    return toSouthConnectorDTO(
+      await southService.create(command as SouthConnectorCommandDTO, duplicate || null, request.user.id),
+      id => request.services.userService.getUserInfo(id),
+      id => request.services.certificateService.findEntry(id)
     ) as SouthConnectorDTO;
   }
 
@@ -340,7 +346,7 @@ export class SouthConnectorController extends Controller {
   ): Promise<OIBusConnectionTestResult> {
     const southService = request.services.southService as SouthService;
     try {
-      return await southService.testSouth(southId, southType, command, trustedFingerprint ?? null, null, withServerIdentity ?? false);
+      return await southService.testSouth(southId, southType, command, trustedFingerprint ?? null, withServerIdentity ?? false);
     } catch (error: unknown) {
       throw new OIBusTestingError((error as Error).message);
     }

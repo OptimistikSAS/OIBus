@@ -33,8 +33,9 @@ const nodeRequire = createRequire(import.meta.url);
 
 // The DTO mappers return the entity as is, after asking for the user info like the real ones
 const createSouthServiceModuleMocks = () => ({
-  toSouthConnectorDTO: mock.fn((connector: unknown, getUserInfo: (id: string) => void) => {
+  toSouthConnectorDTO: mock.fn((connector: unknown, getUserInfo: (id: string) => void, findTrustedEntry: (id: string) => unknown) => {
     getUserInfo('');
+    findTrustedEntry('');
     return connector;
   }),
   toSouthConnectorListDTO: mock.fn((connector: unknown, getUserInfo: (id: string) => void) => {
@@ -243,7 +244,7 @@ describe('SouthConnectorController', () => {
     await controller.testConnection(southId, southType, settings, mockRequest as CustomExpressRequest);
 
     assert.strictEqual(southService.testSouth.mock.calls.length, 1);
-    assert.deepStrictEqual(southService.testSouth.mock.calls[0].arguments, [southId, southType, settings, null, null, false]);
+    assert.deepStrictEqual(southService.testSouth.mock.calls[0].arguments, [southId, southType, settings, null, false]);
   });
 
   it('should wrap errors when testing south connection', async () => {
@@ -262,18 +263,30 @@ describe('SouthConnectorController', () => {
       assert.strictEqual((error as OIBusTestingError).message, 'South connection failure');
     }
     assert.strictEqual(southService.testSouth.mock.calls.length, 1);
-    assert.deepStrictEqual(southService.testSouth.mock.calls[0].arguments, [southId, southType, settings, null, null, false]);
+    assert.deepStrictEqual(southService.testSouth.mock.calls[0].arguments, [southId, southType, settings, null, false]);
   });
 
   describe('with the identity of the server', () => {
     const identity: ServerIdentity = { type: 'ssh-host-key', fingerprint: 'SHA256:presented', details: { keyType: 'ssh-ed25519' } };
     const otherIdentity: ServerIdentity = { type: 'ssh-host-key', fingerprint: 'SHA256:other', details: { keyType: 'ssh-ed25519' } };
     const trustState: ServerTrustState = {
-      identity: { ...identity, trustedBy: 'user1', trustedAt: '2020-01-01T00:00:00.000Z' },
+      identity: {
+        ...identity,
+        certificateId: 'certificateId',
+        certificateName: 'Server host key',
+        trustedBy: 'user1',
+        trustedAt: '2020-01-01T00:00:00.000Z'
+      },
       pending: { identity: otherIdentity, status: 'changed' }
     };
     const trustStateDTO = {
-      identity: { ...identity, trustedBy: { id: 'user1', friendlyName: 'User 1' }, trustedAt: '2020-01-01T00:00:00.000Z' },
+      identity: {
+        ...identity,
+        certificateId: 'certificateId',
+        certificateName: 'Server host key',
+        trustedBy: { id: 'user1', friendlyName: 'User 1' },
+        trustedAt: '2020-01-01T00:00:00.000Z'
+      },
       pending: { identity: otherIdentity, status: 'changed' }
     };
 
@@ -401,14 +414,7 @@ describe('SouthConnectorController', () => {
       );
       await controller.startExplore(southId, southType, settings, mockRequest as CustomExpressRequest, identity.fingerprint);
 
-      assert.deepStrictEqual(southService.testSouth.mock.calls[0].arguments, [
-        southId,
-        southType,
-        settings,
-        identity.fingerprint,
-        null,
-        true
-      ]);
+      assert.deepStrictEqual(southService.testSouth.mock.calls[0].arguments, [southId, southType, settings, identity.fingerprint, true]);
       assert.deepStrictEqual(southService.testItem.mock.calls[0].arguments, [
         southId,
         southType,

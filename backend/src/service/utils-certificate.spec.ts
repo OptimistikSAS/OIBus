@@ -10,11 +10,13 @@ import {
   certificateContentToPem,
   certificatePemToDer,
   describeCertificate,
+  fingerprintOfEntry,
   keyTypeOf,
   privateKeyContentToPem,
   privateKeyToEncryptedPkcs8Pem,
   readCertificate,
-  splitPemChain
+  splitPemChain,
+  toRevocationList
 } from './utils-certificate';
 
 /** A legacy PKCS#1 key encrypted with DES-CBC (passphrase legacy-pass), which Node.js decrypts only with the legacy OpenSSL provider */
@@ -368,6 +370,45 @@ describe('utils-certificate', () => {
       assert.strictEqual(der[0], 0x30);
       assert.strictEqual(der[1], 0x82);
       assert.strictEqual(der.readUInt16BE(2), der.length - 4);
+    });
+  });
+
+  describe('revocation list', () => {
+    const hostKey = Buffer.concat([
+      Buffer.from([0, 0, 0, 11]),
+      Buffer.from('ssh-ed25519'),
+      Buffer.from([0, 0, 0, 32]),
+      Buffer.alloc(32, 7)
+    ]);
+    const publicKey = `ssh-ed25519 ${hostKey.toString('base64')}`;
+    const hostKeyFingerprint = `SHA256:${crypto.createHash('sha256').update(hostKey).digest('base64').replace(/=+$/, '')}`;
+
+    it('should give the fingerprint of an entry of the store, in the format of its kind', async () => {
+      const certificate = (await createTestCertificate('server')).certificate;
+
+      assert.strictEqual(
+        fingerprintOfEntry({ format: 'x509', certificate, publicKey: '' }),
+        new crypto.X509Certificate(certificate).fingerprint256
+      );
+      assert.strictEqual(fingerprintOfEntry({ format: 'ssh', certificate: '', publicKey }), hostKeyFingerprint);
+    });
+
+    it('should find the entries revoked by their fingerprint', async () => {
+      const certificate = (await createTestCertificate('server')).certificate;
+      const revocationList = toRevocationList([
+        { name: 'Certificate', format: 'x509', certificate, publicKey: '' },
+        { name: 'Host key', format: 'ssh', certificate: '', publicKey },
+        // a certificate imported from a configuration file without its content
+        { name: 'Empty', format: 'x509', certificate: '', publicKey: '' }
+      ]);
+
+      assert.deepStrictEqual(revocationList.findRevoked(new crypto.X509Certificate(certificate).fingerprint256), {
+        name: 'Certificate',
+        fingerprint: new crypto.X509Certificate(certificate).fingerprint256
+      });
+      assert.strictEqual(revocationList.findRevoked(hostKeyFingerprint)?.name, 'Host key');
+      assert.strictEqual(revocationList.findRevoked(''), null);
+      assert.strictEqual(revocationList.findRevoked('AB:CD'), null);
     });
   });
 });

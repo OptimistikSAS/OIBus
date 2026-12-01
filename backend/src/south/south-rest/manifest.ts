@@ -3,7 +3,6 @@ import { SouthConnectorManifest } from '../../../shared/model/connector/south-ma
 const manifest: SouthConnectorManifest = {
   id: 'rest',
   serverIdentity: 'x509',
-  serverTrustInCertificateStore: true,
   category: 'api',
   modes: {
     subscription: false,

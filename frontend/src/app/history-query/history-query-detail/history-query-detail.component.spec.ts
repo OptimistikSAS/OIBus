@@ -647,8 +647,16 @@ describe('HistoryQueryDetailComponent', () => {
       expect(historyQueryService.getServerTrust).toHaveBeenCalledWith(historyQuery.id, 'south');
       expect(historyQueryService.getServerTrust).toHaveBeenCalledWith(historyQuery.id, 'north');
 
-      await expect.element(tester.serverTrustPanel('south')).toMatchTextContent(/Identity of the South server\s*Trusted by Admin on/);
-      await expect.element(tester.serverTrustPanel('north')).toMatchTextContent(/Identity of the North server\s*Trusted by Admin on/);
+      await expect
+        .element(tester.serverTrustPanel('south'))
+        .toMatchTextContent(
+          /Identity of the South server\s*Trusted host key of the certificate store:\s*SFTP server\s*\(added by Admin on/
+        );
+      await expect
+        .element(tester.serverTrustPanel('north'))
+        .toMatchTextContent(
+          /Identity of the North server\s*Trusted host key of the certificate store:\s*SFTP server\s*\(added by Admin on/
+        );
       await expect.element(tester.serverNotTrusted).not.toBeInTheDocument();
 
       await vi.advanceTimersByTimeAsync(METRICS_REFRESH_INTERVAL_MS);

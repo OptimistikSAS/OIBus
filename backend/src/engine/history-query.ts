@@ -397,7 +397,6 @@ export default class HistoryQuery {
       enabled: historyQueryConfiguration.status === 'RUNNING',
       type: historyQueryConfiguration.southType,
       settings: historyQueryConfiguration.southSettings,
-      serverTrust: historyQueryConfiguration.southServerTrust,
       items: [],
       groups: [],
       createdBy: historyQueryConfiguration.createdBy,
@@ -412,7 +411,6 @@ export default class HistoryQuery {
       enabled: historyQueryConfiguration.status === 'RUNNING',
       type: historyQueryConfiguration.northType,
       settings: historyQueryConfiguration.northSettings,
-      serverTrust: historyQueryConfiguration.northServerTrust,
       caching: historyQueryConfiguration.caching,
       transformers: historyQueryConfiguration.northTransformers.map(element => ({
         id: element.id,

@@ -3,7 +3,6 @@ import { NorthConnectorManifest } from '../../../shared/model/connector/north-ma
 const manifest: NorthConnectorManifest = {
   id: 'rest',
   serverIdentity: 'x509',
-  serverTrustInCertificateStore: true,
   category: 'api',
   types: ['file'],
   settings: {

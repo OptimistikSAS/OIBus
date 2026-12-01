@@ -70,7 +70,7 @@ export const buildNorth = (
     case 'rest':
       return new NorthREST(settings as NorthConnectorEntity<NorthRESTSettings>, orchestrator, certificateService);
     case 'sftp':
-      return new NorthSFTP(settings as NorthConnectorEntity<NorthSFTPSettings>, orchestrator);
+      return new NorthSFTP(settings as NorthConnectorEntity<NorthSFTPSettings>, orchestrator, certificateService);
     default:
       throw Error(`North connector of type "${settings.type}" not installed`);
   }

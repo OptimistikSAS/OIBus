@@ -125,6 +125,10 @@ describe('SouthConnector', () => {
       ...nodeOpcuaMock
     });
     mockModule(nodeRequire, '../service/utils-opcua', {
+      // the validation of the certificate of the server, which these tests do not connect to
+      OPCUAServerTrust: class {
+        connectionCheck = mock.fn(() => () => true);
+      },
       createSessionConfigs: mock.fn(() => []),
       getHistoryReadRequest: mock.fn(() => ({})),
       getTimestamp: mock.fn(() => ''),
@@ -525,8 +529,18 @@ describe('SouthConnector', () => {
         assert.strictEqual(south.getPendingServerIdentity(), null);
       });
 
+      it('should compare no identity by default, and trust none from its form', () => {
+        assert.strictEqual(south.getServerIdentityTrustStatus(presented), 'unknown');
+        assert.strictEqual(south['formServerIdentity'], null);
+
+        south.trustFormServerIdentity(presented);
+        assert.deepStrictEqual(south['formServerIdentity'], presented);
+        south.trustFormServerIdentity(null);
+        assert.strictEqual(south['formServerIdentity'], null);
+      });
+
       it('should refuse a server whose identity is not trusted and keep it pending', () => {
-        assert.strictEqual(south['verifyServerIdentity'](presented), false);
+        assert.strictEqual(south.serverIdentityVerifier.verify(presented, null), false);
 
         assert.strictEqual(south.isServerNotTrusted(), true);
         assert.deepStrictEqual(south.getPendingServerIdentity(), { identity: presented, status: 'unknown' });
@@ -534,21 +548,15 @@ describe('SouthConnector', () => {
       });
 
       it('should accept the trusted identity and forget the pending one', () => {
-        south['verifyServerIdentity'](presented);
-        south.connectorConfiguration = {
-          ...south.connectorConfiguration,
-          serverTrust: {
-            identity: { ...presented, trustedBy: 'admin', trustedAt: testData.constants.dates.FAKE_NOW }
-          }
-        };
+        south.serverIdentityVerifier.verify(presented, null);
 
-        assert.strictEqual(south['verifyServerIdentity'](presented), true);
+        assert.strictEqual(south.serverIdentityVerifier.verify(presented, presented), true);
         assert.strictEqual(south.isServerNotTrusted(), false);
         assert.strictEqual(south.getPendingServerIdentity(), null);
       });
 
       it('should forget the pending identity when it starts', async () => {
-        south['verifyServerIdentity'](presented);
+        south.serverIdentityVerifier.verify(presented, null);
         assert.strictEqual(south.isServerNotTrusted(), true);
 
         await south.start();

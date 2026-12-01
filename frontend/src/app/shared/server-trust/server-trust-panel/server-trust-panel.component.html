@@ -16,12 +16,16 @@
     </div>
   }
   @if (serverTrust.identity; as identity) {
-    <p
-      class="mb-2"
-      id="server-trusted-by"
-      translate="server-trust.panel.trusted-by"
-      [translateParams]="{ user: identity.trustedBy.friendlyName, date: identity.trustedAt | datetime: 'ff' }"
-    ></p>
+    <p class="mb-2" id="server-trusted-entry">
+      <span class="me-1" [translate]="'server-trust.panel.trusted-entry.' + identity.type"></span>
+      <a routerLink="/engine" fragment="certificates" id="server-trusted-entry-link">{{ identity.certificateName }}</a>
+      <span
+        class="text-body-secondary ms-1"
+        id="server-trusted-by"
+        translate="server-trust.panel.trusted-by"
+        [translateParams]="{ user: identity.trustedBy.friendlyName, date: identity.trustedAt | datetime: 'ff' }"
+      ></span>
+    </p>
     <oib-server-identity [identity]="identity" />
   }
 </section>

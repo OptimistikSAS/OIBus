@@ -951,7 +951,6 @@ describe('Configuration Workflow Run Service', () => {
         'folder-scanner',
         southSettings,
         { nodeIds: ['ns=1;s=Reactor'] },
-        null,
         null
       ]);
       // the settings left out get their manifest default, but ignoreModifiedDate, which only applies to preserved files

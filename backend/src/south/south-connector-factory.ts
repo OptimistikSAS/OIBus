@@ -242,7 +242,8 @@ export const buildSouth = (
         settings as SouthConnectorEntity<SouthSFTPSettings, SouthSFTPItemSettings>,
         addContent,
         southCacheRepository,
-        southCacheFolder
+        southCacheFolder,
+        certificateService
       );
     case 'ftp':
       return new SouthFTP(

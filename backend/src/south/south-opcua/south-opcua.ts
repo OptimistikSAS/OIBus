@@ -28,7 +28,7 @@ import { OIBusContent, OIBusPointRecord, OIBusRecord } from '../../../shared/mod
 import { Aggregate, Instant, Resampling } from '../../../shared/model/common/types';
 import { SouthItemSettings, SouthOPCUAItemSettings, SouthOPCUASettings } from '../../../shared/model/connector/south-settings.model';
 import { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
-import { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
+import { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
 import {
   SouthConnectorExploreEntry,
   SouthConnectorItemQueryResult,
@@ -47,8 +47,8 @@ import {
   getHistoryReadRequest,
   getTimestamp,
   logMessages,
-  parseOPCUAValue,
-  retrieveOPCUAServerIdentity
+  OPCUAServerTrust,
+  parseOPCUAValue
 } from '../../service/utils-opcua';
 import SouthConnector from '../south-connector';
 import { SouthConfigurationDiscovery, SouthDirectQuery, SouthExplore, SouthHistoryQuery, SouthSubscription } from '../south-interface';
@@ -249,6 +249,14 @@ export default class SouthOPCUA
     super(connector, engineAddContentCallback, southCacheRepository, cacheFolderPath);
   }
 
+  /** The validation of the certificate of the server (see `OPCUAServerTrust`) */
+  private readonly opcuaServerTrust = new OPCUAServerTrust(
+    () => this.connector.settings,
+    () => this.formServerIdentity,
+    this.certificateService,
+    this.serverIdentityVerifier
+  );
+
   override async connect(): Promise<void> {
     this.connecting = true;
     if (this.reconnectTimeout) {
@@ -327,7 +335,12 @@ export default class SouthOPCUA
   }
 
   override async retrieveServerIdentity(): Promise<ServerIdentity | null> {
-    return await retrieveOPCUAServerIdentity(this.connector.settings);
+    return await this.opcuaServerTrust.retrieveServerIdentity();
+  }
+
+  /** Whether the certificate the server presents validates against the certificate trusted (see `OPCUAServerTrust`) */
+  override getServerIdentityTrustStatus(presented: ServerIdentity): ServerIdentityTrustStatus {
+    return this.opcuaServerTrust.status(presented);
   }
 
   override async testConnection(): Promise<OIBusConnectionTestResult> {
@@ -524,7 +537,7 @@ export default class SouthOPCUA
       this.connector.settings,
       this.connector.settings.readTimeout,
       this.certificateService,
-      identity => this.verifyServerIdentity(identity)
+      this.opcuaServerTrust.connectionCheck()
     );
     this.logger.debug(`Connecting to OPC UA on ${this.connector.settings.url}`);
     const connectStart = DateTime.now().toMillis();

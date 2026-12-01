@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import type { PeerCertificate } from 'node:tls';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import type { SouthRestItemSettings, SouthRestSettings } from '../../../shared/model/connector/south-settings.model';
@@ -10,6 +11,7 @@ import type SouthCacheRepository from '../../repository/cache/south-cache.reposi
 import type CertificateService from '../../service/certificate.service';
 import type { ReqOptions, ReqResponse } from '../../service/http-request.utils';
 import type * as Utils from '../../service/utils';
+import { SERVER_REVOKED_ERROR_CODE } from '../../service/utils-server-identity';
 import EncryptionServiceMock from '../../tests/__mocks__/service/encryption-service.mock';
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
 import { createMockResponse } from '../../tests/__mocks__/undici.mock';
@@ -28,7 +30,6 @@ const createConfiguration = (): SouthConnectorEntity<SouthRestSettings, SouthRes
   type: 'rest',
   description: 'Rest connector',
   enabled: true,
-  serverTrust: { identity: null },
   settings: {
     host: 'https://api.example.com/',
     certificateValidation: 'standard',
@@ -129,7 +130,7 @@ describe('SouthRestAPI connector', () => {
   beforeEach(() => {
     logger = new PinoLogger();
     addContentCallback = mock.fn(async () => undefined);
-    certificateService = createMock<CertificateService>();
+    certificateService = createMock<CertificateService>({ getRevocationList: () => ({ findRevoked: () => null }) });
     HTTPRequest = mock.fn(async () => createMockResponse(200));
     httpRequestExports.HTTPRequest = HTTPRequest;
     Object.assign(utilsExports, createUtilsMocks());
@@ -192,7 +193,15 @@ describe('SouthRestAPI connector', () => {
 
       await south.testConnection();
 
-      assert.deepStrictEqual(getRequestOptions().tls, {});
+      // the standard checks of Node.js (the host name), and the certificates revoked in the store refused
+      const tlsTrust = getRequestOptions().tls!;
+      assert.deepStrictEqual(Object.keys(tlsTrust), ['checkServerIdentity']);
+      const presented = { fingerprint256: 'AB:CD', subject: { CN: 'server' }, subjectaltname: 'DNS:server' } as PeerCertificate;
+      assert.strictEqual(tlsTrust.checkServerIdentity!('server', presented), undefined);
+      assert.ok(tlsTrust.checkServerIdentity!('other', presented) instanceof Error);
+      const findRevoked = mock.fn((_fingerprint: string) => ({ name: 'revoked' }));
+      certificateService.getRevocationList.mock.mockImplementation(() => ({ findRevoked }));
+      assert.strictEqual((tlsTrust.checkServerIdentity!('server', presented) as { code?: string }).code, SERVER_REVOKED_ERROR_CODE);
     });
 
     it('should validate the certificate of the server against the trusted certificate of the store', async () => {
@@ -206,7 +215,7 @@ describe('SouthRestAPI connector', () => {
 
       await south.testConnection();
 
-      assert.deepStrictEqual(getRequestOptions().tls, { ca: [pem] });
+      assert.deepStrictEqual(getRequestOptions().tls!.ca, [pem]);
       assert.deepStrictEqual(certificateService.getTrustedCertificate.mock.calls[0].arguments, ['trustedId']);
     });
 

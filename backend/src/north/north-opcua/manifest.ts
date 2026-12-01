@@ -23,6 +23,11 @@ const manifest: NorthConnectorManifest = {
         referralPathFromRoot: 'securityMode',
         targetPathFromRoot: 'certificateId',
         values: ['sign', 'sign-and-encrypt']
+      },
+      {
+        referralPathFromRoot: 'securityMode',
+        targetPathFromRoot: 'trustedCertificateId',
+        values: ['sign', 'sign-and-encrypt']
       }
     ],
     validators: [],
@@ -157,7 +162,7 @@ const manifest: NorthConnectorManifest = {
         ],
         displayProperties: {
           row: 2,
-          columns: 4,
+          columns: 3,
           displayInViewMode: true
         }
       },
@@ -187,7 +192,7 @@ const manifest: NorthConnectorManifest = {
         ],
         displayProperties: {
           row: 2,
-          columns: 4,
+          columns: 3,
           displayInViewMode: true
         }
       },
@@ -200,7 +205,19 @@ const manifest: NorthConnectorManifest = {
         validators: [],
         displayProperties: {
           row: 2,
-          columns: 4,
+          columns: 3,
+          displayInViewMode: true
+        }
+      },
+      {
+        type: 'certificate',
+        key: 'trustedCertificateId',
+        translationKey: 'configuration.oibus.manifest.north.opcua.trusted-certificate-id',
+        purpose: 'trust',
+        validators: [],
+        displayProperties: {
+          row: 2,
+          columns: 3,
           displayInViewMode: true
         }
       },

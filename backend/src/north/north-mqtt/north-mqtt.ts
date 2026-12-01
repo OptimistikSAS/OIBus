@@ -37,8 +37,8 @@ export default class NorthMQTT extends NorthConnector<NorthMQTTSettings> {
   /** The validation of the certificate of the broker (see `TlsServerTrust`) */
   private readonly tlsServerTrust = new TlsServerTrust(
     () => this.connector.settings,
-    () => this.connector.serverTrust.identity,
-    certificateId => this.certificateService.getTrustedCertificate(certificateId),
+    () => this.formServerIdentity,
+    this.certificateService,
     () => getMQTTProbeTarget(this.connector.settings),
     (presented, status) => this.serverIdentityVerifier.refuse(presented, status)
   );

@@ -7,15 +7,16 @@ import sftpClient, { ConnectOptions, FileInfo } from 'ssh2-sftp-client';
 import { OIBusContent, OIBusPointRecord } from '../../../shared/model/common/content.model';
 import { SouthItemSettings, SouthSFTPItemSettings, SouthSFTPSettings } from '../../../shared/model/connector/south-settings.model';
 import { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
-import { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
+import { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
 import { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
 
 import { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import { Instant, OIBusTestingError } from '../../model/types';
 import SouthCacheRepository from '../../repository/cache/south-cache.repository';
+import type CertificateService from '../../service/certificate.service';
 import { encryptionService } from '../../service/encryption.service';
 import { checkAge, getErrorMessage, workUnitLogCtx } from '../../service/utils';
-import { createHostVerifier, retrieveSshServerIdentity } from '../../service/utils-sftp';
+import { SshServerTrust } from '../../service/utils-sftp';
 import SouthConnector from '../south-connector';
 import { SouthDirectQuery } from '../south-interface';
 
@@ -36,10 +37,19 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
       items: Array<SouthConnectorItemEntity<SouthItemSettings>>
     ) => Promise<void>,
     southCacheRepository: SouthCacheRepository,
-    cacheFolderPath: string
+    cacheFolderPath: string,
+    private readonly certificateService: CertificateService
   ) {
     super(connector, engineAddContentCallback, southCacheRepository, cacheFolderPath);
   }
+
+  /** The trust in the host key of the server (see `SshServerTrust`) */
+  private readonly sshServerTrust = new SshServerTrust(
+    () => this.connector.settings,
+    () => this.formServerIdentity,
+    this.certificateService,
+    this.serverIdentityVerifier
+  );
 
   /**
    * Open the persistent SFTP connection used by every subsequent listFiles()/getFile() call, instead
@@ -124,7 +134,12 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
   }
 
   override async retrieveServerIdentity(): Promise<ServerIdentity> {
-    return await retrieveSshServerIdentity(this.connector.settings.host, this.connector.settings.port, this.connector.settings.username);
+    return await this.sshServerTrust.retrieveServerIdentity();
+  }
+
+  /** How the host key the server presents compares with the host key trusted (see `SshServerTrust`) */
+  override getServerIdentityTrustStatus(presented: ServerIdentity): ServerIdentityTrustStatus {
+    return this.sshServerTrust.status(presented);
   }
 
   override async testConnection(): Promise<OIBusConnectionTestResult> {
@@ -400,7 +415,7 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
           username: this.connector.settings.username,
           privateKey: await fs.readFile(this.connector.settings.privateKey!, 'utf8'),
           passphrase: this.connector.settings.passphrase ? encryptionService.decryptText(this.connector.settings.passphrase) : '',
-          hostVerifier: createHostVerifier(identity => this.verifyServerIdentity(identity))
+          hostVerifier: this.sshServerTrust.hostVerifier()
         };
       case 'password':
       default:
@@ -409,7 +424,7 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
           port: this.connector.settings.port,
           username: this.connector.settings.username,
           password: this.connector.settings.password ? encryptionService.decryptText(this.connector.settings.password) : '',
-          hostVerifier: createHostVerifier(identity => this.verifyServerIdentity(identity))
+          hostVerifier: this.sshServerTrust.hostVerifier()
         };
     }
   }

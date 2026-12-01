@@ -323,13 +323,14 @@ export interface HistoryQueryCommonDTO {
    */
   northTransformers: Array<HistoryTransformerDTOWithOptions>;
   /**
-   * The trust of the South side in the identity of its server, for the connectors which check it (OPC UA with a security
-   * mode other than None, SFTP).
+   * The trust of the South side in the identity of its server, for the connectors which check it: the entry of the
+   * certificate store its settings select.
    */
   southServerTrust: ServerTrustDTO;
 
   /**
-   * The trust of the North side in the identity of its server, for the connectors which check it.
+   * The trust of the North side in the identity of its server, for the connectors which check it: the entry of the
+   * certificate store its settings select.
    */
   northServerTrust: ServerTrustDTO;
 }
@@ -584,14 +585,14 @@ export interface HistoryQueryCommandCommonDTO {
   northTransformers: Array<HistoryTransformerCommandDTOWithOptions>;
 
   /**
-   * The trust of the South side in the identity of its server (see the connection test). Omitted, it is kept as it is (or
-   * none for a new history query).
+   * The identity of the server of the South side trusted in the form, after a connection test: added to the certificate
+   * store and selected in the South settings. Omitted, the settings select the entry of the store trusted.
    */
   southServerTrust?: ServerTrustCommandDTO;
 
   /**
-   * The trust of the North side in the identity of its server. Omitted, it is kept as it is (or none for a new history
-   * query).
+   * The identity of the server of the North side trusted in the form, after a connection test: added to the certificate
+   * store and selected in the North settings. Omitted, the settings select the entry of the store trusted.
    */
   northServerTrust?: ServerTrustCommandDTO;
 }

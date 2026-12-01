@@ -11,7 +11,6 @@ import { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
 import { OIBusSouthType } from '../../shared/model/connector/south-manifest.model';
 import { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
 import { WorkflowPreviewEntryStatus } from '../../shared/model/domain/configuration-workflow.model';
-import { ServerTrust } from '../../shared/model/domain/server-identity.model';
 import { OIBusSyncMetadataCommandDTO } from '../../shared/model/oia/oianalytics-sync-metadata.model';
 
 import type DataStreamEngine from '../engine/data-stream-engine';
@@ -277,18 +276,9 @@ export default class ConfigurationWorkflowRunService {
     discoveryScope: Record<string, unknown>,
     itemFieldMapping: Record<string, string>,
     // The fingerprint of the identity of the server trusted in the form of the connector, not saved yet
-    trustedFingerprint: string | null = null,
-    // The trust of the history query in the identity of its server, when the items are discovered for a history query
-    historyServerTrust: ServerTrust | null = null
+    trustedFingerprint: string | null = null
   ): Promise<Array<SouthConnectorItemCommandDTO>> {
-    const records = await this.southService.discover(
-      southId,
-      southType,
-      southSettings,
-      discoveryScope,
-      trustedFingerprint,
-      historyServerTrust
-    );
+    const records = await this.southService.discover(southId, southType, southSettings, discoveryScope, trustedFingerprint);
     const itemFieldKinds = buildItemFieldKinds(southType);
     return records.map(record => {
       const command = buildItemCommand(

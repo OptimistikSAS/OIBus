@@ -362,46 +362,7 @@ describe('Config Import Service', () => {
     });
   });
 
-  describe('server trust validation', () => {
-    it('accepts a trusted identity without who trusted it and when, and no identity trusted', async () => {
-      const file = validFile();
-      const opcua = findSouth(file.config, 'opcua');
-      assert.ok(opcua.settings.serverTrust?.identity, 'expected the opcua fixture to trust an identity');
-      delete opcua.settings.serverTrust.identity.trustedBy;
-      delete opcua.settings.serverTrust.identity.trustedAt;
-
-      await service.validateAndUpgrade(file, CURRENT_VERSION);
-
-      opcua.settings.serverTrust = { identity: null };
-      await service.validateAndUpgrade(file, CURRENT_VERSION);
-    });
-
-    it('accepts the connectors and history queries of a configuration exported without server trust', async () => {
-      const file = validFile();
-      for (const south of file.config.southConnectors) delete south.settings.serverTrust;
-      for (const north of file.config.northConnectors) delete north.settings.serverTrust;
-      for (const historyQuery of file.config.historyQueries) {
-        delete historyQuery.settings.southServerTrust;
-        delete historyQuery.settings.northServerTrust;
-      }
-
-      await service.validateAndUpgrade(file, CURRENT_VERSION);
-    });
-
-    it('rejects an identity of an unknown type', async () => {
-      const file = validFile();
-      const opcua = findSouth(file.config, 'opcua');
-      assert.ok(opcua.settings.serverTrust?.identity, 'expected the opcua fixture to trust an identity');
-      (opcua.settings.serverTrust.identity as unknown as JsonObject).type = 'pgp';
-
-      const typeError = await rejection(file);
-
-      assert.ok(
-        typeError.validationErrors.some(entry => entry.scope === 'south:opcua' && /serverTrust\.identity\.type/.test(entry.message)),
-        JSON.stringify(typeError.validationErrors)
-      );
-    });
-
+  describe('certificate validation', () => {
     it('rejects certificate purposes contradicting the kind of the certificate', async () => {
       const file = validFile();
       const certificate = file.config.certificates[0];

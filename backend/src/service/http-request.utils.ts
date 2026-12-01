@@ -5,7 +5,7 @@ import { Agent, ProxyAgent, request } from 'undici';
 import { version } from '../../package.json';
 import { BoundedCache } from './bounded-cache';
 import { encryptionService } from './encryption.service';
-import type { TlsTrust } from './utils-tls';
+import { getRevocationSourceId, type TlsTrust } from './utils-tls';
 
 // Bounded well above any realistic number of distinct proxy configs in use at once, so eviction
 // only ever kicks in for genuinely stale entries left behind by connector reconfiguration.
@@ -190,14 +190,15 @@ function getAuthorization(options: ReqAuthOptions, url: string) {
 
 /**
  * The key of the agents validating the certificate of the server with these TLS options: the trusted certificates, a
- * certificate of a server being checked by its fingerprint (see `toTlsTrust`)
+ * certificate of a server being checked by its fingerprint, and the revocation list refusing the certificates revoked in the
+ * store (see `toTlsTrust`): an agent keeps the options of its first request
  */
 function tlsTrustKey(trust: TlsTrust): string {
   const certificates = crypto
     .createHash('sha256')
     .update((trust.ca ?? []).join(''))
     .digest('hex');
-  return `${certificates}|${trust.allowPartialTrustChain ?? false}|${trust.checkServerIdentity ? 'pinned' : 'ca'}`;
+  return `${certificates}|${trust.allowPartialTrustChain ?? false}|${trust.checkServerIdentity ? 'pinned' : 'ca'}|${getRevocationSourceId(trust)}`;
 }
 
 function tlsTrustAgent(trust: TlsTrust): Agent {

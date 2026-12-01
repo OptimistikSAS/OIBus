@@ -137,8 +137,8 @@ describe('NorthMQTT', () => {
 
     assert.strictEqual(createConnectionOptions.mock.calls.length, 1);
     assert.deepStrictEqual(createConnectionOptions.mock.calls[0].arguments[0], configuration.id);
-    // the certificate of the broker is validated with the standard validation
-    assert.deepStrictEqual(createConnectionOptions.mock.calls[0].arguments[3], {});
+    // the certificate of the broker is validated with the standard validation, refusing the certificates revoked in the store
+    assert.deepStrictEqual(Object.keys(createConnectionOptions.mock.calls[0].arguments[3] as object), ['checkServerIdentity']);
     assert.strictEqual(connectAsync.mock.calls.length, 1);
     assert.deepStrictEqual(connectAsync.mock.calls[0].arguments[0], configuration.settings.url);
     assert.ok(logger.info.mock.calls.some(c => c.arguments[0] === `MQTT North connector "${configuration.name}" connected`));

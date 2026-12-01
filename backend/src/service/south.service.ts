@@ -43,12 +43,7 @@ import { GetUserInfo, Page } from '../../shared/model/common/types';
 import { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
 import { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
 import { OIBusConnectionTestResult, SouthConnectorMetrics } from '../../shared/model/domain/engine.model';
-import {
-  PresentedServerIdentity,
-  ServerTrust,
-  ServerTrustState,
-  X509ServerIdentityDetails
-} from '../../shared/model/domain/server-identity.model';
+import { PresentedServerIdentity, ServerIdentity, ServerTrust, ServerTrustState } from '../../shared/model/domain/server-identity.model';
 
 import type DataStreamEngine from '../engine/data-stream-engine';
 import { ConfigurationWorkflowSouthCommand } from '../model/configuration-workflow.model';
@@ -85,22 +80,22 @@ import {
 import type OIAnalyticsMessageService from './oia/oianalytics-message.service';
 import { toScanModeDTO } from './scan-mode-dto.utils';
 import {
-  getCertificateStoreTrustSettings,
-  resolveTestedServerTrust,
+  getStoreTrustSettings,
+  resolveFormServerIdentity,
   retrievePresentedServerIdentity,
   retrieveServerIdentityToTrust,
   testConnectionWithServerIdentity,
-  toCertificateStoreServerTrust,
   toServerNotTrustedError,
-  toServerTrust,
   toServerTrustDTO,
-  trustFormCertificateInStore
+  toStoreServerTrust,
+  toTrustedEntrySettings,
+  trustFormIdentityInStore
 } from './server-trust.utils';
 import { toSouthConnectorItemDTO } from './south-connector-dto.utils';
 import SouthExploreSessionManager from './south-explore-session-manager';
 import type TransformerService from './transformer.service';
 import { checkGroups, checkScanMode, parseCsvImport, stringToBoolean } from './utils';
-import { NO_SERVER_TRUST, sameFingerprint, toTrustedServerIdentity } from './utils-server-identity';
+import { sameFingerprint, TrustedStoreEntry } from './utils-server-identity';
 
 export default class SouthService {
   private readonly exploreSessionManager = new SouthExploreSessionManager();
@@ -179,13 +174,8 @@ export default class SouthService {
       this.retrieveSecretsFromSouth(retrieveSecretsFromSouth, manifest),
       scanModes,
       [], // in create mode, there is no group attached to the south yet
-      !!retrieveSecretsFromSouth,
-      createdBy
+      !!retrieveSecretsFromSouth
     );
-    // A new connector, even copied from another one, only trusts the identity its command sends: the one the connector
-    // copied trusts may not be the identity of the server of the copy
-    const serverTrust = toServerTrust(command.serverTrust, null, createdBy);
-
     southEntity.createdBy = createdBy;
     southEntity.updatedBy = createdBy;
     for (const item of southEntity.items) {
@@ -193,8 +183,8 @@ export default class SouthService {
       item.updatedBy = createdBy;
     }
     const configurationWorkflows = this.toConfigurationWorkflowCommands(command, scanModes);
-    const northIds = await this.certificateService.saveTrustingServerCertificates(createdBy, trustCertificate => {
-      southEntity.serverTrust = this.trustFormCertificate(southEntity, serverTrust, command, trustCertificate);
+    const northIds = await this.certificateService.saveTrustingServerCertificates(createdBy, trustIdentity => {
+      this.trustFormIdentity(southEntity, command, trustIdentity);
       this.certificateService.checkSettingsCertificates(manifest.settings, southEntity.settings, `South connector "${southEntity.name}"`);
       return this.saveWithNorthTransformers(command.items, createdBy, () => {
         this.southConnectorRepository.saveSouth(southEntity, true, configurationWorkflows);
@@ -242,8 +232,7 @@ export default class SouthService {
       previousSettings,
       scanModes,
       this.southItemGroupRepository.findBySouthId(southEntity.id),
-      false,
-      updatedBy
+      false
     );
     southEntity.createdBy = previousSettings.createdBy;
     southEntity.updatedBy = updatedBy;
@@ -254,8 +243,8 @@ export default class SouthService {
       item.updatedBy = updatedBy;
     }
     const configurationWorkflows = this.toConfigurationWorkflowCommands(command, scanModes);
-    const northIds = await this.certificateService.saveTrustingServerCertificates(updatedBy, trustCertificate => {
-      southEntity.serverTrust = this.trustFormCertificate(southEntity, southEntity.serverTrust, command, trustCertificate);
+    const northIds = await this.certificateService.saveTrustingServerCertificates(updatedBy, trustIdentity => {
+      this.trustFormIdentity(southEntity, command, trustIdentity);
       this.certificateService.checkSettingsCertificates(manifest.settings, southEntity.settings, `South connector "${southEntity.name}"`);
       return this.saveWithNorthTransformers(command.items, updatedBy, () => {
         this.southConnectorRepository.saveSouth(southEntity, false, configurationWorkflows);
@@ -344,36 +333,29 @@ export default class SouthService {
   }
 
   /**
-   * The trust of the connector in the identity of its server, with the identity the connector refused at its last
-   * connection (pending, until a user trusts it).
+   * The trust of the connector in the identity of its server (the entry of the certificate store its settings select), with
+   * the identity the connector refused at its last connection (pending, until a user trusts it).
    */
   getServerTrustState(southId: string): ServerTrustState {
     const southConnector = this.findById(southId);
     const pending = this.engine.hasSouth(southId) ? this.engine.getSouth(southId).south.getPendingServerIdentity() : null;
-    const manifest = this.getManifest(southConnector.type);
-    if (manifest.serverTrustInCertificateStore) {
-      return {
-        ...toCertificateStoreServerTrust(getCertificateStoreTrustSettings(manifest, southConnector.settings), id =>
-          this.certificateService.findById(id)
-        ),
-        pending
-      };
-    }
-    return { ...southConnector.serverTrust, pending };
+    return { ...this.getServerTrust(southConnector.type, southConnector.settings), pending };
   }
 
-  /**
-   * Trusts the certificate a server presents, adding it to the certificate store (or reusing the same certificate of the
-   * store): for the connectors trusting a certificate of the store, as a history query using one does
-   */
-  trustServerCertificate(certificatePem: string, name: string, trustedBy: string): { id: string } {
-    return this.certificateService.trustServerCertificate(certificatePem, name, trustedBy);
+  /** The trust of a connector of this type in the identity of its server: the entry of the store these settings select */
+  getServerTrust(southType: OIBusSouthType, settings: SouthSettings): ServerTrust {
+    return toStoreServerTrust(getStoreTrustSettings(this.getManifest(southType), settings), id => this.certificateService.findEntry(id));
   }
 
-  /** Saves trusting the certificates of servers, removing the ones added when the save fails (see `CertificateService`) */
+  /** Trusts the identity a server presents in the store (see `CertificateService.trustServerIdentity`), as a history query does */
+  trustIdentityInStore(identity: ServerIdentity, name: string, trustedBy: string): { id: string } {
+    return this.certificateService.trustServerIdentity(identity, name, trustedBy);
+  }
+
+  /** Saves trusting the identities of servers, removing the entries added when the save fails (see `CertificateService`) */
   async saveTrustingServerCertificates<T>(
     trustedBy: string,
-    trustAndSave: (trustCertificate: (certificatePem: string, name: string) => { id: string }) => T | Promise<T>
+    trustAndSave: (trustIdentity: (identity: ServerIdentity, name: string) => { id: string }) => T | Promise<T>
   ): Promise<T> {
     return await this.certificateService.saveTrustingServerCertificates(trustedBy, trustAndSave);
   }
@@ -383,25 +365,16 @@ export default class SouthService {
     this.certificateService.checkSettingsCertificates(manifest, settings, owner);
   }
 
-  /** A certificate of the store, as a history query trusting one shows it */
-  findCertificate(certificateId: string): { certificate: string; createdBy: string; createdAt: string } {
-    return this.certificateService.findById(certificateId);
-  }
-
-  /** The trust of a connector saved with an identity trusted in its form (see `trustFormCertificateInStore`) */
-  private trustFormCertificate(
+  /** The identity trusted in the form of the connector, added to the store and selected in its settings (see `trustFormIdentityInStore`) */
+  private trustFormIdentity(
     southEntity: SouthConnectorEntity<SouthSettings, SouthItemSettings>,
-    serverTrust: ServerTrust,
     command: SouthConnectorCommandDTO,
-    trustCertificate: (certificatePem: string, name: string) => { id: string }
-  ): ServerTrust {
-    const manifest = this.getManifest(southEntity.type);
-    return trustFormCertificateInStore(
-      getCertificateStoreTrustSettings(manifest, southEntity.settings),
-      serverTrust,
+    trustIdentity: (identity: ServerIdentity, name: string) => { id: string }
+  ): void {
+    trustFormIdentityInStore(
+      getStoreTrustSettings(this.getManifest(southEntity.type), southEntity.settings),
       command.serverTrust,
-      !!manifest.serverTrustInCertificateStore,
-      certificatePem => trustCertificate(certificatePem, `${southEntity.name} server`)
+      identity => trustIdentity(identity, `${southEntity.name} server`)
     );
   }
 
@@ -412,31 +385,32 @@ export default class SouthService {
   async retrieveSavedServerIdentity(southId: string): Promise<PresentedServerIdentity | null> {
     const southConnector = this.findById(southId);
     const south = this.buildThrowawaySouth({ ...southConnector, enabled: false, items: [], groups: [] });
-    return await retrievePresentedServerIdentity(south, southConnector.serverTrust.identity);
+    return await retrievePresentedServerIdentity(south);
   }
 
   /**
-   * Trust the identity the server of the connector presents, when its fingerprint is the one the user reviewed, and restart
-   * the connector so that it connects with it.
+   * Trust the identity the server of the connector presents, when its fingerprint is the one the user reviewed: its
+   * certificate or host key is added to the store (or the same entry is reused) and selected in the settings, and the
+   * connector restarts so that it connects with it.
    */
   async trustServerIdentity(southId: string, fingerprint: string, trustedBy: string): Promise<void> {
     const southConnector = this.findById(southId);
+    const manifest = this.getManifest(southConnector.type);
+    const trustSettings = getStoreTrustSettings(manifest, southConnector.settings);
+    if (!trustSettings) {
+      throw new OIBusValidationError('The connector does not check the identity of its server with its current settings');
+    }
     const south = this.buildThrowawaySouth({ ...southConnector, enabled: false, items: [], groups: [] });
     const identity = await retrieveServerIdentityToTrust(south, fingerprint);
-    const certificate = (identity.details as X509ServerIdentityDetails).certificate;
-    const manifest = this.getManifest(southConnector.type);
-    if (manifest.serverTrustInCertificateStore && certificate) {
-      const trusted = this.trustServerCertificate(certificate, `${southConnector.name} server`, trustedBy);
-      this.southConnectorRepository.trustCertificate(southId, trusted.id, trustedBy, manifest.serverTrustSettingsKey);
-    } else {
-      this.southConnectorRepository.updateServerTrust(
-        southId,
-        { identity: toTrustedServerIdentity(identity, trustedBy, DateTime.now().toUTC().toISO()!) },
-        trustedBy
-      );
-    }
+    const trusted = this.certificateService.trustServerIdentity(identity, `${southConnector.name} server`, trustedBy);
+    this.southConnectorRepository.trustCertificate(
+      southId,
+      toTrustedEntrySettings(trustSettings, trusted.id),
+      trustedBy,
+      manifest.serverTrustSettingsKey
+    );
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
-    await this.engine.reloadSouth(southConnector);
+    await this.engine.reloadSouth(this.findById(southId));
     this.engine.logger.info(
       `Server identity ${identity.fingerprint} trusted by "${trustedBy}" for South connector "${southConnector.name}" (${southId})`
     );
@@ -456,8 +430,7 @@ export default class SouthService {
     southId: string,
     southType: OIBusSouthType,
     settingsToTest: SouthSettings,
-    trustedFingerprint: string | null,
-    historyServerTrust: ServerTrust | null
+    trustedFingerprint: string | null
   ): Promise<ReturnType<typeof buildSouth>> {
     let southConnector: SouthConnectorEntity<SouthSettings, SouthItemSettings> | null = null;
     if (southId !== 'create' && southId !== 'history') {
@@ -468,7 +441,8 @@ export default class SouthService {
 
     const testSettings = encryptionService.encryptConnectorSecrets(settingsToTest, southConnector?.settings || null, manifest.settings);
 
-    const savedServerTrust = southConnector?.serverTrust ?? historyServerTrust ?? NO_SERVER_TRUST;
+    // the settings tested select the entry of the store trusted, the identity trusted in the form (not saved yet) aside
+    const savedServerTrust = this.getServerTrust(southType, testSettings);
     const runningSouth =
       !trustedFingerprint || sameFingerprint(trustedFingerprint, savedServerTrust.identity?.fingerprint)
         ? this.findRunningSouth(southConnector, testSettings)
@@ -483,7 +457,6 @@ export default class SouthService {
       description: '',
       enabled: false,
       settings: testSettings,
-      serverTrust: savedServerTrust,
       name: southConnector ? southConnector.name : `${southType}:test-connection`,
       items: [] as Array<SouthConnectorItemEntity<SouthItemSettings>>,
       groups: [] as Array<SouthItemGroupEntityLight>,
@@ -493,10 +466,9 @@ export default class SouthService {
       updatedAt: ''
     });
     // The identity trusted in the form of the connector, not saved yet, is trusted by the throwaway connector
-    south.connectorConfiguration = {
-      ...south.connectorConfiguration,
-      serverTrust: await resolveTestedServerTrust(savedServerTrust, trustedFingerprint, () => south.retrieveServerIdentity())
-    };
+    south.trustFormServerIdentity(
+      await resolveFormServerIdentity(savedServerTrust, trustedFingerprint, () => south.retrieveServerIdentity())
+    );
     return south;
   }
 
@@ -540,20 +512,19 @@ export default class SouthService {
 
   /**
    * Test the connection with these settings. For a connector checking the identity of its server, the connection is only
-   * tested further when the server is trusted (see `testConnectionWithServerIdentity`), by the connector, by the history
-   * query (`historyServerTrust`), or in the form of the connector (`trustedFingerprint`, not saved yet).
+   * tested further when the server is trusted (see `testConnectionWithServerIdentity`), by the entry of the store the
+   * settings select, or in the form of the connector (`trustedFingerprint`, not saved yet).
    */
   async testSouth(
     southId: string,
     southType: OIBusSouthType,
     settingsToTest: SouthSettings,
     trustedFingerprint: string | null = null,
-    historyServerTrust: ServerTrust | null = null,
     // Whether the caller shows the identity of a server not trusted (otherwise, the test fails)
     withServerIdentity = false
   ): Promise<OIBusConnectionTestResult> {
-    const south = await this.buildEphemeralSouth(southId, southType, settingsToTest, trustedFingerprint, historyServerTrust);
-    return await testConnectionWithServerIdentity(south, south.connectorConfiguration.serverTrust.identity, withServerIdentity);
+    const south = await this.buildEphemeralSouth(southId, southType, settingsToTest, trustedFingerprint);
+    return await testConnectionWithServerIdentity(south, withServerIdentity);
   }
 
   /**
@@ -564,11 +535,10 @@ export default class SouthService {
     southId: string,
     southType: OIBusSouthType,
     settingsToTest: SouthSettings,
-    trustedFingerprint: string | null = null,
-    historyServerTrust: ServerTrust | null = null
+    trustedFingerprint: string | null = null
   ): Promise<PresentedServerIdentity | null> {
-    const south = await this.buildEphemeralSouth(southId, southType, settingsToTest, trustedFingerprint, historyServerTrust);
-    return await retrievePresentedServerIdentity(south, south.connectorConfiguration.serverTrust.identity);
+    const south = await this.buildEphemeralSouth(southId, southType, settingsToTest, trustedFingerprint);
+    return await retrievePresentedServerIdentity(south);
   }
 
   /**
@@ -596,10 +566,9 @@ export default class SouthService {
     southType: OIBusSouthType,
     settingsToTest: SouthSettings,
     scope: Record<string, unknown>,
-    trustedFingerprint: string | null = null,
-    historyServerTrust: ServerTrust | null = null
+    trustedFingerprint: string | null = null
   ): Promise<Array<OIBusRecord>> {
-    const south = await this.buildEphemeralSouth(southId, southType, settingsToTest, trustedFingerprint, historyServerTrust);
+    const south = await this.buildEphemeralSouth(southId, southType, settingsToTest, trustedFingerprint);
     if (!south.hasConfigurationDiscovery()) {
       throw new Error(`South connector of type "${southType}" does not support configuration discovery`);
     }
@@ -626,10 +595,9 @@ export default class SouthService {
     southId: string,
     southType: OIBusSouthType,
     settingsToTest: SouthSettings,
-    trustedFingerprint: string | null = null,
-    historyServerTrust: ServerTrust | null = null
+    trustedFingerprint: string | null = null
   ): Promise<SouthExploreStartResult> {
-    const south = await this.buildEphemeralSouth(southId, southType, settingsToTest, trustedFingerprint, historyServerTrust);
+    const south = await this.buildEphemeralSouth(southId, southType, settingsToTest, trustedFingerprint);
     if (!south.hasExplore()) {
       throw new Error(`South connector of type "${southType}" does not support exploration`);
     }
@@ -690,9 +658,7 @@ export default class SouthService {
     // The name of the connector the item is tested for, when it is not a south connector (the history query)
     connectorName?: string,
     // The fingerprint of the identity of the server trusted in the form of the connector, not saved yet
-    trustedFingerprint: string | null = null,
-    // The trust of the history query in the identity of its server, when the item is tested for a history query
-    historyServerTrust: ServerTrust | null = null
+    trustedFingerprint: string | null = null
   ): Promise<SouthConnectorItemTestResult> {
     let southConnector: SouthConnectorEntity<SouthSettings, SouthItemSettings> | null = null;
     if (southId !== 'create' && southId !== 'history') {
@@ -752,7 +718,7 @@ export default class SouthService {
     );
 
     let queryResult: SouthConnectorItemQueryResult;
-    const savedServerTrust = southConnector?.serverTrust ?? historyServerTrust ?? NO_SERVER_TRUST;
+    const savedServerTrust = this.getServerTrust(southType, testConnectorSettings);
     const runningSouth =
       !trustedFingerprint || sameFingerprint(trustedFingerprint, savedServerTrust.identity?.fingerprint)
         ? this.findRunningSouth(southConnector, testConnectorSettings)
@@ -766,7 +732,6 @@ export default class SouthService {
         enabled: false,
         description: '',
         settings: testConnectorSettings,
-        serverTrust: savedServerTrust,
         name: `${southType}:test-connection`,
         items: [testItemToRun],
         groups: [] as Array<SouthItemGroupEntityLight>,
@@ -776,10 +741,9 @@ export default class SouthService {
         updatedAt: ''
       });
       // The identity trusted in the form of the connector, not saved yet, is trusted by the throwaway connector
-      south.connectorConfiguration = {
-        ...south.connectorConfiguration,
-        serverTrust: await resolveTestedServerTrust(savedServerTrust, trustedFingerprint, () => south.retrieveServerIdentity())
-      };
+      south.trustFormServerIdentity(
+        await resolveFormServerIdentity(savedServerTrust, trustedFingerprint, () => south.retrieveServerIdentity())
+      );
       try {
         queryResult = await south.testItem(testItemToRun, testingSettings);
       } catch (error: unknown) {
@@ -1492,8 +1456,7 @@ const copySouthConnectorCommandToSouthEntity = (
   currentSettings: SouthConnectorEntity<SouthSettings, SouthItemSettings> | null,
   scanModes: Array<ScanMode>,
   groups: Array<SouthItemGroupEntity>,
-  retrieveSecretsFromSouth: boolean,
-  user: string
+  retrieveSecretsFromSouth: boolean
 ): void => {
   const manifest = southManifestList.find(element => element.id === command.type)!;
   southEntity.name = command.name;
@@ -1501,7 +1464,6 @@ const copySouthConnectorCommandToSouthEntity = (
   southEntity.description = command.description;
   southEntity.enabled = command.enabled;
   southEntity.settings = encryptionService.encryptConnectorSecrets(command.settings, currentSettings?.settings || null, manifest.settings);
-  southEntity.serverTrust = toServerTrust(command.serverTrust, currentSettings?.serverTrust ?? null, user);
   const currentItems = new Map((currentSettings?.items ?? []).map(item => [item.id, item]));
   southEntity.items = command.items.map(itemCommand => {
     const itemEntity = {} as SouthConnectorItemEntity<SouthItemSettings>;
@@ -1626,7 +1588,9 @@ export const toSouthConnectorListDTO = (entity: SouthConnectorListEntity, getUse
 
 export const toSouthConnectorDTO = (
   southEntity: SouthConnectorEntity<SouthSettings, SouthItemSettings>,
-  getUserInfo: GetUserInfo
+  getUserInfo: GetUserInfo,
+  // the entries of the certificate store, the one the settings select being the identity of the server trusted
+  findTrustedEntry: (entryId: string) => TrustedStoreEntry | null
 ): SouthConnectorTypedDTO<OIBusSouthType, SouthSettings, SouthItemSettings> => {
   const manifest = southManifestList.find(element => element.id === southEntity.type)!;
   const items = southEntity.items.map(item => toSouthConnectorItemDTO(item, southEntity.type, getUserInfo));
@@ -1637,7 +1601,7 @@ export const toSouthConnectorDTO = (
     description: southEntity.description,
     enabled: southEntity.enabled,
     settings: encryptionService.filterSecrets(southEntity.settings, manifest.settings),
-    serverTrust: toServerTrustDTO(southEntity.serverTrust, getUserInfo),
+    serverTrust: toServerTrustDTO(toStoreServerTrust(getStoreTrustSettings(manifest, southEntity.settings), findTrustedEntry), getUserInfo),
     items,
     groups: southEntity.groups.map(group => ({
       id: group.id,
