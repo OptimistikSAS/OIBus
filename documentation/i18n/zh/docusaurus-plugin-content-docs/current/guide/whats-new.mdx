@@ -56,10 +56,15 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
 ## 引擎与管理 {#engine-and-administration}
 
 - Web 服务器可以使用证书库中的证书或 PEM 文件提供 [**HTTPS**](./engine/engine-settings.mdx#https) 服务。
-- [**证书库**](./engine/certificates.md#generating-a-self-signed-certificate)除 RSA 证书外，还可生成和导入 EC（ECDSA P-256
-  和 P-384）证书，用于 HTTPS 和 TLS 连接，并显示每个证书的密钥。
-- OPC UA 和 SFTP 连接器只连接到提供[**其所信任身份**](./advanced/oibus-security.md#server-identity)（证书或主机密钥）
-  的服务器，该身份由用户在测试连接或保存连接器时信任，也可从 OIAnalytics 信任。主页会列出拒绝其服务器身份的连接器、
+- [**证书存储**](./engine/certificates.md)有了独立的页面，提供筛选器以及每个证书的详细信息和使用情况。其证书具有
+  [**用途**](./engine/certificates.md#purposes)（信任服务器或证书颁发机构、OIBus 作为服务器、OIBus 作为客户端），决定了它们可以
+  在何处被选择；存储中保存 [**SFTP 服务器的主机密钥**](./engine/certificates.md#adding-an-ssh-host-key)；证书可以被
+  [**吊销**](./engine/certificates.md#revoking-a-certificate)：吊销后不再被出示或信任，出示该证书的服务器会被拒绝。正在使用且
+  将在 30 天内过期或已过期的证书会显示在主页上。
+- 证书存储除 RSA 证书外，还可生成和导入 EC（ECDSA P-256 和 P-384）证书，用于 HTTPS 和 TLS 连接，并显示每个证书的密钥。
+- OPC UA 和 SFTP 连接器只连接到提供[**其所信任身份**](./advanced/oibus-security.md#server-identity)的服务器：证书存储中的
+  证书（证书颁发机构或服务器本身的证书）或主机密钥，在其设置中选择，或由用户在测试连接或保存连接器时信任，也可从
+  OIAnalytics 信任。主页会列出拒绝其服务器身份的连接器、
   历史查询和注册。
 - REST、OIAnalytics、MQTT 和 PostgreSQL 连接器，以及 OIBus 在 OIAnalytics 的注册，使用标准验证或根据证书存储中的
   [**受信任的证书**](./engine/certificates.md#importing-a-trusted-certificate)（证书颁发机构，或服务器本身的证书）验证其服务器的证书，不再接受任何证书。
@@ -101,8 +106,10 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
   `value.split('/').pop()`）会被移除，并在日志中给出警告。
 - 为不再使用 OIBus Agent 的 OPC Classic、ODBC、OLE DB 和 PI South 连接器**在 OIBus 机器上安装驱动程序**（升级时会移除
   Agent 的设置）。
-- **升级后核对并信任服务器的身份**：OIBus 从不自行信任服务器的身份。升级后，OPC UA（安全模式不为 None）和 SFTP
-  连接器及历史查询不信任任何身份。此前接受任何证书（启用**接受未授权证书**，或对 MQTT 禁用**拒绝未授权连接**）的
+- **升级后核对并信任服务器的身份**：OIBus 从不自行信任服务器的身份。连接器所信任的身份是证书存储中的一个条目，在其
+  **受信任的服务器证书**（OPC UA）或**受信任的主机密钥**（SFTP）设置中选择，升级时不会选择任何条目：升级后，OPC UA
+  （安全模式不为 None）和 SFTP 连接器及历史查询不信任任何身份。要一次性为所有 OPC UA 服务器信任一个内部证书颁发机构，
+  请将其导入[证书存储](./engine/certificates.md#importing-a-trusted-certificate)，并在这些连接器的设置中选择它。此前接受任何证书（启用**接受未授权证书**，或对 MQTT 禁用**拒绝未授权连接**）的
   REST、OIAnalytics 和 MQTT 连接器及历史查询，以及 OIBus 在 OIAnalytics 的注册，会根据证书存储中的
   [受信任的证书](./engine/certificates.md#importing-a-trusted-certificate)验证其服务器的证书，但尚未选择任何证书。
   在用户核对并信任其服务器的身份之前，它们都会拒绝其服务器：South 连接器不采集任何数据，North 连接器将数据保留在缓存中。
@@ -111,5 +118,8 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
 - **核对 TLS 连接器信任的证书**：使用 CA 文件验证代理证书的 MQTT 连接器会信任该证书颁发机构，并将其添加到
   [证书存储](./engine/certificates.md#importing-a-trusted-certificate)（无法读取该文件时，在用户核对代理证书之前会拒绝该代理）。
   其他连接器保持标准验证。超出有效期的证书永远不会被信任：请在升级前更新服务器的过期证书。
+- **检查证书的用途**：证书存储中的证书在升级时会获得[用途](./engine/certificates.md#purposes)，这些用途来自其扩展密钥用法
+  （没有扩展密钥用法时，同时获得服务器认证和客户端认证）以及使用它们的对象（Web 服务器：服务器认证；连接器：客户端认证）。
+  证书仅在其用途适用的地方提供：如有需要，请在其编辑对话框中修改其用途。
 - **REST API**：引擎通用设置通过 `PUT /api/engine/general` 更新（取代 `PUT /api/engine/name`），当没有 North
   转换器应用于 OIBus API 时，内容端点会被禁用。

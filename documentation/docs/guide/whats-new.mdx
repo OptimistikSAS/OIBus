@@ -68,15 +68,22 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
 
 - The web server can serve [**HTTPS**](./engine/engine-settings.mdx#https), with a certificate of the certificate
   store or PEM files.
-- The [**certificate store**](./engine/certificates.md#generating-a-self-signed-certificate) generates and imports EC
-  (ECDSA P-256 and P-384) certificates besides RSA ones, for HTTPS and the TLS connections, and shows the key of each
-  certificate.
+- The [**certificate store**](./engine/certificates.md) has a page of its own, with filters, the details and the usages of
+  each certificate. Its certificates have [**purposes**](./engine/certificates.md#purposes) (trust a server or a
+  certification authority, OIBus as a server, OIBus as a client) deciding where they can be selected, it holds the
+  [**host keys of the SFTP servers**](./engine/certificates.md#adding-an-ssh-host-key), and a certificate can be
+  [**revoked**](./engine/certificates.md#revoking-a-certificate): it is no longer presented nor trusted, and a server
+  presenting it is refused. The certificates in use which expire within 30 days, or have expired, are shown on the home
+  page.
+- The certificate store generates and imports EC (ECDSA P-256 and P-384) certificates besides RSA ones, for HTTPS and the
+  TLS connections, and shows the key of each certificate.
 - The [**OPC UA connectors**](./south-connectors/opcua.mdx#security-configuration) present a certificate of the
   certificate store, selected in each of them, instead of a certificate generated in the data folder (the one used
   until now is imported into the store on upgrade, so the servers keep trusting OIBus), and authenticate their user with
   a certificate of the store too.
 - The OPC UA and SFTP connectors only connect to a server presenting the
-  [**identity they trust**](./advanced/oibus-security.md#server-identity) (its certificate or host key), trusted by a
+  [**identity they trust**](./advanced/oibus-security.md#server-identity): a certificate (a certification authority or
+  the certificate of the server) or a host key of the certificate store, selected in their settings, or trusted by a
   user when testing the connection or saving the connector, and from OIAnalytics. The home page lists the connectors,
   history queries and registration refusing the identity of their server.
 - The REST, OIAnalytics, MQTT and PostgreSQL connectors, and the registration of OIBus with OIAnalytics, validate the
@@ -142,9 +149,13 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   certificate and its private key into the [certificate store](./engine/certificates.md), and select it in their
   **User certificate** setting.
 - **Review and trust the identity of your servers after the upgrade**: OIBus never trusts the identity of a server by
-  itself. After the upgrade, the OPC UA (with a security mode other than None) and SFTP connectors and history queries
-  trust no identity. The REST, OIAnalytics and MQTT connectors and history queries, and the registration of OIBus with
-  OIAnalytics, which accepted any certificate (**Accept unauthorized** on, or **Reject unauthorized** off for MQTT),
+  itself. The identity a connector trusts is an entry of the certificate store, selected in its **Trusted server
+  certificate** (OPC UA) or **Trusted host key** (SFTP) setting, none being selected on upgrade: the OPC UA (with a
+  security mode other than None) and SFTP connectors and history queries trust no identity after the upgrade. To trust
+  an internal certification authority for all your OPC UA servers at once, import it into the
+  [certificate store](./engine/certificates.md#importing-a-trusted-certificate) and select it in their settings. The
+  REST, OIAnalytics and MQTT connectors and history queries, and the registration of OIBus with OIAnalytics, which
+  accepted any certificate (**Accept unauthorized** on, or **Reject unauthorized** off for MQTT),
   validate the certificate of their server against a
   [trusted certificate](./engine/certificates.md#importing-a-trusted-certificate) of the certificate store, none being
   selected yet. They all refuse their server until a user reviews its identity and trusts it: their South connectors
@@ -157,5 +168,10 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   [certificate store](./engine/certificates.md#importing-a-trusted-certificate) (when the file cannot be read, they
   refuse their broker until a user reviews its certificate). The others keep the standard validation. A certificate out
   of its validity period is never trusted: renew the expired certificates of your servers before upgrading.
+- **Check the purposes of your certificates**: the certificates of the store get
+  [purposes](./engine/certificates.md#purposes) on upgrade, from their extended key usages (both the server and the
+  client authentication when they have none) and from what uses them (the web server: server authentication, a
+  connector: client authentication). A certificate is only offered where its purpose fits: change its purposes from its
+  edit dialog if needed.
 - **REST API**: the engine general settings are updated with `PUT /api/engine/general` (instead of
   `PUT /api/engine/name`), and the content endpoints are disabled when no North transformer applied to the OIBus API.

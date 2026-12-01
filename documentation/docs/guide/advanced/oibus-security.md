@@ -188,17 +188,21 @@ For production environments where the interface is accessed remotely:
 Before sending any credential, the OPC UA® connectors (with the **Security Mode** `Sign` or `Sign and encrypt`) and the
 SFTP connectors, South and North, and the history queries using them, check the identity of the server they connect
 to: the certificate of an OPC UA server, the host key of an SFTP server. A connector only connects to a server
-presenting the identity it trusts, identified by its SHA-256 fingerprint. This prevents another machine from
-impersonating the server to collect the credentials, or the data.
+presenting the identity it trusts: an entry of the [certificate store](../engine/certificates.md), selected in its
+**Trusted server certificate** (OPC UA: a certification authority, or the certificate of the server) or **Trusted host
+key** (SFTP) setting. This prevents another machine from impersonating the server to collect the credentials, or the
+data.
 
 - **Trusting an identity**: testing the connection, or saving or starting a connector whose server identity is not
-  trusted yet, shows the identity its server presents: its fingerprint and, for a certificate, its subject, issuer,
-  validity and names. Compare the fingerprint with the one the server shows (its certificate, or the output of
-  `ssh-keygen -l -f <host key file>` on the SFTP server) before trusting it. Until the identity is trusted, a connection
-  test stops after this check, so that no credential is sent to the server.
+  trusted yet, shows the identity its server presents: its SHA-256 fingerprint and, for a certificate, its subject,
+  issuer, validity and names. Compare the fingerprint with the one the server shows (its certificate, or the output of
+  `ssh-keygen -l -f <host key file>` on the SFTP server) before trusting it. **Trust this identity** adds the
+  certificate or the host key to the certificate store, with the trust purpose (the entry already in the store is
+  reused), and selects it in the settings of the connector. Until the identity is trusted, a connection test stops
+  after this check, so that no credential is sent to the server.
 - **Saving without trusting**: a connector can be saved, or started, without trusting the identity of its server: it
-  then waits until its server is trusted. A connector or history query copied from another one does not trust the
-  identity the other one trusts: trust the identity of its own server.
+  then waits until its server is trusted. A connector or history query copied from another one trusts the same entry
+  of the store.
 - **Refused identity**: when the server presents an identity the connector does not trust, or another one than the
   trusted identity (its certificate or host key was renewed, or another server impersonates it), the connector refuses
   to connect, and stops retrying. The page of the connector or history query shows the identity presented: **Review and
@@ -207,11 +211,13 @@ impersonating the server to collect the credentials, or the data.
 - **TLS connectors**: the REST, OIAnalytics and MQTT connectors, the PostgreSQL connector with SSL, and the
   registration of OIBus with OIAnalytics validate the certificate of their server with the **Standard** validation (the
   public certification authorities), or against a **Trusted certificate** of the [certificate store](../engine/certificates.md#importing-a-trusted-certificate): a
-  certification authority, or the certificate of the server itself. Trusting the identity a server presents adds its
-  certificate to the store and selects it. The identity of OIAnalytics is reviewed and trusted from the registration
-  page.
-- **Traceability**: the page of the connector shows who trusted the identity of its server, and when. Trusting an
-  identity is logged, and the trusted identity is kept when the configuration is
+  certification authority, or the certificate of the server itself. Trusting the identity a server presents after a
+  connection test adds its certificate to the store and selects it. The identity of OIAnalytics is reviewed and trusted
+  from the registration page.
+- **Revoked identity**: a certificate or a host key [revoked](../engine/certificates.md#revoking-a-certificate) in the
+  store is refused, whatever the validation, and cannot be trusted again until it is reinstated.
+- **Traceability**: the page of the connector shows the trusted entry of the store, who added it and when. Trusting an
+  identity is logged, and the store and the settings selecting its entries are kept when the configuration is
   [exported and imported](../engine/config-export-import.mdx).
 - **OIAnalytics**: OIAnalytics shows the identity of the server when it tests a connection, and trusts it only with the
   [**Data flow** and **Connect to data sources** permissions](../installation/oianalytics.mdx#command-permissions).
