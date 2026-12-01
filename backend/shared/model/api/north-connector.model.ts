@@ -184,8 +184,8 @@ export interface NorthConnectorTypedDTO<T extends OIBusNorthType, S> extends Bas
    */
   transformers: Array<TransformerDTOWithOptions>;
   /**
-   * The trust of the connector in the identity of its server, for the connectors which check it (OPC UA with a security
-   * mode other than None, SFTP).
+   * The trust of the connector in the identity of its server, for the connectors which check it: the entry of the
+   * certificate store its settings select.
    */
   serverTrust: ServerTrustDTO;
 }
@@ -376,8 +376,8 @@ export interface NorthConnectorCommandTypedDTO<T extends OIBusNorthType, S> {
    */
   transformers: Array<TransformerCommandDTOWithOptions>;
   /**
-   * The trust of the connector in the identity of its server (see the connection test). Omitted, the trust of the connector
-   * is kept as it is (or none for a new connector).
+   * The identity of its server trusted in the form of the connector, after a connection test: added to the certificate
+   * store and selected in the settings. Omitted, the settings select the entry of the store trusted.
    */
   serverTrust?: ServerTrustCommandDTO;
 }

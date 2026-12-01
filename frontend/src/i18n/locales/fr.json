@@ -197,6 +197,7 @@
               "pub-sub-aes-256-ctr": "PubSub AES-256-CTR"
             },
             "certificate-id": "Certificat",
+            "trusted-certificate-id": "Certificat serveur approuvé",
             "authentication": {
               "title": "Authentification",
               "none": "Aucune",
@@ -286,6 +287,7 @@
           "sftp": {
             "host": "Hôte",
             "port": "Port",
+            "trusted-host-key-id": "Clé d'hôte approuvée",
             "authentication": {
               "title": "Authentification",
               "password": "Nom d'utilisateur/Mot de passe",
@@ -952,6 +954,7 @@
               "pub-sub-aes-256-ctr": "PubSub AES-256-CTR"
             },
             "certificate-id": "Certificat",
+            "trusted-certificate-id": "Certificat serveur approuvé",
             "authentication": {
               "title": "Authentification",
               "none": "Aucune",
@@ -1060,6 +1063,7 @@
           "sftp": {
             "host": "Hôte",
             "port": "Port",
+            "trusted-host-key-id": "Clé d'hôte approuvée",
             "authentication": {
               "title": "Authentification",
               "password": "Nom d'utilisateur/Mot de passe",
@@ -3937,6 +3941,10 @@
       "unknown": "Le connecteur n'approuve encore aucune identité pour ce serveur : il refuse de s'y connecter tant que son identité n'est pas approuvée.",
       "changed": "Le serveur présente une autre identité que celle approuvée : son certificat ou sa clé d'hôte a peut-être été renouvelé, ou un autre serveur se fait peut-être passer pour lui. Le connecteur refuse de s'y connecter tant que cette identité n'est pas approuvée."
     },
+    "store-hint": {
+      "x509": "L'approuver ajoute le certificat au magasin de certificats et le sélectionne dans les paramètres du connecteur.",
+      "ssh-host-key": "L'approuver ajoute la clé d'hôte au magasin de certificats et la sélectionne dans les paramètres du connecteur."
+    },
     "modal": {
       "title": "Identité du serveur",
       "compare": "Comparez l'empreinte ci-dessous avec celle qu'affiche le serveur (son certificat, ou la sortie de ssh-keygen -l pour sa clé d'hôte) avant de l'approuver.",
@@ -3970,7 +3978,11 @@
         "changed": "Le connecteur a refusé de se connecter : son serveur présente une autre identité que celle approuvée."
       },
       "review": "Vérifier et approuver",
-      "trusted-by": "Approuvée par {{ user }} le {{ date }}"
+      "trusted-entry": {
+        "x509": "Certificat approuvé du magasin de certificats :",
+        "ssh-host-key": "Clé d'hôte approuvée du magasin de certificats :"
+      },
+      "trusted-by": "(ajouté par {{ user }} le {{ date }})"
     }
   }
 }

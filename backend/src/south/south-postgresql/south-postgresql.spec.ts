@@ -17,6 +17,7 @@ import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import type CertificateService from '../../service/certificate.service';
 import type * as Utils from '../../service/utils';
+import type { TlsTrust } from '../../service/utils-tls';
 import EncryptionServiceMock from '../../tests/__mocks__/service/encryption-service.mock';
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
 import { createTestCertificate } from '../../tests/utils/certificate-utils';
@@ -104,7 +105,6 @@ const buildConfiguration = (
   type: 'postgresql',
   description: 'my test connector',
   enabled: true,
-  serverTrust: { identity: null },
   settings: {
     connectionSettings: {
       host: 'localhost',
@@ -312,7 +312,8 @@ describe('SouthPostgreSQL', () => {
         database: configuration.settings.connectionSettings.database,
         connectionTimeoutMillis: configuration.settings.connectionSettings.connectionTimeout,
         query_timeout: 15_000,
-        ssl: {}
+        // the standard validation, refusing the certificates revoked in the store
+        ssl: { checkServerIdentity: (Client.mock.calls[0].arguments[0] as { ssl: TlsTrust }).ssl.checkServerIdentity }
       });
 
       assert.strictEqual(clientConnect.mock.calls.length, 1);
@@ -743,7 +744,7 @@ describe('SouthPostgreSQL', () => {
       certificateService.getTrustedCertificate.mock.mockImplementation(() => ({ ...testData.certificates.list[0], certificate: pem }));
       const south = build({ sslMode: true, certificateValidation: 'trusted', trustedCertificateId: 'trustedId' });
 
-      assert.deepStrictEqual(south.createConnectionOptions().ssl, { ca: [pem] });
+      assert.deepStrictEqual((south.createConnectionOptions().ssl as TlsTrust).ca, [pem]);
       assert.deepStrictEqual(certificateService.getTrustedCertificate.mock.calls[0].arguments, ['trustedId']);
     });
 

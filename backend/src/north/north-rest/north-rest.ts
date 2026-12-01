@@ -51,8 +51,8 @@ export default class NorthREST extends NorthConnector<NorthRESTSettings> {
   /** The validation of the certificate of the server (see `TlsServerTrust`) */
   private readonly tlsServerTrust = new TlsServerTrust(
     () => this.connector.settings,
-    () => this.connector.serverTrust.identity,
-    certificateId => this.certificateService.getTrustedCertificate(certificateId),
+    () => this.formServerIdentity,
+    this.certificateService,
     () => {
       const { host, proxy, timeout } = this.connector.settings;
       if (!/^https:\/\//i.test(host)) {

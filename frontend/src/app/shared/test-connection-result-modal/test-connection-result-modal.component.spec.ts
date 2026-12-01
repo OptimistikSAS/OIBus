@@ -33,6 +33,7 @@ class TestConnectionResultModalComponentTester {
   readonly trustElsewhere = this.root.getByCss('#server-trust-elsewhere');
   readonly compare = this.root.getByText(/^Compare the fingerprint below/);
   readonly fingerprint = this.root.getByCss('#server-identity-fingerprint');
+  readonly storeHint = this.root.getByCss('#server-trust-store-hint');
   readonly previousFingerprint = this.root.getByCss('#server-identity-previous-fingerprint');
   readonly trustButton = this.root.getByRole('button', { name: 'Trust this identity' });
 }
@@ -197,6 +198,7 @@ describe('TestConnectionResultModalComponent', () => {
       await expect.element(tester.fingerprint).toHaveTextContent(identity.fingerprint);
       await expect.element(tester.previousFingerprint).not.toBeInTheDocument();
       await expect.element(tester.compare).toBeInTheDocument();
+      await expect.element(tester.storeHint).toMatchTextContent(/adds the host key to the certificate store/);
       await expect.element(tester.trustElsewhere).not.toBeInTheDocument();
 
       await tester.trustButton.click();
@@ -268,6 +270,7 @@ describe('TestConnectionResultModalComponent', () => {
       await expect.element(tester.fingerprint).toHaveTextContent(identity.fingerprint);
       await expect.element(tester.trustElsewhere).toHaveTextContent('Trust this identity from the page of the connector.');
       await expect.element(tester.compare).not.toBeInTheDocument();
+      await expect.element(tester.storeHint).not.toBeInTheDocument();
       await expect.element(tester.trustButton).not.toBeInTheDocument();
     });
   });

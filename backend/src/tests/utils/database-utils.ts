@@ -466,7 +466,6 @@ export const createNorth = async (database: knex.Knex, north: NorthConnectorEnti
       description: north.description,
       enabled: north.enabled,
       settings: JSON.stringify(north.settings),
-      server_trust: JSON.stringify(north.serverTrust),
       caching_trigger_schedule: north.caching.trigger.scanMode.id,
       caching_trigger_number_of_elements: north.caching.trigger.numberOfElements,
       caching_trigger_number_of_files: north.caching.trigger.numberOfFiles,
@@ -501,8 +500,7 @@ export const createSouth = async (database: knex.Knex, south: SouthConnectorEnti
       type: south.type,
       description: south.description,
       enabled: south.enabled,
-      settings: JSON.stringify(south.settings),
-      server_trust: JSON.stringify(south.serverTrust)
+      settings: JSON.stringify(south.settings)
     })
     .into('south_connectors');
 
@@ -627,8 +625,6 @@ export const createHistoryQuery = async (
       north_type: historyQuery.northType,
       south_settings: JSON.stringify(historyQuery.southSettings),
       north_settings: JSON.stringify(historyQuery.northSettings),
-      south_server_trust: JSON.stringify(historyQuery.southServerTrust),
-      north_server_trust: JSON.stringify(historyQuery.northServerTrust),
       caching_trigger_schedule: historyQuery.caching.trigger.scanMode.id,
       caching_trigger_number_of_elements: historyQuery.caching.trigger.numberOfElements,
       caching_trigger_number_of_files: historyQuery.caching.trigger.numberOfFiles,

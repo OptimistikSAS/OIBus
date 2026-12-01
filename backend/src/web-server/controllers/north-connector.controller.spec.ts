@@ -25,8 +25,9 @@ let NorthConnectorController: typeof NorthConnectorControllerShape;
 before(() => {
   fixTsoaModuleResolution(nodeRequire);
   mockNorthServiceModule = {
-    toNorthConnectorDTO: mock.fn((connector: unknown, getUserInfo: (id: string) => void) => {
+    toNorthConnectorDTO: mock.fn((connector: unknown, getUserInfo: (id: string) => void, findTrustedEntry: (id: string) => unknown) => {
       getUserInfo('');
+      findTrustedEntry('');
       return connector;
     }),
     toNorthConnectorLightDTO: mock.fn((connector: unknown, getUserInfo: (id: string) => void) => {
@@ -54,10 +55,13 @@ describe('NorthConnectorController', () => {
       services: createMockServices({ northService, oIBusService, userService }),
       user: { id: 'test', login: 'testUser' }
     } as Partial<CustomExpressRequest>;
-    mockNorthServiceModule.toNorthConnectorDTO = mock.fn((connector: unknown, getUserInfo: (id: string) => void) => {
-      getUserInfo('');
-      return connector;
-    });
+    mockNorthServiceModule.toNorthConnectorDTO = mock.fn(
+      (connector: unknown, getUserInfo: (id: string) => void, findTrustedEntry: (id: string) => unknown) => {
+        getUserInfo('');
+        findTrustedEntry('');
+        return connector;
+      }
+    );
     mockNorthServiceModule.toNorthConnectorLightDTO = mock.fn((connector: unknown, getUserInfo: (id: string) => void) => {
       getUserInfo('');
       return connector;
@@ -213,7 +217,7 @@ describe('NorthConnectorController', () => {
     await controller.testNorth(northId, northType, settings, mockRequest as CustomExpressRequest);
 
     assert.strictEqual(northService.testNorth.mock.calls.length, 1);
-    assert.deepStrictEqual(northService.testNorth.mock.calls[0].arguments, [northId, northType, settings, null, null, false]);
+    assert.deepStrictEqual(northService.testNorth.mock.calls[0].arguments, [northId, northType, settings, null, false]);
   });
 
   it('should wrap errors when testing north connection', async () => {
@@ -232,18 +236,30 @@ describe('NorthConnectorController', () => {
       assert.strictEqual(error.message, 'North connection failure');
     }
     assert.strictEqual(northService.testNorth.mock.calls.length, 1);
-    assert.deepStrictEqual(northService.testNorth.mock.calls[0].arguments, [northId, northType, settings, null, null, false]);
+    assert.deepStrictEqual(northService.testNorth.mock.calls[0].arguments, [northId, northType, settings, null, false]);
   });
 
   describe('with the identity of the server', () => {
     const identity: ServerIdentity = { type: 'ssh-host-key', fingerprint: 'SHA256:presented', details: { keyType: 'ssh-ed25519' } };
     const otherIdentity: ServerIdentity = { type: 'ssh-host-key', fingerprint: 'SHA256:other', details: { keyType: 'ssh-ed25519' } };
     const trustState: ServerTrustState = {
-      identity: { ...identity, trustedBy: 'user1', trustedAt: '2020-01-01T00:00:00.000Z' },
+      identity: {
+        ...identity,
+        certificateId: 'certificateId',
+        certificateName: 'Server host key',
+        trustedBy: 'user1',
+        trustedAt: '2020-01-01T00:00:00.000Z'
+      },
       pending: { identity: otherIdentity, status: 'changed' }
     };
     const trustStateDTO = {
-      identity: { ...identity, trustedBy: { id: 'user1', friendlyName: 'User 1' }, trustedAt: '2020-01-01T00:00:00.000Z' },
+      identity: {
+        ...identity,
+        certificateId: 'certificateId',
+        certificateName: 'Server host key',
+        trustedBy: { id: 'user1', friendlyName: 'User 1' },
+        trustedAt: '2020-01-01T00:00:00.000Z'
+      },
       pending: { identity: otherIdentity, status: 'changed' }
     };
 
@@ -360,7 +376,6 @@ describe('NorthConnectorController', () => {
         northType,
         testData.north.command.settings,
         identity.fingerprint,
-        null,
         true
       ]);
     });

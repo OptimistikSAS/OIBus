@@ -1,84 +1,34 @@
-import crypto from 'node:crypto';
-
-import { DateTime } from 'luxon';
-
 import { ServerTrustCommandDTO, ServerTrustDTO, ServerTrustStateDTO } from '../../shared/model/api/server-identity.model';
 import { GetUserInfo } from '../../shared/model/common/types';
 import { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
+import { ServerIdentityType } from '../../shared/model/connector/server-identity-type.model';
 import { OIBusConnectionTestResult } from '../../shared/model/domain/engine.model';
 import {
   PresentedServerIdentity,
   ServerIdentity,
   ServerIdentityTrustStatus,
   ServerTrust,
-  ServerTrustState,
-  TrustedServerIdentity,
-  X509ServerIdentityDetails
+  ServerTrustState
 } from '../../shared/model/domain/server-identity.model';
 
 import { OIBusValidationError } from '../model/types';
-import {
-  describeServerIdentity,
-  getServerIdentityTrustStatus,
-  NO_SERVER_TRUST,
-  sameFingerprint,
-  toTrustedServerIdentity
-} from './utils-server-identity';
-import { toTlsServerIdentity } from './utils-tls';
+import { describeServerIdentity, sameFingerprint, toTrustedServerIdentity, TrustedStoreEntry } from './utils-server-identity';
 
 /**
- * The trust of a connector saved from a command: an identity other than the one already trusted is trusted by the user
- * saving the connector, now (the identity already trusted keeps who trusted it and when). Omitted (a command predating the
- * trust, from an older client or OIAnalytics), the current trust is kept: `current` is null for a connector created, even
- * as a copy, which then trusts no identity.
+ * The identity trusted in the form of a connector tested, explored or discovered (not saved yet): the identity the server
+ * presents, when its fingerprint is the one trusted in the form and the settings do not trust it already. `null` otherwise:
+ * the connector trusts the entry of the store its settings select. `retrieveServerIdentity` is only called in the first case.
  */
-export const toServerTrust = (command: ServerTrustCommandDTO | undefined, current: ServerTrust | null, user: string): ServerTrust => {
-  if (command === undefined) {
-    return current ?? { ...NO_SERVER_TRUST };
-  }
-  if (!command.identity) {
-    return { identity: null };
-  }
-  if (current?.identity && getServerIdentityTrustStatus(command.identity, current.identity) === 'trusted') {
-    return { identity: current.identity };
-  }
-  return { identity: toTrustedServerIdentity(command.identity, user, DateTime.now().toUTC().toISO()!) };
-};
-
-/**
- * The trust of a connector imported from a configuration: as exported, with who trusted the identity and when.
- */
-export const toImportedServerTrust = (command: ServerTrustCommandDTO | undefined, importedBy: string): ServerTrust => {
-  if (!command?.identity) {
-    return { identity: null };
-  }
-  return {
-    identity: toTrustedServerIdentity(
-      command.identity,
-      command.identity.trustedBy ?? importedBy,
-      command.identity.trustedAt ?? DateTime.now().toUTC().toISO()!
-    )
-  };
-};
-
-/**
- * The identity trusted for a connector tested, explored or discovered: the saved one, or the identity of the fingerprint
- * trusted in the form of the connector (not saved yet) when the server presents it. `retrieveServerIdentity` is only called
- * in this last case.
- */
-export const resolveTestedServerTrust = async (
+export const resolveFormServerIdentity = async (
   saved: ServerTrust,
   trustedFingerprint: string | null,
   retrieveServerIdentity: () => Promise<ServerIdentity | null>
-): Promise<ServerTrust> => {
+): Promise<ServerIdentity | null> => {
   if (!trustedFingerprint || sameFingerprint(trustedFingerprint, saved.identity?.fingerprint)) {
-    return saved;
+    return null;
   }
   const presented = await retrieveServerIdentity();
-  if (presented && sameFingerprint(presented.fingerprint, trustedFingerprint)) {
-    return { identity: toTrustedServerIdentity(presented, '', '') };
-  }
-  return saved;
+  return presented && sameFingerprint(presented.fingerprint, trustedFingerprint) ? presented : null;
 };
 
 /**
@@ -91,17 +41,16 @@ export const resolveTestedServerTrust = async (
 export const testConnectionWithServerIdentity = async (
   connector: {
     retrieveServerIdentity(): Promise<ServerIdentity | null>;
-    getServerIdentityTrustStatus?(presented: ServerIdentity): ServerIdentityTrustStatus;
+    getServerIdentityTrustStatus(presented: ServerIdentity): ServerIdentityTrustStatus;
     testConnection(): Promise<OIBusConnectionTestResult>;
   },
-  trusted: TrustedServerIdentity | null,
   withServerIdentity: boolean
 ): Promise<OIBusConnectionTestResult> => {
   const presented = await connector.retrieveServerIdentity();
   if (!presented) {
     return await connector.testConnection();
   }
-  const status = connector.getServerIdentityTrustStatus?.(presented) ?? getServerIdentityTrustStatus(presented, trusted);
+  const status = connector.getServerIdentityTrustStatus(presented);
   if (status !== 'trusted') {
     if (!withServerIdentity) {
       throw new Error(
@@ -117,20 +66,12 @@ export const testConnectionWithServerIdentity = async (
  * The identity the server presents and how it compares with the trusted one, without connecting further: no credential
  * is sent. `null` when the connector does not check the identity of its server.
  */
-export const retrievePresentedServerIdentity = async (
-  connector: {
-    retrieveServerIdentity(): Promise<ServerIdentity | null>;
-    getServerIdentityTrustStatus?(presented: ServerIdentity): ServerIdentityTrustStatus;
-  },
-  trusted: TrustedServerIdentity | null
-): Promise<PresentedServerIdentity | null> => {
+export const retrievePresentedServerIdentity = async (connector: {
+  retrieveServerIdentity(): Promise<ServerIdentity | null>;
+  getServerIdentityTrustStatus(presented: ServerIdentity): ServerIdentityTrustStatus;
+}): Promise<PresentedServerIdentity | null> => {
   const presented = await connector.retrieveServerIdentity();
-  return presented
-    ? {
-        identity: presented,
-        status: connector.getServerIdentityTrustStatus?.(presented) ?? getServerIdentityTrustStatus(presented, trusted)
-      }
-    : null;
+  return presented ? { identity: presented, status: connector.getServerIdentityTrustStatus(presented) } : null;
 };
 
 /**
@@ -180,79 +121,133 @@ export const toServerTrustStateDTO = (state: ServerTrustState, getUserInfo: GetU
   pending: state.pending
 });
 
+/** The key of the settings selecting the entry of the store trusted, by the kind of identity of the server */
+const TRUSTED_ENTRY_KEYS: Record<ServerIdentityType, 'trustedCertificateId' | 'trustedHostKeyId'> = {
+  x509: 'trustedCertificateId',
+  'ssh-host-key': 'trustedHostKeyId'
+};
+
 /**
- * The settings in which a connector trusting a certificate of the store (`serverTrustInCertificateStore`) tells how it
- * validates the certificate of its server: its settings, or their object attribute named by `serverTrustSettingsKey` while
- * it is enabled. `null` for another connector, or when this attribute is disabled (an OIAnalytics connector using the
- * registration of OIBus, whose certificate validation applies).
+ * Where the settings of a connector select the entry of the certificate store it trusts its server with: the object holding
+ * it (its settings, or their object attribute named by `serverTrustSettingsKey` while it is enabled), the key of the entry
+ * (`trustedCertificateId` for a certificate, `trustedHostKeyId` for the host key of an SSH server), and whether the object
+ * also tells how the certificate is validated (`certificateValidation` of the TLS connectors, `standard` trusting no entry).
  */
-export const getCertificateStoreTrustSettings = (
-  manifest: { serverTrustInCertificateStore?: boolean; serverTrustSettingsKey?: string; settings: OIBusObjectAttribute },
+export interface StoreTrustSettings {
+  values: Record<string, unknown>;
+  entryKey: 'trustedCertificateId' | 'trustedHostKeyId';
+  withValidation: boolean;
+}
+
+/**
+ * Where the settings of a connector select the entry of the store it trusts (see `StoreTrustSettings`): `null` for a
+ * connector which does not check the identity of its server, or when the attribute holding it is disabled (an OIAnalytics
+ * connector using the registration of OIBus, whose certificate validation applies).
+ */
+export const getStoreTrustSettings = (
+  manifest: { serverIdentity?: ServerIdentityType; serverTrustSettingsKey?: string; settings: OIBusObjectAttribute },
   settings: object
-): Record<string, unknown> | null => {
-  if (!manifest.serverTrustInCertificateStore) {
+): StoreTrustSettings | null => {
+  if (!manifest.serverIdentity) {
     return null;
   }
+  const entryKey = TRUSTED_ENTRY_KEYS[manifest.serverIdentity];
   const key = manifest.serverTrustSettingsKey;
-  if (!key) {
-    return settings as Record<string, unknown>;
-  }
   const values = settings as Record<string, unknown>;
-  const enabled = manifest.settings.enablingConditions
-    .filter(condition => condition.targetPathFromRoot === key)
-    .every(condition => condition.values.includes(values[condition.referralPathFromRoot] as string | number | boolean | null));
+  if (!key) {
+    return isEntryEnabled(manifest.settings, values, entryKey)
+      ? { values, entryKey, withValidation: hasAttribute(manifest.settings, 'certificateValidation') }
+      : null;
+  }
   const trustSettings = values[key];
-  return enabled && trustSettings && typeof trustSettings === 'object' ? (trustSettings as Record<string, unknown>) : null;
+  const attribute = manifest.settings.attributes.find(candidate => candidate.key === key);
+  if (!isEnabled(manifest.settings, values, key) || !trustSettings || typeof trustSettings !== 'object' || attribute?.type !== 'object') {
+    return null;
+  }
+  return isEntryEnabled(attribute, trustSettings as Record<string, unknown>, entryKey)
+    ? { values: trustSettings as Record<string, unknown>, entryKey, withValidation: hasAttribute(attribute, 'certificateValidation') }
+    : null;
 };
 
+/** Whether the enabling conditions of the attribute of this key, in this object attribute, hold for these values */
+const isEnabled = (object: OIBusObjectAttribute, values: Record<string, unknown>, key: string, ignoredReferral?: string): boolean =>
+  object.enablingConditions
+    .filter(condition => condition.targetPathFromRoot === key && condition.referralPathFromRoot !== ignoredReferral)
+    .every(condition => condition.values.includes(values[condition.referralPathFromRoot] as string | number | boolean | null));
+
 /**
- * For a connector trusting a certificate of the store (`serverTrustInCertificateStore`): the identity trusted in its form
- * (the certificate a connection test showed) is added to the store and selected in its settings, its own trust keeping no
- * identity. Other connectors keep their trust.
- * `trustSettings` are where the connector selects the certificate (see `getCertificateStoreTrustSettings`).
+ * Whether the attribute selecting the entry of the store is enabled (OPC UA trusts none with the security mode None), its
+ * `certificateValidation` aside: a TLS connector trusting an identity in its form selects the `trusted` validation
  */
-export const trustFormCertificateInStore = (
-  trustSettings: object | null,
-  serverTrust: ServerTrust,
+const isEntryEnabled = (object: OIBusObjectAttribute, values: Record<string, unknown>, entryKey: string): boolean =>
+  isEnabled(object, values, entryKey, 'certificateValidation');
+
+const hasAttribute = (object: OIBusObjectAttribute, key: string): boolean => object.attributes.some(attribute => attribute.key === key);
+
+/** The id of the entry of the store the settings select (see `StoreTrustSettings`), `null` when they trust none */
+export const getTrustedEntryId = (trustSettings: StoreTrustSettings | null): string | null => {
+  if (!trustSettings || (trustSettings.withValidation && trustSettings.values.certificateValidation !== 'trusted')) {
+    return null;
+  }
+  const entryId = trustSettings.values[trustSettings.entryKey];
+  return typeof entryId === 'string' && entryId ? entryId : null;
+};
+
+/** The settings selecting this entry of the store (see `StoreTrustSettings`), with the `trusted` validation of a TLS connector */
+export const toTrustedEntrySettings = (trustSettings: StoreTrustSettings, entryId: string): Record<string, string> => ({
+  ...(trustSettings.withValidation ? { certificateValidation: 'trusted' } : {}),
+  [trustSettings.entryKey]: entryId
+});
+
+/**
+ * The identity trusted in the form of a connector, after a connection test (the certificate or the host key it holds), is
+ * added to the store (or the same entry of the store is reused) and selected in its settings (`trustSettings`, see
+ * `getStoreTrustSettings`). Without one, the settings keep the entry they select.
+ */
+export const trustFormIdentityInStore = (
+  trustSettings: StoreTrustSettings | null,
   command: ServerTrustCommandDTO | undefined,
-  inCertificateStore: boolean,
-  trustCertificate: (certificatePem: string) => { id: string }
-): ServerTrust => {
-  if (!inCertificateStore) {
-    return serverTrust;
+  trustIdentity: (identity: ServerIdentity) => { id: string }
+): void => {
+  if (!command?.identity || !trustSettings) {
+    return;
   }
-  const certificate = command?.identity?.type === 'x509' ? (command.identity.details as X509ServerIdentityDetails).certificate : undefined;
-  if (!certificate || !trustSettings) {
-    return { identity: null };
-  }
-  Object.assign(trustSettings, { certificateValidation: 'trusted', trustedCertificateId: trustCertificate(certificate).id });
-  return { identity: null };
+  Object.assign(trustSettings.values, toTrustedEntrySettings(trustSettings, trustIdentity(command.identity).id));
 };
 
 /**
- * The trust of a connector trusting a certificate of the store, as the trust of its identity: the certificate it selected,
- * trusted by the user who added it to the store, when it validates the certificate of its server against one
+ * The trust of a connector in the identity of its server: the entry of the store its settings select, trusted by the user
+ * who added it to the store. None when the entry does not exist anymore, or was revoked (the connector refuses to connect).
  */
-export const toCertificateStoreServerTrust = (
-  trustSettings: object | null,
-  findCertificate: (certificateId: string) => { certificate: string; createdBy: string; createdAt: string }
+export const toStoreServerTrust = (
+  trustSettings: StoreTrustSettings | null,
+  findEntry: (entryId: string) => TrustedStoreEntry | null
 ): ServerTrust => {
-  const { certificateValidation, trustedCertificateId } = (trustSettings ?? {}) as {
-    certificateValidation?: unknown;
-    trustedCertificateId?: unknown;
-  };
-  if (certificateValidation !== 'trusted' || typeof trustedCertificateId !== 'string') {
-    return { identity: null };
+  const entryId = getTrustedEntryId(trustSettings);
+  const entry = entryId ? findEntry(entryId) : null;
+  return { identity: entry && entry.status !== 'revoked' ? toTrustedServerIdentity(entry) : null };
+};
+
+/**
+ * The SQL expression (SQLite JSON functions) setting these values (see `toTrustedEntrySettings`) in a JSON column of
+ * settings: in the settings themselves, or in their object attribute named by the `serverTrustSettingsKey` of the manifest.
+ * The keys are checked, the values are parameters of the expression.
+ */
+export const toTrustSettingsUpdate = (
+  column: string,
+  settingsKey: string | undefined,
+  values: Record<string, string>
+): { expression: string; parameters: Array<string> } => {
+  const keys = [...(settingsKey ? [settingsKey] : []), ...Object.keys(values)];
+  const invalid = keys.find(key => !/^[A-Za-z][A-Za-z0-9]*$/.test(key));
+  if (invalid) {
+    throw new Error(`Invalid settings key "${invalid}"`);
   }
-  const certificate = findCertificate(trustedCertificateId);
-  const x509 = new crypto.X509Certificate(certificate.certificate);
-  const identity = toTlsServerIdentity(x509.raw);
+  const path = settingsKey ? `$.${settingsKey}` : '$';
   return {
-    identity: toTrustedServerIdentity(
-      // a certification authority validates the certificate of the server, it is not the certificate of the server
-      x509.ca ? { ...identity, details: { ...(identity.details as X509ServerIdentityDetails), certificationAuthority: true } } : identity,
-      certificate.createdBy,
-      certificate.createdAt
-    )
+    expression: `json_set(${column}, ${Object.keys(values)
+      .map(key => `'${path}.${key}', ?`)
+      .join(', ')})`,
+    parameters: Object.values(values)
   };
 };

@@ -11,7 +11,12 @@ import {
   OIBusConnectionTestResult,
   RegistrationCommandPermissions
 } from '../../../shared/model/domain/engine.model';
-import { PresentedServerIdentity, ServerTrustState, X509ServerIdentityDetails } from '../../../shared/model/domain/server-identity.model';
+import {
+  PresentedServerIdentity,
+  ServerIdentity,
+  ServerTrustState,
+  X509ServerIdentityDetails
+} from '../../../shared/model/domain/server-identity.model';
 
 import type { ILogger } from '../../model/logger.model';
 import {
@@ -28,9 +33,10 @@ import { oianalyticsRegistrationSettingsSchema, registrationSchema } from '../..
 import { encryptionService } from '../encryption.service';
 import {
   retrieveServerIdentityToTrust,
+  StoreTrustSettings,
   testConnectionWithServerIdentity,
-  toCertificateStoreServerTrust,
-  trustFormCertificateInStore
+  toStoreServerTrust,
+  trustFormIdentityInStore
 } from '../server-trust.utils';
 import { getErrorMessage, getOIBusInfo } from '../utils';
 import {
@@ -49,15 +55,22 @@ import OIAnalyticsClient, {
 
 const CHECK_REGISTRATION_INTERVAL = 10_000;
 
-/** Adds the certificate of a server to the certificate store as a trusted certificate (see `CertificateService`) */
-export type TrustCertificate = (certificatePem: string) => { id: string };
+/** Adds the certificate a server presents to the certificate store as a trusted certificate (see `CertificateService`) */
+export type TrustCertificate = (identity: ServerIdentity) => { id: string };
+
+/** Where the registration selects the certificate of the store it validates the certificate of OIAnalytics against */
+const toRegistrationTrustSettings = (registration: object): StoreTrustSettings => ({
+  values: registration as Record<string, unknown>,
+  entryKey: 'trustedCertificateId',
+  withValidation: true
+});
 
 /**
  * The registration settings validate the certificate of OIAnalytics against the certificate trusted in their form (see
  * `RegistrationSettingsCommandDTO.serverTrust`), added to the certificate store
  */
 const trustFormCertificate = (command: RegistrationSettingsCommandDTO, trustCertificate: TrustCertificate): void => {
-  trustFormCertificateInStore(command, { identity: null }, command.serverTrust, true, trustCertificate);
+  trustFormIdentityInStore(toRegistrationTrustSettings(command), command.serverTrust, trustCertificate);
   delete command.serverTrust;
 };
 const TOKEN_REFRESH_INTERVAL = 60_000;
@@ -427,7 +440,6 @@ export default class OIAnalyticsRegistrationService {
           return { items: [] };
         }
       },
-      null,
       withServerIdentity
     );
   }
@@ -444,13 +456,7 @@ export default class OIAnalyticsRegistrationService {
   getServerTrustState(): ServerTrustState {
     const registration = this.getRegistrationSettings();
     return {
-      ...toCertificateStoreServerTrust(registration, certificateId => {
-        const certificate = this.certificateRepository.findById(certificateId);
-        if (!certificate) {
-          throw new NotFoundError(`Certificate "${certificateId}" not found`);
-        }
-        return certificate;
-      }),
+      ...toStoreServerTrust(toRegistrationTrustSettings(registration), certificateId => this.certificateRepository.findById(certificateId)),
       pending: this.pendingServerIdentity
     };
   }
@@ -473,11 +479,10 @@ export default class OIAnalyticsRegistrationService {
       { retrieveServerIdentity: async () => (await this.oIAnalyticsClient.retrieveServerIdentity(registration))?.identity ?? null },
       fingerprint
     );
-    const certificate = (identity.details as X509ServerIdentityDetails).certificate;
-    if (!certificate) {
+    if (identity.type !== 'x509' || !(identity.details as X509ServerIdentityDetails).certificate) {
       throw new OIBusValidationError('OIAnalytics does not present a certificate to trust');
     }
-    this.oIAnalyticsRegistrationRepository.trustCertificate(trustCertificate(certificate).id, trustedBy);
+    this.oIAnalyticsRegistrationRepository.trustCertificate(trustCertificate(identity).id, trustedBy);
     this.registrationEvent.emit('updated');
     this.logger.info(`Identity of OIAnalytics ${identity.fingerprint} trusted by "${trustedBy}"`);
   }

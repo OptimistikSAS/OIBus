@@ -20,6 +20,7 @@ import { createPageFromArray } from '../../../shared/model/common/types';
 import { OIBUS_NORTH_TYPES } from '../../../shared/model/connector/north-manifest.model';
 import { OIBUS_SOUTH_TYPES } from '../../../shared/model/connector/south-manifest.model';
 import { CacheSearchResult, CommandPermission, FileCacheContent } from '../../../shared/model/domain/engine.model';
+import { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
 import { SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
 import {
   COMMAND_REQUIRED_PERMISSIONS,
@@ -263,6 +264,12 @@ const createSouthCommand = commands[10] as OIBusCreateSouthConnectorCommand;
 const createNorthCommand = commands[11] as OIBusCreateNorthConnectorCommand;
 const southItemsFromCsvCommand = commands[14] as OIBusCreateOrUpdateSouthConnectorItemsFromCSVCommand;
 const updateRegistrationCommand = commands[15] as OIBusUpdateRegistrationSettingsCommand;
+// an identity trusted in the form of a connector in OIAnalytics, and the identity already trusted, echoed with who trusted it
+const formIdentity: ServerIdentity = { type: 'ssh-host-key', fingerprint: 'SHA256:form', details: { keyType: 'ssh-ed25519' } };
+const echoedIdentity: ServerIdentity = Object.assign(
+  { type: 'ssh-host-key' as const, fingerprint: 'SHA256:echoed', details: { keyType: 'ssh-ed25519' } },
+  { trustedBy: 'admin', trustedAt: '2026-01-01T00:00:00.000Z' }
+);
 
 const testSouthItemCommand = buildCommand<OIBusTestSouthConnectorItemCommand>({
   id: 'testSouthItemId',
@@ -817,6 +824,23 @@ const executionCases = (): Array<ExecutionCase> => {
       result: 'South connector updated successfully'
     },
     {
+      title: 'should execute update-south command without the identity of its server echoed by OIAnalytics',
+      command: {
+        ...updateSouthCommand,
+        commandContent: { ...updateSouthCommand.commandContent, serverTrust: { identity: echoedIdentity } }
+      },
+      calls: () => southService.update.mock.calls,
+      args: [updateSouthCommand.southConnectorId, { ...updateSouthCommand.commandContent, serverTrust: undefined }, 'oianalytics'],
+      result: 'South connector updated successfully'
+    },
+    {
+      title: 'should execute create-south command with the identity of its server trusted in its form in OIAnalytics',
+      command: { ...createSouthCommand, commandContent: { ...createSouthCommand.commandContent, serverTrust: { identity: formIdentity } } },
+      calls: () => southService.create.mock.calls,
+      args: [{ ...createSouthCommand.commandContent, serverTrust: { identity: formIdentity } }, null, 'oianalytics'],
+      result: 'South connector created successfully'
+    },
+    {
       command: deleteSouthCommand,
       calls: () => southService.delete.mock.calls,
       args: [deleteSouthCommand.southConnectorId, 'oianalytics'],
@@ -827,7 +851,7 @@ const executionCases = (): Array<ExecutionCase> => {
       command: testSouthConnectionCommand,
       setup: () => southService.testSouth.mock.mockImplementationOnce(async () => ({ items: [] })),
       calls: () => southService.testSouth.mock.calls,
-      args: ['southConnectorId', testData.south.command.type, testData.south.command.settings, null, null, false],
+      args: ['southConnectorId', testData.south.command.type, testData.south.command.settings, null, false],
       result: JSON.stringify({ items: [] })
     },
     {
@@ -878,6 +902,16 @@ const executionCases = (): Array<ExecutionCase> => {
       result: 'North connector updated successfully'
     },
     {
+      title: 'should execute update-north command without the identity of its server echoed by OIAnalytics',
+      command: {
+        ...updateNorthCommand,
+        commandContent: { ...updateNorthCommand.commandContent, serverTrust: { identity: echoedIdentity } }
+      },
+      calls: () => northService.update.mock.calls,
+      args: [updateNorthCommand.northConnectorId, { ...updateNorthCommand.commandContent, serverTrust: undefined }, 'oianalytics'],
+      result: 'North connector updated successfully'
+    },
+    {
       command: deleteNorthCommand,
       calls: () => northService.delete.mock.calls,
       args: [deleteNorthCommand.northConnectorId, 'oianalytics'],
@@ -888,7 +922,7 @@ const executionCases = (): Array<ExecutionCase> => {
       command: testNorthConnectionCommand,
       setup: () => northService.testNorth.mock.mockImplementationOnce(async () => ({ items: [] })),
       calls: () => northService.testNorth.mock.calls,
-      args: ['northConnectorId', testData.north.command.type, testData.north.command.settings, null, null, false],
+      args: ['northConnectorId', testData.north.command.type, testData.north.command.settings, null, false],
       result: JSON.stringify({ items: [] })
     },
     // history queries
@@ -902,6 +936,28 @@ const executionCases = (): Array<ExecutionCase> => {
       command: updateHistoryQueryCommand,
       calls: () => historyQueryService.update.mock.calls,
       args: ['h1', testData.historyQueries.command, false, 'oianalytics'],
+      result: 'History query updated successfully'
+    },
+    {
+      title: 'should execute update-history-query command without the identities of its servers echoed by OIAnalytics',
+      command: {
+        ...updateHistoryQueryCommand,
+        commandContent: {
+          resetCache: false,
+          historyQuery: {
+            ...testData.historyQueries.command,
+            southServerTrust: { identity: echoedIdentity },
+            northServerTrust: { identity: formIdentity }
+          }
+        }
+      },
+      calls: () => historyQueryService.update.mock.calls,
+      args: [
+        'h1',
+        { ...testData.historyQueries.command, southServerTrust: undefined, northServerTrust: { identity: formIdentity } },
+        false,
+        'oianalytics'
+      ],
       result: 'History query updated successfully'
     },
     {
@@ -1588,8 +1644,8 @@ describe('OIAnalytics Command Service', () => {
       }
     });
 
-    assert.deepStrictEqual(southService.testSouth.mock.calls[0].arguments.slice(3), ['SHA256:form', null, true]);
-    assert.deepStrictEqual(northService.testNorth.mock.calls[0].arguments.slice(3), ['SHA256:form', null, true]);
+    assert.deepStrictEqual(southService.testSouth.mock.calls[0].arguments.slice(3), ['SHA256:form', true]);
+    assert.deepStrictEqual(northService.testNorth.mock.calls[0].arguments.slice(3), ['SHA256:form', true]);
     assert.deepStrictEqual(historyQueryService.testNorth.mock.calls[0].arguments.slice(4), ['SHA256:form', true]);
     // the trust of the form trusts no identity: the identity of the server is shown all the same
     assert.deepStrictEqual(historyQueryService.testSouth.mock.calls[0].arguments.slice(4), [null, true]);
@@ -1609,7 +1665,8 @@ describe('OIAnalytics Command Service', () => {
         southConnectorId: 'southConnectorId',
         commandContent: {
           ...testData.south.command,
-          serverTrust: { identity: { ...identity, trustedBy: 'admin', trustedAt: testData.constants.dates.DATE_1 } }
+          // an OIAnalytics predating the certificate store echoes it with who trusted it
+          serverTrust: { identity: { ...identity, trustedBy: 'admin', trustedAt: testData.constants.dates.DATE_1 } as ServerIdentity }
         }
       })
     );
@@ -1626,8 +1683,8 @@ describe('OIAnalytics Command Service', () => {
       })
     );
 
-    assert.deepStrictEqual(southService.testSouth.mock.calls[0].arguments.slice(3), [null, null, true]);
-    assert.deepStrictEqual(northService.testNorth.mock.calls[0].arguments.slice(3), [null, null, true]);
+    assert.deepStrictEqual(southService.testSouth.mock.calls[0].arguments.slice(3), [null, true]);
+    assert.deepStrictEqual(northService.testNorth.mock.calls[0].arguments.slice(3), [null, true]);
   });
 
   it('should execute update-engine-logger command with loki password', async () => {

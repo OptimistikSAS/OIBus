@@ -13,14 +13,14 @@ import {
 
 import { NorthOPCUASettings } from '../../../shared/model/connector/north-settings.model';
 import { CacheMetadata, OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
-import { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
+import { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
 
 import { OIBusError } from '../../model/engine.model';
 import { NorthConnectorEntity } from '../../model/north-connector.model';
 import type CacheService from '../../service/cache/cache.service';
 import type CertificateService from '../../service/certificate.service';
 import { streamToString } from '../../service/utils';
-import { createOPCUASession, createSessionConfigs, retrieveOPCUAServerIdentity } from '../../service/utils-opcua';
+import { createOPCUASession, createSessionConfigs, OPCUAServerTrust } from '../../service/utils-opcua';
 import { OIBusOPCUAValue } from '../../transformers/connector-types.model';
 import NorthConnector from '../north-connector';
 
@@ -39,6 +39,14 @@ export default class NorthOPCUA extends NorthConnector<NorthOPCUASettings> {
   ) {
     super(connector, cacheService);
   }
+
+  /** The validation of the certificate of the server (see `OPCUAServerTrust`) */
+  private readonly opcuaServerTrust = new OPCUAServerTrust(
+    () => this.connector.settings,
+    () => this.formServerIdentity,
+    this.certificateService,
+    this.serverIdentityVerifier
+  );
 
   supportedTypes(): Array<string> {
     return ['opcua'];
@@ -154,7 +162,12 @@ export default class NorthOPCUA extends NorthConnector<NorthOPCUASettings> {
   }
 
   override async retrieveServerIdentity(): Promise<ServerIdentity | null> {
-    return await retrieveOPCUAServerIdentity(this.connector.settings);
+    return await this.opcuaServerTrust.retrieveServerIdentity();
+  }
+
+  /** Whether the certificate the server presents validates against the certificate trusted (see `OPCUAServerTrust`) */
+  override getServerIdentityTrustStatus(presented: ServerIdentity): ServerIdentityTrustStatus {
+    return this.opcuaServerTrust.status(presented);
   }
 
   override async connect(): Promise<void> {
@@ -195,7 +208,7 @@ export default class NorthOPCUA extends NorthConnector<NorthOPCUASettings> {
       this.connector.settings,
       this.connector.settings.writeTimeout,
       this.certificateService,
-      identity => this.verifyServerIdentity(identity)
+      this.opcuaServerTrust.connectionCheck()
     );
     this.logger.debug(`Connecting to OPC UA on ${this.connector.settings.url}`);
     return await createOPCUASession(this.connector.settings.url, userIdentity, options, this.connector.settings.connectionTimeout);

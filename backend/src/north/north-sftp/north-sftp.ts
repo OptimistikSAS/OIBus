@@ -6,29 +6,47 @@ import sftpClient, { ConnectOptions } from 'ssh2-sftp-client';
 
 import { NorthSFTPSettings } from '../../../shared/model/connector/north-settings.model';
 import { CacheMetadata, OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
-import { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
+import { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
 
 import { OIBusError } from '../../model/engine.model';
 import { NorthConnectorEntity } from '../../model/north-connector.model';
 import type CacheService from '../../service/cache/cache.service';
+import type CertificateService from '../../service/certificate.service';
 import { encryptionService } from '../../service/encryption.service';
-import { createHostVerifier, retrieveSshServerIdentity } from '../../service/utils-sftp';
+import { SshServerTrust } from '../../service/utils-sftp';
 import NorthConnector from '../north-connector';
 
 /**
  * Class NorthSFTP - Write files in an output folder
  */
 export default class NorthSFTP extends NorthConnector<NorthSFTPSettings> {
-  constructor(configuration: NorthConnectorEntity<NorthSFTPSettings>, cacheService: CacheService) {
+  constructor(
+    configuration: NorthConnectorEntity<NorthSFTPSettings>,
+    cacheService: CacheService,
+    private readonly certificateService: CertificateService
+  ) {
     super(configuration, cacheService);
   }
+
+  /** The trust in the host key of the server (see `SshServerTrust`) */
+  private readonly sshServerTrust = new SshServerTrust(
+    () => this.connector.settings,
+    () => this.formServerIdentity,
+    this.certificateService,
+    this.serverIdentityVerifier
+  );
 
   supportedTypes(): Array<string> {
     return ['file'];
   }
 
   override async retrieveServerIdentity(): Promise<ServerIdentity> {
-    return await retrieveSshServerIdentity(this.connector.settings.host, this.connector.settings.port, this.connector.settings.username);
+    return await this.sshServerTrust.retrieveServerIdentity();
+  }
+
+  /** How the host key the server presents compares with the host key trusted (see `SshServerTrust`) */
+  override getServerIdentityTrustStatus(presented: ServerIdentity): ServerIdentityTrustStatus {
+    return this.sshServerTrust.status(presented);
   }
 
   async testConnection(): Promise<OIBusConnectionTestResult> {
@@ -96,7 +114,7 @@ export default class NorthSFTP extends NorthConnector<NorthSFTPSettings> {
           username: this.connector.settings.username,
           privateKey: await fs.readFile(this.connector.settings.privateKey!, 'utf8'),
           passphrase: encryptionService.decryptText(this.connector.settings.passphrase),
-          hostVerifier: createHostVerifier(identity => this.verifyServerIdentity(identity))
+          hostVerifier: this.sshServerTrust.hostVerifier()
         };
       case 'password':
       default:
@@ -105,7 +123,7 @@ export default class NorthSFTP extends NorthConnector<NorthSFTPSettings> {
           port: this.connector.settings.port,
           username: this.connector.settings.username,
           password: this.connector.settings.password ? encryptionService.decryptText(this.connector.settings.password) : '',
-          hostVerifier: createHostVerifier(identity => this.verifyServerIdentity(identity))
+          hostVerifier: this.sshServerTrust.hostVerifier()
         };
     }
   }

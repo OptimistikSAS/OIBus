@@ -5,7 +5,6 @@ import { SQL_TABLE_RECORD_FIELDS } from '../sql-table-discovery';
 const manifest: SouthConnectorManifest = {
   id: 'postgresql',
   serverIdentity: 'x509',
-  serverTrustInCertificateStore: true,
   serverTrustSettingsKey: 'connectionSettings',
   category: 'database',
   modes: {

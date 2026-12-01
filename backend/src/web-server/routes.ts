@@ -737,7 +737,6 @@ const models: TsoaRoute.Models = {
             "explore": {"dataType":"boolean"},
             "discovery": {"ref":"SouthConnectorDiscovery"},
             "serverIdentity": {"ref":"ServerIdentityType"},
-            "serverTrustInCertificateStore": {"dataType":"boolean"},
             "serverTrustSettingsKey": {"dataType":"string"},
             "settings": {"ref":"OIBusObjectAttribute","required":true},
             "items": {"ref":"OIBusArrayAttribute","required":true},
@@ -1006,6 +1005,7 @@ const models: TsoaRoute.Models = {
         "dataType": "refObject",
         "properties": {
             "keyType": {"dataType":"string","required":true},
+            "publicKey": {"dataType":"string"},
         },
         "additionalProperties": false,
     },
@@ -1016,6 +1016,8 @@ const models: TsoaRoute.Models = {
             "type": {"ref":"ServerIdentityType","required":true},
             "fingerprint": {"dataType":"string","required":true},
             "details": {"dataType":"union","subSchemas":[{"ref":"X509ServerIdentityDetails"},{"ref":"SshHostKeyServerIdentityDetails"}],"required":true},
+            "certificateId": {"dataType":"string","required":true},
+            "certificateName": {"dataType":"string","required":true},
             "trustedBy": {"ref":"UserInfo","required":true},
             "trustedAt": {"ref":"Instant","required":true},
         },
@@ -2980,6 +2982,7 @@ const models: TsoaRoute.Models = {
             "securityMode": {"ref":"SouthOPCUASettingsSecurityMode","required":true},
             "securityPolicy": {"ref":"SouthOPCUASettingsSecurityPolicy"},
             "certificateId": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
+            "trustedCertificateId": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
             "maxParallelRun": {"dataType":"double","required":true},
             "readTimeout": {"dataType":"double","required":true},
             "authentication": {"ref":"SouthOPCUASettingsAuthentication","required":true},
@@ -3880,6 +3883,7 @@ const models: TsoaRoute.Models = {
         "properties": {
             "host": {"dataType":"string","required":true},
             "port": {"dataType":"double","required":true},
+            "trustedHostKeyId": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
             "authentication": {"ref":"SouthSFTPSettingsAuthentication","required":true},
             "username": {"dataType":"string","required":true},
             "password": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
@@ -4215,14 +4219,12 @@ const models: TsoaRoute.Models = {
         "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "ServerIdentityCommandDTO": {
+    "ServerIdentity": {
         "dataType": "refObject",
         "properties": {
             "type": {"ref":"ServerIdentityType","required":true},
             "fingerprint": {"dataType":"string","required":true},
             "details": {"dataType":"union","subSchemas":[{"ref":"X509ServerIdentityDetails"},{"ref":"SshHostKeyServerIdentityDetails"}],"required":true},
-            "trustedBy": {"dataType":"string"},
-            "trustedAt": {"ref":"Instant"},
         },
         "additionalProperties": false,
     },
@@ -4230,7 +4232,7 @@ const models: TsoaRoute.Models = {
     "ServerTrustCommandDTO": {
         "dataType": "refObject",
         "properties": {
-            "identity": {"dataType":"union","subSchemas":[{"ref":"ServerIdentityCommandDTO"},{"dataType":"enum","enums":[null]}],"required":true},
+            "identity": {"dataType":"union","subSchemas":[{"ref":"ServerIdentity"},{"dataType":"enum","enums":[null]}],"required":true},
         },
         "additionalProperties": false,
     },
@@ -4262,16 +4264,6 @@ const models: TsoaRoute.Models = {
             "numberOfFilesRetrieved": {"dataType":"double","required":true},
             "lastValueRetrieved": {"dataType":"union","subSchemas":[{"ref":"OIBusRecord"},{"dataType":"enum","enums":[null]}],"required":true},
             "lastFileRetrieved": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "ServerIdentity": {
-        "dataType": "refObject",
-        "properties": {
-            "type": {"ref":"ServerIdentityType","required":true},
-            "fingerprint": {"dataType":"string","required":true},
-            "details": {"dataType":"union","subSchemas":[{"ref":"X509ServerIdentityDetails"},{"ref":"SshHostKeyServerIdentityDetails"}],"required":true},
         },
         "additionalProperties": false,
     },
@@ -7446,6 +7438,7 @@ const models: TsoaRoute.Models = {
             "securityMode": {"ref":"NorthOPCUASettingsSecurityMode","required":true},
             "securityPolicy": {"ref":"NorthOPCUASettingsSecurityPolicy"},
             "certificateId": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
+            "trustedCertificateId": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
             "authentication": {"ref":"NorthOPCUASettingsAuthentication","required":true},
         },
         "additionalProperties": false,
@@ -7595,6 +7588,7 @@ const models: TsoaRoute.Models = {
         "properties": {
             "host": {"dataType":"string","required":true},
             "port": {"dataType":"double","required":true},
+            "trustedHostKeyId": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
             "authentication": {"ref":"NorthSFTPSettingsAuthentication","required":true},
             "username": {"dataType":"string","required":true},
             "password": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
@@ -9052,7 +9046,6 @@ const models: TsoaRoute.Models = {
             "beta": {"dataType":"boolean"},
             "types": {"dataType":"array","array":{"dataType":"string"},"required":true},
             "serverIdentity": {"ref":"ServerIdentityType"},
-            "serverTrustInCertificateStore": {"dataType":"boolean"},
             "serverTrustSettingsKey": {"dataType":"string"},
             "settings": {"ref":"OIBusObjectAttribute","required":true},
         },

@@ -20,6 +20,7 @@ import { NotificationService } from '../../shared/notification.service';
 import { OibHelpComponent } from '../../shared/oib-help/oib-help.component';
 import { PaginationComponent } from '../../shared/pagination/pagination.component';
 import { ResizableColumnsDirective } from '../../shared/resizable-columns.directive';
+import { SectionAnchorDirective } from '../../shared/section-anchor/section-anchor.directive';
 import { emptyPage } from '../../shared/utils/page.utils';
 import { CertificateCreator } from './certificate-creator.service';
 import { CertificateKeyPipe } from './certificate-key.pipe';
@@ -44,7 +45,8 @@ const PAGE_SIZE = 20;
     TranslatePipe,
     PaginationComponent,
     AuditInfoComponent,
-    CertificateKeyPipe
+    CertificateKeyPipe,
+    SectionAnchorDirective
   ],
   templateUrl: './certificate-list.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -1255,7 +1255,7 @@ describe('SouthDetailComponent', () => {
       southConnectorService.getServerTrust.mockReturnValue(of(states.changedRefused));
       const tester = await createTester();
 
-      await expect.element(tester.serverTrustPanel).toMatchTextContent(/Trusted by/);
+      await expect.element(tester.serverTrustPanel).toMatchTextContent(/added by Admin/);
       await expect.element(tester.serverNotTrusted).not.toBeInTheDocument();
       await expect.element(tester.reviewServerIdentityButton).not.toBeInTheDocument();
     });
@@ -1281,7 +1281,7 @@ describe('SouthDetailComponent', () => {
       expect(southConnectorService.findById).toHaveBeenCalledWith('southId1');
       // the trust is read again
       await expect.element(tester.serverNotTrusted).not.toBeInTheDocument();
-      await expect.element(tester.serverTrustPanel).toMatchTextContent('Trusted by Admin');
+      await expect.element(tester.serverTrustPanel).toMatchTextContent('added by Admin');
     });
 
     test('should not trust the identity the connector refused when the review is cancelled', async () => {

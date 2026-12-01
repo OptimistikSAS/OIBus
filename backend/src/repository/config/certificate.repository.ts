@@ -45,7 +45,8 @@ export default class CertificateRepository {
 
   /**
    * What uses a certificate: the settings of the connectors and history queries refer to it by a `certificateId` key (or
-   * `trustedCertificateId` for a trusted certificate), at any depth (as their manifests name every certificate field), and
+   * `trustedCertificateId` for a trusted certificate, `trustedHostKeyId` for the host key of an SSH server), at any depth (as
+   * their manifests name every certificate field), and
    * the web server by its HTTPS certificate, and the registration by the certificate it validates OIAnalytics against.
    * A connector authenticating with a certificate and trusting the same one is listed once by purpose.
    */
@@ -55,11 +56,11 @@ export default class CertificateRepository {
 
   /** What uses each certificate of the store (see `findUsages`), by certificate id: the certificates unused are absent */
   findAllUsages(): Map<string, Array<CertificateUsage>> {
-    // a `certificateId` is the certificate a connector presents, a `trustedCertificateId` the one it trusts
+    // a `certificateId` is the certificate a connector presents, a `trustedCertificateId` (or `trustedHostKeyId`) the one it trusts
     const referring = (type: string, table: string, column: string) =>
       `SELECT '${type}' AS type, t.id AS id, t.name AS name, ` +
       `CASE j.key WHEN 'certificateId' THEN 'client-authentication' ELSE 'trust' END AS purpose, j.atom AS certificate_id ` +
-      `FROM ${table} t, json_tree(t.${column}) j WHERE j.key IN ('certificateId', 'trustedCertificateId') AND j.type = 'text'`;
+      `FROM ${table} t, json_tree(t.${column}) j WHERE j.key IN ('certificateId', 'trustedCertificateId', 'trustedHostKeyId') AND j.type = 'text'`;
     // UNION (not UNION ALL) counts a history query once when both of its sides use the certificate
     const query =
       `${referring('south', 'south_connectors', 'settings')} ` +

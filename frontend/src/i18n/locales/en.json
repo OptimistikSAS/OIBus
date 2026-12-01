@@ -1276,6 +1276,7 @@
               "pub-sub-aes-256-ctr": "PubSub AES-256-CTR"
             },
             "certificate-id": "Certificate",
+            "trusted-certificate-id": "Trusted server certificate",
             "authentication": {
               "title": "Authentication",
               "none": "None",
@@ -1365,6 +1366,7 @@
           "sftp": {
             "host": "Host",
             "port": "Port",
+            "trusted-host-key-id": "Trusted host key",
             "authentication": {
               "title": "Authentication",
               "password": "Username/Password",
@@ -2031,6 +2033,7 @@
               "pub-sub-aes-256-ctr": "PubSub AES-256-CTR"
             },
             "certificate-id": "Certificate",
+            "trusted-certificate-id": "Trusted server certificate",
             "authentication": {
               "title": "Authentication",
               "none": "None",
@@ -2139,6 +2142,7 @@
           "sftp": {
             "host": "Host",
             "port": "Port",
+            "trusted-host-key-id": "Trusted host key",
             "authentication": {
               "title": "Authentication",
               "password": "Username/Password",
@@ -3937,6 +3941,10 @@
       "unknown": "The connector does not trust any identity for this server yet: it refuses to connect to it until its identity is trusted.",
       "changed": "The server presents another identity than the one trusted: its certificate or host key may have been renewed, or another server may impersonate it. The connector refuses to connect to it until this identity is trusted."
     },
+    "store-hint": {
+      "x509": "Trusting it adds the certificate to the certificate store and selects it in the settings of the connector.",
+      "ssh-host-key": "Trusting it adds the host key to the certificate store and selects it in the settings of the connector."
+    },
     "modal": {
       "title": "Identity of the server",
       "compare": "Compare the fingerprint below with the one the server shows (its certificate, or the output of ssh-keygen -l for its host key) before trusting it.",
@@ -3970,7 +3978,11 @@
         "changed": "The connector refused to connect: its server presents another identity than the one trusted."
       },
       "review": "Review and trust",
-      "trusted-by": "Trusted by {{ user }} on {{ date }}"
+      "trusted-entry": {
+        "x509": "Trusted certificate of the certificate store:",
+        "ssh-host-key": "Trusted host key of the certificate store:"
+      },
+      "trusted-by": "(added by {{ user }} on {{ date }})"
     }
   }
 }

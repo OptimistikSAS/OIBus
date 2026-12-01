@@ -11,7 +11,7 @@ import {
   X509ServerIdentityDetails
 } from '../../shared/model/domain/server-identity.model';
 
-import { toX509ServerIdentity } from './utils-server-identity';
+import { checkServerNotRevoked, RevocationSource, toX509ServerIdentity } from './utils-server-identity';
 
 /** The settings of a TLS connector telling how it validates the certificate of its server */
 export interface TlsTrustSettings {
@@ -20,8 +20,9 @@ export interface TlsTrustSettings {
 }
 
 /**
- * The options of `tls.connect` validating the certificate of a server: none for the standard validation, or the trusted
- * certificate. Passed as they are to the TLS clients (undici, mqtt.js, pg...), which give them to Node.js.
+ * The options of `tls.connect` validating the certificate of a server: the trusted certificate (none for the standard
+ * validation), and the check refusing the certificates revoked in the store. Passed as they are to the TLS clients (undici,
+ * mqtt.js, pg...), which give them to Node.js.
  */
 export interface TlsTrust {
   ca?: Array<string>;
@@ -33,25 +34,86 @@ export interface TlsTrust {
 export const CERTIFICATE_NOT_TRUSTED_ERROR_CODE = 'ERR_OIBUS_CERTIFICATE_NOT_TRUSTED';
 
 /**
+ * The certificates of the store a TLS client reads: the trusted certificate it selects, and the ones revoked, refused
+ * whatever the validation. The `CertificateService` for the connectors; the OIAnalytics client, built before it, and the log
+ * transport, in its own thread, read the store themselves.
+ */
+export interface TrustStore extends RevocationSource {
+  /** The trusted certificate of the store, refused when it was revoked */
+  getTrustedCertificate(certificateId: string): { certificate: string };
+}
+
+/** Where each `checkServerIdentity` of `toTlsTrust` reads the certificates revoked, and an id of each source */
+const revocationSourceOfCheck = new WeakMap<object, RevocationSource>();
+const revocationSourceIds = new WeakMap<RevocationSource, number>();
+let lastRevocationSourceId = 0;
+
+/**
+ * An id of where the TLS options read the certificates revoked (see `toTlsTrust`), '' without: the clients keeping these
+ * options (the HTTP agents of undici) are kept by source too, so that a client reads the certificates revoked from its own
+ */
+export const getRevocationSourceId = (trust: TlsTrust): string => {
+  const source = trust.checkServerIdentity ? revocationSourceOfCheck.get(trust.checkServerIdentity) : undefined;
+  if (!source) {
+    return '';
+  }
+  if (!revocationSourceIds.has(source)) {
+    revocationSourceIds.set(source, ++lastRevocationSourceId);
+  }
+  return String(revocationSourceIds.get(source));
+};
+
+/**
+ * The fingerprints of the certificates a server presents, as Node.js gives them to `checkServerIdentity`: its certificate,
+ * then the ones of its chain up to its root (each one being the issuer of the previous one)
+ */
+const toChainFingerprints = (presented: tls.PeerCertificate): Array<string> => {
+  const fingerprints: Array<string> = [];
+  let current: tls.PeerCertificate | undefined = presented;
+  while (current?.fingerprint256 && !fingerprints.includes(current.fingerprint256)) {
+    fingerprints.push(current.fingerprint256);
+    current = (current as tls.DetailedPeerCertificate).issuerCertificate;
+  }
+  return fingerprints;
+};
+
+/**
  * The TLS options validating the certificate of a server against a trusted certificate (PEM), or the standard validation
  * without one:
  * - a certification authority validates the certificates it issued, with the standard checks (host name included);
  * - another certificate is trusted as is: the server must present exactly this certificate, whatever its host name (it is
  *   given as the only authority, accepted although it is not a root, and its fingerprint is checked instead of the name).
+ * Whatever the validation, a server presenting a certificate revoked in the store (its own, or one of its chain) is refused.
  */
-export const toTlsTrust = (trustedCertificate: string | null): TlsTrust => {
+export const toTlsTrust = (trustedCertificate: string | null, revocationSource: RevocationSource): TlsTrust => {
+  const trust = toTrust(trustedCertificate, revocationSource);
+  revocationSourceOfCheck.set(trust.checkServerIdentity!, revocationSource);
+  return trust;
+};
+
+const toTrust = (trustedCertificate: string | null, revocationSource: RevocationSource): TlsTrust => {
+  // the certificates revoked now, at each handshake
+  const checkNotRevoked = (presented: tls.PeerCertificate) =>
+    checkServerNotRevoked(toChainFingerprints(presented), revocationSource.getRevocationList());
   if (!trustedCertificate) {
-    return {};
+    return { checkServerIdentity: (hostname, presented) => checkNotRevoked(presented) ?? tls.checkServerIdentity(hostname, presented) };
   }
   const certificate = new crypto.X509Certificate(trustedCertificate);
   if (certificate.ca) {
-    return { ca: [trustedCertificate] };
+    return {
+      ca: [trustedCertificate],
+      checkServerIdentity: (hostname, presented) => checkNotRevoked(presented) ?? tls.checkServerIdentity(hostname, presented)
+    };
   }
   const fingerprint = certificate.fingerprint256;
   return {
     ca: [trustedCertificate],
     allowPartialTrustChain: true,
     checkServerIdentity: (_hostname, presented) => {
+      const revoked = checkNotRevoked(presented);
+      if (revoked) {
+        return revoked;
+      }
       if (presented.fingerprint256 === fingerprint) {
         return undefined;
       }
@@ -63,20 +125,6 @@ export const toTlsTrust = (trustedCertificate: string | null): TlsTrust => {
       );
     }
   };
-};
-
-/**
- * The JSON path (in SQLite) of the settings of a connector telling how it validates the certificate of its server: the
- * settings themselves, or their object attribute named by the `serverTrustSettingsKey` of its manifest
- */
-export const toTrustSettingsJsonPath = (settingsKey?: string): string => {
-  if (!settingsKey) {
-    return '$';
-  }
-  if (!/^[A-Za-z][A-Za-z0-9]*$/.test(settingsKey)) {
-    throw new Error(`Invalid settings key "${settingsKey}"`);
-  }
-  return `$.${settingsKey}`;
 };
 
 /**
@@ -106,8 +154,8 @@ export const getTrustedCertificate = (
 };
 
 /** The TLS options of a TLS connector, from the certificate it trusts (see `getTrustedCertificate`) */
-export const resolveTlsTrust = (trustedCertificate: string | null | undefined): TlsTrust =>
-  trustedCertificate === undefined ? REFUSE_EVERY_CERTIFICATE : toTlsTrust(trustedCertificate);
+export const resolveTlsTrust = (trustedCertificate: string | null | undefined, revocationSource: RevocationSource): TlsTrust =>
+  trustedCertificate === undefined ? REFUSE_EVERY_CERTIFICATE : toTlsTrust(trustedCertificate, revocationSource);
 
 /**
  * How the certificate a server presents compares with the trust of the connector: trusted when it validates, otherwise
@@ -118,15 +166,6 @@ export const toTlsTrustStatus = (authorized: boolean, trustedCertificate: string
     return 'trusted';
   }
   return trustedCertificate ? 'changed' : 'unknown';
-};
-
-/** The identity of a server presenting this certificate (DER), with the certificate itself, to be added to the store */
-export const toTlsServerIdentity = (certificate: Buffer): ServerIdentity => {
-  const identity = toX509ServerIdentity(certificate);
-  return {
-    ...identity,
-    details: { ...(identity.details as X509ServerIdentityDetails), certificate: new crypto.X509Certificate(certificate).toString() }
-  };
 };
 
 /** A proxy the connection to the server goes through, with its credentials */
@@ -157,7 +196,7 @@ export const probeTlsServer = async (
   proxy: TlsProbeProxy | null,
   timeoutMs: number,
   startTls: TlsStartProtocol | null = null
-): Promise<{ identity: ServerIdentity; authorized: boolean }> => {
+): Promise<{ identity: ServerIdentity; authorized: boolean; chainFingerprints: Array<string> }> => {
   const target = new URL(url);
   const host = target.hostname.replace(/^\[(.*)\]$/, '$1');
   const port = target.port ? Number(target.port) : defaultPort;
@@ -189,7 +228,7 @@ export const probeTlsServer = async (
         reject(new Error(`The server ${host}:${port} presented no certificate`));
         return;
       }
-      resolve({ identity: toTlsServerIdentity(presented.raw), authorized });
+      resolve({ identity: toX509ServerIdentity(presented.raw), authorized, chainFingerprints: toChainFingerprints(presented) });
     });
     secureSocket.once('error', error => {
       clearTimeout(timeout);
@@ -336,7 +375,7 @@ export class TlsServerTrust {
   constructor(
     private readonly getSettings: () => TlsTrustSettings,
     private readonly getFormIdentity: () => ServerIdentity | null,
-    private readonly findCertificate: (certificateId: string) => { certificate: string },
+    private readonly store: TrustStore,
     private readonly getProbeTarget: () => TlsProbeTarget | null,
     /** Refuses the certificate presented: kept as pending, until a user reviews and trusts it */
     private readonly refuse: (presented: ServerIdentity, status: Exclude<ServerIdentityTrustStatus, 'trusted'>) => void
@@ -344,17 +383,20 @@ export class TlsServerTrust {
 
   /** The certificate trusted (see `getTrustedCertificate`) */
   private trustedCertificate(): string | null | undefined {
-    return getTrustedCertificate(this.getSettings(), this.getFormIdentity(), this.findCertificate);
+    return getTrustedCertificate(this.getSettings(), this.getFormIdentity(), certificateId =>
+      this.store.getTrustedCertificate(certificateId)
+    );
   }
 
   /** The TLS options of the connections to the server */
   tls(): TlsTrust {
-    return resolveTlsTrust(this.trustedCertificate());
+    return resolveTlsTrust(this.trustedCertificate(), this.store);
   }
 
   /**
    * The identity the server presents, without validating it nor sending anything: `null` without TLS (an `http://`
-   * server). Also tells whether it validates (see `status`).
+   * server). Also tells whether it validates (see `status`). Fails when the server presents a certificate revoked in the
+   * store: it cannot be trusted.
    */
   async retrieveServerIdentity(): Promise<ServerIdentity | null> {
     const target = this.getProbeTarget();
@@ -363,14 +405,19 @@ export class TlsServerTrust {
       return null;
     }
     const trustedCertificate = this.trustedCertificate();
-    const { identity, authorized } = await probeTlsServer(
+    const { identity, authorized, chainFingerprints } = await probeTlsServer(
       target.url,
       target.defaultPort,
-      resolveTlsTrust(trustedCertificate),
+      resolveTlsTrust(trustedCertificate, this.store),
       target.proxy,
       target.timeoutMs,
       target.startTls ?? null
     );
+    const revoked = checkServerNotRevoked(chainFingerprints, this.store.getRevocationList());
+    if (revoked) {
+      this.lastProbe = null;
+      throw revoked;
+    }
     // the trusted certificate itself, refused for its validity period: trusting it again would change nothing, the connection
     // reports why it is refused
     const isTrustedCertificate =

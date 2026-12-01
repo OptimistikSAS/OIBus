@@ -3,7 +3,6 @@ import { SouthConnectorManifest } from '../../../shared/model/connector/south-ma
 const manifest: SouthConnectorManifest = {
   id: 'mqtt',
   serverIdentity: 'x509',
-  serverTrustInCertificateStore: true,
   category: 'iot',
   modes: {
     subscription: true,

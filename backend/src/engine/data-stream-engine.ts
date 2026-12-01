@@ -42,6 +42,7 @@ import { loggerService } from '../service/logger/logger.service';
 import HistoryQueryMetricsService from '../service/metrics/history-query-metrics.service';
 import NorthConnectorMetricsService from '../service/metrics/north-connector-metrics.service';
 import SouthConnectorMetricsService from '../service/metrics/south-connector-metrics.service';
+import { northManifestList } from '../service/north-manifests';
 import type OIAnalyticsMessageService from '../service/oia/oianalytics-message.service';
 import {
   intervalToMs,
@@ -50,6 +51,7 @@ import {
   MAX_INTERVAL_MS,
   MIN_INTERVAL_MS
 } from '../service/scan-mode.utils';
+import { southManifestList } from '../service/south-manifests';
 import { validateCronExpression } from '../service/utils';
 import { clearOIAnalyticsCredentialCache } from '../service/utils-oianalytics';
 import SouthConnector from '../south/south-connector';
@@ -491,15 +493,24 @@ export default class DataStreamEngine {
   }
 
   /**
-   * Restarts the connectors and history queries using a certificate which was just revoked, so that they stop presenting or
-   * trusting it: they read it again as they start, and refuse it. The web server and the registration read their
-   * certificate at each use.
+   * Restarts the connectors and history queries using a certificate which was just revoked (or reinstated), so that they stop
+   * presenting or trusting it: they read it again as they start, and refuse it. The web server and the registration read
+   * their certificate at each use. After a revocation, the connectors and history queries checking the identity of their
+   * server also reconnect, as they may be connected to a server presenting it (see `checkServerNotRevoked`), and the HTTP
+   * connections kept open are closed.
    */
-  async restartCertificateUsers(usages: Array<CertificateUsage>): Promise<void> {
-    for (const usage of usages) {
-      if (!usage.id) {
-        continue;
+  async restartCertificateUsers(usages: Array<CertificateUsage>, revoked: boolean): Promise<void> {
+    const toRestart = usages.filter(usage => usage.id).map(usage => ({ type: usage.type, id: usage.id!, name: usage.name }));
+    if (revoked) {
+      clearProxyAgentCache();
+      const restarted = new Set(toRestart.map(usage => `${usage.type}:${usage.id}`));
+      for (const usage of this.findServerIdentityCheckers()) {
+        if (!restarted.has(`${usage.type}:${usage.id}`)) {
+          toRestart.push(usage);
+        }
       }
+    }
+    for (const usage of toRestart) {
       try {
         if (usage.type === 'south' && this.hasSouth(usage.id)) {
           await this.reloadSouth(this.southConnectorRepository.findSouthById(usage.id)!);
@@ -510,10 +521,35 @@ export default class DataStreamEngine {
         }
       } catch (error: unknown) {
         this._logger.error(
-          `Error while restarting ${usage.type} "${usage.name}" after the revocation of its certificate: ${(error as Error).message}`
+          `Error while restarting ${usage.type} "${usage.name}" after the revocation of a certificate: ${(error as Error).message}`
         );
       }
     }
+  }
+
+  /** The running connectors and history queries checking the identity of their server (see the `serverIdentity` of manifests) */
+  private findServerIdentityCheckers(): Array<{ type: 'south' | 'north' | 'history-query'; id: string; name: string }> {
+    const checks = (manifests: Array<{ id: string; serverIdentity?: string }>, type: string) =>
+      !!manifests.find(manifest => manifest.id === type)?.serverIdentity;
+    return [
+      ...Array.from(this.southConnectors.values())
+        .map(({ south }) => south.connectorConfiguration)
+        .filter(connector => connector.enabled && checks(southManifestList, connector.type))
+        .map(connector => ({ type: 'south' as const, id: connector.id, name: connector.name })),
+      ...Array.from(this.northConnectors.values())
+        .map(({ north }) => north.connectorConfiguration)
+        .filter(connector => connector.enabled && checks(northManifestList, connector.type))
+        .map(connector => ({ type: 'north' as const, id: connector.id, name: connector.name })),
+      ...Array.from(this.historyQueries.keys())
+        .map(id => this.historyQueryRepository.findHistoryById(id))
+        .filter(
+          history =>
+            !!history &&
+            history.status === 'RUNNING' &&
+            (checks(southManifestList, history.southType) || checks(northManifestList, history.northType))
+        )
+        .map(history => ({ type: 'history-query' as const, id: history!.id, name: history!.name }))
+    ];
   }
 
   async reloadSouthItems(southConnector: SouthConnectorEntity<SouthSettings, SouthItemSettings>): Promise<void> {

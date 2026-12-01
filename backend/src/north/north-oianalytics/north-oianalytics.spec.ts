@@ -132,7 +132,9 @@ describe('NorthOIAnalytics', () => {
       new URL('http://localhost:4200/status'),
       {}
     );
-    assert.deepStrictEqual(HTTPRequest.mock.calls[0].arguments[1], { tls: {} });
+    // the standard validation, refusing the certificates revoked in the store
+    assert.deepStrictEqual(Object.keys(HTTPRequest.mock.calls[0].arguments[1]!), ['tls']);
+    assert.deepStrictEqual(Object.keys(HTTPRequest.mock.calls[0].arguments[1]!.tls!), ['checkServerIdentity']);
   });
 
   describe('certificate of OIAnalytics', () => {
@@ -150,7 +152,7 @@ describe('NorthOIAnalytics', () => {
     it('should validate the certificate of OIAnalytics with the standard validation', async () => {
       await north.handleContent(fileStreamOf('{}'), metadata);
 
-      assert.deepStrictEqual(sentRequest().options.tls, {});
+      assert.deepStrictEqual(Object.keys(sentRequest().options.tls!), ['checkServerIdentity']);
     });
 
     it('should keep the identity refused as pending, and retry later', async () => {

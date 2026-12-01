@@ -140,8 +140,10 @@ export class HistoryQueryController extends Controller {
   @Get('/{historyId}')
   findById(@Path() historyId: string, @Request() request: CustomExpressRequest): HistoryQueryDTO {
     const historyQueryService = request.services.historyQueryService as HistoryQueryService;
-    return toHistoryQueryDTO(historyQueryService.findById(historyId), id =>
-      request.services.userService.getUserInfo(id)
+    return toHistoryQueryDTO(
+      historyQueryService.findById(historyId),
+      id => request.services.userService.getUserInfo(id),
+      id => request.services.certificateService.findEntry(id)
     ) as HistoryQueryDTO;
   }
 
@@ -168,7 +170,11 @@ export class HistoryQueryController extends Controller {
       duplicate,
       request.user.id
     );
-    return toHistoryQueryDTO(historyQuery, id => request.services.userService.getUserInfo(id)) as HistoryQueryDTO;
+    return toHistoryQueryDTO(
+      historyQuery,
+      id => request.services.userService.getUserInfo(id),
+      id => request.services.certificateService.findEntry(id)
+    ) as HistoryQueryDTO;
   }
 
   /**
@@ -462,8 +468,7 @@ export class HistoryQueryController extends Controller {
         southSettings,
         command.discoveryScope,
         command.itemFieldMapping,
-        trustedFingerprint ?? null,
-        historyQueryService.southServerTrust(historyId, fromSouth)
+        trustedFingerprint ?? null
       );
     } catch (error: unknown) {
       throw new OIBusTestingError((error as Error).message);

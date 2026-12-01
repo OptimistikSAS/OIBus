@@ -110,7 +110,7 @@ describe('NorthREST', () => {
 
     await north.testConnection();
 
-    assert.deepStrictEqual(HTTPRequest.mock.calls[0].arguments[1]?.tls, { ca: [pem] });
+    assert.deepStrictEqual(HTTPRequest.mock.calls[0].arguments[1]?.tls?.ca, [pem]);
   });
 
   it('should keep the certificate of a server which does not validate as pending', async () => {

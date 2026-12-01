@@ -76,6 +76,19 @@ const manifest: NorthConnectorManifest = {
         }
       },
       {
+        type: 'certificate',
+        key: 'trustedHostKeyId',
+        translationKey: 'configuration.oibus.manifest.north.sftp.trusted-host-key-id',
+        purpose: 'trust',
+        format: 'ssh',
+        validators: [],
+        displayProperties: {
+          row: 1,
+          columns: 4,
+          displayInViewMode: true
+        }
+      },
+      {
         type: 'string-select',
         key: 'authentication',
         translationKey: 'configuration.oibus.manifest.north.sftp.authentication',

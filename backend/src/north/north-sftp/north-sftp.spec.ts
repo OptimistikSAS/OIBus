@@ -4,7 +4,7 @@ import type { ReadStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
+import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import type SftpClient from 'ssh2-sftp-client';
 
@@ -12,7 +12,9 @@ import type { NorthSFTPSettings } from '../../../shared/model/connector/north-se
 import type { CacheMetadata } from '../../../shared/model/domain/engine.model';
 import type { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
 
+import type { Certificate } from '../../model/certificate.model';
 import { OIBusError } from '../../model/engine.model';
+import type CertificateService from '../../service/certificate.service';
 import type EncryptionService from '../../service/encryption.service';
 import { createCacheServiceMock } from '../../tests/__mocks__/service/cache/cache-service.mock';
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
@@ -60,18 +62,21 @@ describe('NorthSFTP', () => {
     }
   };
   const encryptionExports: Record<string, unknown> = { __esModule: true };
-  // The real utils-sftp (the host verifier), the retrieval of the identity of the server being controlled
-  const utilsSftpExports: Record<string, unknown> = {};
-  let retrieveSshServerIdentity: Mock<(host: string, port: number, username: string) => Promise<ServerIdentity>>;
+  // The certificate store: the host key selected, and the ones revoked
+  let certificateService: Mocked<CertificateService>;
 
-  const createNorth = (settings: NorthSFTPSettings) => {
-    north = new NorthSftp(buildNorthEntity<NorthSFTPSettings>('sftp', settings), createCacheServiceMock());
+  const createNorth = (settings: Omit<NorthSFTPSettings, 'trustedHostKeyId'> & { trustedHostKeyId?: string | null }) => {
+    north = new NorthSftp(
+      buildNorthEntity<NorthSFTPSettings>('sftp', { trustedHostKeyId: null, ...settings }),
+      createCacheServiceMock(),
+      certificateService
+    );
   };
 
   before(() => {
     mockModule(nodeRequire, 'ssh2-sftp-client', sftpExports);
-    Object.assign(utilsSftpExports, reloadModule(nodeRequire, '../../service/utils-sftp'));
-    mockModule(nodeRequire, '../../service/utils-sftp', utilsSftpExports);
+    // the real utils-sftp (the host verifier and the retrieval of the host key), with the mocked SFTP client
+    reloadModule(nodeRequire, '../../service/utils-sftp');
     mockModule(nodeRequire, '../../service/encryption.service', encryptionExports);
     // No transformation here: don't pay for loading every transformer
     mockModule(nodeRequire, '../../service/transformer.service', {});
@@ -89,12 +94,7 @@ describe('NorthSFTP', () => {
     encryptionService = createMock<EncryptionService>({ decryptText: text => text });
     encryptionExports.encryptionService = encryptionService;
     readFileMock = mockReadFile();
-    retrieveSshServerIdentity = mock.fn(async () => ({
-      type: 'ssh-host-key',
-      fingerprint: 'SHA256:abc',
-      details: { keyType: 'ssh-ed25519' }
-    }));
-    utilsSftpExports.retrieveSshServerIdentity = retrieveSshServerIdentity;
+    certificateService = createMock<CertificateService>({ getRevocationList: () => ({ findRevoked: () => null }) });
     mock.timers.enable({ apis: ['Date'], now: new Date(testData.constants.dates.FAKE_NOW) });
   });
 
@@ -161,31 +161,82 @@ describe('NorthSFTP', () => {
     describe('server identity trust', () => {
       const getHostVerifier = (): HostVerifier =>
         (sftpClient.connect.mock.calls[0].arguments[0] as { hostVerifier: HostVerifier }).hostVerifier;
+      const identityOf = (hostKey: Buffer, keyType: string): ServerIdentity => ({
+        type: 'ssh-host-key',
+        fingerprint: sshFingerprint(hostKey),
+        details: { keyType, publicKey: `${keyType} ${hostKey.toString('base64')}` }
+      });
 
-      it('should verify the host key of the server when connecting', async () => {
+      it('should verify the host key of the server against the entry of the store selected', async () => {
+        const hostKey = sshHostKey('ecdsa-sha2-nistp256');
+        certificateService.getTrustedCertificate.mock.mockImplementation(
+          () =>
+            ({
+              ...testData.certificates.list[0],
+              id: 'hostKeyId',
+              kind: 'trusted',
+              format: 'ssh',
+              purposes: ['trust'],
+              publicKey: `ecdsa-sha2-nistp256 ${hostKey.toString('base64')}`,
+              certificate: ''
+            }) as Certificate
+        );
+        createNorth({
+          host: '127.0.0.1',
+          port: 2222,
+          trustedHostKeyId: 'hostKeyId',
+          remoteFolder: 'remoteFolder',
+          authentication: 'password',
+          username: 'user',
+          password: 'pass'
+        });
         await north.sendToSftpServer(mockStream, 'remoteFolder/target');
 
-        const hostKey = sshHostKey('ecdsa-sha2-nistp256');
-        const verify = mock.method(north.serverIdentityVerifier, 'verify', () => true);
+        assert.deepStrictEqual(certificateService.getTrustedCertificate.mock.calls[0].arguments, ['hostKeyId']);
         assert.strictEqual(getHostVerifier()(hostKey), true);
-        verify.mock.mockImplementation(() => false);
+        const otherKey = sshHostKey('ssh-ed25519');
+        assert.strictEqual(getHostVerifier()(otherKey), false);
+        assert.deepStrictEqual(north.getPendingServerIdentity(), { identity: identityOf(otherKey, 'ssh-ed25519'), status: 'changed' });
+        assert.strictEqual(north.getServerIdentityTrustStatus(identityOf(hostKey, 'ecdsa-sha2-nistp256')), 'trusted');
+      });
+
+      it('should trust the host key trusted in its form, not saved yet', async () => {
+        const hostKey = sshHostKey('ssh-ed25519');
+        north.trustFormServerIdentity(identityOf(hostKey, 'ssh-ed25519'));
+        await north.sendToSftpServer(mockStream, 'remoteFolder/target');
+
+        assert.strictEqual(getHostVerifier()(hostKey), true);
+        assert.strictEqual(north.isServerNotTrusted(), false);
+      });
+
+      it('should refuse a server presenting a host key revoked in the store, without keeping it pending', async () => {
+        const findRevoked = mock.fn((_fingerprint: string) => ({ name: 'revoked key' }));
+        certificateService.getRevocationList.mock.mockImplementation(() => ({ findRevoked }));
+        await north.sendToSftpServer(mockStream, 'remoteFolder/target');
+
+        const hostKey = sshHostKey('ssh-ed25519');
         assert.strictEqual(getHostVerifier()(hostKey), false);
-        assert.deepStrictEqual(
-          verify.mock.calls.map(call => call.arguments[0]),
-          [
-            { type: 'ssh-host-key', fingerprint: sshFingerprint(hostKey), details: { keyType: 'ecdsa-sha2-nistp256' } },
-            { type: 'ssh-host-key', fingerprint: sshFingerprint(hostKey), details: { keyType: 'ecdsa-sha2-nistp256' } }
-          ]
+        assert.strictEqual(north.isServerNotTrusted(), false);
+        assert.ok(
+          logger.error.mock.calls.some(
+            call =>
+              call.arguments[0] ===
+              `The server presents the host key ${sshFingerprint(hostKey)}, revoked in the certificate store ("revoked key"): connection refused`
+          )
         );
       });
 
       it('should retrieve the host key of the server without its credentials', async () => {
-        assert.deepStrictEqual(await north.retrieveServerIdentity(), {
-          type: 'ssh-host-key',
-          fingerprint: 'SHA256:abc',
-          details: { keyType: 'ssh-ed25519' }
+        const hostKey = sshHostKey('ssh-ed25519');
+        sftpClient.end.mock.mockImplementation(async () => true);
+        sftpClient.connect.mock.mockImplementationOnce(async options => {
+          (options as { hostVerifier: HostVerifier }).hostVerifier(hostKey);
+          throw new Error('Host denied (verification failed)');
         });
-        assert.deepStrictEqual(retrieveSshServerIdentity.mock.calls[0].arguments, ['127.0.0.1', 2222, 'user']);
+
+        assert.deepStrictEqual(await north.retrieveServerIdentity(), identityOf(hostKey, 'ssh-ed25519'));
+        const options = sftpClient.connect.mock.calls[0].arguments[0] as Record<string, unknown>;
+        assert.deepStrictEqual([options.host, options.port, options.username, options.password], ['127.0.0.1', 2222, 'user', undefined]);
       });
 
       it('should keep the content to send again when the server is not trusted', async () => {
@@ -201,10 +252,7 @@ describe('NorthSFTP', () => {
           new OIBusError('The server is not trusted: Host denied (verification failed)', true)
         );
         assert.strictEqual(north.isServerNotTrusted(), true);
-        assert.deepStrictEqual(north.getPendingServerIdentity(), {
-          identity: { type: 'ssh-host-key', fingerprint: sshFingerprint(hostKey), details: { keyType: 'ssh-ed25519' } },
-          status: 'unknown'
-        });
+        assert.deepStrictEqual(north.getPendingServerIdentity(), { identity: identityOf(hostKey, 'ssh-ed25519'), status: 'unknown' });
         assert.strictEqual(sftpClient.put.mock.calls.length, 0);
       });
 

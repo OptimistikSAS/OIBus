@@ -3,19 +3,19 @@ import { Body, Controller, Get, Post, Put, Query, Request, Route, SuccessRespons
 import { RegistrationSettingsCommandDTO, RegistrationSettingsDTO } from '../../../shared/model/api/engine.model';
 import { ServerTrustStateDTO, TrustServerIdentityCommandDTO } from '../../../shared/model/api/server-identity.model';
 import { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
-import { PresentedServerIdentity } from '../../../shared/model/domain/server-identity.model';
+import { PresentedServerIdentity, ServerIdentity } from '../../../shared/model/domain/server-identity.model';
 
 import { OIBusTestingError, OIBusValidationError } from '../../model/types';
 import { toOIAnalyticsRegistrationDTO } from '../../service/oia/oianalytics-registration.service';
 import { toServerTrustStateDTO } from '../../service/server-trust.utils';
 import { CustomExpressRequest } from '../express';
 
-/** Adds the certificate of a server to the certificate store, under this name (see `CertificateService`) */
-type TrustServerCertificate = (certificatePem: string, name: string) => { id: string };
+/** Adds the certificate a server presents to the certificate store, under this name (see `CertificateService`) */
+type TrustServerIdentity = (identity: ServerIdentity, name: string) => { id: string };
 
 /** Adds the certificate OIAnalytics presents to the certificate store, as trusted by the user of the request */
-const trustCertificate = (request: CustomExpressRequest) => (certificatePem: string) =>
-  request.services.certificateService.trustServerCertificate(certificatePem, 'OIAnalytics server', request.user.id);
+const trustCertificate = (request: CustomExpressRequest) => (identity: ServerIdentity) =>
+  request.services.certificateService.trustServerIdentity(identity, 'OIAnalytics server', request.user.id);
 
 @Route('/api/oianalytics')
 @Tags('OIAnalytics Registration')
@@ -47,12 +47,8 @@ export class OIAnalyticsRegistrationController extends Controller {
   async register(@Body() requestBody: RegistrationSettingsCommandDTO, @Request() request: CustomExpressRequest): Promise<void> {
     const oIAnalyticsRegistrationService = request.services.oIAnalyticsRegistrationService;
     // the certificate trusted in the form is removed from the store when the registration fails
-    await request.services.certificateService.saveTrustingServerCertificates(
-      request.user.id,
-      (trustServerCertificate: TrustServerCertificate) =>
-        oIAnalyticsRegistrationService.register(requestBody, request.user.id, certificatePem =>
-          trustServerCertificate(certificatePem, 'OIAnalytics server')
-        )
+    await request.services.certificateService.saveTrustingServerCertificates(request.user.id, (trustServerIdentity: TrustServerIdentity) =>
+      oIAnalyticsRegistrationService.register(requestBody, request.user.id, identity => trustServerIdentity(identity, 'OIAnalytics server'))
     );
   }
 
@@ -68,12 +64,10 @@ export class OIAnalyticsRegistrationController extends Controller {
     @Request() request: CustomExpressRequest
   ): Promise<void> {
     const oIAnalyticsRegistrationService = request.services.oIAnalyticsRegistrationService;
-    await request.services.certificateService.saveTrustingServerCertificates(
-      request.user.id,
-      (trustServerCertificate: TrustServerCertificate) =>
-        oIAnalyticsRegistrationService.editRegistrationSettings(requestBody, request.user.id, certificatePem =>
-          trustServerCertificate(certificatePem, 'OIAnalytics server')
-        )
+    await request.services.certificateService.saveTrustingServerCertificates(request.user.id, (trustServerIdentity: TrustServerIdentity) =>
+      oIAnalyticsRegistrationService.editRegistrationSettings(requestBody, request.user.id, identity =>
+        trustServerIdentity(identity, 'OIAnalytics server')
+      )
     );
   }
 

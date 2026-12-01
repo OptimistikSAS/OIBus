@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { afterEach, beforeEach, describe, it, mock } from 'node:test';
-
-import { DateTime } from 'luxon';
+import { beforeEach, describe, it, mock } from 'node:test';
 
 import { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
 import { OIBusConnectionTestResult } from '../../shared/model/domain/engine.model';
 import {
   PresentedServerIdentity,
   ServerIdentity,
+  ServerIdentityTrustStatus,
   TrustedServerIdentity,
   X509ServerIdentityDetails
 } from '../../shared/model/domain/server-identity.model';
@@ -16,127 +15,99 @@ import {
 import { OIBusValidationError } from '../model/types';
 import { createTestCertificate } from '../tests/utils/certificate-utils';
 import {
-  getCertificateStoreTrustSettings,
-  resolveTestedServerTrust,
+  getStoreTrustSettings,
+  getTrustedEntryId,
+  resolveFormServerIdentity,
   retrievePresentedServerIdentity,
   retrieveServerIdentityToTrust,
+  StoreTrustSettings,
   testConnectionWithServerIdentity,
-  toCertificateStoreServerTrust,
-  toImportedServerTrust,
   toServerNotTrustedError,
-  toServerTrust,
   toServerTrustDTO,
   toServerTrustStateDTO,
-  trustFormCertificateInStore
+  toStoreServerTrust,
+  toTrustedEntrySettings,
+  toTrustSettingsUpdate,
+  trustFormIdentityInStore
 } from './server-trust.utils';
+import { TrustedStoreEntry } from './utils-server-identity';
 
 const identity: ServerIdentity = { type: 'x509', fingerprint: 'AB:CD', details: { keyType: 'rsa' } };
-const trusted: TrustedServerIdentity = { ...identity, trustedBy: 'admin', trustedAt: '2026-01-01T00:00:00.000Z' };
+const trusted: TrustedServerIdentity = {
+  ...identity,
+  certificateId: 'certificateId',
+  certificateName: 'Server',
+  trustedBy: 'admin',
+  trustedAt: '2026-01-01T00:00:00.000Z'
+};
 const other: ServerIdentity = { ...identity, fingerprint: 'EF:01' };
+// the host key of an SSH server (`ssh-ed25519` and 32 bytes of key), in the OpenSSH format
+const HOST_KEY = Buffer.concat([Buffer.from([0, 0, 0, 11]), Buffer.from('ssh-ed25519'), Buffer.from([0, 0, 0, 32]), Buffer.alloc(32, 1)]);
+const PUBLIC_KEY = `ssh-ed25519 ${HOST_KEY.toString('base64')}`;
+
+const objectAttribute = (
+  attributes: Array<string>,
+  enablingConditions: OIBusObjectAttribute['enablingConditions'] = [],
+  key = 'settings'
+): OIBusObjectAttribute => ({
+  type: 'object',
+  key,
+  translationKey: '',
+  displayProperties: { visible: true, wrapInBox: false },
+  enablingConditions,
+  validators: [],
+  attributes: attributes.map(attribute => ({
+    type: 'string',
+    key: attribute,
+    translationKey: '',
+    defaultValue: null,
+    validators: [],
+    displayProperties: { row: 0, columns: 4, displayInViewMode: true }
+  }))
+});
 
 describe('Server trust utils', () => {
-  beforeEach(() => {
-    mock.timers.enable({ apis: ['Date'], now: new Date('2026-06-01T00:00:00.000Z') });
-  });
-
-  afterEach(() => {
-    mock.timers.reset();
-  });
-
-  describe('toServerTrust', () => {
-    it('should keep the current trust when the command has none', () => {
-      const current = { identity: trusted };
-
-      assert.strictEqual(toServerTrust(undefined, current, 'user'), current);
-      assert.deepStrictEqual(toServerTrust(undefined, null, 'user'), { identity: null });
-    });
-
-    it('should trust no identity', () => {
-      assert.deepStrictEqual(toServerTrust({ identity: null }, { identity: trusted }, 'user'), {
-        identity: null
-      });
-      assert.deepStrictEqual(toServerTrust({ identity: null }, null, 'user'), {
-        identity: null
-      });
-    });
-
-    it('should keep who trusted the identity already trusted, and when', () => {
-      assert.deepStrictEqual(
-        toServerTrust({ identity: { ...identity, trustedBy: 'someone', trustedAt: 'never' } }, { identity: trusted }, 'user'),
-        { identity: trusted }
-      );
-    });
-
-    it('should trust a new identity by the user saving the connector, now', () => {
-      // who trusted it and when are not taken from the command
-      assert.deepStrictEqual(
-        toServerTrust({ identity: { ...other, trustedBy: 'someone', trustedAt: 'never' } }, { identity: trusted }, 'user'),
-        { identity: { ...other, trustedBy: 'user', trustedAt: '2026-06-01T00:00:00.000Z' } }
-      );
-    });
-  });
-
-  describe('toImportedServerTrust', () => {
-    it('should keep the trust as exported', () => {
-      assert.deepStrictEqual(toImportedServerTrust({ identity: trusted }, 'importer'), {
-        identity: trusted
-      });
-      assert.deepStrictEqual(toImportedServerTrust({ identity: null }, 'importer'), {
-        identity: null
-      });
-      assert.deepStrictEqual(toImportedServerTrust(undefined, 'importer'), { identity: null });
-      assert.deepStrictEqual(toImportedServerTrust({ identity: null }, 'importer'), { identity: null });
-    });
-
-    it('should trust an identity exported without who trusted it by the importer, now', () => {
-      assert.deepStrictEqual(toImportedServerTrust({ identity }, 'importer'), {
-        identity: { ...identity, trustedBy: 'importer', trustedAt: DateTime.now().toUTC().toISO() }
-      });
-    });
-  });
-
-  describe('resolveTestedServerTrust', () => {
+  describe('resolveFormServerIdentity', () => {
     const saved = { identity: trusted };
 
-    it('should give the saved trust without fingerprint, or with the saved one, without asking the server', async () => {
+    it('should trust no identity in the form without fingerprint, or with the saved one, without asking the server', async () => {
       const retrieve = mock.fn(async () => other);
 
-      assert.strictEqual(await resolveTestedServerTrust(saved, null, retrieve), saved);
-      assert.strictEqual(await resolveTestedServerTrust(saved, identity.fingerprint, retrieve), saved);
+      assert.strictEqual(await resolveFormServerIdentity(saved, null, retrieve), null);
+      assert.strictEqual(await resolveFormServerIdentity(saved, identity.fingerprint, retrieve), null);
       assert.strictEqual(retrieve.mock.callCount(), 0);
     });
 
     it('should trust the identity of the fingerprint trusted in the form when the server presents it', async () => {
-      assert.deepStrictEqual(await resolveTestedServerTrust(saved, other.fingerprint, async () => other), {
-        identity: { ...other, trustedBy: '', trustedAt: '' }
-      });
+      assert.strictEqual(await resolveFormServerIdentity(saved, other.fingerprint, async () => other), other);
+      assert.strictEqual(await resolveFormServerIdentity({ identity: null }, other.fingerprint, async () => other), other);
     });
 
     it('should compare the fingerprints of certificates whatever their case and separators', async () => {
       const retrieve = mock.fn(async () => other);
 
-      assert.strictEqual(await resolveTestedServerTrust(saved, 'ab:cd', retrieve), saved);
-      assert.deepStrictEqual(await resolveTestedServerTrust(saved, 'ef01', retrieve), {
-        identity: { ...other, trustedBy: '', trustedAt: '' }
-      });
+      assert.strictEqual(await resolveFormServerIdentity(saved, 'ab:cd', retrieve), null);
+      assert.strictEqual(await resolveFormServerIdentity(saved, 'ef01', retrieve), other);
       assert.strictEqual(await retrieveServerIdentityToTrust({ retrieveServerIdentity: async () => other }, 'ef-01'), other);
     });
 
-    it('should give the saved trust when the server does not present the fingerprint trusted in the form', async () => {
-      assert.strictEqual(await resolveTestedServerTrust(saved, 'other', async () => other), saved);
-      assert.strictEqual(await resolveTestedServerTrust(saved, 'other', async () => null), saved);
+    it('should trust no identity in the form when the server does not present the fingerprint trusted in the form', async () => {
+      assert.strictEqual(await resolveFormServerIdentity(saved, 'other', async () => other), null);
+      assert.strictEqual(await resolveFormServerIdentity(saved, 'other', async () => null), null);
     });
   });
 
   describe('testConnectionWithServerIdentity', () => {
     let connector: {
       retrieveServerIdentity: ReturnType<typeof mock.fn<() => Promise<ServerIdentity | null>>>;
+      getServerIdentityTrustStatus: ReturnType<typeof mock.fn<(presented: ServerIdentity) => ServerIdentityTrustStatus>>;
       testConnection: ReturnType<typeof mock.fn<() => Promise<OIBusConnectionTestResult>>>;
     };
 
     beforeEach(() => {
       connector = {
         retrieveServerIdentity: mock.fn(async (): Promise<ServerIdentity | null> => identity),
+        getServerIdentityTrustStatus: mock.fn((_presented: ServerIdentity): ServerIdentityTrustStatus => 'trusted'),
         testConnection: mock.fn(async () => ({ items: [{ key: 'State', value: 'Running' }] }))
       };
     });
@@ -144,24 +115,28 @@ describe('Server trust utils', () => {
     it('should test the connection of a connector which does not check its server', async () => {
       connector.retrieveServerIdentity.mock.mockImplementation(async () => null);
 
-      assert.deepStrictEqual(await testConnectionWithServerIdentity(connector, null, false), {
+      assert.deepStrictEqual(await testConnectionWithServerIdentity(connector, false), {
         items: [{ key: 'State', value: 'Running' }]
       });
+      assert.strictEqual(connector.getServerIdentityTrustStatus.mock.callCount(), 0);
     });
 
     it('should test the connection to a trusted server, with its identity', async () => {
-      assert.deepStrictEqual(await testConnectionWithServerIdentity(connector, trusted, false), {
+      assert.deepStrictEqual(await testConnectionWithServerIdentity(connector, false), {
         items: [{ key: 'State', value: 'Running' }],
         serverIdentity: { identity, status: 'trusted' }
       });
+      assert.deepStrictEqual(connector.getServerIdentityTrustStatus.mock.calls[0].arguments, [identity]);
     });
 
     it('should not test further the connection to a server not trusted', async () => {
-      assert.deepStrictEqual(await testConnectionWithServerIdentity(connector, null, true), {
+      connector.getServerIdentityTrustStatus.mock.mockImplementation(() => 'unknown');
+      assert.deepStrictEqual(await testConnectionWithServerIdentity(connector, true), {
         items: [],
         serverIdentity: { identity, status: 'unknown' }
       });
-      assert.deepStrictEqual(await testConnectionWithServerIdentity(connector, { ...trusted, fingerprint: 'EF:01' }, true), {
+      connector.getServerIdentityTrustStatus.mock.mockImplementation(() => 'changed');
+      assert.deepStrictEqual(await testConnectionWithServerIdentity(connector, true), {
         items: [],
         serverIdentity: { identity, status: 'changed' }
       });
@@ -169,14 +144,16 @@ describe('Server trust utils', () => {
     });
 
     it('should fail the test of a server not trusted for a caller which does not show its identity', async () => {
+      connector.getServerIdentityTrustStatus.mock.mockImplementation(() => 'unknown');
       await assert.rejects(
-        testConnectionWithServerIdentity(connector, null, false),
+        testConnectionWithServerIdentity(connector, false),
         new Error(
           'The server presents the certificate AB:CD, which is not trusted: the connection was not tested further. Review its identity and trust it to connect'
         )
       );
+      connector.getServerIdentityTrustStatus.mock.mockImplementation(() => 'changed');
       await assert.rejects(
-        testConnectionWithServerIdentity(connector, { ...trusted, fingerprint: 'EF:01' }, false),
+        testConnectionWithServerIdentity(connector, false),
         new Error(
           'The server presents the certificate AB:CD, which is not the trusted one: the connection was not tested further. Review its identity and trust it to connect'
         )
@@ -185,172 +162,295 @@ describe('Server trust utils', () => {
     });
   });
 
-  describe('with a connector telling the trust status itself (a TLS connector)', () => {
-    it('should test the connection to a server whose certificate validates, whatever the trusted identity', async () => {
-      const connector = {
-        retrieveServerIdentity: async () => identity,
-        getServerIdentityTrustStatus: () => 'trusted' as const,
-        testConnection: async () => ({ items: [] })
-      };
+  describe('getStoreTrustSettings', () => {
+    const enabledWithoutModule = objectAttribute(
+      ['useOiaModule', 'specificSettings'],
+      [{ referralPathFromRoot: 'useOiaModule', targetPathFromRoot: 'specificSettings', values: [false] }]
+    );
+    enabledWithoutModule.attributes[1] = objectAttribute(['certificateValidation', 'trustedCertificateId'], [], 'specificSettings');
 
-      assert.deepStrictEqual(await testConnectionWithServerIdentity(connector, null, false), {
-        items: [],
-        serverIdentity: { identity, status: 'trusted' }
-      });
+    it('should give no settings for a connector which does not check the identity of its server', () => {
+      assert.strictEqual(getStoreTrustSettings({ settings: objectAttribute([]) }, { trustedCertificateId: 'id' }), null);
+    });
+
+    it('should give the settings themselves, with the key of the entry of the kind of identity of the server', () => {
+      const settings = { trustedCertificateId: 'id' };
       assert.deepStrictEqual(
-        await retrievePresentedServerIdentity({ ...connector, getServerIdentityTrustStatus: () => 'changed' }, trusted),
+        getStoreTrustSettings({ serverIdentity: 'x509', settings: objectAttribute(['trustedCertificateId']) }, settings),
         {
-          identity,
-          status: 'changed'
+          values: settings,
+          entryKey: 'trustedCertificateId',
+          withValidation: false
         }
       );
-    });
-  });
-
-  describe('getCertificateStoreTrustSettings', () => {
-    const objectAttribute = (enablingConditions: OIBusObjectAttribute['enablingConditions']): OIBusObjectAttribute => ({
-      type: 'object',
-      key: 'settings',
-      translationKey: '',
-      displayProperties: { visible: true, wrapInBox: false },
-      enablingConditions,
-      validators: [],
-      attributes: []
-    });
-    const enabledWithoutModule = objectAttribute([
-      { referralPathFromRoot: 'useOiaModule', targetPathFromRoot: 'specificSettings', values: [false] }
-    ]);
-
-    it('should give no settings for a connector not trusting a certificate of the store', () => {
-      assert.strictEqual(getCertificateStoreTrustSettings({ settings: objectAttribute([]) }, { certificateValidation: 'trusted' }), null);
-    });
-
-    it('should give the settings themselves', () => {
-      const settings = { certificateValidation: 'trusted' };
-      assert.strictEqual(
-        getCertificateStoreTrustSettings({ serverTrustInCertificateStore: true, settings: objectAttribute([]) }, settings),
-        settings
+      assert.deepStrictEqual(
+        getStoreTrustSettings({ serverIdentity: 'ssh-host-key', settings: objectAttribute(['trustedHostKeyId']) }, settings),
+        { values: settings, entryKey: 'trustedHostKeyId', withValidation: false }
+      );
+      assert.deepStrictEqual(
+        getStoreTrustSettings(
+          { serverIdentity: 'x509', settings: objectAttribute(['certificateValidation', 'trustedCertificateId']) },
+          settings
+        ),
+        { values: settings, entryKey: 'trustedCertificateId', withValidation: true }
       );
     });
 
     it('should give their object attribute named by the manifest, while it is enabled', () => {
-      const manifest = { serverTrustInCertificateStore: true, serverTrustSettingsKey: 'specificSettings', settings: enabledWithoutModule };
+      const manifest = { serverIdentity: 'x509' as const, serverTrustSettingsKey: 'specificSettings', settings: enabledWithoutModule };
       const specificSettings = { certificateValidation: 'trusted' };
 
-      assert.strictEqual(getCertificateStoreTrustSettings(manifest, { useOiaModule: false, specificSettings }), specificSettings);
-      assert.strictEqual(getCertificateStoreTrustSettings(manifest, { useOiaModule: true, specificSettings }), null);
-      assert.strictEqual(getCertificateStoreTrustSettings(manifest, { useOiaModule: false, specificSettings: null }), null);
+      assert.deepStrictEqual(getStoreTrustSettings(manifest, { useOiaModule: false, specificSettings }), {
+        values: specificSettings,
+        entryKey: 'trustedCertificateId',
+        withValidation: true
+      });
+      assert.strictEqual(getStoreTrustSettings(manifest, { useOiaModule: true, specificSettings }), null);
+      assert.strictEqual(getStoreTrustSettings(manifest, { useOiaModule: false, specificSettings: null }), null);
+      // an attribute which is not an object
+      assert.strictEqual(getStoreTrustSettings({ ...manifest, serverTrustSettingsKey: 'useOiaModule' }, { useOiaModule: {} }), null);
+    });
+
+    it('should give no settings while the attribute selecting the entry is disabled, its certificate validation aside', () => {
+      const opcua = {
+        serverIdentity: 'x509' as const,
+        settings: objectAttribute(
+          ['securityMode', 'trustedCertificateId'],
+          [{ referralPathFromRoot: 'securityMode', targetPathFromRoot: 'trustedCertificateId', values: ['sign', 'sign-and-encrypt'] }]
+        )
+      };
+      const tls = {
+        serverIdentity: 'x509' as const,
+        settings: objectAttribute(
+          ['certificateValidation', 'trustedCertificateId'],
+          [{ referralPathFromRoot: 'certificateValidation', targetPathFromRoot: 'trustedCertificateId', values: ['trusted'] }]
+        )
+      };
+
+      // OPC UA does not check the certificate of its server with the security mode None
+      assert.strictEqual(getStoreTrustSettings(opcua, { securityMode: 'none', trustedCertificateId: 'id' }), null);
+      assert.strictEqual(
+        getStoreTrustSettings(opcua, { securityMode: 'sign', trustedCertificateId: 'id' })?.entryKey,
+        'trustedCertificateId'
+      );
+      // a TLS connector trusting an identity in its form selects the trusted validation
+      assert.strictEqual(getStoreTrustSettings(tls, { certificateValidation: 'standard' })?.withValidation, true);
     });
   });
 
-  describe('trustFormCertificateInStore', () => {
+  describe('getTrustedEntryId', () => {
+    it('should give the entry the settings select', () => {
+      assert.strictEqual(
+        getTrustedEntryId({ values: { trustedHostKeyId: 'hostKey' }, entryKey: 'trustedHostKeyId', withValidation: false }),
+        'hostKey'
+      );
+      assert.strictEqual(
+        getTrustedEntryId({
+          values: { certificateValidation: 'trusted', trustedCertificateId: 'id' },
+          entryKey: 'trustedCertificateId',
+          withValidation: true
+        }),
+        'id'
+      );
+    });
+
+    it('should give none without entry selected, or with the standard validation', () => {
+      assert.strictEqual(getTrustedEntryId(null), null);
+      assert.strictEqual(
+        getTrustedEntryId({ values: { trustedHostKeyId: '' }, entryKey: 'trustedHostKeyId', withValidation: false }),
+        null
+      );
+      assert.strictEqual(getTrustedEntryId({ values: {}, entryKey: 'trustedHostKeyId', withValidation: false }), null);
+      assert.strictEqual(
+        getTrustedEntryId({
+          values: { certificateValidation: 'standard', trustedCertificateId: 'id' },
+          entryKey: 'trustedCertificateId',
+          withValidation: true
+        }),
+        null
+      );
+    });
+  });
+
+  describe('toTrustedEntrySettings', () => {
+    it('should select the entry, with the trusted validation of a TLS connector', () => {
+      assert.deepStrictEqual(toTrustedEntrySettings({ values: {}, entryKey: 'trustedHostKeyId', withValidation: false }, 'id'), {
+        trustedHostKeyId: 'id'
+      });
+      assert.deepStrictEqual(toTrustedEntrySettings({ values: {}, entryKey: 'trustedCertificateId', withValidation: true }, 'id'), {
+        certificateValidation: 'trusted',
+        trustedCertificateId: 'id'
+      });
+    });
+  });
+
+  describe('toTrustSettingsUpdate', () => {
+    it('should set the values in the settings, or in their object attribute', () => {
+      assert.deepStrictEqual(toTrustSettingsUpdate('settings', undefined, { trustedHostKeyId: 'id' }), {
+        expression: "json_set(settings, '$.trustedHostKeyId', ?)",
+        parameters: ['id']
+      });
+      assert.deepStrictEqual(
+        toTrustSettingsUpdate('north_settings', 'specificSettings', { certificateValidation: 'trusted', trustedCertificateId: 'id' }),
+        {
+          expression:
+            "json_set(north_settings, '$.specificSettings.certificateValidation', ?, '$.specificSettings.trustedCertificateId', ?)",
+          parameters: ['trusted', 'id']
+        }
+      );
+    });
+
+    it('should refuse keys which are not identifiers', () => {
+      assert.throws(() => toTrustSettingsUpdate('settings', "a'b", { trustedHostKeyId: 'id' }), new Error(`Invalid settings key "a'b"`));
+      assert.throws(() => toTrustSettingsUpdate('settings', undefined, { 'a.b': 'id' }), new Error('Invalid settings key "a.b"'));
+    });
+  });
+
+  describe('trustFormIdentityInStore', () => {
     const certificateIdentity: ServerIdentity = {
       type: 'x509',
       fingerprint: 'AB:CD',
       details: { certificate: '-----BEGIN CERTIFICATE-----' } as ServerIdentity['details']
     };
 
-    it('should add the certificate trusted in the form to the store, and select it', () => {
+    it('should add the identity trusted in the form to the store, and select it', () => {
       const settings: Record<string, unknown> = { certificateValidation: 'standard', trustedCertificateId: null };
-      const trustCertificate = mock.fn((_certificate: string) => ({ id: 'trustedId' }));
+      const trustIdentity = mock.fn((_identity: ServerIdentity) => ({ id: 'trustedId' }));
 
-      assert.deepStrictEqual(
-        trustFormCertificateInStore(settings, { identity: null }, { identity: certificateIdentity }, true, trustCertificate),
-        { identity: null }
+      trustFormIdentityInStore(
+        { values: settings, entryKey: 'trustedCertificateId', withValidation: true },
+        { identity: certificateIdentity },
+        trustIdentity
       );
-      assert.deepStrictEqual(trustCertificate.mock.calls[0].arguments, ['-----BEGIN CERTIFICATE-----']);
+      assert.deepStrictEqual(trustIdentity.mock.calls[0].arguments, [certificateIdentity]);
       assert.deepStrictEqual(settings, { certificateValidation: 'trusted', trustedCertificateId: 'trustedId' });
     });
 
-    it('should keep no identity in the trust of a connector trusting the store, without certificate in its form', () => {
-      const trustCertificate = mock.fn((_certificate: string) => ({ id: 'trustedId' }));
+    it('should select the host key trusted in the form of an SFTP connector', () => {
+      const settings: Record<string, unknown> = { host: 'host', trustedHostKeyId: null };
+      const hostKey: ServerIdentity = {
+        type: 'ssh-host-key',
+        fingerprint: 'SHA256:abc',
+        details: { keyType: 'ssh-ed25519', publicKey: PUBLIC_KEY }
+      };
 
-      const awaiting = { certificateValidation: 'trusted', trustedCertificateId: null };
-      assert.deepStrictEqual(trustFormCertificateInStore(awaiting, { identity: trusted }, { identity }, true, trustCertificate), {
-        identity: null
-      });
-      assert.strictEqual(trustCertificate.mock.callCount(), 0);
+      trustFormIdentityInStore({ values: settings, entryKey: 'trustedHostKeyId', withValidation: false }, { identity: hostKey }, () => ({
+        id: 'hostKeyId'
+      }));
+      assert.deepStrictEqual(settings, { host: 'host', trustedHostKeyId: 'hostKeyId' });
     });
 
-    it('should keep no identity in the trust of a connector trusting the store, without trust in the command', () => {
-      const trustCertificate = mock.fn((_certificate: string) => ({ id: 'trustedId' }));
+    it('should keep the entry the settings select without identity trusted in the form', () => {
+      const trustIdentity = mock.fn((_identity: ServerIdentity) => ({ id: 'trustedId' }));
+      const trustSettings: StoreTrustSettings = {
+        values: { certificateValidation: 'trusted', trustedCertificateId: 'selected' },
+        entryKey: 'trustedCertificateId',
+        withValidation: true
+      };
 
-      for (const settings of [
-        { certificateValidation: 'standard', trustedCertificateId: null },
-        { certificateValidation: 'trusted', trustedCertificateId: 'selected' }
-      ]) {
-        assert.deepStrictEqual(trustFormCertificateInStore(settings, { identity: null }, undefined, true, trustCertificate), {
-          identity: null
-        });
-      }
+      trustFormIdentityInStore(trustSettings, undefined, trustIdentity);
+      trustFormIdentityInStore(trustSettings, { identity: null }, trustIdentity);
+      assert.deepStrictEqual(trustSettings.values, { certificateValidation: 'trusted', trustedCertificateId: 'selected' });
+      assert.strictEqual(trustIdentity.mock.callCount(), 0);
     });
 
-    it('should keep no identity when the settings selecting the certificate are disabled', () => {
-      const trustCertificate = mock.fn((_certificate: string) => ({ id: 'trustedId' }));
+    it('should trust nothing when the settings selecting the entry are disabled', () => {
+      const trustIdentity = mock.fn((_identity: ServerIdentity) => ({ id: 'trustedId' }));
 
-      assert.deepStrictEqual(
-        trustFormCertificateInStore(null, { identity: null }, { identity: certificateIdentity }, true, trustCertificate),
-        { identity: null }
-      );
-      assert.strictEqual(trustCertificate.mock.callCount(), 0);
-    });
-
-    it('should keep the trust of the other connectors', () => {
-      const serverTrust = { identity: trusted };
-
-      assert.strictEqual(
-        trustFormCertificateInStore({}, serverTrust, { identity: certificateIdentity }, false, () => ({ id: 'id' })),
-        serverTrust
-      );
+      trustFormIdentityInStore(null, { identity: certificateIdentity }, trustIdentity);
+      assert.strictEqual(trustIdentity.mock.callCount(), 0);
     });
   });
 
-  describe('toCertificateStoreServerTrust', () => {
+  describe('toStoreServerTrust', () => {
+    const toEntry = (certificate: string): TrustedStoreEntry => ({
+      id: 'trustedId',
+      name: 'Server',
+      format: 'x509',
+      status: 'active',
+      certificate,
+      publicKey: '',
+      createdBy: 'admin',
+      createdAt: '2026-01-01T00:00:00.000Z'
+    });
+    const x509Settings = (certificateValidation: string): StoreTrustSettings => ({
+      values: { certificateValidation, trustedCertificateId: 'trustedId' },
+      entryKey: 'trustedCertificateId',
+      withValidation: true
+    });
+
     it('should tell the certificate of the store a connector trusts is a certification authority', async () => {
       const pem = (await createTestCertificate('CA', { ca: true })).certificate;
 
-      const serverTrust = toCertificateStoreServerTrust({ certificateValidation: 'trusted', trustedCertificateId: 'ca' }, () => ({
-        certificate: pem,
-        createdBy: 'admin',
-        createdAt: '2026-01-01T00:00:00.000Z'
-      }));
+      const serverTrust = toStoreServerTrust(x509Settings('trusted'), () => toEntry(pem));
 
       assert.strictEqual((serverTrust.identity!.details as X509ServerIdentityDetails).certificationAuthority, true);
     });
 
     it('should show the certificate of the store a connector trusts as the identity it trusts', async () => {
       const pem = (await createTestCertificate('server')).certificate;
-      const findCertificate = () => ({ certificate: pem, createdBy: 'admin', createdAt: '2026-01-01T00:00:00.000Z' });
+      const findEntry = mock.fn((_id: string): TrustedStoreEntry | null => toEntry(pem));
 
-      const serverTrust = toCertificateStoreServerTrust(
-        { certificateValidation: 'trusted', trustedCertificateId: 'trustedId' },
-        findCertificate
-      );
+      const serverTrust = toStoreServerTrust(x509Settings('trusted'), findEntry);
       assert.strictEqual(serverTrust.identity!.fingerprint, new crypto.X509Certificate(pem).fingerprint256);
+      assert.strictEqual(serverTrust.identity!.certificateId, 'trustedId');
+      assert.strictEqual(serverTrust.identity!.certificateName, 'Server');
       assert.strictEqual(serverTrust.identity!.trustedBy, 'admin');
       assert.strictEqual(serverTrust.identity!.trustedAt, '2026-01-01T00:00:00.000Z');
       assert.strictEqual((serverTrust.identity!.details as X509ServerIdentityDetails).certificationAuthority, undefined);
-      assert.deepStrictEqual(toCertificateStoreServerTrust(null, findCertificate), {
-        identity: null
-      });
+      assert.deepStrictEqual(findEntry.mock.calls[0].arguments, ['trustedId']);
+      assert.deepStrictEqual(toStoreServerTrust(null, findEntry), { identity: null });
+      assert.deepStrictEqual(toStoreServerTrust(x509Settings('standard'), findEntry), { identity: null });
+    });
 
-      assert.deepStrictEqual(toCertificateStoreServerTrust({ certificateValidation: 'standard' }, findCertificate), {
-        identity: null
-      });
+    it('should show the host key of the store an SFTP connector trusts as the identity it trusts', () => {
+      const serverTrust = toStoreServerTrust(
+        { values: { trustedHostKeyId: 'hostKeyId' }, entryKey: 'trustedHostKeyId', withValidation: false },
+        () => ({
+          ...toEntry(''),
+          id: 'hostKeyId',
+          format: 'ssh',
+          publicKey: PUBLIC_KEY
+        })
+      );
+
+      assert.strictEqual(serverTrust.identity!.type, 'ssh-host-key');
+      assert.strictEqual(
+        serverTrust.identity!.fingerprint,
+        `SHA256:${crypto.createHash('sha256').update(HOST_KEY).digest('base64').replace(/=+$/, '')}`
+      );
+      assert.deepStrictEqual(serverTrust.identity!.details, { keyType: 'ssh-ed25519', publicKey: PUBLIC_KEY });
+    });
+
+    it('should trust no identity when the entry selected was deleted or revoked', async () => {
+      const pem = (await createTestCertificate('server')).certificate;
+
+      assert.deepStrictEqual(
+        toStoreServerTrust(x509Settings('trusted'), () => null),
+        { identity: null }
+      );
+      assert.deepStrictEqual(
+        toStoreServerTrust(x509Settings('trusted'), () => ({ ...toEntry(pem), status: 'revoked' })),
+        {
+          identity: null
+        }
+      );
     });
   });
 
   describe('retrievePresentedServerIdentity', () => {
     it('should give the identity the server presents and how it compares with the trusted one', async () => {
-      assert.deepStrictEqual(await retrievePresentedServerIdentity({ retrieveServerIdentity: async () => identity }, trusted), {
-        identity,
-        status: 'trusted'
-      });
-      assert.deepStrictEqual(await retrievePresentedServerIdentity({ retrieveServerIdentity: async () => other }, trusted), {
-        identity: other,
-        status: 'changed'
-      });
-      assert.strictEqual(await retrievePresentedServerIdentity({ retrieveServerIdentity: async () => null }, trusted), null);
+      assert.deepStrictEqual(
+        await retrievePresentedServerIdentity({
+          retrieveServerIdentity: async () => identity,
+          getServerIdentityTrustStatus: () => 'changed'
+        }),
+        { identity, status: 'changed' }
+      );
+      assert.strictEqual(
+        await retrievePresentedServerIdentity({ retrieveServerIdentity: async () => null, getServerIdentityTrustStatus: () => 'trusted' }),
+        null
+      );
     });
   });
 

@@ -81,6 +81,19 @@ const manifest: SouthConnectorManifest = {
         }
       },
       {
+        type: 'certificate',
+        key: 'trustedHostKeyId',
+        translationKey: 'configuration.oibus.manifest.south.sftp.trusted-host-key-id',
+        purpose: 'trust',
+        format: 'ssh',
+        validators: [],
+        displayProperties: {
+          row: 1,
+          columns: 4,
+          displayInViewMode: true
+        }
+      },
+      {
         type: 'string-select',
         key: 'authentication',
         translationKey: 'configuration.oibus.manifest.south.sftp.authentication',

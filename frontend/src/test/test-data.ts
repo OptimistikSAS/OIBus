@@ -2885,14 +2885,14 @@ const oIBusCommandList: Array<OIBusCommandDTO> = [
 const sshHostKeyIdentity: ServerIdentity & { details: SshHostKeyServerIdentityDetails } = {
   type: 'ssh-host-key',
   fingerprint: 'SHA256:uNiVztksCsDhcc0u9e8BujQXVUpKZIDTMczCvj3tD2s',
-  details: { keyType: 'ssh-ed25519' }
+  details: { keyType: 'ssh-ed25519', publicKey: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' }
 };
 
 /** Another host key: the one trusted before the server changed it */
 const otherSshHostKeyIdentity: ServerIdentity & { details: SshHostKeyServerIdentityDetails } = {
   type: 'ssh-host-key',
   fingerprint: 'SHA256:Lrr0bxlNnSFwVd2k9rXc0DbW6Ys3QUdkb1cR1Zx4QpA',
-  details: { keyType: 'ssh-rsa' }
+  details: { keyType: 'ssh-rsa', publicKey: 'ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQC7' }
 };
 
 /** The self-signed certificate of an OPC UA server, valid now */
@@ -2908,7 +2908,8 @@ const x509Identity: ServerIdentity & { details: X509ServerIdentityDetails } = {
     uris: ['urn:my-server:UA:Server'],
     dnsNames: ['my-server.local'],
     ipAddresses: ['192.168.0.10'],
-    selfSigned: true
+    selfSigned: true,
+    certificate: '-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgIUXiozCQ==\n-----END CERTIFICATE-----'
   }
 };
 
@@ -2921,18 +2922,24 @@ const otherX509Identity: ServerIdentity & { details: X509ServerIdentityDetails }
 
 const trustedSshHostKeyIdentity: TrustedServerIdentityDTO = {
   ...sshHostKeyIdentity,
+  certificateId: 'hostKeyId',
+  certificateName: 'SFTP server',
   trustedBy: { id: 'user1', friendlyName: 'Admin' },
   trustedAt: '2026-01-01T00:00:00.000Z'
 };
 
 const trustedOtherSshHostKeyIdentity: TrustedServerIdentityDTO = {
   ...otherSshHostKeyIdentity,
+  certificateId: 'otherHostKeyId',
+  certificateName: 'Former SFTP server',
   trustedBy: { id: 'user1', friendlyName: 'Admin' },
   trustedAt: '2026-01-01T00:00:00.000Z'
 };
 
 const trustedX509Identity: TrustedServerIdentityDTO = {
   ...x509Identity,
+  certificateId: 'certificateId',
+  certificateName: 'OPC UA server',
   trustedBy: { id: 'user1', friendlyName: 'Admin' },
   trustedAt: '2026-01-01T00:00:00.000Z'
 };

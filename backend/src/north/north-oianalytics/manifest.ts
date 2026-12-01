@@ -3,7 +3,6 @@ import { NorthConnectorManifest } from '../../../shared/model/connector/north-ma
 const manifest: NorthConnectorManifest = {
   id: 'oianalytics',
   serverIdentity: 'x509',
-  serverTrustInCertificateStore: true,
   serverTrustSettingsKey: 'specificSettings',
   category: 'api',
   types: ['file', 'oianalytics'],

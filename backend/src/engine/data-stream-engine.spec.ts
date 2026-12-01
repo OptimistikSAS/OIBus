@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
+import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import { DateTime } from 'luxon';
 
@@ -170,7 +170,7 @@ describe('DataStreamEngine', () => {
       findHistoryById: id => testData.historyQueries.list.find(el => el.id === id) ?? null
     });
     oianalyticsMessageService = createMock<OIAnalyticsMessageService>();
-    certificateService = createMock<CertificateService>({ trustServerCertificate: () => ({ id: 'trustedCertificateId' }) });
+    certificateService = createMock<CertificateService>();
     scanModeRepository = createMock<ScanModeRepository>({ findAll: () => [] });
     configurationWorkflowRepository = createMock<ConfigurationWorkflowRepository>({ findBySouthId: () => [] });
 
@@ -592,15 +592,18 @@ describe('DataStreamEngine', () => {
       const reloadNorth = mock.method(engine, 'reloadNorth', async () => undefined);
       const reloadHistoryQuery = mock.method(engine, 'reloadHistoryQuery', async () => undefined);
 
-      await engine.restartCertificateUsers([
-        { type: 'south', id: testData.south.list[0].id, name: 'South', purpose: 'client-authentication' },
-        { type: 'north', id: testData.north.list[0].id, name: 'North', purpose: 'trust' },
-        { type: 'history-query', id: testData.historyQueries.list[0].id, name: 'History', purpose: 'trust' },
-        // read at each use
-        { type: 'registration', id: null, name: 'https://oia', purpose: 'trust' },
-        // not in the engine
-        { type: 'south', id: 'unknown', name: 'Unknown', purpose: 'trust' }
-      ]);
+      await engine.restartCertificateUsers(
+        [
+          { type: 'south', id: testData.south.list[0].id, name: 'South', purpose: 'client-authentication' },
+          { type: 'north', id: testData.north.list[0].id, name: 'North', purpose: 'trust' },
+          { type: 'history-query', id: testData.historyQueries.list[0].id, name: 'History', purpose: 'trust' },
+          // read at each use
+          { type: 'registration', id: null, name: 'https://oia', purpose: 'trust' },
+          // not in the engine
+          { type: 'south', id: 'unknown', name: 'Unknown', purpose: 'trust' }
+        ],
+        false
+      );
 
       assert.deepStrictEqual(
         reloadSouth.mock.calls.map(call => call.arguments[0]?.id),
@@ -622,12 +625,54 @@ describe('DataStreamEngine', () => {
       });
       const reloadNorth = mock.method(engine, 'reloadNorth', async () => undefined);
 
-      await engine.restartCertificateUsers([
-        { type: 'south', id: testData.south.list[0].id, name: 'South', purpose: 'client-authentication' },
-        { type: 'north', id: testData.north.list[0].id, name: 'North', purpose: 'trust' }
-      ]);
+      await engine.restartCertificateUsers(
+        [
+          { type: 'south', id: testData.south.list[0].id, name: 'South', purpose: 'client-authentication' },
+          { type: 'north', id: testData.north.list[0].id, name: 'North', purpose: 'trust' }
+        ],
+        false
+      );
 
       assert.strictEqual(reloadNorth.mock.callCount(), 1);
+    });
+
+    it('should also reconnect what checks the identity of its server after a revocation, closing the HTTP connections', async () => {
+      const reloadSouth = mock.method(engine, 'reloadSouth', async () => undefined);
+      const reloadNorth = mock.method(engine, 'reloadNorth', async () => undefined);
+      const reloadHistoryQuery = mock.method(engine, 'reloadHistoryQuery', async () => undefined);
+      mockedSouth1.connectorConfiguration = { ...mockedSouth1.connectorConfiguration, type: 'folder-scanner', enabled: true };
+      mockedSouth2.connectorConfiguration = { ...mockedSouth2.connectorConfiguration, type: 'opcua', enabled: true };
+      mockedNorth1.connectorConfiguration = { ...mockedNorth1.connectorConfiguration, type: 'rest', enabled: true };
+      // stopped: no connection to close
+      mockedNorth2.connectorConfiguration = { ...mockedNorth2.connectorConfiguration, type: 'sftp', enabled: false };
+      historyQueryRepository.findHistoryById.mock.mockImplementation(id =>
+        id === testData.historyQueries.list[0].id
+          ? { ...testData.historyQueries.list[0], status: 'RUNNING', southType: 'mqtt' }
+          : { ...testData.historyQueries.list[1], status: 'PENDING', southType: 'opcua' }
+      );
+      const clearProxyAgentCache = (nodeRequire('../service/http-request.utils') as { clearProxyAgentCache: Mock<() => void> })
+        .clearProxyAgentCache;
+      clearProxyAgentCache.mock.resetCalls();
+
+      await engine.restartCertificateUsers(
+        // a user of the certificate is restarted once
+        [{ type: 'north', id: testData.north.list[0].id, name: 'North', purpose: 'trust' }],
+        true
+      );
+
+      assert.strictEqual(clearProxyAgentCache.mock.callCount(), 1);
+      assert.deepStrictEqual(
+        reloadSouth.mock.calls.map(call => call.arguments[0]?.id),
+        [testData.south.list[1].id]
+      );
+      assert.deepStrictEqual(
+        reloadNorth.mock.calls.map(call => call.arguments[0]?.id),
+        [testData.north.list[0].id]
+      );
+      assert.deepStrictEqual(
+        reloadHistoryQuery.mock.calls.map(call => call.arguments[0]?.id),
+        [testData.historyQueries.list[0].id]
+      );
     });
   });
 

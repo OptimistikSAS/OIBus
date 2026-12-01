@@ -267,7 +267,8 @@ export interface SouthConnectorManifest {
 
   /**
    * The kind of identity the server of this connector type presents, when the connector checks it: the connector refuses a
-   * server whose identity is not trusted. UI capability flag — mirrors the connector's `retrieveServerIdentity()` (which
+   * server whose identity is not trusted by the entry of the certificate store its settings select (`trustedCertificateId`
+   * for a certificate, `trustedHostKeyId` for the host key of an SSH server). UI capability flag — mirrors the connector's `retrieveServerIdentity()` (which
    * may still return none with some settings, as OPC UA with the security mode None).
    *
    * @example "x509"
@@ -275,17 +276,8 @@ export interface SouthConnectorManifest {
   serverIdentity?: ServerIdentityType;
 
   /**
-   * Whether the identity of the server is trusted through a certificate of the certificate store (a certification authority,
-   * or the certificate of the server), selected in the settings (`trustedCertificateId`), instead of the trust of the
-   * connector itself: the TLS connectors.
-   *
-   * @example true
-   */
-  serverTrustInCertificateStore?: boolean;
-
-  /**
-   * The key of the object attribute of the settings holding `certificateValidation` and `trustedCertificateId`, when they are
-   * not at the root of the settings: the specific settings of the OIAnalytics connectors, which use the registration of OIBus
+   * The key of the object attribute of the settings holding the entry of the certificate store trusted (with
+   * `certificateValidation` for a TLS connector), when they are not at the root of the settings: the specific settings of the OIAnalytics connectors, which use the registration of OIBus
    * with OIAnalytics instead while this attribute is disabled.
    *
    * @example "specificSettings"

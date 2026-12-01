@@ -14,6 +14,7 @@ import { SouthConnectorItemCommandDTO, SouthConnectorItemTestResult } from '../.
 import { OIBusContent } from '../../../shared/model/common/content.model';
 import { Page } from '../../../shared/model/common/types';
 import { OIBusObjectAttribute } from '../../../shared/model/connector/form.model';
+import { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
 import {
   BaseOIBusCommandDTO,
   CommandSearchParam,
@@ -1048,13 +1049,13 @@ export default class OIAnalyticsCommandService {
 
   private async executeCreateSouthCommand(command: OIBusCreateSouthConnectorCommand, privateKeys: Array<string>) {
     this.decryptSouthSettings(command, privateKeys);
-    await this.southService.create(command.commandContent, command.southConnectorId, 'oianalytics');
+    await this.southService.create(withoutEchoedServerTrust(command.commandContent), command.southConnectorId, 'oianalytics');
     this.oIAnalyticsCommandRepository.markAsCompleted(command.id, DateTime.now().toUTC().toISO(), 'South connector created successfully');
   }
 
   private async executeUpdateSouthCommand(command: OIBusUpdateSouthConnectorCommand, privateKeys: Array<string>) {
     this.decryptSouthSettings(command, privateKeys);
-    await this.southService.update(command.southConnectorId, command.commandContent, 'oianalytics');
+    await this.southService.update(command.southConnectorId, withoutEchoedServerTrust(command.commandContent), 'oianalytics');
     this.oIAnalyticsCommandRepository.markAsCompleted(command.id, DateTime.now().toUTC().toISO(), 'South connector updated successfully');
   }
 
@@ -1149,7 +1150,7 @@ export default class OIAnalyticsCommandService {
     const registration = this.oIAnalyticsRegistrationService.getRegistrationSettings();
     const canTrust = !!registration && isCommandAllowed(OIBUS_SERVER_TRUST_TARGET_COMMANDS[target], registration.allowedCommands);
     return {
-      trustedFingerprint: identity && !identity.trustedBy && canTrust ? identity.fingerprint : null,
+      trustedFingerprint: identity && !isEchoedIdentity(identity) && canTrust ? identity.fingerprint : null,
       withServerIdentity: serverTrust !== undefined
     };
   }
@@ -1162,7 +1163,6 @@ export default class OIAnalyticsCommandService {
       command.commandContent.type,
       command.commandContent.settings,
       trustedFingerprint,
-      null,
       withServerIdentity
     );
     this.oIAnalyticsCommandRepository.markAsCompleted(command.id, DateTime.now().toUTC().toISO(), JSON.stringify(result));
@@ -1198,13 +1198,13 @@ export default class OIAnalyticsCommandService {
 
   private async executeCreateNorthCommand(command: OIBusCreateNorthConnectorCommand, privateKeys: Array<string>) {
     this.decryptNorthSettings(command, privateKeys);
-    await this.northService.create(command.commandContent, command.northConnectorId, 'oianalytics');
+    await this.northService.create(withoutEchoedServerTrust(command.commandContent), command.northConnectorId, 'oianalytics');
     this.oIAnalyticsCommandRepository.markAsCompleted(command.id, DateTime.now().toUTC().toISO(), 'North connector created successfully');
   }
 
   private async executeUpdateNorthCommand(command: OIBusUpdateNorthConnectorCommand, privateKeys: Array<string>) {
     this.decryptNorthSettings(command, privateKeys);
-    await this.northService.update(command.northConnectorId, command.commandContent, 'oianalytics');
+    await this.northService.update(command.northConnectorId, withoutEchoedServerTrust(command.commandContent), 'oianalytics');
     this.oIAnalyticsCommandRepository.markAsCompleted(command.id, DateTime.now().toUTC().toISO(), 'North connector updated successfully');
   }
 
@@ -1231,7 +1231,6 @@ export default class OIAnalyticsCommandService {
       command.commandContent.type,
       command.commandContent.settings,
       trustedFingerprint,
-      null,
       withServerIdentity
     );
     this.oIAnalyticsCommandRepository.markAsCompleted(command.id, DateTime.now().toUTC().toISO(), JSON.stringify(result));
@@ -1275,7 +1274,7 @@ export default class OIAnalyticsCommandService {
   private async executeCreateHistoryQueryCommand(command: OIBusCreateHistoryQueryCommand, privateKeys: Array<string>) {
     this.decryptHistoryQuerySettings(command.commandContent, privateKeys);
     await this.historyQueryService.create(
-      command.commandContent,
+      withoutEchoedHistoryServerTrust(command.commandContent),
       command.southConnectorId,
       command.northConnectorId,
       command.historyQueryId,
@@ -1288,7 +1287,7 @@ export default class OIAnalyticsCommandService {
     this.decryptHistoryQuerySettings(command.commandContent.historyQuery, privateKeys);
     await this.historyQueryService.update(
       command.historyQueryId,
-      command.commandContent.historyQuery,
+      withoutEchoedHistoryServerTrust(command.commandContent.historyQuery),
       command.commandContent.resetCache,
       'oianalytics'
     );
@@ -2017,3 +2016,26 @@ export const toOIBusCommandDTO = (command: OIBusCommand): OIBusCommandDTO => {
       };
   }
 };
+
+/**
+ * Whether an identity of a command is the one the saved connector trusted, echoed with who trusted it (an OIAnalytics
+ * predating the certificate store), rather than an identity trusted in the form of the connector in OIAnalytics
+ */
+const isEchoedIdentity = (identity: ServerIdentity): boolean => 'trustedBy' in identity;
+
+/** Whether a trust of a command holds an identity echoed (see `isEchoedIdentity`): it would select it again in the settings */
+const isEchoed = (serverTrust: ServerTrustCommandDTO | undefined): boolean =>
+  !!serverTrust?.identity && isEchoedIdentity(serverTrust.identity);
+
+/** A connector command which only trusts an identity trusted in the form of the connector in OIAnalytics */
+const withoutEchoedServerTrust = <T extends { serverTrust?: ServerTrustCommandDTO }>(command: T): T =>
+  isEchoed(command.serverTrust) ? { ...command, serverTrust: undefined } : command;
+
+/** A history query command which only trusts identities trusted in its form in OIAnalytics */
+const withoutEchoedHistoryServerTrust = <T extends { southServerTrust?: ServerTrustCommandDTO; northServerTrust?: ServerTrustCommandDTO }>(
+  command: T
+): T => ({
+  ...command,
+  ...(isEchoed(command.southServerTrust) ? { southServerTrust: undefined } : {}),
+  ...(isEchoed(command.northServerTrust) ? { northServerTrust: undefined } : {})
+});

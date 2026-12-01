@@ -2,16 +2,29 @@ import { Instant, UserInfo } from '../common/types';
 import { PresentedServerIdentity, ServerIdentity } from '../domain/server-identity.model';
 
 /**
- * An identity trusted for a connector, with who trusted it and when.
+ * An identity trusted for a connector: the entry of the certificate store its settings select, with who added it to the
+ * store and when.
  */
 export interface TrustedServerIdentityDTO extends ServerIdentity {
   /**
-   * The user who trusted the identity.
+   * The id of the entry of the certificate store trusted.
+   * @example "certificateId"
+   */
+  certificateId: string;
+
+  /**
+   * The name of the entry of the certificate store trusted.
+   * @example "My OPC UA server"
+   */
+  certificateName: string;
+
+  /**
+   * The user who added the entry to the certificate store.
    */
   trustedBy: UserInfo;
 
   /**
-   * When the identity was trusted.
+   * When the entry was added to the certificate store.
    * @example "2026-01-01T00:00:00.000Z"
    */
   trustedAt: Instant;
@@ -40,32 +53,16 @@ export interface ServerTrustStateDTO extends ServerTrustDTO {
 }
 
 /**
- * An identity trusted for a connector, as a connector is created or updated. Who trusted it and when are only kept by a
- * configuration import: otherwise, an identity other than the one already trusted is trusted by the user saving the
- * connector.
- */
-export interface ServerIdentityCommandDTO extends ServerIdentity {
-  /**
-   * The user who trusted the identity, kept by a configuration import.
-   * @example "admin"
-   */
-  trustedBy?: string;
-
-  /**
-   * When the identity was trusted, kept by a configuration import.
-   * @example "2026-01-01T00:00:00.000Z"
-   */
-  trustedAt?: Instant;
-}
-
-/**
- * The trust of a connector in the identity of its server, as a connector is created or updated.
+ * The identity of its server trusted in the form of a connector, after a connection test, as the connector is created or
+ * updated: the certificate or the host key it holds is added to the certificate store (or the entry of the store with the
+ * same fingerprint is reused), and selected in the settings of the connector.
  */
 export interface ServerTrustCommandDTO {
   /**
-   * The identity to trust, `null` to trust none.
+   * The identity to trust, with its certificate (`details.certificate`) or its host key (`details.publicKey`): `null` to
+   * keep the entry of the store the settings select.
    */
-  identity: ServerIdentityCommandDTO | null;
+  identity: ServerIdentity | null;
 }
 
 /**
