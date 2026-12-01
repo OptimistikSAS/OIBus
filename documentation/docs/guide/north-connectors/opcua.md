@@ -24,11 +24,12 @@ the [OPC UA South Connector](../south-connectors/opcua.mdx) which reads data fro
 
 ### Security Settings {#security-settings}
 
-| Setting             | Description                                                                                                                                                                                                                                                                                                           | Example Value                                       |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| **Security Mode**   | Security mode for the connection.                                                                                                                                                                                                                                                                                     | `None`, `Sign`, `Sign and encrypt`                  |
-| **Security Policy** | Security policy for the connection. Only shown when **Security Mode** is `Sign` or `Sign and encrypt` — not used when Security Mode is `None`. See note below for full list.                                                                                                                                          | `None`, `Basic256-SHA256`, `AES128-SHA256-RSA-OAEP` |
-| **Certificate**     | Certificate of OIBus presented to the server, selected from the [certificate store](../engine/certificates.md). Only shown, and required, when **Security Mode** is `Sign` or `Sign and encrypt`. The server must trust it: see [Communication Certificate](../south-connectors/opcua.mdx#communication-certificate). | `OIBus OPC UA`                                      |
+| Setting                        | Description                                                                                                                                                                                                                                                                                                           | Example Value                                       |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| **Security Mode**              | Security mode for the connection.                                                                                                                                                                                                                                                                                     | `None`, `Sign`, `Sign and encrypt`                  |
+| **Security Policy**            | Security policy for the connection. Only shown when **Security Mode** is `Sign` or `Sign and encrypt` — not used when Security Mode is `None`. See note below for full list.                                                                                                                                          | `None`, `Basic256-SHA256`, `AES128-SHA256-RSA-OAEP` |
+| **Certificate**                | Certificate of OIBus presented to the server, selected from the [certificate store](../engine/certificates.md). Only shown, and required, when **Security Mode** is `Sign` or `Sign and encrypt`. The server must trust it: see [Communication Certificate](../south-connectors/opcua.mdx#communication-certificate). | `OIBus OPC UA`                                      |
+| **Trusted server certificate** | Certificate of the [certificate store](../engine/certificates.md#importing-a-trusted-certificate) OIBus validates the certificate of the server against: a certification authority, or the certificate of the server itself. Only shown when **Security Mode** is `Sign` or `Sign and encrypt`.                       | `OPC UA server`                                     |
 
 :::note Security Policy values
 
@@ -48,8 +49,10 @@ the [OPC UA South Connector](../south-connectors/opcua.mdx) which reads data fro
 
 :::
 
-In `Sign` or `Sign and encrypt` mode, OIBus also checks the certificate of the server, and only connects to a server it
-trusts: see [Server Identity](../advanced/oibus-security.md#server-identity).
+In `Sign` or `Sign and encrypt` mode, OIBus also checks the certificate of the server, and only connects to a server whose
+certificate validates against the **Trusted server certificate**: see
+[Server Certificate](../south-connectors/opcua.mdx#server-certificate) and
+[Server Identity](../advanced/oibus-security.md#server-identity).
 
 ### Authentication {#authentication}
 

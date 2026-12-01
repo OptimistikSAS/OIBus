@@ -107,11 +107,12 @@ long, OIBus considers it lost and reconnects. The **Read timeout** is not used f
 
 ### Security Settings {#security-settings}
 
-| Setting             | Description                                                                                                                                                                                                      | Example Value                                       |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| **Security Mode**   | Security mode for the connection.                                                                                                                                                                                | `None`, `Sign`, `Sign and encrypt`                  |
-| **Security Policy** | Security policy for the connection. See note below for full list.                                                                                                                                                | `None`, `Basic256-SHA256`, `AES128-SHA256-RSA-OAEP` |
-| **Certificate**     | Certificate of OIBus presented to the server, selected from the certificate store. Required when **Security Mode** is `Sign` or `Sign and encrypt`. See [Communication Certificate](#communication-certificate). | `OIBus OPC UA`                                      |
+| Setting                        | Description                                                                                                                                                                                                                                                          | Example Value                                       |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| **Security Mode**              | Security mode for the connection.                                                                                                                                                                                                                                    | `None`, `Sign`, `Sign and encrypt`                  |
+| **Security Policy**            | Security policy for the connection. See note below for full list.                                                                                                                                                                                                    | `None`, `Basic256-SHA256`, `AES128-SHA256-RSA-OAEP` |
+| **Certificate**                | Certificate of OIBus presented to the server, selected from the certificate store. Required when **Security Mode** is `Sign` or `Sign and encrypt`. See [Communication Certificate](#communication-certificate).                                                     | `OIBus OPC UA`                                      |
+| **Trusted server certificate** | Certificate of the store OIBus validates the certificate of the server against: a certification authority, or the certificate of the server itself. Only used when **Security Mode** is `Sign` or `Sign and encrypt`. See [Server Certificate](#server-certificate). | `OPC UA server`                                     |
 
 :::note Security Policy values
 
@@ -239,8 +240,7 @@ When **Security Mode** is set to `Sign` or `Sign and Encrypt`, OIBus authenticat
 using the certificate selected in the **Certificate** setting, from OIBus's
 [certificate store](../engine/certificates.md): generate a self-signed certificate there, or import one signed by your
 own CA. Each OPC UA connector can present its own certificate, or share one with the others. Its private key stays
-encrypted in OIBus's configuration and is never written to disk. An OIBus updated from a previous version presents the
-certificate it used before, named `OIBus OPC UA` in the store.
+encrypted in OIBus's configuration and is never written to disk.
 
 Before a secured connection can be established, **the OPC UA server must trust this certificate**. If it is
 not in the server's trusted store, OIBus will log:
@@ -267,10 +267,24 @@ presents a certificate it generates in memory at startup.
 ### Server Certificate {#server-certificate}
 
 When **Security Mode** is set to `Sign` or `Sign and Encrypt`, OIBus must also trust the certificate of the server: it
-only connects to a server presenting the certificate it trusts, and otherwise refuses to connect, without sending any
-credential. Trust it when testing the connection or saving the connector, after comparing its fingerprint with the one
-of the server's certificate, or from the page of the connector when the server presents a new certificate. See
-[Server Identity](../advanced/oibus-security.md#server-identity).
+only connects to a server whose certificate validates against the **Trusted server certificate** selected from the
+[certificate store](../engine/certificates.md#importing-a-trusted-certificate), and otherwise refuses to connect, without
+sending any credential. The trusted server certificate is either:
+
+- a **certification authority**: OIBus accepts the certificates it issued, directly or through the intermediate
+  certificates the server presents, while they are valid. Trusting the CA of your OPC UA servers lets them renew their
+  certificate without trusting it again;
+- the **certificate of the server** itself: the server must present exactly this certificate, and must be trusted again
+  when it renews it.
+
+Import the certification authority or the certificate of the server from the selector of the setting, or trust the
+certificate the server presents when testing the connection: OIBus shows it (fingerprint, subject, issuer, validity,
+names), and **Trust this identity** adds it to the store and selects it, after you compared its fingerprint with the
+one of the server's certificate. When the server later presents a certificate which does not validate, the page of the
+connector shows it, with **Review and trust**. See [Server Identity](../advanced/oibus-security.md#server-identity).
+
+A [revoked](../engine/certificates.md#revoking-a-certificate) certificate is never trusted: a server presenting it, as its
+certificate or in its chain, is refused.
 
 ### Authentication Certificate {#authentication-certificate}
 

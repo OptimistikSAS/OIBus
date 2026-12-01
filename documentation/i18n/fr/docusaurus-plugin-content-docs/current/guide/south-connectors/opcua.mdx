@@ -109,11 +109,12 @@ lecture** n'est pas utilisé pour les souscriptions.
 
 ### Paramètres de sécurité {#security-settings}
 
-| Paramètre                 | Description                                                                                                                                                                                                                  | Exemple de valeur                                   |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| **Mode de sécurité**      | Mode de sécurité pour la connexion.                                                                                                                                                                                          | `None`, `Sign`, `Sign and encrypt`                  |
-| **Politique de sécurité** | Politique de sécurité pour la connexion. Voir la note ci-dessous pour la liste complète.                                                                                                                                     | `None`, `Basic256-SHA256`, `AES128-SHA256-RSA-OAEP` |
-| **Certificat**            | Certificat d'OIBus présenté au serveur, sélectionné dans le magasin de certificats. Requis lorsque le **Mode de sécurité** est `Sign` ou `Sign and encrypt`. Voir [Certificat de communication](#communication-certificate). | `OIBus OPC UA`                                      |
+| Paramètre                       | Description                                                                                                                                                                                                                                                                            | Exemple de valeur                                   |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| **Mode de sécurité**            | Mode de sécurité pour la connexion.                                                                                                                                                                                                                                                    | `None`, `Sign`, `Sign and encrypt`                  |
+| **Politique de sécurité**       | Politique de sécurité pour la connexion. Voir la note ci-dessous pour la liste complète.                                                                                                                                                                                               | `None`, `Basic256-SHA256`, `AES128-SHA256-RSA-OAEP` |
+| **Certificat**                  | Certificat d'OIBus présenté au serveur, sélectionné dans le magasin de certificats. Requis lorsque le **Mode de sécurité** est `Sign` ou `Sign and encrypt`. Voir [Certificat de communication](#communication-certificate).                                                           | `OIBus OPC UA`                                      |
+| **Certificat serveur approuvé** | Certificat du magasin avec lequel OIBus valide le certificat du serveur : une autorité de certification, ou le certificat du serveur lui-même. Utilisé uniquement lorsque le **Mode de sécurité** est `Sign` ou `Sign and encrypt`. Voir [Certificat du serveur](#server-certificate). | `Serveur OPC UA`                                    |
 
 :::note Valeurs de la politique de sécurité
 
@@ -243,9 +244,7 @@ Lorsque le **Mode de sécurité** est défini sur `Sign` ou `Sign and Encrypt`, 
 à l'aide du certificat sélectionné dans le paramètre **Certificat**, depuis le
 [magasin de certificats](../engine/certificates.md) d'OIBus : générez-y un certificat auto-signé, ou importez-en un signé
 par votre propre autorité de certification. Chaque connecteur OPC UA peut présenter son propre certificat, ou en partager
-un avec les autres. Sa clé privée reste chiffrée dans la configuration d'OIBus et n'est jamais écrite sur le disque. Un
-OIBus mis à jour depuis une version précédente présente le certificat qu'il utilisait auparavant, nommé `OIBus OPC UA`
-dans le magasin.
+un avec les autres. Sa clé privée reste chiffrée dans la configuration d'OIBus et n'est jamais écrite sur le disque.
 
 Avant qu'une connexion sécurisée puisse être établie, **le serveur OPC UA doit faire confiance à ce certificat**. S'il n'est
 pas dans le magasin de confiance du serveur, OIBus enregistrera dans les journaux :
@@ -272,10 +271,24 @@ OIBus présente un certificat qu'il génère en mémoire au démarrage.
 ### Certificat du serveur {#server-certificate}
 
 Quand le **Mode de sécurité** est `Sign` ou `Sign and Encrypt`, OIBus doit aussi approuver le certificat du serveur : il
-ne se connecte qu'à un serveur présentant le certificat qu'il approuve, et refuse sinon de se connecter, sans envoyer
-d'identifiant. Approuvez-le en testant la connexion ou en enregistrant le connecteur, après avoir comparé son empreinte
-avec celle du certificat du serveur, ou depuis la page du connecteur quand le serveur présente un nouveau certificat. Voir
-[Identité des serveurs](../advanced/oibus-security.md#server-identity).
+ne se connecte qu'à un serveur dont le certificat est validé avec le **Certificat serveur approuvé** sélectionné dans le
+[magasin de certificats](../engine/certificates.md#importing-a-trusted-certificate), et refuse sinon de se connecter,
+sans envoyer d'identifiant. Le certificat serveur approuvé est soit :
+
+- une **autorité de certification** : OIBus accepte les certificats qu'elle a émis, directement ou via les certificats
+  intermédiaires que présente le serveur, tant qu'ils sont valides. Approuver la CA de vos serveurs OPC UA leur permet de
+  renouveler leur certificat sans avoir à l'approuver de nouveau ;
+- le **certificat du serveur** lui-même : le serveur doit présenter exactement ce certificat, qui doit être approuvé de
+  nouveau quand le serveur le renouvelle.
+
+Importez l'autorité de certification ou le certificat du serveur depuis le sélecteur du paramètre, ou approuvez le
+certificat que présente le serveur en testant la connexion : OIBus l'affiche (empreinte, sujet, émetteur, validité,
+noms), et **Approuver cette identité** l'ajoute au magasin et le sélectionne, après que vous avez comparé son empreinte
+avec celle du certificat du serveur. Quand le serveur présente ensuite un certificat qui n'est pas validé, la page du
+connecteur l'affiche, avec **Vérifier et approuver**. Voir [Identité des serveurs](../advanced/oibus-security.md#server-identity).
+
+Un certificat [révoqué](../engine/certificates.md#revoking-a-certificate) n'est jamais approuvé : un serveur qui le
+présente, comme son certificat ou dans sa chaîne, est refusé.
 
 ### Certificat d'authentification {#authentication-certificate}
 
