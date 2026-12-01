@@ -84,7 +84,7 @@ describe('OIAnalytics Registration Service', () => {
   let engineRepository: Mocked<EngineRepository>;
   let oIAnalyticsClient: Mocked<OIAnalyticsClient>;
   let certificateRepository: Mocked<CertificateRepository>;
-  let trustCertificate: Mock<(certificatePem: string) => { id: string }>;
+  let trustCertificate: Mock<(identity: ServerIdentity) => { id: string }>;
   let logger: LoggerMock;
   let service: InstanceType<typeof OIAnalyticsRegistrationServiceType>;
   beforeEach(() => {
@@ -843,18 +843,21 @@ describe('OIAnalytics Registration Service', () => {
       const state = service.getServerTrustState();
 
       assert.strictEqual(state.identity!.fingerprint, new crypto.X509Certificate(certificate.certificate).fingerprint256);
+      assert.strictEqual(state.identity!.certificateId, certificate.id);
+      assert.strictEqual(state.identity!.certificateName, certificate.name);
       assert.strictEqual(state.identity!.trustedBy, certificate.createdBy);
       assert.deepStrictEqual(certificateRepository.findById.mock.calls[0].arguments, [certificate.id]);
     });
 
-    it('should fail to give a trusted certificate missing from the store', () => {
+    it('should trust no identity when the trusted certificate is missing from the store', () => {
       oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => ({
         ...testData.oIAnalytics.registration.completed,
         certificateValidation: 'trusted',
         trustedCertificateId: 'missing'
       }));
+      certificateRepository.findById.mock.mockImplementation(() => null);
 
-      assert.throws(() => service.getServerTrustState(), { message: 'Certificate "missing" not found' });
+      assert.deepStrictEqual(service.getServerTrustState(), { identity: null, pending: null });
     });
 
     it('should retrieve the identity OIAnalytics presents with the saved settings', async () => {
@@ -875,7 +878,7 @@ describe('OIAnalytics Registration Service', () => {
 
       await service.trustServerIdentity('AB:CD', 'userId', trustCertificate);
 
-      assert.deepStrictEqual(trustCertificate.mock.calls[0].arguments, ['pem']);
+      assert.deepStrictEqual(trustCertificate.mock.calls[0].arguments, [identity]);
       assert.deepStrictEqual(oIAnalyticsRegistrationRepository.trustCertificate.mock.calls[0].arguments, [
         'trustedCertificateId',
         'userId'
@@ -895,6 +898,14 @@ describe('OIAnalytics Registration Service', () => {
       await assert.rejects(service.trustServerIdentity('AB:CD', 'userId', trustCertificate), {
         message: 'OIAnalytics does not present a certificate to trust'
       });
+      oIAnalyticsClient.retrieveServerIdentity.mock.mockImplementation(async () => ({
+        identity: { type: 'ssh-host-key', fingerprint: 'AB:CD', details: { keyType: 'ssh-ed25519', publicKey: 'ssh-ed25519 AAAA' } },
+        status: 'unknown'
+      }));
+      await assert.rejects(service.trustServerIdentity('AB:CD', 'userId', trustCertificate), {
+        message: 'OIAnalytics does not present a certificate to trust'
+      });
+      assert.strictEqual(trustCertificate.mock.calls.length, 0);
       assert.strictEqual(oIAnalyticsRegistrationRepository.trustCertificate.mock.calls.length, 0);
     });
 
@@ -913,7 +924,7 @@ describe('OIAnalytics Registration Service', () => {
 
       await service.editRegistrationSettings(command, 'userId', trustCertificate);
 
-      assert.deepStrictEqual(trustCertificate.mock.calls[0].arguments, ['pem']);
+      assert.deepStrictEqual(trustCertificate.mock.calls[0].arguments, [identity]);
       const saved = oIAnalyticsRegistrationRepository.update.mock.calls[0].arguments[0];
       assert.strictEqual(saved.certificateValidation, 'trusted');
       assert.strictEqual(saved.trustedCertificateId, 'trustedCertificateId');

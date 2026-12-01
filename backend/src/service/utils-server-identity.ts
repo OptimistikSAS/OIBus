@@ -5,7 +5,8 @@ import {
   ServerIdentity,
   ServerIdentityTrustStatus,
   ServerTrust,
-  TrustedServerIdentity
+  TrustedServerIdentity,
+  X509ServerIdentityDetails
 } from '../../shared/model/domain/server-identity.model';
 
 /** The trust of a connector which trusts no identity: it refuses its server until a user trusts the identity it presents. */
@@ -37,8 +38,8 @@ const isSelfSigned = (certificate: crypto.X509Certificate): boolean => {
 };
 
 /**
- * The identity of a server presenting this X.509 certificate (DER). With a chain, the identity is the one of its first
- * certificate, the certificate of the server.
+ * The identity of a server presenting this X.509 certificate (DER), with the certificate itself (PEM), to be added to the
+ * store. With a chain, the identity is the one of its first certificate, the certificate of the server.
  */
 export const toX509ServerIdentity = (certificate: Buffer): ServerIdentity => {
   const x509 = new crypto.X509Certificate(certificate);
@@ -52,14 +53,15 @@ export const toX509ServerIdentity = (certificate: Buffer): ServerIdentity => {
       validFrom: x509.validFromDate.toISOString(),
       validTo: x509.validToDate.toISOString(),
       ...parseSubjectAltName(x509.subjectAltName),
-      selfSigned: isSelfSigned(x509)
+      selfSigned: isSelfSigned(x509),
+      certificate: x509.toString()
     }
   };
 };
 
 /**
  * The identity of an SSH server presenting this host key, in the SSH wire format (a string naming the algorithm, then the
- * key). Its fingerprint is the one `ssh-keygen -l` shows.
+ * key), with the key in the OpenSSH format, to be added to the store. Its fingerprint is the one `ssh-keygen -l` shows.
  */
 export const toSshHostKeyServerIdentity = (hostKey: Buffer): ServerIdentity => {
   const keyTypeLength = hostKey.length >= 4 ? hostKey.readUInt32BE(0) : 0;
@@ -68,7 +70,7 @@ export const toSshHostKeyServerIdentity = (hostKey: Buffer): ServerIdentity => {
   return {
     type: 'ssh-host-key',
     fingerprint: `SHA256:${crypto.createHash('sha256').update(hostKey).digest('base64').replace(/=+$/, '')}`,
-    details: { keyType }
+    details: { keyType, publicKey: `${keyType} ${hostKey.toString('base64')}` }
   };
 };
 
@@ -98,14 +100,130 @@ export const getServerIdentityTrustStatus = (presented: ServerIdentity, trusted:
   return trusted.type === presented.type && sameFingerprint(trusted.fingerprint, presented.fingerprint) ? 'trusted' : 'changed';
 };
 
-/** The identity, trusted by a user (or `system`) at a given time. */
-export const toTrustedServerIdentity = (identity: ServerIdentity, trustedBy: string, trustedAt: Instant): TrustedServerIdentity => ({
-  type: identity.type,
-  fingerprint: identity.fingerprint,
-  details: identity.details,
-  trustedBy,
-  trustedAt
-});
+/** An entry of the certificate store, as a connector trusting it sees it */
+export interface TrustedStoreEntry {
+  id: string;
+  name: string;
+  format: 'x509' | 'ssh';
+  status?: 'active' | 'revoked';
+  certificate: string;
+  publicKey: string;
+  createdBy: string;
+  createdAt: Instant;
+}
+
+/**
+ * The identity a connector trusts through an entry of the certificate store, trusted by the user who added it to the store:
+ * a certificate (a certification authority validating the certificate of the server, rather than being it), or the host
+ * key of an SSH server
+ */
+export const toTrustedServerIdentity = (entry: TrustedStoreEntry): TrustedServerIdentity => {
+  let identity: ServerIdentity;
+  if (entry.format === 'ssh') {
+    identity = toSshHostKeyServerIdentity(Buffer.from(entry.publicKey.split(/\s+/)[1] ?? '', 'base64'));
+  } else {
+    const x509 = new crypto.X509Certificate(entry.certificate);
+    identity = toX509ServerIdentity(x509.raw);
+    if (x509.ca) {
+      identity = { ...identity, details: { ...(identity.details as X509ServerIdentityDetails), certificationAuthority: true } };
+    }
+  }
+  return {
+    ...identity,
+    certificateId: entry.id,
+    certificateName: entry.name,
+    trustedBy: entry.createdBy,
+    trustedAt: entry.createdAt
+  };
+};
+
+/**
+ * Whether a server presenting this certificate chain (DER, the certificate of the server first) is trusted by this
+ * certificate (PEM):
+ * - a certification authority trusts the certificates it issued, directly or through the intermediate authorities of the
+ *   chain, each one within its validity period;
+ * - another certificate is trusted as is: the server must present exactly this certificate.
+ * No revocation list is checked: a certificate is revoked in the store (see `CertificateService.findRevoked`).
+ */
+export const isChainTrusted = (chain: Array<Buffer>, trustedCertificate: string, now: Date = new Date()): boolean => {
+  if (chain.length === 0) {
+    return false;
+  }
+  const trusted = new crypto.X509Certificate(trustedCertificate);
+  const certificates = chain.map(der => new crypto.X509Certificate(der));
+  if (certificates[0].fingerprint256 === trusted.fingerprint256) {
+    return true;
+  }
+  if (!trusted.ca) {
+    return false;
+  }
+  const isValidNow = (certificate: crypto.X509Certificate) => now >= certificate.validFromDate && now <= certificate.validToDate;
+  const isIssuedBy = (certificate: crypto.X509Certificate, issuer: crypto.X509Certificate) => {
+    try {
+      return certificate.checkIssued(issuer) && certificate.verify(issuer.publicKey);
+    } catch {
+      return false;
+    }
+  };
+  if (!isValidNow(trusted)) {
+    return false;
+  }
+  let current = certificates[0];
+  const intermediates = certificates.slice(1);
+  // each certificate of the chain is used once at most: no loop
+  for (let depth = 0; depth <= intermediates.length; depth++) {
+    if (!isValidNow(current)) {
+      return false;
+    }
+    if (isIssuedBy(current, trusted)) {
+      return true;
+    }
+    const issuer = intermediates.find(intermediate => intermediate.ca && intermediate !== current && isIssuedBy(current, intermediate));
+    if (!issuer) {
+      return false;
+    }
+    current = issuer;
+  }
+  return false;
+};
+
+/** The entries of the certificate store revoked (certificates, host keys of SSH servers), refused whatever the trust */
+export interface RevocationList {
+  /** The entry of the store revoked with this fingerprint, `null` when none is */
+  findRevoked(fingerprint: string): { name: string } | null;
+}
+
+/**
+ * Where the entries revoked are read from (the certificate store), at each check: an entry revoked since a client was built
+ * is refused too
+ */
+export interface RevocationSource {
+  /** The entries revoked now */
+  getRevocationList(): RevocationList;
+}
+
+/** The code of the error of a server presenting a certificate or a host key revoked in the store */
+export const SERVER_REVOKED_ERROR_CODE = 'ERR_OIBUS_SERVER_REVOKED';
+
+/**
+ * The error of a server presenting a certificate (or one in its chain, an authority which issued it) or a host key revoked in
+ * the store, `null` when it presents none: such a server is refused whatever the trust of the connector, even under the
+ * standard validation of a TLS connector. `fingerprints` are the ones of the identity presented, the certificate of the
+ * server first.
+ */
+export const checkServerNotRevoked = (fingerprints: Array<string>, revocationList: RevocationList): Error | null => {
+  for (const [index, fingerprint] of fingerprints.entries()) {
+    const revoked = revocationList.findRevoked(fingerprint);
+    if (revoked) {
+      const what = fingerprint.startsWith('SHA256:') ? 'host key' : index === 0 ? 'certificate' : 'certificate of the authority';
+      return Object.assign(
+        new Error(`The server presents the ${what} ${fingerprint}, revoked in the certificate store ("${revoked.name}")`),
+        { code: SERVER_REVOKED_ERROR_CODE }
+      );
+    }
+  }
+  return null;
+};
 
 /** How an identity is named in the logs. */
 export const describeServerIdentity = (identity: ServerIdentity): string =>

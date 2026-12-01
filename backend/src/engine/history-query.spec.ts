@@ -4,7 +4,6 @@ import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import type { OIBusContent } from '../../shared/model/common/content.model';
 import type { CacheContentUpdateCommand, HistoryQueryItemStatus } from '../../shared/model/domain/engine.model';
-import type { ServerTrust } from '../../shared/model/domain/server-identity.model';
 
 import type { CacheMetadataSource } from '../model/engine.model';
 import NorthConnectorMock from '../tests/__mocks__/north-connector.mock';
@@ -740,45 +739,9 @@ describe('HistoryQuery enabled', () => {
   });
 
   describe('server identity trust', () => {
-    const southServerTrust: ServerTrust = {
-      identity: {
-        type: 'ssh-host-key',
-        fingerprint: 'SHA256:south',
-        details: { keyType: 'ssh-ed25519' },
-        trustedBy: 'admin',
-        trustedAt: testData.constants.dates.DATE_1
-      }
-    };
-    const northServerTrust: ServerTrust = { identity: null };
-
     it('should give the verifier of the identity of the server of each side', () => {
       assert.strictEqual(historyQuery.getServerIdentityVerifier('south'), south.serverIdentityVerifier);
       assert.strictEqual(historyQuery.getServerIdentityVerifier('north'), north.serverIdentityVerifier);
-    });
-
-    it('should give each side the trust in the identity of its server', () => {
-      historyQuery.historyQueryConfiguration = { ...configuration, southServerTrust, northServerTrust };
-
-      assert.deepStrictEqual(south.connectorConfiguration.serverTrust, southServerTrust);
-      assert.deepStrictEqual(north.connectorConfiguration.serverTrust, northServerTrust);
-      // The verifiers compare the identity presented with the trust of their side
-      assert.strictEqual(
-        historyQuery.getServerIdentityVerifier('south').verify({
-          type: 'ssh-host-key',
-          fingerprint: 'SHA256:south',
-          details: { keyType: 'ssh-ed25519' }
-        }),
-        true
-      );
-      assert.strictEqual(
-        historyQuery.getServerIdentityVerifier('south').verify({
-          type: 'ssh-host-key',
-          fingerprint: 'SHA256:other',
-          details: { keyType: 'ssh-ed25519' }
-        }),
-        false
-      );
-      assert.strictEqual(south.getPendingServerIdentity()?.status, 'changed');
     });
   });
 });

@@ -4,7 +4,6 @@ import { Page } from '../../../shared/model/common/types';
 import { OIBusObjectAttribute } from '../../../shared/model/connector/form.model';
 import { OIBusSouthType } from '../../../shared/model/connector/south-manifest.model';
 import { SouthItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
-import { ServerTrust } from '../../../shared/model/domain/server-identity.model';
 import {
   SouthCachingStrategy,
   SouthCachingThresholdType,
@@ -26,9 +25,9 @@ import {
 import { NotFoundError } from '../../model/types';
 import AuditService, { redactAuditSnapshots } from '../../service/audit.service';
 import { encryptionService } from '../../service/encryption.service';
+import { toTrustSettingsUpdate } from '../../service/server-trust.utils';
 import { southManifestList } from '../../service/south-manifests';
 import { generateRandomId } from '../../service/utils';
-import { toTrustSettingsJsonPath } from '../../service/utils-tls';
 import ConfigurationWorkflowRepository from './configuration-workflow.repository';
 import { scanModeAliasedColumns, scanModeColumns, toScanMode, toScanModeFromPrefixedRow } from './scan-mode.repository';
 import SouthItemGroupRepository from './south-item-group.repository';
@@ -105,7 +104,7 @@ export default class SouthConnectorRepository {
    * still fetches transformers per-row) — only the redundant base-row re-fetch is eliminated here.
    */
   findAllSouthFull(): Array<SouthConnectorEntity<SouthSettings, SouthItemSettings>> {
-    const query = `SELECT id, name, type, description, enabled, settings, server_trust, created_by, updated_by, created_at, updated_at FROM ${SOUTH_CONNECTORS_TABLE};`;
+    const query = `SELECT id, name, type, description, enabled, settings, created_by, updated_by, created_at, updated_at FROM ${SOUTH_CONNECTORS_TABLE};`;
     return this.database
       .prepare(query)
       .all()
@@ -114,7 +113,7 @@ export default class SouthConnectorRepository {
 
   findSouthById(id: string): SouthConnectorEntity<SouthSettings, SouthItemSettings> | null {
     const query = `
-        SELECT id, name, type, description, enabled, settings, server_trust, created_by, updated_by, created_at, updated_at
+        SELECT id, name, type, description, enabled, settings, created_by, updated_by, created_at, updated_at
         FROM ${SOUTH_CONNECTORS_TABLE}
         WHERE id = ?;`;
 
@@ -160,7 +159,7 @@ export default class SouthConnectorRepository {
         if (!south.id) {
           south.id = generateRandomId(6);
         }
-        const insertQuery = `INSERT INTO ${SOUTH_CONNECTORS_TABLE} (id, name, type, description, enabled, settings, server_trust, created_by, updated_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
+        const insertQuery = `INSERT INTO ${SOUTH_CONNECTORS_TABLE} (id, name, type, description, enabled, settings, created_by, updated_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
         this.database
           .prepare(insertQuery)
           .run(
@@ -170,23 +169,14 @@ export default class SouthConnectorRepository {
             south.description,
             +south.enabled,
             JSON.stringify(south.settings),
-            JSON.stringify(south.serverTrust),
             south.createdBy,
             south.updatedBy
           );
       } else {
-        const query = `UPDATE ${SOUTH_CONNECTORS_TABLE} SET name = ?, description = ?, enabled = ?, settings = ?, server_trust = ?, updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?;`;
+        const query = `UPDATE ${SOUTH_CONNECTORS_TABLE} SET name = ?, description = ?, enabled = ?, settings = ?, updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?;`;
         this.database
           .prepare(query)
-          .run(
-            south.name,
-            south.description,
-            +south.enabled,
-            JSON.stringify(south.settings),
-            JSON.stringify(south.serverTrust),
-            south.updatedBy,
-            south.id
-          );
+          .run(south.name, south.description, +south.enabled, JSON.stringify(south.settings), south.updatedBy, south.id);
       }
 
       // Captured before any create/update below, so a group whose id was just preserved into a
@@ -475,48 +465,21 @@ export default class SouthConnectorRepository {
   }
 
   /**
-   * Save the trust of the connector in the identity of its server: a user trusting the identity its server presented.
+   * Selects the entry of the certificate store trusting the server of the connector in its settings (see
+   * `toTrustedEntrySettings`): a user trusting the identity its server presented
    */
-  updateServerTrust(id: string, serverTrust: ServerTrust, updatedBy: string): void {
+  trustCertificate(id: string, values: Record<string, string>, updatedBy: string, settingsKey?: string): void {
     const before = this.findSouthById(id);
     if (!before) {
       throw new NotFoundError(`South connector "${id}" not found`);
     }
+    const { expression, parameters } = toTrustSettingsUpdate('settings', settingsKey, values);
     const transaction = this.database.transaction(() => {
       this.database
         .prepare(
-          `UPDATE ${SOUTH_CONNECTORS_TABLE} SET server_trust = ?, updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?;`
+          `UPDATE ${SOUTH_CONNECTORS_TABLE} SET settings = ${expression}, updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?;`
         )
-        .run(JSON.stringify(serverTrust), updatedBy, id);
-
-      this.auditService.record(
-        'south_connector',
-        id,
-        'UPDATE',
-        ...redactAuditSnapshots(before, this.findSouthById(id), connector => this.redactConnector(connector)),
-        updatedBy
-      );
-    });
-    transaction();
-  }
-  /**
-   * Selects a trusted certificate of the store in the settings, to validate the certificate of the server (the TLS
-   * connectors, see `serverTrustInCertificateStore`)
-   */
-  trustCertificate(id: string, certificateId: string, updatedBy: string, settingsKey?: string): void {
-    const before = this.findSouthById(id);
-    if (!before) {
-      throw new NotFoundError(`South connector "${id}" not found`);
-    }
-    const path = toTrustSettingsJsonPath(settingsKey);
-    const transaction = this.database.transaction(() => {
-      const settings = `json_set(settings, '${path}.certificateValidation', 'trusted', '${path}.trustedCertificateId', ?)`;
-      const serverTrust = JSON.stringify({ identity: null });
-      this.database
-        .prepare(
-          `UPDATE ${SOUTH_CONNECTORS_TABLE} SET settings = ${settings}, server_trust = ?, updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?;`
-        )
-        .run(certificateId, serverTrust, updatedBy, id);
+        .run(...parameters, updatedBy, id);
 
       this.auditService.record(
         'south_connector',
@@ -997,7 +960,6 @@ export default class SouthConnectorRepository {
       description: result.description as string,
       enabled: Boolean(result.enabled),
       settings: JSON.parse(result.settings as string) as SouthSettings,
-      serverTrust: JSON.parse(result.server_trust as string) as ServerTrust,
       items: this.findAllItemsForSouth(result.id as string),
       groups: this.findGroupBySouthId(result.id as string),
       createdBy: result.created_by as string,

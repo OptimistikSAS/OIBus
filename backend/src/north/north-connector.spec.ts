@@ -617,8 +617,16 @@ describe('NorthConnector', () => {
       assert.strictEqual(north.getPendingServerIdentity(), null);
     });
 
+    it('should compare no identity by default, and trust none from its form', () => {
+      assert.strictEqual(north.getServerIdentityTrustStatus(presented), 'unknown');
+      assert.strictEqual(north['formServerIdentity'], null);
+
+      north.trustFormServerIdentity(presented);
+      assert.deepStrictEqual(north['formServerIdentity'], presented);
+    });
+
     it('should keep the pending identity of a server refused', () => {
-      assert.strictEqual(north['verifyServerIdentity'](presented), false);
+      assert.strictEqual(north.serverIdentityVerifier.verify(presented, null), false);
 
       assert.strictEqual(north.isServerNotTrusted(), true);
       assert.deepStrictEqual(north.getPendingServerIdentity(), { identity: presented, status: 'unknown' });
@@ -626,7 +634,7 @@ describe('NorthConnector', () => {
 
     it('should keep the content in the cache without sending it while the server is not trusted', async () => {
       north.connectorConfiguration.caching.error.retryCount = 0;
-      north['verifyServerIdentity'](presented);
+      north.serverIdentityVerifier.verify(presented, null);
       cacheService.getCacheContentToSend.mock.mockImplementation(async () => contentToHandle);
       const handleContentMock = mock.fn(async () => undefined);
       north.handleContent = handleContentMock;
@@ -647,7 +655,7 @@ describe('NorthConnector', () => {
     });
 
     it('should send the content again once the server is trusted', async () => {
-      north['verifyServerIdentity'](presented);
+      north.serverIdentityVerifier.verify(presented, null);
       cacheService.getCacheContentToSend.mock.mockImplementation(async () => contentToHandle);
       const handleContentMock = mock.fn(async () => undefined);
       north.handleContent = handleContentMock;
@@ -668,7 +676,7 @@ describe('NorthConnector', () => {
     });
 
     it('should forget the pending identity when it starts', async () => {
-      north['verifyServerIdentity'](presented);
+      north.serverIdentityVerifier.verify(presented, null);
       assert.strictEqual(north.isServerNotTrusted(), true);
 
       await north.start();

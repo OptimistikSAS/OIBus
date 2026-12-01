@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { EMPTY, of } from 'rxjs';
 import { beforeEach, describe, expect, test } from 'vitest';
@@ -62,6 +63,7 @@ describe('CertificateListComponent', () => {
       providers: [
         provideI18nTesting(),
         provideModalTesting(),
+        provideRouter([]),
         { provide: CertificateService, useValue: certificateService },
         { provide: ConfirmationService, useValue: confirmationService },
         { provide: NotificationService, useValue: notificationService }

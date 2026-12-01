@@ -39,8 +39,9 @@ const nodeRequire = createRequire(import.meta.url);
 
 // The DTO mappers return the entity as is, after asking for the user info like the real ones
 const createHistoryQueryServiceModuleMocks = () => ({
-  toHistoryQueryDTO: mock.fn((query: unknown, getUserInfo: (id: string) => void) => {
+  toHistoryQueryDTO: mock.fn((query: unknown, getUserInfo: (id: string) => void, findTrustedEntry: (id: string) => unknown) => {
     getUserInfo('');
+    findTrustedEntry('');
     return query;
   }),
   toHistoryQueryLightDTO: mock.fn((query: unknown, getUserInfo: (id: string) => void) => {
@@ -319,8 +320,6 @@ describe('HistoryQueryController', () => {
   });
 
   it('should map the records discovered against the south settings to new items', async () => {
-    const serverTrust = { identity: null };
-    historyQueryService.southServerTrust.mock.mockImplementation(() => serverTrust);
     const historyId = testData.historyQueries.list[0].id;
     const southType = testData.south.command.type;
     const fromSouth = testData.south.list[0].id;
@@ -348,8 +347,7 @@ describe('HistoryQueryController', () => {
       resolvedSettings,
       command.discoveryScope,
       command.itemFieldMapping,
-      null,
-      serverTrust
+      null
     ]);
     assert.deepStrictEqual(result, discovered);
   });
@@ -425,11 +423,23 @@ describe('HistoryQueryController', () => {
     const identity: ServerIdentity = { type: 'ssh-host-key', fingerprint: 'SHA256:presented', details: { keyType: 'ssh-ed25519' } };
     const otherIdentity: ServerIdentity = { type: 'ssh-host-key', fingerprint: 'SHA256:other', details: { keyType: 'ssh-ed25519' } };
     const trustState: ServerTrustState = {
-      identity: { ...identity, trustedBy: 'user1', trustedAt: '2020-01-01T00:00:00.000Z' },
+      identity: {
+        ...identity,
+        certificateId: 'certificateId',
+        certificateName: 'Server host key',
+        trustedBy: 'user1',
+        trustedAt: '2020-01-01T00:00:00.000Z'
+      },
       pending: { identity: otherIdentity, status: 'changed' }
     };
     const trustStateDTO = {
-      identity: { ...identity, trustedBy: { id: 'user1', friendlyName: 'User 1' }, trustedAt: '2020-01-01T00:00:00.000Z' },
+      identity: {
+        ...identity,
+        certificateId: 'certificateId',
+        certificateName: 'Server host key',
+        trustedBy: { id: 'user1', friendlyName: 'User 1' },
+        trustedAt: '2020-01-01T00:00:00.000Z'
+      },
       pending: { identity: otherIdentity, status: 'changed' }
     };
 

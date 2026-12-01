@@ -398,68 +398,6 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
     assert.strictEqual(engineRepository.get()!.webServer.enableContentEndpoint, !beforeEngine.webServer.enableContentEndpoint);
   });
 
-  it('imports the server trust, keeping who trusted the identity and when, or trusting it as the importer now', async () => {
-    const envelope = cloneEnvelope();
-    const opcua = envelope.config.southConnectors.find(south => south.type === 'opcua');
-    assert.ok(opcua, 'expected the fixture to seed an opcua south connector');
-    const exportedIdentity = structuredClone(testData.south.list.find(south => south.type === 'opcua')!.serverTrust.identity!);
-    opcua.settings.serverTrust = { identity: structuredClone(exportedIdentity) };
-    const [north] = envelope.config.northConnectors;
-    north.settings.serverTrust = {
-      identity: {
-        type: 'ssh-host-key',
-        fingerprint: 'SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU',
-        details: { keyType: 'ssh-ed25519' }
-      }
-    };
-    const [historyQuery] = envelope.config.historyQueries;
-    historyQuery.settings.southServerTrust = { identity: null };
-    historyQuery.settings.northServerTrust = structuredClone(opcua.settings.serverTrust);
-    const importer = importerId();
-    const before = new Date().toISOString();
-
-    await service.importConfiguration(envelope, importer);
-
-    const after = new Date().toISOString();
-    assert.deepStrictEqual(southConnectorRepository.findSouthById(opcua.oIBusInternalId)!.serverTrust, {
-      identity: exportedIdentity
-    });
-    const northTrust = northConnectorRepository.findNorthById(north.oIBusInternalId)!.serverTrust;
-    assert.ok(northTrust.identity);
-    const { trustedAt, ...northIdentity } = northTrust.identity;
-    assert.deepStrictEqual(northIdentity, {
-      type: 'ssh-host-key',
-      fingerprint: 'SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU',
-      details: { keyType: 'ssh-ed25519' },
-      trustedBy: importer
-    });
-    assert.ok(trustedAt >= before && trustedAt <= after, `expected ${trustedAt} to be the time of the import`);
-    const importedHistoryQuery = historyQueryRepository.findHistoryById(historyQuery.oIBusInternalId)!;
-    assert.deepStrictEqual(importedHistoryQuery.southServerTrust, { identity: null });
-    assert.deepStrictEqual(importedHistoryQuery.northServerTrust, { identity: exportedIdentity });
-  });
-
-  it('imports a connector exported without server trust with the trust of a migrated connector', async () => {
-    const envelope = cloneEnvelope();
-    const opcua = envelope.config.southConnectors.find(south => south.type === 'opcua');
-    assert.ok(opcua, 'expected the fixture to seed an opcua south connector');
-    delete (opcua.settings as { serverTrust?: unknown }).serverTrust;
-    const [north] = envelope.config.northConnectors;
-    delete (north.settings as { serverTrust?: unknown }).serverTrust;
-    const [historyQuery] = envelope.config.historyQueries;
-    delete (historyQuery.settings as { southServerTrust?: unknown }).southServerTrust;
-    delete (historyQuery.settings as { northServerTrust?: unknown }).northServerTrust;
-
-    await service.importConfiguration(envelope, importerId());
-
-    // trusting no identity, as after an upgrade: a user reviews the identity of the server
-    assert.deepStrictEqual(southConnectorRepository.findSouthById(opcua.oIBusInternalId)!.serverTrust, { identity: null });
-    assert.deepStrictEqual(northConnectorRepository.findNorthById(north.oIBusInternalId)!.serverTrust, { identity: null });
-    const importedHistoryQuery = historyQueryRepository.findHistoryById(historyQuery.oIBusInternalId)!;
-    assert.strictEqual(importedHistoryQuery.southServerTrust.identity, null);
-    assert.strictEqual(importedHistoryQuery.northServerTrust.identity, null);
-  });
-
   it('imports the https settings disabled, and redirects to http when the local web server served https', async () => {
     const local = engineRepository.get()!;
     engineRepository.updateWebServer(

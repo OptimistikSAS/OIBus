@@ -3,7 +3,6 @@ import { Database } from 'better-sqlite3';
 import { OIBusNorthType } from '../../../shared/model/connector/north-manifest.model';
 import { NorthSettings } from '../../../shared/model/connector/north-settings.model';
 import { OIBusSouthType } from '../../../shared/model/connector/south-manifest.model';
-import { ServerTrust } from '../../../shared/model/domain/server-identity.model';
 
 import { NorthConnectorEntity, NorthConnectorEntityLight } from '../../model/north-connector.model';
 import { ScanMode } from '../../model/scan-mode.model';
@@ -13,8 +12,8 @@ import { NotFoundError } from '../../model/types';
 import AuditService, { redactAuditSnapshots } from '../../service/audit.service';
 import { encryptionService } from '../../service/encryption.service';
 import { northManifestList } from '../../service/north-manifests';
+import { toTrustSettingsUpdate } from '../../service/server-trust.utils';
 import { generateRandomId } from '../../service/utils';
-import { toTrustSettingsJsonPath } from '../../service/utils-tls';
 import { scanModeAliasedColumns, scanModeColumns, toScanMode } from './scan-mode.repository';
 import { toSouthItemGroup } from './south-item-group.repository';
 import { toTransformer } from './transformer.repository';
@@ -45,7 +44,7 @@ export default class NorthConnectorRepository {
 
   findAllNorthFull(): Array<NorthConnectorEntity<NorthSettings>> {
     const query =
-      `SELECT id, name, type, description, enabled, settings, server_trust, ` +
+      `SELECT id, name, type, description, enabled, settings, ` +
       `caching_trigger_schedule, caching_trigger_number_of_elements, caching_trigger_number_of_files, ` +
       `caching_throttling_run_min_delay, caching_throttling_cache_max_size, caching_throttling_max_number_of_elements, ` +
       `caching_error_retry_interval, caching_error_retry_count, caching_error_retention_duration, caching_error_max_size, ` +
@@ -59,7 +58,7 @@ export default class NorthConnectorRepository {
 
   findNorthById(id: string): NorthConnectorEntity<NorthSettings> | null {
     const query =
-      `SELECT id, name, type, description, enabled, settings, server_trust, ` +
+      `SELECT id, name, type, description, enabled, settings, ` +
       `caching_trigger_schedule, caching_trigger_number_of_elements, caching_trigger_number_of_files, ` +
       `caching_throttling_run_min_delay, caching_throttling_cache_max_size, caching_throttling_max_number_of_elements, ` +
       `caching_error_retry_interval, caching_error_retry_count, caching_error_retention_duration, caching_error_max_size, ` +
@@ -91,12 +90,12 @@ export default class NorthConnectorRepository {
           north.id = generateRandomId(6);
         }
         const insertQuery =
-          `INSERT INTO ${NORTH_CONNECTORS_TABLE} (id, name, type, description, enabled, settings, server_trust, ` +
+          `INSERT INTO ${NORTH_CONNECTORS_TABLE} (id, name, type, description, enabled, settings, ` +
           `caching_trigger_schedule, caching_trigger_number_of_elements, caching_trigger_number_of_files, ` +
           `caching_throttling_run_min_delay, caching_throttling_cache_max_size, caching_throttling_max_number_of_elements, ` +
           `caching_error_retry_interval, caching_error_retry_count, caching_error_retention_duration, caching_error_max_size, ` +
           `caching_archive_enabled, caching_archive_retention_duration, caching_archive_max_size, created_by, updated_by, created_at, updated_at) ` +
-          `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
+          `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
         this.database
           .prepare(insertQuery)
           .run(
@@ -106,7 +105,6 @@ export default class NorthConnectorRepository {
             north.description,
             +north.enabled,
             JSON.stringify(north.settings),
-            JSON.stringify(north.serverTrust),
             north.caching.trigger.scanMode.id,
             north.caching.trigger.numberOfElements,
             north.caching.trigger.numberOfFiles,
@@ -125,7 +123,7 @@ export default class NorthConnectorRepository {
           );
       } else {
         const query =
-          `UPDATE ${NORTH_CONNECTORS_TABLE} SET name = ?, description = ?, enabled = ?, settings = ?, server_trust = ?, ` +
+          `UPDATE ${NORTH_CONNECTORS_TABLE} SET name = ?, description = ?, enabled = ?, settings = ?, ` +
           `caching_trigger_schedule = ?, caching_trigger_number_of_elements = ?, caching_trigger_number_of_files = ?, ` +
           `caching_throttling_run_min_delay = ?, caching_throttling_cache_max_size = ?, caching_throttling_max_number_of_elements = ?, ` +
           `caching_error_retry_interval = ?, caching_error_retry_count = ?, caching_error_retention_duration = ?, caching_error_max_size = ?, ` +
@@ -138,7 +136,6 @@ export default class NorthConnectorRepository {
             north.description,
             +north.enabled,
             JSON.stringify(north.settings),
-            JSON.stringify(north.serverTrust),
             north.caching.trigger.scanMode.id,
             north.caching.trigger.numberOfElements,
             north.caching.trigger.numberOfFiles,
@@ -219,48 +216,21 @@ export default class NorthConnectorRepository {
   }
 
   /**
-   * Save the trust of the connector in the identity of its server: a user trusting the identity its server presented.
+   * Selects the entry of the certificate store trusting the server of the connector in its settings (see
+   * `toTrustedEntrySettings`): a user trusting the identity its server presented
    */
-  updateServerTrust(id: string, serverTrust: ServerTrust, updatedBy: string): void {
+  trustCertificate(id: string, values: Record<string, string>, updatedBy: string, settingsKey?: string): void {
     const before = this.findNorthById(id);
     if (!before) {
       throw new NotFoundError(`North connector "${id}" not found`);
     }
+    const { expression, parameters } = toTrustSettingsUpdate('settings', settingsKey, values);
     const transaction = this.database.transaction(() => {
       this.database
         .prepare(
-          `UPDATE ${NORTH_CONNECTORS_TABLE} SET server_trust = ?, updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?;`
+          `UPDATE ${NORTH_CONNECTORS_TABLE} SET settings = ${expression}, updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?;`
         )
-        .run(JSON.stringify(serverTrust), updatedBy, id);
-
-      this.auditService.record(
-        'north_connector',
-        id,
-        'UPDATE',
-        ...redactAuditSnapshots(before, this.findNorthById(id), connector => this.redactConnector(connector)),
-        updatedBy
-      );
-    });
-    transaction();
-  }
-  /**
-   * Selects a trusted certificate of the store in the settings, to validate the certificate of the server (the TLS
-   * connectors, see `serverTrustInCertificateStore`)
-   */
-  trustCertificate(id: string, certificateId: string, updatedBy: string, settingsKey?: string): void {
-    const before = this.findNorthById(id);
-    if (!before) {
-      throw new NotFoundError(`North connector "${id}" not found`);
-    }
-    const path = toTrustSettingsJsonPath(settingsKey);
-    const transaction = this.database.transaction(() => {
-      const settings = `json_set(settings, '${path}.certificateValidation', 'trusted', '${path}.trustedCertificateId', ?)`;
-      const serverTrust = JSON.stringify({ identity: null });
-      this.database
-        .prepare(
-          `UPDATE ${NORTH_CONNECTORS_TABLE} SET settings = ${settings}, server_trust = ?, updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?;`
-        )
-        .run(certificateId, serverTrust, updatedBy, id);
+        .run(...parameters, updatedBy, id);
 
       this.auditService.record(
         'north_connector',
@@ -562,7 +532,6 @@ export default class NorthConnectorRepository {
       description: result.description as string,
       enabled: Boolean(result.enabled),
       settings: JSON.parse(result.settings as string) as NorthSettings,
-      serverTrust: JSON.parse(result.server_trust as string) as ServerTrust,
       caching: {
         trigger: {
           scanMode: this.findScanModeForNorth(result.caching_trigger_schedule as string),

@@ -20,7 +20,7 @@ import {
   FileCacheContent,
   OIBusConnectionTestResult
 } from '../../shared/model/domain/engine.model';
-import { PresentedServerIdentity, ServerIdentity } from '../../shared/model/domain/server-identity.model';
+import { PresentedServerIdentity, ServerIdentity, ServerIdentityTrustStatus } from '../../shared/model/domain/server-identity.model';
 
 import { CacheMetadataSource, CacheSize, CONTENT_FOLDER, OIBusError } from '../model/engine.model';
 import type { ILogger } from '../model/logger.model';
@@ -110,10 +110,10 @@ export default abstract class NorthConnector<T extends NorthSettings> {
   // Time of the last warning about content waiting for cache space, see logCacheSpaceWait
   private lastCacheSpaceWarning = -Infinity;
   // Checks the identity of the server, for the connectors which check it (see retrieveServerIdentity)
-  public readonly serverIdentityVerifier = new ServerIdentityVerifier(
-    () => this.connector.serverTrust,
-    () => this.logger
-  );
+  public readonly serverIdentityVerifier = new ServerIdentityVerifier(() => this.logger);
+  // The identity of the server trusted in the form of the connector, not saved yet: a throwaway connector testing the form
+  // trusts it, instead of the entry of the certificate store its settings select
+  protected formServerIdentity: ServerIdentity | null = null;
 
   private stopping = false;
 
@@ -944,19 +944,26 @@ export default abstract class NorthConnector<T extends NorthSettings> {
    * authenticating to the server (no credential is sent), so that a user can review it before trusting it. `null` when the
    * connector does not check the identity of its server with these settings (the default: a protocol which does not
    * authenticate the server, or OPC UA with the security mode None). The connectors which check it override this method,
-   * and call `verifyServerIdentity()` at each connection.
+   * and refuse a server whose identity is not trusted at each connection (see `ServerIdentityVerifier`).
    */
   retrieveServerIdentity(): Promise<ServerIdentity | null> {
     return Promise.resolve(null);
   }
 
   /**
-   * Whether the connection can go on with a server presenting this identity (see `ServerIdentityVerifier.verify`). A
-   * connector must refuse the connection before sending any credential when it returns false, and not reconnect by itself
-   * (see `isServerNotTrusted()`): trusting the identity restarts it.
+   * How the identity the server presented (see `retrieveServerIdentity`) compares with the trust of the connector: the
+   * connectors which check the identity of their server override it.
    */
-  protected verifyServerIdentity(presented: ServerIdentity): boolean {
-    return this.serverIdentityVerifier.verify(presented);
+  getServerIdentityTrustStatus(_presented: ServerIdentity): ServerIdentityTrustStatus {
+    return 'unknown';
+  }
+
+  /**
+   * Trusts the identity of the server trusted in the form of the connector, not saved yet, instead of the entry of the store
+   * its settings select (a throwaway connector testing the form)
+   */
+  trustFormServerIdentity(identity: ServerIdentity | null): void {
+    this.formServerIdentity = identity;
   }
 
   /** Whether the connector refused its server at its last connection, its identity being pending until a user trusts it. */

@@ -46,6 +46,7 @@
             <span class="badge text-bg-success mt-2" id="server-trusted" translate="server-trust.test-connection.trusted"></span>
           } @else if (serverTrust()) {
             <p class="mt-3 mb-0" translate="server-trust.modal.compare" [translateParams]="{ type: serverIdentity.identity.type }"></p>
+            <p class="mt-2 mb-0" id="server-trust-store-hint" [translate]="'server-trust.store-hint.' + serverIdentity.identity.type"></p>
           } @else {
             <p
               class="mt-3 mb-0 text-body-secondary"

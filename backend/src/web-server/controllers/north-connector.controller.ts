@@ -91,7 +91,11 @@ export class NorthConnectorController extends Controller {
   @Get('/{northId}')
   findById(@Path() northId: string, @Request() request: CustomExpressRequest): NorthConnectorDTO {
     const northService = request.services.northService as NorthService;
-    return toNorthConnectorDTO(northService.findById(northId), id => request.services.userService.getUserInfo(id)) as NorthConnectorDTO;
+    return toNorthConnectorDTO(
+      northService.findById(northId),
+      id => request.services.userService.getUserInfo(id),
+      id => request.services.certificateService.findEntry(id)
+    ) as NorthConnectorDTO;
   }
 
   /**
@@ -107,8 +111,10 @@ export class NorthConnectorController extends Controller {
     @Request() request: CustomExpressRequest
   ): Promise<NorthConnectorDTO> {
     const northService = request.services.northService as NorthService;
-    return toNorthConnectorDTO(await northService.create(command, duplicate || null, request.user.id), id =>
-      request.services.userService.getUserInfo(id)
+    return toNorthConnectorDTO(
+      await northService.create(command, duplicate || null, request.user.id),
+      id => request.services.userService.getUserInfo(id),
+      id => request.services.certificateService.findEntry(id)
     ) as NorthConnectorDTO;
   }
 
@@ -253,7 +259,7 @@ export class NorthConnectorController extends Controller {
   ): Promise<OIBusConnectionTestResult> {
     const northService = request.services.northService as NorthService;
     try {
-      return await northService.testNorth(northId, northType, command, trustedFingerprint ?? null, null, withServerIdentity ?? false);
+      return await northService.testNorth(northId, northType, command, trustedFingerprint ?? null, withServerIdentity ?? false);
     } catch (error: unknown) {
       throw new OIBusTestingError((error as Error).message);
     }

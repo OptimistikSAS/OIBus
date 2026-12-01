@@ -26,7 +26,7 @@ import {
   testOIAnalyticsConnection,
   toRegistrationNotTrustedError
 } from '../utils-oianalytics';
-import { TlsServerTrust } from '../utils-tls';
+import { TlsServerTrust, TrustStore } from '../utils-tls';
 import { OIAnalyticsCheckRegistrationDTO, OIAnalyticsFetchCommandDTO, OIAnalyticsTokensDTO } from './oianalytics.model';
 
 const OIANALYTICS_TIMEOUT = 30_000;
@@ -105,7 +105,7 @@ export const toFormRegistration = (command: RegistrationSettingsCommandDTO): OIA
 export default class OIAnalyticsClient {
   private pending: PresentedServerIdentity | null = null;
 
-  constructor(private readonly findCertificate: (certificateId: string) => { certificate: string }) {}
+  constructor(private readonly store: TrustStore) {}
 
   /**
    * The identity OIAnalytics presented at the last request refused because its certificate does not validate as the
@@ -125,7 +125,7 @@ export default class OIAnalyticsClient {
     return new TlsServerTrust(
       () => getOIAnalyticsTlsSettings(true, registration, null),
       () => formIdentity,
-      certificateId => this.findCertificate(certificateId),
+      this.store,
       () => getOIAnalyticsProbeTarget(true, registration, null, OIANALYTICS_TIMEOUT),
       (identity, status) => {
         if (refuse) {

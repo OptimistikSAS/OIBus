@@ -90,7 +90,6 @@ const buildConfiguration = (
   type: 'mongodb',
   description: 'my test connector',
   enabled: true,
-  serverTrust: { identity: null },
   settings: {
     connectionString: 'mongodb://localhost:27017/db',
     connectionTimeout: 1000,

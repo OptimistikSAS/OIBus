@@ -58,7 +58,6 @@ const configuration: SouthConnectorEntity<SouthEtherNetIPSettings, SouthEtherNet
   type: 'ethernet-ip',
   description: 'my test connector',
   enabled: true,
-  serverTrust: { identity: null },
   settings: {
     host: '192.168.1.10',
     slot: 0,

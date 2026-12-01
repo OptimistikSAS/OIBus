@@ -5,13 +5,16 @@ import { before, describe, it } from 'node:test';
 
 import { ServerIdentity, X509ServerIdentityDetails } from '../../shared/model/domain/server-identity.model';
 
-import { createTestCertificate } from '../tests/utils/certificate-utils';
+import { createTestCertificate, type TestCertificate } from '../tests/utils/certificate-utils';
 import { encryptionService } from './encryption.service';
 import {
+  checkServerNotRevoked,
   describeServerIdentity,
   getServerIdentityTrustStatus,
+  isChainTrusted,
   NO_SERVER_TRUST,
   sameFingerprint,
+  SERVER_REVOKED_ERROR_CODE,
   toSshHostKeyServerIdentity,
   toTrustedServerIdentity,
   toX509ServerIdentity
@@ -73,7 +76,8 @@ describe('Service utils server identity', () => {
           uris: [`urn:${os.hostname()}:OIBus`],
           dnsNames: [os.hostname(), 'localhost'],
           ipAddresses: ['127.0.0.1', '0:0:0:0:0:0:0:1'],
-          selfSigned: true
+          selfSigned: true,
+          certificate: x509.toString()
         }
       });
     });
@@ -120,13 +124,16 @@ describe('Service utils server identity', () => {
       assert.deepStrictEqual(toSshHostKeyServerIdentity(hostKey), {
         type: 'ssh-host-key',
         fingerprint: `SHA256:${crypto.createHash('sha256').update(hostKey).digest('base64').replace(/=+$/, '')}`,
-        details: { keyType: 'ssh-ed25519' }
+        details: { keyType: 'ssh-ed25519', publicKey: `ssh-ed25519 ${hostKey.toString('base64')}` }
       });
     });
 
     it('should give an unknown key type for a malformed host key', () => {
-      assert.deepStrictEqual(toSshHostKeyServerIdentity(Buffer.from([0, 0, 0, 50, 1])).details, { keyType: 'unknown' });
-      assert.deepStrictEqual(toSshHostKeyServerIdentity(Buffer.from([1])).details, { keyType: 'unknown' });
+      assert.deepStrictEqual(toSshHostKeyServerIdentity(Buffer.from([0, 0, 0, 50, 1])).details, {
+        keyType: 'unknown',
+        publicKey: 'unknown AAAAMgE='
+      });
+      assert.strictEqual((toSshHostKeyServerIdentity(Buffer.from([1])).details as { keyType: string }).keyType, 'unknown');
     });
   });
 
@@ -163,15 +170,117 @@ describe('Service utils server identity', () => {
     });
   });
 
-  it('should give a trusted identity, without the other fields of the identity', () => {
-    const identity = { type: 'x509', fingerprint: 'AB:CD', details: { keyType: 'rsa' }, extra: true } as ServerIdentity;
+  describe('toTrustedServerIdentity', () => {
+    const entry = { id: 'id', name: 'Server', createdBy: 'admin', createdAt: '2026-01-01T00:00:00.000Z', publicKey: '', certificate: '' };
 
-    assert.deepStrictEqual(toTrustedServerIdentity(identity, 'admin', '2026-01-01T00:00:00.000Z'), {
-      type: 'x509',
-      fingerprint: 'AB:CD',
-      details: { keyType: 'rsa' },
-      trustedBy: 'admin',
-      trustedAt: '2026-01-01T00:00:00.000Z'
+    it('should give the identity a certificate of the store trusts, with who added it to the store', () => {
+      const pem = new crypto.X509Certificate(issuedCertificate).toString();
+
+      assert.deepStrictEqual(toTrustedServerIdentity({ ...entry, format: 'x509', certificate: pem }), {
+        ...toX509ServerIdentity(issuedCertificate),
+        certificateId: 'id',
+        certificateName: 'Server',
+        trustedBy: 'admin',
+        trustedAt: '2026-01-01T00:00:00.000Z'
+      });
+    });
+
+    it('should tell a certification authority of the store validates the certificate of the server', async () => {
+      const authority = await createTestCertificate('My CA', { ca: true });
+
+      const identity = toTrustedServerIdentity({ ...entry, format: 'x509', certificate: authority.certificate });
+      assert.strictEqual((identity.details as X509ServerIdentityDetails).certificationAuthority, true);
+      assert.strictEqual(identity.fingerprint, new crypto.X509Certificate(authority.certificate).fingerprint256);
+    });
+
+    it('should give the identity a host key of the store trusts', () => {
+      const hostKey = toHostKey('ssh-ed25519', crypto.randomBytes(36));
+
+      assert.deepStrictEqual(toTrustedServerIdentity({ ...entry, format: 'ssh', publicKey: `ssh-ed25519 ${hostKey.toString('base64')}` }), {
+        ...toSshHostKeyServerIdentity(hostKey),
+        certificateId: 'id',
+        certificateName: 'Server',
+        trustedBy: 'admin',
+        trustedAt: '2026-01-01T00:00:00.000Z'
+      });
+    });
+  });
+
+  describe('isChainTrusted', () => {
+    const day = 24 * 3600_000;
+    let root: TestCertificate;
+    let intermediate: TestCertificate;
+    let leaf: TestCertificate;
+    let other: TestCertificate;
+
+    before(async () => {
+      root = await createTestCertificate('Root CA', { ca: true });
+      intermediate = await createTestCertificate('Intermediate CA', { ca: true, issuer: root });
+      leaf = await createTestCertificate('server', { issuer: intermediate });
+      other = await createTestCertificate('server');
+    });
+
+    it('should trust the certificate of the server itself', () => {
+      assert.strictEqual(isChainTrusted([leaf.der], leaf.certificate), true);
+      assert.strictEqual(isChainTrusted([other.der], leaf.certificate), false);
+      // whatever its chain
+      assert.strictEqual(isChainTrusted([leaf.der, intermediate.der], leaf.certificate), true);
+    });
+
+    it('should trust the certificates a certification authority issued, directly or through the chain presented', () => {
+      assert.strictEqual(isChainTrusted([leaf.der], intermediate.certificate), true);
+      assert.strictEqual(isChainTrusted([leaf.der, intermediate.der], root.certificate), true);
+      assert.strictEqual(isChainTrusted([intermediate.der], root.certificate), true);
+      // the intermediate authority is missing from the chain
+      assert.strictEqual(isChainTrusted([leaf.der], root.certificate), false);
+      assert.strictEqual(isChainTrusted([other.der], root.certificate), false);
+      assert.strictEqual(isChainTrusted([], root.certificate), false);
+    });
+
+    it('should not trust a certificate presented as an authority which is not one', async () => {
+      // the certificate of a server is not an authority, even when its key signed another certificate
+      const notAuthority = await createTestCertificate('not a CA', { ca: false, issuer: root });
+      const issuedByIt = await createTestCertificate('server', { issuer: notAuthority });
+
+      assert.strictEqual(isChainTrusted([issuedByIt.der, notAuthority.der], root.certificate), false);
+      assert.strictEqual(isChainTrusted([issuedByIt.der], notAuthority.certificate), false);
+    });
+
+    it('should not trust a chain with a certificate out of its validity period', async () => {
+      const now = new Date();
+      assert.strictEqual(isChainTrusted([leaf.der], intermediate.certificate, new Date(now.getTime() + 2 * 365 * day)), false);
+      const expired = await createTestCertificate('expired', {
+        issuer: intermediate,
+        notBefore: new Date(now.getTime() - 3 * day),
+        notAfter: new Date(now.getTime() - day)
+      });
+      assert.strictEqual(isChainTrusted([expired.der], intermediate.certificate), false);
+    });
+  });
+
+  describe('checkServerNotRevoked', () => {
+    const revocationList = { findRevoked: (fingerprint: string) => (fingerprint.startsWith('RE') ? { name: 'Revoked' } : null) };
+
+    it('should refuse a server presenting a certificate or a host key revoked in the store', () => {
+      assert.deepStrictEqual(
+        checkServerNotRevoked(['RE:01'], revocationList),
+        Object.assign(new Error('The server presents the certificate RE:01, revoked in the certificate store ("Revoked")'), {
+          code: SERVER_REVOKED_ERROR_CODE
+        })
+      );
+      assert.strictEqual(
+        checkServerNotRevoked(['AB:CD', 'RE:02'], revocationList)!.message,
+        'The server presents the certificate of the authority RE:02, revoked in the certificate store ("Revoked")'
+      );
+      assert.strictEqual(
+        checkServerNotRevoked(['SHA256:x'], { findRevoked: () => ({ name: 'Key' }) })!.message,
+        'The server presents the host key SHA256:x, revoked in the certificate store ("Key")'
+      );
+    });
+
+    it('should accept a server presenting nothing revoked', () => {
+      assert.strictEqual(checkServerNotRevoked(['AB:CD', 'EF:01'], revocationList), null);
+      assert.strictEqual(checkServerNotRevoked([], revocationList), null);
     });
   });
 

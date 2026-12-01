@@ -2358,17 +2358,12 @@
 					},
 					"serverIdentity": {
 						"$ref": "#/components/schemas/ServerIdentityType",
-						"description": "The kind of identity the server of this connector type presents, when the connector checks it: the connector refuses a\nserver whose identity is not trusted. UI capability flag — mirrors the connector's `retrieveServerIdentity()` (which\nmay still return none with some settings, as OPC UA with the security mode None).",
+						"description": "The kind of identity the server of this connector type presents, when the connector checks it: the connector refuses a\nserver whose identity is not trusted by the entry of the certificate store its settings select (`trustedCertificateId`\nfor a certificate, `trustedHostKeyId` for the host key of an SSH server). UI capability flag — mirrors the connector's `retrieveServerIdentity()` (which\nmay still return none with some settings, as OPC UA with the security mode None).",
 						"example": "x509"
-					},
-					"serverTrustInCertificateStore": {
-						"type": "boolean",
-						"description": "Whether the identity of the server is trusted through a certificate of the certificate store (a certification authority,\nor the certificate of the server), selected in the settings (`trustedCertificateId`), instead of the trust of the\nconnector itself: the TLS connectors.",
-						"example": true
 					},
 					"serverTrustSettingsKey": {
 						"type": "string",
-						"description": "The key of the object attribute of the settings holding `certificateValidation` and `trustedCertificateId`, when they are\nnot at the root of the settings: the specific settings of the OIAnalytics connectors, which use the registration of OIBus\nwith OIAnalytics instead while this attribute is disabled.",
+						"description": "The key of the object attribute of the settings holding the entry of the certificate store trusted (with\n`certificateValidation` for a TLS connector), when they are not at the root of the settings: the specific settings of the OIAnalytics connectors, which use the registration of OIBus\nwith OIAnalytics instead while this attribute is disabled.",
 						"example": "specificSettings"
 					},
 					"settings": {
@@ -3427,12 +3422,12 @@
 					},
 					"certificationAuthority": {
 						"type": "boolean",
-						"description": "Whether the certificate is a certification authority trusted by a connector: the certificate of its server is validated\nagainst it, rather than compared with it. Only set on the identity trusted by a connector trusting a certificate of the\nstore.",
+						"description": "Whether the certificate is a certification authority trusted by a connector: the certificate of its server is validated\nagainst it, rather than compared with it. Only set on the identity a connector trusts.",
 						"example": false
 					},
 					"certificate": {
 						"type": "string",
-						"description": "The certificate itself (PEM), for the connectors trusting a certificate of the store (the TLS connectors): trusting the\nidentity adds it to the store.",
+						"description": "The certificate itself (PEM): trusting the identity adds it to the certificate store, and selects it in the settings of\nthe connector.",
 						"example": "-----BEGIN CERTIFICATE-----\nMIIDXTCCAkWgAwIBAgIJAKoK/heBjcOuMA0GCSqGSIb3DQEBBQUAMEUx...\n-----END CERTIFICATE-----"
 					}
 				},
@@ -3457,6 +3452,11 @@
 						"type": "string",
 						"description": "The algorithm of the key.",
 						"example": "ssh-ed25519"
+					},
+					"publicKey": {
+						"type": "string",
+						"description": "The host key itself, in the OpenSSH format (its algorithm, then the key in base64): trusting the identity adds it to the\ncertificate store, and selects it in the settings of the connector.",
+						"example": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"
 					}
 				},
 				"required": [
@@ -3466,7 +3466,7 @@
 				"additionalProperties": false
 			},
 			"TrustedServerIdentityDTO": {
-				"description": "An identity trusted for a connector, with who trusted it and when.",
+				"description": "An identity trusted for a connector: the entry of the certificate store its settings select, with who added it to the\nstore and when.",
 				"properties": {
 					"type": {
 						"$ref": "#/components/schemas/ServerIdentityType",
@@ -3489,13 +3489,23 @@
 						],
 						"description": "What the identity says about the server, depending on its type."
 					},
+					"certificateId": {
+						"type": "string",
+						"description": "The id of the entry of the certificate store trusted.",
+						"example": "certificateId"
+					},
+					"certificateName": {
+						"type": "string",
+						"description": "The name of the entry of the certificate store trusted.",
+						"example": "My OPC UA server"
+					},
 					"trustedBy": {
 						"$ref": "#/components/schemas/UserInfo",
-						"description": "The user who trusted the identity."
+						"description": "The user who added the entry to the certificate store."
 					},
 					"trustedAt": {
 						"$ref": "#/components/schemas/Instant",
-						"description": "When the identity was trusted.",
+						"description": "When the entry was added to the certificate store.",
 						"example": "2026-01-01T00:00:00.000Z"
 					}
 				},
@@ -3503,6 +3513,8 @@
 					"type",
 					"fingerprint",
 					"details",
+					"certificateId",
+					"certificateName",
 					"trustedBy",
 					"trustedAt"
 				],
@@ -3598,7 +3610,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustDTO",
-						"description": "The trust of the connector in the identity of its server, for the connectors which check it (OPC UA with a security\nmode other than None, SFTP)."
+						"description": "The trust of the connector in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
 					}
 				},
 				"required": [
@@ -4259,7 +4271,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustDTO",
-						"description": "The trust of the connector in the identity of its server, for the connectors which check it (OPC UA with a security\nmode other than None, SFTP)."
+						"description": "The trust of the connector in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
 					}
 				},
 				"required": [
@@ -4782,7 +4794,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustDTO",
-						"description": "The trust of the connector in the identity of its server, for the connectors which check it (OPC UA with a security\nmode other than None, SFTP)."
+						"description": "The trust of the connector in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
 					}
 				},
 				"required": [
@@ -5324,7 +5336,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustDTO",
-						"description": "The trust of the connector in the identity of its server, for the connectors which check it (OPC UA with a security\nmode other than None, SFTP)."
+						"description": "The trust of the connector in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
 					}
 				},
 				"required": [
@@ -5887,7 +5899,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustDTO",
-						"description": "The trust of the connector in the identity of its server, for the connectors which check it (OPC UA with a security\nmode other than None, SFTP)."
+						"description": "The trust of the connector in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
 					}
 				},
 				"required": [
@@ -6462,7 +6474,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustDTO",
-						"description": "The trust of the connector in the identity of its server, for the connectors which check it (OPC UA with a security\nmode other than None, SFTP)."
+						"description": "The trust of the connector in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
 					}
 				},
 				"required": [
@@ -7085,7 +7097,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustDTO",
-						"description": "The trust of the connector in the identity of its server, for the connectors which check it (OPC UA with a security\nmode other than None, SFTP)."
+						"description": "The trust of the connector in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
 					}
 				},
 				"required": [
@@ -7686,7 +7698,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustDTO",
-						"description": "The trust of the connector in the identity of its server, for the connectors which check it (OPC UA with a security\nmode other than None, SFTP)."
+						"description": "The trust of the connector in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
 					}
 				},
 				"required": [
@@ -8277,7 +8289,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustDTO",
-						"description": "The trust of the connector in the identity of its server, for the connectors which check it (OPC UA with a security\nmode other than None, SFTP)."
+						"description": "The trust of the connector in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
 					}
 				},
 				"required": [
@@ -8912,7 +8924,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustDTO",
-						"description": "The trust of the connector in the identity of its server, for the connectors which check it (OPC UA with a security\nmode other than None, SFTP)."
+						"description": "The trust of the connector in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
 					}
 				},
 				"required": [
@@ -9530,7 +9542,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustDTO",
-						"description": "The trust of the connector in the identity of its server, for the connectors which check it (OPC UA with a security\nmode other than None, SFTP)."
+						"description": "The trust of the connector in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
 					}
 				},
 				"required": [
@@ -10111,7 +10123,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustDTO",
-						"description": "The trust of the connector in the identity of its server, for the connectors which check it (OPC UA with a security\nmode other than None, SFTP)."
+						"description": "The trust of the connector in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
 					}
 				},
 				"required": [
@@ -10727,7 +10739,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustDTO",
-						"description": "The trust of the connector in the identity of its server, for the connectors which check it (OPC UA with a security\nmode other than None, SFTP)."
+						"description": "The trust of the connector in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
 					}
 				},
 				"required": [
@@ -11318,7 +11330,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustDTO",
-						"description": "The trust of the connector in the identity of its server, for the connectors which check it (OPC UA with a security\nmode other than None, SFTP)."
+						"description": "The trust of the connector in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
 					}
 				},
 				"required": [
@@ -11891,7 +11903,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustDTO",
-						"description": "The trust of the connector in the identity of its server, for the connectors which check it (OPC UA with a security\nmode other than None, SFTP)."
+						"description": "The trust of the connector in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
 					}
 				},
 				"required": [
@@ -12290,6 +12302,10 @@
 						"type": "string",
 						"nullable": true
 					},
+					"trustedCertificateId": {
+						"type": "string",
+						"nullable": true
+					},
 					"maxParallelRun": {
 						"type": "number",
 						"format": "double"
@@ -12583,7 +12599,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustDTO",
-						"description": "The trust of the connector in the identity of its server, for the connectors which check it (OPC UA with a security\nmode other than None, SFTP)."
+						"description": "The trust of the connector in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
 					}
 				},
 				"required": [
@@ -13208,7 +13224,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustDTO",
-						"description": "The trust of the connector in the identity of its server, for the connectors which check it (OPC UA with a security\nmode other than None, SFTP)."
+						"description": "The trust of the connector in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
 					}
 				},
 				"required": [
@@ -13736,7 +13752,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustDTO",
-						"description": "The trust of the connector in the identity of its server, for the connectors which check it (OPC UA with a security\nmode other than None, SFTP)."
+						"description": "The trust of the connector in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
 					}
 				},
 				"required": [
@@ -14373,7 +14389,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustDTO",
-						"description": "The trust of the connector in the identity of its server, for the connectors which check it (OPC UA with a security\nmode other than None, SFTP)."
+						"description": "The trust of the connector in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
 					}
 				},
 				"required": [
@@ -15305,7 +15321,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustDTO",
-						"description": "The trust of the connector in the identity of its server, for the connectors which check it (OPC UA with a security\nmode other than None, SFTP)."
+						"description": "The trust of the connector in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
 					}
 				},
 				"required": [
@@ -15851,7 +15867,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustDTO",
-						"description": "The trust of the connector in the identity of its server, for the connectors which check it (OPC UA with a security\nmode other than None, SFTP)."
+						"description": "The trust of the connector in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
 					}
 				},
 				"required": [
@@ -16125,6 +16141,10 @@
 						"type": "number",
 						"format": "double"
 					},
+					"trustedHostKeyId": {
+						"type": "string",
+						"nullable": true
+					},
 					"authentication": {
 						"$ref": "#/components/schemas/SouthSFTPSettingsAuthentication"
 					},
@@ -16150,6 +16170,7 @@
 				"required": [
 					"host",
 					"port",
+					"trustedHostKeyId",
 					"authentication",
 					"username",
 					"retryInterval"
@@ -16421,7 +16442,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustDTO",
-						"description": "The trust of the connector in the identity of its server, for the connectors which check it (OPC UA with a security\nmode other than None, SFTP)."
+						"description": "The trust of the connector in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
 					}
 				},
 				"required": [
@@ -16987,7 +17008,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustDTO",
-						"description": "The trust of the connector in the identity of its server, for the connectors which check it (OPC UA with a security\nmode other than None, SFTP)."
+						"description": "The trust of the connector in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
 					}
 				},
 				"required": [
@@ -17801,8 +17822,8 @@
 				"type": "object",
 				"additionalProperties": false
 			},
-			"ServerIdentityCommandDTO": {
-				"description": "An identity trusted for a connector, as a connector is created or updated. Who trusted it and when are only kept by a\nconfiguration import: otherwise, an identity other than the one already trusted is trusted by the user saving the\nconnector.",
+			"ServerIdentity": {
+				"description": "The identity a server presents to a connector: what a user trusts, and what the connector compares at each connection.",
 				"properties": {
 					"type": {
 						"$ref": "#/components/schemas/ServerIdentityType",
@@ -17824,16 +17845,6 @@
 							}
 						],
 						"description": "What the identity says about the server, depending on its type."
-					},
-					"trustedBy": {
-						"type": "string",
-						"description": "The user who trusted the identity, kept by a configuration import.",
-						"example": "admin"
-					},
-					"trustedAt": {
-						"$ref": "#/components/schemas/Instant",
-						"description": "When the identity was trusted, kept by a configuration import.",
-						"example": "2026-01-01T00:00:00.000Z"
 					}
 				},
 				"required": [
@@ -17845,16 +17856,16 @@
 				"additionalProperties": false
 			},
 			"ServerTrustCommandDTO": {
-				"description": "The trust of a connector in the identity of its server, as a connector is created or updated.",
+				"description": "The identity of its server trusted in the form of a connector, after a connection test, as the connector is created or\nupdated: the certificate or the host key it holds is added to the certificate store (or the entry of the store with the\nsame fingerprint is reused), and selected in the settings of the connector.",
 				"properties": {
 					"identity": {
 						"allOf": [
 							{
-								"$ref": "#/components/schemas/ServerIdentityCommandDTO"
+								"$ref": "#/components/schemas/ServerIdentity"
 							}
 						],
 						"nullable": true,
-						"description": "The identity to trust, `null` to trust none."
+						"description": "The identity to trust, with its certificate (`details.certificate`) or its host key (`details.publicKey`): `null` to\nkeep the entry of the store the settings select."
 					}
 				},
 				"required": [
@@ -17914,7 +17925,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the connector in the identity of its server (see the connection test). Omitted, the trust of the connector\nis kept as it is (or none for a new connector)."
+						"description": "The identity of its server trusted in the form of the connector, after a connection test: added to the certificate\nstore and selected in the settings. Omitted, the settings select the entry of the store trusted."
 					}
 				},
 				"required": [
@@ -18009,39 +18020,6 @@
 					"numberOfFilesRetrieved",
 					"lastValueRetrieved",
 					"lastFileRetrieved"
-				],
-				"type": "object",
-				"additionalProperties": false
-			},
-			"ServerIdentity": {
-				"description": "The identity a server presents to a connector: what a user trusts, and what the connector compares at each connection.",
-				"properties": {
-					"type": {
-						"$ref": "#/components/schemas/ServerIdentityType",
-						"description": "The kind of identity.",
-						"example": "x509"
-					},
-					"fingerprint": {
-						"type": "string",
-						"description": "The SHA-256 fingerprint, the only part compared at each connection, in the format of the tools of its kind, to be\ncompared with the server: colon-separated hexadecimal for a certificate, `SHA256:` followed by base64 for an SSH host\nkey (as `ssh-keygen -l` shows it).",
-						"example": "AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89"
-					},
-					"details": {
-						"anyOf": [
-							{
-								"$ref": "#/components/schemas/X509ServerIdentityDetails"
-							},
-							{
-								"$ref": "#/components/schemas/SshHostKeyServerIdentityDetails"
-							}
-						],
-						"description": "What the identity says about the server, depending on its type."
-					}
-				},
-				"required": [
-					"type",
-					"fingerprint",
-					"details"
 				],
 				"type": "object",
 				"additionalProperties": false
@@ -26588,7 +26566,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the connector in the identity of its server (see the connection test). Omitted, the trust of the connector\nis kept as it is (or none for a new connector)."
+						"description": "The identity of its server trusted in the form of the connector, after a connection test: added to the certificate\nstore and selected in the settings. Omitted, the settings select the entry of the store trusted."
 					}
 				},
 				"required": [
@@ -26846,7 +26824,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the connector in the identity of its server (see the connection test). Omitted, the trust of the connector\nis kept as it is (or none for a new connector)."
+						"description": "The identity of its server trusted in the form of the connector, after a connection test: added to the certificate\nstore and selected in the settings. Omitted, the settings select the entry of the store trusted."
 					}
 				},
 				"required": [
@@ -27104,7 +27082,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the connector in the identity of its server (see the connection test). Omitted, the trust of the connector\nis kept as it is (or none for a new connector)."
+						"description": "The identity of its server trusted in the form of the connector, after a connection test: added to the certificate\nstore and selected in the settings. Omitted, the settings select the entry of the store trusted."
 					}
 				},
 				"required": [
@@ -27362,7 +27340,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the connector in the identity of its server (see the connection test). Omitted, the trust of the connector\nis kept as it is (or none for a new connector)."
+						"description": "The identity of its server trusted in the form of the connector, after a connection test: added to the certificate\nstore and selected in the settings. Omitted, the settings select the entry of the store trusted."
 					}
 				},
 				"required": [
@@ -27620,7 +27598,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the connector in the identity of its server (see the connection test). Omitted, the trust of the connector\nis kept as it is (or none for a new connector)."
+						"description": "The identity of its server trusted in the form of the connector, after a connection test: added to the certificate\nstore and selected in the settings. Omitted, the settings select the entry of the store trusted."
 					}
 				},
 				"required": [
@@ -27878,7 +27856,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the connector in the identity of its server (see the connection test). Omitted, the trust of the connector\nis kept as it is (or none for a new connector)."
+						"description": "The identity of its server trusted in the form of the connector, after a connection test: added to the certificate\nstore and selected in the settings. Omitted, the settings select the entry of the store trusted."
 					}
 				},
 				"required": [
@@ -28136,7 +28114,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the connector in the identity of its server (see the connection test). Omitted, the trust of the connector\nis kept as it is (or none for a new connector)."
+						"description": "The identity of its server trusted in the form of the connector, after a connection test: added to the certificate\nstore and selected in the settings. Omitted, the settings select the entry of the store trusted."
 					}
 				},
 				"required": [
@@ -28394,7 +28372,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the connector in the identity of its server (see the connection test). Omitted, the trust of the connector\nis kept as it is (or none for a new connector)."
+						"description": "The identity of its server trusted in the form of the connector, after a connection test: added to the certificate\nstore and selected in the settings. Omitted, the settings select the entry of the store trusted."
 					}
 				},
 				"required": [
@@ -28652,7 +28630,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the connector in the identity of its server (see the connection test). Omitted, the trust of the connector\nis kept as it is (or none for a new connector)."
+						"description": "The identity of its server trusted in the form of the connector, after a connection test: added to the certificate\nstore and selected in the settings. Omitted, the settings select the entry of the store trusted."
 					}
 				},
 				"required": [
@@ -28910,7 +28888,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the connector in the identity of its server (see the connection test). Omitted, the trust of the connector\nis kept as it is (or none for a new connector)."
+						"description": "The identity of its server trusted in the form of the connector, after a connection test: added to the certificate\nstore and selected in the settings. Omitted, the settings select the entry of the store trusted."
 					}
 				},
 				"required": [
@@ -29168,7 +29146,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the connector in the identity of its server (see the connection test). Omitted, the trust of the connector\nis kept as it is (or none for a new connector)."
+						"description": "The identity of its server trusted in the form of the connector, after a connection test: added to the certificate\nstore and selected in the settings. Omitted, the settings select the entry of the store trusted."
 					}
 				},
 				"required": [
@@ -29426,7 +29404,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the connector in the identity of its server (see the connection test). Omitted, the trust of the connector\nis kept as it is (or none for a new connector)."
+						"description": "The identity of its server trusted in the form of the connector, after a connection test: added to the certificate\nstore and selected in the settings. Omitted, the settings select the entry of the store trusted."
 					}
 				},
 				"required": [
@@ -29684,7 +29662,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the connector in the identity of its server (see the connection test). Omitted, the trust of the connector\nis kept as it is (or none for a new connector)."
+						"description": "The identity of its server trusted in the form of the connector, after a connection test: added to the certificate\nstore and selected in the settings. Omitted, the settings select the entry of the store trusted."
 					}
 				},
 				"required": [
@@ -29942,7 +29920,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the connector in the identity of its server (see the connection test). Omitted, the trust of the connector\nis kept as it is (or none for a new connector)."
+						"description": "The identity of its server trusted in the form of the connector, after a connection test: added to the certificate\nstore and selected in the settings. Omitted, the settings select the entry of the store trusted."
 					}
 				},
 				"required": [
@@ -30200,7 +30178,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the connector in the identity of its server (see the connection test). Omitted, the trust of the connector\nis kept as it is (or none for a new connector)."
+						"description": "The identity of its server trusted in the form of the connector, after a connection test: added to the certificate\nstore and selected in the settings. Omitted, the settings select the entry of the store trusted."
 					}
 				},
 				"required": [
@@ -30458,7 +30436,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the connector in the identity of its server (see the connection test). Omitted, the trust of the connector\nis kept as it is (or none for a new connector)."
+						"description": "The identity of its server trusted in the form of the connector, after a connection test: added to the certificate\nstore and selected in the settings. Omitted, the settings select the entry of the store trusted."
 					}
 				},
 				"required": [
@@ -30716,7 +30694,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the connector in the identity of its server (see the connection test). Omitted, the trust of the connector\nis kept as it is (or none for a new connector)."
+						"description": "The identity of its server trusted in the form of the connector, after a connection test: added to the certificate\nstore and selected in the settings. Omitted, the settings select the entry of the store trusted."
 					}
 				},
 				"required": [
@@ -30974,7 +30952,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the connector in the identity of its server (see the connection test). Omitted, the trust of the connector\nis kept as it is (or none for a new connector)."
+						"description": "The identity of its server trusted in the form of the connector, after a connection test: added to the certificate\nstore and selected in the settings. Omitted, the settings select the entry of the store trusted."
 					}
 				},
 				"required": [
@@ -31232,7 +31210,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the connector in the identity of its server (see the connection test). Omitted, the trust of the connector\nis kept as it is (or none for a new connector)."
+						"description": "The identity of its server trusted in the form of the connector, after a connection test: added to the certificate\nstore and selected in the settings. Omitted, the settings select the entry of the store trusted."
 					}
 				},
 				"required": [
@@ -31490,7 +31468,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the connector in the identity of its server (see the connection test). Omitted, the trust of the connector\nis kept as it is (or none for a new connector)."
+						"description": "The identity of its server trusted in the form of the connector, after a connection test: added to the certificate\nstore and selected in the settings. Omitted, the settings select the entry of the store trusted."
 					}
 				},
 				"required": [
@@ -31748,7 +31726,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the connector in the identity of its server (see the connection test). Omitted, the trust of the connector\nis kept as it is (or none for a new connector)."
+						"description": "The identity of its server trusted in the form of the connector, after a connection test: added to the certificate\nstore and selected in the settings. Omitted, the settings select the entry of the store trusted."
 					}
 				},
 				"required": [
@@ -32006,7 +31984,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the connector in the identity of its server (see the connection test). Omitted, the trust of the connector\nis kept as it is (or none for a new connector)."
+						"description": "The identity of its server trusted in the form of the connector, after a connection test: added to the certificate\nstore and selected in the settings. Omitted, the settings select the entry of the store trusted."
 					}
 				},
 				"required": [
@@ -32264,7 +32242,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the connector in the identity of its server (see the connection test). Omitted, the trust of the connector\nis kept as it is (or none for a new connector)."
+						"description": "The identity of its server trusted in the form of the connector, after a connection test: added to the certificate\nstore and selected in the settings. Omitted, the settings select the entry of the store trusted."
 					}
 				},
 				"required": [
@@ -33266,7 +33244,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the connector in the identity of its server (see the connection test). Omitted, the trust of the connector\nis kept as it is (or none for a new connector)."
+						"description": "The identity of its server trusted in the form of the connector, after a connection test: added to the certificate\nstore and selected in the settings. Omitted, the settings select the entry of the store trusted."
 					}
 				},
 				"required": [
@@ -33540,7 +33518,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the connector in the identity of its server (see the connection test). Omitted, the trust of the connector\nis kept as it is (or none for a new connector)."
+						"description": "The identity of its server trusted in the form of the connector, after a connection test: added to the certificate\nstore and selected in the settings. Omitted, the settings select the entry of the store trusted."
 					}
 				},
 				"required": [
@@ -33816,7 +33794,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the connector in the identity of its server (see the connection test). Omitted, the trust of the connector\nis kept as it is (or none for a new connector)."
+						"description": "The identity of its server trusted in the form of the connector, after a connection test: added to the certificate\nstore and selected in the settings. Omitted, the settings select the entry of the store trusted."
 					}
 				},
 				"required": [
@@ -34024,7 +34002,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the connector in the identity of its server (see the connection test). Omitted, the trust of the connector\nis kept as it is (or none for a new connector)."
+						"description": "The identity of its server trusted in the form of the connector, after a connection test: added to the certificate\nstore and selected in the settings. Omitted, the settings select the entry of the store trusted."
 					}
 				},
 				"required": [
@@ -34244,7 +34222,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the connector in the identity of its server (see the connection test). Omitted, the trust of the connector\nis kept as it is (or none for a new connector)."
+						"description": "The identity of its server trusted in the form of the connector, after a connection test: added to the certificate\nstore and selected in the settings. Omitted, the settings select the entry of the store trusted."
 					}
 				},
 				"required": [
@@ -34502,7 +34480,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the connector in the identity of its server (see the connection test). Omitted, the trust of the connector\nis kept as it is (or none for a new connector)."
+						"description": "The identity of its server trusted in the form of the connector, after a connection test: added to the certificate\nstore and selected in the settings. Omitted, the settings select the entry of the store trusted."
 					}
 				},
 				"required": [
@@ -34787,7 +34765,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the connector in the identity of its server (see the connection test). Omitted, the trust of the connector\nis kept as it is (or none for a new connector)."
+						"description": "The identity of its server trusted in the form of the connector, after a connection test: added to the certificate\nstore and selected in the settings. Omitted, the settings select the entry of the store trusted."
 					}
 				},
 				"required": [
@@ -35092,7 +35070,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the connector in the identity of its server (see the connection test). Omitted, the trust of the connector\nis kept as it is (or none for a new connector)."
+						"description": "The identity of its server trusted in the form of the connector, after a connection test: added to the certificate\nstore and selected in the settings. Omitted, the settings select the entry of the store trusted."
 					}
 				},
 				"required": [
@@ -35189,6 +35167,10 @@
 						"$ref": "#/components/schemas/NorthOPCUASettingsSecurityPolicy"
 					},
 					"certificateId": {
+						"type": "string",
+						"nullable": true
+					},
+					"trustedCertificateId": {
 						"type": "string",
 						"nullable": true
 					},
@@ -35389,7 +35371,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the connector in the identity of its server (see the connection test). Omitted, the trust of the connector\nis kept as it is (or none for a new connector)."
+						"description": "The identity of its server trusted in the form of the connector, after a connection test: added to the certificate\nstore and selected in the settings. Omitted, the settings select the entry of the store trusted."
 					}
 				},
 				"required": [
@@ -35812,7 +35794,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the connector in the identity of its server (see the connection test). Omitted, the trust of the connector\nis kept as it is (or none for a new connector)."
+						"description": "The identity of its server trusted in the form of the connector, after a connection test: added to the certificate\nstore and selected in the settings. Omitted, the settings select the entry of the store trusted."
 					}
 				},
 				"required": [
@@ -35843,6 +35825,10 @@
 						"type": "number",
 						"format": "double"
 					},
+					"trustedHostKeyId": {
+						"type": "string",
+						"nullable": true
+					},
 					"authentication": {
 						"$ref": "#/components/schemas/NorthSFTPSettingsAuthentication"
 					},
@@ -35867,6 +35853,7 @@
 				"required": [
 					"host",
 					"port",
+					"trustedHostKeyId",
 					"authentication",
 					"username",
 					"remoteFolder"
@@ -36055,7 +36042,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the connector in the identity of its server (see the connection test). Omitted, the trust of the connector\nis kept as it is (or none for a new connector)."
+						"description": "The identity of its server trusted in the form of the connector, after a connection test: added to the certificate\nstore and selected in the settings. Omitted, the settings select the entry of the store trusted."
 					}
 				},
 				"required": [
@@ -36831,11 +36818,11 @@
 					},
 					"southServerTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the South side in the identity of its server (see the connection test). Omitted, it is kept as it is (or\nnone for a new history query)."
+						"description": "The identity of the server of the South side trusted in the form, after a connection test: added to the certificate\nstore and selected in the South settings. Omitted, the settings select the entry of the store trusted."
 					},
 					"northServerTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the North side in the identity of its server. Omitted, it is kept as it is (or none for a new history\nquery)."
+						"description": "The identity of the server of the North side trusted in the form, after a connection test: added to the certificate\nstore and selected in the North settings. Omitted, the settings select the entry of the store trusted."
 					}
 				},
 				"required": [
@@ -41586,17 +41573,12 @@
 					},
 					"serverIdentity": {
 						"$ref": "#/components/schemas/ServerIdentityType",
-						"description": "The kind of identity the server of this connector type presents, when the connector checks it: the connector refuses a\nserver whose identity is not trusted. UI capability flag — mirrors the connector's `retrieveServerIdentity()` (which\nmay still return none with some settings, as OPC UA with the security mode None).",
+						"description": "The kind of identity the server of this connector type presents, when the connector checks it: the connector refuses a\nserver whose identity is not trusted by the entry of the certificate store its settings select (`trustedCertificateId`\nfor a certificate, `trustedHostKeyId` for the host key of an SSH server). UI capability flag — mirrors the connector's `retrieveServerIdentity()` (which\nmay still return none with some settings, as OPC UA with the security mode None).",
 						"example": "x509"
-					},
-					"serverTrustInCertificateStore": {
-						"type": "boolean",
-						"description": "Whether the identity of the server is trusted through a certificate of the certificate store (a certification authority,\nor the certificate of the server), selected in the settings (`trustedCertificateId`), instead of the trust of the\nconnector itself: the TLS connectors.",
-						"example": true
 					},
 					"serverTrustSettingsKey": {
 						"type": "string",
-						"description": "The key of the object attribute of the settings holding `certificateValidation` and `trustedCertificateId`, when they are\nnot at the root of the settings: the specific settings of the OIAnalytics connectors, which use the registration of OIBus\nwith OIAnalytics instead while this attribute is disabled.",
+						"description": "The key of the object attribute of the settings holding the entry of the certificate store trusted (with\n`certificateValidation` for a TLS connector), when they are not at the root of the settings: the specific settings of the OIAnalytics connectors, which use the registration of OIBus\nwith OIAnalytics instead while this attribute is disabled.",
 						"example": "specificSettings"
 					},
 					"settings": {
@@ -42120,7 +42102,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustDTO",
-						"description": "The trust of the connector in the identity of its server, for the connectors which check it (OPC UA with a security\nmode other than None, SFTP)."
+						"description": "The trust of the connector in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
 					}
 				},
 				"required": [
@@ -42336,7 +42318,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustDTO",
-						"description": "The trust of the connector in the identity of its server, for the connectors which check it (OPC UA with a security\nmode other than None, SFTP)."
+						"description": "The trust of the connector in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
 					}
 				},
 				"required": [
@@ -42552,7 +42534,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustDTO",
-						"description": "The trust of the connector in the identity of its server, for the connectors which check it (OPC UA with a security\nmode other than None, SFTP)."
+						"description": "The trust of the connector in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
 					}
 				},
 				"required": [
@@ -42768,7 +42750,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustDTO",
-						"description": "The trust of the connector in the identity of its server, for the connectors which check it (OPC UA with a security\nmode other than None, SFTP)."
+						"description": "The trust of the connector in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
 					}
 				},
 				"required": [
@@ -42984,7 +42966,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustDTO",
-						"description": "The trust of the connector in the identity of its server, for the connectors which check it (OPC UA with a security\nmode other than None, SFTP)."
+						"description": "The trust of the connector in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
 					}
 				},
 				"required": [
@@ -43200,7 +43182,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustDTO",
-						"description": "The trust of the connector in the identity of its server, for the connectors which check it (OPC UA with a security\nmode other than None, SFTP)."
+						"description": "The trust of the connector in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
 					}
 				},
 				"required": [
@@ -43416,7 +43398,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustDTO",
-						"description": "The trust of the connector in the identity of its server, for the connectors which check it (OPC UA with a security\nmode other than None, SFTP)."
+						"description": "The trust of the connector in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
 					}
 				},
 				"required": [
@@ -43632,7 +43614,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustDTO",
-						"description": "The trust of the connector in the identity of its server, for the connectors which check it (OPC UA with a security\nmode other than None, SFTP)."
+						"description": "The trust of the connector in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
 					}
 				},
 				"required": [
@@ -43848,7 +43830,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustDTO",
-						"description": "The trust of the connector in the identity of its server, for the connectors which check it (OPC UA with a security\nmode other than None, SFTP)."
+						"description": "The trust of the connector in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
 					}
 				},
 				"required": [
@@ -44064,7 +44046,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustDTO",
-						"description": "The trust of the connector in the identity of its server, for the connectors which check it (OPC UA with a security\nmode other than None, SFTP)."
+						"description": "The trust of the connector in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
 					}
 				},
 				"required": [
@@ -44280,7 +44262,7 @@
 					},
 					"serverTrust": {
 						"$ref": "#/components/schemas/ServerTrustDTO",
-						"description": "The trust of the connector in the identity of its server, for the connectors which check it (OPC UA with a security\nmode other than None, SFTP)."
+						"description": "The trust of the connector in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
 					}
 				},
 				"required": [
@@ -45344,11 +45326,11 @@
 					},
 					"southServerTrust": {
 						"$ref": "#/components/schemas/ServerTrustDTO",
-						"description": "The trust of the South side in the identity of its server, for the connectors which check it (OPC UA with a security\nmode other than None, SFTP)."
+						"description": "The trust of the South side in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
 					},
 					"northServerTrust": {
 						"$ref": "#/components/schemas/ServerTrustDTO",
-						"description": "The trust of the North side in the identity of its server, for the connectors which check it."
+						"description": "The trust of the North side in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
 					}
 				},
 				"required": [
@@ -48989,11 +48971,11 @@
 					},
 					"southServerTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the South side in the identity of its server (see the connection test). Omitted, it is kept as it is (or\nnone for a new history query)."
+						"description": "The identity of the server of the South side trusted in the form, after a connection test: added to the certificate\nstore and selected in the South settings. Omitted, the settings select the entry of the store trusted."
 					},
 					"northServerTrust": {
 						"$ref": "#/components/schemas/ServerTrustCommandDTO",
-						"description": "The trust of the North side in the identity of its server. Omitted, it is kept as it is (or none for a new history\nquery)."
+						"description": "The identity of the server of the North side trusted in the form, after a connection test: added to the certificate\nstore and selected in the North settings. Omitted, the settings select the entry of the store trusted."
 					},
 					"southType": {
 						"$ref": "#/components/schemas/OIBusSouthType"
@@ -52048,7 +52030,7 @@
 	},
 	"info": {
 		"title": "OIBus API",
-		"version": "4.0.0",
+		"version": "3.9.8",
 		"description": "OIBus API is a RESTful interface for managing industrial data flows. It allows you to configure connectors, schedule data collection, transform and route data, monitor system health, and secure communications. Designed for developers and system integrators, it enables seamless integration between industrial systems and enterprise applications.",
 		"license": {
 			"name": "EUPL"

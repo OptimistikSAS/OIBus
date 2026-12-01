@@ -1,5 +1,3 @@
-import { DateTime } from 'luxon';
-
 import { NorthConnectorCommandDTO, NorthConnectorLightDTO, NorthConnectorTypedDTO } from '../../shared/model/api/north-connector.model';
 import { NorthConnectorManifest, OIBusNorthType } from '../../shared/model/connector/north-manifest.model';
 
@@ -12,12 +10,7 @@ import { OIBusRecordListContent } from '../../shared/model/common/content.model'
 import { GetUserInfo } from '../../shared/model/common/types';
 import { NorthSettings } from '../../shared/model/connector/north-settings.model';
 import { NorthConnectorMetrics, OIBusConnectionTestResult } from '../../shared/model/domain/engine.model';
-import {
-  PresentedServerIdentity,
-  ServerTrust,
-  ServerTrustState,
-  X509ServerIdentityDetails
-} from '../../shared/model/domain/server-identity.model';
+import { PresentedServerIdentity, ServerIdentity, ServerTrust, ServerTrustState } from '../../shared/model/domain/server-identity.model';
 
 import type DataStreamEngine from '../engine/data-stream-engine';
 import { CacheMetadataSource } from '../model/engine.model';
@@ -40,20 +33,20 @@ import type CertificateService from './certificate.service';
 import type OIAnalyticsMessageService from './oia/oianalytics-message.service';
 import { toScanModeDTO } from './scan-mode.service';
 import {
-  getCertificateStoreTrustSettings,
-  resolveTestedServerTrust,
+  getStoreTrustSettings,
+  resolveFormServerIdentity,
   retrievePresentedServerIdentity,
   retrieveServerIdentityToTrust,
   testConnectionWithServerIdentity,
-  toCertificateStoreServerTrust,
-  toServerTrust,
   toServerTrustDTO,
-  trustFormCertificateInStore
+  toStoreServerTrust,
+  toTrustedEntrySettings,
+  trustFormIdentityInStore
 } from './server-trust.utils';
 import { toSouthConnectorLightDTO, toSouthItemLightDTO } from './south.service';
 import TransformerService, { toTransformerDTO } from './transformer.service';
 import { checkScanMode } from './utils';
-import { NO_SERVER_TRUST, toTrustedServerIdentity } from './utils-server-identity';
+import { TrustedStoreEntry } from './utils-server-identity';
 
 export default class NorthService {
   constructor(
@@ -114,12 +107,8 @@ export default class NorthService {
       northEntity,
       command,
       this.retrieveSecretsFromNorth(retrieveSecretsFromNorth, manifest),
-      this.scanModeRepository.findAll(),
-      createdBy
+      this.scanModeRepository.findAll()
     );
-    // A new connector, even copied from another one, only trusts the identity its command sends: the one the connector
-    // copied trusts may not be the identity of the server of the copy
-    const serverTrust = toServerTrust(command.serverTrust, null, createdBy);
     northEntity.createdBy = createdBy;
     northEntity.updatedBy = createdBy;
     const transformers = this.transformerService.findAll();
@@ -135,8 +124,8 @@ export default class NorthService {
         source: this.transformerSourceFromCommand(transformerWithOptions.source)
       };
     });
-    await this.certificateService.saveTrustingServerCertificates(createdBy, trustCertificate => {
-      northEntity.serverTrust = this.trustFormCertificate(northEntity, serverTrust, command, trustCertificate);
+    await this.certificateService.saveTrustingServerCertificates(createdBy, trustIdentity => {
+      this.trustFormIdentity(northEntity, command, trustIdentity);
       this.certificateService.checkSettingsCertificates(manifest.settings, northEntity.settings, `North connector "${northEntity.name}"`);
       this.northConnectorRepository.saveNorth(northEntity, true);
     });
@@ -163,7 +152,7 @@ export default class NorthService {
     }
 
     const northEntity = { id: previousSettings.id } as NorthConnectorEntity<NorthSettings>;
-    copyNorthConnectorCommandToNorthEntity(northEntity, command, previousSettings, this.scanModeRepository.findAll(), updatedBy);
+    copyNorthConnectorCommandToNorthEntity(northEntity, command, previousSettings, this.scanModeRepository.findAll());
     northEntity.createdBy = previousSettings.createdBy;
     northEntity.updatedBy = updatedBy;
     const transformers = this.transformerService.findAll();
@@ -180,8 +169,8 @@ export default class NorthService {
       };
     });
 
-    await this.certificateService.saveTrustingServerCertificates(updatedBy, trustCertificate => {
-      northEntity.serverTrust = this.trustFormCertificate(northEntity, northEntity.serverTrust, command, trustCertificate);
+    await this.certificateService.saveTrustingServerCertificates(updatedBy, trustIdentity => {
+      this.trustFormIdentity(northEntity, command, trustIdentity);
       this.certificateService.checkSettingsCertificates(manifest.settings, northEntity.settings, `North connector "${northEntity.name}"`);
       this.northConnectorRepository.saveNorth(northEntity, false);
     });
@@ -219,8 +208,8 @@ export default class NorthService {
   }
 
   /**
-   * The trust of the connector in the identity of its server, with the identity the connector refused at its last
-   * connection (pending, until a user trusts it).
+   * The trust of the connector in the identity of its server (the entry of the certificate store its settings select), with
+   * the identity the connector refused at its last connection (pending, until a user trusts it).
    */
   getServerTrustState(northId: string): ServerTrustState {
     const northConnector = this.findById(northId);
@@ -230,40 +219,24 @@ export default class NorthService {
     } catch {
       // Not in the engine
     }
-    const manifest = this.getManifest(northConnector.type);
-    if (manifest.serverTrustInCertificateStore) {
-      return {
-        ...toCertificateStoreServerTrust(getCertificateStoreTrustSettings(manifest, northConnector.settings), id =>
-          this.certificateService.findById(id)
-        ),
-        pending
-      };
-    }
-    return { ...northConnector.serverTrust, pending };
+    return { ...this.getServerTrust(northConnector.type, northConnector.settings), pending };
   }
 
-  /**
-   * Trusts the certificate a server presents, adding it to the certificate store (or reusing the same certificate of the
-   * store): for the connectors trusting a certificate of the store, as a history query using one does
-   */
-  trustServerCertificate(certificatePem: string, name: string, trustedBy: string): { id: string } {
-    return this.certificateService.trustServerCertificate(certificatePem, name, trustedBy);
+  /** The trust of a connector of this type in the identity of its server: the entry of the store these settings select */
+  getServerTrust(northType: OIBusNorthType, settings: NorthSettings): ServerTrust {
+    return toStoreServerTrust(getStoreTrustSettings(this.getManifest(northType), settings), id => this.certificateService.findEntry(id));
   }
 
-  /** The trust of a connector saved with an identity trusted in its form (see `trustFormCertificateInStore`) */
-  private trustFormCertificate(
+  /** The identity trusted in the form of the connector, added to the store and selected in its settings (see `trustFormIdentityInStore`) */
+  private trustFormIdentity(
     northEntity: NorthConnectorEntity<NorthSettings>,
-    serverTrust: ServerTrust,
     command: NorthConnectorCommandDTO,
-    trustCertificate: (certificatePem: string, name: string) => { id: string }
-  ): ServerTrust {
-    const manifest = this.getManifest(northEntity.type);
-    return trustFormCertificateInStore(
-      getCertificateStoreTrustSettings(manifest, northEntity.settings),
-      serverTrust,
+    trustIdentity: (identity: ServerIdentity, name: string) => { id: string }
+  ): void {
+    trustFormIdentityInStore(
+      getStoreTrustSettings(this.getManifest(northEntity.type), northEntity.settings),
       command.serverTrust,
-      !!manifest.serverTrustInCertificateStore,
-      certificatePem => trustCertificate(certificatePem, `${northEntity.name} server`)
+      identity => trustIdentity(identity, `${northEntity.name} server`)
     );
   }
 
@@ -274,31 +247,32 @@ export default class NorthService {
   async retrieveSavedServerIdentity(northId: string): Promise<PresentedServerIdentity | null> {
     const northConnector = this.findById(northId);
     const north = this.buildThrowawayNorth({ ...northConnector, enabled: false, transformers: [] });
-    return await retrievePresentedServerIdentity(north, northConnector.serverTrust.identity);
+    return await retrievePresentedServerIdentity(north);
   }
 
   /**
-   * Trust the identity the server of the connector presents, when its fingerprint is the one the user reviewed, and restart
-   * the connector so that it connects with it.
+   * Trust the identity the server of the connector presents, when its fingerprint is the one the user reviewed: its
+   * certificate or host key is added to the store (or the same entry is reused) and selected in the settings, and the
+   * connector restarts so that it connects with it.
    */
   async trustServerIdentity(northId: string, fingerprint: string, trustedBy: string): Promise<void> {
     const northConnector = this.findById(northId);
+    const manifest = this.getManifest(northConnector.type);
+    const trustSettings = getStoreTrustSettings(manifest, northConnector.settings);
+    if (!trustSettings) {
+      throw new OIBusValidationError('The connector does not check the identity of its server with its current settings');
+    }
     const north = this.buildThrowawayNorth({ ...northConnector, enabled: false, transformers: [] });
     const identity = await retrieveServerIdentityToTrust(north, fingerprint);
-    const certificate = (identity.details as X509ServerIdentityDetails).certificate;
-    const manifest = this.getManifest(northConnector.type);
-    if (manifest.serverTrustInCertificateStore && certificate) {
-      const trusted = this.trustServerCertificate(certificate, `${northConnector.name} server`, trustedBy);
-      this.northConnectorRepository.trustCertificate(northId, trusted.id, trustedBy, manifest.serverTrustSettingsKey);
-    } else {
-      this.northConnectorRepository.updateServerTrust(
-        northId,
-        { identity: toTrustedServerIdentity(identity, trustedBy, DateTime.now().toUTC().toISO()!) },
-        trustedBy
-      );
-    }
+    const trusted = this.certificateService.trustServerIdentity(identity, `${northConnector.name} server`, trustedBy);
+    this.northConnectorRepository.trustCertificate(
+      northId,
+      toTrustedEntrySettings(trustSettings, trusted.id),
+      trustedBy,
+      manifest.serverTrustSettingsKey
+    );
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
-    await this.engine.reloadNorth(northConnector);
+    await this.engine.reloadNorth(this.findById(northId));
     this.engine.logger.info(
       `Server identity ${identity.fingerprint} trusted by "${trustedBy}" for North connector "${northConnector.name}" (${northId})`
     );
@@ -306,26 +280,19 @@ export default class NorthService {
 
   /**
    * Test the connection with these settings. For a connector checking the identity of its server, the connection is only
-   * tested further when the server is trusted (see `testConnectionWithServerIdentity`), by the connector, by the history
-   * query (`historyServerTrust`), or in the form of the connector (`trustedFingerprint`, not saved yet).
+   * tested further when the server is trusted (see `testConnectionWithServerIdentity`), by the entry of the store the
+   * settings select, or in the form of the connector (`trustedFingerprint`, not saved yet).
    */
   async testNorth(
     northId: string,
     northType: OIBusNorthType,
     settingsToTest: NorthSettings,
     trustedFingerprint: string | null = null,
-    historyServerTrust: ServerTrust | null = null,
     // Whether the caller shows the identity of a server not trusted (otherwise, the test fails)
     withServerIdentity = false
   ): Promise<OIBusConnectionTestResult> {
-    const { north, serverTrust } = await this.buildEphemeralNorth(
-      northId,
-      northType,
-      settingsToTest,
-      trustedFingerprint,
-      historyServerTrust
-    );
-    return await testConnectionWithServerIdentity(north, serverTrust.identity, withServerIdentity);
+    const north = await this.buildEphemeralNorth(northId, northType, settingsToTest, trustedFingerprint);
+    return await testConnectionWithServerIdentity(north, withServerIdentity);
   }
 
   /**
@@ -336,30 +303,22 @@ export default class NorthService {
     northId: string,
     northType: OIBusNorthType,
     settingsToTest: NorthSettings,
-    trustedFingerprint: string | null = null,
-    historyServerTrust: ServerTrust | null = null
+    trustedFingerprint: string | null = null
   ): Promise<PresentedServerIdentity | null> {
-    const { north, serverTrust } = await this.buildEphemeralNorth(
-      northId,
-      northType,
-      settingsToTest,
-      trustedFingerprint,
-      historyServerTrust
-    );
-    return await retrievePresentedServerIdentity(north, serverTrust.identity);
+    const north = await this.buildEphemeralNorth(northId, northType, settingsToTest, trustedFingerprint);
+    return await retrievePresentedServerIdentity(north);
   }
 
   /**
    * A throwaway North connector built from raw settings, the secrets left blank taken from the saved connector, which trusts
-   * the identity saved for the connector (or the history query) or trusted in its form (`trustedFingerprint`).
+   * the entry of the store the settings select, or the identity trusted in its form (`trustedFingerprint`).
    */
   private async buildEphemeralNorth(
     northId: string,
     northType: OIBusNorthType,
     settingsToTest: NorthSettings,
-    trustedFingerprint: string | null,
-    historyServerTrust: ServerTrust | null
-  ): Promise<{ north: NorthConnector<NorthSettings>; serverTrust: ServerTrust }> {
+    trustedFingerprint: string | null
+  ): Promise<NorthConnector<NorthSettings>> {
     let northConnector: NorthConnectorEntity<NorthSettings> | null = null;
     if (northId !== 'create' && northId !== 'history') {
       northConnector = this.findById(northId);
@@ -367,7 +326,7 @@ export default class NorthService {
     const manifest = this.getManifest(northType);
     await this.validator.validateSettings(manifest.settings, settingsToTest);
 
-    const savedServerTrust = northConnector?.serverTrust ?? historyServerTrust ?? NO_SERVER_TRUST;
+    const settings = encryptionService.encryptConnectorSecrets(settingsToTest, northConnector?.settings || null, manifest.settings);
     const north = this.buildThrowawayNorth({
       id: 'test',
       createdBy: '',
@@ -377,8 +336,7 @@ export default class NorthService {
       type: northType,
       description: '',
       enabled: false,
-      settings: encryptionService.encryptConnectorSecrets(settingsToTest, northConnector?.settings || null, manifest.settings),
-      serverTrust: savedServerTrust,
+      settings,
       name: `${northType}:test-connection`,
       transformers: [],
       caching: {
@@ -417,8 +375,11 @@ export default class NorthService {
         }
       }
     });
-    const serverTrust = await resolveTestedServerTrust(savedServerTrust, trustedFingerprint, () => north.retrieveServerIdentity());
-    return { north, serverTrust };
+    // The identity trusted in the form of the connector, not saved yet, is trusted by the throwaway connector
+    north.trustFormServerIdentity(
+      await resolveFormServerIdentity(this.getServerTrust(northType, settings), trustedFingerprint, () => north.retrieveServerIdentity())
+    );
+    return north;
   }
 
   /** A North connector built from an entity, never started by the engine. */
@@ -557,7 +518,9 @@ export const toNorthConnectorLightDTO = (northEntity: NorthConnectorEntityLight,
 
 export const toNorthConnectorDTO = (
   northEntity: NorthConnectorEntity<NorthSettings>,
-  getUserInfo: GetUserInfo
+  getUserInfo: GetUserInfo,
+  // the entries of the certificate store, the one the settings select being the identity of the server trusted
+  findTrustedEntry: (entryId: string) => TrustedStoreEntry | null
 ): NorthConnectorTypedDTO<OIBusNorthType, NorthSettings> => {
   return {
     id: northEntity.id,
@@ -569,7 +532,16 @@ export const toNorthConnectorDTO = (
       northEntity.settings,
       northManifestList.find(element => element.id === northEntity.type)!.settings
     ),
-    serverTrust: toServerTrustDTO(northEntity.serverTrust, getUserInfo),
+    serverTrust: toServerTrustDTO(
+      toStoreServerTrust(
+        getStoreTrustSettings(
+          northManifestList.find(manifest => manifest.id === northEntity.type)!,
+          northEntity.settings
+        ),
+        findTrustedEntry
+      ),
+      getUserInfo
+    ),
     caching: {
       trigger: {
         scanMode: toScanModeDTO(northEntity.caching.trigger.scanMode, getUserInfo),
@@ -626,8 +598,7 @@ export const copyNorthConnectorCommandToNorthEntity = (
   northEntity: NorthConnectorEntity<NorthSettings>,
   command: NorthConnectorCommandDTO,
   currentSettings: NorthConnectorEntity<NorthSettings> | null,
-  scanModes: Array<ScanMode>,
-  user: string
+  scanModes: Array<ScanMode>
 ): void => {
   northEntity.name = command.name;
   northEntity.type = command.type;
@@ -638,7 +609,6 @@ export const copyNorthConnectorCommandToNorthEntity = (
     currentSettings?.settings || null,
     northManifestList.find(element => element.id === northEntity.type)!.settings
   );
-  northEntity.serverTrust = toServerTrust(command.serverTrust, currentSettings?.serverTrust ?? null, user);
   northEntity.caching = {
     trigger: {
       scanMode: checkScanMode(scanModes, command.caching.trigger.scanModeId, command.caching.trigger.scanModeName),

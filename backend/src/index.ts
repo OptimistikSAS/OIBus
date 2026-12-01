@@ -45,6 +45,7 @@ import {
   INIT_CONFIG_FILENAME,
   readInitConfig
 } from './service/utils';
+import { toRevocationList } from './service/utils-certificate';
 import JoiValidator from './web-server/controllers/validators/joi.validator';
 import WebServer from './web-server/web-server';
 
@@ -132,14 +133,19 @@ export async function bootstrap(): Promise<void> {
   loggerService.init(path.resolve(LOG_FOLDER_NAME), path.resolve(CONFIG_DATABASE));
   await loggerService.start(oibusSettings, repositoryService.oianalyticsRegistrationRepository.get()!);
 
-  // the certificate the registration validates OIAnalytics against: refused once revoked
-  const oIAnalyticsClient = new OIAnalyticsClient(certificateId => {
-    const certificate = repositoryService.certificateRepository.findById(certificateId);
-    if (!certificate) {
-      throw new Error(`Certificate "${certificateId}" not found`);
-    }
-    assertCertificateUsable(certificate, 'trust');
-    return certificate;
+  // the certificate the registration validates OIAnalytics against, refused once revoked, and the certificates revoked, refused
+  // whatever the validation
+  const oIAnalyticsClient = new OIAnalyticsClient({
+    getTrustedCertificate: certificateId => {
+      const certificate = repositoryService.certificateRepository.findById(certificateId);
+      if (!certificate) {
+        throw new Error(`Certificate "${certificateId}" not found`);
+      }
+      assertCertificateUsable(certificate, 'trust');
+      return certificate;
+    },
+    getRevocationList: () =>
+      toRevocationList(repositoryService.certificateRepository.list().filter(certificate => certificate.status === 'revoked'))
   });
 
   const oIAnalyticsRegistrationService = new OianalyticsRegistrationService(
@@ -218,7 +224,7 @@ export async function bootstrap(): Promise<void> {
     repositoryService.configurationWorkflowRepository
   );
 
-  certificateService.setRevocationListener(usages => dataStreamEngine.restartCertificateUsers(usages));
+  certificateService.setRevocationListener((usages, revoked) => dataStreamEngine.restartCertificateUsers(usages, revoked));
 
   const transformerService = new TransformerService(
     new JoiValidator(),

@@ -34,6 +34,7 @@ class ServerTrustModalComponentTester {
   readonly status = this.root.getByCss('#server-trust-status');
   readonly compare = this.root.getByText(/^Compare the fingerprint below/);
   readonly fingerprint = this.root.getByCss('#server-identity-fingerprint');
+  readonly storeHint = this.root.getByCss('#server-trust-store-hint');
   readonly previousFingerprint = this.root.getByCss('#server-identity-previous-fingerprint');
   readonly hint = this.root.getByCss('.modal-body p.text-body-secondary');
   readonly trustButton = this.root.getByCss('#trust-button');
@@ -62,6 +63,9 @@ describe('ServerTrustModalComponent', () => {
     await expect.element(tester.status).toMatchTextContent(/^The connector does not trust any identity for this server yet/);
     await expect.element(tester.status).toHaveClass('alert-warning');
     await expect.element(tester.compare).toBeInTheDocument();
+    await expect
+      .element(tester.storeHint)
+      .toHaveTextContent('Trusting it adds the host key to the certificate store and selects it in the settings of the connector.');
     await expect.element(tester.fingerprint).toHaveTextContent(identity.fingerprint);
     await expect.element(tester.previousFingerprint).not.toBeInTheDocument();
     await expect.element(tester.trustButton).toHaveTextContent('Trust this identity');

@@ -211,7 +211,7 @@ export class HistoryQueryService {
       .pipe(tap(() => this.certificateService.refreshList()));
   }
 
-  /** The certificates of the identities trusted in the form are added to the store with the history query */
+  /** The certificates or host keys of the identities trusted in the form are added to the store with the history query */
   private refreshCertificatesWhenTrusting(command: HistoryQueryCommandDTO) {
     if (command.southServerTrust?.identity || command.northServerTrust?.identity) {
       this.certificateService.refreshList();

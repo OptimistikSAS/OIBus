@@ -213,7 +213,8 @@ export interface OIBusGetServerTrustRequestContent extends OIBusServerTrustTarge
 }
 
 /**
- * The result of a `GET_SERVER_TRUST` request (`trustedBy` as in the configuration sent to OIAnalytics).
+ * The result of a `GET_SERVER_TRUST` request: the identity trusted is the entry of the certificate store the settings select
+ * (`trustedBy` as in the configuration sent to OIAnalytics).
  */
 export interface OIBusServerTrustResult extends ServerTrustState {
   /**
@@ -230,7 +231,9 @@ export interface OIBusServerTrustResult extends ServerTrustState {
 /**
  * Content of a `TRUST_SERVER_IDENTITY` request: trusts the identity the server of a saved connector, or of a side of a saved
  * history query, presents, when its fingerprint is the one the user reviewed (the server is asked for it again, so that
- * only its own identity is trusted). The connector, or the history query when it is running, restarts with it. Requires the
+ * only its own identity is trusted): its certificate or host key is added to the certificate store (or the entry of the store
+ * with the same fingerprint is reused, a revoked one being refused), and selected in the settings. The connector, or the
+ * history query when it is running, restarts with it. Requires the
  * `configureDataFlow` permission. Its result is null.
  */
 export interface OIBusTrustServerIdentityRequestContent extends OIBusServerTrustTarget {

@@ -67,7 +67,6 @@ const buildConfiguration = (
   type: 'ftp',
   description: 'my test connector',
   enabled: true,
-  serverTrust: { identity: null },
   settings: {
     host: '127.0.0.1',
     port: 21,

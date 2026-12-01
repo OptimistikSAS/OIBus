@@ -13,7 +13,7 @@ import {
 } from '../../shared/model/domain/certificate.model';
 
 import { OIBusValidationError } from '../model/types';
-import { toSshHostKeyServerIdentity } from './utils-server-identity';
+import { RevocationList, sameFingerprint, toSshHostKeyServerIdentity } from './utils-server-identity';
 
 const PEM_CERT_HEADER = '-----BEGIN CERTIFICATE-----';
 
@@ -223,6 +223,20 @@ export const describeSshPublicKey = (publicKey: string): CertificateDescription 
   } catch {
     return { certificationAuthority: false, fingerprint: '', keyType: null, keySize: null, keyCurve: null };
   }
+};
+
+/** The fingerprint of an entry of the store, in the format of its kind: the host key of an SSH server, or a certificate */
+export const fingerprintOfEntry = (entry: { format: 'x509' | 'ssh'; certificate: string; publicKey: string }): string =>
+  entry.format === 'ssh' ? describeSshPublicKey(entry.publicKey).fingerprint : describeCertificate(entry.certificate).fingerprint;
+
+/** The entries of the store revoked, refused whatever the trust (see `checkServerNotRevoked`) */
+export const toRevocationList = (
+  revoked: Array<{ name: string; format: 'x509' | 'ssh'; certificate: string; publicKey: string }>
+): RevocationList => {
+  const entries = revoked.map(entry => ({ name: entry.name, fingerprint: fingerprintOfEntry(entry) }));
+  return {
+    findRevoked: fingerprint => entries.find(entry => entry.fingerprint && sameFingerprint(entry.fingerprint, fingerprint)) ?? null
+  };
 };
 
 /** The type of the key of a certificate (RSA, EC...), as Node.js names it: undefined when it cannot be read */

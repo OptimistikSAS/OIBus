@@ -28,9 +28,12 @@ import type { CertificateKeyPair } from '../model/certificate.model';
 import { OPCUA_CERTIFICATE_KEY_TYPES } from '../model/certificate.model';
 import { NotFoundError } from '../model/types';
 import PinoLogger from '../tests/__mocks__/service/logger/logger.mock';
+import { createTestCertificate, type TestCertificate } from '../tests/utils/certificate-utils';
+import testData from '../tests/utils/test-data';
 import { createMock, Mocked } from '../tests/utils/test-utils';
 import type CertificateService from './certificate.service';
 import { encryptionService } from './encryption.service';
+import ServerIdentityVerifier from './server-identity-verifier';
 import {
   createOPCUASession,
   createSessionConfigs,
@@ -40,15 +43,16 @@ import {
   getTimestamp,
   logMessages,
   MAX_NUMBER_OF_NODE_TO_LOG,
+  OPCUAServerTrust,
   parseOPCUAValue,
-  retrieveOPCUAServerIdentity,
+  retrieveOPCUAServerCertificates,
   ServerIdentityCertificateStore,
   toOPCUASecurityMode,
   toOPCUASecurityPolicy
 } from './utils-opcua';
 
 describe('Service utils OPCUA', () => {
-  const isServerTrusted = (_identity: ServerIdentity) => true;
+  const isServerTrusted = (_chain: Array<Buffer>) => true;
 
   describe('server identity', () => {
     let serverCertificate: Buffer;
@@ -118,20 +122,20 @@ describe('Service utils OPCUA', () => {
       mock.restoreAll();
     });
 
-    it('should ask the connector whether it trusts the certificate of the server, without its chain', async () => {
-      const trust = mock.fn((_identity: ServerIdentity) => true);
+    it('should ask the connector whether it trusts the certificate of the server, with its chain', async () => {
+      const trust = mock.fn((_chain: Array<Buffer>) => true);
       const store = new ServerIdentityCertificateStore(trust);
 
       assert.strictEqual(await store.checkCertificate(Buffer.concat([serverCertificate, otherCertificate])), StatusCodes.Good);
-      assert.strictEqual(trust.mock.calls[0].arguments[0].fingerprint, new crypto.X509Certificate(serverCertificate).fingerprint256);
+      assert.deepStrictEqual(trust.mock.calls[0].arguments[0], [serverCertificate, otherCertificate]);
 
       trust.mock.mockImplementation(() => false);
       assert.strictEqual(await store.checkCertificate([otherCertificate, serverCertificate]), StatusCodes.BadCertificateUntrusted);
-      assert.strictEqual(trust.mock.calls[1].arguments[0].fingerprint, new crypto.X509Certificate(otherCertificate).fingerprint256);
+      assert.deepStrictEqual(trust.mock.calls[1].arguments[0], [otherCertificate, serverCertificate]);
     });
 
     it('should not check the certificate of OIBus itself, which node-opcua checks when connecting', async () => {
-      const trust = mock.fn((_identity: ServerIdentity) => false);
+      const trust = mock.fn((_chain: Array<Buffer>) => false);
       const store = new ServerIdentityCertificateStore(trust, otherCertificate);
 
       // the sanity check of node-opcua expects its own certificate to be untrusted
@@ -141,7 +145,7 @@ describe('Service utils OPCUA', () => {
 
       // the certificate of the server is checked by the connector
       await store.checkCertificate(serverCertificate);
-      assert.strictEqual(trust.mock.calls[0].arguments[0].fingerprint, new crypto.X509Certificate(serverCertificate).fingerprint256);
+      assert.deepStrictEqual(trust.mock.calls[0].arguments[0], [serverCertificate]);
     });
 
     it('should only trust or reject a certificate through the connector', async () => {
@@ -158,11 +162,11 @@ describe('Service utils OPCUA', () => {
       assert.strictEqual(store.referenceCounter, 0);
     });
 
-    it('should read the identity of the server on the endpoint of the security mode and policy, without session', async () => {
-      const identity = await retrieveOPCUAServerIdentity(settings);
+    it('should read the certificate of the server on the endpoint of the security mode and policy, without session', async () => {
+      const chain = await retrieveOPCUAServerCertificates(settings);
 
-      assert.strictEqual(identity!.type, 'x509');
-      assert.strictEqual(identity!.fingerprint, new crypto.X509Certificate(serverCertificate).fingerprint256);
+      // with its chain
+      assert.deepStrictEqual(chain, [serverCertificate, otherCertificate]);
       assert.deepStrictEqual(client.connect.mock.calls[0].arguments, [settings.url]);
       assert.strictEqual(client.disconnect.mock.callCount(), 1);
     });
@@ -183,9 +187,7 @@ describe('Service utils OPCUA', () => {
         }
       ]);
 
-      const identity = await retrieveOPCUAServerIdentity(settings);
-
-      assert.strictEqual(identity!.fingerprint, new crypto.X509Certificate(serverCertificate).fingerprint256);
+      assert.deepStrictEqual(await retrieveOPCUAServerCertificates(settings), [serverCertificate]);
     });
 
     it('should take the first endpoint of the security mode and policy when none has the URL connected to', async () => {
@@ -204,24 +206,20 @@ describe('Service utils OPCUA', () => {
         }
       ]);
 
-      const identity = await retrieveOPCUAServerIdentity({ ...settings, url: 'opc.tcp://[::1]' });
-
-      assert.strictEqual(identity!.fingerprint, new crypto.X509Certificate(otherCertificate).fingerprint256);
+      assert.deepStrictEqual(await retrieveOPCUAServerCertificates({ ...settings, url: 'opc.tcp://[::1]' }), [otherCertificate]);
     });
 
     it('should take the first endpoint of the security mode without security policy', async () => {
-      const identity = await retrieveOPCUAServerIdentity({ ...settings, securityPolicy: undefined });
-
-      assert.strictEqual(identity!.fingerprint, new crypto.X509Certificate(otherCertificate).fingerprint256);
+      assert.deepStrictEqual(await retrieveOPCUAServerCertificates({ ...settings, securityPolicy: undefined }), [otherCertificate]);
     });
 
     it('should not read any identity with the security mode None', async () => {
-      assert.strictEqual(await retrieveOPCUAServerIdentity({ ...settings, securityMode: 'none' }), null);
+      assert.strictEqual(await retrieveOPCUAServerCertificates({ ...settings, securityMode: 'none' }), null);
       assert.strictEqual(client.connect.mock.callCount(), 0);
     });
 
     it('should fail without endpoint of the security mode and policy', async () => {
-      await assert.rejects(() => retrieveOPCUAServerIdentity({ ...settings, securityMode: 'sign' }), {
+      await assert.rejects(() => retrieveOPCUAServerCertificates({ ...settings, securityMode: 'sign' }), {
         message: 'The server has no endpoint with the security mode "sign" and the security policy "basic256-sha256"'
       });
       assert.strictEqual(client.disconnect.mock.callCount(), 1);
@@ -235,7 +233,143 @@ describe('Service utils OPCUA', () => {
         throw new Error('already disconnected');
       });
 
-      await assert.rejects(() => retrieveOPCUAServerIdentity(settings), { message: 'ECONNREFUSED' });
+      await assert.rejects(() => retrieveOPCUAServerCertificates(settings), { message: 'ECONNREFUSED' });
+    });
+  });
+
+  describe('OPCUAServerTrust', () => {
+    const settings = {
+      url: 'opc.tcp://localhost:666',
+      securityMode: 'sign-and-encrypt',
+      securityPolicy: 'basic256-sha256',
+      connectionTimeout: 15_000,
+      trustedCertificateId: 'trustedId'
+    } as SouthOPCUASettings;
+    let authority: TestCertificate;
+    let issued: TestCertificate;
+    let other: TestCertificate;
+    let presented: Buffer;
+    let currentSettings: SouthOPCUASettings;
+    let formIdentity: ServerIdentity | null;
+    let trusted: string;
+    let revoked: Set<string>;
+    let logger: PinoLogger;
+    let verifier: ServerIdentityVerifier;
+    let trust: OPCUAServerTrust;
+    const fingerprintOf = (der: Buffer) => new crypto.X509Certificate(der).fingerprint256;
+
+    before(async () => {
+      authority = await createTestCertificate('OPC UA CA', { ca: true });
+      issued = await createTestCertificate('OPC UA server', { issuer: authority });
+      other = await createTestCertificate('Other server');
+    });
+
+    beforeEach(() => {
+      presented = issued.der;
+      currentSettings = { ...settings };
+      formIdentity = null;
+      trusted = authority.certificate;
+      revoked = new Set();
+      logger = new PinoLogger();
+      verifier = new ServerIdentityVerifier(() => logger);
+      mock.method(OPCUAClient, 'create', () => ({
+        connect: async () => undefined,
+        getEndpoints: async () => [
+          {
+            securityMode: MessageSecurityMode.SignAndEncrypt,
+            securityPolicyUri: 'http://opcfoundation.org/UA/SecurityPolicy#Basic256Sha256',
+            serverCertificate: presented
+          }
+        ],
+        disconnect: async () => undefined
+      }));
+      trust = new OPCUAServerTrust(
+        () => currentSettings,
+        () => formIdentity,
+        createMock<CertificateService>({
+          getTrustedCertificate: () => ({ ...testData.certificates.list[0], certificate: trusted }),
+          getRevocationList: () => ({ findRevoked: (fingerprint: string) => (revoked.has(fingerprint) ? { name: 'Revoked' } : null) })
+        }),
+        verifier
+      );
+    });
+
+    afterEach(() => {
+      mock.restoreAll();
+    });
+
+    it('should trust a server presenting a certificate the authority of the store issued', async () => {
+      const identity = (await trust.retrieveServerIdentity())!;
+
+      assert.strictEqual(identity.fingerprint, fingerprintOf(issued.der));
+      assert.strictEqual(trust.status(identity), 'trusted');
+      assert.strictEqual(trust.connectionCheck()([issued.der]), true);
+      assert.strictEqual(verifier.pendingIdentity, null);
+    });
+
+    it('should trust a server presenting the certificate of the store itself', async () => {
+      trusted = other.certificate;
+      presented = other.der;
+
+      assert.strictEqual(trust.status((await trust.retrieveServerIdentity())!), 'trusted');
+      assert.strictEqual(trust.connectionCheck()([other.der]), true);
+    });
+
+    it('should refuse another certificate, kept as pending', async () => {
+      presented = other.der;
+      const identity = (await trust.retrieveServerIdentity())!;
+
+      assert.strictEqual(trust.status(identity), 'changed');
+      assert.strictEqual(trust.connectionCheck()([other.der]), false);
+      assert.deepStrictEqual(verifier.pendingIdentity, { identity, status: 'changed' });
+      // an identity it did not read
+      assert.strictEqual(trust.status({ ...identity, fingerprint: 'other' }), 'unknown');
+
+      // a certificate of the store trusted as is, not an authority
+      trusted = issued.certificate;
+      assert.strictEqual(trust.connectionCheck()([other.der]), false);
+      assert.match(logger.error.mock.calls[1].arguments[0] as string, /which is not the trusted one \(certificate /);
+    });
+
+    it('should refuse every certificate without certificate of the store selected', async () => {
+      currentSettings = { ...settings, trustedCertificateId: null };
+      const identity = (await trust.retrieveServerIdentity())!;
+
+      assert.strictEqual(trust.status(identity), 'unknown');
+      assert.strictEqual(trust.connectionCheck()([issued.der]), false);
+      assert.deepStrictEqual(verifier.pendingIdentity, { identity, status: 'unknown' });
+    });
+
+    it('should trust the certificate trusted in the form, not saved yet', async () => {
+      currentSettings = { ...settings, trustedCertificateId: null };
+      presented = other.der;
+      formIdentity = (await trust.retrieveServerIdentity())!;
+
+      assert.strictEqual(trust.status(formIdentity), 'trusted');
+      assert.strictEqual(trust.connectionCheck()([other.der]), true);
+    });
+
+    it('should refuse a certificate revoked in the store, or issued by a revoked authority', async () => {
+      revoked.add(fingerprintOf(issued.der));
+
+      await assert.rejects(trust.retrieveServerIdentity(), {
+        message: `The server presents the certificate ${fingerprintOf(issued.der)}, revoked in the certificate store ("Revoked")`
+      });
+      assert.strictEqual(trust.connectionCheck()([issued.der]), false);
+      // not kept for review: it cannot be trusted
+      assert.strictEqual(verifier.pendingIdentity, null);
+
+      revoked = new Set([fingerprintOf(authority.der)]);
+      assert.strictEqual(trust.connectionCheck()([issued.der, authority.der]), false);
+    });
+
+    it('should read no identity and trust no certificate with the security mode None', async () => {
+      currentSettings = { ...settings, securityMode: 'none' };
+      // the certificate selected is not read: it is not checked
+      trusted = 'not a certificate';
+
+      assert.strictEqual(await trust.retrieveServerIdentity(), null);
+      assert.strictEqual(trust.connectionCheck()([issued.der]), false);
     });
   });
 

@@ -18,7 +18,7 @@ import { DataType } from 'node-opcua-variant';
 import type { OIBusPointRecord } from '../../../shared/model/common/content.model';
 import type { Instant } from '../../../shared/model/common/types';
 import type { SouthOPCUAItemSettings, SouthOPCUASettings } from '../../../shared/model/connector/south-settings.model';
-import type { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
+import type { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
 import { SouthConnectorExploreEntry } from '../../../shared/model/domain/south-connector.model';
 
 import HistoryQueryStoppedError from '../../engine/history-query-stopped-error';
@@ -103,7 +103,6 @@ const buildConfiguration = (): SouthConnectorEntity<SouthOPCUASettings, SouthOPC
   type: 'opcua',
   description: 'my test connector',
   enabled: true,
-  serverTrust: { identity: null },
   settings: {
     url: 'opc.tcp://localhost:666/OPCUA/SimulationServer',
     connectionTimeout: 15000,
@@ -259,14 +258,26 @@ describe('SouthOPCUA', () => {
   let southCacheRepository: Mocked<SouthCacheRepository>;
   let certificateService: Mocked<CertificateService>;
 
+  // The validation of the certificate of the server (tested in utils-opcua.spec.ts): the connector delegates to it
+  const createOPCUAServerTrustMock = () => ({
+    retrieveServerIdentity: mock.fn(async (): Promise<ServerIdentity | null> => null),
+    status: mock.fn((_presented: ServerIdentity): ServerIdentityTrustStatus => 'unknown'),
+    connectionCheck: mock.fn((): ((chain: Array<Buffer>) => boolean) => () => true)
+  });
+  const opcuaServerTrust = createOPCUAServerTrustMock();
+  let opcuaServerTrustArgs: Array<unknown> = [];
+
   const createUtilsOpcuaMocks = () => ({
+    OPCUAServerTrust: function (...args: Array<unknown>) {
+      opcuaServerTrustArgs = args;
+      return opcuaServerTrust;
+    },
     createSessionConfigs: mock.fn((..._args: Array<unknown>) => ({ options: opcuaOptions, userIdentity: opcuaUserIdentity })),
     createOPCUASession: mock.fn(async (..._args: Array<unknown>): Promise<ClientSession> => createMock<ClientSession>()),
     getHistoryReadRequest: mock.fn(() => new HistoryReadRequest()),
     getTimestamp: mock.fn(() => testData.constants.dates.FAKE_NOW),
     logMessages: mock.fn(),
-    parseOPCUAValue: mock.fn((): string | null => null),
-    retrieveOPCUAServerIdentity: mock.fn(async (..._args: Array<unknown>): Promise<ServerIdentity | null> => null)
+    parseOPCUAValue: mock.fn((): string | null => null)
   });
   const utilsOpcuaExports = createUtilsOpcuaMocks();
 
@@ -306,6 +317,7 @@ describe('SouthOPCUA', () => {
     southCacheRepository = createMock<SouthCacheRepository>({ getItemsLastValues: () => new Map() });
     certificateService = createMock<CertificateService>();
     Object.assign(utilsOpcuaExports, createUtilsOpcuaMocks());
+    Object.assign(opcuaServerTrust, createOPCUAServerTrustMock());
     Object.assign(opcuaExports, createOpcuaMocks());
     configuration = buildConfiguration();
 
@@ -437,35 +449,38 @@ describe('SouthOPCUA', () => {
       }
     };
 
-    it('should verify the identity of the server when creating a session', async () => {
-      await south.createSession();
-
-      const isServerTrusted = utilsOpcuaExports.createSessionConfigs.mock.calls[0].arguments[5] as (identity: ServerIdentity) => boolean;
-      const verify = mock.method(south.serverIdentityVerifier, 'verify', () => true);
-      assert.strictEqual(isServerTrusted(presented), true);
-      verify.mock.mockImplementation(() => false);
-      assert.strictEqual(isServerTrusted(presented), false);
-      assert.deepStrictEqual(
-        verify.mock.calls.map(call => call.arguments[0]),
-        [presented, presented]
-      );
+    it('should validate the certificate of the server with its settings, the store and the identity trusted in its form', () => {
+      const [getSettings, getFormIdentity, store, verifier] = opcuaServerTrustArgs as [
+        () => SouthOPCUASettings,
+        () => ServerIdentity | null,
+        CertificateService,
+        unknown
+      ];
+      assert.strictEqual(getSettings(), configuration.settings);
+      assert.strictEqual(store, certificateService);
+      assert.strictEqual(verifier, south.serverIdentityVerifier);
+      assert.strictEqual(getFormIdentity(), null);
+      south.trustFormServerIdentity(presented);
+      assert.strictEqual(getFormIdentity(), presented);
     });
 
-    it('should refuse a server whose identity is not trusted', async () => {
+    it('should check the certificate of the server when creating a session', async () => {
+      const check = (_chain: Array<Buffer>) => false;
+      opcuaServerTrust.connectionCheck.mock.mockImplementationOnce(() => check);
+
       await south.createSession();
 
-      const isServerTrusted = utilsOpcuaExports.createSessionConfigs.mock.calls[0].arguments[5] as (identity: ServerIdentity) => boolean;
-      assert.strictEqual(isServerTrusted(presented), false);
-      assert.strictEqual(south.isServerNotTrusted(), true);
-      assert.deepStrictEqual(south.getPendingServerIdentity(), { identity: presented, status: 'unknown' });
+      assert.strictEqual(opcuaServerTrust.connectionCheck.mock.calls.length, 1);
+      assert.strictEqual(utilsOpcuaExports.createSessionConfigs.mock.calls[0].arguments[5], check);
     });
 
-    it('should retrieve the identity of the server with its settings', async () => {
-      utilsOpcuaExports.retrieveOPCUAServerIdentity.mock.mockImplementationOnce(async () => presented);
+    it('should retrieve the identity of the server, and how it compares with the certificate trusted', async () => {
+      opcuaServerTrust.retrieveServerIdentity.mock.mockImplementationOnce(async () => presented);
+      opcuaServerTrust.status.mock.mockImplementationOnce(() => 'trusted');
 
       assert.deepStrictEqual(await south.retrieveServerIdentity(), presented);
-      assert.strictEqual(utilsOpcuaExports.retrieveOPCUAServerIdentity.mock.calls.length, 1);
-      assert.deepStrictEqual(utilsOpcuaExports.retrieveOPCUAServerIdentity.mock.calls[0].arguments, [configuration.settings]);
+      assert.strictEqual(south.getServerIdentityTrustStatus(presented), 'trusted');
+      assert.deepStrictEqual(opcuaServerTrust.status.mock.calls[0].arguments, [presented]);
     });
 
     it('should schedule a reconnect after a connection failure when the server is trusted', async () => {
@@ -481,7 +496,7 @@ describe('SouthOPCUA', () => {
 
     it('should not schedule a reconnect after a connection refused for a server not trusted', async () => {
       mock.method(south, 'createSession', async () => {
-        south['verifyServerIdentity'](presented);
+        south.serverIdentityVerifier.verify(presented, null);
         throw new Error('server certificate refused');
       });
       const disconnect = mock.method(south, 'disconnect', async () => undefined);

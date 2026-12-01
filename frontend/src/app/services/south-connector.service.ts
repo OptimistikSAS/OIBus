@@ -228,7 +228,7 @@ export class SouthConnectorService {
       .pipe(tap(() => this.certificateService.refreshList()));
   }
 
-  /** The certificate of an identity trusted in the form is added to the store with the connector */
+  /** The certificate or host key of an identity trusted in the form is added to the store with the connector */
   private refreshCertificatesWhenTrusting(serverTrust: ServerTrustCommandDTO | undefined) {
     if (serverTrust?.identity) {
       this.certificateService.refreshList();

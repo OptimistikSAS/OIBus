@@ -241,6 +241,7 @@ export interface NorthOPCUASettings {
   securityMode: NorthOPCUASettingsSecurityMode;
   securityPolicy?: NorthOPCUASettingsSecurityPolicy;
   certificateId?: string | null;
+  trustedCertificateId?: string | null;
   authentication: NorthOPCUASettingsAuthentication;
 }
 
@@ -263,6 +264,7 @@ export interface NorthRESTSettings {
 export interface NorthSFTPSettings {
   host: string;
   port: number;
+  trustedHostKeyId: string | null;
   authentication: NorthSFTPSettingsAuthentication;
   username: string;
   password?: string | null;

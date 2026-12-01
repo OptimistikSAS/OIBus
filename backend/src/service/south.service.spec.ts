@@ -16,10 +16,11 @@ import {
 } from '../../shared/model/api/south-connector.model';
 import { OIBusContent } from '../../shared/model/common/content.model';
 import { OIBUS_SOUTH_TYPES } from '../../shared/model/connector/south-manifest.model';
-import { SouthItemSettings } from '../../shared/model/connector/south-settings.model';
-import { ServerIdentity, ServerTrust, X509ServerIdentityDetails } from '../../shared/model/domain/server-identity.model';
+import { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
+import { ServerIdentity, SshHostKeyServerIdentityDetails } from '../../shared/model/domain/server-identity.model';
 
 import type DataStreamEngine from '../engine/data-stream-engine';
+import { Certificate } from '../model/certificate.model';
 import {
   SouthConnectorEntityLight,
   SouthConnectorItemEntity,
@@ -58,7 +59,7 @@ import type {
 } from './south.service';
 import type TransformerService from './transformer.service';
 import type * as Utils from './utils';
-import { toTlsServerIdentity } from './utils-tls';
+import { toSshHostKeyServerIdentity, toX509ServerIdentity } from './utils-server-identity';
 
 const nodeRequire = createRequire(import.meta.url);
 
@@ -286,9 +287,9 @@ describe('South Service', () => {
     database = createMock<Database>({ transaction: fn => fn });
 
     certificateService = createMock<CertificateService>({
-      // saves with a trust adding the certificates as `trustServerCertificate` does
+      // saves with a trust adding the identities as `trustServerIdentity` does
       saveTrustingServerCertificates: async (trustedBy, trustAndSave) =>
-        trustAndSave((certificatePem, name) => certificateService.trustServerCertificate(certificatePem, name, trustedBy))
+        trustAndSave((identity, name) => certificateService.trustServerIdentity(identity, name, trustedBy))
     });
     service = new SouthService(
       validator,
@@ -1106,25 +1107,68 @@ describe('South Service', () => {
   });
 
   describe('with the identity of the server', () => {
-    const identity: ServerIdentity = { type: 'ssh-host-key', fingerprint: 'SHA256:presented', details: { keyType: 'ssh-ed25519' } };
-    const otherIdentity: ServerIdentity = { type: 'ssh-host-key', fingerprint: 'SHA256:other', details: { keyType: 'ssh-ed25519' } };
-    const trustOf = (trusted: ServerIdentity, trustedBy = 'user1'): ServerTrust => ({
-      identity: { ...trusted, trustedBy, trustedAt: '2020-01-01T00:00:00.000Z' }
+    /** The identity of an SSH server presenting this ed25519 key, as a connector reads it */
+    const toHostKeyIdentity = (seed: number): ServerIdentity => {
+      const keyType = Buffer.from('ssh-ed25519');
+      const key = Buffer.alloc(32, seed);
+      const length = (buffer: Buffer) => Buffer.from([0, 0, 0, buffer.length]);
+      return toSshHostKeyServerIdentity(Buffer.concat([length(keyType), keyType, length(key), key]));
+    };
+    const identity = toHostKeyIdentity(1);
+    const otherIdentity = toHostKeyIdentity(2);
+    // the host key of the store trusting `identity`
+    const hostKeyEntry: Certificate = {
+      ...testData.certificates.list[0],
+      id: 'hostKeyId',
+      name: 'Server host key',
+      kind: 'trusted',
+      format: 'ssh',
+      purposes: ['trust'],
+      publicKey: (identity.details as SshHostKeyServerIdentityDetails).publicKey!,
+      privateKey: '',
+      certificate: '',
+      certificateChain: null,
+      expiry: null,
+      createdBy: 'admin',
+      createdAt: '2020-01-01T00:00:00.000Z'
+    };
+    const sftpSettings = (trustedHostKeyId: string | null) =>
+      ({
+        host: 'server',
+        port: 22,
+        trustedHostKeyId,
+        authentication: 'password',
+        username: 'user',
+        password: null,
+        retryInterval: 10000
+      }) as unknown as SouthSettings;
+    /** A saved SFTP connector selecting this host key of the store */
+    const sftpSouth = (trustedHostKeyId: string | null) => ({
+      ...testData.south.list[0],
+      type: 'sftp' as const,
+      settings: sftpSettings(trustedHostKeyId)
     });
+    const trustedIdentity = {
+      ...identity,
+      certificateId: 'hostKeyId',
+      certificateName: 'Server host key',
+      trustedBy: 'admin',
+      trustedAt: '2020-01-01T00:00:00.000Z'
+    };
     const notTrustedMessage = `The server presents the host key ${identity.fingerprint}, which is not trusted: test the connection to review its identity and trust it`;
     /** The south refuses the identity of its server, as a connector does at its connection, then fails */
     const refuseServer = (south: SouthConnectorMock) => {
-      south.serverIdentityVerifier.verify(identity);
+      south.serverIdentityVerifier.verify(identity, null);
       throw new Error('connection refused');
     };
 
-    beforeEach(() => {
-      mock.timers.enable({ apis: ['Date'], now: new Date(testData.constants.dates.FAKE_NOW) });
-      mock.method(mockedSouth1, 'retrieveServerIdentity', async () => identity);
-    });
+    let trustFormServerIdentity: Mock<(identity: ServerIdentity | null) => void>;
 
-    afterEach(() => {
-      mock.timers.reset();
+    beforeEach(() => {
+      mock.method(mockedSouth1, 'retrieveServerIdentity', async () => identity);
+      trustFormServerIdentity = mock.method(mockedSouth1, 'trustFormServerIdentity');
+      certificateService.findEntry.mock.mockImplementation(id => (id === hostKeyEntry.id ? hostKeyEntry : null));
+      certificateService.trustServerIdentity.mock.mockImplementation(() => ({ ...hostKeyEntry, id: 'newId' }));
     });
 
     describe('of a connector trusting a certificate of the store', () => {
@@ -1138,18 +1182,14 @@ describe('South Service', () => {
 
       beforeEach(async () => {
         certificatePem = (await createTestCertificate('server')).certificate;
-        certificateIdentity = toTlsServerIdentity(new crypto.X509Certificate(certificatePem).raw);
-        certificateService.findById.mock.mockImplementation(
-          () =>
-            ({
-              ...testData.certificates.list[0],
-              kind: 'trusted',
-              certificate: certificatePem,
-              createdBy: 'admin',
-              createdAt: 'at'
-            }) as never
-        );
-        certificateService.trustServerCertificate.mock.mockImplementation(() => ({ ...testData.certificates.list[0], id: 'newId' }));
+        certificateIdentity = toX509ServerIdentity(new crypto.X509Certificate(certificatePem).raw);
+        certificateService.findEntry.mock.mockImplementation(() => ({
+          ...testData.certificates.list[0],
+          kind: 'trusted',
+          certificate: certificatePem,
+          createdBy: 'admin',
+          createdAt: 'at'
+        }));
         mock.method(mockedSouth1, 'retrieveServerIdentity', async () => certificateIdentity);
       });
 
@@ -1159,8 +1199,9 @@ describe('South Service', () => {
         const state = service.getServerTrustState(testData.south.list[0].id);
 
         assert.strictEqual(state.identity!.fingerprint, certificateIdentity.fingerprint);
+        assert.strictEqual(state.identity!.certificateId, testData.certificates.list[0].id);
         assert.strictEqual(state.identity!.trustedBy, 'admin');
-        assert.deepStrictEqual(certificateService.findById.mock.calls[0].arguments, ['trustedId']);
+        assert.deepStrictEqual(certificateService.findEntry.mock.calls[0].arguments, ['trustedId']);
       });
 
       it('should trust the certificate its server presents by adding it to the store, and select it', async () => {
@@ -1168,18 +1209,17 @@ describe('South Service', () => {
 
         await service.trustServerIdentity(testData.south.list[0].id, certificateIdentity.fingerprint, 'userTest');
 
-        assert.deepStrictEqual(certificateService.trustServerCertificate.mock.calls[0].arguments, [
-          (certificateIdentity.details as X509ServerIdentityDetails).certificate,
+        assert.deepStrictEqual(certificateService.trustServerIdentity.mock.calls[0].arguments, [
+          certificateIdentity,
           `${testData.south.list[0].name} server`,
           'userTest'
         ]);
         assert.deepStrictEqual(southConnectorRepository.trustCertificate.mock.calls[0].arguments, [
           testData.south.list[0].id,
-          'newId',
+          { certificateValidation: 'trusted', trustedCertificateId: 'newId' },
           'userTest',
           undefined
         ]);
-        assert.strictEqual(southConnectorRepository.updateServerTrust.mock.callCount(), 0);
         assert.strictEqual(engine.reloadSouth.mock.callCount(), 1);
       });
 
@@ -1208,91 +1248,93 @@ describe('South Service', () => {
         await service.create(command, null, 'userTest');
 
         const saved = southConnectorRepository.saveSouth.mock.calls[0].arguments[0];
-        assert.deepStrictEqual(saved.serverTrust, { identity: null });
+        assert.ok(!('serverTrust' in saved));
         assert.strictEqual((saved.settings as unknown as Record<string, unknown>).certificateValidation, 'trusted');
         assert.strictEqual((saved.settings as unknown as Record<string, unknown>).trustedCertificateId, 'newId');
       });
     });
 
-    it('should trust the identity of the command when creating a south connector, by its creator', async () => {
+    it('should save the host key trusted in the form of a new connector in the store, and select it', async () => {
+      mock.method(service, 'retrieveSecretsFromSouth', () => null);
+
+      await service.create(
+        { ...testData.south.command, type: 'sftp', settings: sftpSettings(null), serverTrust: { identity } } as SouthConnectorCommandDTO,
+        null,
+        'userTest'
+      );
+
+      assert.deepStrictEqual(certificateService.trustServerIdentity.mock.calls[0].arguments, [
+        identity,
+        `${testData.south.command.name} server`,
+        'userTest'
+      ]);
+      const saved = southConnectorRepository.saveSouth.mock.calls[0].arguments[0];
+      assert.strictEqual((saved.settings as unknown as Record<string, unknown>).trustedHostKeyId, 'newId');
+    });
+
+    it('should save the host key trusted in the form of an updated connector in the store, and select it', async () => {
+      southConnectorRepository.findSouthById.mock.mockImplementation(() => sftpSouth(null));
+
+      await service.update(
+        testData.south.list[0].id,
+        {
+          ...testData.south.command,
+          type: 'sftp',
+          settings: sftpSettings(null),
+          serverTrust: { identity: otherIdentity }
+        } as SouthConnectorCommandDTO,
+        'userTest'
+      );
+
+      assert.deepStrictEqual(certificateService.trustServerIdentity.mock.calls[0].arguments[0], otherIdentity);
+      const saved = southConnectorRepository.saveSouth.mock.calls[0].arguments[0];
+      assert.strictEqual((saved.settings as unknown as Record<string, unknown>).trustedHostKeyId, 'newId');
+    });
+
+    it('should keep the entry of the store the settings select without identity trusted in the form', async () => {
+      southConnectorRepository.findSouthById.mock.mockImplementation(() => sftpSouth('hostKeyId'));
+
+      await service.update(
+        testData.south.list[0].id,
+        { ...testData.south.command, type: 'sftp', settings: sftpSettings('hostKeyId') } as SouthConnectorCommandDTO,
+        'userTest'
+      );
+
+      assert.strictEqual(certificateService.trustServerIdentity.mock.calls.length, 0);
+      const saved = southConnectorRepository.saveSouth.mock.calls[0].arguments[0];
+      assert.strictEqual((saved.settings as unknown as Record<string, unknown>).trustedHostKeyId, 'hostKeyId');
+    });
+
+    it('should not save the identity trusted in the form of a connector which does not check it', async () => {
       mock.method(service, 'retrieveSecretsFromSouth', () => null);
 
       await service.create({ ...testData.south.command, serverTrust: { identity } }, null, 'userTest');
 
-      assert.deepStrictEqual(southConnectorRepository.saveSouth.mock.calls[0].arguments[0].serverTrust, {
-        identity: { ...identity, trustedBy: 'userTest', trustedAt: testData.constants.dates.FAKE_NOW }
-      });
+      assert.strictEqual(certificateService.trustServerIdentity.mock.calls.length, 0);
+      assert.deepStrictEqual(southConnectorRepository.saveSouth.mock.calls[0].arguments[0].settings, testData.south.command.settings);
     });
 
-    it('should trust no identity when creating a south connector without trust', async () => {
-      mock.method(service, 'retrieveSecretsFromSouth', () => null);
+    it('should get the trust of a south connector which is not in the engine: the host key of the store it selects', () => {
+      southConnectorRepository.findSouthById.mock.mockImplementation(() => sftpSouth('hostKeyId'));
 
-      await service.create(testData.south.command, null, 'userTest');
-
-      assert.deepStrictEqual(southConnectorRepository.saveSouth.mock.calls[0].arguments[0].serverTrust, {
-        identity: null
-      });
-    });
-
-    it('should not trust the identity the duplicated south connector trusts when the command has no trust', async () => {
-      mock.method(service, 'retrieveSecretsFromSouth', () => ({ ...testData.south.list[2], serverTrust: trustOf(identity) }));
-
-      await service.create(testData.south.command, testData.south.list[2].id, 'userTest');
-
-      assert.deepStrictEqual(southConnectorRepository.saveSouth.mock.calls[0].arguments[0].serverTrust, {
-        identity: null
-      });
-    });
-
-    it('should trust the identity of the command of a duplicated south connector by its creator', async () => {
-      mock.method(service, 'retrieveSecretsFromSouth', () => ({ ...testData.south.list[2], serverTrust: trustOf(identity) }));
-
-      await service.create({ ...testData.south.command, serverTrust: { identity } }, testData.south.list[2].id, 'userTest');
-
-      // the creator trusts it, not the user who trusted it for the duplicated connector
-      assert.deepStrictEqual(southConnectorRepository.saveSouth.mock.calls[0].arguments[0].serverTrust, {
-        identity: { ...identity, trustedBy: 'userTest', trustedAt: testData.constants.dates.FAKE_NOW }
-      });
-    });
-
-    it('should keep who trusted the identity of a south connector updated with the same identity', async () => {
-      southConnectorRepository.findSouthById.mock.mockImplementation(() => ({ ...testData.south.list[0], serverTrust: trustOf(identity) }));
-
-      await service.update(testData.south.list[0].id, { ...testData.south.command, serverTrust: { identity } }, 'userTest');
-
-      assert.deepStrictEqual(southConnectorRepository.saveSouth.mock.calls[0].arguments[0].serverTrust, trustOf(identity));
-    });
-
-    it('should trust another identity of a south connector updated, by the user updating it', async () => {
-      southConnectorRepository.findSouthById.mock.mockImplementation(() => ({ ...testData.south.list[0], serverTrust: trustOf(identity) }));
-
-      await service.update(testData.south.list[0].id, { ...testData.south.command, serverTrust: { identity: otherIdentity } }, 'userTest');
-
-      assert.deepStrictEqual(southConnectorRepository.saveSouth.mock.calls[0].arguments[0].serverTrust, {
-        identity: { ...otherIdentity, trustedBy: 'userTest', trustedAt: testData.constants.dates.FAKE_NOW }
-      });
-    });
-
-    it('should keep the trust of a south connector updated with a command without trust', async () => {
-      southConnectorRepository.findSouthById.mock.mockImplementation(() => ({ ...testData.south.list[0], serverTrust: trustOf(identity) }));
-
-      await service.update(testData.south.list[0].id, testData.south.command, 'userTest');
-
-      assert.deepStrictEqual(southConnectorRepository.saveSouth.mock.calls[0].arguments[0].serverTrust, trustOf(identity));
-    });
-
-    it('should get the trust of a south connector which is not in the engine, with no pending identity', () => {
-      southConnectorRepository.findSouthById.mock.mockImplementation(() => testData.south.list[2]);
-
-      assert.deepStrictEqual(service.getServerTrustState(testData.south.list[2].id), {
-        ...testData.south.list[2].serverTrust,
-        pending: null
-      });
+      assert.deepStrictEqual(service.getServerTrustState(testData.south.list[0].id), { identity: trustedIdentity, pending: null });
       assert.strictEqual(engine.getSouth.mock.calls.length, 0);
     });
 
+    it('should trust no identity when the settings select none, an entry deleted since, or a revoked one', () => {
+      southConnectorRepository.findSouthById.mock.mockImplementation(() => sftpSouth(null));
+      assert.deepStrictEqual(service.getServerTrustState(testData.south.list[0].id), { identity: null, pending: null });
+
+      southConnectorRepository.findSouthById.mock.mockImplementation(() => sftpSouth('deleted'));
+      assert.deepStrictEqual(service.getServerTrustState(testData.south.list[0].id), { identity: null, pending: null });
+
+      southConnectorRepository.findSouthById.mock.mockImplementation(() => sftpSouth('hostKeyId'));
+      certificateService.findEntry.mock.mockImplementation(() => ({ ...hostKeyEntry, status: 'revoked' }));
+      assert.deepStrictEqual(service.getServerTrustState(testData.south.list[0].id), { identity: null, pending: null });
+    });
+
     it('should get the trust of a south connector with the identity its engine instance refused', () => {
-      mockedSouth1.serverIdentityVerifier.verify(identity);
+      mockedSouth1.serverIdentityVerifier.verify(identity, null);
       registerLiveSouth(mockedSouth1);
 
       assert.deepStrictEqual(service.getServerTrustState(testData.south.list[0].id), {
@@ -1304,27 +1346,37 @@ describe('South Service', () => {
     it('should retrieve the identity the server of a saved south connector presents, without trusting it', async () => {
       const presented = await service.retrieveSavedServerIdentity(testData.south.list[0].id);
 
-      assert.deepStrictEqual(presented?.identity, identity);
+      assert.deepStrictEqual(presented, { identity, status: 'unknown' });
       // The identity is asked to a throwaway connector, never started
       assert.deepStrictEqual(buildSouth.mock.calls[0].arguments[0], { ...testData.south.list[0], enabled: false, items: [], groups: [] });
-      assert.strictEqual(southConnectorRepository.updateServerTrust.mock.calls.length, 0);
+      assert.strictEqual(southConnectorRepository.trustCertificate.mock.calls.length, 0);
     });
 
-    it('should trust the identity the server of a south connector presents, and reload it', async () => {
+    it('should trust the host key the server of a south connector presents, adding it to the store, and reload it', async () => {
+      southConnectorRepository.findSouthById.mock.mockImplementation(() => sftpSouth(null));
+
       await service.trustServerIdentity(testData.south.list[0].id, identity.fingerprint, 'userTest');
 
       // The identity is asked to a throwaway connector, never started
-      assert.deepStrictEqual(buildSouth.mock.calls[0].arguments[0], { ...testData.south.list[0], enabled: false, items: [], groups: [] });
-      assert.deepStrictEqual(southConnectorRepository.updateServerTrust.mock.calls[0].arguments, [
-        testData.south.list[0].id,
-        { identity: { ...identity, trustedBy: 'userTest', trustedAt: testData.constants.dates.FAKE_NOW } },
+      assert.deepStrictEqual(buildSouth.mock.calls[0].arguments[0], { ...sftpSouth(null), enabled: false, items: [], groups: [] });
+      assert.deepStrictEqual(certificateService.trustServerIdentity.mock.calls[0].arguments, [
+        identity,
+        `${testData.south.list[0].name} server`,
         'userTest'
       ]);
+      assert.deepStrictEqual(southConnectorRepository.trustCertificate.mock.calls[0].arguments, [
+        testData.south.list[0].id,
+        { trustedHostKeyId: 'newId' },
+        'userTest',
+        undefined
+      ]);
       assert.strictEqual(oIAnalyticsMessageService.createFullConfigMessageIfNotPending.mock.calls.length, 1);
-      assert.deepStrictEqual(engine.reloadSouth.mock.calls[0].arguments, [testData.south.list[0]]);
+      assert.deepStrictEqual(engine.reloadSouth.mock.calls[0].arguments, [sftpSouth(null)]);
     });
 
     it('should not trust an identity of a south connector when its server presents another one', async () => {
+      southConnectorRepository.findSouthById.mock.mockImplementation(() => sftpSouth(null));
+
       await assert.rejects(
         service.trustServerIdentity(testData.south.list[0].id, otherIdentity.fingerprint, 'userTest'),
         new OIBusValidationError(
@@ -1332,19 +1384,28 @@ describe('South Service', () => {
         )
       );
 
-      assert.strictEqual(southConnectorRepository.updateServerTrust.mock.calls.length, 0);
+      assert.strictEqual(certificateService.trustServerIdentity.mock.calls.length, 0);
+      assert.strictEqual(southConnectorRepository.trustCertificate.mock.calls.length, 0);
       assert.strictEqual(oIAnalyticsMessageService.createFullConfigMessageIfNotPending.mock.calls.length, 0);
       assert.strictEqual(engine.reloadSouth.mock.calls.length, 0);
     });
 
     it('should not trust an identity of a south connector which does not check the identity of its server', async () => {
-      mock.method(mockedSouth1, 'retrieveServerIdentity', async () => null);
-
+      // a connector type which does not check it
       await assert.rejects(
         service.trustServerIdentity(testData.south.list[0].id, identity.fingerprint, 'userTest'),
         new OIBusValidationError('The connector does not check the identity of its server with its current settings')
       );
-      assert.strictEqual(southConnectorRepository.updateServerTrust.mock.calls.length, 0);
+      assert.strictEqual(buildSouth.mock.calls.length, 0);
+
+      // a connector which does not check it with its settings
+      southConnectorRepository.findSouthById.mock.mockImplementation(() => sftpSouth(null));
+      mock.method(mockedSouth1, 'retrieveServerIdentity', async () => null);
+      await assert.rejects(
+        service.trustServerIdentity(testData.south.list[0].id, identity.fingerprint, 'userTest'),
+        new OIBusValidationError('The connector does not check the identity of its server with its current settings')
+      );
+      assert.strictEqual(southConnectorRepository.trustCertificate.mock.calls.length, 0);
     });
 
     it('should fail the test of a server not trusted for a caller which does not show its identity', async () => {
@@ -1357,73 +1418,29 @@ describe('South Service', () => {
       assert.strictEqual(mockedSouth1.testConnection.mock.calls.length, 0);
     });
 
-    it('should not trust an identity the saved connector does not trust when testing it', async () => {
-      southConnectorRepository.findSouthById.mock.mockImplementation(() => ({
-        ...testData.south.list[0],
-        serverTrust: { identity: null }
-      }));
-
-      const result = await service.testSouth(
-        testData.south.list[0].id,
-        testData.south.command.type,
-        testData.south.command.settings,
-        null,
-        null,
-        true
-      );
-
-      assert.deepStrictEqual(buildSouth.mock.calls[0].arguments[0].serverTrust, { identity: null });
-      assert.deepStrictEqual(result, { items: [], serverIdentity: { identity, status: 'unknown' } });
-    });
-
     it('should return the identity of a server not trusted without testing the connection', async () => {
-      const result = await service.testSouth('create', testData.south.command.type, testData.south.command.settings, null, null, true);
+      const result = await service.testSouth('create', testData.south.command.type, testData.south.command.settings, null, true);
 
       assert.deepStrictEqual(result, { items: [], serverIdentity: { identity, status: 'unknown' } });
       assert.strictEqual(mockedSouth1.testConnection.mock.calls.length, 0);
     });
 
     it('should return the identity of a server whose identity changed without testing the connection', async () => {
-      southConnectorRepository.findSouthById.mock.mockImplementation(() => ({
-        ...testData.south.list[0],
-        serverTrust: trustOf(otherIdentity)
-      }));
+      mock.method(mockedSouth1, 'getServerIdentityTrustStatus', () => 'changed');
 
-      const result = await service.testSouth(
-        testData.south.list[0].id,
-        testData.south.command.type,
-        testData.south.command.settings,
-        null,
-        null,
-        true
-      );
+      const result = await service.testSouth('create', 'sftp', sftpSettings('hostKeyId'), null, true);
 
-      assert.deepStrictEqual(buildSouth.mock.calls[0].arguments[0].serverTrust, trustOf(otherIdentity));
       assert.deepStrictEqual(result, { items: [], serverIdentity: { identity, status: 'changed' } });
       assert.strictEqual(mockedSouth1.testConnection.mock.calls.length, 0);
     });
 
     it('should retrieve the identity of the server and its status, without testing the connection', async () => {
-      southConnectorRepository.findSouthById.mock.mockImplementation(() => ({ ...testData.south.list[0], serverTrust: trustOf(identity) }));
+      mock.method(mockedSouth1, 'getServerIdentityTrustStatus', () => 'trusted');
 
-      assert.deepStrictEqual(
-        await service.retrieveServerIdentity(testData.south.list[0].id, testData.south.command.type, testData.south.command.settings),
-        { identity, status: 'trusted' }
-      );
-      assert.deepStrictEqual(
-        await service.retrieveServerIdentity(
-          'history',
-          testData.south.command.type,
-          testData.south.command.settings,
-          null,
-          trustOf(otherIdentity)
-        ),
-        { identity, status: 'changed' }
-      );
-      assert.deepStrictEqual(
-        await service.retrieveServerIdentity('create', testData.south.command.type, testData.south.command.settings, identity.fingerprint),
-        { identity, status: 'trusted' }
-      );
+      assert.deepStrictEqual(await service.retrieveServerIdentity('create', 'sftp', sftpSettings('hostKeyId')), {
+        identity,
+        status: 'trusted'
+      });
       assert.strictEqual(mockedSouth1.testConnection.mock.calls.length, 0);
     });
 
@@ -1437,52 +1454,29 @@ describe('South Service', () => {
     });
 
     it('should test the connection to a trusted server, with its identity', async () => {
-      southConnectorRepository.findSouthById.mock.mockImplementation(() => ({ ...testData.south.list[0], serverTrust: trustOf(identity) }));
+      mock.method(mockedSouth1, 'getServerIdentityTrustStatus', () => 'trusted');
       mockedSouth1.testConnection.mock.mockImplementation(async () => ({ items: [{ key: 'Server', value: 'ok' }] }));
 
-      const result = await service.testSouth(testData.south.list[0].id, testData.south.command.type, testData.south.command.settings);
+      const result = await service.testSouth('create', 'sftp', sftpSettings('hostKeyId'));
 
       assert.deepStrictEqual(result, { items: [{ key: 'Server', value: 'ok' }], serverIdentity: { identity, status: 'trusted' } });
       assert.strictEqual(mockedSouth1.testConnection.mock.calls.length, 1);
-    });
-
-    it('should test the connection to a server trusted by the history query', async () => {
-      const result = await service.testSouth(
-        'history',
-        testData.south.command.type,
-        testData.south.command.settings,
-        null,
-        trustOf(identity)
-      );
-
-      assert.deepStrictEqual(buildSouth.mock.calls[0].arguments[0].serverTrust, trustOf(identity));
-      assert.deepStrictEqual(result, { items: [], serverIdentity: { identity, status: 'trusted' } });
-      assert.strictEqual(mockedSouth1.testConnection.mock.calls.length, 1);
+      // the settings trust the identity: none is trusted in the form
+      assert.deepStrictEqual(trustFormServerIdentity.mock.calls[0].arguments, [null]);
     });
 
     it('should test the connection to a server whose identity is trusted in the form of the connector', async () => {
-      const result = await service.testSouth('create', testData.south.command.type, testData.south.command.settings, identity.fingerprint);
+      await service.testSouth('create', 'sftp', sftpSettings(null), identity.fingerprint, true);
 
       // The throwaway connector trusts the identity, not saved
-      assert.deepStrictEqual(mockedSouth1.connectorConfiguration.serverTrust, {
-        identity: { ...identity, trustedBy: '', trustedAt: '' }
-      });
-      assert.deepStrictEqual(result, { items: [], serverIdentity: { identity, status: 'trusted' } });
-      assert.strictEqual(mockedSouth1.testConnection.mock.calls.length, 1);
-      assert.strictEqual(southConnectorRepository.updateServerTrust.mock.calls.length, 0);
+      assert.deepStrictEqual(trustFormServerIdentity.mock.calls[0].arguments, [identity]);
+      assert.strictEqual(certificateService.trustServerIdentity.mock.calls.length, 0);
     });
 
     it('should not trust an identity trusted in the form of the connector which the server does not present', async () => {
-      const result = await service.testSouth(
-        'create',
-        testData.south.command.type,
-        testData.south.command.settings,
-        otherIdentity.fingerprint,
-        null,
-        true
-      );
+      const result = await service.testSouth('create', 'sftp', sftpSettings(null), otherIdentity.fingerprint, true);
 
-      assert.deepStrictEqual(mockedSouth1.connectorConfiguration.serverTrust, { identity: null });
+      assert.deepStrictEqual(trustFormServerIdentity.mock.calls[0].arguments, [null]);
       assert.deepStrictEqual(result, { items: [], serverIdentity: { identity, status: 'unknown' } });
       assert.strictEqual(mockedSouth1.testConnection.mock.calls.length, 0);
     });
@@ -1496,27 +1490,23 @@ describe('South Service', () => {
         testData.south.command.type,
         testData.south.list[0].settings,
         otherIdentity.fingerprint,
-        null,
         true
       );
 
       assert.strictEqual(buildSouth.mock.calls.length, 1);
     });
 
-    it('should test the connection through the live instance when the form trusts its saved identity', async () => {
-      southConnectorRepository.findSouthById.mock.mockImplementation(() => ({ ...testData.south.list[0], serverTrust: trustOf(identity) }));
-      mockedSouth1.connectorConfiguration = { ...testData.south.list[0], serverTrust: trustOf(identity) };
+    it('should test the connection through the live instance when the form trusts the identity its settings trust', async () => {
+      southConnectorRepository.findSouthById.mock.mockImplementation(() => sftpSouth('hostKeyId'));
+      mockedSouth1.connectorConfiguration = sftpSouth('hostKeyId');
+      mock.method(mockedSouth1, 'getServerIdentityTrustStatus', () => 'trusted');
       mockedSouth1.isEnabled.mock.mockImplementation(() => true);
       registerLiveSouth(mockedSouth1);
 
-      await service.testSouth(
-        testData.south.list[0].id,
-        testData.south.command.type,
-        testData.south.list[0].settings,
-        identity.fingerprint
-      );
+      await service.testSouth(testData.south.list[0].id, 'sftp', sftpSettings('hostKeyId'), identity.fingerprint);
 
       assert.strictEqual(buildSouth.mock.calls.length, 0);
+      assert.strictEqual(trustFormServerIdentity.mock.calls.length, 0);
       assert.strictEqual(mockedSouth1.testConnection.mock.calls.length, 1);
     });
 
@@ -1536,27 +1526,8 @@ describe('South Service', () => {
       );
 
       assert.strictEqual(buildSouth.mock.calls.length, 1);
-      assert.deepStrictEqual(mockedSouth1.connectorConfiguration.serverTrust, {
-        identity: { ...identity, trustedBy: '', trustedAt: '' }
-      });
+      assert.deepStrictEqual(trustFormServerIdentity.mock.calls[0].arguments, [identity]);
       assert.strictEqual(mockedSouth1.testItem.mock.calls.length, 1);
-    });
-
-    it('should test an item of a history query with the trust of the history query', async () => {
-      await service.testItem(
-        'history',
-        testData.south.command.type,
-        testData.south.itemCommand.name,
-        testData.south.command.settings,
-        testData.south.itemCommand.settings,
-        testData.south.itemTestingSettings,
-        'History query name',
-        null,
-        trustOf(identity)
-      );
-
-      assert.deepStrictEqual(buildSouth.mock.calls[0].arguments[0].serverTrust, trustOf(identity));
-      assert.deepStrictEqual(mockedSouth1.connectorConfiguration.serverTrust, trustOf(identity));
     });
 
     it('should tell how to trust the server when an item test is refused because the server is not trusted', async () => {
@@ -1604,15 +1575,6 @@ describe('South Service', () => {
       assert.strictEqual(mockedSouth1.stop.mock.calls.length, 1);
     });
 
-    it('should explore through a throwaway connector trusting the identity trusted by the history query', async () => {
-      mock.method(mockedSouth1, 'hasExplore', () => true);
-
-      await service.startExplore('history', testData.south.command.type, testData.south.command.settings, null, trustOf(identity));
-
-      assert.deepStrictEqual(buildSouth.mock.calls[0].arguments[0].serverTrust, trustOf(identity));
-      assert.strictEqual(mockedSouth1.connect.mock.calls.length, 1);
-    });
-
     it('should tell how to trust the server when a discovery is refused because the server is not trusted', async () => {
       mockedSouth1.hasConfigurationDiscovery.mock.mockImplementation(() => true);
       mockedSouth1.discover.mock.mockImplementation(async () => refuseServer(mockedSouth1));
@@ -1624,10 +1586,13 @@ describe('South Service', () => {
       assert.strictEqual(mockedSouth1.stop.mock.calls.length, 1);
     });
 
-    it('should convert the trust of a south connector to a DTO, with the user who trusted its identity', () => {
-      assert.deepStrictEqual(toSouthConnectorDTO({ ...testData.south.list[0], serverTrust: trustOf(identity) }, getUserInfo).serverTrust, {
-        identity: { ...identity, trustedBy: getUserInfo('user1'), trustedAt: '2020-01-01T00:00:00.000Z' }
+    it('should convert the trust of a south connector to a DTO: the entry of the store it selects, with who added it', () => {
+      const findTrustedEntry = mock.fn((id: string) => (id === hostKeyEntry.id ? hostKeyEntry : null));
+
+      assert.deepStrictEqual(toSouthConnectorDTO(sftpSouth('hostKeyId'), getUserInfo, findTrustedEntry).serverTrust, {
+        identity: { ...trustedIdentity, trustedBy: getUserInfo('admin') }
       });
+      assert.deepStrictEqual(toSouthConnectorDTO(testData.south.list[0], getUserInfo, findTrustedEntry).serverTrust, { identity: null });
     });
   });
 
@@ -2521,21 +2486,24 @@ describe('South Service', () => {
       createdAt: southLight.createdAt,
       updatedAt: southLight.updatedAt
     });
-    assert.deepStrictEqual(toSouthConnectorDTO(southEntity, getUserInfo), {
-      id: southEntity.id,
-      name: southEntity.name,
-      type: southEntity.type,
-      description: southEntity.description,
-      enabled: southEntity.enabled,
-      settings: southEntity.settings,
-      serverTrust: { identity: null },
-      createdBy: getUserInfo(southEntity.createdBy),
-      updatedBy: getUserInfo(southEntity.updatedBy),
-      createdAt: southEntity.createdAt,
-      updatedAt: southEntity.updatedAt,
-      groups: [],
-      items: southEntity.items.map(item => toSouthConnectorItemDTO(item, southEntity.type, getUserInfo))
-    });
+    assert.deepStrictEqual(
+      toSouthConnectorDTO(southEntity, getUserInfo, () => null),
+      {
+        id: southEntity.id,
+        name: southEntity.name,
+        type: southEntity.type,
+        description: southEntity.description,
+        enabled: southEntity.enabled,
+        settings: southEntity.settings,
+        serverTrust: { identity: null },
+        createdBy: getUserInfo(southEntity.createdBy),
+        updatedBy: getUserInfo(southEntity.updatedBy),
+        createdAt: southEntity.createdAt,
+        updatedAt: southEntity.updatedAt,
+        groups: [],
+        items: southEntity.items.map(item => toSouthConnectorItemDTO(item, southEntity.type, getUserInfo))
+      }
+    );
   });
 
   it('should properly convert to DTO with non-empty groups', () => {
@@ -2549,7 +2517,7 @@ describe('South Service', () => {
       updatedAt: '2024-01-01T00:00:00.000Z'
     });
 
-    const result = toSouthConnectorDTO({ ...testData.south.list[0], groups: [group] }, getUserInfo);
+    const result = toSouthConnectorDTO({ ...testData.south.list[0], groups: [group] }, getUserInfo, () => null);
 
     assert.strictEqual(result.groups.length, 1);
     assert.deepStrictEqual(result.groups[0], {

@@ -7,17 +7,17 @@ import { after, before, describe, it, mock } from 'node:test';
 import { ServerIdentity, X509ServerIdentityDetails } from '../../shared/model/domain/server-identity.model';
 
 import { createTestCertificate, type TestCertificate } from '../tests/utils/certificate-utils';
+import { RevocationSource, SERVER_REVOKED_ERROR_CODE, toX509ServerIdentity } from './utils-server-identity';
 import {
+  getRevocationSourceId,
   getTrustedCertificate,
   isCertificateError,
   probeTlsServer,
   REFUSE_EVERY_CERTIFICATE,
   resolveTlsTrust,
   TlsServerTrust,
-  toTlsServerIdentity,
   toTlsTrust,
-  toTlsTrustStatus,
-  toTrustSettingsJsonPath
+  toTlsTrustStatus
 } from './utils-tls';
 
 /** A certificate signed by the issuer (self-signed without), for the host names given */
@@ -38,6 +38,15 @@ const createCertificate = (
 
 const fingerprintOf = (pem: string) => new crypto.X509Certificate(pem).fingerprint256;
 
+/** The store revoking these certificates (PEM) */
+const revoking = (...revoked: Array<TestCertificate>): RevocationSource => ({
+  getRevocationList: () => ({
+    findRevoked: fingerprint =>
+      revoked.some(certificate => fingerprintOf(certificate.certificate) === fingerprint) ? { name: 'Revoked' } : null
+  })
+});
+const NO_REVOCATION = revoking();
+
 /** A TLS server presenting this certificate, answering nothing */
 const startServer = async (keyPair: TestCertificate): Promise<{ server: tls.Server; port: number }> => {
   const server = tls.createServer({ cert: keyPair.certificate, key: keyPair.privateKey }, socket => socket.end());
@@ -52,7 +61,9 @@ const connect = (port: number, trust: object): Promise<string> =>
       socket.end();
       resolve('connected');
     });
-    socket.on('error', (error: NodeJS.ErrnoException) => resolve(isCertificateError(error) ? 'certificate refused' : error.code!));
+    socket.on('error', (error: NodeJS.ErrnoException) =>
+      resolve(error.code === SERVER_REVOKED_ERROR_CODE ? 'revoked' : isCertificateError(error) ? 'certificate refused' : error.code!)
+    );
   });
 
 describe('Service utils TLS', () => {
@@ -77,36 +88,81 @@ describe('Service utils TLS', () => {
     selfSignedServer.server.close();
   });
 
-  it('should use the standard validation without trusted certificate', () => {
-    assert.deepStrictEqual(toTlsTrust(null), {});
+  it('should use the standard validation without trusted certificate, host name included', async () => {
+    const trust = toTlsTrust(null, NO_REVOCATION);
+
+    assert.deepStrictEqual(Object.keys(trust), ['checkServerIdentity']);
+    // the public authorities, as Node.js validates them (the test authority added, as a public one would be)
+    assert.strictEqual(await connect(issuedServer.port, { ...trust, ca: [ca.certificate] }), 'connected');
+    assert.strictEqual(await connect(issuedServer.port, trust), 'certificate refused');
+    assert.ok(
+      trust.checkServerIdentity!('another-host', { subject: { CN: 'localhost' }, subjectaltname: 'DNS:localhost' } as tls.PeerCertificate)
+    );
+  });
+
+  it('should refuse a server presenting a certificate revoked in the store, even with the standard validation', async () => {
+    assert.strictEqual(await connect(issuedServer.port, { ...toTlsTrust(null, revoking(issued)), ca: [ca.certificate] }), 'revoked');
+    // the authority which issued it
+    assert.strictEqual(await connect(issuedServer.port, { ...toTlsTrust(null, revoking(ca)), ca: [ca.certificate] }), 'revoked');
   });
 
   it('should validate the certificates a trusted certification authority issued, with their host name', async () => {
-    const trust = toTlsTrust(ca.certificate);
+    const trust = toTlsTrust(ca.certificate, NO_REVOCATION);
 
-    assert.deepStrictEqual(trust, { ca: [ca.certificate] });
+    assert.deepStrictEqual(trust.ca, [ca.certificate]);
     assert.strictEqual(await connect(issuedServer.port, trust), 'connected');
     assert.strictEqual(await connect(selfSignedServer.port, trust), 'certificate refused');
+    assert.strictEqual(await connect(issuedServer.port, toTlsTrust(ca.certificate, revoking(issued))), 'revoked');
   });
 
   it('should only accept a trusted server certificate itself, whatever its host name', async () => {
-    assert.strictEqual(await connect(selfSignedServer.port, toTlsTrust(selfSigned.certificate)), 'connected');
+    assert.strictEqual(await connect(selfSignedServer.port, toTlsTrust(selfSigned.certificate, NO_REVOCATION)), 'connected');
     // trusted as is, although issued by a certification authority the connector does not trust
-    assert.strictEqual(await connect(issuedServer.port, toTlsTrust(issued.certificate)), 'connected');
+    assert.strictEqual(await connect(issuedServer.port, toTlsTrust(issued.certificate, NO_REVOCATION)), 'connected');
     // another certificate with the same name
-    assert.strictEqual(await connect(selfSignedServer.port, toTlsTrust(other.certificate)), 'certificate refused');
-    assert.strictEqual(await connect(issuedServer.port, toTlsTrust(other.certificate)), 'certificate refused');
+    assert.strictEqual(await connect(selfSignedServer.port, toTlsTrust(other.certificate, NO_REVOCATION)), 'certificate refused');
+    assert.strictEqual(await connect(issuedServer.port, toTlsTrust(other.certificate, NO_REVOCATION)), 'certificate refused');
+    assert.strictEqual(await connect(selfSignedServer.port, toTlsTrust(selfSigned.certificate, revoking(selfSigned))), 'revoked');
+  });
+
+  it('should read the certificates revoked at each handshake, from the source of the options', async () => {
+    let revoked: Array<TestCertificate> = [];
+    const source: RevocationSource = { getRevocationList: () => revoking(...revoked).getRevocationList() };
+    const trust = toTlsTrust(selfSigned.certificate, source);
+
+    assert.strictEqual(await connect(selfSignedServer.port, trust), 'connected');
+    // revoked since the options were built
+    revoked = [selfSigned];
+    assert.strictEqual(await connect(selfSignedServer.port, trust), 'revoked');
+    assert.strictEqual(getRevocationSourceId(trust), getRevocationSourceId(toTlsTrust(null, source)));
+    assert.notStrictEqual(getRevocationSourceId(trust), getRevocationSourceId(toTlsTrust(selfSigned.certificate, NO_REVOCATION)));
+    assert.strictEqual(getRevocationSourceId(REFUSE_EVERY_CERTIFICATE), '');
   });
 
   it('should refuse every certificate when the trusted certificate is not selected yet', async () => {
-    assert.strictEqual(resolveTlsTrust(undefined), REFUSE_EVERY_CERTIFICATE);
-    assert.deepStrictEqual(resolveTlsTrust(null), {});
+    assert.strictEqual(resolveTlsTrust(undefined, NO_REVOCATION), REFUSE_EVERY_CERTIFICATE);
+    assert.deepStrictEqual(Object.keys(resolveTlsTrust(null, NO_REVOCATION)), ['checkServerIdentity']);
     assert.strictEqual(await connect(selfSignedServer.port, REFUSE_EVERY_CERTIFICATE), 'certificate refused');
   });
 
   it('should read the certificate a server presents without validating it, telling whether it validates', async () => {
     const unknown = await probeTlsServer(`https://localhost:${selfSignedServer.port}`, 443, {}, null, 5000);
-    const trusted = await probeTlsServer(`https://localhost:${selfSignedServer.port}`, 443, toTlsTrust(selfSigned.certificate), null, 5000);
+    const trusted = await probeTlsServer(
+      `https://localhost:${selfSignedServer.port}`,
+      443,
+      toTlsTrust(selfSigned.certificate, NO_REVOCATION),
+      null,
+      5000
+    );
+    const issuedProbe = await probeTlsServer(
+      `https://localhost:${issuedServer.port}`,
+      443,
+      toTlsTrust(ca.certificate, NO_REVOCATION),
+      null,
+      5000
+    );
+
+    assert.deepStrictEqual(issuedProbe.chainFingerprints, [fingerprintOf(issued.certificate), fingerprintOf(ca.certificate)]);
 
     assert.strictEqual(unknown.authorized, false);
     assert.strictEqual(trusted.authorized, true);
@@ -215,7 +271,7 @@ describe('Service utils TLS', () => {
       const { identity } = await probeTlsServer(
         `https://localhost:${issuedServer.port}/api`,
         443,
-        toTlsTrust(ca.certificate),
+        toTlsTrust(ca.certificate, NO_REVOCATION),
         { url: `http://127.0.0.1:${(proxy.address() as net.AddressInfo).port}`, username: 'user', password: 'pass' },
         5000
       );
@@ -239,7 +295,7 @@ describe('Service utils TLS', () => {
 
   it('should take the certificate trusted in the form, else the one selected, else the standard validation', () => {
     const findCertificate = mock.fn((_id: string) => ({ certificate: ca.certificate }));
-    const formIdentity = toTlsServerIdentity(new crypto.X509Certificate(selfSigned.certificate).raw);
+    const formIdentity = toX509ServerIdentity(new crypto.X509Certificate(selfSigned.certificate).raw);
 
     assert.strictEqual(
       getTrustedCertificate({ certificateValidation: 'trusted', trustedCertificateId: 'ca' }, formIdentity, findCertificate),
@@ -280,20 +336,17 @@ describe('Service utils TLS', () => {
     assert.ok(!isCertificateError('error'));
   });
 
-  it('should give the JSON path of the settings telling how the certificate is validated', () => {
-    assert.strictEqual(toTrustSettingsJsonPath(), '$');
-    assert.strictEqual(toTrustSettingsJsonPath('specificSettings'), '$.specificSettings');
-    assert.throws(() => toTrustSettingsJsonPath("a'"), { message: `Invalid settings key "a'"` });
-  });
-
   describe('TlsServerTrust', () => {
-    const create = (url: string | null, trustedCertificateId: string | null) => {
+    const create = (url: string | null, trustedCertificateId: string | null, revocationList = NO_REVOCATION) => {
       const refuse = mock.fn();
       const certificates: Record<string, string> = { ca: ca.certificate, selfSigned: selfSigned.certificate };
       const trust = new TlsServerTrust(
         () => ({ certificateValidation: trustedCertificateId ? 'trusted' : 'standard', trustedCertificateId }),
         () => null,
-        id => ({ certificate: certificates[id] }),
+        {
+          getTrustedCertificate: id => ({ certificate: certificates[id] }),
+          getRevocationList: () => revocationList.getRevocationList()
+        },
         () => (url ? { url, defaultPort: 443, proxy: null, timeoutMs: 5000 } : null),
         refuse
       );
@@ -304,7 +357,19 @@ describe('Service utils TLS', () => {
       const { trust } = create(null, null);
 
       assert.strictEqual(await trust.retrieveServerIdentity(), null);
-      assert.deepStrictEqual(trust.tls(), {});
+      assert.deepStrictEqual(Object.keys(trust.tls()), ['checkServerIdentity']);
+    });
+
+    it('should refuse to read a certificate revoked in the store, which cannot be trusted', async () => {
+      const { trust, refuse } = create(`https://localhost:${selfSignedServer.port}`, null, revoking(selfSigned));
+
+      await assert.rejects(trust.retrieveServerIdentity(), {
+        code: SERVER_REVOKED_ERROR_CODE,
+        message: `The server presents the certificate ${fingerprintOf(selfSigned.certificate)}, revoked in the certificate store ("Revoked")`
+      });
+      // the connection refused for it is not kept for review
+      assert.strictEqual(await trust.refuseIfNotTrusted(Object.assign(new Error('x'), { code: SERVER_REVOKED_ERROR_CODE })), false);
+      assert.strictEqual(refuse.mock.callCount(), 0);
     });
 
     it('should read the certificate of the server, and tell whether it validates against the trusted one', async () => {
@@ -356,7 +421,7 @@ describe('Service utils TLS', () => {
         const trust = new TlsServerTrust(
           () => ({ certificateValidation: 'trusted', trustedCertificateId: null }),
           () => null,
-          () => ({ certificate: '' }),
+          { getTrustedCertificate: () => ({ certificate: '' }), getRevocationList: () => ({ findRevoked: () => null }) },
           () => ({ url: `https://localhost:${expiredServer.port}`, defaultPort: 443, proxy: null, timeoutMs: 5000 }),
           refuse
         );

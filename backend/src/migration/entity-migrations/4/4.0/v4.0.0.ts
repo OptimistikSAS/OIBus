@@ -73,7 +73,8 @@ import {
   withoutPiAgentSettings,
   withoutUserCertificateFiles,
   withPiValueFilter,
-  withPrefixAndSuffix
+  withPrefixAndSuffix,
+  withTrustedServerEntry
 } from '../../../../service/config-transfer/config-upgrades/4.0/v4.0.0';
 import { generateRandomId } from '../../../../service/utils';
 
@@ -147,7 +148,7 @@ export const STEPS: Array<(knex: Knex) => Promise<void>> = [
   flagDefaultPasswords,
   moveOPCUACertificateToStore,
   removeOPCUAUserCertificateFiles,
-  addServerTrust,
+  addTrustedServerEntries,
   addTrustedCertificates,
   useTrustedCertificates,
   addCertificatePurposesAndRevocation
@@ -176,9 +177,6 @@ export async function down(knex: Knex): Promise<void> {
   });
   await knex(REGISTRATIONS_TABLE).where('certificate_validation', 'trusted').update({ accept_unauthorized: 1 });
   await dropColumns(knex, REGISTRATIONS_TABLE, ['certificate_validation', 'trusted_certificate_id']);
-  await dropColumns(knex, SOUTH_CONNECTORS_TABLE, ['server_trust']);
-  await dropColumns(knex, NORTH_CONNECTORS_TABLE, ['server_trust']);
-  await dropColumns(knex, HISTORY_QUERIES_TABLE, ['south_server_trust', 'north_server_trust']);
   await dropColumns(knex, USERS_TABLE, ['must_change_password']);
   await dropColumns(knex, REGISTRATIONS_TABLE, [
     'refresh_token',
@@ -2461,22 +2459,25 @@ export async function removeOPCUAUserCertificateFiles(knex: Knex): Promise<void>
 }
 
 /**
- * The connectors and history queries gain the trust in the identity of their server (a JSON object, see `ServerTrust`), none
- * yet: the ones checking it refuse their server until a user reviews and trusts the identity it presents. As in the config
- * upgrade.
+ * The OPC UA and SFTP connectors and history queries trust their server through an entry of the certificate store their
+ * settings select, none yet (see `withTrustedServerEntry`): they refuse their server until a user reviews and trusts the
+ * identity it presents. As in the config upgrade.
  */
-export async function addServerTrust(knex: Knex): Promise<void> {
-  const noTrust = JSON.stringify({ identity: null });
-  for (const [table, columns] of [
-    [SOUTH_CONNECTORS_TABLE, ['server_trust']],
-    [NORTH_CONNECTORS_TABLE, ['server_trust']],
-    [HISTORY_QUERIES_TABLE, ['south_server_trust', 'north_server_trust']]
+export async function addTrustedServerEntries(knex: Knex): Promise<void> {
+  for (const [table, typeColumn, settingsColumn] of [
+    [SOUTH_CONNECTORS_TABLE, 'type', 'settings'],
+    [NORTH_CONNECTORS_TABLE, 'type', 'settings'],
+    [HISTORY_QUERIES_TABLE, 'south_type', 'south_settings'],
+    [HISTORY_QUERIES_TABLE, 'north_type', 'north_settings']
   ] as const) {
-    await knex.schema.alterTable(table, builder => {
-      for (const column of columns) {
-        builder.text(column).notNullable().defaultTo(noTrust);
+    for (const row of await knex(table).whereIn(typeColumn, ['opcua', 'sftp']).select('id', typeColumn, settingsColumn)) {
+      const converted = withTrustedServerEntry(row[typeColumn], JSON.parse(row[settingsColumn]));
+      if (converted) {
+        await knex(table)
+          .where('id', row.id)
+          .update({ [settingsColumn]: JSON.stringify(converted) });
       }
-    });
+    }
   }
 }
 

@@ -6,9 +6,10 @@ import { NorthConnectorCommandDTO } from '../../shared/model/api/north-connector
 import { TransformerDTO } from '../../shared/model/api/transformer.model';
 import { OIBUS_NORTH_TYPES } from '../../shared/model/connector/north-manifest.model';
 import { NorthSettings } from '../../shared/model/connector/north-settings.model';
-import { ServerIdentity, ServerTrust } from '../../shared/model/domain/server-identity.model';
+import { ServerIdentity, SshHostKeyServerIdentityDetails } from '../../shared/model/domain/server-identity.model';
 
 import type DataStreamEngine from '../engine/data-stream-engine';
+import { Certificate } from '../model/certificate.model';
 import type { NorthConnectorEntity, NorthConnectorEntityLight } from '../model/north-connector.model';
 import type { SouthConnectorItemEntityLight, SouthItemGroupEntity } from '../model/south-connector.model';
 import { NorthTransformerWithOptions } from '../model/transformer.model';
@@ -38,6 +39,7 @@ import type OIAnalyticsMessageService from './oia/oianalytics-message.service';
 import { toScanModeDTO } from './scan-mode.service';
 import type TransformerService from './transformer.service';
 import { toTransformerDTO } from './transformer.service';
+import { toSshHostKeyServerIdentity } from './utils-server-identity';
 
 const nodeRequire = createRequire(import.meta.url);
 
@@ -176,9 +178,9 @@ describe('North Service', () => {
     southItemGroupRepository = createMock<SouthItemGroupRepository>();
 
     certificateService = createMock<CertificateService>({
-      // saves with a trust adding the certificates as `trustServerCertificate` does
+      // saves with a trust adding the identities as `trustServerIdentity` does
       saveTrustingServerCertificates: async (trustedBy, trustAndSave) =>
-        trustAndSave((certificatePem, name) => certificateService.trustServerCertificate(certificatePem, name, trustedBy))
+        trustAndSave((identity, name) => certificateService.trustServerIdentity(identity, name, trustedBy))
     });
     service = new NorthService(
       createMock<JoiValidator>(),
@@ -446,89 +448,124 @@ describe('North Service', () => {
   });
 
   describe('with the identity of the server', () => {
-    const identity: ServerIdentity = { type: 'ssh-host-key', fingerprint: 'SHA256:presented', details: { keyType: 'ssh-ed25519' } };
-    const otherIdentity: ServerIdentity = { type: 'ssh-host-key', fingerprint: 'SHA256:other', details: { keyType: 'ssh-ed25519' } };
-    const trustOf = (trusted: ServerIdentity): ServerTrust => ({
-      identity: { ...trusted, trustedBy: 'user1', trustedAt: '2020-01-01T00:00:00.000Z' }
+    /** The identity of an SSH server presenting this ed25519 key, as a connector reads it */
+    const toHostKeyIdentity = (seed: number): ServerIdentity => {
+      const keyType = Buffer.from('ssh-ed25519');
+      const key = Buffer.alloc(32, seed);
+      const length = (buffer: Buffer) => Buffer.from([0, 0, 0, buffer.length]);
+      return toSshHostKeyServerIdentity(Buffer.concat([length(keyType), keyType, length(key), key]));
+    };
+    const identity = toHostKeyIdentity(1);
+    const otherIdentity = toHostKeyIdentity(2);
+    // the host key of the store trusting `identity`
+    const hostKeyEntry: Certificate = {
+      ...testData.certificates.list[0],
+      id: 'hostKeyId',
+      name: 'Server host key',
+      kind: 'trusted',
+      format: 'ssh',
+      purposes: ['trust'],
+      publicKey: (identity.details as SshHostKeyServerIdentityDetails).publicKey!,
+      privateKey: '',
+      certificate: '',
+      certificateChain: null,
+      expiry: null,
+      createdBy: 'admin',
+      createdAt: '2020-01-01T00:00:00.000Z'
+    };
+    const sftpSettings = (trustedHostKeyId: string | null) =>
+      ({
+        host: 'server',
+        port: 22,
+        trustedHostKeyId,
+        authentication: 'password',
+        username: 'user',
+        password: null,
+        remoteFolder: '/'
+      }) as unknown as NorthSettings;
+    /** A saved SFTP connector selecting this host key of the store */
+    const sftpNorth = (trustedHostKeyId: string | null) => ({
+      ...testData.north.list[0],
+      type: 'sftp' as const,
+      settings: sftpSettings(trustedHostKeyId)
     });
+    const trustedIdentity = {
+      ...identity,
+      certificateId: 'hostKeyId',
+      certificateName: 'Server host key',
+      trustedBy: 'admin',
+      trustedAt: '2020-01-01T00:00:00.000Z'
+    };
+    let trustFormServerIdentity: Mock<(identity: ServerIdentity | null) => void>;
 
     beforeEach(() => {
       mock.method(mockedNorth1, 'retrieveServerIdentity', async () => identity);
+      trustFormServerIdentity = mock.method(mockedNorth1, 'trustFormServerIdentity');
+      certificateService.findEntry.mock.mockImplementation(id => (id === hostKeyEntry.id ? hostKeyEntry : null));
+      certificateService.trustServerIdentity.mock.mockImplementation(() => ({ ...hostKeyEntry, id: 'newId' }));
     });
 
-    it('should trust the identity of the command when creating a north connector, by its creator', async () => {
-      await service.create({ ...testData.north.command, serverTrust: { identity } }, null, 'userTest');
+    it('should save the host key trusted in the form of a new connector in the store, and select it', async () => {
+      await service.create(
+        { ...testData.north.command, type: 'sftp', settings: sftpSettings(null), serverTrust: { identity } } as NorthConnectorCommandDTO,
+        null,
+        'userTest'
+      );
 
-      assert.deepStrictEqual(northConnectorRepository.saveNorth.mock.calls[0].arguments[0].serverTrust, {
-        identity: { ...identity, trustedBy: 'userTest', trustedAt: testData.constants.dates.FAKE_NOW }
-      });
+      assert.deepStrictEqual(certificateService.trustServerIdentity.mock.calls[0].arguments, [
+        identity,
+        `${testData.north.command.name} server`,
+        'userTest'
+      ]);
+      const saved = northConnectorRepository.saveNorth.mock.calls[0].arguments[0];
+      assert.ok(!('serverTrust' in saved));
+      assert.strictEqual((saved.settings as unknown as Record<string, unknown>).trustedHostKeyId, 'newId');
     });
 
-    it('should trust no identity when creating a north connector without trust', async () => {
-      await service.create(testData.north.command, null, 'userTest');
+    it('should save the host key trusted in the form of an updated connector in the store, and select it', async () => {
+      northConnectorRepository.findNorthById.mock.mockImplementation(() => sftpNorth('hostKeyId'));
 
-      assert.deepStrictEqual(northConnectorRepository.saveNorth.mock.calls[0].arguments[0].serverTrust, {
-        identity: null
-      });
+      await service.update(
+        testData.north.list[0].id,
+        {
+          ...testData.north.command,
+          type: 'sftp',
+          settings: sftpSettings('hostKeyId'),
+          serverTrust: { identity: otherIdentity }
+        } as NorthConnectorCommandDTO,
+        'userTest'
+      );
+
+      assert.deepStrictEqual(certificateService.trustServerIdentity.mock.calls[0].arguments[0], otherIdentity);
+      const saved = northConnectorRepository.saveNorth.mock.calls[0].arguments[0];
+      assert.strictEqual((saved.settings as unknown as Record<string, unknown>).trustedHostKeyId, 'newId');
     });
 
-    it('should not trust the identity the duplicated north connector trusts when the command has no trust', async () => {
-      mock.method(service, 'retrieveSecretsFromNorth', () => ({ ...testData.north.list[0], serverTrust: trustOf(identity) }));
+    it('should keep the entry of the store the settings select without identity trusted in the form', async () => {
+      northConnectorRepository.findNorthById.mock.mockImplementation(() => sftpNorth('hostKeyId'));
 
-      await service.create(testData.north.command, testData.north.list[0].id, 'userTest');
+      await service.update(
+        testData.north.list[0].id,
+        { ...testData.north.command, type: 'sftp', settings: sftpSettings('hostKeyId') } as NorthConnectorCommandDTO,
+        'userTest'
+      );
 
-      assert.deepStrictEqual(northConnectorRepository.saveNorth.mock.calls[0].arguments[0].serverTrust, {
-        identity: null
-      });
+      assert.strictEqual(certificateService.trustServerIdentity.mock.calls.length, 0);
+      const saved = northConnectorRepository.saveNorth.mock.calls[0].arguments[0];
+      assert.strictEqual((saved.settings as unknown as Record<string, unknown>).trustedHostKeyId, 'hostKeyId');
     });
 
-    it('should keep who trusted the identity of a north connector updated with the same identity', async () => {
-      northConnectorRepository.findNorthById.mock.mockImplementation(() => ({ ...testData.north.list[0], serverTrust: trustOf(identity) }));
-
-      await service.update(testData.north.list[0].id, { ...testData.north.command, serverTrust: { identity } }, 'userTest');
-
-      assert.deepStrictEqual(northConnectorRepository.saveNorth.mock.calls[0].arguments[0].serverTrust, trustOf(identity));
-    });
-
-    it('should trust another identity of a north connector updated, by the user updating it', async () => {
-      northConnectorRepository.findNorthById.mock.mockImplementation(() => ({ ...testData.north.list[0], serverTrust: trustOf(identity) }));
-
-      await service.update(testData.north.list[0].id, { ...testData.north.command, serverTrust: { identity: otherIdentity } }, 'userTest');
-
-      assert.deepStrictEqual(northConnectorRepository.saveNorth.mock.calls[0].arguments[0].serverTrust, {
-        identity: { ...otherIdentity, trustedBy: 'userTest', trustedAt: testData.constants.dates.FAKE_NOW }
-      });
-    });
-
-    it('should trust no identity of a north connector updated with no identity, trusting the first one on demand', async () => {
-      northConnectorRepository.findNorthById.mock.mockImplementation(() => ({ ...testData.north.list[0], serverTrust: trustOf(identity) }));
-
-      await service.update(testData.north.list[0].id, { ...testData.north.command, serverTrust: { identity: null } }, 'userTest');
-
-      assert.deepStrictEqual(northConnectorRepository.saveNorth.mock.calls[0].arguments[0].serverTrust, {
-        identity: null
-      });
-    });
-
-    it('should keep the trust of a north connector updated with a command without trust', async () => {
-      northConnectorRepository.findNorthById.mock.mockImplementation(() => ({ ...testData.north.list[0], serverTrust: trustOf(identity) }));
-
-      await service.update(testData.north.list[0].id, testData.north.command, 'userTest');
-
-      assert.deepStrictEqual(northConnectorRepository.saveNorth.mock.calls[0].arguments[0].serverTrust, trustOf(identity));
-    });
-
-    it('should get the trust of a north connector which is not in the engine, with no pending identity', () => {
-      northConnectorRepository.findNorthById.mock.mockImplementation(() => ({ ...testData.north.list[0], serverTrust: trustOf(identity) }));
+    it('should get the trust of a north connector which is not in the engine: the host key of the store it selects', () => {
+      northConnectorRepository.findNorthById.mock.mockImplementation(() => sftpNorth('hostKeyId'));
       engine.getNorth.mock.mockImplementation(() => {
         throw new Error('not found');
       });
 
-      assert.deepStrictEqual(service.getServerTrustState(testData.north.list[0].id), { ...trustOf(identity), pending: null });
+      assert.deepStrictEqual(service.getServerTrustState(testData.north.list[0].id), { identity: trustedIdentity, pending: null });
     });
 
     it('should get the trust of a north connector with the identity its engine instance refused', () => {
-      mockedNorth1.serverIdentityVerifier.verify(identity);
+      mockedNorth1.serverIdentityVerifier.verify(identity, null);
       engine.getNorth.mock.mockImplementation(() => ({ north: mockedNorth1, metrics: createMock<NorthConnectorMetricsService>() }));
 
       assert.deepStrictEqual(service.getServerTrustState(testData.north.list[0].id), {
@@ -541,25 +578,35 @@ describe('North Service', () => {
     it('should retrieve the identity the server of a saved north connector presents, without trusting it', async () => {
       const presented = await service.retrieveSavedServerIdentity(testData.north.list[0].id);
 
-      assert.deepStrictEqual(presented?.identity, identity);
-      assert.strictEqual(northConnectorRepository.updateServerTrust.mock.calls.length, 0);
+      assert.deepStrictEqual(presented, { identity, status: 'unknown' });
+      assert.strictEqual(northConnectorRepository.trustCertificate.mock.calls.length, 0);
     });
 
-    it('should trust the identity the server of a north connector presents, and reload it', async () => {
+    it('should trust the host key the server of a north connector presents, adding it to the store, and reload it', async () => {
+      northConnectorRepository.findNorthById.mock.mockImplementation(() => sftpNorth(null));
+
       await service.trustServerIdentity(testData.north.list[0].id, identity.fingerprint, 'userTest');
 
       // The identity is asked to a throwaway connector, never started
-      assert.deepStrictEqual(buildNorth.mock.calls[0].arguments[0], { ...testData.north.list[0], enabled: false, transformers: [] });
-      assert.deepStrictEqual(northConnectorRepository.updateServerTrust.mock.calls[0].arguments, [
-        testData.north.list[0].id,
-        { identity: { ...identity, trustedBy: 'userTest', trustedAt: testData.constants.dates.FAKE_NOW } },
+      assert.deepStrictEqual(buildNorth.mock.calls[0].arguments[0], { ...sftpNorth(null), enabled: false, transformers: [] });
+      assert.deepStrictEqual(certificateService.trustServerIdentity.mock.calls[0].arguments, [
+        identity,
+        `${testData.north.list[0].name} server`,
         'userTest'
       ]);
+      assert.deepStrictEqual(northConnectorRepository.trustCertificate.mock.calls[0].arguments, [
+        testData.north.list[0].id,
+        { trustedHostKeyId: 'newId' },
+        'userTest',
+        undefined
+      ]);
       assert.strictEqual(oIAnalyticsMessageService.createFullConfigMessageIfNotPending.mock.calls.length, 1);
-      assert.deepStrictEqual(engine.reloadNorth.mock.calls[0].arguments, [testData.north.list[0]]);
+      assert.deepStrictEqual(engine.reloadNorth.mock.calls[0].arguments, [sftpNorth(null)]);
     });
 
     it('should not trust an identity of a north connector when its server presents another one', async () => {
+      northConnectorRepository.findNorthById.mock.mockImplementation(() => sftpNorth(null));
+
       await assert.rejects(
         service.trustServerIdentity(testData.north.list[0].id, otherIdentity.fingerprint, 'userTest'),
         new OIBusValidationError(
@@ -567,31 +614,28 @@ describe('North Service', () => {
         )
       );
 
-      assert.strictEqual(northConnectorRepository.updateServerTrust.mock.calls.length, 0);
+      assert.strictEqual(northConnectorRepository.trustCertificate.mock.calls.length, 0);
       assert.strictEqual(oIAnalyticsMessageService.createFullConfigMessageIfNotPending.mock.calls.length, 0);
       assert.strictEqual(engine.reloadNorth.mock.calls.length, 0);
     });
 
-    it('should retrieve the identity of the server and its status, without testing the connection', async () => {
-      northConnectorRepository.findNorthById.mock.mockImplementation(() => ({
-        ...testData.north.list[0],
-        serverTrust: trustOf(otherIdentity)
-      }));
+    it('should not trust an identity of a north connector which does not check the identity of its server', async () => {
+      await assert.rejects(
+        service.trustServerIdentity(testData.north.list[0].id, identity.fingerprint, 'userTest'),
+        new OIBusValidationError('The connector does not check the identity of its server with its current settings')
+      );
+      assert.strictEqual(buildNorth.mock.calls.length, 0);
+      assert.strictEqual(northConnectorRepository.trustCertificate.mock.calls.length, 0);
+    });
 
-      assert.deepStrictEqual(
-        await service.retrieveServerIdentity(testData.north.list[0].id, testData.north.command.type, testData.north.command.settings),
-        { identity, status: 'changed' }
-      );
-      assert.deepStrictEqual(
-        await service.retrieveServerIdentity(
-          'history',
-          testData.north.command.type,
-          testData.north.command.settings,
-          null,
-          trustOf(identity)
-        ),
-        { identity, status: 'trusted' }
-      );
+    it('should retrieve the identity of the server and its status, without testing the connection', async () => {
+      mock.method(mockedNorth1, 'getServerIdentityTrustStatus', () => 'changed');
+
+      assert.deepStrictEqual(await service.retrieveServerIdentity('create', 'sftp', sftpSettings('hostKeyId')), {
+        identity,
+        status: 'changed'
+      });
+      assert.deepStrictEqual(trustFormServerIdentity.mock.calls[0].arguments, [null]);
       assert.strictEqual(mockedNorth1.testConnection.mock.calls.length, 0);
     });
 
@@ -606,75 +650,36 @@ describe('North Service', () => {
     });
 
     it('should return the identity of a server not trusted without testing the connection', async () => {
-      const result = await service.testNorth('create', testData.north.command.type, testData.north.command.settings, null, null, true);
+      const result = await service.testNorth('create', testData.north.command.type, testData.north.command.settings, null, true);
 
-      assert.deepStrictEqual(buildNorth.mock.calls[0].arguments[0].serverTrust, { identity: null });
       assert.deepStrictEqual(result, { items: [], serverIdentity: { identity, status: 'unknown' } });
       assert.strictEqual(mockedNorth1.testConnection.mock.calls.length, 0);
     });
 
-    it('should return the identity of a server whose identity changed without testing the connection', async () => {
-      northConnectorRepository.findNorthById.mock.mockImplementation(() => ({
-        ...testData.north.list[0],
-        serverTrust: trustOf(otherIdentity)
-      }));
-
-      const result = await service.testNorth(
-        testData.north.list[0].id,
-        testData.north.command.type,
-        testData.north.command.settings,
-        null,
-        null,
-        true
-      );
-
-      assert.deepStrictEqual(buildNorth.mock.calls[0].arguments[0].serverTrust, trustOf(otherIdentity));
-      assert.deepStrictEqual(result, { items: [], serverIdentity: { identity, status: 'changed' } });
-      assert.strictEqual(mockedNorth1.testConnection.mock.calls.length, 0);
-    });
-
     it('should test the connection to a trusted server, with its identity', async () => {
-      northConnectorRepository.findNorthById.mock.mockImplementation(() => ({ ...testData.north.list[0], serverTrust: trustOf(identity) }));
+      mock.method(mockedNorth1, 'getServerIdentityTrustStatus', () => 'trusted');
       mockedNorth1.testConnection.mock.mockImplementation(async () => ({ items: [{ key: 'Server', value: 'ok' }] }));
 
-      const result = await service.testNorth(testData.north.list[0].id, testData.north.command.type, testData.north.command.settings);
+      const result = await service.testNorth('create', 'sftp', sftpSettings('hostKeyId'), identity.fingerprint);
 
       assert.deepStrictEqual(result, { items: [{ key: 'Server', value: 'ok' }], serverIdentity: { identity, status: 'trusted' } });
       assert.strictEqual(mockedNorth1.testConnection.mock.calls.length, 1);
-    });
-
-    it('should test the connection to a server trusted by the history query', async () => {
-      const result = await service.testNorth(
-        'history',
-        testData.north.command.type,
-        testData.north.command.settings,
-        null,
-        trustOf(identity)
-      );
-
-      assert.deepStrictEqual(buildNorth.mock.calls[0].arguments[0].serverTrust, trustOf(identity));
-      assert.deepStrictEqual(result, { items: [], serverIdentity: { identity, status: 'trusted' } });
-      assert.strictEqual(mockedNorth1.testConnection.mock.calls.length, 1);
+      // the settings already trust the identity trusted in the form
+      assert.deepStrictEqual(trustFormServerIdentity.mock.calls[0].arguments, [null]);
     });
 
     it('should test the connection to a server whose identity is trusted in the form of the connector', async () => {
-      const result = await service.testNorth('create', testData.north.command.type, testData.north.command.settings, identity.fingerprint);
+      await service.testNorth('create', 'sftp', sftpSettings(null), identity.fingerprint, true);
 
-      assert.deepStrictEqual(result, { items: [], serverIdentity: { identity, status: 'trusted' } });
-      assert.strictEqual(mockedNorth1.testConnection.mock.calls.length, 1);
-      assert.strictEqual(northConnectorRepository.updateServerTrust.mock.calls.length, 0);
+      // The throwaway connector trusts the identity, not saved
+      assert.deepStrictEqual(trustFormServerIdentity.mock.calls[0].arguments, [identity]);
+      assert.strictEqual(certificateService.trustServerIdentity.mock.calls.length, 0);
     });
 
     it('should not trust an identity trusted in the form of the connector which the server does not present', async () => {
-      const result = await service.testNorth(
-        'create',
-        testData.north.command.type,
-        testData.north.command.settings,
-        otherIdentity.fingerprint,
-        null,
-        true
-      );
+      const result = await service.testNorth('create', 'sftp', sftpSettings(null), otherIdentity.fingerprint, true);
 
+      assert.deepStrictEqual(trustFormServerIdentity.mock.calls[0].arguments, [null]);
       assert.deepStrictEqual(result, { items: [], serverIdentity: { identity, status: 'unknown' } });
       assert.strictEqual(mockedNorth1.testConnection.mock.calls.length, 0);
     });
@@ -688,10 +693,13 @@ describe('North Service', () => {
       assert.strictEqual(mockedNorth1.testConnection.mock.calls.length, 1);
     });
 
-    it('should convert the trust of a north connector to a DTO, with the user who trusted its identity', () => {
-      assert.deepStrictEqual(toNorthConnectorDTO({ ...testData.north.list[0], serverTrust: trustOf(identity) }, getUserInfo).serverTrust, {
-        identity: { ...identity, trustedBy: getUserInfo('user1'), trustedAt: '2020-01-01T00:00:00.000Z' }
+    it('should convert the trust of a north connector to a DTO: the entry of the store it selects, with who added it', () => {
+      const findTrustedEntry = (id: string) => (id === hostKeyEntry.id ? hostKeyEntry : null);
+
+      assert.deepStrictEqual(toNorthConnectorDTO(sftpNorth('hostKeyId'), getUserInfo, findTrustedEntry).serverTrust, {
+        identity: { ...trustedIdentity, trustedBy: getUserInfo('admin') }
       });
+      assert.deepStrictEqual(toNorthConnectorDTO(testData.north.list[0], getUserInfo, findTrustedEntry).serverTrust, { identity: null });
     });
   });
 
@@ -785,79 +793,82 @@ describe('North Service', () => {
       createdAt: item.createdAt,
       updatedAt: item.updatedAt
     });
-    assert.deepStrictEqual(toNorthConnectorDTO(northEntity, getUserInfo), {
-      id: northEntity.id,
-      name: northEntity.name,
-      type: northEntity.type,
-      description: northEntity.description,
-      enabled: northEntity.enabled,
-      settings: encryptionService.filterSecrets(
-        northEntity.settings,
-        northManifestList.find(element => element.id === northEntity.type)!.settings
-      ),
-      serverTrust: { identity: null },
-      caching: {
-        trigger: {
-          scanMode: toScanModeDTO(northEntity.caching.trigger.scanMode, getUserInfo),
-          numberOfElements: northEntity.caching.trigger.numberOfElements,
-          numberOfFiles: northEntity.caching.trigger.numberOfFiles
+    assert.deepStrictEqual(
+      toNorthConnectorDTO(northEntity, getUserInfo, () => null),
+      {
+        id: northEntity.id,
+        name: northEntity.name,
+        type: northEntity.type,
+        description: northEntity.description,
+        enabled: northEntity.enabled,
+        settings: encryptionService.filterSecrets(
+          northEntity.settings,
+          northManifestList.find(element => element.id === northEntity.type)!.settings
+        ),
+        serverTrust: { identity: null },
+        caching: {
+          trigger: {
+            scanMode: toScanModeDTO(northEntity.caching.trigger.scanMode, getUserInfo),
+            numberOfElements: northEntity.caching.trigger.numberOfElements,
+            numberOfFiles: northEntity.caching.trigger.numberOfFiles
+          },
+          throttling: {
+            runMinDelay: northEntity.caching.throttling.runMinDelay,
+            maxSize: northEntity.caching.throttling.maxSize,
+            maxNumberOfElements: northEntity.caching.throttling.maxNumberOfElements
+          },
+          error: {
+            retryInterval: northEntity.caching.error.retryInterval,
+            retryCount: northEntity.caching.error.retryCount,
+            retentionDuration: northEntity.caching.error.retentionDuration,
+            maxSize: northEntity.caching.error.maxSize
+          },
+          archive: {
+            enabled: northEntity.caching.archive.enabled,
+            retentionDuration: northEntity.caching.archive.retentionDuration,
+            maxSize: northEntity.caching.archive.maxSize
+          }
         },
-        throttling: {
-          runMinDelay: northEntity.caching.throttling.runMinDelay,
-          maxSize: northEntity.caching.throttling.maxSize,
-          maxNumberOfElements: northEntity.caching.throttling.maxNumberOfElements
-        },
-        error: {
-          retryInterval: northEntity.caching.error.retryInterval,
-          retryCount: northEntity.caching.error.retryCount,
-          retentionDuration: northEntity.caching.error.retentionDuration,
-          maxSize: northEntity.caching.error.maxSize
-        },
-        archive: {
-          enabled: northEntity.caching.archive.enabled,
-          retentionDuration: northEntity.caching.archive.retentionDuration,
-          maxSize: northEntity.caching.archive.maxSize
-        }
-      },
-      transformers: northEntity.transformers.map(transformerWithOptions => ({
-        id: transformerWithOptions.id,
-        transformer: toTransformerDTO(transformerWithOptions.transformer, getUserInfo),
-        options: transformerWithOptions.options,
-        source:
-          transformerWithOptions.source.type === 'south'
-            ? {
-                type: 'south',
-                south: {
-                  id: transformerWithOptions.source.south.id,
-                  name: transformerWithOptions.source.south.name,
-                  type: transformerWithOptions.source.south.type,
-                  description: transformerWithOptions.source.south.description,
-                  enabled: transformerWithOptions.source.south.enabled,
-                  createdBy: getUserInfo(transformerWithOptions.source.south.createdBy),
-                  updatedBy: getUserInfo(transformerWithOptions.source.south.updatedBy),
-                  createdAt: transformerWithOptions.source.south.createdAt,
-                  updatedAt: transformerWithOptions.source.south.updatedAt
-                },
-                group: transformerWithOptions.source.group
-                  ? {
-                      id: transformerWithOptions.source.group.id,
-                      name: transformerWithOptions.source.group.name,
-                      createdBy: getUserInfo(transformerWithOptions.source.group.createdBy),
-                      updatedBy: getUserInfo(transformerWithOptions.source.group.updatedBy),
-                      createdAt: transformerWithOptions.source.group.createdAt,
-                      updatedAt: transformerWithOptions.source.group.updatedAt
-                    }
-                  : undefined,
-                items: transformerWithOptions.source.items.map(toItemDTO),
-                excludedItems: (transformerWithOptions.source.excludedItems ?? []).map(toItemDTO)
-              }
-            : transformerWithOptions.source
-      })),
-      createdBy: getUserInfo(northEntity.createdBy),
-      updatedBy: getUserInfo(northEntity.updatedBy),
-      createdAt: northEntity.createdAt,
-      updatedAt: northEntity.updatedAt
-    });
+        transformers: northEntity.transformers.map(transformerWithOptions => ({
+          id: transformerWithOptions.id,
+          transformer: toTransformerDTO(transformerWithOptions.transformer, getUserInfo),
+          options: transformerWithOptions.options,
+          source:
+            transformerWithOptions.source.type === 'south'
+              ? {
+                  type: 'south',
+                  south: {
+                    id: transformerWithOptions.source.south.id,
+                    name: transformerWithOptions.source.south.name,
+                    type: transformerWithOptions.source.south.type,
+                    description: transformerWithOptions.source.south.description,
+                    enabled: transformerWithOptions.source.south.enabled,
+                    createdBy: getUserInfo(transformerWithOptions.source.south.createdBy),
+                    updatedBy: getUserInfo(transformerWithOptions.source.south.updatedBy),
+                    createdAt: transformerWithOptions.source.south.createdAt,
+                    updatedAt: transformerWithOptions.source.south.updatedAt
+                  },
+                  group: transformerWithOptions.source.group
+                    ? {
+                        id: transformerWithOptions.source.group.id,
+                        name: transformerWithOptions.source.group.name,
+                        createdBy: getUserInfo(transformerWithOptions.source.group.createdBy),
+                        updatedBy: getUserInfo(transformerWithOptions.source.group.updatedBy),
+                        createdAt: transformerWithOptions.source.group.createdAt,
+                        updatedAt: transformerWithOptions.source.group.updatedAt
+                      }
+                    : undefined,
+                  items: transformerWithOptions.source.items.map(toItemDTO),
+                  excludedItems: (transformerWithOptions.source.excludedItems ?? []).map(toItemDTO)
+                }
+              : transformerWithOptions.source
+        })),
+        createdBy: getUserInfo(northEntity.createdBy),
+        updatedBy: getUserInfo(northEntity.updatedBy),
+        createdAt: northEntity.createdAt,
+        updatedAt: northEntity.updatedAt
+      }
+    );
     assert.deepStrictEqual(toNorthConnectorLightDTO(northEntity, getUserInfo), {
       id: northEntity.id,
       name: northEntity.name,
@@ -886,7 +897,7 @@ describe('North Service', () => {
         }
       }
     ];
-    const dto = toNorthConnectorDTO(northEntity, getUserInfo);
+    const dto = toNorthConnectorDTO(northEntity, getUserInfo, () => null);
     assert.strictEqual(dto.transformers[0].source.type, 'south');
     if (dto.transformers[0].source.type !== 'south') {
       throw new Error('Expected south source');

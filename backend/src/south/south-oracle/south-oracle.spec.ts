@@ -100,7 +100,6 @@ const buildConfiguration = (
   type: 'oracle',
   description: 'my test connector',
   enabled: true,
-  serverTrust: { identity: null },
   settings: {
     connectionSettings: {
       host: 'localhost',

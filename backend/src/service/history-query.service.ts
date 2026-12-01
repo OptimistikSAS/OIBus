@@ -1,5 +1,3 @@
-import { DateTime } from 'luxon';
-
 import {
   HistoryQueryCommandDTO,
   HistoryQueryCommonDTO,
@@ -18,12 +16,7 @@ import { OIBusSouthType, SouthConnectorManifest } from '../../shared/model/conne
 import { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
 import { HistoryQueryMetrics, OIBusConnectionTestResult } from '../../shared/model/domain/engine.model';
 import { HistoryQueryItemSearchParam } from '../../shared/model/domain/history-query.model';
-import {
-  PresentedServerIdentity,
-  ServerTrust,
-  ServerTrustState,
-  X509ServerIdentityDetails
-} from '../../shared/model/domain/server-identity.model';
+import { PresentedServerIdentity, ServerIdentity, ServerTrustState } from '../../shared/model/domain/server-identity.model';
 import { SouthConnectorItemTestingSettings } from '../../shared/model/domain/south-connector.model';
 
 import type DataStreamEngine from '../engine/data-stream-engine';
@@ -46,20 +39,21 @@ import { northManifestList } from './north-manifests';
 import type OIAnalyticsMessageService from './oia/oianalytics-message.service';
 import { toScanModeDTO } from './scan-mode-dto.utils';
 import {
-  getCertificateStoreTrustSettings,
+  getStoreTrustSettings,
   retrievePresentedServerIdentity,
   retrieveServerIdentityToTrust,
-  toCertificateStoreServerTrust,
-  toServerTrust,
+  StoreTrustSettings,
   toServerTrustDTO,
-  trustFormCertificateInStore
+  toStoreServerTrust,
+  toTrustedEntrySettings,
+  trustFormIdentityInStore
 } from './server-trust.utils';
 import type SouthService from './south.service';
 import { southManifestList } from './south-manifests';
 import type TransformerService from './transformer.service';
 import { toTransformerDTO } from './transformer.service';
 import { checkScanMode, parseCsvImport, stringToBoolean } from './utils';
-import { NO_SERVER_TRUST, toTrustedServerIdentity } from './utils-server-identity';
+import { TrustedStoreEntry } from './utils-server-identity';
 
 export default class HistoryQueryService {
   constructor(
@@ -125,13 +119,8 @@ export default class HistoryQueryService {
         southManifest,
         northManifest
       ),
-      this.scanModeRepository.findAll(),
-      createdBy
+      this.scanModeRepository.findAll()
     );
-    // A new history query, even copied from another one or from connectors, only trusts the identity its command sends: the one copied may not be the
-    // identity of the server of the copy
-    historyQuery.southServerTrust = toServerTrust(command.southServerTrust, null, createdBy);
-    historyQuery.northServerTrust = toServerTrust(command.northServerTrust, null, createdBy);
     historyQuery.createdBy = createdBy;
     historyQuery.updatedBy = createdBy;
     for (const item of historyQuery.items) {
@@ -180,8 +169,8 @@ export default class HistoryQueryService {
       };
     });
 
-    await this.southService.saveTrustingServerCertificates(createdBy, trustCertificate => {
-      this.trustFormCertificates(historyQuery, command, trustCertificate);
+    await this.southService.saveTrustingServerCertificates(createdBy, trustIdentity => {
+      this.trustFormIdentities(historyQuery, command, trustIdentity);
       this.southService.checkSettingsCertificates(
         southManifest.settings,
         historyQuery.southSettings,
@@ -223,7 +212,7 @@ export default class HistoryQueryService {
     }
 
     const historyQuery = { id: previousSettings.id } as HistoryQueryEntity<SouthSettings, NorthSettings, SouthItemSettings>;
-    copyHistoryQueryCommandToHistoryQueryEntity(historyQuery, command, previousSettings, this.scanModeRepository.findAll(), updatedBy);
+    copyHistoryQueryCommandToHistoryQueryEntity(historyQuery, command, previousSettings, this.scanModeRepository.findAll());
     historyQuery.createdBy = previousSettings.createdBy;
     historyQuery.updatedBy = updatedBy;
     for (const item of historyQuery.items) {
@@ -276,8 +265,8 @@ export default class HistoryQueryService {
       };
     });
 
-    await this.southService.saveTrustingServerCertificates(updatedBy, trustCertificate => {
-      this.trustFormCertificates(historyQuery, command, trustCertificate);
+    await this.southService.saveTrustingServerCertificates(updatedBy, trustIdentity => {
+      this.trustFormIdentities(historyQuery, command, trustIdentity);
       this.southService.checkSettingsCertificates(
         southManifest.settings,
         historyQuery.southSettings,
@@ -332,8 +321,8 @@ export default class HistoryQueryService {
     // Whether the caller shows the identity of a server not trusted (otherwise, the test fails)
     withServerIdentity = false
   ): Promise<OIBusConnectionTestResult> {
-    const { settings, serverTrust } = await this.northToTest(historyId, northType, retrieveSecretsFromNorth, settingsToTest);
-    return await this.northService.testNorth('history', northType, settings, trustedFingerprint, serverTrust, withServerIdentity);
+    const settings = await this.northToTest(historyId, northType, retrieveSecretsFromNorth, settingsToTest);
+    return await this.northService.testNorth('history', northType, settings, trustedFingerprint, withServerIdentity);
   }
 
   /** The identity the server of the North side presents with these settings, see `NorthService.retrieveServerIdentity`. */
@@ -344,40 +333,33 @@ export default class HistoryQueryService {
     settingsToTest: NorthSettings,
     trustedFingerprint: string | null = null
   ): Promise<PresentedServerIdentity | null> {
-    const { settings, serverTrust } = await this.northToTest(historyId, northType, retrieveSecretsFromNorth, settingsToTest);
-    return await this.northService.retrieveServerIdentity('history', northType, settings, trustedFingerprint, serverTrust);
+    const settings = await this.northToTest(historyId, northType, retrieveSecretsFromNorth, settingsToTest);
+    return await this.northService.retrieveServerIdentity('history', northType, settings, trustedFingerprint);
   }
 
   /**
    * The north settings as edited, validated, with the secrets left blank taken from the history query - or, for a history
-   * query being created, from the north connector it is created from - and the trust in the identity of their server.
+   * query being created, from the north connector it is created from - the entry of the store they select being the
+   * identity of their server trusted.
    */
   private async northToTest(
     historyId: string,
     northType: OIBusNorthType,
     retrieveSecretsFromNorth: string | undefined,
     settingsToTest: NorthSettings
-  ): Promise<{ settings: NorthSettings; serverTrust: ServerTrust }> {
+  ): Promise<NorthSettings> {
     let northSettings: NorthSettings | null = null;
-    let northServerTrust: ServerTrust | null = null;
     if (historyId !== 'create') {
-      const historyQuery = this.findById(historyId);
-      northSettings = historyQuery.northSettings;
-      northServerTrust = historyQuery.northServerTrust;
+      northSettings = this.findById(historyId).northSettings;
     } else if (retrieveSecretsFromNorth) {
-      const north = this.northService.findById(retrieveSecretsFromNorth);
-      northSettings = north.settings;
-      northServerTrust = north.serverTrust;
+      northSettings = this.northService.findById(retrieveSecretsFromNorth).settings;
     }
     const northManifest = this.northService.getManifest(northType);
     await this.validator.validateSettings(northManifest.settings, settingsToTest);
-    return {
-      settings: encryptionService.decryptConnectorSecrets(
-        encryptionService.encryptConnectorSecrets(settingsToTest, northSettings, northManifest.settings),
-        northManifest.settings
-      ),
-      serverTrust: northServerTrust ?? NO_SERVER_TRUST
-    };
+    return encryptionService.decryptConnectorSecrets(
+      encryptionService.encryptConnectorSecrets(settingsToTest, northSettings, northManifest.settings),
+      northManifest.settings
+    );
   }
 
   async testSouth(
@@ -394,7 +376,6 @@ export default class HistoryQueryService {
       southType,
       await this.southSettingsToTest(historyId, southType, retrieveSecretsFromSouth, settingsToTest),
       trustedFingerprint,
-      this.southServerTrust(historyId, retrieveSecretsFromSouth),
       withServerIdentity
     );
   }
@@ -411,8 +392,7 @@ export default class HistoryQueryService {
       'history',
       southType,
       await this.southSettingsToTest(historyId, southType, retrieveSecretsFromSouth, settingsToTest),
-      trustedFingerprint,
-      this.southServerTrust(historyId, retrieveSecretsFromSouth)
+      trustedFingerprint
     );
   }
 
@@ -427,25 +407,13 @@ export default class HistoryQueryService {
       'history',
       southType,
       await this.southSettingsToTest(historyId, southType, retrieveSecretsFromSouth, settingsToTest),
-      trustedFingerprint,
-      this.southServerTrust(historyId, retrieveSecretsFromSouth)
+      trustedFingerprint
     );
   }
 
   /**
-   * The trust of the South side of the history query in the identity of its server - or, for a history query being
-   * created, of the south connector it is created from.
-   */
-  southServerTrust(historyId: string, retrieveSecretsFromSouth: string | undefined): ServerTrust {
-    if (historyId !== 'create') {
-      return this.findById(historyId).southServerTrust;
-    }
-    return retrieveSecretsFromSouth ? this.southService.findById(retrieveSecretsFromSouth).serverTrust : NO_SERVER_TRUST;
-  }
-
-  /**
-   * The trust of a side of the history query in the identity of its server, with the identity it refused at its last
-   * connection (pending, until a user trusts it).
+   * The trust of a side of the history query in the identity of its server (the entry of the certificate store its settings
+   * select), with the identity it refused at its last connection (pending, until a user trusts it).
    */
   getServerTrustState(historyId: string, side: 'south' | 'north'): ServerTrustState {
     const historyQuery = this.findById(historyId);
@@ -455,21 +423,12 @@ export default class HistoryQueryService {
     } catch {
       // Not in the engine
     }
-    const serverTrust = side === 'south' ? historyQuery.southServerTrust : historyQuery.northServerTrust;
-    if (this.trustsCertificateStore(historyQuery, side)) {
-      return {
-        ...toCertificateStoreServerTrust(this.getCertificateStoreTrustSettings(historyQuery, side), id =>
-          this.southService.findCertificate(id)
-        ),
-        pending
-      };
-    }
-    return { ...serverTrust, pending };
-  }
-
-  /** Whether the connector of a side trusts a certificate of the store (see `serverTrustInCertificateStore`) */
-  private trustsCertificateStore(historyQuery: { southType: string; northType: string }, side: 'south' | 'north'): boolean {
-    return !!this.getSideManifest(historyQuery, side).serverTrustInCertificateStore;
+    return {
+      ...(side === 'south'
+        ? this.southService.getServerTrust(historyQuery.southType, historyQuery.southSettings)
+        : this.northService.getServerTrust(historyQuery.northType, historyQuery.northSettings)),
+      pending
+    };
   }
 
   private getSideManifest(historyQuery: { southType: string; northType: string }, side: 'south' | 'north') {
@@ -478,38 +437,28 @@ export default class HistoryQueryService {
       : this.northService.getManifest(historyQuery.northType);
   }
 
-  /** Where the connector of a side selects the certificate it trusts (see `getCertificateStoreTrustSettings`) */
-  private getCertificateStoreTrustSettings(
+  /** Where the connector of a side selects the entry of the store it trusts (see `getStoreTrustSettings`) */
+  private getStoreTrustSettings(
     historyQuery: HistoryQueryEntity<SouthSettings, NorthSettings, SouthItemSettings>,
     side: 'south' | 'north'
-  ): Record<string, unknown> | null {
-    return getCertificateStoreTrustSettings(
+  ): StoreTrustSettings | null {
+    return getStoreTrustSettings(
       this.getSideManifest(historyQuery, side),
       side === 'south' ? historyQuery.southSettings : historyQuery.northSettings
     );
   }
 
-  /** The trust of the sides of a history query saved with identities trusted in its form (see `trustFormCertificateInStore`) */
-  private trustFormCertificates(
+  /** The identities trusted in the form of the history query, added to the store and selected in the settings of their side */
+  private trustFormIdentities(
     historyQuery: HistoryQueryEntity<SouthSettings, NorthSettings, SouthItemSettings>,
     command: HistoryQueryCommandDTO,
-    trustServerCertificate: (certificatePem: string, name: string) => { id: string }
+    trustIdentity: (identity: ServerIdentity, name: string) => { id: string }
   ): void {
-    const trustCertificate = (side: 'South' | 'North') => (certificatePem: string) =>
-      trustServerCertificate(certificatePem, `${historyQuery.name} ${side} server`);
-    historyQuery.southServerTrust = trustFormCertificateInStore(
-      this.getCertificateStoreTrustSettings(historyQuery, 'south'),
-      historyQuery.southServerTrust,
-      command.southServerTrust,
-      this.trustsCertificateStore(historyQuery, 'south'),
-      trustCertificate('South')
+    trustFormIdentityInStore(this.getStoreTrustSettings(historyQuery, 'south'), command.southServerTrust, identity =>
+      trustIdentity(identity, `${historyQuery.name} South server`)
     );
-    historyQuery.northServerTrust = trustFormCertificateInStore(
-      this.getCertificateStoreTrustSettings(historyQuery, 'north'),
-      historyQuery.northServerTrust,
-      command.northServerTrust,
-      this.trustsCertificateStore(historyQuery, 'north'),
-      trustCertificate('North')
+    trustFormIdentityInStore(this.getStoreTrustSettings(historyQuery, 'north'), command.northServerTrust, identity =>
+      trustIdentity(identity, `${historyQuery.name} North server`)
     );
   }
 
@@ -518,46 +467,37 @@ export default class HistoryQueryService {
    * trusted, without connecting further (no credential is sent). `null` when the connector does not check it.
    */
   async retrieveSavedServerIdentity(historyId: string, side: 'south' | 'north'): Promise<PresentedServerIdentity | null> {
-    const historyQuery = this.findById(historyId);
-    return await retrievePresentedServerIdentity(
-      this.buildThrowawayConnector(historyQuery, side),
-      (side === 'south' ? historyQuery.southServerTrust : historyQuery.northServerTrust).identity
-    );
+    return await retrievePresentedServerIdentity(this.buildThrowawayConnector(this.findById(historyId), side));
   }
 
   /**
    * Trust the identity the server of a side of the history query presents, when its fingerprint is the one the user
-   * reviewed, and restart the history query so that it connects with it.
+   * reviewed: its certificate or host key is added to the store (or the same entry is reused) and selected in the settings
+   * of the side, and the history query restarts so that it connects with it.
    */
   async trustServerIdentity(historyId: string, side: 'south' | 'north', fingerprint: string, trustedBy: string): Promise<void> {
     const historyQuery = this.findById(historyId);
+    const trustSettings = this.getStoreTrustSettings(historyQuery, side);
+    if (!trustSettings) {
+      throw new OIBusValidationError('The connector does not check the identity of its server with its current settings');
+    }
     const connector = this.buildThrowawayConnector(historyQuery, side);
     const identity = await retrieveServerIdentityToTrust(connector, fingerprint);
-    const certificate = (identity.details as X509ServerIdentityDetails).certificate;
-    if (this.trustsCertificateStore(historyQuery, side) && certificate) {
-      const trusted = this.southService.trustServerCertificate(
-        certificate,
-        `${historyQuery.name} ${side === 'south' ? 'South' : 'North'} server`,
-        trustedBy
-      );
-      this.historyQueryRepository.trustCertificate(
-        historyId,
-        side,
-        trusted.id,
-        trustedBy,
-        this.getSideManifest(historyQuery, side).serverTrustSettingsKey
-      );
-    } else {
-      this.historyQueryRepository.updateServerTrust(
-        historyId,
-        side,
-        { identity: toTrustedServerIdentity(identity, trustedBy, DateTime.now().toUTC().toISO()!) },
-        trustedBy
-      );
-    }
+    const trusted = this.southService.trustIdentityInStore(
+      identity,
+      `${historyQuery.name} ${side === 'south' ? 'South' : 'North'} server`,
+      trustedBy
+    );
+    this.historyQueryRepository.trustCertificate(
+      historyId,
+      side,
+      toTrustedEntrySettings(trustSettings, trusted.id),
+      trustedBy,
+      this.getSideManifest(historyQuery, side).serverTrustSettingsKey
+    );
     this.oIAnalyticsMessageService.createFullHistoryQueriesMessageIfNotPending();
     if (historyQuery.status === 'RUNNING') {
-      await this.engine.reloadHistoryQuery(historyQuery, false);
+      await this.engine.reloadHistoryQuery(this.findById(historyId), false);
     }
     this.engine.logger.info(
       `Server identity ${identity.fingerprint} trusted by "${trustedBy}" for the ${side === 'south' ? 'South' : 'North'} of History query "${historyQuery.name}" (${historyId})`
@@ -579,7 +519,6 @@ export default class HistoryQueryService {
           enabled: false,
           type: historyQuery.southType,
           settings: historyQuery.southSettings,
-          serverTrust: historyQuery.southServerTrust,
           items: [],
           groups: [],
           createdBy: historyQuery.createdBy,
@@ -594,7 +533,6 @@ export default class HistoryQueryService {
           enabled: false,
           type: historyQuery.northType,
           settings: historyQuery.northSettings,
-          serverTrust: historyQuery.northServerTrust,
           caching: historyQuery.caching,
           transformers: [],
           createdBy: historyQuery.createdBy,
@@ -667,8 +605,7 @@ export default class HistoryQueryService {
       itemSettings,
       testingSettings,
       historyName,
-      trustedFingerprint,
-      this.southServerTrust(historyId, retrieveSecretsFromSouth)
+      trustedFingerprint
     );
   }
 
@@ -934,7 +871,6 @@ export default class HistoryQueryService {
         source.southType = south.type;
         source.items = south.items;
         source.southSettings = south.settings;
-        source.southServerTrust = south.serverTrust;
       }
       if (retrieveSecretsFromNorth) {
         const north = this.northService.findById(retrieveSecretsFromNorth);
@@ -945,7 +881,6 @@ export default class HistoryQueryService {
         }
         source.northType = north.type;
         source.northSettings = north.settings;
-        source.northServerTrust = north.serverTrust;
       }
       return source;
     }
@@ -957,8 +892,7 @@ const copyHistoryQueryCommandToHistoryQueryEntity = (
   historyQueryEntity: HistoryQueryEntity<SouthSettings, NorthSettings, SouthItemSettings>,
   command: HistoryQueryCommandDTO,
   currentSettings: HistoryQueryEntity<SouthSettings, NorthSettings, SouthItemSettings> | null,
-  scanModes: Array<ScanMode>,
-  user: string
+  scanModes: Array<ScanMode>
 ): void => {
   const southManifest = southManifestList.find(element => element.id === command.southType)!;
   const northManifest = northManifestList.find(element => element.id === command.northType)!;
@@ -983,8 +917,6 @@ const copyHistoryQueryCommandToHistoryQueryEntity = (
     currentSettings?.southSettings || null,
     southManifest.settings
   );
-  historyQueryEntity.southServerTrust = toServerTrust(command.southServerTrust, currentSettings?.southServerTrust ?? null, user);
-  historyQueryEntity.northServerTrust = toServerTrust(command.northServerTrust, currentSettings?.northServerTrust ?? null, user);
   historyQueryEntity.caching = {
     trigger: {
       scanMode: checkScanMode(scanModes, command.caching.trigger.scanModeId, command.caching.trigger.scanModeName),
@@ -1073,7 +1005,9 @@ export const toHistoryQueryLightDTO = (
 
 export const toHistoryQueryDTO = (
   historyQuery: HistoryQueryEntity<SouthSettings, NorthSettings, SouthItemSettings>,
-  getUserInfo: GetUserInfo
+  getUserInfo: GetUserInfo,
+  // the entries of the certificate store, the one the settings of a side select being the identity of its server trusted
+  findTrustedEntry: (entryId: string) => TrustedStoreEntry | null
 ): BaseEntity &
   HistoryQueryCommonDTO &
   HistoryQuerySouthTypedDTO<OIBusSouthType, SouthSettings, SouthItemSettings> &
@@ -1096,8 +1030,14 @@ export const toHistoryQueryDTO = (
     },
     northType: historyQuery.northType,
     northSettings: encryptionService.filterSecrets(historyQuery.northSettings, northManifest.settings),
-    southServerTrust: toServerTrustDTO(historyQuery.southServerTrust, getUserInfo),
-    northServerTrust: toServerTrustDTO(historyQuery.northServerTrust, getUserInfo),
+    southServerTrust: toServerTrustDTO(
+      toStoreServerTrust(getStoreTrustSettings(southManifest, historyQuery.southSettings), findTrustedEntry),
+      getUserInfo
+    ),
+    northServerTrust: toServerTrustDTO(
+      toStoreServerTrust(getStoreTrustSettings(northManifest, historyQuery.northSettings), findTrustedEntry),
+      getUserInfo
+    ),
     caching: {
       trigger: {
         scanMode: toScanModeDTO(historyQuery.caching.trigger.scanMode, getUserInfo),

@@ -540,6 +540,22 @@ export function withoutUserCertificateFiles(settings: Record<string, unknown>): 
 }
 
 /**
+ * The settings of the connectors checking the identity of their server through an entry of the certificate store, without
+ * the `certificateValidation` of the TLS connectors (see `toCertificateValidation`) gain the entry they trust, none yet: OPC
+ * UA (with a security mode other than None) the certificate of its server, SFTP the host key of its server. They refuse
+ * their server until a user reviews and trusts the identity it presents. `null` for the other connectors.
+ */
+export function withTrustedServerEntry(type: string, settings: Record<string, unknown>): Record<string, unknown> | null {
+  if (type === 'opcua' && (settings.securityMode === 'sign' || settings.securityMode === 'sign-and-encrypt')) {
+    return 'trustedCertificateId' in settings ? settings : { ...settings, trustedCertificateId: null };
+  }
+  if (type === 'sftp') {
+    return 'trustedHostKeyId' in settings ? settings : { ...settings, trustedHostKeyId: null };
+  }
+  return null;
+}
+
+/**
  * The switch a TLS connector accepted any certificate with until now: its key, in the object attribute of its settings named
  * `settingsKey`, or in its settings themselves
  */
@@ -1905,16 +1921,19 @@ function removeOPCUAUserCertificateFiles(config: JsonObject): void {
 }
 
 /**
- * The connectors and history queries gain the trust in the identity of their server, none yet: the ones checking it (OPC
- * UA with a security mode other than None, SFTP, and the TLS connectors) refuse their server until a user reviews and
- * trusts the identity it presents.
+ * The OPC UA and SFTP connectors and history queries trust their server through an entry of the certificate store, none
+ * yet (see `withTrustedServerEntry`)
  */
-function addServerTrust(config: JsonObject): void {
-  forEachSouth(config, null, south => setMissing(south.settings as JsonObject, 'serverTrust', { identity: null }));
-  forEachNorth(config, null, north => setMissing(north.settings as JsonObject, 'serverTrust', { identity: null }));
+function addTrustedServerEntries(config: JsonObject): void {
+  const update = (owner: JsonObject, key: string, type: unknown): void => {
+    const converted = owner[key] ? withTrustedServerEntry(type as string, owner[key] as JsonObject) : null;
+    if (converted) owner[key] = converted as JsonObject;
+  };
+  forEachSouth(config, null, south => update(south.settings as JsonObject, 'settings', south.type));
+  forEachNorth(config, null, north => update(north.settings as JsonObject, 'settings', north.type));
   forEachHistoryQuery(config, null, settings => {
-    setMissing(settings, 'southServerTrust', { identity: null });
-    setMissing(settings, 'northServerTrust', { identity: null });
+    update(settings, 'southSettings', settings.southType);
+    update(settings, 'northSettings', settings.northType);
   });
 }
 
@@ -2215,7 +2234,7 @@ export const upgrade: ConfigUpgrade = {
     removeOpcAgentSettings(config);
     useLocalOleDbDriver(config);
     removePiAgentSettings(config);
-    addServerTrust(config);
+    addTrustedServerEntries(config);
     useTrustedCertificates(config);
     addCertificatePurposes(config);
     forEachNorth(config, null, north => addFolderMaxSizes((north.settings as JsonObject).caching as JsonObject | undefined));

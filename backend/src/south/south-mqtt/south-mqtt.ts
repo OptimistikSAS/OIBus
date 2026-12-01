@@ -53,8 +53,8 @@ export default class SouthMQTT extends SouthConnector<SouthMQTTSettings, SouthMQ
   /** The validation of the certificate of the broker (see `TlsServerTrust`) */
   private readonly tlsServerTrust = new TlsServerTrust(
     () => this.connector.settings,
-    () => this.connector.serverTrust.identity,
-    certificateId => this.certificateService.getTrustedCertificate(certificateId),
+    () => this.formServerIdentity,
+    this.certificateService,
     () => getMQTTProbeTarget(this.connector.settings),
     (presented, status) => this.serverIdentityVerifier.refuse(presented, status)
   );
@@ -90,8 +90,9 @@ export default class SouthMQTT extends SouthConnector<SouthMQTTSettings, SouthMQ
       clearTimeout(this.flushTimeout);
       this.flushTimeout = null;
     }
-    const options = await this.connectionOptions();
     try {
+      // inside the try: the certificate trusted may have been revoked, and a reconnection is not awaited by anything
+      const options = await this.connectionOptions();
       this.logger.debug(`Connecting to "${this.connector.settings.url}"`);
       const connectStart = DateTime.now().toMillis();
       this.client = await mqtt.connectAsync(this.connector.settings.url, options);

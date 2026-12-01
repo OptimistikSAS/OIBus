@@ -37,7 +37,7 @@ describe('CertificateRepository', () => {
   /** The arguments of every audit record made in the test. */
   const recorded = () => auditService.record.mock.calls.map(call => call.arguments);
 
-  it('should find what uses a certificate, by the certificateId or trustedCertificateId of the settings at any depth', () => {
+  it('should find what uses a certificate, by the certificateId, trustedCertificateId or trustedHostKeyId of the settings at any depth', () => {
     const certificateId = testData.certificates.list[0].id;
     const setSettings = (table: string, column: string, id: string, settings: object) =>
       database.prepare(`UPDATE ${table} SET ${column} = ? WHERE id = ?;`).run(JSON.stringify(settings), id);
@@ -47,12 +47,15 @@ describe('CertificateRepository', () => {
     setSettings('south_connectors', 'settings', testData.south.list[2].id, { certificateId: 'other', name: certificateId });
     setSettings('north_connectors', 'settings', testData.north.list[0].id, { specificSettings: { trustedCertificateId: certificateId } });
     setSettings('history_queries', 'north_settings', testData.historyQueries.list[0].id, { certificateId });
+    setSettings('history_queries', 'south_settings', testData.historyQueries.list[1].id, { trustedHostKeyId: certificateId });
     database.prepare(`UPDATE engines SET https_certificate_source = 'store', https_certificate_id = ?;`).run(certificateId);
     database.prepare(`UPDATE registrations SET certificate_validation = 'trusted', trusted_certificate_id = ?;`).run(certificateId);
     const registrationHost = (database.prepare('SELECT host FROM registrations;').get() as { host: string }).host;
 
     // ordered by type, then name
     assert.deepStrictEqual(repository.findUsages(certificateId), [
+      // the names in binary order
+      { type: 'history-query', id: testData.historyQueries.list[1].id, name: testData.historyQueries.list[1].name, purpose: 'trust' },
       {
         type: 'history-query',
         id: testData.historyQueries.list[0].id,
@@ -75,7 +78,7 @@ describe('CertificateRepository', () => {
     assert.ok(!repository.findUsages(certificateId).some(usage => usage.type === 'web-server' || usage.type === 'registration'));
   });
 
-  it('should rely on manifests naming every certificate field certificateId (trustedCertificateId when trusted), and giving none to the items', () => {
+  it('should rely on manifests naming every certificate field certificateId (trustedCertificateId or trustedHostKeyId when trusted), and giving none to the items', () => {
     const certificateKeys = (attribute: OIBusAttribute): Array<string> => {
       switch (attribute.type) {
         case 'certificate':
@@ -93,7 +96,8 @@ describe('CertificateRepository', () => {
     // the usages tell the purpose of a certificate from its key
     assert.deepStrictEqual([...new Set(manifests.flatMap(manifest => certificateKeys(manifest.settings)))].sort(), [
       'client-authentication:certificateId',
-      'trust:trustedCertificateId'
+      'trust:trustedCertificateId',
+      'trust:trustedHostKeyId'
     ]);
     assert.deepStrictEqual(
       southManifestList.flatMap(manifest => certificateKeys(manifest.items.rootAttribute)),

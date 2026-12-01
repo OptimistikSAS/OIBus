@@ -14,7 +14,8 @@ const ENDPOINT_SETTINGS = [
   'sslMode',
   'useOiaModule',
   'certificateValidation',
-  'trustedCertificateId'
+  'trustedCertificateId',
+  'trustedHostKeyId'
 ];
 
 /** The objects of the settings holding them, besides the settings themselves (OIAnalytics and database connectors) */
