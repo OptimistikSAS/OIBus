@@ -8,13 +8,13 @@ import { page } from 'vitest/browser';
 
 import { CertificateCommandDTO, CertificateDTO } from '@oibus/shared/api/certificate.model';
 
-import { provideI18nTesting } from '../../../../i18n/mock-i18n';
-import testData from '../../../../test/test-data';
-import { catchUnhandledErrors } from '../../../../test/unhandled-errors';
-import { createMock, MockObject } from '../../../../test/vitest-create-mock';
-import { CertificateService } from '../../../services/certificate.service';
-import { DefaultValidationErrorsComponent } from '../../../shared/default-validation-errors/default-validation-errors.component';
-import { UnsavedChangesConfirmationService } from '../../../shared/unsaved-changes-confirmation.service';
+import { provideI18nTesting } from '../../../i18n/mock-i18n';
+import testData from '../../../test/test-data';
+import { catchUnhandledErrors } from '../../../test/unhandled-errors';
+import { createMock, MockObject } from '../../../test/vitest-create-mock';
+import { CertificateService } from '../../services/certificate.service';
+import { DefaultValidationErrorsComponent } from '../../shared/default-validation-errors/default-validation-errors.component';
+import { UnsavedChangesConfirmationService } from '../../shared/unsaved-changes-confirmation.service';
 import { EditCertificateModalComponent } from './edit-certificate-modal.component';
 
 class EditCertificateModalComponentTester {
@@ -35,6 +35,8 @@ class EditCertificateModalComponentTester {
   readonly keyCurve = this.root.getByLabelText('Curve');
   readonly ecHint = this.root.getByCss('#key-type-ec-hint');
   readonly daysBeforeExpiry = this.root.getByLabelText('Days before expiry');
+  readonly serverAuthentication = this.root.getByLabelText('Server authentication');
+  readonly clientAuthentication = this.root.getByLabelText('Client authentication');
   readonly validationErrors = this.root.getByCss('val-errors div');
   readonly saveButton = this.root.getByRole('button', { name: 'Save' });
   readonly cancelButton = this.root.getByRole('button', { name: 'Cancel' });
@@ -159,6 +161,7 @@ describe('EditCertificateModalComponent', () => {
       const expectedCommand: CertificateCommandDTO = {
         name: 'cert1',
         description: 'desc',
+        purposes: ['client-authentication'],
         regenerateCertificate: true,
         options: {
           commonName: 'oib',
@@ -193,17 +196,51 @@ describe('EditCertificateModalComponent', () => {
 
       expect(activeModal.dismiss).toHaveBeenCalled();
     });
+
+    test('should present the certificate as a client by default, and require a purpose', async () => {
+      await expect.element(tester.clientAuthentication).toBeChecked();
+      await expect.element(tester.serverAuthentication).not.toBeChecked();
+
+      await tester.name.fill('cert1');
+      await tester.fillCertificateOptions();
+      await tester.clientAuthentication.click();
+      await tester.saveButton.click();
+
+      await expect.element(tester.validationErrors).toHaveTextContent('Select at least one purpose');
+      expect(certificateService.create).not.toHaveBeenCalled();
+    });
+  });
+
+  test('should create a certificate of the purpose given, kept when the field it is created for gives it', async () => {
+    certificateService.create.mockReturnValue(of(certificateToUpdate));
+    tester.componentInstance.prepareForCreation({ purpose: 'server-authentication', purposeLocked: true });
+
+    await expect.element(tester.serverAuthentication).toBeChecked();
+    await expect.element(tester.serverAuthentication).toBeDisabled();
+    await tester.clientAuthentication.click();
+    await tester.name.fill('cert1');
+    await tester.fillCertificateOptions();
+    await tester.saveButton.click();
+
+    expect(certificateService.create.mock.lastCall![0].purposes).toEqual(['server-authentication', 'client-authentication']);
   });
 
   test('should not offer to regenerate a trusted certificate, which has no private key', async () => {
-    tester.componentInstance.prepareForEdition({ ...certificateToUpdate, kind: 'trusted' });
+    certificateService.update.mockReturnValue(of(undefined));
+    certificateService.findById.mockReturnValue(of(certificateToUpdate));
+    tester.componentInstance.prepareForEdition({ ...certificateToUpdate, kind: 'trusted', purposes: ['trust'] });
 
     await expect.element(tester.name).toHaveValue('cert1');
     await expect.element(tester.regenerateCertificate).not.toBeInTheDocument();
+    // a trusted certificate is only trusted: its purposes are kept
+    await expect.element(tester.clientAuthentication).not.toBeInTheDocument();
+    await tester.saveButton.click();
+
+    expect(certificateService.update.mock.lastCall![1]).not.toHaveProperty('purposes');
   });
 
   test('should only offer the key types asked for', async () => {
-    tester.componentInstance.prepareForCreation(['rsa']);
+    tester.componentInstance.prepareForCreation({ keyTypes: ['rsa'] });
 
     await expect.element(tester.keyType).toHaveDisplayValue('RSA');
     expect(Array.from((tester.keyType.element() as HTMLSelectElement).options).map(option => option.text)).toEqual(['RSA']);
@@ -259,6 +296,7 @@ describe('EditCertificateModalComponent', () => {
       const expectedCommand: CertificateCommandDTO = {
         name: 'new-name',
         description: 'A longer and updated description of my certificate',
+        purposes: ['server-authentication', 'client-authentication'],
         regenerateCertificate: false,
         options: null
       };
@@ -276,6 +314,7 @@ describe('EditCertificateModalComponent', () => {
       const expectedCommand: CertificateCommandDTO = {
         name: 'new-name',
         description: 'My certificate',
+        purposes: ['server-authentication', 'client-authentication'],
         regenerateCertificate: true,
         options: {
           commonName: 'oib',
@@ -291,6 +330,14 @@ describe('EditCertificateModalComponent', () => {
       };
       expect(certificateService.update).toHaveBeenCalledWith('id1', expectedCommand);
       expect(activeModal.close).toHaveBeenCalledWith(certificateToUpdate);
+    });
+
+    test('should change the purposes of a key pair', async () => {
+      await expect.element(tester.serverAuthentication).toBeChecked();
+      await tester.serverAuthentication.click();
+      await tester.saveButton.click();
+
+      expect(certificateService.update.mock.lastCall![1].purposes).toEqual(['client-authentication']);
     });
 
     test('should keep the modal open when the update fails', async () => {

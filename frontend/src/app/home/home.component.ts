@@ -9,6 +9,7 @@ import { NorthConnectorLightDTO } from '@oibus/shared/api/north-connector.model'
 import { ServerIdentityReviewDTO } from '@oibus/shared/api/server-identity.model';
 import { SouthConnectorListDTO } from '@oibus/shared/api/south-connector.model';
 
+import { CertificateExpiryBannerComponent } from '../certificates/certificate-expiry-banner/certificate-expiry-banner.component';
 import { EngineMetricsComponent } from '../engine/engine-metrics/engine-metrics.component';
 import { NorthMetricsComponent } from '../north/north-metrics/north-metrics.component';
 import { EngineService } from '../services/engine.service';
@@ -43,7 +44,14 @@ function toReviewLink(review: ServerIdentityReviewDTO): Array<string> {
 
 @Component({
   selector: 'oib-home',
-  imports: [TranslateDirective, RouterLink, EngineMetricsComponent, NorthMetricsComponent, SouthMetricsComponent],
+  imports: [
+    TranslateDirective,
+    RouterLink,
+    EngineMetricsComponent,
+    NorthMetricsComponent,
+    SouthMetricsComponent,
+    CertificateExpiryBannerComponent
+  ],
   templateUrl: './home.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './home.component.scss'

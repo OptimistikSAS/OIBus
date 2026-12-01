@@ -12,8 +12,10 @@ const KEY_TYPE_NAMES: Record<string, string> = {
   ed448: 'Ed448'
 };
 
+const SSH_KEY_TYPE = /^(ssh-|ecdsa-|sk-)/;
+
 /**
- * The key of a certificate, readable: its type with its size or its curve (RSA 4096, EC P-256, Ed25519). Empty when the
+ * The key of a certificate, readable: its type with its size or its curve (RSA 4096, EC P-256, Ed25519), or the algorithm of an SSH host key. Empty when the
  * certificate cannot be read.
  */
 @Pipe({
@@ -23,6 +25,10 @@ export class CertificateKeyPipe implements PipeTransform {
   transform(certificate: Pick<CertificateDTO, 'keyType' | 'keySize' | 'keyCurve'>): string {
     if (!certificate.keyType) {
       return '';
+    }
+    // the algorithm of the host key of an SSH server, as OpenSSH names it (ssh-ed25519, ecdsa-sha2-nistp256...)
+    if (SSH_KEY_TYPE.test(certificate.keyType)) {
+      return certificate.keyType;
     }
     const type = KEY_TYPE_NAMES[certificate.keyType] ?? certificate.keyType.toUpperCase();
     const detail = certificate.keyCurve ?? certificate.keySize;

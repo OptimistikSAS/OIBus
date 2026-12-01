@@ -4,7 +4,14 @@ import { inject, Service, signal } from '@angular/core';
 import { BehaviorSubject, map, Observable, shareReplay, switchMap } from 'rxjs';
 import { catchError, tap } from 'rxjs/operators';
 
-import { CertificateCommandDTO, CertificateDTO, CertificateExportFormat } from '@oibus/shared/api/certificate.model';
+import {
+  CertificateCommandDTO,
+  CertificateDTO,
+  CertificateExportFormat,
+  CertificateRevokeCommandDTO,
+  SshHostKeyImportCommandDTO
+} from '@oibus/shared/api/certificate.model';
+import { CertificatePurpose } from '@oibus/shared/domain/certificate.model';
 
 import { ignoreErrorIfStatusIs, rethrowServerMessage } from '../shared/error-interceptor.service';
 import { DownloadService } from './download.service';
@@ -60,7 +67,14 @@ export class CertificateService {
       tap(() => {
         this.createdCertificates.update(certificates =>
           certificates.map(certificate =>
-            certificate.id === certificateId ? { ...certificate, name: command.name, description: command.description } : certificate
+            certificate.id === certificateId
+              ? {
+                  ...certificate,
+                  name: command.name,
+                  description: command.description,
+                  purposes: command.purposes ?? certificate.purposes
+                }
+              : certificate
           )
         );
         this.listTrigger$.next();
@@ -78,10 +92,43 @@ export class CertificateService {
   }
 
   /**
+   * Revokes a certificate: it stays in the store, but is never presented nor trusted any more. The server message is
+   * rethrown for the revocation modal to show it (a certificate the web server or the registration uses cannot be revoked).
+   */
+  revoke(certificateId: string, command: CertificateRevokeCommandDTO): Observable<void> {
+    const context = ignoreErrorIfStatusIs(HttpStatusCode.BadRequest, HttpStatusCode.NotFound);
+    return this.http.post<void>(`${ENDPOINT}/${certificateId}/revoke`, command, { context }).pipe(
+      tap(() => this.listTrigger$.next()),
+      catchError(rethrowServerMessage)
+    );
+  }
+
+  /**
+   * Reinstates a certificate revoked by mistake
+   */
+  reinstate(certificateId: string): Observable<void> {
+    return this.http.post<void>(`${ENDPOINT}/${certificateId}/reinstate`, null).pipe(tap(() => this.listTrigger$.next()));
+  }
+
+  /**
+   * Adds the host key of an SSH server to the store, as a trusted entry. The server message is rethrown for the import
+   * modal to show it (a key that cannot be read...).
+   */
+  importSshHostKey(command: SshHostKeyImportCommandDTO): Observable<CertificateDTO> {
+    const context = ignoreErrorIfStatusIs(HttpStatusCode.BadRequest, HttpStatusCode.NotFound);
+    return this.http.post<CertificateDTO>(`${ENDPOINT}/ssh-host-keys`, command, { context }).pipe(
+      tap(certificate => this.onCreated(certificate)),
+      catchError(rethrowServerMessage)
+    );
+  }
+
+  /**
    * Import a certificate from a certificate file, a private key file and an optional CA chain file
+   * @param command.purposes the purposes of a certificate imported with its private key: read from its extended key usages
+   * when null
    */
   importCertificate(
-    command: { name: string; description: string; privateKeyPassphrase: string | null },
+    command: { name: string; description: string; privateKeyPassphrase: string | null; purposes: Array<CertificatePurpose> | null },
     // Without private key, the certificate is imported as trusted (a certification authority, or the certificate of a server)
     files: { certificate: File; privateKey: File | null; certificateChain: File | null }
   ): Observable<CertificateDTO> {
@@ -97,6 +144,9 @@ export class CertificateService {
     formData.set('description', command.description);
     if (command.privateKeyPassphrase) {
       formData.set('privateKeyPassphrase', command.privateKeyPassphrase);
+    }
+    if (command.purposes?.length) {
+      formData.set('purposes', command.purposes.join(','));
     }
 
     const context = ignoreErrorIfStatusIs(HttpStatusCode.BadRequest, HttpStatusCode.NotFound);

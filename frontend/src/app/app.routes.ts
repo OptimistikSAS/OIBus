@@ -98,6 +98,10 @@ export const ROUTES: Routes = [
           import('./history-query/history-query-detail/history-query-detail.component').then(m => m.HistoryQueryDetailComponent)
       },
       {
+        path: 'certificates',
+        loadComponent: () => import('./certificates/certificate-store.component').then(m => m.CertificateStoreComponent)
+      },
+      {
         path: 'logs',
         loadComponent: () => import('./logs/logs.component').then(m => m.LogsComponent)
       },

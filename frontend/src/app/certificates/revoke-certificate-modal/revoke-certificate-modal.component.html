@@ -1,0 +1,45 @@
+@let certificate = revokedCertificate();
+<div class="modal-header">
+  <h4 class="modal-title" translate="engine.certificate.revoke.title" [translateParams]="{ name: certificate?.name ?? '' }"></h4>
+  <button type="button" class="btn-close" [attr.aria-label]="'common.close' | translate" (click)="cancel()"></button>
+</div>
+<div class="modal-body">
+  <form [formGroup]="form" (ngSubmit)="revoke()" id="revoke-form">
+    @if (error()) {
+      <div class="alert alert-danger" role="alert" id="revoke-error">{{ error() }}</div>
+    }
+    <p translate="engine.certificate.revoke.consequence"></p>
+    @if (certificate?.usages?.length) {
+      <p class="mb-1" translate="engine.certificate.revoke.usages"></p>
+      <ul id="revoked-usages">
+        @for (usage of certificate?.usages; track $index) {
+          <li>
+            {{ usage.name }}
+            <span class="text-muted">(<span [translate]="'engine.certificate.usages.types.' + usage.type"></span>)</span>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="text-muted" translate="engine.certificate.revoke.unused"></p>
+    }
+    <p class="text-muted" translate="engine.certificate.revoke.reinstate-hint"></p>
+    <div class="form-group">
+      <label class="form-label" for="reason" translate="engine.certificate.revoke.reason"></label>
+      <textarea class="form-control" id="reason" rows="2" formControlName="reason"></textarea>
+      <val-errors controlName="reason" />
+    </div>
+  </form>
+</div>
+<div class="modal-footer">
+  <div class="btn-group">
+    <button type="submit" class="btn btn-danger" form="revoke-form" id="revoke-button" [disabled]="pending()">
+      @if (pending()) {
+        <span aria-hidden="true" class="fa-solid fa-spinner fa-spin me-2"></span>
+      } @else {
+        <span aria-hidden="true" class="fa-solid fa-ban me-2"></span>
+      }
+      <span translate="engine.certificate.revoke.button"></span>
+    </button>
+    <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-button"></button>
+  </div>
+</div>

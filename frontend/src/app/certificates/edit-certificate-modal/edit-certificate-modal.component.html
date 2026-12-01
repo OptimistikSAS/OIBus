@@ -16,6 +16,10 @@
       <textarea formControlName="description" id="description" class="form-control"></textarea>
     </div>
 
+    @if (!trusted()) {
+      <oib-key-pair-purposes [group]="form.controls.purposes" />
+    }
+
     <!-- Regenerate certificate -->
     @if (mode() === 'edit' && !trusted()) {
       <div class="form-group">

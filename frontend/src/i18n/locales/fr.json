@@ -2507,7 +2507,6 @@
       "name": "Nom",
       "description": "Description",
       "expiry": "Expire",
-      "public-key": "Clé publique",
       "certificate": "Certificat",
       "created-by": "Créé par",
       "created-at": "Créé le",
@@ -2529,16 +2528,17 @@
       "key-curve": "Courbe",
       "days-before-expiry": "Jours avant expiration",
       "tooltips": {
-        "add": "Ajouter un nouveau certificat",
         "export": "Exporter le certificat",
         "edit": "Modifier le certificat",
         "delete": "Supprimer le certificat",
-        "copy-public-key": "Copier la clé publique dans le presse-papiers",
         "copy-certificate": "Copier le certificat dans le presse-papiers",
-        "audit": "Voir l'historique d'audit du certificat"
+        "audit": "Voir l'historique d'audit du certificat",
+        "detail": "Afficher le détail de {{ name }}",
+        "revoke": "Révoquer le certificat",
+        "reinstate": "Rétablir le certificat",
+        "copy-fingerprint": "Copier l'empreinte dans le presse-papiers"
       },
       "import": {
-        "button": "Importer",
         "title": "Importer un certificat",
         "certificate": "Certificat",
         "private-key": "Clé privée",
@@ -2550,11 +2550,8 @@
         "private-key-passphrase": "Phrase secrète de la clé privée",
         "file-too-large": "Le fichier sélectionné est trop volumineux. La taille maximale est de 1 Mo",
         "hint": "Choisissez ou déposez un fichier (PEM, CRT, CER, DER), ou collez son texte PEM. La phrase secrète n'est nécessaire que si la clé privée est chiffrée.",
-        "kind": {
-          "key-pair": "Certificat présenté par OIBus, avec sa clé privée (HTTPS, OPC UA...)",
-          "trusted": "Certificat approuvé par OIBus, sans clé privée : une autorité de certification, ou le certificat d'un serveur"
-        },
-        "trusted-hint": "Choisissez ou déposez un fichier (PEM, CRT, CER, DER), ou collez son texte PEM. Le certificat d'un serveur est validé avec celui-ci : une autorité de certification valide les certificats qu'elle a émis, un certificat de serveur seulement lui-même."
+        "trusted-hint": "Choisissez ou déposez un fichier (PEM, CRT, CER, DER), ou collez son texte PEM. Le certificat d'un serveur est validé avec celui-ci : une autorité de certification valide les certificats qu'elle a émis, un certificat de serveur seulement lui-même.",
+        "title-trusted": "Importer un certificat approuvé"
       },
       "export": {
         "title": "Exporter le certificat",
@@ -2569,9 +2566,131 @@
       },
       "kind": {
         "title": "Type",
-        "key-pair": "Présenté par OIBus",
-        "trusted-ca": "Autorité de certification approuvée",
-        "trusted-server": "Certificat de serveur approuvé"
+        "key-pair": "Paire de clés",
+        "trusted-ca": "Autorité de certification",
+        "trusted-server": "Certificat de serveur",
+        "ssh-host-key": "Clé d'hôte SSH"
+      },
+      "search": "Rechercher par nom, sujet, émetteur ou empreinte",
+      "none-matching": "Aucun certificat ne correspond à la recherche et aux filtres",
+      "updated-by": "Modifié par",
+      "subject-and-issuer": "Sujet / émetteur",
+      "subject": "Sujet",
+      "issuer": "Émetteur",
+      "subject-alt-names": "Noms alternatifs du sujet",
+      "chain": "Chaîne de certificats",
+      "fingerprint": "Empreinte SHA-256",
+      "host-key": "Clé d'hôte SSH",
+      "issued-by": "Émis par {{ issuer }}",
+      "self-signed": "Auto-signé",
+      "add-ssh-host-key": "Ajouter une clé d'hôte SSH...",
+      "revoked": "Certificat {{ name }} révoqué",
+      "reinstated": "Certificat {{ name }} rétabli",
+      "delete-used": "Utilisé par {{ count }} : sélectionnez-y un autre certificat avant de le supprimer",
+      "delete-revoked": "Un certificat révoqué reste dans le magasin jusqu'à son expiration, pour ne plus pouvoir être approuvé : rétablissez-le d'abord pour le supprimer",
+      "delete-revoked-for-good": "Une clé d'hôte SSH révoquée reste dans le magasin pour de bon, pour ne plus pouvoir être approuvée : rétablissez-la d'abord pour la supprimer",
+      "purposes": {
+        "title": "Usages",
+        "trust": "Confiance",
+        "server-authentication": "Authentification serveur",
+        "client-authentication": "Authentification client",
+        "required": "Sélectionnez au moins un usage"
+      },
+      "formats": {
+        "x509": "Certificat X.509",
+        "ssh": "Clé d'hôte SSH"
+      },
+      "statuses": {
+        "active": "Actif",
+        "revoked": "Révoqué"
+      },
+      "validities": {
+        "valid": "Valide",
+        "expiring": "Expire bientôt",
+        "expired": "Expiré",
+        "no-expiry": "Sans expiration"
+      },
+      "filters": {
+        "purpose": "Usage",
+        "format": "Format",
+        "status": "Statut",
+        "validity": "Validité",
+        "usage": "Utilisation",
+        "keyType": "Type de clé",
+        "used": "Utilisé",
+        "unused": "Inutilisé"
+      },
+      "usages": {
+        "title": "Utilisé par",
+        "count": "Utilisé par {{ count }}",
+        "none": "Inutilisé",
+        "types": {
+          "south": "South",
+          "north": "North",
+          "history-query": "Requête d'historique",
+          "web-server": "Serveur web",
+          "registration": "Enregistrement OIAnalytics"
+        }
+      },
+      "renewal": {
+        "expiring": "Expire bientôt et utilisé par {{ users }}",
+        "expired": "Expiré et toujours utilisé par {{ users }}",
+        "banner": "Des certificats utilisés expirent bientôt ou ont expiré : renouvelez-les, ou sélectionnez-en d'autres, avant que les connexions n'échouent.",
+        "banner-expiring": "expire le {{ date }}, utilisé par {{ users }}",
+        "banner-expired": "a expiré le {{ date }}, toujours utilisé par {{ users }}",
+        "open-store": "Ouvrir le magasin de certificats"
+      },
+      "revoke": {
+        "title": "Révoquer {{ name }}",
+        "consequence": "Un certificat révoqué reste dans le magasin, mais n'est plus jamais présenté ni approuvé : un serveur le présentant est refusé, et il ne peut plus être importé ni approuvé tant qu'il n'est pas rétabli.",
+        "usages": "Ces connecteurs et requêtes d'historique sont redémarrés, et refusent de se connecter tant qu'un autre certificat n'est pas sélectionné :",
+        "unused": "Rien n'utilise ce certificat.",
+        "reinstate-hint": "Un certificat révoqué par erreur peut être rétabli.",
+        "reason": "Raison (facultative)",
+        "button": "Révoquer",
+        "web-server": "Le serveur web sert HTTPS avec ce certificat : sélectionnez-y un autre certificat avant de le révoquer",
+        "registration": "L'enregistrement auprès d'OIAnalytics valide OIAnalytics avec ce certificat : sélectionnez-y un autre certificat avant de le révoquer"
+      },
+      "reinstate": {
+        "title": "Rétablir le certificat",
+        "message": "Rétablir {{ name }} ? Il est de nouveau actif : ce qui le sélectionne encore est redémarré pour l'utiliser, et un serveur le présentant n'est plus refusé.",
+        "button": "Rétablir"
+      },
+      "detail": {
+        "revoked": "Révoqué le {{ date }} par {{ user }}",
+        "revocation-reason": "Raison :",
+        "none": "Aucun",
+        "no-chain": "Aucune chaîne",
+        "expires": "expire le {{ date }}"
+      },
+      "ssh-host-key": {
+        "title": "Ajouter une clé d'hôte SSH",
+        "hint": "Collez la clé d'hôte du serveur SSH, comme dans son fichier .pub (« ssh-ed25519 AAAA... »), ou une ligne d'un fichier known_hosts. Les connecteurs SFTP qui la sélectionnent ne se connectent qu'à un serveur présentant cette clé."
+      },
+      "add": {
+        "title": "Ajouter un certificat",
+        "purpose": "À quoi sert-il ?",
+        "method": "Comment l'ajouter ?",
+        "purposes": {
+          "trust": "Approuver un serveur ou une autorité de certification",
+          "server-authentication": "OIBus en tant que serveur",
+          "client-authentication": "OIBus en tant que client"
+        },
+        "purpose-hints": {
+          "trust": "Valide l'identité des serveurs auxquels se connectent les connecteurs : une autorité de certification, le certificat d'un serveur, ou la clé d'hôte d'un serveur SSH",
+          "server-authentication": "Un certificat avec sa clé privée, présenté par le serveur web d'OIBus (HTTPS)",
+          "client-authentication": "Un certificat avec sa clé privée, présenté par les connecteurs pour authentifier OIBus (OPC UA, certificats clients TLS, Azure...)"
+        },
+        "methods": {
+          "generate": "Générer un certificat auto-signé",
+          "import": "Importer un certificat",
+          "ssh-host-key": "Ajouter une clé d'hôte SSH"
+        },
+        "method-hints": {
+          "generate": "OIBus génère le certificat et sa clé privée",
+          "import": "Depuis un fichier ou son texte PEM collé",
+          "ssh-host-key": "La clé d'hôte d'un serveur SFTP, approuvée par les connecteurs SFTP"
+        }
       }
     },
     "ip-filter": {
@@ -3880,7 +3999,8 @@
     "tooltips": {
       "documentation": "Documentation"
     },
-    "menu": "Menu"
+    "menu": "Menu",
+    "certificates": "Certificats"
   },
   "login": {
     "title": "Connexion",

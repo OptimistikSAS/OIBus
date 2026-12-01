@@ -16,6 +16,11 @@ describe('CertificateKeyPipe', () => {
     expect(pipe.transform({ keyType: 'x25519', keySize: null, keyCurve: null })).toBe('X25519');
   });
 
+  test('should give the algorithm of an SSH host key as OpenSSH names it', () => {
+    expect(pipe.transform({ keyType: 'ssh-ed25519', keySize: null, keyCurve: null })).toBe('ssh-ed25519');
+    expect(pipe.transform({ keyType: 'ecdsa-sha2-nistp256', keySize: null, keyCurve: null })).toBe('ecdsa-sha2-nistp256');
+  });
+
   test('should give nothing for a certificate which cannot be read', () => {
     expect(pipe.transform({ keyType: null, keySize: null, keyCurve: null })).toBe('');
   });

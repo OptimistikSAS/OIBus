@@ -1,0 +1,181 @@
+@let certificate = shownCertificate();
+<div class="modal-header">
+  <h4 class="modal-title">{{ certificate?.name }}</h4>
+  <button type="button" class="btn-close" [attr.aria-label]="'common.close' | translate" (click)="close()"></button>
+</div>
+@if (certificate) {
+  <div class="modal-body">
+    @if (certificate.status === 'revoked') {
+      <div class="alert alert-secondary" id="revocation">
+        <span
+          translate="engine.certificate.detail.revoked"
+          [translateParams]="{ date: certificate.revokedAt ?? '' | datetime: 'medium', user: certificate.revokedBy?.friendlyName ?? '' }"
+        ></span>
+        @if (certificate.revocationReason) {
+          <div><span translate="engine.certificate.detail.revocation-reason"></span> {{ certificate.revocationReason }}</div>
+        }
+      </div>
+    }
+    @if (certificate.description) {
+      <p>{{ certificate.description }}</p>
+    }
+    <dl class="oib-summary">
+      <div class="oib-summary-entry">
+        <dt translate="engine.certificate.kind.title"></dt>
+        <dd [translate]="'engine.certificate.kind.' + displayKind(certificate)"></dd>
+      </div>
+      <div class="oib-summary-entry">
+        <dt translate="engine.certificate.purposes.title"></dt>
+        <dd>
+          @for (purpose of certificate.purposes; track purpose) {
+            <span class="badge rounded-pill text-bg-light border me-1" [translate]="'engine.certificate.purposes.' + purpose"></span>
+          }
+        </dd>
+      </div>
+      <div class="oib-summary-entry">
+        <dt translate="engine.certificate.key"></dt>
+        <dd>{{ certificate | certificateKey }}</dd>
+      </div>
+      <div class="oib-summary-entry">
+        <dt translate="engine.certificate.expiry"></dt>
+        <dd>
+          @if (certificate.expiry) {
+            <span [class.text-danger]="certificate.validity === 'expired'">{{ certificate.expiry | datetime: 'medium' }}</span>
+          }
+          <span
+            class="badge ms-1 {{ validityBadges[certificate.validity] }}"
+            [translate]="'engine.certificate.validities.' + certificate.validity"
+          ></span>
+        </dd>
+      </div>
+      <div class="oib-summary-entry oib-summary-wide">
+        <dt translate="engine.certificate.fingerprint"></dt>
+        <dd>
+          <span class="font-monospace" id="fingerprint">{{ certificate.fingerprint }}</span>
+          <button
+            type="button"
+            class="btn btn-sm btn-subtle ms-2 px-1 py-0 oib-copy"
+            oibClipboardCopy
+            [string]="certificate.fingerprint"
+            [ngbTooltip]="'engine.certificate.tooltips.copy-fingerprint' | translate"
+            [attr.aria-label]="'engine.certificate.tooltips.copy-fingerprint' | translate"
+          >
+            <span class="fa-solid fa-copy" aria-hidden="true"></span>
+          </button>
+        </dd>
+      </div>
+      @if (certificate.format === 'x509') {
+        <div class="oib-summary-entry oib-summary-wide">
+          <dt translate="engine.certificate.subject"></dt>
+          <dd id="subject">{{ certificate.subject }}</dd>
+        </div>
+        <div class="oib-summary-entry oib-summary-wide">
+          <dt translate="engine.certificate.issuer"></dt>
+          <dd id="issuer">
+            {{ certificate.issuer }}
+            @if (certificate.issuer && certificate.issuer === certificate.subject) {
+              <span class="text-muted">(<span translate="engine.certificate.self-signed"></span>)</span>
+            }
+          </dd>
+        </div>
+        <div class="oib-summary-entry oib-summary-wide">
+          <dt translate="engine.certificate.subject-alt-names"></dt>
+          <dd>
+            @if (certificate.subjectAltNames.length) {
+              <ul class="list-unstyled mb-0" id="subject-alt-names">
+                @for (name of certificate.subjectAltNames; track $index) {
+                  <li>{{ name }}</li>
+                }
+              </ul>
+            } @else {
+              <span class="oib-summary-empty" translate="engine.certificate.detail.none"></span>
+            }
+          </dd>
+        </div>
+        <div class="oib-summary-entry oib-summary-wide">
+          <dt translate="engine.certificate.chain"></dt>
+          <dd>
+            @if (certificate.chain.length) {
+              <ol class="mb-0 ps-3" id="chain">
+                @for (entry of certificate.chain; track $index) {
+                  <li>
+                    <div>{{ entry.subject }}</div>
+                    <div class="small text-muted">
+                      <span translate="engine.certificate.issued-by" [translateParams]="{ issuer: entry.issuer }"></span> ·
+                      <span
+                        translate="engine.certificate.detail.expires"
+                        [translateParams]="{ date: entry.expiry | datetime: 'mediumDate' }"
+                      ></span>
+                    </div>
+                    <div class="small font-monospace text-muted">{{ entry.fingerprint }}</div>
+                  </li>
+                }
+              </ol>
+            } @else {
+              <span class="oib-summary-empty" translate="engine.certificate.detail.no-chain"></span>
+            }
+          </dd>
+        </div>
+      }
+      <div class="oib-summary-entry oib-summary-wide">
+        <dt translate="engine.certificate.usages.title"></dt>
+        <dd>
+          @if (certificate.usages.length) {
+            <ul class="list-unstyled mb-0" id="usages">
+              @for (usage of certificate.usages; track $index) {
+                <li>
+                  <a [routerLink]="usage | usageLink" (click)="close()">{{ usage.name }}</a>
+                  <span class="text-muted small ms-1">
+                    (<span [translate]="'engine.certificate.usages.types.' + usage.type"></span>,
+                    <span [translate]="'engine.certificate.purposes.' + usage.purpose"></span>)
+                  </span>
+                </li>
+              }
+            </ul>
+          } @else {
+            <span class="oib-summary-empty" translate="engine.certificate.usages.none"></span>
+          }
+        </dd>
+      </div>
+      <div class="oib-summary-entry">
+        <dt translate="engine.certificate.created-by"></dt>
+        <dd id="created">
+          {{ certificate.createdBy.friendlyName }}
+          @if (certificate.createdAt) {
+            <span class="text-muted">· {{ certificate.createdAt | datetime: 'medium' }}</span>
+          }
+        </dd>
+      </div>
+      <div class="oib-summary-entry">
+        <dt translate="engine.certificate.updated-by"></dt>
+        <dd>
+          {{ certificate.updatedBy.friendlyName }}
+          @if (certificate.updatedAt) {
+            <span class="text-muted">· {{ certificate.updatedAt | datetime: 'medium' }}</span>
+          }
+        </dd>
+      </div>
+      <div class="oib-summary-entry oib-summary-wide">
+        <dt>
+          <span [translate]="certificate.format === 'ssh' ? 'engine.certificate.host-key' : 'engine.certificate.certificate'"></span>
+          <button
+            type="button"
+            class="btn btn-sm btn-subtle ms-2 px-1 py-0 oib-copy"
+            oibClipboardCopy
+            [string]="certificate.format === 'ssh' ? certificate.publicKey : certificate.certificate"
+            [ngbTooltip]="'engine.certificate.tooltips.copy-certificate' | translate"
+            [attr.aria-label]="'engine.certificate.tooltips.copy-certificate' | translate"
+          >
+            <span class="fa-solid fa-copy" aria-hidden="true"></span>
+          </button>
+        </dt>
+        <dd>
+          <pre class="mb-0 small oib-pem">{{ certificate.format === 'ssh' ? certificate.publicKey : certificate.certificate }}</pre>
+        </dd>
+      </div>
+    </dl>
+  </div>
+}
+<div class="modal-footer">
+  <button type="button" class="btn btn-cancel" (click)="close()" translate="common.close"></button>
+</div>

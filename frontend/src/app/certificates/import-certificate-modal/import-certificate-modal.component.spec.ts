@@ -8,12 +8,12 @@ import { page } from 'vitest/browser';
 
 import { CertificateDTO } from '@oibus/shared/api/certificate.model';
 
-import { provideI18nTesting } from '../../../../i18n/mock-i18n';
-import testData from '../../../../test/test-data';
-import { createMock, MockObject } from '../../../../test/vitest-create-mock';
-import { CertificateService } from '../../../services/certificate.service';
-import { DefaultValidationErrorsComponent } from '../../../shared/default-validation-errors/default-validation-errors.component';
-import { UnsavedChangesConfirmationService } from '../../../shared/unsaved-changes-confirmation.service';
+import { provideI18nTesting } from '../../../i18n/mock-i18n';
+import testData from '../../../test/test-data';
+import { createMock, MockObject } from '../../../test/vitest-create-mock';
+import { CertificateService } from '../../services/certificate.service';
+import { DefaultValidationErrorsComponent } from '../../shared/default-validation-errors/default-validation-errors.component';
+import { UnsavedChangesConfirmationService } from '../../shared/unsaved-changes-confirmation.service';
 import { ImportCertificateModalComponent } from './import-certificate-modal.component';
 
 class ImportCertificateModalComponentTester {
@@ -23,7 +23,9 @@ class ImportCertificateModalComponentTester {
   readonly name = this.root.getByLabelText('Name');
   readonly description = this.root.getByLabelText('Description');
   readonly privateKeyPassphrase = this.root.getByLabelText('Private key passphrase');
-  readonly trustedKind = this.root.getByLabelText('Certificate trusted by OIBus', { exact: false });
+  readonly title = this.root.getByRole('heading');
+  readonly serverAuthentication = this.root.getByLabelText('Server authentication');
+  readonly clientAuthentication = this.root.getByLabelText('Client authentication');
   readonly privateKeyFileButton = this.root.getByCss('#private-key-file-button');
   readonly certificateFile = this.root.getByCss('#certificate-file');
   readonly certificateFileButton = this.root.getByCss('#certificate-file-button');
@@ -81,6 +83,7 @@ describe('ImportCertificateModalComponent', () => {
 
     TestBed.createComponent(DefaultValidationErrorsComponent).detectChanges();
     tester = new ImportCertificateModalComponentTester();
+    tester.componentInstance.prepare('client-authentication');
   });
 
   test('should not save when files are missing', async () => {
@@ -107,7 +110,7 @@ describe('ImportCertificateModalComponent', () => {
     await tester.save.click();
 
     expect(certificateService.importCertificate).toHaveBeenCalledWith(
-      { name: 'my cert', description: 'my desc', privateKeyPassphrase: null },
+      { name: 'my cert', description: 'my desc', privateKeyPassphrase: null, purposes: ['client-authentication'] },
       {
         certificate: expect.objectContaining({ name: 'cert.pem' }),
         privateKey: expect.objectContaining({ name: 'key.pem' }),
@@ -120,7 +123,7 @@ describe('ImportCertificateModalComponent', () => {
   test('should import a trusted certificate, without private key, chain or passphrase', async () => {
     certificateService.importCertificate.mockReturnValue(of(testData.certificates.list[0]));
 
-    await tester.trustedKind.click();
+    tester.componentInstance.prepare('trust');
     await expect.element(tester.privateKeyFileButton).not.toBeInTheDocument();
     await expect.element(tester.privateKeyPassphrase).not.toBeInTheDocument();
     await tester.name.fill('my CA');
@@ -129,16 +132,42 @@ describe('ImportCertificateModalComponent', () => {
     await tester.save.click();
 
     expect(certificateService.importCertificate).toHaveBeenCalledWith(
-      { name: 'my CA', description: '', privateKeyPassphrase: null },
+      { name: 'my CA', description: '', privateKeyPassphrase: null, purposes: null },
       { certificate: expect.objectContaining({ name: 'cert.pem' }), privateKey: null, certificateChain: null }
     );
   });
 
   test('should import a trusted certificate when prepared for one', async () => {
-    tester.componentInstance.prepareForTrusted();
+    tester.componentInstance.prepare('trust');
 
-    await expect.element(tester.trustedKind).toBeChecked();
+    await expect.element(tester.title).toHaveTextContent('Import a trusted certificate');
     await expect.element(tester.privateKeyFileButton).not.toBeInTheDocument();
+    await expect.element(tester.clientAuthentication).not.toBeInTheDocument();
+  });
+
+  test('should import a key pair with the purposes checked, the one of the field it is imported for kept', async () => {
+    certificateService.importCertificate.mockReturnValue(of(testData.certificates.list[0]));
+    tester.componentInstance.prepare('server-authentication', true);
+
+    await expect.element(tester.title).toHaveTextContent('Import a certificate');
+    await expect.element(tester.serverAuthentication).toBeChecked();
+    await expect.element(tester.serverAuthentication).toBeDisabled();
+    await tester.clientAuthentication.click();
+    await tester.name.fill('my cert');
+    await tester.certificateFile.upload(certificateFile);
+    await tester.privateKeyFile.upload(privateKeyFile);
+    await tester.save.click();
+
+    expect(certificateService.importCertificate.mock.lastCall![0].purposes).toEqual(['server-authentication', 'client-authentication']);
+  });
+
+  test('should not import a key pair without purpose', async () => {
+    await tester.clientAuthentication.click();
+    await tester.name.fill('my cert');
+    await tester.certificateFile.upload(certificateFile);
+    await tester.privateKeyFile.upload(privateKeyFile);
+
+    await expect.element(tester.save).toBeDisabled();
   });
 
   test('should include the certificate chain and passphrase when provided', async () => {
@@ -152,7 +181,7 @@ describe('ImportCertificateModalComponent', () => {
     await tester.save.click();
 
     expect(certificateService.importCertificate).toHaveBeenCalledWith(
-      { name: 'my cert', description: '', privateKeyPassphrase: 'secret' },
+      { name: 'my cert', description: '', privateKeyPassphrase: 'secret', purposes: ['client-authentication'] },
       {
         certificate: expect.objectContaining({ name: 'cert.pem' }),
         privateKey: expect.objectContaining({ name: 'key.pem' }),
@@ -197,7 +226,8 @@ describe('ImportCertificateModalComponent', () => {
       expect(certificateService.importCertificate.mock.lastCall![0]).toEqual({
         name: 'my cert',
         description: '',
-        privateKeyPassphrase: 'secret'
+        privateKeyPassphrase: 'secret',
+        purposes: ['client-authentication']
       });
       expect(await importedFiles(certificateService)).toEqual({
         certificate: { name: 'certificate.pem', content: `${certificatePem}\n` },
@@ -243,7 +273,7 @@ describe('ImportCertificateModalComponent', () => {
     test('should import a trusted certificate pasted', async () => {
       certificateService.importCertificate.mockReturnValue(of(testData.certificates.list[0]));
 
-      await tester.trustedKind.click();
+      tester.componentInstance.prepare('trust');
       await tester.name.fill('my CA');
       await tester.certificateSourceText.click();
       await tester.certificateText.fill(certificatePem);

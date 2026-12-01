@@ -1,0 +1,25 @@
+.sort-button {
+  background: none;
+  border: none;
+  font-weight: bold;
+  color: inherit;
+  padding: 0;
+}
+
+.usage-column {
+  width: 6rem;
+}
+
+.subject-column {
+  overflow-wrap: anywhere;
+}
+
+// an expired certificate is muted, its expiry in red
+.expired-row td {
+  color: var(--bs-secondary-color);
+}
+
+// a revoked certificate is greyed: it is never presented nor trusted any more
+.revoked-row td {
+  opacity: 0.55;
+}

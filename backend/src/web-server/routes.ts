@@ -11038,9 +11038,20 @@ const models: TsoaRoute.Models = {
         "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "CertificateChainEntry": {
+        "dataType": "refObject",
+        "properties": {
+            "subject": {"dataType":"string","required":true},
+            "issuer": {"dataType":"string","required":true},
+            "expiry": {"ref":"Instant","required":true},
+            "fingerprint": {"dataType":"string","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "Pick_CertificateDTO.Exclude_keyofCertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy-or-revokedBy-or-validity-or-usages__": {
         "dataType": "refAlias",
-        "type": {"dataType":"nestedObjectLiteral","nestedProperties":{"certificate":{"dataType":"string","required":true},"name":{"dataType":"string","required":true},"description":{"dataType":"string","required":true},"format":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["x509"]},{"dataType":"enum","enums":["ssh"]}],"required":true},"publicKey":{"dataType":"string","required":true},"expiry":{"dataType":"string","required":true},"certificateChain":{"dataType":"string","required":true},"kind":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["trusted"]},{"dataType":"enum","enums":["key-pair"]}],"required":true},"purposes":{"dataType":"array","array":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["trust"]},{"dataType":"enum","enums":["server-authentication"]},{"dataType":"enum","enums":["client-authentication"]}]},"required":true},"status":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["active"]},{"dataType":"enum","enums":["revoked"]}],"required":true},"revokedAt":{"dataType":"string","required":true},"revocationReason":{"dataType":"string","required":true},"certificationAuthority":{"dataType":"boolean","required":true},"keyType":{"dataType":"string","required":true},"keySize":{"dataType":"double","required":true},"keyCurve":{"dataType":"string","required":true},"fingerprint":{"dataType":"string","required":true}},"validators":{}},
+        "type": {"dataType":"nestedObjectLiteral","nestedProperties":{"certificate":{"dataType":"string","required":true},"name":{"dataType":"string","required":true},"description":{"dataType":"string","required":true},"format":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["x509"]},{"dataType":"enum","enums":["ssh"]}],"required":true},"publicKey":{"dataType":"string","required":true},"expiry":{"dataType":"string","required":true},"certificateChain":{"dataType":"string","required":true},"kind":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["trusted"]},{"dataType":"enum","enums":["key-pair"]}],"required":true},"purposes":{"dataType":"array","array":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["trust"]},{"dataType":"enum","enums":["server-authentication"]},{"dataType":"enum","enums":["client-authentication"]}]},"required":true},"status":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["active"]},{"dataType":"enum","enums":["revoked"]}],"required":true},"revokedAt":{"dataType":"string","required":true},"revocationReason":{"dataType":"string","required":true},"certificationAuthority":{"dataType":"boolean","required":true},"keyType":{"dataType":"string","required":true},"keySize":{"dataType":"double","required":true},"keyCurve":{"dataType":"string","required":true},"fingerprint":{"dataType":"string","required":true},"subject":{"dataType":"string","required":true},"issuer":{"dataType":"string","required":true},"subjectAltNames":{"dataType":"array","array":{"dataType":"string"},"required":true},"chain":{"dataType":"array","array":{"dataType":"refObject","ref":"CertificateChainEntry"},"required":true}},"validators":{}},
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "Omit_CertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy-or-revokedBy-or-validity-or-usages_": {
@@ -11230,6 +11241,10 @@ const models: TsoaRoute.Models = {
             "keySize": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
             "keyCurve": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
             "fingerprint": {"dataType":"string","required":true},
+            "subject": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "issuer": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "subjectAltNames": {"dataType":"array","array":{"dataType":"string"},"required":true},
+            "chain": {"dataType":"array","array":{"dataType":"refObject","ref":"CertificateChainEntry"},"required":true},
         },
         "additionalProperties": false,
     },

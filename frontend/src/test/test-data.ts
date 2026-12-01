@@ -1977,6 +1977,10 @@ const certificateList: Array<CertificateDTO> = [
     keyType: 'rsa',
     keySize: 2048,
     keyCurve: null,
+    subject: 'CN=OIBus, O=Optimistik, C=FR',
+    issuer: 'CN=OIBus, O=Optimistik, C=FR',
+    subjectAltNames: ['DNS:oibus.local'],
+    chain: [],
     expiry: '2020-03-15T00:00:00.000Z',
     createdBy: {
       id: '',
@@ -2010,6 +2014,10 @@ const certificateList: Array<CertificateDTO> = [
     keyType: 'rsa',
     keySize: 2048,
     keyCurve: null,
+    subject: 'CN=Certificate 2',
+    issuer: 'CN=Certificate 2',
+    subjectAltNames: [],
+    chain: [],
     expiry: '2020-03-20T00:00:00.000Z',
     createdBy: {
       id: '',
@@ -2021,6 +2029,93 @@ const certificateList: Array<CertificateDTO> = [
     },
     createdAt: '',
     updatedAt: ''
+  }
+];
+
+/**
+ * The entries of a store of every kind: a certification authority in use and expiring, the host key of an SSH server, a
+ * revoked server certificate, and a key pair presented by the web server
+ */
+const certificateStore: Array<CertificateDTO> = [
+  {
+    ...certificateList[0],
+    id: 'ca',
+    name: 'Plant CA',
+    description: 'Issues the certificates of the OPC UA servers',
+    kind: 'trusted',
+    purposes: ['trust'],
+    validity: 'expiring',
+    certificationAuthority: true,
+    fingerprint: 'CA:FE',
+    keyType: 'ec',
+    keySize: 384,
+    keyCurve: 'P-384',
+    subject: 'CN=Plant CA, O=Plant, C=FR',
+    issuer: 'CN=Root CA, O=Plant, C=FR',
+    subjectAltNames: [],
+    chain: [
+      {
+        subject: 'CN=Root CA, O=Plant, C=FR',
+        issuer: 'CN=Root CA, O=Plant, C=FR',
+        expiry: '2040-01-01T00:00:00.000Z',
+        fingerprint: '01:02'
+      }
+    ],
+    expiry: '2026-12-10T00:00:00.000Z',
+    usages: [
+      { type: 'south', id: 'southId', name: 'OPC UA south', purpose: 'trust' },
+      { type: 'registration', id: null, name: 'oia.example.com', purpose: 'trust' }
+    ],
+    createdBy: { id: 'admin', friendlyName: 'Admin' },
+    createdAt: '2026-01-01T00:00:00.000Z'
+  },
+  {
+    ...certificateList[0],
+    id: 'ssh',
+    name: 'SFTP server',
+    description: '',
+    format: 'ssh',
+    kind: 'trusted',
+    purposes: ['trust'],
+    publicKey: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl',
+    certificate: '',
+    validity: 'no-expiry',
+    certificationAuthority: false,
+    fingerprint: 'SHA256:abcdef',
+    keyType: 'ssh-ed25519',
+    keySize: null,
+    keyCurve: null,
+    subject: null,
+    issuer: null,
+    subjectAltNames: [],
+    expiry: null,
+    usages: []
+  },
+  {
+    ...certificateList[0],
+    id: 'revoked',
+    name: 'Old server',
+    kind: 'trusted',
+    purposes: ['trust'],
+    status: 'revoked',
+    revokedAt: '2026-06-01T00:00:00.000Z',
+    revokedBy: { id: 'admin', friendlyName: 'Admin' },
+    revocationReason: 'Private key leaked',
+    validity: 'valid',
+    fingerprint: 'DE:AD',
+    subject: 'CN=old.example.com',
+    issuer: 'CN=old.example.com',
+    expiry: '2030-01-01T00:00:00.000Z',
+    usages: [{ type: 'north', id: 'northId', name: 'MQTT north', purpose: 'trust' }]
+  },
+  {
+    ...certificateList[1],
+    id: 'https',
+    name: 'HTTPS',
+    purposes: ['server-authentication'],
+    validity: 'valid',
+    expiry: '2030-01-01T00:00:00.000Z',
+    usages: [{ type: 'web-server', id: null, name: 'OIBus', purpose: 'server-authentication' }]
   }
 ];
 
@@ -2992,7 +3087,7 @@ const testData = {
     metrics: historyQueryMetrics
   },
   scanMode: { list: scanModeList, command: scanModeCommand },
-  certificates: { list: certificateList, command: certificateCommand },
+  certificates: { list: certificateList, store: certificateStore, command: certificateCommand },
   ipFilters: { list: ipFilterList, command: ipFilterCommand },
   users: { list: userList, command: userCommand },
   transformers: { customList: customTransformerList, command: transformerCommand },

@@ -1,0 +1,46 @@
+<div class="modal-header">
+  <h4 class="modal-title" translate="engine.certificate.ssh-host-key.title"></h4>
+  <button type="button" class="btn-close" [attr.aria-label]="'common.close' | translate" (click)="cancel()"></button>
+</div>
+<div class="modal-body">
+  <form [formGroup]="form" (ngSubmit)="save()" id="form">
+    @if (error()) {
+      <div class="alert alert-danger" role="alert" id="import-error">{{ error() }}</div>
+    }
+    <div class="alert alert-info" translate="engine.certificate.ssh-host-key.hint"></div>
+    <div class="row">
+      <div class="col-6">
+        <div class="form-group">
+          <label class="form-label" for="name" translate="engine.certificate.name"></label>
+          <input formControlName="name" id="name" class="form-control" />
+          <val-errors controlName="name" />
+        </div>
+      </div>
+      <div class="col-6">
+        <div class="form-group">
+          <label class="form-label" for="description" translate="engine.certificate.description"></label>
+          <textarea formControlName="description" id="description" class="form-control"></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="public-key" translate="engine.certificate.host-key"></label>
+      <textarea
+        formControlName="publicKey"
+        id="public-key"
+        class="form-control font-monospace"
+        rows="3"
+        spellcheck="false"
+        autocomplete="off"
+        placeholder="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5..."
+      ></textarea>
+      <val-errors controlName="publicKey" />
+    </div>
+  </form>
+</div>
+<div class="modal-footer">
+  <div class="btn-group">
+    <button type="submit" [oib-save-button]="state" form="form"></button>
+    <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-button"></button>
+  </div>
+</div>

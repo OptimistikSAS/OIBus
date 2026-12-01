@@ -10,6 +10,7 @@ import { HomeMetrics } from '@oibus/shared/api/engine.model';
 import { provideI18nTesting } from '../../i18n/mock-i18n';
 import testData from '../../test/test-data';
 import { createMock, MockObject } from '../../test/vitest-create-mock';
+import { CertificateService } from '../services/certificate.service';
 import { EngineService } from '../services/engine.service';
 import { NorthConnectorService } from '../services/north-connector.service';
 import { SouthConnectorService } from '../services/south-connector.service';
@@ -29,12 +30,14 @@ class HomeComponentTester {
   readonly copyright = this.root.getByText(/^Copyright \(c\) 2018-\d{4} Optimistik SAS/);
   readonly serverIdentityReviews = this.root.getByCss('#server-identity-reviews');
   readonly serverIdentityReviewItems = this.root.getByCss('#server-identity-reviews li');
+  readonly certificateExpiryBanner = this.root.getByCss('#certificate-expiry-banner');
 }
 
 describe('HomeComponent', () => {
   let southService: MockObject<SouthConnectorService>;
   let northService: MockObject<NorthConnectorService>;
   let engineService: MockObject<EngineService>;
+  let certificateService: MockObject<CertificateService>;
 
   // the second connector of each list is disabled
   const [north1, north2] = testData.north.listLight;
@@ -49,6 +52,8 @@ describe('HomeComponent', () => {
     southService = createMock(SouthConnectorService);
     northService = createMock(NorthConnectorService);
     engineService = createMock(EngineService);
+    certificateService = createMock(CertificateService);
+    certificateService.list.mockReturnValue(of([]));
     engineService.getHomeMetrics.mockReturnValue(of(homeMetrics));
     engineService.getServerIdentityReviews.mockReturnValue(of([]));
     southService.list.mockReturnValue(of(testData.south.listLight));
@@ -63,7 +68,8 @@ describe('HomeComponent', () => {
         provideCurrentUser(),
         { provide: SouthConnectorService, useValue: southService },
         { provide: NorthConnectorService, useValue: northService },
-        { provide: EngineService, useValue: engineService }
+        { provide: EngineService, useValue: engineService },
+        { provide: CertificateService, useValue: certificateService }
       ]
     });
   });
@@ -116,6 +122,13 @@ describe('HomeComponent', () => {
     expect(engineService.getHomeMetrics).toHaveBeenCalledTimes(2);
     await expect.element(tester.northMetrics).toHaveLength(1);
     tester.fixture.destroy();
+  });
+
+  test('should warn about the certificates in use to renew', async () => {
+    certificateService.list.mockReturnValue(of(testData.certificates.store));
+    const tester = new HomeComponentTester();
+
+    await expect.element(tester.certificateExpiryBanner).toMatchTextContent('Plant CA');
   });
 
   test('should not warn when no server identity awaits a review', async () => {

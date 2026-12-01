@@ -7,6 +7,7 @@ import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { map } from 'rxjs';
 
+import { CertificateDTO } from '@oibus/shared/api/certificate.model';
 import { RegistrationSettingsCommandDTO, RegistrationSettingsDTO } from '@oibus/shared/api/engine.model';
 import { CommandPermission } from '@oibus/shared/domain/engine.model';
 import {
@@ -16,6 +17,7 @@ import {
   ServerIdentity
 } from '@oibus/shared/domain/server-identity.model';
 
+import { CertificateCreator } from '../../../certificates/certificate-creator.service';
 import { CertificateService } from '../../../services/certificate.service';
 import { EngineService } from '../../../services/engine.service';
 import { extractErrorMessage } from '../../../shared/extract-error-message';
@@ -26,7 +28,6 @@ import { NotificationService } from '../../../shared/notification.service';
 import { ObservableState, SaveButtonComponent } from '../../../shared/save-button/save-button.component';
 import { ServerIdentityComponent } from '../../../shared/server-trust/server-identity/server-identity.component';
 import { serverEndpointOf } from '../../../shared/server-trust/server-trust';
-import { TrustedCertificateCreator } from '../../certificate-list/trusted-certificate-creator.service';
 
 interface CommandPermissionGroup {
   key: string;
@@ -42,6 +43,11 @@ const COMMAND_PERMISSION_GROUPS: ReadonlyArray<CommandPermissionGroup> = [
   { key: 'security', permissions: ['manageAccess', 'manageRegistration'] },
   { key: 'data', permissions: ['connectToDataSources', 'manageCache', 'diagnostics', 'setpoint'] }
 ];
+
+/** Whether the certificate of OIAnalytics can be validated against a certificate: an active X.509 certificate trusted */
+function isTrustedCertificate(certificate: CertificateDTO): boolean {
+  return certificate.status === 'active' && certificate.format === 'x509' && certificate.purposes.includes('trust');
+}
 
 @Component({
   selector: 'oib-register-oibus-modal',
@@ -64,12 +70,15 @@ export class RegisterOibusModalComponent {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly notificationService = inject(NotificationService);
   private readonly certificateService = inject(CertificateService);
-  readonly trustedCertificateCreator = inject(TrustedCertificateCreator);
+  /** Imports a certificate trusted to validate the certificate of OIAnalytics */
+  readonly trustedCertificateCreator = inject(CertificateCreator).creatorFor({ purpose: 'trust' }, isTrustedCertificate);
   readonly certificateValidations = SERVER_CERTIFICATE_VALIDATIONS;
   // the certificate of OIAnalytics is validated against a certificate OIBus trusts, which has no private key
   readonly trustedCertificates = toSignal(
-    this.certificateService.list().pipe(map(certificates => certificates.filter(certificate => certificate.kind === 'trusted'))),
-    { initialValue: [] }
+    this.certificateService.list().pipe(map(certificates => certificates.filter(isTrustedCertificate))),
+    {
+      initialValue: []
+    }
   );
   readonly state = new ObservableState();
   readonly testState = new ObservableState();
