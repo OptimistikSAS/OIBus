@@ -9,7 +9,7 @@ import { catchError, distinctUntilChanged, EMPTY, exhaustMap, map, merge, of, st
 
 import { RegistrationSettingsDTO } from '@oibus/shared/api/engine.model';
 import { Page } from '@oibus/shared/common/types';
-import { RegistrationStatus } from '@oibus/shared/domain/engine.model';
+import { RegistrationStatus, usesTls } from '@oibus/shared/domain/engine.model';
 import { PresentedServerIdentity } from '@oibus/shared/domain/server-identity.model';
 import {
   OIBUS_COMMAND_STATUS,
@@ -21,12 +21,16 @@ import {
 
 import { EngineService } from '../../services/engine.service';
 import { OibusCommandService } from '../../services/oibus-command.service';
+import { AuditHistoryModalComponent } from '../../shared/audit-history-modal/audit-history-modal.component';
+import { ClipboardCopyDirective } from '../../shared/clipboard-copy-directive';
 import { ConfirmationService } from '../../shared/confirmation.service';
 import { DatetimePipe } from '../../shared/datetime.pipe';
+import { DocsUrlService } from '../../shared/docs-url.service';
 import { MultiSelectComponent } from '../../shared/form/multi-select/multi-select.component';
 import { MultiSelectOptionDirective } from '../../shared/form/multi-select/multi-select-option.directive';
 import { Modal, ModalService } from '../../shared/modal.service';
 import { NotificationService } from '../../shared/notification.service';
+import { OibHelpComponent } from '../../shared/oib-help/oib-help.component';
 import { OibusCommandStatusEnumPipe } from '../../shared/oibus-command-status-enum.pipe';
 import { OibusCommandTypeEnumPipe } from '../../shared/oibus-command-type-enum.pipe';
 import { PageLoader } from '../../shared/page-loader.service';
@@ -38,10 +42,19 @@ import { askServerTrust } from '../../shared/server-trust/server-trust-modal/ser
 import { ServerTrustPanelComponent } from '../../shared/server-trust/server-trust-panel/server-trust-panel.component';
 import { emptyPage } from '../../shared/utils/page.utils';
 import { OiaCommandDetailsModalComponent } from './oibus-command-details-modal/oia-command-details-modal.component';
-import { RegisterOibusModalComponent } from './register-oibus-modal/register-oibus-modal.component';
+import { COMMAND_PERMISSION_GROUPS, RegisterOibusModalComponent } from './register-oibus-modal/register-oibus-modal.component';
 
 const REGISTRATION_CHECK_DURATION = 3000;
 const SERVER_TRUST_REFRESH_DURATION = 10_000;
+
+/** The icon of the status of a command, colored */
+const COMMAND_STATUS_ICONS: Record<OIBusCommandStatus, string> = {
+  RETRIEVED: 'fa-solid fa-inbox status-grey',
+  RUNNING: 'fa-solid fa-spinner status-blue',
+  COMPLETED: 'fa-solid fa-check-circle status-green',
+  ERRORED: 'fa-solid fa-times-circle status-red',
+  CANCELLED: 'fa-solid fa-ban status-grey'
+};
 
 @Component({
   selector: 'oib-oia-module',
@@ -57,7 +70,9 @@ const SERVER_TRUST_REFRESH_DURATION = 10_000;
     OibusCommandStatusEnumPipe,
     NgbTooltip,
     TranslatePipe,
-    ServerTrustPanelComponent
+    ServerTrustPanelComponent,
+    OibHelpComponent,
+    ClipboardCopyDirective
   ],
   templateUrl: './oia-registration.component.html',
   styleUrl: './oia-registration.component.scss',
@@ -74,8 +89,24 @@ export class OIARegistrationComponent {
   private readonly pageLoader = inject(PageLoader);
   private readonly route = inject(ActivatedRoute);
   private readonly fb = inject(NonNullableFormBuilder);
+  readonly helpUrl = inject(DocsUrlService).resolve('guide/installation/oianalytics');
 
   readonly registration = signal<RegistrationSettingsDTO | null>(null);
+  /** Whether OIBus reaches OIAnalytics with TLS: the validation of its certificate only applies then */
+  readonly usesTls = computed(() => usesTls(this.registration()?.host ?? ''));
+  /**
+   * The permissions granted to OIAnalytics, by group: not Update version while remote update is disabled (OIBus started
+   * with --ignoreRemoteUpdate), whatever the registration says
+   */
+  readonly permissionGroups = computed(() => {
+    const permissions = this.registration()?.commandPermissions;
+    const ignoreRemoteUpdate = this.ignoreRemoteUpdate();
+    return COMMAND_PERMISSION_GROUPS.map(group => ({
+      key: group.key,
+      allowed: group.permissions.filter(permission => permissions?.[permission] && !(ignoreRemoteUpdate && permission === 'updateVersion')),
+      remoteUpdateDisabled: ignoreRemoteUpdate && group.permissions.includes('updateVersion')
+    }));
+  });
   // refreshes the trust in the identity of OIAnalytics right away, once trusted
   private readonly serverTrustRefresh = new Subject<void>();
   // the status of the registration: the identity of OIAnalytics is only read while OIBus is (being) registered
@@ -194,6 +225,15 @@ export class OIARegistrationComponent {
         this.registrationCheck.next(false);
         this.setRegistration(registration);
       });
+  }
+
+  showAudit(registration: RegistrationSettingsDTO) {
+    const modalRef = this.modalService.open(AuditHistoryModalComponent, { size: 'xl' });
+    modalRef.componentInstance.prepare('oianalytics_registration', registration.id);
+  }
+
+  statusIcon(status: OIBusCommandStatus): string {
+    return COMMAND_STATUS_ICONS[status];
   }
 
   searchCommands() {

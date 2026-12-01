@@ -2,185 +2,330 @@
   <div class="oib-padded-container">
     <div class="row justify-content-center">
       <div class="col-md-10 col-lg-8">
-        <div class="oib-header-container d-flex align-items-center justify-content-between">
-          <div class="d-flex">
-            <div class="oib-block-title">
-              <img class="oib-title-image pt-2" src="/oi.svg" alt="logo" />
+        <div class="oib-page-header">
+          <div>
+            <h1 id="title">
+              <span translate="oia-module.title"></span>
+              <oib-help [url]="helpUrl" />
+            </h1>
+            <div class="oib-page-meta">
+              <span class="oib-status-badge" id="registration-status">
+                @switch (reg.status) {
+                  @case ('REGISTERED') {
+                    <span class="fa-solid fa-check-circle status-green" aria-hidden="true"></span>
+                  }
+                  @case ('PENDING') {
+                    <span class="fa-solid fa-hourglass-half status-yellow" aria-hidden="true"></span>
+                  }
+                  @default {
+                    <span class="fa-solid fa-minus-circle status-grey" aria-hidden="true"></span>
+                  }
+                }
+                <span [translate]="'oia-module.registration.status.' + reg.status"></span>
+              </span>
+              @if (serverTrust()?.pending) {
+                <span class="oib-status-badge" id="server-not-trusted-status">
+                  <span class="fa-solid fa-shield-halved status-red" aria-hidden="true"></span>
+                  <span translate="server-trust.not-trusted"></span>
+                </span>
+              }
+              @if (reg.status !== 'NOT_REGISTERED') {
+                <a class="d-flex align-items-center gap-1" id="registration-host" [href]="reg.host" target="_blank" rel="noopener">
+                  <span class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></span>
+                  {{ reg.host }}
+                </a>
+              }
+              @if (reg.status === 'REGISTERED' && reg.activationDate) {
+                <span
+                  id="registration-activation-date"
+                  translate="oia-module.registration.registered"
+                  [translateParams]="{ activationDate: reg.activationDate | datetime: 'ff' }"
+                ></span>
+              }
             </div>
-            <h1 class="oib-title" translate="oia-module.title"></h1>
+          </div>
+          <div class="oib-page-actions">
+            <button
+              type="button"
+              class="btn btn-subtle"
+              id="show-audit-button"
+              [ngbTooltip]="'oia-module.registration.audit' | translate"
+              [attr.aria-label]="'oia-module.registration.audit' | translate"
+              (click)="showAudit(reg)"
+            >
+              <i class="fa-solid fa-history" aria-hidden="true"></i>
+            </button>
+            @if (reg.status !== 'NOT_REGISTERED') {
+              <button type="button" class="btn btn-subtle" id="unregister-button" (click)="unregister()">
+                <span class="fa-solid fa-link-slash me-1" aria-hidden="true"></span>
+                <span translate="oia-module.registration.unregister"></span>
+              </button>
+            }
           </div>
         </div>
+
         @if (reg.status === 'NOT_REGISTERED') {
-          <div class="w-100 text-center oib-search-form mt-2 py-3">
-            <div class="mb-2">
-              <span translate="oia-module.registration.not-registered"></span>
-            </div>
-            <button type="button" class="btn btn-primary btn-lg" id="register-button" (click)="register()">
+          <section class="oib-panel text-center py-4" id="not-registered">
+            <p translate="oia-module.registration.not-registered"></p>
+            <button type="button" class="btn btn-primary" id="register-button" (click)="register()">
+              <span class="fa-solid fa-link me-1" aria-hidden="true"></span>
               <span translate="oia-module.registration.register"></span>
             </button>
-          </div>
-        }
-        @if (reg.status === 'PENDING') {
-          <div class="oib-search-form mt-2 py-3">
-            <div class="w-100 text-center">
-              <div class="mb-2">
-                <span translate="oia-module.registration.pending"></span>
-                <span translate="common.colon-separator"></span>
-              </div>
-              <div>
-                <h1>{{ reg.activationCode }}</h1>
-              </div>
-              <div>
-                <span translate="oia-module.registration.expiration-date"></span>
-                <span translate="common.colon-separator"></span>
-                <span>{{ reg.activationExpirationDate! | datetime: 'mediumWithSeconds' }}</span>
-              </div>
-              <button type="button" class="btn btn-outline-secondary btn-sm" id="unregister-button" (click)="unregister()">
-                <span translate="oia-module.registration.unregister"></span>
+          </section>
+        } @else if (reg.status === 'PENDING') {
+          <section class="oib-panel" id="registration-pending">
+            <div class="oib-section-title">
+              <h5 translate="oia-module.registration.activation"></h5>
+            </div>
+            <p translate="oia-module.registration.pending"></p>
+            <div class="d-flex align-items-center justify-content-center gap-2">
+              <span class="activation-code" id="activation-code">{{ reg.activationCode }}</span>
+              <button
+                type="button"
+                class="btn btn-subtle btn-sm"
+                id="copy-activation-code"
+                oibClipboardCopy
+                [string]="reg.activationCode"
+                [ngbTooltip]="'oia-module.registration.copy-activation-code' | translate"
+                [attr.aria-label]="'oia-module.registration.copy-activation-code' | translate"
+              >
+                <i class="fa-solid fa-copy" aria-hidden="true"></i>
               </button>
             </div>
-          </div>
+            @if (reg.activationExpirationDate) {
+              <p
+                class="oib-summary-note text-center mb-0 mt-2"
+                id="activation-expiration-date"
+                translate="oia-module.registration.expiration-date"
+                [translateParams]="{ date: reg.activationExpirationDate | datetime: 'ff' }"
+              ></p>
+            }
+          </section>
         }
+
         @if (serverTrust(); as serverTrust) {
-          <div class="mt-3">
-            <oib-server-trust-panel
-              [serverTrust]="serverTrust"
-              titleKey="oia-module.registration.server-trust.title"
-              refusedKey="oia-module.registration.server-trust.refused"
-              (review)="reviewServerIdentity($event)"
-            />
-          </div>
+          <oib-server-trust-panel
+            [serverTrust]="serverTrust"
+            titleKey="oia-module.registration.server-trust.title"
+            refusedKey="oia-module.registration.server-trust.refused"
+            (review)="reviewServerIdentity($event)"
+          />
         }
+
+        @if (reg.status !== 'NOT_REGISTERED') {
+          <section class="oib-panel" id="registration-settings">
+            <div class="oib-section-title">
+              <h5 translate="oia-module.registration.section.connection"></h5>
+              @if (reg.status === 'REGISTERED') {
+                <button
+                  type="button"
+                  class="btn btn-subtle btn-sm"
+                  id="edit-register-button"
+                  (click)="editRegister()"
+                  [attr.aria-label]="'oia-module.registration.edit' | translate"
+                >
+                  <i class="fa-solid fa-pencil me-1" aria-hidden="true"></i>
+                  <span translate="common.edit"></span>
+                </button>
+              }
+            </div>
+            <dl class="oib-summary">
+              <div class="oib-summary-entry">
+                <dt translate="oia-module.registration.host"></dt>
+                <dd>{{ reg.host }}</dd>
+              </div>
+              @if (usesTls()) {
+                <div class="oib-summary-entry">
+                  <dt translate="oia-module.registration.certificate-validation.title"></dt>
+                  <dd
+                    id="summary-certificate-validation"
+                    [translate]="'oia-module.registration.certificate-validation.' + reg.certificateValidation"
+                  ></dd>
+                </div>
+              }
+              <div class="oib-summary-entry">
+                <dt translate="oia-module.registration.proxy"></dt>
+                @if (reg.useProxy) {
+                  <dd id="summary-proxy">
+                    {{ reg.proxyUrl }}
+                    @if (reg.proxyUsername) {
+                      <div class="oib-summary-note">{{ reg.proxyUsername }}</div>
+                    }
+                  </dd>
+                } @else {
+                  <dd class="oib-summary-empty" id="summary-proxy" translate="common.disabled"></dd>
+                }
+              </div>
+              <div class="oib-summary-entry">
+                <dt translate="oia-module.registration.api-gateway"></dt>
+                @if (reg.useApiGateway) {
+                  <dd id="summary-api-gateway">
+                    {{ reg.apiGatewayBaseEndpoint }}
+                    @if (reg.apiGatewayHeaderKey) {
+                      <div class="oib-summary-note">{{ reg.apiGatewayHeaderKey }}</div>
+                    }
+                  </dd>
+                } @else {
+                  <dd class="oib-summary-empty" id="summary-api-gateway" translate="common.disabled"></dd>
+                }
+              </div>
+            </dl>
+
+            <div class="oib-section-title">
+              <h5 translate="oia-module.registration.section.intervals"></h5>
+            </div>
+            <dl class="oib-summary">
+              <div class="oib-summary-entry">
+                <dt translate="oia-module.commands.refresh-interval"></dt>
+                <dd>{{ reg.commandRefreshInterval }} {{ 'common.unit.s' | translate }}</dd>
+              </div>
+              <div class="oib-summary-entry">
+                <dt translate="oia-module.commands.command-retry-interval"></dt>
+                <dd>{{ reg.commandRetryInterval }} {{ 'common.unit.s' | translate }}</dd>
+              </div>
+              <div class="oib-summary-entry">
+                <dt translate="oia-module.commands.message-retry-interval"></dt>
+                <dd>{{ reg.messageRetryInterval }} {{ 'common.unit.s' | translate }}</dd>
+              </div>
+            </dl>
+
+            <div class="oib-section-title">
+              <h5 translate="oia-module.registration.permissions.title"></h5>
+            </div>
+            <dl class="oib-summary" id="summary-permissions">
+              @for (group of permissionGroups(); track group.key) {
+                <div class="oib-summary-entry">
+                  <dt [translate]="'oia-module.registration.permissions.group.' + group.key"></dt>
+                  <dd [id]="'summary-permissions-' + group.key">
+                    @for (permission of group.allowed; track permission) {
+                      <span
+                        class="badge rounded-pill text-bg-light border me-1"
+                        [translate]="'oia-module.registration.permissions.permission.' + permission + '.label'"
+                      ></span>
+                    } @empty {
+                      <span class="oib-summary-empty" translate="oia-module.registration.permissions.none-allowed"></span>
+                    }
+                    @if (group.remoteUpdateDisabled) {
+                      <div
+                        class="oib-summary-note"
+                        id="summary-remote-update-disabled"
+                        translate="oia-module.registration.permissions.remote-update-disabled"
+                      ></div>
+                    }
+                  </dd>
+                </div>
+              }
+            </dl>
+          </section>
+        }
+
         @if (reg.status === 'REGISTERED') {
-          <div class="oib-search-form mt-2 py-3">
-            <div class="w-100 text-center">
-              <span
-                translate="oia-module.registration.registered"
-                [translateParams]="{ activationDate: reg.activationDate | datetime: 'mediumWithSeconds' }"
-              ></span>
+          <section class="oib-panel" id="commands">
+            <div class="oib-section-title">
+              <h5 translate="oia-module.commands.title"></h5>
             </div>
-            <div class="w-100 text-center mb-2">
-              <a [href]="reg.host" target="_blank">{{ reg.host }}</a>
-            </div>
-            <div class="text-center">
-              <button type="button" class="btn btn-outline-secondary btn-sm me-2" id="register-unregister-button" (click)="unregister()">
-                <span translate="oia-module.registration.unregister"></span>
-              </button>
-              <button type="button" class="btn btn-outline-secondary btn-sm" id="edit-register-button" (click)="editRegister()">
-                <span translate="oia-module.registration.edit"></span>
-              </button>
-            </div>
-          </div>
+            @let commandPage = commands();
+            <form class="p-3 oib-search-form mb-3" id="search-form" [formGroup]="searchForm" (ngSubmit)="searchCommands()">
+              <div class="d-flex flex-wrap align-items-center gap-3">
+                <div class="d-flex align-items-center gap-2 command-filter">
+                  <label for="status" class="col-form-label text-nowrap" translate="oia-module.commands.status"></label>
+                  <oib-multi-select class="flex-grow-1" formControlName="status" id="status">
+                    @for (status of statusList; track status) {
+                      <oib-multi-select-option [value]="status" [label]="status | oibusCommandStatusEnum" />
+                    }
+                  </oib-multi-select>
+                </div>
+                <div class="d-flex align-items-center gap-2 command-filter">
+                  <label for="types" class="col-form-label text-nowrap" translate="oia-module.commands.type"></label>
+                  <oib-multi-select class="flex-grow-1" formControlName="types" id="types">
+                    @for (type of typeList; track type) {
+                      <oib-multi-select-option [value]="type" [label]="type | oibusCommandTypeEnum" />
+                    }
+                  </oib-multi-select>
+                </div>
+                <div class="ms-auto flex-shrink-0">
+                  <button type="submit" class="btn btn-primary" id="search-button">
+                    <span class="fa-solid fa-search me-1" aria-hidden="true"></span>
+                    <span translate="common.search"></span>
+                  </button>
+                </div>
+              </div>
+            </form>
+            @if (commandPage.totalElements !== 0) {
+              @if (commandPage.totalPages > 1) {
+                <div class="d-flex justify-content-end mb-2">
+                  <oib-pagination [page]="commandPage" [navigate]="true" />
+                </div>
+              }
+              <table class="table table-sm table-hover oib-table mb-0" oibResizableColumns="oia-commands">
+                <thead>
+                  <tr>
+                    <th translate="oia-module.commands.creation-date"></th>
+                    <th translate="oia-module.commands.command"></th>
+                    <th translate="oia-module.commands.status"></th>
+                    <th translate="oia-module.commands.completion-date"></th>
+                    <th class="oib-actions-column-2"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (command of commandPage.content; track command.id) {
+                    <tr>
+                      <td class="text-nowrap">{{ command.retrievedDate! | datetime: 'ff' }}</td>
+                      <td>
+                        {{ command.type | oibusCommandTypeEnum }}
+                        <div class="small text-muted">{{ command.id }}</div>
+                      </td>
+                      <td class="text-nowrap">
+                        <span class="d-inline-flex align-items-center gap-1 command-status">
+                          <span [class]="statusIcon(command.status)" aria-hidden="true"></span>
+                          <span>{{ command.status | oibusCommandStatusEnum }}</span>
+                        </span>
+                      </td>
+                      <td class="text-nowrap">
+                        @if (command.completedDate) {
+                          <span>{{ command.completedDate | datetime: 'ff' }}</span>
+                        }
+                      </td>
+                      <td class="oib-actions">
+                        <!-- Details button -->
+                        @if (['COMPLETED', 'ERRORED'].includes(command.status)) {
+                          <button
+                            type="button"
+                            class="btn btn-link details-button"
+                            [attr.aria-label]="'oia-module.commands.details-tooltip' | translate"
+                            (click)="openCommandDetails(command)"
+                          >
+                            <span
+                              class="fa-solid fa-search"
+                              aria-hidden="true"
+                              [ngbTooltip]="'oia-module.commands.details-tooltip' | translate"
+                            ></span>
+                          </button>
+                        }
+                        <!-- Delete button -->
+                        <button
+                          type="button"
+                          class="btn btn-link delete-command"
+                          [attr.aria-label]="'oia-module.commands.delete-tooltip' | translate"
+                          (click)="deleteCommand(command)"
+                        >
+                          <span
+                            class="fa-solid fa-trash-can"
+                            aria-hidden="true"
+                            [ngbTooltip]="'oia-module.commands.delete-tooltip' | translate"
+                          ></span>
+                        </button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            } @else {
+              <div class="oib-grey-container empty" id="no-command" translate="oia-module.commands.none"></div>
+            }
+          </section>
         }
       </div>
     </div>
-    @if (reg.status === 'REGISTERED') {
-      <div class="row justify-content-center mt-3">
-        <div class="col">
-          <h2 class="oib-title" translate="oia-module.commands.title"></h2>
-          @let commandPage = commands();
-          @if (commandPage.totalElements !== 0) {
-            <div>
-              <oib-pagination class="d-flex justify-content-end" [page]="commandPage" [navigate]="true" />
-            </div>
-          }
-          <form class="px-3 mb-4 d-none d-lg-block oib-search-form" id="search-form" [formGroup]="searchForm" (ngSubmit)="searchCommands()">
-            <div class="row gx-2 py-3">
-              <span class="col-auto col-form-label"><i class="fa-solid fa-search fa-lg" aria-hidden="true"></i></span>
-              <label for="status" class="col-auto col-form-label" translate="oia-module.commands.status"></label>
-              <div class="col-2">
-                <oib-multi-select formControlName="status" id="status">
-                  @for (status of statusList; track status) {
-                    <oib-multi-select-option [value]="status" [label]="status | oibusCommandStatusEnum" />
-                  }
-                </oib-multi-select>
-              </div>
-              <label for="types" class="col-auto col-form-label" translate="oia-module.commands.type"></label>
-              <div class="col-2">
-                <oib-multi-select formControlName="types" id="types">
-                  @for (type of typeList; track type) {
-                    <oib-multi-select-option [value]="type" [label]="type | oibusCommandTypeEnum" />
-                  }
-                </oib-multi-select>
-              </div>
-              <div class="col">
-                <button
-                  type="submit"
-                  class="col-auto btn btn-primary"
-                  id="search-button"
-                  form="search-form"
-                  translate="common.search"
-                ></button>
-              </div>
-            </div>
-          </form>
-          <ng-container>
-            @if (commandPage.totalElements !== 0) {
-              <div class="table-container">
-                <table class="table table-sm table-hover oib-table" oibResizableColumns>
-                  <thead>
-                    <tr>
-                      <th class="oib-fixed-column"></th>
-                      <th translate="oia-module.commands.creation-date"></th>
-                      <th translate="oia-module.commands.command"></th>
-                      <th class="oib-fixed-column" translate="oia-module.commands.status"></th>
-                      <th translate="oia-module.commands.completion-date"></th>
-                      <th class="oib-actions-column-2"></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (command of commandPage.content; track command.id) {
-                      <tr>
-                        <td></td>
-                        <td>{{ command.retrievedDate! | datetime: 'mediumWithSeconds' }}</td>
-                        <td>{{ command.type | oibusCommandTypeEnum }} ({{ command.id }})</td>
-                        <td>{{ command.status | oibusCommandStatusEnum }}</td>
-                        <td>
-                          @if (command.completedDate) {
-                            <span>{{ command.completedDate | datetime: 'mediumWithSeconds' }}</span>
-                          }
-                        </td>
-                        <td class="oib-actions">
-                          <!-- Details button -->
-                          @if (['COMPLETED', 'ERRORED'].includes(command.status)) {
-                            <button
-                              type="button"
-                              class="btn btn-link details-button"
-                              [attr.aria-label]="'oia-module.commands.details-tooltip' | translate"
-                              (click)="openCommandDetails(command)"
-                            >
-                              <span
-                                class="fa-solid fa-search"
-                                aria-hidden="true"
-                                [ngbTooltip]="'oia-module.commands.details-tooltip' | translate"
-                              ></span>
-                            </button>
-                          }
-                          <!-- Delete button -->
-                          <button
-                            type="button"
-                            class="btn btn-link delete-command"
-                            [attr.aria-label]="'oia-module.commands.delete-tooltip' | translate"
-                            (click)="deleteCommand(command)"
-                          >
-                            <span
-                              class="fa-solid fa-trash-can"
-                              aria-hidden="true"
-                              [ngbTooltip]="'oia-module.commands.delete-tooltip' | translate"
-                            ></span>
-                          </button>
-                        </td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            } @else {
-              <div class="oib-grey-container empty" translate="oia-module.commands.none"></div>
-            }
-          </ng-container>
-        </div>
-      </div>
-    }
   </div>
 }
