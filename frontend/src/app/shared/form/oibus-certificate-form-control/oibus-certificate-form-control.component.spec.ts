@@ -11,8 +11,7 @@ import { OIBusCertificateAttribute } from '@oibus/shared/connector/form.model';
 import { provideI18nTesting } from '../../../../i18n/mock-i18n';
 import testData from '../../../../test/test-data';
 import { createMock, MockObject } from '../../../../test/vitest-create-mock';
-import { CertificateCreator } from '../../../engine/certificate-list/certificate-creator.service';
-import { TrustedCertificateCreator } from '../../../engine/certificate-list/trusted-certificate-creator.service';
+import { CertificateCreator } from '../../../certificates/certificate-creator.service';
 import { OIBusFormControlTester, renderOIBusFormControl } from '../oibus-form-control.testing';
 import { chooseSelectOrCreateEntry, selectOrCreateEntryNames } from '../select-or-create/select-or-create.testing';
 import { OibusCertificateFormControlComponent } from './oibus-certificate-form-control.component';
@@ -39,21 +38,14 @@ describe('OibusCertificateFormControlComponent', () => {
 
   let certificateCreator: MockObject<CertificateCreator>;
   let createdCertificates: WritableSignal<Array<CertificateDTO>>;
-  let trustedCertificateCreator: MockObject<TrustedCertificateCreator>;
 
   beforeEach(() => {
     createdCertificates = signal([]);
-    certificateCreator = createMock(CertificateCreator, { createLabel: 'engine.certificate.create-new', created: createdCertificates });
-    trustedCertificateCreator = createMock(TrustedCertificateCreator, {
-      createLabel: 'engine.certificate.import-trusted',
-      created: signal([])
-    });
+    certificateCreator = createMock(CertificateCreator, { created: createdCertificates });
+    // the creator of a field is the real one, adding through the mocked add flow
+    certificateCreator.creatorFor.mockImplementation(CertificateCreator.prototype.creatorFor.bind(certificateCreator));
     TestBed.configureTestingModule({
-      providers: [
-        provideI18nTesting(),
-        { provide: CertificateCreator, useValue: certificateCreator },
-        { provide: TrustedCertificateCreator, useValue: trustedCertificateCreator }
-      ]
+      providers: [provideI18nTesting(), { provide: CertificateCreator, useValue: certificateCreator }]
     });
     control = new FormControl<string | null>(null);
   });
@@ -78,12 +70,40 @@ describe('OibusCertificateFormControlComponent', () => {
 
     test('should select an imported trusted certificate', async () => {
       const imported: CertificateDTO = { ...certificates[2], id: 'imported', name: 'Imported CA' };
-      trustedCertificateCreator.create.mockReturnValue(of(imported));
+      certificateCreator.add.mockReturnValue(of(imported));
 
       await chooseSelectOrCreateEntry(tester.root.getByLabelText('Field name'), 'Import a trusted certificate...');
 
       expect(control.value).toBe('imported');
-      expect(certificateCreator.create).not.toHaveBeenCalled();
+      expect(certificateCreator.add).toHaveBeenCalledWith({ purpose: 'trust', format: undefined, keyTypes: undefined });
+    });
+  });
+
+  describe('with the host key of an SSH server', () => {
+    beforeEach(async () => {
+      tester = await renderOIBusFormControl(
+        OibusCertificateFormControlComponent,
+        { certificateAttribute: { ...certificateAttribute, purpose: 'trust', format: 'ssh' }, certificates },
+        'fieldName',
+        control
+      );
+    });
+
+    test('should offer only the SSH host keys, and to add one', async () => {
+      expect(await selectOrCreateEntryNames(tester.root.getByLabelText('Field name'))).toEqual([
+        'No certificate',
+        'SSH host key',
+        'Add an SSH host key...'
+      ]);
+    });
+
+    test('should select an SSH host key added', async () => {
+      certificateCreator.add.mockReturnValue(of({ ...certificates[5], id: 'added', name: 'Added host key' }));
+
+      await chooseSelectOrCreateEntry(tester.root.getByLabelText('Field name'), 'Add an SSH host key...');
+
+      expect(control.value).toBe('added');
+      expect(certificateCreator.add).toHaveBeenCalledWith({ purpose: 'trust', format: 'ssh', keyTypes: undefined });
     });
   });
 
@@ -115,12 +135,12 @@ describe('OibusCertificateFormControlComponent', () => {
 
     test('should select a created certificate', async () => {
       const created: CertificateDTO = { ...testData.certificates.list[0], id: 'created', name: 'Created certificate' };
-      certificateCreator.create.mockReturnValue(of(created));
+      certificateCreator.add.mockReturnValue(of(created));
 
       await chooseSelectOrCreateEntry(tester.root.getByLabelText('Field name'), 'Create a new certificate...');
 
       expect(control.value).toBe('created');
-      expect(certificateCreator.create).toHaveBeenCalledWith(undefined);
+      expect(certificateCreator.add).toHaveBeenCalledWith({ purpose: 'client-authentication', format: undefined, keyTypes: undefined });
     });
 
     test('should keep offering the certificate selected once revoked or not meant for this use, marked', async () => {
@@ -179,11 +199,11 @@ describe('OibusCertificateFormControlComponent', () => {
     });
 
     test('should create a certificate of the key types the attribute accepts', async () => {
-      certificateCreator.create.mockReturnValue(of({ ...testData.certificates.list[0], id: 'created', name: 'Created certificate' }));
+      certificateCreator.add.mockReturnValue(of({ ...testData.certificates.list[0], id: 'created', name: 'Created certificate' }));
 
       await chooseSelectOrCreateEntry(tester.root.getByLabelText('Field name'), 'Create a new certificate...');
 
-      expect(certificateCreator.create).toHaveBeenCalledWith(['rsa']);
+      expect(certificateCreator.add).toHaveBeenCalledWith({ purpose: 'client-authentication', format: undefined, keyTypes: ['rsa'] });
       expect(control.value).toBe('created');
     });
   });

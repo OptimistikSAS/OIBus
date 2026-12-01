@@ -23,7 +23,6 @@ import { pollMetrics } from '../shared/polling';
 import { PortRedirectModalComponent } from '../shared/port-redirect-modal/port-redirect-modal.component';
 import { ObservableState } from '../shared/save-button/save-button.component';
 import { WindowService } from '../shared/window.service';
-import { CertificateListComponent } from './certificate-list/certificate-list.component';
 import { ImportConfigModalComponent } from './config-transfer/import-config-modal/import-config-modal.component';
 import { EditEngineGeneralModalComponent } from './edit-engine-general-modal/edit-engine-general-modal.component';
 import { EditEngineLoggerModalComponent } from './edit-engine-logger-modal/edit-engine-logger-modal.component';
@@ -39,7 +38,6 @@ import { TransformerListComponent } from './transformer-list/transformer-list.co
   imports: [
     TranslateDirective,
     ScanModeListComponent,
-    CertificateListComponent,
     IpFilterListComponent,
     AsyncPipe,
     LogLevelsEnumPipe,

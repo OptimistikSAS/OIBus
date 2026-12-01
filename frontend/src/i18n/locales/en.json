@@ -432,7 +432,8 @@
     "tooltips": {
       "documentation": "Documentation"
     },
-    "menu": "Menu"
+    "menu": "Menu",
+    "certificates": "Certificates"
   },
   "login": {
     "title": "Sign in",
@@ -907,7 +908,6 @@
       "name": "Name",
       "description": "Description",
       "expiry": "Expires",
-      "public-key": "Public key",
       "certificate": "Certificate",
       "created-by": "Created by",
       "created-at": "Created on",
@@ -929,16 +929,17 @@
       "key-curve": "Curve",
       "days-before-expiry": "Days before expiry",
       "tooltips": {
-        "add": "Add a new certificate",
         "export": "Export certificate",
         "edit": "Edit certificate",
         "delete": "Delete certificate",
-        "copy-public-key": "Copy public key to clipboard",
         "copy-certificate": "Copy certificate to clipboard",
-        "audit": "View certificate audit history"
+        "audit": "View certificate audit history",
+        "detail": "Show the details of {{ name }}",
+        "revoke": "Revoke certificate",
+        "reinstate": "Reinstate certificate",
+        "copy-fingerprint": "Copy fingerprint to clipboard"
       },
       "import": {
-        "button": "Import",
         "title": "Import a certificate",
         "certificate": "Certificate",
         "private-key": "Private key",
@@ -950,11 +951,8 @@
         "private-key-passphrase": "Private key passphrase",
         "file-too-large": "The selected file is too large. Maximum size is 1 MB",
         "hint": "Choose or drop a file (PEM, CRT, CER, DER), or paste its PEM text. The passphrase is only needed if the private key is encrypted.",
-        "kind": {
-          "key-pair": "Certificate presented by OIBus, with its private key (HTTPS, OPC UA...)",
-          "trusted": "Certificate trusted by OIBus, without private key: a certification authority, or the certificate of a server"
-        },
-        "trusted-hint": "Choose or drop a file (PEM, CRT, CER, DER), or paste its PEM text. The certificate of a server is validated against this one: a certification authority validates the certificates it issued, a server certificate only itself."
+        "trusted-hint": "Choose or drop a file (PEM, CRT, CER, DER), or paste its PEM text. The certificate of a server is validated against this one: a certification authority validates the certificates it issued, a server certificate only itself.",
+        "title-trusted": "Import a trusted certificate"
       },
       "export": {
         "title": "Export certificate",
@@ -969,9 +967,131 @@
       },
       "kind": {
         "title": "Kind",
-        "key-pair": "Presented by OIBus",
-        "trusted-ca": "Trusted certification authority",
-        "trusted-server": "Trusted server certificate"
+        "key-pair": "Key pair",
+        "trusted-ca": "Certification authority",
+        "trusted-server": "Server certificate",
+        "ssh-host-key": "SSH host key"
+      },
+      "search": "Search by name, subject, issuer or fingerprint",
+      "none-matching": "No certificate matches the search and the filters",
+      "updated-by": "Updated by",
+      "subject-and-issuer": "Subject / issuer",
+      "subject": "Subject",
+      "issuer": "Issuer",
+      "subject-alt-names": "Subject alternative names",
+      "chain": "Certificate chain",
+      "fingerprint": "SHA-256 fingerprint",
+      "host-key": "SSH host key",
+      "issued-by": "Issued by {{ issuer }}",
+      "self-signed": "Self-signed",
+      "add-ssh-host-key": "Add an SSH host key...",
+      "revoked": "Certificate {{ name }} revoked",
+      "reinstated": "Certificate {{ name }} reinstated",
+      "delete-used": "Used by {{ count }}: select another certificate there before deleting it",
+      "delete-revoked": "A revoked certificate stays in the store until it expires, so that it cannot be trusted again: reinstate it first to delete it",
+      "delete-revoked-for-good": "A revoked SSH host key stays in the store for good, so that it cannot be trusted again: reinstate it first to delete it",
+      "purposes": {
+        "title": "Purposes",
+        "trust": "Trust",
+        "server-authentication": "Server authentication",
+        "client-authentication": "Client authentication",
+        "required": "Select at least one purpose"
+      },
+      "formats": {
+        "x509": "X.509 certificate",
+        "ssh": "SSH host key"
+      },
+      "statuses": {
+        "active": "Active",
+        "revoked": "Revoked"
+      },
+      "validities": {
+        "valid": "Valid",
+        "expiring": "Expiring",
+        "expired": "Expired",
+        "no-expiry": "No expiry"
+      },
+      "filters": {
+        "purpose": "Purpose",
+        "format": "Format",
+        "status": "Status",
+        "validity": "Validity",
+        "usage": "Usage",
+        "keyType": "Key type",
+        "used": "Used",
+        "unused": "Unused"
+      },
+      "usages": {
+        "title": "Used by",
+        "count": "Used by {{ count }}",
+        "none": "Unused",
+        "types": {
+          "south": "South",
+          "north": "North",
+          "history-query": "History query",
+          "web-server": "Web server",
+          "registration": "OIAnalytics registration"
+        }
+      },
+      "renewal": {
+        "expiring": "Expires soon and used by {{ users }}",
+        "expired": "Expired and still used by {{ users }}",
+        "banner": "Certificates in use expire soon or have expired: renew them, or select other ones, before the connections fail.",
+        "banner-expiring": "expires on {{ date }}, used by {{ users }}",
+        "banner-expired": "expired on {{ date }}, still used by {{ users }}",
+        "open-store": "Open the certificate store"
+      },
+      "revoke": {
+        "title": "Revoke {{ name }}",
+        "consequence": "A revoked certificate stays in the store, but is never presented nor trusted any more: a server presenting it is refused, and it cannot be imported or trusted again until it is reinstated.",
+        "usages": "These connectors and history queries are restarted, and refuse to connect until another certificate is selected:",
+        "unused": "Nothing uses this certificate.",
+        "reinstate-hint": "A certificate revoked by mistake can be reinstated.",
+        "reason": "Reason (optional)",
+        "button": "Revoke",
+        "web-server": "The web server serves HTTPS with this certificate: select another one there before revoking it",
+        "registration": "The registration with OIAnalytics validates OIAnalytics with this certificate: select another one there before revoking it"
+      },
+      "reinstate": {
+        "title": "Reinstate the certificate",
+        "message": "Reinstate {{ name }}? It is active again: what still selects it is restarted to use it, and a server presenting it is no longer refused.",
+        "button": "Reinstate"
+      },
+      "detail": {
+        "revoked": "Revoked on {{ date }} by {{ user }}",
+        "revocation-reason": "Reason:",
+        "none": "None",
+        "no-chain": "No chain",
+        "expires": "expires on {{ date }}"
+      },
+      "ssh-host-key": {
+        "title": "Add an SSH host key",
+        "hint": "Paste the host key of the SSH server, as in its .pub file (\"ssh-ed25519 AAAA...\"), or a line of a known_hosts file. The SFTP connectors selecting it only connect to a server presenting this key."
+      },
+      "add": {
+        "title": "Add a certificate",
+        "purpose": "What is it for?",
+        "method": "How is it added?",
+        "purposes": {
+          "trust": "Trust a server or a certification authority",
+          "server-authentication": "OIBus as a server",
+          "client-authentication": "OIBus as a client"
+        },
+        "purpose-hints": {
+          "trust": "Validates the identity of the servers the connectors reach: a certification authority, the certificate of a server, or the host key of an SSH server",
+          "server-authentication": "A certificate with its private key, presented by the web server of OIBus (HTTPS)",
+          "client-authentication": "A certificate with its private key, presented by the connectors to authenticate OIBus (OPC UA, TLS client certificates, Azure...)"
+        },
+        "methods": {
+          "generate": "Generate a self-signed certificate",
+          "import": "Import a certificate",
+          "ssh-host-key": "Add an SSH host key"
+        },
+        "method-hints": {
+          "generate": "OIBus generates the certificate and its private key",
+          "import": "From a file or its pasted PEM text",
+          "ssh-host-key": "The host key of an SFTP server, trusted by the SFTP connectors"
+        }
       }
     },
     "ip-filter": {

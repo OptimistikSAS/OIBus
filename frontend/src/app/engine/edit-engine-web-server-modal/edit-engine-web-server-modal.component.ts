@@ -6,9 +6,11 @@ import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { map } from 'rxjs';
 
+import { CertificateDTO } from '@oibus/shared/api/certificate.model';
 import { EngineSettingsDTO } from '@oibus/shared/api/engine.model';
 import { AuthTokenDuration, WebServerCertificateSource } from '@oibus/shared/domain/engine.model';
 
+import { CertificateCreator } from '../../certificates/certificate-creator.service';
 import { CertificateService } from '../../services/certificate.service';
 import { EngineService } from '../../services/engine.service';
 import { OI_FORM_VALIDATION_DIRECTIVES } from '../../shared/form/form-validation-directives';
@@ -16,7 +18,11 @@ import { SelectOrCreateComponent } from '../../shared/form/select-or-create/sele
 import { ModalService } from '../../shared/modal.service';
 import { NotificationService } from '../../shared/notification.service';
 import { PortRedirectModalComponent } from '../../shared/port-redirect-modal/port-redirect-modal.component';
-import { CertificateCreator } from '../certificate-list/certificate-creator.service';
+
+/** Whether HTTPS can be served with a certificate: active, presented as a server */
+function isServerCertificate(certificate: CertificateDTO): boolean {
+  return certificate.status === 'active' && certificate.format === 'x509' && certificate.purposes.includes('server-authentication');
+}
 
 @Component({
   selector: 'oib-edit-engine-web-server-modal',
@@ -32,7 +38,8 @@ export class EditEngineWebServerModalComponent {
   private readonly notificationService = inject(NotificationService);
   private readonly modalService = inject(ModalService);
   private readonly fb = inject(NonNullableFormBuilder);
-  readonly certificateCreator = inject(CertificateCreator);
+  /** Generates or imports a certificate presented as a server */
+  readonly certificateCreator = inject(CertificateCreator).creatorFor({ purpose: 'server-authentication' }, isServerCertificate);
 
   readonly authTokenDurationOptions: Array<{ value: AuthTokenDuration; labelKey: string }> = [
     { value: '1h', labelKey: 'engine.web-server-settings.auth-token-duration-options.1h' },
@@ -49,11 +56,10 @@ export class EditEngineWebServerModalComponent {
     { value: 'file', labelKey: 'engine.web-server-settings.certificate-sources.file' }
   ];
 
-  // HTTPS presents a certificate with its private key: a trusted certificate has none
-  readonly certificates = toSignal(
-    this.certificateService.list().pipe(map(certificates => certificates.filter(certificate => certificate.kind === 'key-pair'))),
-    { initialValue: [] }
-  );
+  // HTTPS presents a certificate with its private key, meant for authenticating OIBus as a server
+  readonly certificates = toSignal(this.certificateService.list().pipe(map(certificates => certificates.filter(isServerCertificate))), {
+    initialValue: []
+  });
 
   readonly form = this.fb.group({
     port: [null as number | null, Validators.required],

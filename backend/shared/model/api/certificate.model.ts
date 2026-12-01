@@ -1,5 +1,6 @@
 import { BaseEntity, Instant, UserInfo } from '../common/types';
 import {
+  CertificateChainEntry,
   CertificateFormat,
   CertificateKeyType,
   CertificateKind,
@@ -140,6 +141,32 @@ export interface CertificateDTO extends BaseEntity {
    * @example "C3:5D:A2:4A:30:F6:52:27:1F:C4:30:16:79:99:DD:60:8A:D4:43:9C:EA:12:94:D7:F4:88:63:CE:A4:73:B6:1A"
    */
   fingerprint: string;
+
+  /**
+   * The distinguished name of the certificate, most specific attribute first; null for the host key of an SSH server, or
+   * when the certificate cannot be read.
+   * @example "CN=opcua.example.com, O=Example Inc., C=FR"
+   */
+  subject: string | null;
+
+  /**
+   * The distinguished name of the certification authority which issued the certificate (its subject when self-signed); null
+   * for the host key of an SSH server, or when the certificate cannot be read.
+   * @example "CN=Example CA, O=Example Inc., C=FR"
+   */
+  issuer: string | null;
+
+  /**
+   * The subject alternative names of the certificate, as `<type>:<value>`: the host names and addresses it is valid for.
+   * @example ["DNS:opcua.example.com", "IP Address:10.0.0.12"]
+   */
+  subjectAltNames: Array<string>;
+
+  /**
+   * The certificates of the chain supplied with the certificate (intermediate and root certification authorities), in the
+   * order of the bundle; empty without chain.
+   */
+  chain: Array<CertificateChainEntry>;
 }
 
 /**

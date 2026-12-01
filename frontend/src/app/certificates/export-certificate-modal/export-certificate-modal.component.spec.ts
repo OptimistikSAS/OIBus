@@ -8,11 +8,11 @@ import { page } from 'vitest/browser';
 
 import { CertificateDTO } from '@oibus/shared/api/certificate.model';
 
-import { provideI18nTesting } from '../../../../i18n/mock-i18n';
-import { createMock, MockObject } from '../../../../test/vitest-create-mock';
-import { CertificateService } from '../../../services/certificate.service';
-import { DefaultValidationErrorsComponent } from '../../../shared/default-validation-errors/default-validation-errors.component';
-import { UnsavedChangesConfirmationService } from '../../../shared/unsaved-changes-confirmation.service';
+import { provideI18nTesting } from '../../../i18n/mock-i18n';
+import { createMock, MockObject } from '../../../test/vitest-create-mock';
+import { CertificateService } from '../../services/certificate.service';
+import { DefaultValidationErrorsComponent } from '../../shared/default-validation-errors/default-validation-errors.component';
+import { UnsavedChangesConfirmationService } from '../../shared/unsaved-changes-confirmation.service';
 import { ExportCertificateModalComponent } from './export-certificate-modal.component';
 
 class ExportCertificateModalComponentTester {
@@ -58,6 +58,10 @@ describe('ExportCertificateModalComponent', () => {
     keyType: 'rsa',
     keySize: 2048,
     keyCurve: null,
+    subject: 'CN=OIBus',
+    issuer: 'CN=OIBus',
+    subjectAltNames: [],
+    chain: [],
     expiry: '2033-01-01T00:00:00Z',
     createdBy: { id: '', friendlyName: '' },
     updatedBy: { id: '', friendlyName: '' },
