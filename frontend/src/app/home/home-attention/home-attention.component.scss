@@ -1,0 +1,26 @@
+.attention-title {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.attention-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// the icon tells the kind of what needs attention, the text wraps under itself
+.attention-item {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.attention-icon {
+  flex: 0 0 1rem;
+  text-align: center;
+}

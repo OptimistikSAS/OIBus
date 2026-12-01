@@ -89,6 +89,14 @@ describe('EngineController', () => {
     assert.deepStrictEqual(result, homeMetrics);
   });
 
+  it('should return the data flow', () => {
+    const links = [{ northId: 'northId', sourceType: 'oianalytics-setpoint' as const, southId: null, transformers: [], itemCount: null }];
+    oIBusService.getDataFlow.mock.mockImplementation(() => links);
+
+    assert.deepStrictEqual(controller.getDataFlow(mockRequest as CustomExpressRequest), links);
+    assert.strictEqual(oIBusService.getDataFlow.mock.calls.length, 1);
+  });
+
   it('should return the server identities to review', () => {
     const reviews = [{ type: 'registration' as const, id: null, name: null, side: null, status: 'unknown' as const }];
     oIBusService.getServerIdentityReviews.mock.mockImplementation(() => reviews);

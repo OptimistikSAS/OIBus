@@ -2164,7 +2164,6 @@
       "manage": "管理"
     },
     "monitoring": {
-      "title": "{{ name }} 指标",
       "since": "自 {{ date }} 起",
       "reset-metrics": "重置指标",
       "metrics-reset": "指标已成功重置",
@@ -2186,7 +2185,6 @@
       "edit": "编辑 south 连接器",
       "duplicate": "复制 south 连接器",
       "delete": "删除 south 连接器",
-      "view-metrics": "查看 south 连接器指标",
       "copy-cache-path": "将缓存路径复制到剪贴板",
       "audit": "查看 south 连接器审计历史"
     },
@@ -2434,10 +2432,7 @@
       "external": "外部内存（最小 / 当前 / 最大）",
       "array-buffer": "数组缓冲区（最小 / 当前 / 最大）",
       "reset-metrics": "重置指标",
-      "since": "自 {{ date }} 起",
-      "tooltips": {
-        "view-metrics": "查看引擎指标"
-      }
+      "since": "自 {{ date }} 起"
     },
     "scan-mode": {
       "list": "扫描模式",
@@ -2656,11 +2651,7 @@
       },
       "renewal": {
         "expiring": "即将过期，正被 {{ users }} 使用",
-        "expired": "已过期，仍被 {{ users }} 使用",
-        "banner": "正在使用的证书即将过期或已过期：请在连接失败前续期或选择其他证书。",
-        "banner-expiring": "将于 {{ date }} 过期，正被 {{ users }} 使用",
-        "banner-expired": "已于 {{ date }} 过期，仍被 {{ users }} 使用",
-        "open-store": "打开证书存储"
+        "expired": "已过期，仍被 {{ users }} 使用"
       },
       "revoke": {
         "title": "吊销 {{ name }}",
@@ -3547,7 +3538,6 @@
       }
     },
     "monitoring": {
-      "title": "{{ name }} 指标",
       "since": "自 {{ date }} 起",
       "reset-metrics": "重置指标",
       "metrics-reset": "指标重置成功",
@@ -3572,7 +3562,6 @@
       "duplicate": "复制 North 连接器",
       "delete": "删除 North 连接器",
       "copy-cache-path": "复制缓存路径到剪贴板",
-      "view-metrics": "查看 North 连接器指标",
       "audit": "查看 North 连接器审计历史"
     },
     "steps": {
@@ -3809,28 +3798,63 @@
     "copyright": "版权所有 (c) 2018-{{nowYear}} Optimistik SAS。本软件依据 EUPL-1.2 许可证条款分发。"
   },
   "home": {
-    "server-identity-reviews": {
-      "message": "OIBus 拒绝连接以下服务器：它们提供的身份未受信任。请打开每个页面，查看服务器的身份并信任它以进行连接。",
+    "attention": {
+      "title": "需要处理（{{ count }}）",
+      "certificate": "证书 {{ name }}",
+      "certificate-expiring": "将于 {{ date }} 过期，正被 {{ users }} 使用：请在连接失败前续期或选择其他证书",
+      "certificate-expired": "已于 {{ date }} 过期，仍被 {{ users }} 使用：请续期或选择其他证书",
       "south": "South {{ name }}",
       "north": "North {{ name }}",
       "history-query-south": "历史查询 {{ name }}（South）",
       "history-query-north": "历史查询 {{ name }}（North）",
       "registration": "在 OIAnalytics 上的注册",
-      "changed": "其身份已更改"
-    },
-    "south": {
-      "title": "已启用的 South"
-    },
-    "north": {
-      "title": "已启用的 North"
-    },
-    "engine": {
-      "title": "引擎"
+      "server-identity-unknown": "拒绝连接：其服务器提供的身份未受信任，请查看并信任它",
+      "server-identity-changed": "拒绝连接：其服务器的身份已更改，请查看并信任它",
+      "north-errors": "{{ size }} 的数据出错：请重试或将其从缓存中移除"
     },
     "history-query": {
       "title": "历史查询",
       "name": "名称",
       "status": "状态"
+    },
+    "data-flow": {
+      "title": "数据流",
+      "sources": "数据源",
+      "norths": "North",
+      "items": "{{ count }} 个数据项",
+      "transformers": "转换器：{{ names }}",
+      "values": "已获取 {{ count }} 个值",
+      "files": "已获取 {{ count }} 个文件",
+      "sent": "已发送 {{ size }}",
+      "cache": "缓存 {{ size }}",
+      "errors": "{{ size }} 出错",
+      "no-north": "没有 North 接收其数据",
+      "no-source": "未接收任何数据",
+      "no-south": "没有南向连接器",
+      "no-north-enabled": "没有北向连接器",
+      "source-types": {
+        "oibus-api": "OIBus API",
+        "oianalytics-setpoint": "OIAnalytics 设定值"
+      },
+      "source-descriptions": {
+        "oibus-api": "发送到 OIBus API 的数据",
+        "oianalytics-setpoint": "OIAnalytics 发送的设定值"
+      },
+      "disabled": "已禁用",
+      "create": "创建一个"
+    },
+    "engine": {
+      "title": "引擎",
+      "cpu": "CPU",
+      "memory": "内存",
+      "free-memory": "可用内存",
+      "uptime": "运行时间"
+    },
+    "empty": {
+      "title": "设置您的第一个数据流",
+      "text": "南向连接器从数据源采集数据，北向连接器将数据发送到目标。各创建一个，然后在北向连接器中选择它接收的数据。",
+      "create-south": "创建南向连接器",
+      "create-north": "创建北向连接器"
     }
   },
   "common": {

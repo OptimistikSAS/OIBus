@@ -177,6 +177,14 @@ describe('EngineService', () => {
       response: { filename: 'oibus-memory-dump.heapsnapshot' }
     },
     {
+      name: 'get the data flow',
+      call: s => s.getDataFlow(),
+      method: 'GET',
+      url: '/api/engine/data-flow',
+      body: null,
+      response: testData.engine.dataFlow
+    },
+    {
       name: 'fetch the info',
       call: s => s.fetchInfo(),
       method: 'GET',

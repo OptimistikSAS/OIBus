@@ -4,6 +4,7 @@ import { inject, Service } from '@angular/core';
 import { Observable, shareReplay, tap } from 'rxjs';
 
 import {
+  DataFlowLinkDTO,
   EngineGeneralCommandDTO,
   EngineLoggerCommandDTO,
   EngineMemoryDumpDTO,
@@ -82,6 +83,13 @@ export class EngineService {
    */
   getHomeMetrics(): Observable<HomeMetrics> {
     return this.http.get<HomeMetrics>(`/api/engine/home-metrics`, { context: ignoreErrorUnlessStatusIs(HttpStatusCode.Unauthorized) });
+  }
+
+  /**
+   * The data flow shown on the home page: for each enabled north, the sources it takes data from through its transformers
+   */
+  getDataFlow(): Observable<Array<DataFlowLinkDTO>> {
+    return this.http.get<Array<DataFlowLinkDTO>>(`/api/engine/data-flow`);
   }
 
   /**

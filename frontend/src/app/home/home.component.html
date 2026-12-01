@@ -1,86 +1,61 @@
 @let metrics = homeMetrics();
 <div class="oib-padded-container">
-  <oib-certificate-expiry-banner />
-  @if (serverIdentityReviews().length > 0) {
-    <div id="server-identity-reviews" class="alert alert-warning" role="alert">
-      <p class="mb-2" translate="home.server-identity-reviews.message"></p>
-      <ul class="mb-0">
-        @for (item of serverIdentityReviews(); track $index) {
-          <li>
-            <a [routerLink]="item.link" [translate]="item.labelKey" [translateParams]="{ name: item.review.name }"></a>
-            @if (item.review.status === 'changed') {
-              <span> (<span translate="home.server-identity-reviews.changed"></span>)</span>
-            }
-          </li>
-        }
-      </ul>
-    </div>
-  }
-  <div class="pb-4">
-    <!-- Norths -->
-    <div class="oib-title-container mb-3">
-      <div class="oib-block-title">
-        <img class="oib-title-image pt-2" src="/home/north.svg" alt="north-logo" />
-      </div>
-      <h1 id="north-title" class="oib-title">
-        <span translate="home.north.title"></span>
-      </h1>
-    </div>
-    @for (northRow of northRows(); track northRow) {
-      <div class="row justify-content-center">
-        @for (north of northRow; track north.id) {
-          <div class="col-4">
-            @if (metrics?.norths[north.id]; as northMetrics) {
-              <oib-north-metrics [connectorMetrics]="northMetrics" [displayButton]="true" [northConnector]="north" />
-            }
-          </div>
-        }
-      </div>
-    }
-    <div class="pb-4">
-      <!-- Engine -->
-      <div class="oib-title-container mb-3">
-        <div class="oib-block-title">
-          <img class="oib-title-image pt-2" src="/home/engine.svg" alt="engine-logo" />
-        </div>
-        <h1 id="engine-title" class="oib-title">
-          <span translate="home.engine.title"></span>
-        </h1>
-      </div>
-      <div class="row justify-content-center">
-        <div class="col-lg-12 col-xl-8">
-          @if (metrics?.engine; as engineMetrics) {
-            <oib-engine-metrics [metrics]="engineMetrics" [displayButton]="true" />
-          }
-        </div>
-      </div>
-    </div>
-
-    <div class="pb-4">
-      <!-- Souths -->
-      <div class="oib-title-container mb-3">
-        <div class="oib-block-title">
-          <img class="oib-title-image pt-2" src="/home/south.svg" alt="south-logo" />
-        </div>
-        <h1 id="south-title" class="oib-title">
-          <span translate="home.south.title"></span>
-        </h1>
-      </div>
-      @for (southRow of southRows(); track southRow) {
-        <div class="row justify-content-center">
-          @for (south of southRow; track south.id) {
-            <div class="col-4">
-              @if (metrics?.souths[south.id]; as southMetrics) {
-                <oib-south-metrics [connectorMetrics]="southMetrics" [displayButton]="true" [southConnector]="south" />
-              }
+  <oib-home-attention [norths]="norths() ?? []" [metrics]="metrics" />
+  <div class="home-layout">
+    @if (souths(); as souths) {
+      @if (norths(); as norths) {
+        @if (empty()) {
+          <!-- a new OIBus: an invitation to create the first connectors -->
+          <section class="oib-panel home-empty" id="home-empty">
+            <h2 class="home-empty-title" translate="home.empty.title"></h2>
+            <p class="home-empty-text" translate="home.empty.text"></p>
+            <div class="home-empty-actions">
+              <a class="btn btn-primary" id="create-south" routerLink="/south/create">
+                <span class="fa-solid fa-plus me-1" aria-hidden="true"></span>
+                <span translate="home.empty.create-south"></span>
+              </a>
+              <a class="btn btn-secondary" id="create-north" routerLink="/north/create">
+                <span class="fa-solid fa-plus me-1" aria-hidden="true"></span>
+                <span translate="home.empty.create-north"></span>
+              </a>
             </div>
-          }
-        </div>
+          </section>
+        } @else {
+          <section class="oib-panel home-flow">
+            <div class="oib-section-title">
+              <h5 translate="home.data-flow.title"></h5>
+            </div>
+            <oib-data-flow [souths]="souths" [norths]="norths" [links]="dataFlow()" [metrics]="metrics" />
+          </section>
+        }
       }
-    </div>
-
-    <div class="row">
-      <span class="text-center" translate="about.copyright" [translateParams]="{ nowYear: copyrightYear }"></span>
-    </div>
+    }
+    <!-- the engine, in a corner: what the OIBus process uses, with a link to the engine page -->
+    <a class="home-engine" id="engine-card" routerLink="/engine">
+      <span class="home-engine-title">
+        <span translate="home.engine.title"></span>
+        <span class="fa-solid fa-chevron-right" aria-hidden="true"></span>
+      </span>
+      @if (metrics?.engine; as engineMetrics) {
+        <dl class="home-engine-metrics">
+          <div>
+            <dt translate="home.engine.cpu"></dt>
+            <dd id="engine-cpu">{{ engineMetrics.processCpuUsageInstant | percent: '1.0-1' }}</dd>
+          </div>
+          <div>
+            <dt translate="home.engine.memory"></dt>
+            <dd id="engine-memory">{{ engineMetrics.currentRss | fileSize }}</dd>
+          </div>
+          <div>
+            <dt translate="home.engine.free-memory"></dt>
+            <dd id="engine-free-memory">{{ engineMetrics.freeMemory / engineMetrics.totalMemory | percent }}</dd>
+          </div>
+          <div>
+            <dt translate="home.engine.uptime"></dt>
+            <dd id="engine-uptime">{{ engineMetrics.processUptime | duration: 'short' }}</dd>
+          </div>
+        </dl>
+      }
+    </a>
   </div>
 </div>

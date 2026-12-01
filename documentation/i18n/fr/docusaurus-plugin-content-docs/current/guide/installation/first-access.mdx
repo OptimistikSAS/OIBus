@@ -25,13 +25,32 @@ Le port par défaut **2223** peut être modifié dans les [Paramètres du moteur
 
 ## Page d'accueil {#home-page}
 
-La page d'accueil offre une vue d'ensemble en temps réel de votre instance OIBus : les connecteurs North activés sont
-listés en premier avec leurs métriques en direct, suivis par le statut du moteur, puis les connecteurs South activés.
+La page d'accueil montre comment les données circulent dans votre instance OIBus, avec les métriques en direct :
+
+- Ce qui demande votre attention, en haut, chaque élément avec un lien vers la page où le traiter : les certificats
+  utilisés qui expirent bientôt ou ont expiré, les connecteurs, requêtes d'historique et l'inscription qui refusent leur
+  serveur jusqu'à ce que vous vérifiiez son identité, et les connecteurs North qui ont des données en erreur. Rien ne
+  s'affiche quand tout va bien.
+- Les connecteurs South à gauche, avec le nombre de valeurs ou de fichiers qu'ils ont récupérés, suivis de l'API OIBus
+  et des consignes OIAnalytics quand un connecteur North prend leurs données.
+- Les connecteurs North à droite, avec la taille des données qu'ils ont envoyées et celle de leur cache, et la taille
+  de leurs erreurs quand ils en ont. Les connecteurs désactivés viennent après les connecteurs activés, marqués comme
+  désactivés, et leurs liens sont en pointillés : aucune donnée n'y passe.
+- Un lien d'une source vers chaque connecteur North qui prend ses données par l'un de ses
+  [transformateurs](../engine/transformers.mdx). Un connecteur North écarte les données auxquelles aucun transformateur
+  ne s'applique : un connecteur South sans lien n'envoie ses données nulle part. L'étiquette d'un lien donne le nombre
+  d'items activés du connecteur South que prend le connecteur North ; survolez-la pour voir les transformateurs.
+  Survolez un connecteur pour mettre ses liens en évidence.
+- Le moteur dans le coin supérieur droit : le CPU et la mémoire utilisés par le processus OIBus, et sa durée de
+  fonctionnement.
+
+Sur un nouvel OIBus, sans aucun connecteur, la page d'accueil vous invite à créer vos premiers connecteurs South et
+North.
 
 <div style={{ textAlign: 'center' }}>![Page d'accueil](@site/static/img/guide/installation/first_access/home-page.png)</div>
 
-Cliquez sur l'icône **loupe** à côté de n'importe quel connecteur ou du moteur pour ouvrir sa page d'affichage, où vous
-pouvez inspecter les métriques détaillées et le statut du cache.
+Cliquez sur un connecteur ou sur le moteur pour ouvrir sa page, où vous pouvez inspecter les métriques détaillées et le
+statut du cache.
 
 ## Moteur {#engine}
 

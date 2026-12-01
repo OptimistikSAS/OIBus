@@ -2164,7 +2164,6 @@
       "manage": "Gérer"
     },
     "monitoring": {
-      "title": "Métriques de {{ name }}",
       "since": "depuis {{ date }}",
       "reset-metrics": "Réinitialiser les métriques",
       "metrics-reset": "Métriques réinitialisées avec succès",
@@ -2186,7 +2185,6 @@
       "edit": "Modifier le connecteur South",
       "duplicate": "Dupliquer le connecteur South",
       "delete": "Supprimer le connecteur South",
-      "view-metrics": "Voir les métriques du connecteur South",
       "copy-cache-path": "Copier le chemin du cache dans le presse-papiers",
       "audit": "Voir l'historique d'audit du connecteur South"
     },
@@ -2434,10 +2432,7 @@
       "external": "Mémoire externe (min / actuel / max)",
       "array-buffer": "Tampon de tableau (min / actuel / max)",
       "reset-metrics": "Réinitialiser les métriques",
-      "since": "depuis {{ date }}",
-      "tooltips": {
-        "view-metrics": "Voir les métriques du moteur"
-      }
+      "since": "depuis {{ date }}"
     },
     "scan-mode": {
       "list": "Modes de scan",
@@ -2656,11 +2651,7 @@
       },
       "renewal": {
         "expiring": "Expire bientôt et utilisé par {{ users }}",
-        "expired": "Expiré et toujours utilisé par {{ users }}",
-        "banner": "Des certificats utilisés expirent bientôt ou ont expiré : renouvelez-les, ou sélectionnez-en d'autres, avant que les connexions n'échouent.",
-        "banner-expiring": "expire le {{ date }}, utilisé par {{ users }}",
-        "banner-expired": "a expiré le {{ date }}, toujours utilisé par {{ users }}",
-        "open-store": "Ouvrir le magasin de certificats"
+        "expired": "Expiré et toujours utilisé par {{ users }}"
       },
       "revoke": {
         "title": "Révoquer {{ name }}",
@@ -3547,7 +3538,6 @@
       }
     },
     "monitoring": {
-      "title": "Métriques de {{ name }}",
       "since": "depuis {{ date }}",
       "reset-metrics": "Réinitialiser les métriques",
       "metrics-reset": "Métriques réinitialisées avec succès",
@@ -3572,7 +3562,6 @@
       "duplicate": "Dupliquer le connecteur North",
       "delete": "Supprimer le connecteur North",
       "copy-cache-path": "Copier le chemin du cache dans le presse-papiers",
-      "view-metrics": "Voir les métriques du connecteur North",
       "audit": "Voir l'historique d'audit du connecteur North"
     },
     "steps": {
@@ -3809,28 +3798,63 @@
     "copyright": "Copyright (c) 2018-{{nowYear}} Optimistik SAS. Ce logiciel est distribué selon les termes de la licence EUPL-1.2."
   },
   "home": {
-    "server-identity-reviews": {
-      "message": "OIBus refuse de se connecter aux serveurs ci-dessous : ils présentent une identité qui n'est pas approuvée. Ouvrez chaque page, vérifiez l'identité du serveur et approuvez-la pour vous connecter.",
+    "attention": {
+      "title": "À traiter ({{ count }})",
+      "certificate": "Certificat {{ name }}",
+      "certificate-expiring": "expire le {{ date }}, utilisé par {{ users }} : renouvelez-le, ou sélectionnez-en un autre, avant que les connexions n'échouent",
+      "certificate-expired": "a expiré le {{ date }}, toujours utilisé par {{ users }} : renouvelez-le, ou sélectionnez-en un autre",
       "south": "South {{ name }}",
       "north": "North {{ name }}",
       "history-query-south": "Requête d'historique {{ name }} (South)",
       "history-query-north": "Requête d'historique {{ name }} (North)",
       "registration": "Inscription auprès d'OIAnalytics",
-      "changed": "son identité a changé"
-    },
-    "south": {
-      "title": "South activés"
-    },
-    "north": {
-      "title": "North activés"
-    },
-    "engine": {
-      "title": "Moteur"
+      "server-identity-unknown": "refuse de se connecter : son serveur présente une identité qui n'est pas approuvée, vérifiez-la et approuvez-la",
+      "server-identity-changed": "refuse de se connecter : l'identité de son serveur a changé, vérifiez-la et approuvez-la",
+      "north-errors": "{{ size }} de données en erreur : réessayez-les ou retirez-les du cache"
     },
     "history-query": {
       "title": "Requête d'historique",
       "name": "Nom",
       "status": "Statut"
+    },
+    "data-flow": {
+      "title": "Flux de données",
+      "sources": "Sources",
+      "norths": "North",
+      "items": "{{ count }} items",
+      "transformers": "Transformateurs : {{ names }}",
+      "values": "{{ count }} valeurs récupérées",
+      "files": "{{ count }} fichiers récupérés",
+      "sent": "envoyé {{ size }}",
+      "cache": "cache {{ size }}",
+      "errors": "{{ size }} en erreur",
+      "no-north": "Aucun North ne prend ses données",
+      "no-source": "Ne reçoit aucune donnée",
+      "no-south": "Aucun connecteur South",
+      "no-north-enabled": "Aucun connecteur North",
+      "source-types": {
+        "oibus-api": "API OIBus",
+        "oianalytics-setpoint": "Consignes OIAnalytics"
+      },
+      "source-descriptions": {
+        "oibus-api": "Données envoyées à l'API OIBus",
+        "oianalytics-setpoint": "Consignes envoyées par OIAnalytics"
+      },
+      "disabled": "Désactivé",
+      "create": "En créer un"
+    },
+    "engine": {
+      "title": "Moteur",
+      "cpu": "CPU",
+      "memory": "RAM",
+      "free-memory": "Mémoire libre",
+      "uptime": "Disponibilité"
+    },
+    "empty": {
+      "title": "Configurez votre premier flux de données",
+      "text": "Un connecteur South collecte les données d'une source, un connecteur North les envoie vers une destination. Créez-en un de chaque, puis choisissez dans le connecteur North les données qu'il prend.",
+      "create-south": "Créer un connecteur South",
+      "create-north": "Créer un connecteur North"
     }
   },
   "common": {
