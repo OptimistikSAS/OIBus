@@ -4,10 +4,11 @@ The **SFTP North Connector** securely uploads files to an **SFTP (SSH File Trans
 
 ## Specific Settings {#specific-settings}
 
-| Setting  | Description                                | Example Value   |
-| -------- | ------------------------------------------ | --------------- |
-| **Host** | IP address or hostname of the SFTP server. | `192.168.1.100` |
-| **Port** | Port for the connection (default: `22`).   | `22`            |
+| Setting              | Description                                                                                                           | Example Value   |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------- |
+| **Host**             | IP address or hostname of the SFTP server.                                                                            | `192.168.1.100` |
+| **Port**             | Port for the connection (default: `22`).                                                                              | `22`            |
+| **Trusted host key** | Host key of the SFTP server, selected from the [certificate store](../engine/certificates.md#adding-an-ssh-host-key). | `SFTP server`   |
 
 ### Authentication {#authentication}
 
@@ -19,7 +20,8 @@ The **SFTP North Connector** securely uploads files to an **SFTP (SSH File Trans
 | **Private key**    | Path to the private key file (PEM format). Required for Private key auth. | `/path/to/key.pem`                 |
 | **Passphrase**     | Passphrase for the private key (if protected).                            | `••••••••`                         |
 
-OIBus checks the host key of the SFTP server, and only connects to a server presenting the host key it trusts: see
+OIBus checks the host key of the SFTP server, and only connects to a server presenting the **Trusted host key**: see
+[Server Host Key](../south-connectors/sftp.mdx#server-host-key) and
 [Server Identity](../advanced/oibus-security.md#server-identity).
 
 ### File Configuration {#file-configuration}

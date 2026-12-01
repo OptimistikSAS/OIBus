@@ -10,11 +10,12 @@ Transférez et lisez de manière sécurisée des fichiers depuis des serveurs SF
 
 ## Paramètres spécifiques {#specific-settings}
 
-| Paramètre                            | Description                                                                                                               | Exemple de valeur |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| **Hôte**                             | Adresse IP ou nom d'hôte du serveur SFTP.                                                                                 | `192.168.1.100`   |
-| **Port**                             | Port pour la connexion. Par défaut : `22`.                                                                                | `22`              |
-| **Intervalle de nouvelle tentative** | Délai (en ms) avant de se reconnecter après un échec de connexion ou une déconnexion inattendue. Par défaut : `10000` ms. | `10000`           |
+| Paramètre                            | Description                                                                                                                                                                  | Exemple de valeur |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| **Hôte**                             | Adresse IP ou nom d'hôte du serveur SFTP.                                                                                                                                    | `192.168.1.100`   |
+| **Port**                             | Port pour la connexion. Par défaut : `22`.                                                                                                                                   | `22`              |
+| **Clé d'hôte approuvée**             | Clé d'hôte du serveur SFTP, sélectionnée dans le [magasin de certificats](../engine/certificates.md#adding-an-ssh-host-key). Voir [Clé d'hôte du serveur](#server-host-key). | `Serveur SFTP`    |
+| **Intervalle de nouvelle tentative** | Délai (en ms) avant de se reconnecter après un échec de connexion ou une déconnexion inattendue. Par défaut : `10000` ms.                                                    | `10000`           |
 
 Pour compresser les fichiers (gzip), utilisez le transformateur
 [Fichier (tel quel, renommé ou converti)](../engine/transformers.mdx#file-as-is-renamed-or-converted) avec le type de
@@ -40,10 +41,14 @@ fichier **Tout fichier** et **Compresser le fichier** activé.
 
 ### Clé d'hôte du serveur {#server-host-key}
 
-OIBus vérifie la clé d'hôte du serveur SFTP, et ne se connecte qu'à un serveur présentant la clé d'hôte qu'il approuve :
-il refuse sinon de se connecter, sans envoyer d'identifiant. Approuvez-la en testant la connexion ou en enregistrant le
-connecteur, après avoir comparé son empreinte avec la sortie de `ssh-keygen -l -f <fichier de clé d'hôte>` sur le
-serveur, ou depuis la page du connecteur quand le serveur présente une nouvelle clé d'hôte. Voir
+OIBus vérifie la clé d'hôte du serveur SFTP, et ne se connecte qu'à un serveur présentant la **Clé d'hôte approuvée**
+sélectionnée dans le [magasin de certificats](../engine/certificates.md#adding-an-ssh-host-key) : il refuse sinon de se
+connecter, sans envoyer d'identifiant. Ajoutez la clé d'hôte depuis le sélecteur du paramètre (sa ligne OpenSSH, issue
+du fichier `.pub` du serveur ou d'un fichier `known_hosts`), ou approuvez la clé d'hôte que présente le serveur en
+testant la connexion : OIBus affiche son empreinte, à comparer avec la sortie de `ssh-keygen -l -f <fichier de clé d'hôte>`
+sur le serveur, et **Approuver cette identité** l'ajoute au magasin et la sélectionne. Quand le serveur présente ensuite
+une autre clé d'hôte, la page du connecteur l'affiche, avec **Vérifier et approuver**. Une clé d'hôte
+[révoquée](../engine/certificates.md#revoking-a-certificate) n'est jamais approuvée. Voir
 [Identité des serveurs](../advanced/oibus-security.md#server-identity).
 
 ## Paramètres de récupération des fichiers {#file-retrieval-settings}

@@ -188,18 +188,22 @@ Pour les environnements de production où l'interface est accédée à distance 
 Avant d'envoyer le moindre identifiant, les connecteurs OPC UA® (avec le **Mode de sécurité** `Sign` ou
 `Sign and encrypt`) et SFTP, South et North, ainsi que les requêtes d'historique qui les utilisent, vérifient l'identité
 du serveur auquel ils se connectent : le certificat d'un serveur OPC UA, la clé d'hôte d'un serveur SFTP. Un connecteur
-ne se connecte qu'à un serveur présentant l'identité qu'il approuve, identifiée par son empreinte SHA-256. Une autre
+ne se connecte qu'à un serveur présentant l'identité qu'il approuve : une entrée du
+[magasin de certificats](../engine/certificates.md), sélectionnée dans son paramètre **Certificat serveur approuvé**
+(OPC UA : une autorité de certification, ou le certificat du serveur) ou **Clé d'hôte approuvée** (SFTP). Une autre
 machine ne peut ainsi pas se faire passer pour le serveur afin de récupérer les identifiants, ou les données.
 
 - **Approuver une identité** : tester la connexion, ou enregistrer ou démarrer un connecteur dont l'identité du serveur
-  n'est pas encore approuvée, affiche l'identité que présente son serveur : son empreinte et, pour un certificat, son
-  sujet, son émetteur, sa validité et ses noms. Comparez l'empreinte avec celle qu'affiche le serveur (son certificat, ou
-  la sortie de `ssh-keygen -l -f <fichier de clé d'hôte>` sur le serveur SFTP) avant de l'approuver. Tant que l'identité
-  n'est pas approuvée, un test de connexion s'arrête après cette vérification, pour qu'aucun identifiant ne soit envoyé
-  au serveur.
+  n'est pas encore approuvée, affiche l'identité que présente son serveur : son empreinte SHA-256 et, pour un
+  certificat, son sujet, son émetteur, sa validité et ses noms. Comparez l'empreinte avec celle qu'affiche le serveur (son
+  certificat, ou la sortie de `ssh-keygen -l -f <fichier de clé d'hôte>` sur le serveur SFTP) avant de l'approuver.
+  **Approuver cette identité** ajoute le certificat ou la clé d'hôte au magasin de certificats, avec l'usage confiance
+  (l'entrée déjà présente dans le magasin est réutilisée), et la sélectionne dans les paramètres du connecteur. Tant que
+  l'identité n'est pas approuvée, un test de connexion s'arrête après cette vérification, pour qu'aucun identifiant ne
+  soit envoyé au serveur.
 - **Enregistrer sans approuver** : un connecteur peut être enregistré, ou démarré, sans approuver l'identité de son
   serveur : il attend alors que son serveur soit approuvé. Un connecteur ou une requête d'historique copié d'un autre
-  n'approuve pas l'identité qu'approuve l'autre : approuvez l'identité de son propre serveur.
+  approuve la même entrée du magasin.
 - **Identité refusée** : quand le serveur présente une identité que le connecteur n'approuve pas, ou une autre que
   l'identité approuvée (son certificat ou sa clé d'hôte a été renouvelé, ou un autre serveur se fait passer pour lui), le
   connecteur refuse de se connecter et cesse de réessayer. La page du connecteur ou de la requête d'historique affiche
@@ -210,11 +214,13 @@ machine ne peut ainsi pas se faire passer pour le serveur afin de récupérer le
   l'enregistrement d'OIBus auprès d'OIAnalytics valident le certificat de leur serveur avec la validation **Standard**
   (les autorités de certification publiques), ou avec un **Certificat approuvé** du
   [magasin de certificats](../engine/certificates.md#importing-a-trusted-certificate) : une autorité de certification, ou le certificat du serveur lui-même. Approuver
-  l'identité présentée par un serveur ajoute son certificat au magasin et le sélectionne. L'identité d'OIAnalytics est
-  vérifiée et approuvée depuis la page d'enregistrement.
-- **Traçabilité** : la page du connecteur indique qui a approuvé l'identité de son serveur, et quand. L'approbation d'une
-  identité est journalisée, et l'identité approuvée est conservée quand la configuration est
-  [exportée et importée](../engine/config-export-import.mdx).
+  l'identité présentée par un serveur après un test de connexion ajoute son certificat au magasin et le sélectionne.
+  L'identité d'OIAnalytics est vérifiée et approuvée depuis la page d'enregistrement.
+- **Identité révoquée** : un certificat ou une clé d'hôte [révoqué](../engine/certificates.md#revoking-a-certificate)
+  dans le magasin est refusé, quelle que soit la validation, et ne peut plus être approuvé tant qu'il n'est pas rétabli.
+- **Traçabilité** : la page du connecteur indique l'entrée approuvée du magasin, qui l'a ajoutée et quand. L'approbation
+  d'une identité est journalisée, et le magasin ainsi que les paramètres qui sélectionnent ses entrées sont conservés
+  quand la configuration est [exportée et importée](../engine/config-export-import.mdx).
 - **OIAnalytics** : OIAnalytics affiche l'identité du serveur quand il teste une connexion, et ne l'approuve qu'avec les
   [permissions **Flux de données** et **Se connecter aux sources de données**](../installation/oianalytics.mdx#command-permissions).
 
