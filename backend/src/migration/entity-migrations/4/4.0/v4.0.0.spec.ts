@@ -5999,6 +5999,14 @@ describe('Entity migration v4.0.0: useTrustedCertificates', () => {
     assert.ok(!(await db.schema.hasColumn('registrations', 'accept_unauthorized')));
   });
 
+  it('should keep the standard validation for the registration reaching OIAnalytics without TLS', async () => {
+    await db('registrations').insert({ id: 'registration-id', host: 'http://oia', status: 'REGISTERED', accept_unauthorized: 1 });
+
+    await runStepsFrom(useTrustedCertificates, db);
+
+    assert.deepStrictEqual(await db('registrations').select('certificate_validation'), [{ certificate_validation: 'standard' }]);
+  });
+
   it('should keep the standard validation for the registration which did not accept any certificate', async () => {
     await db('registrations').insert({ id: 'registration-id', host: 'https://oia', status: 'REGISTERED', accept_unauthorized: 0 });
 

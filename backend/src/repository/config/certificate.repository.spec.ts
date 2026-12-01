@@ -49,7 +49,9 @@ describe('CertificateRepository', () => {
     setSettings('history_queries', 'north_settings', testData.historyQueries.list[0].id, { certificateId });
     setSettings('history_queries', 'south_settings', testData.historyQueries.list[1].id, { trustedHostKeyId: certificateId });
     database.prepare(`UPDATE engines SET https_certificate_source = 'store', https_certificate_id = ?;`).run(certificateId);
-    database.prepare(`UPDATE registrations SET certificate_validation = 'trusted', trusted_certificate_id = ?;`).run(certificateId);
+    database
+      .prepare(`UPDATE registrations SET host = 'https://oia', certificate_validation = 'trusted', trusted_certificate_id = ?;`)
+      .run(certificateId);
     const registrationHost = (database.prepare('SELECT host FROM registrations;').get() as { host: string }).host;
 
     // ordered by type, then name
@@ -73,8 +75,12 @@ describe('CertificateRepository', () => {
     ]);
     assert.deepStrictEqual(repository.findUsages('unused'), []);
 
+    // without TLS, the registration validates no certificate
+    database.prepare(`UPDATE registrations SET host = 'http://oia';`).run();
+    assert.ok(!repository.findUsages(certificateId).some(usage => usage.type === 'registration'));
+
     database.prepare(`UPDATE engines SET https_certificate_source = 'file';`).run();
-    database.prepare(`UPDATE registrations SET certificate_validation = 'standard';`).run();
+    database.prepare(`UPDATE registrations SET host = 'https://oia', certificate_validation = 'standard';`).run();
     assert.ok(!repository.findUsages(certificateId).some(usage => usage.type === 'web-server' || usage.type === 'registration'));
   });
 

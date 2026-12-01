@@ -2529,8 +2529,8 @@ async function importCertificationAuthority(knex: Knex, filePath: string, import
 /**
  * The TLS connectors and history queries validate the certificate of their server against a certificate of the store
  * instead of accepting any certificate: as in the config upgrade, with `toCertificateValidation`. So does the registration
- * of OIBus with OIAnalytics: when it accepted any certificate until now, it refuses OIAnalytics until a user reviews and
- * trusts the certificate OIAnalytics presents.
+ * of OIBus with OIAnalytics: when it accepted any certificate of an `https://` host until now, it refuses OIAnalytics until a
+ * user reviews and trusts the certificate OIAnalytics presents.
  */
 export async function useTrustedCertificates(knex: Knex): Promise<void> {
   // the certificates of the files already imported, by path
@@ -2539,7 +2539,11 @@ export async function useTrustedCertificates(knex: Knex): Promise<void> {
     table.string('certificate_validation').notNullable().defaultTo('standard');
     table.string('trusted_certificate_id').nullable();
   });
-  await knex(REGISTRATIONS_TABLE).where('accept_unauthorized', 1).update({ certificate_validation: 'trusted' });
+  // without TLS (an http:// host), no certificate is validated
+  await knex(REGISTRATIONS_TABLE)
+    .where('accept_unauthorized', 1)
+    .whereLike('host', 'https://%')
+    .update({ certificate_validation: 'trusted' });
   await dropColumns(knex, REGISTRATIONS_TABLE, ['accept_unauthorized']);
 
   for (const [table, typeColumn, side, settingsColumn] of [

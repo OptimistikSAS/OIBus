@@ -835,6 +835,7 @@ describe('OIAnalytics Registration Service', () => {
       const certificate = { ...testData.certificates.list[0], certificate: (await createTestCertificate('OIAnalytics')).certificate };
       oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => ({
         ...testData.oIAnalytics.registration.completed,
+        host: 'https://oianalytics.example.com',
         certificateValidation: 'trusted',
         trustedCertificateId: certificate.id
       }));
@@ -918,8 +919,23 @@ describe('OIAnalytics Registration Service', () => {
       assert.deepStrictEqual(service.getServerTrustState(), { identity: null, pending: null });
     });
 
+    it('should trust no identity without TLS, whatever certificate the registration selects', () => {
+      oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => ({
+        ...testData.oIAnalytics.registration.completed,
+        host: 'http://oianalytics.example.com',
+        certificateValidation: 'trusted',
+        trustedCertificateId: 'trustedCertificateId'
+      }));
+
+      assert.deepStrictEqual(service.getServerTrustState(), { identity: null, pending: null });
+      assert.strictEqual(certificateRepository.findById.mock.calls.length, 0);
+    });
+
     it('should save the registration trusting the certificate trusted in its form', async () => {
-      oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => testData.oIAnalytics.registration.completed);
+      oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => ({
+        ...testData.oIAnalytics.registration.completed,
+        host: 'https://oianalytics.example.com'
+      }));
       const command = { ...testData.oIAnalytics.registration.command, serverTrust: { identity } };
 
       await service.editRegistrationSettings(command, 'userId', trustCertificate);
@@ -929,6 +945,28 @@ describe('OIAnalytics Registration Service', () => {
       assert.strictEqual(saved.certificateValidation, 'trusted');
       assert.strictEqual(saved.trustedCertificateId, 'trustedCertificateId');
       assert.ok(!('serverTrust' in saved));
+    });
+
+    it('should save the registration without a trusted certificate without TLS', async () => {
+      oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => ({
+        ...testData.oIAnalytics.registration.completed,
+        host: 'http://oianalytics.example.com'
+      }));
+      const command = {
+        ...testData.oIAnalytics.registration.command,
+        host: 'https://another-host.example.com',
+        certificateValidation: 'trusted' as const,
+        trustedCertificateId: 'trustedCertificateId',
+        serverTrust: { identity }
+      };
+
+      await service.editRegistrationSettings(command, 'userId', trustCertificate);
+
+      // the host is not edited: OIAnalytics is still reached without TLS
+      assert.strictEqual(trustCertificate.mock.calls.length, 0);
+      const saved = oIAnalyticsRegistrationRepository.update.mock.calls[0].arguments[0];
+      assert.strictEqual(saved.certificateValidation, 'standard');
+      assert.strictEqual(saved.trustedCertificateId, null);
     });
   });
 
