@@ -284,11 +284,17 @@ describe('Config Transfer Builder Service', () => {
       testData.certificates.list.map(certificate => ({
         name: certificate.name,
         description: certificate.description,
+        format: 'x509',
         publicKey: certificate.publicKey,
         certificate: certificate.certificate,
         certificateChain: certificate.certificateChain,
         expiry: certificate.expiry,
         kind: certificate.kind,
+        purposes: certificate.purposes,
+        status: 'active',
+        revokedAt: null,
+        revokedBy: null,
+        revocationReason: null,
         // not a parsable certificate in the test data
         certificationAuthority: false,
         fingerprint: '',

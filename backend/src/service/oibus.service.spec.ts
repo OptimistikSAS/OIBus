@@ -482,7 +482,7 @@ describe('OIBus Service', () => {
       const credentials = await service.getWebServerCredentials(storeHttps);
 
       assert.deepStrictEqual(credentials, { cert: `${certificate.certificate}\nca chain`, key: 'encrypted key' });
-      assert.deepStrictEqual(certificateService.getKeyPair.mock.calls[0].arguments, [certificate.id]);
+      assert.deepStrictEqual(certificateService.getKeyPair.mock.calls[0].arguments, [certificate.id, 'server-authentication']);
       assert.deepStrictEqual(utilsCertificateExports.assertTlsCredentials.mock.calls[0].arguments, [credentials.cert, credentials.key]);
     });
 

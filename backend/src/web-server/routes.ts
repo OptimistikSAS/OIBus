@@ -296,7 +296,8 @@ const models: TsoaRoute.Models = {
             "translationKey": {"dataType":"string","required":true},
             "validators": {"dataType":"array","array":{"dataType":"refObject","ref":"OIBusAttributeValidator"},"required":true},
             "displayProperties": {"ref":"OIBusAttributeDisplayProperties","required":true},
-            "trusted": {"dataType":"boolean"},
+            "purpose": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["trust"]},{"dataType":"enum","enums":["server-authentication"]},{"dataType":"enum","enums":["client-authentication"]}],"required":true},
+            "format": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["x509"]},{"dataType":"enum","enums":["ssh"]}]},
             "keyTypes": {"dataType":"array","array":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["rsa"]},{"dataType":"enum","enums":["ec"]}]}},
         },
         "additionalProperties": false,
@@ -5328,7 +5329,7 @@ const models: TsoaRoute.Models = {
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "OIBusCommandType": {
         "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["setpoint"]},{"dataType":"enum","enums":["update-version"]},{"dataType":"enum","enums":["restart-engine"]},{"dataType":"enum","enums":["update-engine-general"]},{"dataType":"enum","enums":["update-engine-web-server"]},{"dataType":"enum","enums":["update-engine-proxy"]},{"dataType":"enum","enums":["update-engine-logger"]},{"dataType":"enum","enums":["import-configuration"]},{"dataType":"enum","enums":["open-interactive-session"]},{"dataType":"enum","enums":["dump-memory"]},{"dataType":"enum","enums":["retrieve-logs-database"]},{"dataType":"enum","enums":["update-registration-settings"]},{"dataType":"enum","enums":["create-scan-mode"]},{"dataType":"enum","enums":["update-scan-mode"]},{"dataType":"enum","enums":["delete-scan-mode"]},{"dataType":"enum","enums":["create-ip-filter"]},{"dataType":"enum","enums":["update-ip-filter"]},{"dataType":"enum","enums":["delete-ip-filter"]},{"dataType":"enum","enums":["create-certificate"]},{"dataType":"enum","enums":["import-certificate"]},{"dataType":"enum","enums":["update-certificate"]},{"dataType":"enum","enums":["delete-certificate"]},{"dataType":"enum","enums":["create-south"]},{"dataType":"enum","enums":["update-south"]},{"dataType":"enum","enums":["delete-south"]},{"dataType":"enum","enums":["test-south-connection"]},{"dataType":"enum","enums":["test-south-item"]},{"dataType":"enum","enums":["update-south-status"]},{"dataType":"enum","enums":["create-north"]},{"dataType":"enum","enums":["update-north"]},{"dataType":"enum","enums":["delete-north"]},{"dataType":"enum","enums":["test-north-connection"]},{"dataType":"enum","enums":["update-north-status"]},{"dataType":"enum","enums":["create-or-update-south-items-from-csv"]},{"dataType":"enum","enums":["create-history-query"]},{"dataType":"enum","enums":["update-history-query"]},{"dataType":"enum","enums":["delete-history-query"]},{"dataType":"enum","enums":["test-history-query-north-connection"]},{"dataType":"enum","enums":["test-history-query-south-connection"]},{"dataType":"enum","enums":["test-history-query-south-item"]},{"dataType":"enum","enums":["create-or-update-history-query-south-items-from-csv"]},{"dataType":"enum","enums":["update-history-query-status"]},{"dataType":"enum","enums":["search-north-cache-content"]},{"dataType":"enum","enums":["search-history-cache-content"]},{"dataType":"enum","enums":["get-north-cache-file-content"]},{"dataType":"enum","enums":["get-history-cache-file-content"]},{"dataType":"enum","enums":["update-north-cache-content"]},{"dataType":"enum","enums":["update-history-cache-content"]},{"dataType":"enum","enums":["create-custom-transformer"]},{"dataType":"enum","enums":["update-custom-transformer"]},{"dataType":"enum","enums":["delete-custom-transformer"]},{"dataType":"enum","enums":["test-custom-transformer"]},{"dataType":"enum","enums":["test-transformer"]}],"validators":{}},
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["setpoint"]},{"dataType":"enum","enums":["update-version"]},{"dataType":"enum","enums":["restart-engine"]},{"dataType":"enum","enums":["update-engine-general"]},{"dataType":"enum","enums":["update-engine-web-server"]},{"dataType":"enum","enums":["update-engine-proxy"]},{"dataType":"enum","enums":["update-engine-logger"]},{"dataType":"enum","enums":["import-configuration"]},{"dataType":"enum","enums":["open-interactive-session"]},{"dataType":"enum","enums":["dump-memory"]},{"dataType":"enum","enums":["retrieve-logs-database"]},{"dataType":"enum","enums":["update-registration-settings"]},{"dataType":"enum","enums":["create-scan-mode"]},{"dataType":"enum","enums":["update-scan-mode"]},{"dataType":"enum","enums":["delete-scan-mode"]},{"dataType":"enum","enums":["create-ip-filter"]},{"dataType":"enum","enums":["update-ip-filter"]},{"dataType":"enum","enums":["delete-ip-filter"]},{"dataType":"enum","enums":["create-certificate"]},{"dataType":"enum","enums":["import-certificate"]},{"dataType":"enum","enums":["update-certificate"]},{"dataType":"enum","enums":["delete-certificate"]},{"dataType":"enum","enums":["revoke-certificate"]},{"dataType":"enum","enums":["reinstate-certificate"]},{"dataType":"enum","enums":["create-south"]},{"dataType":"enum","enums":["update-south"]},{"dataType":"enum","enums":["delete-south"]},{"dataType":"enum","enums":["test-south-connection"]},{"dataType":"enum","enums":["test-south-item"]},{"dataType":"enum","enums":["update-south-status"]},{"dataType":"enum","enums":["create-north"]},{"dataType":"enum","enums":["update-north"]},{"dataType":"enum","enums":["delete-north"]},{"dataType":"enum","enums":["test-north-connection"]},{"dataType":"enum","enums":["update-north-status"]},{"dataType":"enum","enums":["create-or-update-south-items-from-csv"]},{"dataType":"enum","enums":["create-history-query"]},{"dataType":"enum","enums":["update-history-query"]},{"dataType":"enum","enums":["delete-history-query"]},{"dataType":"enum","enums":["test-history-query-north-connection"]},{"dataType":"enum","enums":["test-history-query-south-connection"]},{"dataType":"enum","enums":["test-history-query-south-item"]},{"dataType":"enum","enums":["create-or-update-history-query-south-items-from-csv"]},{"dataType":"enum","enums":["update-history-query-status"]},{"dataType":"enum","enums":["search-north-cache-content"]},{"dataType":"enum","enums":["search-history-cache-content"]},{"dataType":"enum","enums":["get-north-cache-file-content"]},{"dataType":"enum","enums":["get-history-cache-file-content"]},{"dataType":"enum","enums":["update-north-cache-content"]},{"dataType":"enum","enums":["update-history-cache-content"]},{"dataType":"enum","enums":["create-custom-transformer"]},{"dataType":"enum","enums":["update-custom-transformer"]},{"dataType":"enum","enums":["delete-custom-transformer"]},{"dataType":"enum","enums":["test-custom-transformer"]},{"dataType":"enum","enums":["test-transformer"]}],"validators":{}},
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "OIBusCommandStatus": {
@@ -5689,6 +5690,11 @@ const models: TsoaRoute.Models = {
         "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "CertificatePurpose": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["trust"]},{"dataType":"enum","enums":["server-authentication"]},{"dataType":"enum","enums":["client-authentication"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "CertificateKeyType": {
         "dataType": "refAlias",
         "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["rsa"]},{"dataType":"enum","enums":["ec"]}],"validators":{}},
@@ -5714,6 +5720,7 @@ const models: TsoaRoute.Models = {
         "properties": {
             "name": {"dataType":"string","required":true},
             "description": {"dataType":"string","required":true},
+            "purposes": {"dataType":"array","array":{"dataType":"refAlias","ref":"CertificatePurpose"}},
             "regenerateCertificate": {"dataType":"boolean","required":true},
             "options": {"dataType":"union","subSchemas":[{"ref":"CertificateOptions"},{"dataType":"enum","enums":[null]}],"required":true},
         },
@@ -5741,6 +5748,11 @@ const models: TsoaRoute.Models = {
         "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["trusted"]},{"dataType":"enum","enums":["key-pair"]}],"validators":{}},
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "CertificateFormat": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["x509"]},{"dataType":"enum","enums":["ssh"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "OIAnalyticsEncryptedSecretDTO": {
         "dataType": "refObject",
         "properties": {
@@ -5755,6 +5767,8 @@ const models: TsoaRoute.Models = {
         "dataType": "refObject",
         "properties": {
             "kind": {"ref":"CertificateKind","required":true},
+            "format": {"ref":"CertificateFormat"},
+            "purposes": {"dataType":"union","subSchemas":[{"dataType":"array","array":{"dataType":"refAlias","ref":"CertificatePurpose"}},{"dataType":"enum","enums":[null]}]},
             "name": {"dataType":"string","required":true},
             "description": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
             "certificate": {"dataType":"string","required":true},
@@ -5803,6 +5817,47 @@ const models: TsoaRoute.Models = {
         "properties": {
             "id": {"dataType":"string","required":true},
             "type": {"dataType":"enum","enums":["delete-certificate"],"required":true},
+            "status": {"ref":"OIBusCommandStatus","required":true},
+            "ack": {"dataType":"boolean","required":true},
+            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "targetVersion": {"dataType":"string","required":true},
+            "certificateId": {"dataType":"string","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "CertificateRevokeCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "reason": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusRevokeCertificateCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"string","required":true},
+            "type": {"dataType":"enum","enums":["revoke-certificate"],"required":true},
+            "status": {"ref":"OIBusCommandStatus","required":true},
+            "ack": {"dataType":"boolean","required":true},
+            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "targetVersion": {"dataType":"string","required":true},
+            "certificateId": {"dataType":"string","required":true},
+            "commandContent": {"ref":"CertificateRevokeCommandDTO","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusReinstateCertificateCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"string","required":true},
+            "type": {"dataType":"enum","enums":["reinstate-certificate"],"required":true},
             "status": {"ref":"OIBusCommandStatus","required":true},
             "ack": {"dataType":"boolean","required":true},
             "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
@@ -8953,7 +9008,7 @@ const models: TsoaRoute.Models = {
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "OIBusCommandDTO": {
         "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"ref":"OIBusUpdateVersionCommandDTO"},{"ref":"OIBusRestartEngineCommandDTO"},{"ref":"OIBusUpdateEngineGeneralCommandDTO"},{"ref":"OIBusUpdateEngineWebServerCommandDTO"},{"ref":"OIBusUpdateEngineProxyCommandDTO"},{"ref":"OIBusUpdateEngineLoggerCommandDTO"},{"ref":"OIBusImportConfigurationCommandDTO"},{"ref":"OIBusOpenInteractiveSessionCommandDTO"},{"ref":"OIBusDumpMemoryCommandDTO"},{"ref":"OIBusRetrieveLogsDatabaseCommandDTO"},{"ref":"OIBusUpdateRegistrationSettingsCommandDTO"},{"ref":"OIBusCreateScanModeCommandDTO"},{"ref":"OIBusUpdateScanModeCommandDTO"},{"ref":"OIBusDeleteScanModeCommandDTO"},{"ref":"OIBusCreateIPFilterCommandDTO"},{"ref":"OIBusUpdateIPFilterCommandDTO"},{"ref":"OIBusDeleteIPFilterCommandDTO"},{"ref":"OIBusCreateCertificateCommandDTO"},{"ref":"OIBusImportCertificateCommandDTO"},{"ref":"OIBusUpdateCertificateCommandDTO"},{"ref":"OIBusDeleteCertificateCommandDTO"},{"ref":"OIBusCreateSouthConnectorCommandDTO"},{"ref":"OIBusUpdateSouthConnectorCommandDTO"},{"ref":"OIBusDeleteSouthConnectorCommandDTO"},{"ref":"OIBusTestSouthConnectorCommandDTO"},{"ref":"OIBusTestSouthConnectorItemCommandDTO"},{"ref":"OIBusUpdateSouthConnectorStatusCommandDTO"},{"ref":"OIBusCreateNorthConnectorCommandDTO"},{"ref":"OIBusUpdateNorthConnectorCommandDTO"},{"ref":"OIBusDeleteNorthConnectorCommandDTO"},{"ref":"OIBusTestNorthConnectorCommandDTO"},{"ref":"OIBusUpdateNorthConnectorStatusCommandDTO"},{"ref":"OIBusCreateOrUpdateSouthConnectorItemsFromCSVCommandDTO"},{"ref":"OIBusCreateHistoryQueryCommandDTO"},{"ref":"OIBusUpdateHistoryQueryCommandDTO"},{"ref":"OIBusDeleteHistoryQueryCommandDTO"},{"ref":"OIBusTestHistoryQueryNorthConnectionCommandDTO"},{"ref":"OIBusTestHistoryQuerySouthConnectionCommandDTO"},{"ref":"OIBusTestHistoryQuerySouthItemCommandDTO"},{"ref":"OIBusCreateOrUpdateHistoryQuerySouthItemsFromCSVCommandDTO"},{"ref":"OIBusUpdateHistoryQueryStatusCommandDTO"},{"ref":"OIBusSetpointCommandDTO"},{"ref":"OIBusSearchNorthCacheContentCommandDTO"},{"ref":"OIBusSearchHistoryCacheContentCommandDTO"},{"ref":"OIBusGetNorthCacheFileContentCommandDTO"},{"ref":"OIBusGetHistoryCacheFileContentCommandDTO"},{"ref":"OIBusUpdateNorthCacheContentCommandDTO"},{"ref":"OIBusUpdateHistoryCacheContentCommandDTO"},{"ref":"OIBusCreateCustomTransformerCommandDTO"},{"ref":"OIBusUpdateCustomTransformerCommandDTO"},{"ref":"OIBusDeleteCustomTransformerCommandDTO"},{"ref":"OIBusTestCustomTransformerCommandDTO"},{"ref":"OIBusTestTransformerCommandDTO"}],"validators":{}},
+        "type": {"dataType":"union","subSchemas":[{"ref":"OIBusUpdateVersionCommandDTO"},{"ref":"OIBusRestartEngineCommandDTO"},{"ref":"OIBusUpdateEngineGeneralCommandDTO"},{"ref":"OIBusUpdateEngineWebServerCommandDTO"},{"ref":"OIBusUpdateEngineProxyCommandDTO"},{"ref":"OIBusUpdateEngineLoggerCommandDTO"},{"ref":"OIBusImportConfigurationCommandDTO"},{"ref":"OIBusOpenInteractiveSessionCommandDTO"},{"ref":"OIBusDumpMemoryCommandDTO"},{"ref":"OIBusRetrieveLogsDatabaseCommandDTO"},{"ref":"OIBusUpdateRegistrationSettingsCommandDTO"},{"ref":"OIBusCreateScanModeCommandDTO"},{"ref":"OIBusUpdateScanModeCommandDTO"},{"ref":"OIBusDeleteScanModeCommandDTO"},{"ref":"OIBusCreateIPFilterCommandDTO"},{"ref":"OIBusUpdateIPFilterCommandDTO"},{"ref":"OIBusDeleteIPFilterCommandDTO"},{"ref":"OIBusCreateCertificateCommandDTO"},{"ref":"OIBusImportCertificateCommandDTO"},{"ref":"OIBusUpdateCertificateCommandDTO"},{"ref":"OIBusDeleteCertificateCommandDTO"},{"ref":"OIBusRevokeCertificateCommandDTO"},{"ref":"OIBusReinstateCertificateCommandDTO"},{"ref":"OIBusCreateSouthConnectorCommandDTO"},{"ref":"OIBusUpdateSouthConnectorCommandDTO"},{"ref":"OIBusDeleteSouthConnectorCommandDTO"},{"ref":"OIBusTestSouthConnectorCommandDTO"},{"ref":"OIBusTestSouthConnectorItemCommandDTO"},{"ref":"OIBusUpdateSouthConnectorStatusCommandDTO"},{"ref":"OIBusCreateNorthConnectorCommandDTO"},{"ref":"OIBusUpdateNorthConnectorCommandDTO"},{"ref":"OIBusDeleteNorthConnectorCommandDTO"},{"ref":"OIBusTestNorthConnectorCommandDTO"},{"ref":"OIBusUpdateNorthConnectorStatusCommandDTO"},{"ref":"OIBusCreateOrUpdateSouthConnectorItemsFromCSVCommandDTO"},{"ref":"OIBusCreateHistoryQueryCommandDTO"},{"ref":"OIBusUpdateHistoryQueryCommandDTO"},{"ref":"OIBusDeleteHistoryQueryCommandDTO"},{"ref":"OIBusTestHistoryQueryNorthConnectionCommandDTO"},{"ref":"OIBusTestHistoryQuerySouthConnectionCommandDTO"},{"ref":"OIBusTestHistoryQuerySouthItemCommandDTO"},{"ref":"OIBusCreateOrUpdateHistoryQuerySouthItemsFromCSVCommandDTO"},{"ref":"OIBusUpdateHistoryQueryStatusCommandDTO"},{"ref":"OIBusSetpointCommandDTO"},{"ref":"OIBusSearchNorthCacheContentCommandDTO"},{"ref":"OIBusSearchHistoryCacheContentCommandDTO"},{"ref":"OIBusGetNorthCacheFileContentCommandDTO"},{"ref":"OIBusGetHistoryCacheFileContentCommandDTO"},{"ref":"OIBusUpdateNorthCacheContentCommandDTO"},{"ref":"OIBusUpdateHistoryCacheContentCommandDTO"},{"ref":"OIBusCreateCustomTransformerCommandDTO"},{"ref":"OIBusUpdateCustomTransformerCommandDTO"},{"ref":"OIBusDeleteCustomTransformerCommandDTO"},{"ref":"OIBusTestCustomTransformerCommandDTO"},{"ref":"OIBusTestTransformerCommandDTO"}],"validators":{}},
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "Page_OIBusCommandDTO_": {
@@ -10990,14 +11045,14 @@ const models: TsoaRoute.Models = {
         "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "Pick_CertificateDTO.Exclude_keyofCertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy__": {
+    "Pick_CertificateDTO.Exclude_keyofCertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy-or-revokedBy-or-validity-or-usages__": {
         "dataType": "refAlias",
-        "type": {"dataType":"nestedObjectLiteral","nestedProperties":{"certificate":{"dataType":"string","required":true},"name":{"dataType":"string","required":true},"description":{"dataType":"string","required":true},"publicKey":{"dataType":"string","required":true},"expiry":{"dataType":"string","required":true},"certificateChain":{"dataType":"string","required":true},"kind":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["trusted"]},{"dataType":"enum","enums":["key-pair"]}],"required":true},"certificationAuthority":{"dataType":"boolean","required":true},"keyType":{"dataType":"string","required":true},"keySize":{"dataType":"double","required":true},"keyCurve":{"dataType":"string","required":true},"fingerprint":{"dataType":"string","required":true}},"validators":{}},
+        "type": {"dataType":"nestedObjectLiteral","nestedProperties":{"certificate":{"dataType":"string","required":true},"name":{"dataType":"string","required":true},"description":{"dataType":"string","required":true},"format":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["x509"]},{"dataType":"enum","enums":["ssh"]}],"required":true},"publicKey":{"dataType":"string","required":true},"expiry":{"dataType":"string","required":true},"certificateChain":{"dataType":"string","required":true},"kind":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["trusted"]},{"dataType":"enum","enums":["key-pair"]}],"required":true},"purposes":{"dataType":"array","array":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["trust"]},{"dataType":"enum","enums":["server-authentication"]},{"dataType":"enum","enums":["client-authentication"]}]},"required":true},"status":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["active"]},{"dataType":"enum","enums":["revoked"]}],"required":true},"revokedAt":{"dataType":"string","required":true},"revocationReason":{"dataType":"string","required":true},"certificationAuthority":{"dataType":"boolean","required":true},"keyType":{"dataType":"string","required":true},"keySize":{"dataType":"double","required":true},"keyCurve":{"dataType":"string","required":true},"fingerprint":{"dataType":"string","required":true}},"validators":{}},
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "Omit_CertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy_": {
+    "Omit_CertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy-or-revokedBy-or-validity-or-usages_": {
         "dataType": "refAlias",
-        "type": {"ref":"Pick_CertificateDTO.Exclude_keyofCertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy__","validators":{}},
+        "type": {"ref":"Pick_CertificateDTO.Exclude_keyofCertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy-or-revokedBy-or-validity-or-usages__","validators":{}},
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "OIAnalyticsCertificateCommandDTO": {
@@ -11008,7 +11063,7 @@ const models: TsoaRoute.Models = {
             "oIBusUpdatedBy": {"dataType":"string","required":true},
             "oIBusCreatedAt": {"dataType":"string","required":true},
             "oIBusUpdatedAt": {"dataType":"string","required":true},
-            "settings": {"ref":"Omit_CertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy_","required":true},
+            "settings": {"dataType":"intersection","subSchemas":[{"ref":"Omit_CertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy-or-revokedBy-or-validity-or-usages_"},{"dataType":"nestedObjectLiteral","nestedProperties":{"revokedBy":{"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true}}}],"required":true},
         },
         "additionalProperties": false,
     },
@@ -11128,6 +11183,32 @@ const models: TsoaRoute.Models = {
         "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "CertificateStatus": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["active"]},{"dataType":"enum","enums":["revoked"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "CertificateValidity": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["valid"]},{"dataType":"enum","enums":["expiring"]},{"dataType":"enum","enums":["expired"]},{"dataType":"enum","enums":["no-expiry"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "CertificateUsageType": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["south"]},{"dataType":"enum","enums":["north"]},{"dataType":"enum","enums":["history-query"]},{"dataType":"enum","enums":["web-server"]},{"dataType":"enum","enums":["registration"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "CertificateUsage": {
+        "dataType": "refObject",
+        "properties": {
+            "type": {"ref":"CertificateUsageType","required":true},
+            "id": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "name": {"dataType":"string","required":true},
+            "purpose": {"ref":"CertificatePurpose","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "CertificateDTO": {
         "dataType": "refObject",
         "properties": {
@@ -11138,16 +11219,34 @@ const models: TsoaRoute.Models = {
             "updatedAt": {"ref":"Instant","required":true},
             "name": {"dataType":"string","required":true},
             "description": {"dataType":"string","required":true},
+            "format": {"ref":"CertificateFormat","required":true},
             "publicKey": {"dataType":"string","required":true},
             "certificate": {"dataType":"string","required":true},
-            "expiry": {"ref":"Instant","required":true},
+            "expiry": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
             "certificateChain": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
             "kind": {"ref":"CertificateKind","required":true},
+            "purposes": {"dataType":"array","array":{"dataType":"refAlias","ref":"CertificatePurpose"},"required":true},
+            "status": {"ref":"CertificateStatus","required":true},
+            "revokedAt": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "revokedBy": {"dataType":"union","subSchemas":[{"ref":"UserInfo"},{"dataType":"enum","enums":[null]}],"required":true},
+            "revocationReason": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "validity": {"ref":"CertificateValidity","required":true},
+            "usages": {"dataType":"array","array":{"dataType":"refObject","ref":"CertificateUsage"},"required":true},
             "certificationAuthority": {"dataType":"boolean","required":true},
             "keyType": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
             "keySize": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
             "keyCurve": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
             "fingerprint": {"dataType":"string","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "SshHostKeyImportCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "name": {"dataType":"string","required":true},
+            "description": {"dataType":"string","required":true},
+            "publicKey": {"dataType":"string","required":true},
         },
         "additionalProperties": false,
     },
@@ -17140,6 +17239,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 name: {"in":"formData","name":"name","required":true,"dataType":"string"},
                 description: {"in":"formData","name":"description","required":true,"dataType":"string"},
                 privateKeyPassphrase: {"in":"formData","name":"privateKeyPassphrase","dataType":"string"},
+                purposes: {"in":"formData","name":"purposes","dataType":"string"},
                 certificateFile: {"in":"formData","name":"certificate","required":true,"dataType":"file"},
                 privateKeyFile: {"in":"formData","name":"privateKey","required":true,"dataType":"file"},
                 certificateChainFile: {"in":"formData","name":"certificateChain","required":true,"dataType":"file"},
@@ -17180,6 +17280,100 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 next,
                 validatedArgs,
                 successStatus: 201,
+              });
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        const argsCertificateController_importSshHostKey: Record<string, TsoaRoute.ParameterSchema> = {
+                command: {"in":"body","name":"command","required":true,"ref":"SshHostKeyImportCommandDTO"},
+                request: {"in":"request","name":"request","required":true,"dataType":"object"},
+        };
+        app.post('/api/certificates/ssh-host-keys',
+            ...(fetchMiddlewares<RequestHandler>(CertificateController)),
+            ...(fetchMiddlewares<RequestHandler>(CertificateController.prototype.importSshHostKey)),
+
+            async function CertificateController_importSshHostKey(request: ExRequest, response: ExResponse, next: any) {
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = templateService.getValidatedArgs({ args: argsCertificateController_importSshHostKey, request, response });
+
+                const controller = new CertificateController();
+
+              await templateService.apiHandler({
+                methodName: 'importSshHostKey',
+                controller,
+                response,
+                next,
+                validatedArgs,
+                successStatus: 201,
+              });
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        const argsCertificateController_revoke: Record<string, TsoaRoute.ParameterSchema> = {
+                certificateId: {"in":"path","name":"certificateId","required":true,"dataType":"string"},
+                command: {"in":"body","name":"command","required":true,"ref":"CertificateRevokeCommandDTO"},
+                request: {"in":"request","name":"request","required":true,"dataType":"object"},
+        };
+        app.post('/api/certificates/:certificateId/revoke',
+            ...(fetchMiddlewares<RequestHandler>(CertificateController)),
+            ...(fetchMiddlewares<RequestHandler>(CertificateController.prototype.revoke)),
+
+            async function CertificateController_revoke(request: ExRequest, response: ExResponse, next: any) {
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = templateService.getValidatedArgs({ args: argsCertificateController_revoke, request, response });
+
+                const controller = new CertificateController();
+
+              await templateService.apiHandler({
+                methodName: 'revoke',
+                controller,
+                response,
+                next,
+                validatedArgs,
+                successStatus: 204,
+              });
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        const argsCertificateController_reinstate: Record<string, TsoaRoute.ParameterSchema> = {
+                certificateId: {"in":"path","name":"certificateId","required":true,"dataType":"string"},
+                request: {"in":"request","name":"request","required":true,"dataType":"object"},
+        };
+        app.post('/api/certificates/:certificateId/reinstate',
+            ...(fetchMiddlewares<RequestHandler>(CertificateController)),
+            ...(fetchMiddlewares<RequestHandler>(CertificateController.prototype.reinstate)),
+
+            async function CertificateController_reinstate(request: ExRequest, response: ExResponse, next: any) {
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = templateService.getValidatedArgs({ args: argsCertificateController_reinstate, request, response });
+
+                const controller = new CertificateController();
+
+              await templateService.apiHandler({
+                methodName: 'reinstate',
+                controller,
+                response,
+                next,
+                validatedArgs,
+                successStatus: 204,
               });
             } catch (err) {
                 return next(err);

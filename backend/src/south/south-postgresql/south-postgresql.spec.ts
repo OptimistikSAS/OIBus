@@ -740,11 +740,11 @@ describe('SouthPostgreSQL', () => {
 
     it('should validate the certificate of the server against the trusted certificate of the store', async () => {
       const pem = await certificationAuthority();
-      certificateService.findById.mock.mockImplementation(() => ({ ...testData.certificates.list[0], certificate: pem }));
+      certificateService.getTrustedCertificate.mock.mockImplementation(() => ({ ...testData.certificates.list[0], certificate: pem }));
       const south = build({ sslMode: true, certificateValidation: 'trusted', trustedCertificateId: 'trustedId' });
 
       assert.deepStrictEqual(south.createConnectionOptions().ssl, { ca: [pem] });
-      assert.deepStrictEqual(certificateService.findById.mock.calls[0].arguments, ['trustedId']);
+      assert.deepStrictEqual(certificateService.getTrustedCertificate.mock.calls[0].arguments, ['trustedId']);
     });
 
     it('should keep the certificate refused at a test as pending, and tell how to trust it', async () => {

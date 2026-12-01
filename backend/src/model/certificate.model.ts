@@ -1,5 +1,5 @@
 import { Instant } from '../../shared/model/common/types';
-import { CertificateKind } from '../../shared/model/domain/certificate.model';
+import { CertificateFormat, CertificateKind, CertificatePurpose, CertificateStatus } from '../../shared/model/domain/certificate.model';
 
 import { BaseEntity } from './types';
 
@@ -10,6 +10,20 @@ export interface Certificate extends BaseEntity {
    * Whether OIBus presents the certificate (`key-pair`) or trusts it (`trusted`)
    */
   kind: CertificateKind;
+  /**
+   * An X.509 certificate, or the host key of an SSH server (`ssh`): its public key holds the key in the OpenSSH format, its
+   * certificate is empty and it has no expiry
+   */
+  format: CertificateFormat;
+  /**
+   * What the certificate is used for, as the user declared it: `trust` for a trusted certificate, the presentation
+   * purposes for a key pair
+   */
+  purposes: Array<CertificatePurpose>;
+  status: CertificateStatus;
+  revokedAt: Instant | null;
+  revokedBy: string | null;
+  revocationReason: string | null;
   publicKey: string;
   /**
    * The private key, encrypted: empty for a trusted certificate, and for a certificate imported from a configuration file
@@ -17,7 +31,7 @@ export interface Certificate extends BaseEntity {
   privateKey: string;
   certificate: string;
   certificateChain: string | null;
-  expiry: Instant;
+  expiry: Instant | null;
 }
 
 /**
@@ -28,15 +42,6 @@ export interface CertificateKeyPair {
   certificate: string;
   certificateChain: string | null;
   privateKey: string;
-}
-
-/**
- * What uses a certificate of the store: a connector, a history query, the web server (HTTPS) or the registration of OIBus
- * with OIAnalytics (validating the certificate of OIAnalytics)
- */
-export interface CertificateUsage {
-  type: 'south' | 'north' | 'history-query' | 'web-server' | 'registration';
-  name: string;
 }
 
 export interface CertificateImportCommand {
@@ -50,6 +55,11 @@ export interface CertificateImportCommand {
   privateKeyContent: Buffer | null;
   privateKeyPassphrase: string | null;
   certificateChainContent: Buffer | null;
+  /**
+   * The purposes of a certificate imported with its private key: read from its extended key usages when omitted. A
+   * trusted certificate only has the `trust` purpose.
+   */
+  purposes?: Array<CertificatePurpose> | null;
 }
 
 /** OPC UA presents RSA certificates only: node-opcua implements no ECC security policy */

@@ -681,12 +681,21 @@ export default class ConfigImportService {
       // still recreated under its original id, so anything referencing it by id keeps resolving, but
       // with an empty private key that makes it unusable for TLS until re-imported. A trusted certificate has none: it is
       // imported as is (an export before trusted certificates only has certificates presented with their private key).
+      // A revoked certificate stays revoked, so that it is not trusted again (an export before the revocations has none).
       const kind = certificate.settings.kind ?? 'key-pair';
+      const revoked = certificate.settings.status === 'revoked';
       this.certificateRepository!.create({
         id: certificate.oIBusInternalId,
         name: certificate.settings.name,
         description: certificate.settings.description,
         kind,
+        format: certificate.settings.format ?? 'x509',
+        // an export of a pre-release without purposes: the ones of the kind, presented both as a server and as a client
+        purposes: certificate.settings.purposes ?? (kind === 'trusted' ? ['trust'] : ['server-authentication', 'client-authentication']),
+        status: revoked ? 'revoked' : 'active',
+        revokedAt: revoked ? (certificate.settings.revokedAt ?? null) : null,
+        revokedBy: revoked ? (certificate.settings.revokedBy ?? importedBy) : null,
+        revocationReason: revoked ? (certificate.settings.revocationReason ?? null) : null,
         publicKey: certificate.settings.publicKey,
         privateKey: '',
         certificate: certificate.settings.certificate,
@@ -695,7 +704,7 @@ export default class ConfigImportService {
         createdBy: importedBy,
         updatedBy: importedBy
       });
-      if (kind === 'key-pair') {
+      if (kind === 'key-pair' && !revoked) {
         warnings.push(
           `Certificate "${certificate.settings.name}" was imported without its private key; re-import its private key manually.`
         );

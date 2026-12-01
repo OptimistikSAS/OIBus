@@ -22,12 +22,17 @@ describe('OibusCertificateFormControlComponent', () => {
     type: 'certificate',
     key: 'fieldName',
     translationKey: 'configuration.oibus.manifest.south.items.mssql.tracking-instant.field-name',
+    purpose: 'client-authentication',
     validators: [],
     displayProperties: { row: 0, columns: 4, displayInViewMode: true }
   };
   const certificates: Array<CertificateDTO> = [
     ...testData.certificates.list,
-    { ...testData.certificates.list[0], id: 'trusted', name: 'Trusted CA', kind: 'trusted' }
+    { ...testData.certificates.list[0], id: 'trusted', name: 'Trusted CA', kind: 'trusted', purposes: ['trust'] },
+    // never offered: revoked, of another purpose or of another format
+    { ...testData.certificates.list[0], id: 'revoked', name: 'Revoked', status: 'revoked' },
+    { ...testData.certificates.list[0], id: 'web-server', name: 'Web server', purposes: ['server-authentication'] },
+    { ...testData.certificates.list[0], id: 'ssh', name: 'SSH host key', kind: 'trusted', format: 'ssh', purposes: ['trust'] }
   ];
   let control: FormControl<string | null>;
   let tester: OIBusFormControlTester<OibusCertificateFormControlComponent>;
@@ -57,7 +62,7 @@ describe('OibusCertificateFormControlComponent', () => {
     beforeEach(async () => {
       tester = await renderOIBusFormControl(
         OibusCertificateFormControlComponent,
-        { certificateAttribute: { ...certificateAttribute, trusted: true }, certificates },
+        { certificateAttribute: { ...certificateAttribute, purpose: 'trust' }, certificates },
         'fieldName',
         control
       );
@@ -116,6 +121,22 @@ describe('OibusCertificateFormControlComponent', () => {
 
       expect(control.value).toBe('created');
       expect(certificateCreator.create).toHaveBeenCalledWith(undefined);
+    });
+
+    test('should keep offering the certificate selected once revoked or not meant for this use, marked', async () => {
+      control.setValue('revoked');
+
+      await expect.element(tester.root.getByLabelText('Field name')).toHaveTextContent('Revoked (revoked)');
+      expect(await selectOrCreateEntryNames(tester.root.getByLabelText('Field name'))).toEqual([
+        'No certificate',
+        'Certificate 1',
+        'Certificate 2',
+        'Revoked (revoked)',
+        'Create a new certificate...'
+      ]);
+
+      control.setValue('web-server');
+      await expect.element(tester.root.getByLabelText('Field name')).toHaveTextContent('Web server (not meant for this use)');
     });
 
     test('should display a value patched from outside', async () => {

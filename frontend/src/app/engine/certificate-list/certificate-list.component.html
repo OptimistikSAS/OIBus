@@ -102,7 +102,11 @@
                   </button>
                 </div>
               </td>
-              <td>{{ certificate.expiry | datetime }}</td>
+              <td>
+                @if (certificate.expiry) {
+                  {{ certificate.expiry | datetime }}
+                }
+              </td>
               <td>
                 <oib-audit-info
                   [createdAt]="certificate.createdAt"

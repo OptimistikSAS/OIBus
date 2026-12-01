@@ -1,7 +1,7 @@
 //
 // DTO to send to OIAnalytics
 //
-import { CertificateCommandDTO } from '../../../shared/model/api/certificate.model';
+import { CertificateCommandDTO, CertificateRevokeCommandDTO } from '../../../shared/model/api/certificate.model';
 import {
   EngineGeneralCommandDTO,
   EngineLoggerCommandDTO,
@@ -62,6 +62,8 @@ export const OIANALYTICS_FETCH_COMMAND_TYPES = [
   'import-certificate',
   'update-certificate',
   'delete-certificate',
+  'revoke-certificate',
+  'reinstate-certificate',
   'create-south',
   'update-south',
   'delete-south',
@@ -212,6 +214,17 @@ export interface OIAnalyticsFetchUpdateCertificateCommandDTO extends BaseOIAnaly
 
 export interface OIAnalyticsFetchDeleteCertificateCommandDTO extends BaseOIAnalyticsFetchCommandDTO {
   type: 'delete-certificate';
+  certificateId: string;
+}
+
+export interface OIAnalyticsFetchRevokeCertificateCommandDTO extends BaseOIAnalyticsFetchCommandDTO {
+  type: 'revoke-certificate';
+  certificateId: string;
+  commandContent: CertificateRevokeCommandDTO;
+}
+
+export interface OIAnalyticsFetchReinstateCertificateCommandDTO extends BaseOIAnalyticsFetchCommandDTO {
+  type: 'reinstate-certificate';
   certificateId: string;
 }
 
@@ -460,6 +473,8 @@ export type OIAnalyticsFetchCommandDTO =
   | OIAnalyticsFetchImportCertificateCommandDTO
   | OIAnalyticsFetchUpdateCertificateCommandDTO
   | OIAnalyticsFetchDeleteCertificateCommandDTO
+  | OIAnalyticsFetchRevokeCertificateCommandDTO
+  | OIAnalyticsFetchReinstateCertificateCommandDTO
   | OIAnalyticsFetchCreateSouthConnectorCommandDTO
   | OIAnalyticsFetchUpdateSouthConnectorCommandDTO
   | OIAnalyticsFetchDeleteSouthConnectorCommandDTO

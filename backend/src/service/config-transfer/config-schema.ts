@@ -1,6 +1,7 @@
 import Joi from 'joi';
 
 import { SERVER_IDENTITY_TYPES } from '../../../shared/model/connector/server-identity-type.model';
+import { CERTIFICATE_FORMATS, CERTIFICATE_STATUSES, KEY_PAIR_CERTIFICATE_PURPOSES } from '../../../shared/model/domain/certificate.model';
 import { RECORD_FILTER_OPERATORS } from '../../../shared/model/domain/configuration-workflow.model';
 import { HISTORY_QUERY_STATUS } from '../../../shared/model/domain/history-query.model';
 
@@ -71,7 +72,17 @@ const certificateEntry = Joi.object({
     publicKey: Joi.string().allow('').required(),
     certificate: Joi.string().allow('').required(),
     certificateChain: nullableString,
-    expiry: nullableString
+    expiry: nullableString,
+    format: Joi.string().valid(...CERTIFICATE_FORMATS),
+    // a trusted certificate only trusts, a certificate with its private key is presented
+    purposes: Joi.when('kind', {
+      is: 'trusted',
+      then: Joi.array().items(Joi.string().valid('trust')).min(1),
+      otherwise: Joi.array()
+        .items(Joi.string().valid(...KEY_PAIR_CERTIFICATE_PURPOSES))
+        .min(1)
+    }),
+    status: Joi.string().valid(...CERTIFICATE_STATUSES)
   }).required()
 });
 

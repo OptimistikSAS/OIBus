@@ -206,6 +206,7 @@ const manifest: SouthConnectorManifest = {
         type: 'certificate',
         key: 'certificateId',
         translationKey: 'configuration.oibus.manifest.south.opcua.certificate-id',
+        purpose: 'client-authentication',
         keyTypes: ['rsa'],
         validators: [],
         displayProperties: {
@@ -348,6 +349,7 @@ const manifest: SouthConnectorManifest = {
             type: 'certificate',
             key: 'certificateId',
             translationKey: 'configuration.oibus.manifest.south.opcua.authentication-certificate-id',
+            purpose: 'client-authentication',
             keyTypes: ['rsa'],
             validators: [],
             displayProperties: {

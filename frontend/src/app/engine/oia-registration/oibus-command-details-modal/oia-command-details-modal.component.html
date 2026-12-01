@@ -192,11 +192,24 @@
               ></li>
               <ng-container [ngTemplateOutlet]="content" [ngTemplateOutletContext]="{ $implicit: cmd.commandContent }" />
             }
+            @case ('reinstate-certificate') {
+              <li
+                translate="oia-module.commands.details-modal.command-content.certificate.certificate-id"
+                [translateParams]="{ certificateId: cmd.certificateId }"
+              ></li>
+            }
             @case ('delete-certificate') {
               <li
                 translate="oia-module.commands.details-modal.command-content.certificate.certificate-id"
                 [translateParams]="{ certificateId: cmd.certificateId }"
               ></li>
+            }
+            @case ('revoke-certificate') {
+              <li
+                translate="oia-module.commands.details-modal.command-content.certificate.certificate-id"
+                [translateParams]="{ certificateId: cmd.certificateId }"
+              ></li>
+              <ng-container [ngTemplateOutlet]="content" [ngTemplateOutletContext]="{ $implicit: cmd.commandContent }" />
             }
             @case ('test-south-connection') {
               <li

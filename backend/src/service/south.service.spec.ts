@@ -358,6 +358,33 @@ describe('South Service', () => {
     assert.strictEqual(retrieveSecrets.mock.calls.length, 1);
     assert.strictEqual(engine.createSouth.mock.calls.length, 1);
     assert.strictEqual(engine.startSouth.mock.calls.length, 1);
+    // the certificates its settings select are checked
+    assert.strictEqual(
+      certificateService.checkSettingsCertificates.mock.calls[0].arguments[2],
+      `South connector "${testData.south.command.name}"`
+    );
+  });
+
+  it('should not save a south connector selecting a certificate it cannot use', async () => {
+    mock.method(service, 'retrieveSecretsFromSouth', () => null);
+    certificateService.checkSettingsCertificates.mock.mockImplementation(() => {
+      throw new Error('revoked');
+    });
+
+    await assert.rejects(service.create(testData.south.command, null, 'userTest'), { message: 'revoked' });
+    await assert.rejects(service.update(testData.south.list[0].id, testData.south.command, 'userTest'), { message: 'revoked' });
+
+    assert.strictEqual(southConnectorRepository.saveSouth.mock.calls.length, 0);
+  });
+
+  it('should check the certificates of the settings of a history query', () => {
+    service.checkSettingsCertificates(southManifestList[0].settings, {}, 'History query "H"');
+
+    assert.deepStrictEqual(certificateService.checkSettingsCertificates.mock.calls[0].arguments, [
+      southManifestList[0].settings,
+      {},
+      'History query "H"'
+    ]);
   });
 
   it("should leave a south connector's workflows untouched when its command predates them", async () => {

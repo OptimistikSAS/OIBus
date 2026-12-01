@@ -100,7 +100,10 @@ const controlAttributes: Array<{ attribute: OIBusControlAttribute; value: unknow
     attribute: { type: 'scan-mode', key: 'scanMode', translationKey: '', acceptableType: 'POLL', validators: [], displayProperties },
     value: null
   },
-  { attribute: { type: 'certificate', key: 'certificate', translationKey: '', validators: [], displayProperties }, value: null },
+  {
+    attribute: { type: 'certificate', key: 'certificate', translationKey: '', purpose: 'trust', validators: [], displayProperties },
+    value: null
+  },
   {
     attribute: {
       type: 'field-process',
