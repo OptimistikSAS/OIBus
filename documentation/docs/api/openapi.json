@@ -883,10 +883,24 @@
 						"$ref": "#/components/schemas/OIBusAttributeDisplayProperties",
 						"description": "Display properties for this attribute."
 					},
-					"trusted": {
-						"type": "boolean",
-						"description": "Whether a certificate OIBus trusts is selected (a certification authority, or the certificate of a server, without\nprivate key) instead of a certificate OIBus presents, with its private key (the default).",
-						"example": true
+					"purpose": {
+						"type": "string",
+						"enum": [
+							"trust",
+							"server-authentication",
+							"client-authentication"
+						],
+						"description": "What the certificate selected is used for: only the certificates of the store with this purpose are offered.\n- `trust`: a certificate OIBus trusts (a certification authority, the certificate of a server, or the host key of an\n  SSH server), without private key\n- `client-authentication`: a certificate OIBus presents as a client, with its private key\n- `server-authentication`: a certificate OIBus presents as a server, with its private key",
+						"example": "trust"
+					},
+					"format": {
+						"type": "string",
+						"enum": [
+							"x509",
+							"ssh"
+						],
+						"description": "The format of the entries of the store selected: X.509 certificates when omitted, or the host keys of SSH servers\n(`ssh`, to trust).",
+						"example": "ssh"
 					},
 					"keyTypes": {
 						"items": {
@@ -908,7 +922,8 @@
 					"key",
 					"translationKey",
 					"validators",
-					"displayProperties"
+					"displayProperties",
+					"purpose"
 				],
 				"type": "object",
 				"additionalProperties": false
@@ -23821,6 +23836,8 @@
 					"import-certificate",
 					"update-certificate",
 					"delete-certificate",
+					"revoke-certificate",
+					"reinstate-certificate",
 					"create-south",
 					"update-south",
 					"delete-south",
@@ -25614,6 +25631,16 @@
 				"type": "object",
 				"additionalProperties": false
 			},
+			"CertificatePurpose": {
+				"type": "string",
+				"enum": [
+					"trust",
+					"server-authentication",
+					"client-authentication"
+				],
+				"example": "client-authentication",
+				"description": "What a certificate of the store is used for (see `CERTIFICATE_PURPOSES`)."
+			},
 			"CertificateKeyType": {
 				"type": "string",
 				"enum": [
@@ -25693,6 +25720,16 @@
 						"type": "string",
 						"description": "A description of the certificate's purpose or usage.",
 						"example": "New SSL certificate for securing server communications"
+					},
+					"purposes": {
+						"items": {
+							"$ref": "#/components/schemas/CertificatePurpose"
+						},
+						"type": "array",
+						"description": "What the certificate is used for: one or both of `server-authentication` and `client-authentication` for a\ncertificate presented with its private key, `trust` for a certificate trusted. Omitted (an older client or\nOIAnalytics), the purposes are kept, or both presentation purposes for a certificate created.",
+						"example": [
+							"client-authentication"
+						]
 					},
 					"regenerateCertificate": {
 						"type": "boolean",
@@ -25802,6 +25839,15 @@
 				"example": "trusted",
 				"description": "The kind of a certificate of the store."
 			},
+			"CertificateFormat": {
+				"type": "string",
+				"enum": [
+					"x509",
+					"ssh"
+				],
+				"example": "x509",
+				"description": "The format of an entry of the store."
+			},
 			"OIAnalyticsEncryptedSecretDTO": {
 				"description": "A secret too large for a single RSA-OAEP block (a private key in PEM format), encrypted by OIAnalytics with the public key\nof OIBus: the secret (UTF-8 text) is encrypted with a random AES-256-GCM key, itself encrypted with the public key of OIBus\n(RSA-OAEP, SHA-256). All the values are base64 encoded.",
 				"properties": {
@@ -25833,6 +25879,22 @@
 						"$ref": "#/components/schemas/CertificateKind",
 						"description": "Whether OIBus presents the certificate with its private key, or trusts it.",
 						"example": "key-pair"
+					},
+					"format": {
+						"$ref": "#/components/schemas/CertificateFormat",
+						"description": "The format of the entry: an X.509 certificate (`x509`, when omitted), or the host key of an SSH server (`ssh`, a\n`trusted` entry whose `certificate` holds the key in the OpenSSH format).",
+						"example": "x509"
+					},
+					"purposes": {
+						"items": {
+							"$ref": "#/components/schemas/CertificatePurpose"
+						},
+						"type": "array",
+						"nullable": true,
+						"description": "The purposes of a `key-pair` certificate (`server-authentication`, `client-authentication`): read from its extended key\nusages when omitted. A `trusted` certificate only has the `trust` purpose.",
+						"example": [
+							"client-authentication"
+						]
 					},
 					"name": {
 						"type": "string",
@@ -26094,6 +26156,179 @@
 					"certificateId": {
 						"type": "string",
 						"description": "The ID of the certificate to delete.",
+						"example": "cert123"
+					}
+				},
+				"required": [
+					"id",
+					"type",
+					"status",
+					"ack",
+					"retrievedDate",
+					"completedDate",
+					"result",
+					"targetVersion",
+					"certificateId"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"CertificateRevokeCommandDTO": {
+				"description": "Command DTO for revoking a certificate: it stays in the store, but is never presented nor trusted any more.",
+				"properties": {
+					"reason": {
+						"type": "string",
+						"nullable": true,
+						"description": "Why the certificate is revoked, `null` to give no reason.",
+						"example": "Private key leaked"
+					}
+				},
+				"required": [
+					"reason"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"OIBusRevokeCertificateCommandDTO": {
+				"description": "Command DTO for revoking a certificate: it stays in the store, but is never presented nor trusted any more.",
+				"properties": {
+					"id": {
+						"type": "string",
+						"description": "The unique identifier of the command.",
+						"example": "cmd123"
+					},
+					"type": {
+						"type": "string",
+						"enum": [
+							"revoke-certificate"
+						],
+						"nullable": false,
+						"description": "The type of the command."
+					},
+					"status": {
+						"$ref": "#/components/schemas/OIBusCommandStatus",
+						"description": "The current status of the command."
+					},
+					"ack": {
+						"type": "boolean",
+						"description": "Whether the command has been acknowledged.",
+						"example": true
+					},
+					"retrievedDate": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/Instant"
+							}
+						],
+						"nullable": true,
+						"description": "The date and time when the command was retrieved.",
+						"example": "2023-10-31T12:34:56.789Z"
+					},
+					"completedDate": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/Instant"
+							}
+						],
+						"nullable": true,
+						"description": "The date and time when the command was completed.",
+						"example": "2023-10-31T12:35:56.789Z"
+					},
+					"result": {
+						"type": "string",
+						"nullable": true,
+						"description": "The result of the command execution.",
+						"example": "Success"
+					},
+					"targetVersion": {
+						"type": "string",
+						"description": "The OIBus version the command was issued for.",
+						"example": "3.7.0"
+					},
+					"certificateId": {
+						"type": "string",
+						"description": "The ID of the certificate to revoke.",
+						"example": "cert123"
+					},
+					"commandContent": {
+						"$ref": "#/components/schemas/CertificateRevokeCommandDTO",
+						"description": "Why the certificate is revoked."
+					}
+				},
+				"required": [
+					"id",
+					"type",
+					"status",
+					"ack",
+					"retrievedDate",
+					"completedDate",
+					"result",
+					"targetVersion",
+					"certificateId",
+					"commandContent"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"OIBusReinstateCertificateCommandDTO": {
+				"description": "Command DTO for reinstating a certificate revoked by mistake: it is active again.",
+				"properties": {
+					"id": {
+						"type": "string",
+						"description": "The unique identifier of the command.",
+						"example": "cmd123"
+					},
+					"type": {
+						"type": "string",
+						"enum": [
+							"reinstate-certificate"
+						],
+						"nullable": false,
+						"description": "The type of the command."
+					},
+					"status": {
+						"$ref": "#/components/schemas/OIBusCommandStatus",
+						"description": "The current status of the command."
+					},
+					"ack": {
+						"type": "boolean",
+						"description": "Whether the command has been acknowledged.",
+						"example": true
+					},
+					"retrievedDate": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/Instant"
+							}
+						],
+						"nullable": true,
+						"description": "The date and time when the command was retrieved.",
+						"example": "2023-10-31T12:34:56.789Z"
+					},
+					"completedDate": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/Instant"
+							}
+						],
+						"nullable": true,
+						"description": "The date and time when the command was completed.",
+						"example": "2023-10-31T12:35:56.789Z"
+					},
+					"result": {
+						"type": "string",
+						"nullable": true,
+						"description": "The result of the command execution.",
+						"example": "Success"
+					},
+					"targetVersion": {
+						"type": "string",
+						"description": "The OIBus version the command was issued for.",
+						"example": "3.7.0"
+					},
+					"certificateId": {
+						"type": "string",
+						"description": "The ID of the certificate to reinstate.",
 						"example": "cert123"
 					}
 				},
@@ -41113,6 +41348,12 @@
 						"$ref": "#/components/schemas/OIBusDeleteCertificateCommandDTO"
 					},
 					{
+						"$ref": "#/components/schemas/OIBusRevokeCertificateCommandDTO"
+					},
+					{
+						"$ref": "#/components/schemas/OIBusReinstateCertificateCommandDTO"
+					},
+					{
 						"$ref": "#/components/schemas/OIBusCreateSouthConnectorCommandDTO"
 					},
 					{
@@ -50767,11 +51008,11 @@
 				"type": "object",
 				"additionalProperties": false
 			},
-			"Pick_CertificateDTO.Exclude_keyofCertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy__": {
+			"Pick_CertificateDTO.Exclude_keyofCertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy-or-revokedBy-or-validity-or-usages__": {
 				"properties": {
 					"certificate": {
 						"type": "string",
-						"description": "The certificate in PEM format.",
+						"description": "The certificate in PEM format, empty for the host key of an SSH server.",
 						"example": "-----BEGIN CERTIFICATE-----\nMIIDXTCCAkWgAwIBAgIJAKoK/heBjcOuMA0GCSqGSIb3DQEBBQUAMEUx..."
 					},
 					"name": {
@@ -50784,14 +51025,23 @@
 						"description": "A description of the certificate's purpose or usage.",
 						"example": "SSL certificate for securing server communications"
 					},
+					"format": {
+						"type": "string",
+						"enum": [
+							"x509",
+							"ssh"
+						],
+						"description": "The format of the entry: an X.509 certificate, or the host key of an SSH server.",
+						"example": "x509"
+					},
 					"publicKey": {
 						"type": "string",
-						"description": "The public key of the certificate in PEM format.",
+						"description": "The public key of the certificate in PEM format, or the host key of an SSH server in the OpenSSH format.",
 						"example": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA..."
 					},
 					"expiry": {
 						"type": "string",
-						"description": "The expiry date and time of the certificate in ISO 8601 format.",
+						"description": "The expiry date and time of the certificate in ISO 8601 format, `null` for the host key of an SSH server, which does\nnot expire.",
 						"example": "2026-01-01T00:00:00.000Z"
 					},
 					"certificateChain": {
@@ -50807,6 +51057,40 @@
 						],
 						"description": "Whether OIBus presents the certificate, with its private key (`key-pair`), or trusts it to validate the certificate of a\nserver (`trusted`, without private key)."
 					},
+					"purposes": {
+						"items": {
+							"type": "string",
+							"enum": [
+								"trust",
+								"server-authentication",
+								"client-authentication"
+							]
+						},
+						"type": "array",
+						"description": "What the certificate is used for: `trust` for a certificate trusted, one or both of `server-authentication` and\n`client-authentication` for a certificate presented with its private key.",
+						"example": [
+							"client-authentication"
+						]
+					},
+					"status": {
+						"type": "string",
+						"enum": [
+							"active",
+							"revoked"
+						],
+						"description": "Whether the certificate can be used (`active`), or was revoked: a revoked certificate is never presented nor trusted.",
+						"example": "active"
+					},
+					"revokedAt": {
+						"type": "string",
+						"description": "When the certificate was revoked, `null` when it is active (never revoked, or reinstated).",
+						"example": "2026-06-01T00:00:00.000Z"
+					},
+					"revocationReason": {
+						"type": "string",
+						"description": "Why the certificate was revoked, as the user who revoked it told: `null` when it is active or no reason was given.",
+						"example": "Private key leaked"
+					},
 					"certificationAuthority": {
 						"type": "boolean",
 						"description": "Whether the certificate is a certification authority (its basic constraints allow it to issue certificates): a trusted\ncertification authority validates the certificates it issued, a trusted server certificate only itself.",
@@ -50814,7 +51098,7 @@
 					},
 					"keyType": {
 						"type": "string",
-						"description": "The type of the key of the certificate, as Node.js names it: `rsa`, `ec`, or another one for a trusted certificate\n(`ed25519`, `rsa-pss`...); null when the certificate cannot be read.",
+						"description": "The type of the key of the certificate, as Node.js names it: `rsa`, `ec`, or another one for a trusted certificate\n(`ed25519`, `rsa-pss`...), the algorithm of the host key of an SSH server (`ssh-ed25519`...); null when the\ncertificate cannot be read.",
 						"example": "rsa"
 					},
 					"keySize": {
@@ -50830,7 +51114,7 @@
 					},
 					"fingerprint": {
 						"type": "string",
-						"description": "The SHA-256 fingerprint of the certificate, to compare with the one shown by the server or its administrator.",
+						"description": "The SHA-256 fingerprint of the certificate, to compare with the one shown by the server or its administrator:\ncolon-separated hexadecimal for an X.509 certificate, `SHA256:` then base64 for the host key of an SSH server (as\n`ssh-keygen -l` shows it).",
 						"example": "C3:5D:A2:4A:30:F6:52:27:1F:C4:30:16:79:99:DD:60:8A:D4:43:9C:EA:12:94:D7:F4:88:63:CE:A4:73:B6:1A"
 					}
 				},
@@ -50838,10 +51122,15 @@
 					"certificate",
 					"name",
 					"description",
+					"format",
 					"publicKey",
 					"expiry",
 					"certificateChain",
 					"kind",
+					"purposes",
+					"status",
+					"revokedAt",
+					"revocationReason",
 					"certificationAuthority",
 					"keyType",
 					"keySize",
@@ -50851,8 +51140,8 @@
 				"type": "object",
 				"description": "From T, pick a set of properties whose keys are in the union K"
 			},
-			"Omit_CertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy_": {
-				"$ref": "#/components/schemas/Pick_CertificateDTO.Exclude_keyofCertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy__",
+			"Omit_CertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy-or-revokedBy-or-validity-or-usages_": {
+				"$ref": "#/components/schemas/Pick_CertificateDTO.Exclude_keyofCertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy-or-revokedBy-or-validity-or-usages__",
 				"description": "Construct a type with the properties of T except for those in type K."
 			},
 			"OIAnalyticsCertificateCommandDTO": {
@@ -50873,7 +51162,24 @@
 						"type": "string"
 					},
 					"settings": {
-						"$ref": "#/components/schemas/Omit_CertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy_"
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/Omit_CertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy-or-revokedBy-or-validity-or-usages_"
+							},
+							{
+								"properties": {
+									"revokedBy": {
+										"type": "string",
+										"nullable": true
+									}
+								},
+								"required": [
+									"revokedBy"
+								],
+								"type": "object"
+							}
+						],
+						"description": "The certificate, without what OIBus computes when it is read (its validity and usages), and with the id of the user\nwho revoked it"
 					}
 				},
 				"required": [
@@ -51266,6 +51572,72 @@
 				"type": "object",
 				"additionalProperties": false
 			},
+			"CertificateStatus": {
+				"type": "string",
+				"enum": [
+					"active",
+					"revoked"
+				],
+				"example": "active",
+				"description": "The status of a certificate of the store."
+			},
+			"CertificateValidity": {
+				"type": "string",
+				"enum": [
+					"valid",
+					"expiring",
+					"expired",
+					"no-expiry"
+				],
+				"example": "expiring",
+				"description": "The validity of a certificate of the store (see `CERTIFICATE_VALIDITIES`)."
+			},
+			"CertificateUsageType": {
+				"type": "string",
+				"enum": [
+					"south",
+					"north",
+					"history-query",
+					"web-server",
+					"registration"
+				],
+				"example": "south",
+				"description": "What uses a certificate of the store (see `CERTIFICATE_USAGE_TYPES`)."
+			},
+			"CertificateUsage": {
+				"description": "Something using a certificate of the store.",
+				"properties": {
+					"type": {
+						"$ref": "#/components/schemas/CertificateUsageType",
+						"description": "What uses the certificate.",
+						"example": "south"
+					},
+					"id": {
+						"type": "string",
+						"nullable": true,
+						"description": "The id of the connector or history query, `null` for the web server and the registration.",
+						"example": "southId"
+					},
+					"name": {
+						"type": "string",
+						"description": "The name of the connector, history query or engine, or the host of the registration.",
+						"example": "OPC UA server"
+					},
+					"purpose": {
+						"$ref": "#/components/schemas/CertificatePurpose",
+						"description": "What it uses the certificate for: presenting it as a server (the web server), as a client (the certificate a connector\nauthenticates with), or trusting it (the certificate a connector or the registration validates its server against).",
+						"example": "client-authentication"
+					}
+				},
+				"required": [
+					"type",
+					"id",
+					"name",
+					"purpose"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
 			"CertificateDTO": {
 				"description": "Data Transfer Object for a certificate.\nRepresents a certificate with its metadata, public key, and expiry information.",
 				"properties": {
@@ -51302,19 +51674,29 @@
 						"description": "A description of the certificate's purpose or usage.",
 						"example": "SSL certificate for securing server communications"
 					},
+					"format": {
+						"$ref": "#/components/schemas/CertificateFormat",
+						"description": "The format of the entry: an X.509 certificate, or the host key of an SSH server.",
+						"example": "x509"
+					},
 					"publicKey": {
 						"type": "string",
-						"description": "The public key of the certificate in PEM format.",
+						"description": "The public key of the certificate in PEM format, or the host key of an SSH server in the OpenSSH format.",
 						"example": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA..."
 					},
 					"certificate": {
 						"type": "string",
-						"description": "The certificate in PEM format.",
+						"description": "The certificate in PEM format, empty for the host key of an SSH server.",
 						"example": "-----BEGIN CERTIFICATE-----\nMIIDXTCCAkWgAwIBAgIJAKoK/heBjcOuMA0GCSqGSIb3DQEBBQUAMEUx..."
 					},
 					"expiry": {
-						"$ref": "#/components/schemas/Instant",
-						"description": "The expiry date and time of the certificate in ISO 8601 format.",
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/Instant"
+							}
+						],
+						"nullable": true,
+						"description": "The expiry date and time of the certificate in ISO 8601 format, `null` for the host key of an SSH server, which does\nnot expire.",
 						"example": "2026-01-01T00:00:00.000Z"
 					},
 					"certificateChain": {
@@ -51327,6 +51709,58 @@
 						"$ref": "#/components/schemas/CertificateKind",
 						"description": "Whether OIBus presents the certificate, with its private key (`key-pair`), or trusts it to validate the certificate of a\nserver (`trusted`, without private key)."
 					},
+					"purposes": {
+						"items": {
+							"$ref": "#/components/schemas/CertificatePurpose"
+						},
+						"type": "array",
+						"description": "What the certificate is used for: `trust` for a certificate trusted, one or both of `server-authentication` and\n`client-authentication` for a certificate presented with its private key.",
+						"example": [
+							"client-authentication"
+						]
+					},
+					"status": {
+						"$ref": "#/components/schemas/CertificateStatus",
+						"description": "Whether the certificate can be used (`active`), or was revoked: a revoked certificate is never presented nor trusted.",
+						"example": "active"
+					},
+					"revokedAt": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/Instant"
+							}
+						],
+						"nullable": true,
+						"description": "When the certificate was revoked, `null` when it is active (never revoked, or reinstated).",
+						"example": "2026-06-01T00:00:00.000Z"
+					},
+					"revokedBy": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/UserInfo"
+							}
+						],
+						"nullable": true,
+						"description": "Who revoked the certificate, `null` when it is active."
+					},
+					"revocationReason": {
+						"type": "string",
+						"nullable": true,
+						"description": "Why the certificate was revoked, as the user who revoked it told: `null` when it is active or no reason was given.",
+						"example": "Private key leaked"
+					},
+					"validity": {
+						"$ref": "#/components/schemas/CertificateValidity",
+						"description": "The validity of the certificate now, from its expiry.",
+						"example": "valid"
+					},
+					"usages": {
+						"items": {
+							"$ref": "#/components/schemas/CertificateUsage"
+						},
+						"type": "array",
+						"description": "What uses the certificate: the connectors and history queries selecting it, the web server, the registration with\nOIAnalytics."
+					},
 					"certificationAuthority": {
 						"type": "boolean",
 						"description": "Whether the certificate is a certification authority (its basic constraints allow it to issue certificates): a trusted\ncertification authority validates the certificates it issued, a trusted server certificate only itself.",
@@ -51335,7 +51769,7 @@
 					"keyType": {
 						"type": "string",
 						"nullable": true,
-						"description": "The type of the key of the certificate, as Node.js names it: `rsa`, `ec`, or another one for a trusted certificate\n(`ed25519`, `rsa-pss`...); null when the certificate cannot be read.",
+						"description": "The type of the key of the certificate, as Node.js names it: `rsa`, `ec`, or another one for a trusted certificate\n(`ed25519`, `rsa-pss`...), the algorithm of the host key of an SSH server (`ssh-ed25519`...); null when the\ncertificate cannot be read.",
 						"example": "rsa"
 					},
 					"keySize": {
@@ -51353,7 +51787,7 @@
 					},
 					"fingerprint": {
 						"type": "string",
-						"description": "The SHA-256 fingerprint of the certificate, to compare with the one shown by the server or its administrator.",
+						"description": "The SHA-256 fingerprint of the certificate, to compare with the one shown by the server or its administrator:\ncolon-separated hexadecimal for an X.509 certificate, `SHA256:` then base64 for the host key of an SSH server (as\n`ssh-keygen -l` shows it).",
 						"example": "C3:5D:A2:4A:30:F6:52:27:1F:C4:30:16:79:99:DD:60:8A:D4:43:9C:EA:12:94:D7:F4:88:63:CE:A4:73:B6:1A"
 					}
 				},
@@ -51365,16 +51799,51 @@
 					"updatedAt",
 					"name",
 					"description",
+					"format",
 					"publicKey",
 					"certificate",
 					"expiry",
 					"certificateChain",
 					"kind",
+					"purposes",
+					"status",
+					"revokedAt",
+					"revokedBy",
+					"revocationReason",
+					"validity",
+					"usages",
 					"certificationAuthority",
 					"keyType",
 					"keySize",
 					"keyCurve",
 					"fingerprint"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"SshHostKeyImportCommandDTO": {
+				"description": "Command DTO for adding the host key of an SSH server to the store, as a trusted entry.",
+				"properties": {
+					"name": {
+						"type": "string",
+						"description": "The name of the entry.",
+						"example": "SFTP server"
+					},
+					"description": {
+						"type": "string",
+						"description": "A description of the entry.",
+						"example": "Host key of the SFTP server of the plant"
+					},
+					"publicKey": {
+						"type": "string",
+						"description": "The host key, in the OpenSSH format (`<algorithm> <base64 key> [comment]`), as in a `.pub` file, or a line of a\n`known_hosts` file (`<host> <algorithm> <base64 key>`).",
+						"example": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"
+					}
+				},
+				"required": [
+					"name",
+					"description",
+					"publicKey"
 				],
 				"type": "object",
 				"additionalProperties": false
@@ -58771,7 +59240,7 @@
 						}
 					}
 				},
-				"description": "Retrieves a list of all available certificates",
+				"description": "Retrieves the certificates of the store (X.509 certificates and host keys of SSH servers, revoked ones included), with\ntheir validity and what uses them",
 				"summary": "List all certificates",
 				"tags": [
 					"Certificates"
@@ -58944,6 +59413,10 @@
 										"type": "string",
 										"description": "The passphrase used to decrypt the private key, if it is encrypted"
 									},
+									"purposes": {
+										"type": "string",
+										"description": "The purposes of a certificate imported with its private key, comma-separated (`server-authentication`,\n`client-authentication`): read from its extended key usages when omitted"
+									},
 									"certificate": {
 										"type": "string",
 										"format": "binary",
@@ -58973,6 +59446,102 @@
 				}
 			}
 		},
+		"/api/certificates/ssh-host-keys": {
+			"post": {
+				"operationId": "ImportSshHostKey",
+				"responses": {
+					"201": {
+						"description": "SSH host key imported successfully",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/CertificateDTO"
+								}
+							}
+						}
+					}
+				},
+				"description": "Adds the host key of an SSH server to the store, as a trusted entry: the SFTP connectors validate their server against\nit",
+				"summary": "Import SSH host key",
+				"tags": [
+					"Certificates"
+				],
+				"security": [],
+				"parameters": [],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/SshHostKeyImportCommandDTO"
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/certificates/{certificateId}/revoke": {
+			"post": {
+				"operationId": "Revoke",
+				"responses": {
+					"204": {
+						"description": "Certificate revoked successfully"
+					}
+				},
+				"description": "Revokes a certificate: it stays in the store, but is never presented nor trusted any more, and cannot be imported or\ntrusted again. The connectors and history queries using it are restarted, and refuse to connect until another\ncertificate is selected. A certificate revoked by mistake can be reinstated.",
+				"summary": "Revoke certificate",
+				"tags": [
+					"Certificates"
+				],
+				"security": [],
+				"parameters": [
+					{
+						"in": "path",
+						"name": "certificateId",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/CertificateRevokeCommandDTO"
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/certificates/{certificateId}/reinstate": {
+			"post": {
+				"operationId": "Reinstate",
+				"responses": {
+					"204": {
+						"description": "Certificate reinstated successfully"
+					}
+				},
+				"description": "Reinstates a certificate revoked by mistake: it is active again, and the connectors and history queries still selecting\nit are restarted to use it.",
+				"summary": "Reinstate certificate",
+				"tags": [
+					"Certificates"
+				],
+				"security": [],
+				"parameters": [
+					{
+						"in": "path",
+						"name": "certificateId",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				]
+			}
+		},
 		"/api/certificates/{certificateId}/export": {
 			"get": {
 				"operationId": "ExportCertificate",
@@ -58981,7 +59550,7 @@
 						"description": "Certificate exported successfully"
 					}
 				},
-				"description": "Exports a certificate, optionally including its CA chain",
+				"description": "Exports a certificate, optionally including its CA chain. The host key of an SSH server is exported in the OpenSSH\nformat, whatever the format asked.",
 				"summary": "Export certificate",
 				"tags": [
 					"Certificates"

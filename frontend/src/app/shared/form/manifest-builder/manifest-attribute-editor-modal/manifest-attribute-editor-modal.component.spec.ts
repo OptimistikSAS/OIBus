@@ -200,7 +200,18 @@ describe('ManifestAttributeEditorModalComponent', () => {
       },
       { attribute: { type: 'secret', key: 'k', translationKey: 't', validators: [], displayProperties } },
       { attribute: { type: 'instant', key: 'k', translationKey: 't', validators: [], displayProperties } },
-      { attribute: { type: 'certificate', key: 'k', translationKey: 't', validators: [], displayProperties } },
+      {
+        attribute: {
+          type: 'certificate',
+          key: 'k',
+          translationKey: 't',
+          // kept as they are: the editor does not edit them
+          purpose: 'trust',
+          format: 'ssh',
+          validators: [],
+          displayProperties
+        }
+      },
       {
         attribute: {
           type: 'object',

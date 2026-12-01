@@ -190,7 +190,7 @@ const manifest: NorthConnectorManifest = {
             type: 'certificate',
             key: 'trustedCertificateId',
             translationKey: 'configuration.oibus.manifest.north.oianalytics.specific-settings.trusted-certificate-id',
-            trusted: true,
+            purpose: 'trust',
             validators: [],
             displayProperties: {
               row: 0,
@@ -288,6 +288,7 @@ const manifest: NorthConnectorManifest = {
             type: 'certificate',
             key: 'certificateId',
             translationKey: 'configuration.oibus.manifest.north.oianalytics.specific-settings.certificate-id',
+            purpose: 'client-authentication',
             keyTypes: ['rsa'],
             validators: [],
             displayProperties: {

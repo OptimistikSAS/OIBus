@@ -304,7 +304,9 @@ export const createSessionConfigs = async (
   isServerTrusted: (identity: ServerIdentity) => boolean
 ) => {
   const { provider, applicationUri } = await getOPCUACertificate(
-    settings.certificateId ? certificateService.getKeyPair(settings.certificateId, OPCUA_CERTIFICATE_KEY_TYPES) : null
+    settings.certificateId
+      ? certificateService.getKeyPair(settings.certificateId, 'client-authentication', OPCUA_CERTIFICATE_KEY_TYPES)
+      : null
   );
   const options: OPCUAClientOptions = {
     applicationName: 'OIBus',
@@ -343,6 +345,7 @@ export const createSessionConfigs = async (
       // The certificate identifying the user, from the store: it is not the one securing the connection
       const { certificate, privateKey } = certificateService.getKeyPair(
         settings.authentication.certificateId!,
+        'client-authentication',
         OPCUA_CERTIFICATE_KEY_TYPES
       );
       userIdentity = {

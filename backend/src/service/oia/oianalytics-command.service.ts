@@ -50,8 +50,10 @@ import {
   OIBusImportCertificateCommand,
   OIBusImportConfigurationCommand,
   OIBusOpenInteractiveSessionCommand,
+  OIBusReinstateCertificateCommand,
   OIBusRestartEngineCommand,
   OIBusRetrieveLogsDatabaseCommand,
+  OIBusRevokeCertificateCommand,
   OIBusSearchHistoryCacheContentCommand,
   OIBusSearchNorthCacheContentCommand,
   OIBusSetpointCommand,
@@ -457,6 +459,12 @@ export default class OIAnalyticsCommandService {
           break;
         case 'delete-certificate':
           await this.executeDeleteCertificateCommand(command);
+          break;
+        case 'revoke-certificate':
+          await this.executeRevokeCertificateCommand(command);
+          break;
+        case 'reinstate-certificate':
+          await this.executeReinstateCertificateCommand(command);
           break;
         case 'create-south':
           {
@@ -923,6 +931,17 @@ export default class OIAnalyticsCommandService {
     if (typeof content.certificate !== 'string' || !content.certificate.trim()) {
       throw new Error('The certificate to import is missing');
     }
+    if (content.format === 'ssh') {
+      if (content.kind !== 'trusted' || content.privateKey || content.certificateChain) {
+        throw new Error('The host key of an SSH server is imported as a trusted entry, without private key nor chain');
+      }
+      await this.certificateService.importSshHostKey(
+        { name: content.name, description: content.description ?? '', publicKey: content.certificate },
+        'oianalytics'
+      );
+      this.oIAnalyticsCommandRepository.markAsCompleted(command.id, DateTime.now().toUTC().toISO(), 'SSH host key imported successfully');
+      return;
+    }
     const keyPair = content.kind === 'key-pair';
     if (keyPair && !content.privateKey) {
       throw new Error('The private key of the certificate to import is missing');
@@ -942,7 +961,8 @@ export default class OIAnalyticsCommandService {
         certificateContent: Buffer.from(content.certificate, 'utf8'),
         privateKeyContent: privateKey === null ? null : Buffer.from(privateKey, 'utf8'),
         privateKeyPassphrase,
-        certificateChainContent: keyPair && content.certificateChain ? Buffer.from(content.certificateChain, 'utf8') : null
+        certificateChainContent: keyPair && content.certificateChain ? Buffer.from(content.certificateChain, 'utf8') : null,
+        purposes: content.purposes ?? null
       },
       'oianalytics'
     );
@@ -957,6 +977,16 @@ export default class OIAnalyticsCommandService {
   private async executeDeleteCertificateCommand(command: OIBusDeleteCertificateCommand) {
     await this.certificateService.delete(command.certificateId, 'oianalytics');
     this.oIAnalyticsCommandRepository.markAsCompleted(command.id, DateTime.now().toUTC().toISO(), 'Certificate deleted successfully');
+  }
+
+  private async executeRevokeCertificateCommand(command: OIBusRevokeCertificateCommand) {
+    await this.certificateService.revoke(command.certificateId, command.commandContent.reason ?? null, 'oianalytics');
+    this.oIAnalyticsCommandRepository.markAsCompleted(command.id, DateTime.now().toUTC().toISO(), 'Certificate revoked successfully');
+  }
+
+  private async executeReinstateCertificateCommand(command: OIBusReinstateCertificateCommand) {
+    await this.certificateService.reinstate(command.certificateId, 'oianalytics');
+    this.oIAnalyticsCommandRepository.markAsCompleted(command.id, DateTime.now().toUTC().toISO(), 'Certificate reinstated successfully');
   }
 
   private decryptSouthSettings(
@@ -1746,6 +1776,19 @@ export const toOIBusCommandDTO = (command: OIBusCommand): OIBusCommandDTO => {
         ...toBaseOIBusCommandDTO(command),
         type: command.type,
         certificateId: command.certificateId
+      };
+    case 'reinstate-certificate':
+      return {
+        ...toBaseOIBusCommandDTO(command),
+        type: command.type,
+        certificateId: command.certificateId
+      };
+    case 'revoke-certificate':
+      return {
+        ...toBaseOIBusCommandDTO(command),
+        type: command.type,
+        certificateId: command.certificateId,
+        commandContent: command.commandContent
       };
     case 'create-south':
       return {

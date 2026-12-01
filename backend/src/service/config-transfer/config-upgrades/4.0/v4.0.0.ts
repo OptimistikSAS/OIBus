@@ -10,7 +10,7 @@ import recordListToMqttManifest from '../../../../transformers/record-list/recor
 import recordListToOianalyticsManifest from '../../../../transformers/record-list/record-list-to-oianalytics/manifest';
 import recordListToOpcuaManifest from '../../../../transformers/record-list/record-list-to-opcua/manifest';
 import { generateRandomId } from '../../../utils';
-import { describeCertificate } from '../../../utils-certificate';
+import { describeCertificate, purposesFromExtendedKeyUsages } from '../../../utils-certificate';
 import {
   ConfigUpgrade,
   forEachHistoryQuery,
@@ -603,6 +603,71 @@ export function getCertificationAuthorityFile(
  * see `getCertificationAuthorityFile`), or awaits a review as well when the file could not be added. The others keep the
  * standard validation. `null` for the other connectors.
  */
+/**
+ * The purposes of a certificate of the store, as the 4.0 upgrade gives them (shared with its migration): `trust` for a
+ * trusted certificate; for a certificate presented with its private key, the ones of its extended key usages (both without
+ * any, or with neither of them, as the certificates OIBus generates have both), and the ones of what uses it (the web server
+ * presents it as a server, a connector as a client)
+ */
+export function toCertificatePurposes(
+  kind: string,
+  certificatePem: string,
+  usedByWebServer: boolean,
+  usedByConnector: boolean
+): Array<string> {
+  if (kind === 'trusted') {
+    return ['trust'];
+  }
+  const purposes = new Set<string>(purposesFromExtendedKeyUsages(certificatePem));
+  if (usedByWebServer) purposes.add('server-authentication');
+  if (usedByConnector) purposes.add('client-authentication');
+  return ['server-authentication', 'client-authentication'].filter(purpose => purposes.has(purpose));
+}
+
+/** The ids of the certificates the settings present, by their `certificateId` keys, at any depth */
+export function collectPresentedCertificateIds(value: unknown, ids: Set<string>): void {
+  if (Array.isArray(value)) {
+    value.forEach(element => collectPresentedCertificateIds(element, ids));
+  } else if (value && typeof value === 'object') {
+    for (const [key, child] of Object.entries(value)) {
+      if (key === 'certificateId' && typeof child === 'string') {
+        ids.add(child);
+      } else {
+        collectPresentedCertificateIds(child, ids);
+      }
+    }
+  }
+}
+
+/**
+ * The certificates gain their purposes (see `toCertificatePurposes`), from what uses them once the connectors are upgraded
+ */
+function addCertificatePurposes(config: JsonObject): void {
+  const https = (((config.engine as JsonObject | undefined)?.settings as JsonObject | undefined)?.webServer as JsonObject | undefined)
+    ?.https as JsonObject | undefined;
+  const webServerCertificateId = https?.certificateSource === 'store' ? https.certificateId : null;
+  const connectorCertificateIds = new Set<string>();
+  forEachSouth(config, null, south => collectPresentedCertificateIds((south.settings as JsonObject).settings, connectorCertificateIds));
+  forEachNorth(config, null, north => collectPresentedCertificateIds((north.settings as JsonObject).settings, connectorCertificateIds));
+  forEachHistoryQuery(config, null, settings => {
+    collectPresentedCertificateIds(settings.southSettings, connectorCertificateIds);
+    collectPresentedCertificateIds(settings.northSettings, connectorCertificateIds);
+  });
+  for (const certificate of asObjects(config.certificates)) {
+    const id = certificate.oIBusInternalId as string;
+    setMissing(
+      certificate.settings as JsonObject,
+      'purposes',
+      toCertificatePurposes(
+        String((certificate.settings as JsonObject).kind),
+        String((certificate.settings as JsonObject).certificate ?? ''),
+        webServerCertificateId === id,
+        connectorCertificateIds.has(id)
+      )
+    );
+  }
+}
+
 export function toCertificateValidation(
   type: string,
   side: 'south' | 'north',
@@ -2017,7 +2082,8 @@ export const upgrade: ConfigUpgrade = {
     'communication certificate; ' +
     'add the trust in the identity of the server of the connectors and history queries, none yet: a user trusts the ' +
     'identity of their server; ' +
-    'add the kind of the certificates of the store, which are all presented by OIBus with their private key; ' +
+    'add the kind of the certificates of the store, which are all presented by OIBus with their private key, their format, ' +
+    'their purposes (from their extended key usages) and their status (active); ' +
     'validate the certificate of the server of the REST, OIAnalytics, MQTT and PostgreSQL connectors with the standard ' +
     'validation, or against a certificate of the store, to select, for the ones which accepted any certificate',
   apply: config => {
@@ -2040,6 +2106,13 @@ export const upgrade: ConfigUpgrade = {
       setMissing(settings, 'keyType', keyType);
       setMissing(settings, 'keySize', keySize);
       setMissing(settings, 'keyCurve', keyCurve);
+      // Every certificate exported until now is an active X.509 certificate, presented as its extended key usages tell
+      setMissing(settings, 'format', 'x509');
+      // the purposes are given once the connectors using them are upgraded (see `addCertificatePurposes`)
+      setMissing(settings, 'status', 'active');
+      setMissing(settings, 'revokedAt', null);
+      setMissing(settings, 'revokedBy', null);
+      setMissing(settings, 'revocationReason', null);
     }
 
     migrateSqlSouthItems(config, catalog);
@@ -2144,6 +2217,7 @@ export const upgrade: ConfigUpgrade = {
     removePiAgentSettings(config);
     addServerTrust(config);
     useTrustedCertificates(config);
+    addCertificatePurposes(config);
     forEachNorth(config, null, north => addFolderMaxSizes((north.settings as JsonObject).caching as JsonObject | undefined));
     forEachHistoryQuery(config, null, settings => addFolderMaxSizes(settings.caching as JsonObject | undefined));
 

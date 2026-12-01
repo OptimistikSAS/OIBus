@@ -105,7 +105,7 @@ describe('NorthREST', () => {
 
   it('should validate the certificate of the server against the trusted certificate of the store', async () => {
     const pem = (await createTestCertificate('CA', { ca: true })).certificate;
-    certificateService.findById.mock.mockImplementation(() => ({ ...testData.certificates.list[0], certificate: pem }));
+    certificateService.getTrustedCertificate.mock.mockImplementation(() => ({ ...testData.certificates.list[0], certificate: pem }));
     createNorth({ certificateValidation: 'trusted', trustedCertificateId: 'trustedId' });
 
     await north.testConnection();

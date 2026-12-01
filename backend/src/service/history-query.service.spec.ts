@@ -183,6 +183,11 @@ describe('History Query service', () => {
     await service.create(testData.historyQueries.command, testData.south.list[0].id, undefined, undefined, 'userTest');
     assert.strictEqual(retrieveSecrets.mock.calls.length, 1);
     assert.strictEqual(historyQueryRepository.saveHistory.mock.calls.length, 1);
+    // the certificates both sides select are checked
+    assert.deepStrictEqual(
+      southService.checkSettingsCertificates.mock.calls.map(call => call.arguments[2]),
+      [`History query "${testData.historyQueries.command.name}" (South)`, `History query "${testData.historyQueries.command.name}" (North)`]
+    );
     assert.strictEqual(oIAnalyticsMessageService.createFullHistoryQueriesMessageIfNotPending.mock.calls.length, 1);
     assert.strictEqual(engine.createHistoryQuery.mock.calls.length, 1);
   });

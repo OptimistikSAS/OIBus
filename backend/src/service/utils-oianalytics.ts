@@ -89,7 +89,11 @@ export const getAuthorizationOptions = async (
       const cacheKey = `aad-certificate|${specificSettings!.tenantId}|${specificSettings!.clientId}|${specificSettings!.certificateId}|${specificSettings!.scope}`;
       let credential = credentialCache.get(cacheKey);
       if (!credential) {
-        const { certificate, privateKey } = certificateService.getKeyPair(specificSettings!.certificateId!, AZURE_CERTIFICATE_KEY_TYPES);
+        const { certificate, privateKey } = certificateService.getKeyPair(
+          specificSettings!.certificateId!,
+          'client-authentication',
+          AZURE_CERTIFICATE_KEY_TYPES
+        );
         credential = new ClientCertificateCredential(specificSettings!.tenantId!, specificSettings!.clientId!, {
           certificate: `${certificate}\n${privateKey}`
         });

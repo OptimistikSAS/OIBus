@@ -268,7 +268,7 @@ export default class OIBusService {
       throw new OIBusValidationError(`Certificate "${certificateId}" not found`);
     }
     try {
-      return this.certificateService.getKeyPair(certificateId);
+      return this.certificateService.getKeyPair(certificateId, 'server-authentication');
     } catch (error: unknown) {
       if (error instanceof NotFoundError) {
         throw new OIBusValidationError(`Certificate "${certificateId}" not found`);
