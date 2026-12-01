@@ -3,52 +3,8 @@
     <div class="row justify-content-center mb-2">
       <div class="col-md-10 col-lg-8">
         <div class="oib-page-header">
-          <div>
-            <h1 translate="engine.title"></h1>
-            <div class="oib-page-meta">
-              <span id="engine-name">{{ settings.general.name }}</span>
-            </div>
-            @if (settings.general.description) {
-              <p class="oib-page-description" id="engine-description">{{ settings.general.description }}</p>
-            }
-          </div>
-          <div class="oib-page-actions">
-            <a class="btn btn-subtle" id="oianalytics-module" routerLink="oianalytics">
-              <span class="fa-solid fa-gear me-1" aria-hidden="true"></span>
-              <span translate="engine.oianalytics"></span>
-            </a>
-            <button
-              (click)="exportConfig()"
-              type="button"
-              [disabled]="exporting.isPending | async"
-              class="btn btn-subtle"
-              id="export-config"
-            >
-              @if (exporting.isPending | async) {
-                <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
-              } @else {
-                <span class="fa-solid fa-download me-1" aria-hidden="true"></span>
-              }
-              <span translate="engine.config-transfer.export"></span>
-            </button>
-            <button (click)="openImportConfigModal()" type="button" class="btn btn-subtle" id="import-config">
-              <span class="fa-solid fa-upload me-1" aria-hidden="true"></span>
-              <span translate="engine.config-transfer.import.button"></span>
-            </button>
-            <button (click)="restart()" type="button" [disabled]="restarting.isPending | async" class="btn btn-subtle" id="restart">
-              @if (restarting.isPending | async) {
-                <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
-              } @else {
-                <span class="fa-solid fa-arrow-rotate-right me-1" aria-hidden="true"></span>
-              }
-              <span translate="engine.restart"></span>
-            </button>
-          </div>
+          <h1 translate="engine.title"></h1>
         </div>
-        <!-- Engine metrics -->
-        @if (metrics()) {
-          <oib-engine-metrics [metrics]="metrics()!" />
-        }
         <section class="oib-panel">
           <div class="oib-section-title">
             <h5 translate="engine.general-settings.title"></h5>
@@ -72,6 +28,54 @@
             >
               <i class="fa-solid fa-history" aria-hidden="true"></i>
             </button>
+            <!-- The actions on the whole OIBus, seldom used -->
+            <div ngbDropdown class="d-inline-block" placement="bottom-end">
+              <button
+                type="button"
+                class="btn btn-subtle btn-sm oib-menu-toggle"
+                id="advanced-actions"
+                ngbDropdownToggle
+                [ngbTooltip]="'engine.advanced-actions' | translate"
+                [attr.aria-label]="'engine.advanced-actions' | translate"
+              >
+                @if (actionPending()) {
+                  <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                } @else {
+                  <span class="fa-solid fa-ellipsis" aria-hidden="true"></span>
+                }
+              </button>
+              <div ngbDropdownMenu>
+                <button
+                  type="button"
+                  ngbDropdownItem
+                  id="export-config"
+                  [disabled]="!!(exporting.isPending | async)"
+                  (click)="exportConfig()"
+                >
+                  <span class="fa-solid fa-download me-2" aria-hidden="true"></span>
+                  <span translate="engine.config-transfer.export"></span>
+                </button>
+                <button type="button" ngbDropdownItem id="import-config" (click)="openImportConfigModal()">
+                  <span class="fa-solid fa-upload me-2" aria-hidden="true"></span>
+                  <span translate="engine.config-transfer.import.button"></span>
+                </button>
+                <div class="dropdown-divider"></div>
+                <button
+                  type="button"
+                  ngbDropdownItem
+                  id="memory-dump"
+                  [disabled]="!!(dumpingMemory.isPending | async)"
+                  (click)="dumpMemory()"
+                >
+                  <span class="fa-solid fa-memory me-2" aria-hidden="true"></span>
+                  <span translate="engine.memory-dump"></span>
+                </button>
+                <button type="button" ngbDropdownItem id="restart" [disabled]="!!(restarting.isPending | async)" (click)="restart()">
+                  <span class="fa-solid fa-arrow-rotate-right me-2" aria-hidden="true"></span>
+                  <span translate="engine.restart"></span>
+                </button>
+              </div>
+            </div>
           </div>
           <dl class="oib-summary engine-settings">
             <div class="oib-summary-entry">
@@ -85,122 +89,79 @@
               </div>
             }
           </dl>
-        </section>
-        <section class="oib-panel">
-          <div class="oib-section-title">
-            <h5 translate="engine.web-server-settings.title"></h5>
-            <button
-              type="button"
-              class="btn btn-subtle btn-sm"
-              id="edit-web-server-button"
-              (click)="openWebServerModal()"
-              [attr.aria-label]="'engine.tooltips.edit' | translate"
-            >
-              <i class="fa-solid fa-pencil me-1" aria-hidden="true"></i>
-              <span translate="common.edit"></span>
-            </button>
-            <button
-              type="button"
-              class="btn btn-subtle btn-sm"
-              id="show-audit-web-server-button"
-              (click)="showAudit('engine_web_server')"
-              [ngbTooltip]="'engine.tooltips.audit' | translate"
-              [attr.aria-label]="'engine.tooltips.audit' | translate"
-            >
-              <i class="fa-solid fa-history" aria-hidden="true"></i>
-            </button>
-          </div>
-          <dl class="oib-summary engine-settings">
-            <div class="oib-summary-entry">
-              <dt translate="engine.general-settings.port"></dt>
-              <dd>{{ settings.webServer.port }}</dd>
-            </div>
-            <div class="oib-summary-entry">
-              <dt translate="engine.web-server-settings.auth-token-duration"></dt>
-              <dd [translate]="authTokenDurationLabelKey(settings.webServer.authTokenDuration)"></dd>
-            </div>
-            <div class="oib-summary-entry">
-              <dt translate="engine.web-server-settings.https"></dt>
-              @if (httpsCertificate(); as certificate) {
-                <dd>{{ certificate }}</dd>
+          <!-- The pages of what the engine is linked to, and of the resources shared by the connectors -->
+          <div class="engine-links">
+            <a class="engine-link" id="oianalytics-module" routerLink="oianalytics">
+              <span class="engine-link-title" translate="engine.oianalytics"></span>
+              <span class="engine-link-value">
+                @if (registration(); as reg) {
+                  <span class="oib-status-badge" id="registration-status">
+                    @switch (reg.status) {
+                      @case ('REGISTERED') {
+                        <span class="fa-solid fa-check-circle status-green" aria-hidden="true"></span>
+                      }
+                      @case ('PENDING') {
+                        <span class="fa-solid fa-hourglass-half status-yellow" aria-hidden="true"></span>
+                      }
+                      @default {
+                        <span class="fa-solid fa-minus-circle status-grey" aria-hidden="true"></span>
+                      }
+                    }
+                    <span [translate]="'oia-module.registration.status.' + reg.status"></span>
+                  </span>
+                }
+              </span>
+              @if (registeredHost(); as host) {
+                <span class="engine-link-detail" id="registration-host">{{ host }}</span>
               } @else {
-                <dd translate="engine.web-server-settings.https-disabled"></dd>
+                <span class="engine-link-detail" translate="engine.general-settings.oianalytics-description"></span>
               }
-            </div>
-            <div class="oib-summary-entry">
-              <dt translate="engine.allowed-addresses.title"></dt>
-              <ng-container
-                *ngTemplateOutlet="
-                  allowedAddresses;
-                  context: { $implicit: settings.webServer.allowedAddresses, id: 'web-server-allowed-addresses' }
-                "
-              />
-            </div>
-            <div class="oib-summary-entry">
-              <dt translate="engine.web-server-settings.content-endpoint"></dt>
-              <dd
-                id="content-endpoint"
-                [translate]="settings.webServer.contentEndpoint.enabled ? 'common.enabled' : 'common.disabled'"
-              ></dd>
-            </div>
-            @if (settings.webServer.contentEndpoint.enabled) {
-              <div class="oib-summary-entry">
-                <dt translate="engine.web-server-settings.content-endpoint-allowed-addresses"></dt>
-                <ng-container
-                  *ngTemplateOutlet="
-                    allowedAddresses;
-                    context: { $implicit: settings.webServer.contentEndpoint.allowedAddresses, id: 'content-endpoint-allowed-addresses' }
-                  "
-                />
-              </div>
-            }
-          </dl>
-        </section>
-        <section class="oib-panel">
-          <div class="oib-section-title">
-            <h5 translate="engine.proxy-settings.title"></h5>
-            <button
-              type="button"
-              class="btn btn-subtle btn-sm"
-              id="edit-proxy-button"
-              (click)="openProxyModal()"
-              [attr.aria-label]="'engine.tooltips.edit' | translate"
-            >
-              <i class="fa-solid fa-pencil me-1" aria-hidden="true"></i>
-              <span translate="common.edit"></span>
-            </button>
-            <button
-              type="button"
-              class="btn btn-subtle btn-sm"
-              id="show-audit-proxy-button"
-              (click)="showAudit('engine_proxy_server')"
-              [ngbTooltip]="'engine.tooltips.audit' | translate"
-              [attr.aria-label]="'engine.tooltips.audit' | translate"
-            >
-              <i class="fa-solid fa-history" aria-hidden="true"></i>
-            </button>
+              <span class="fa-solid fa-chevron-right engine-link-arrow" aria-hidden="true"></span>
+            </a>
+            <a class="engine-link" id="certificate-store-link" routerLink="/certificates">
+              <span class="engine-link-title" translate="engine.general-settings.certificate-store"></span>
+              <span class="engine-link-value">
+                <span id="certificate-count">{{ certificateTotal() }}</span>
+                @if (certificatesToRenew(); as toRenew) {
+                  <span class="oib-status-badge" id="certificates-to-renew">
+                    <span class="fa-solid fa-triangle-exclamation status-yellow" aria-hidden="true"></span>
+                    <span translate="engine.general-settings.certificates-to-renew" [translateParams]="{ count: toRenew }"></span>
+                  </span>
+                }
+              </span>
+              <span class="engine-link-detail" id="certificate-store">
+                @for (count of certificateCounts(); track count.kind) {
+                  <span class="certificate-count">
+                    <span [translate]="'engine.general-settings.certificate-kinds.' + count.kind"></span>: {{ count.count }}</span
+                  >{{ $last ? '' : ' · ' }}
+                } @empty {
+                  <span translate="engine.general-settings.no-certificate"></span>
+                }
+                @if (revokedCertificates(); as revoked) {
+                  <span id="revoked-certificates"
+                    >{{ certificateCounts().length ? ' · ' : ' '
+                    }}{{ 'engine.general-settings.revoked-certificates' | translate: { count: revoked } }}</span
+                  >
+                }
+              </span>
+              <span class="fa-solid fa-chevron-right engine-link-arrow" aria-hidden="true"></span>
+            </a>
+            <a class="engine-link" id="scan-modes-link" routerLink="scan-modes">
+              <span class="engine-link-title" translate="engine.scan-mode.list"></span>
+              <span class="engine-link-value" id="scan-mode-count">{{ scanModeCount() }}</span>
+              <span class="engine-link-detail" translate="engine.general-settings.scan-modes-description"></span>
+              <span class="fa-solid fa-chevron-right engine-link-arrow" aria-hidden="true"></span>
+            </a>
+            <a class="engine-link" id="transformers-link" routerLink="transformers">
+              <span class="engine-link-title" translate="configuration.oibus.manifest.transformers.list"></span>
+              <span class="engine-link-value" id="transformer-count">{{ transformerCount() }}</span>
+              <span class="engine-link-detail" translate="engine.general-settings.transformers-description"></span>
+              <span class="fa-solid fa-chevron-right engine-link-arrow" aria-hidden="true"></span>
+            </a>
           </div>
-          <dl class="oib-summary engine-settings">
-            <div class="oib-summary-entry">
-              <dt translate="engine.proxy-settings.title"></dt>
-              @if (settings.proxyServer.enabled) {
-                <dd translate="engine.proxy-settings.enabled-details" [translateParams]="{ port: settings.proxyServer.port }"></dd>
-              } @else {
-                <dd translate="engine.proxy-settings.disabled-details"></dd>
-              }
-            </div>
-            @if (settings.proxyServer.enabled) {
-              <div class="oib-summary-entry">
-                <dt translate="engine.allowed-addresses.title"></dt>
-                <ng-container
-                  *ngTemplateOutlet="
-                    allowedAddresses;
-                    context: { $implicit: settings.proxyServer.allowedAddresses, id: 'proxy-allowed-addresses' }
-                  "
-                />
-              </div>
-            }
-          </dl>
+          @if (metrics(); as metrics) {
+            <oib-engine-metrics class="d-block mt-4" [metrics]="metrics" />
+          }
         </section>
         <section class="oib-panel">
           <div class="oib-section-title">
@@ -227,62 +188,193 @@
             </button>
           </div>
           <dl class="oib-summary engine-settings">
-            <div class="oib-summary-entry">
-              <dt translate="engine.logger.console.level"></dt>
-              <dd>{{ settings.logger.console.level | logLevelsEnum }}</dd>
-            </div>
-            <div class="oib-summary-entry">
-              <dt translate="engine.logger.file.level"></dt>
-              <dd>{{ settings.logger.file.level | logLevelsEnum }}</dd>
-            </div>
-            <div class="oib-summary-entry">
-              <dt translate="engine.logger.database.level"></dt>
-              <dd>{{ settings.logger.database.level | logLevelsEnum }}</dd>
-            </div>
-            <div class="oib-summary-entry">
-              <dt translate="engine.logger.loki.level"></dt>
-              <dd>{{ settings.logger.loki.level | logLevelsEnum }}</dd>
-            </div>
-            <div class="oib-summary-entry">
-              <dt translate="engine.logger.syslog.level"></dt>
-              <dd>{{ settings.logger.syslog.level | logLevelsEnum }}</dd>
-            </div>
-            <div class="oib-summary-entry">
-              <dt translate="engine.logger.oia.level"></dt>
-              <dd>{{ settings.logger.oia.level | logLevelsEnum }}</dd>
-            </div>
-            <div class="oib-summary-entry">
+            <!-- only the loggers which log something -->
+            @for (logger of activeLoggers(); track logger.key) {
+              <div class="oib-summary-entry">
+                <dt [translate]="'engine.logger.' + logger.key + '.level'"></dt>
+                <dd>{{ logger.level | logLevelsEnum }}</dd>
+              </div>
+            } @empty {
+              <div class="oib-summary-entry oib-summary-wide">
+                <dt translate="engine.logger.loggers"></dt>
+                <dd class="oib-summary-empty" id="no-logger" translate="engine.logger.all-silent"></dd>
+              </div>
+            }
+            <div class="oib-summary-entry oib-summary-wide">
               <dt translate="engine.logger.audit-retention-duration"></dt>
-              <dd>{{ settings.auditRetentionDuration || 0 }} {{ 'common.unit.days' | translate }}</dd>
+              <dd class="d-flex align-items-center flex-wrap gap-2">
+                <span id="audit-retention-duration">{{ settings.auditRetentionDuration || 0 }} {{ 'common.unit.days' | translate }}</span>
+                <a class="small" id="audit-log-link" routerLink="/audit">
+                  <span translate="engine.logger.view-audit-log"></span>
+                  <span class="fa-solid fa-arrow-right ms-1" aria-hidden="true"></span>
+                </a>
+              </dd>
             </div>
           </dl>
         </section>
-        <oib-scan-mode-list />
-        <oib-transformer-list />
-        <div class="d-flex justify-content-end">
-          <button (click)="dumpMemory()" type="button" [disabled]="dumpingMemory.isPending | async" class="btn btn-subtle" id="memory-dump">
-            @if (dumpingMemory.isPending | async) {
-              <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
-            } @else {
-              <span class="fa-solid fa-download me-1" aria-hidden="true"></span>
-            }
-            <span translate="engine.memory-dump"></span>
-          </button>
-        </div>
+        <section class="oib-panel">
+          <div class="oib-section-title">
+            <h5 translate="engine.network.title"></h5>
+          </div>
+          <div class="d-flex flex-column gap-4">
+            <div class="oib-summary-group" id="web-server">
+              <div class="oib-summary-group-title d-flex align-items-center gap-1">
+                <span class="me-auto" translate="engine.web-server-settings.title"></span>
+                <button
+                  type="button"
+                  class="btn btn-subtle btn-sm"
+                  id="edit-web-server-button"
+                  (click)="openWebServerModal()"
+                  [attr.aria-label]="'engine.tooltips.edit' | translate"
+                >
+                  <i class="fa-solid fa-pencil me-1" aria-hidden="true"></i>
+                  <span translate="common.edit"></span>
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-subtle btn-sm"
+                  id="show-audit-web-server-button"
+                  (click)="showAudit('engine_web_server')"
+                  [ngbTooltip]="'engine.tooltips.audit' | translate"
+                  [attr.aria-label]="'engine.tooltips.audit' | translate"
+                >
+                  <i class="fa-solid fa-history" aria-hidden="true"></i>
+                </button>
+              </div>
+              <dl class="oib-summary engine-settings">
+                <div class="oib-summary-entry">
+                  <dt translate="engine.web-server-settings.protocol"></dt>
+                  @if (settings.webServer.https.enabled) {
+                    <dd id="web-server-protocol">
+                      HTTPS
+                      @if (httpsCertificate(); as certificate) {
+                        <span class="text-muted">({{ certificate }})</span>
+                      }
+                    </dd>
+                  } @else {
+                    <dd id="web-server-protocol">HTTP</dd>
+                  }
+                </div>
+                <div class="oib-summary-entry">
+                  <dt translate="engine.general-settings.port"></dt>
+                  <dd>{{ settings.webServer.port }}</dd>
+                </div>
+                <div class="oib-summary-entry">
+                  <dt translate="engine.web-server-settings.auth-token-duration"></dt>
+                  <dd [translate]="authTokenDurationLabelKey(settings.webServer.authTokenDuration)"></dd>
+                </div>
+                @if (settings.webServer.allowedAddresses.length) {
+                  <div class="oib-summary-entry">
+                    <dt translate="engine.allowed-addresses.title"></dt>
+                    <ng-container
+                      *ngTemplateOutlet="
+                        allowedAddresses;
+                        context: { $implicit: settings.webServer.allowedAddresses, id: 'web-server-allowed-addresses' }
+                      "
+                    />
+                  </div>
+                }
+                <div class="oib-summary-entry">
+                  <dt translate="engine.web-server-settings.content-endpoint"></dt>
+                  <dd id="content-endpoint">
+                    <span [translate]="settings.webServer.contentEndpoint.enabled ? 'common.enabled' : 'common.disabled'"></span>
+                    <!-- without allowed address, only the local connections reach them -->
+                    @if (settings.webServer.contentEndpoint.enabled && !settings.webServer.contentEndpoint.allowedAddresses.length) {
+                      <span class="text-muted"> · {{ 'engine.allowed-addresses.local-only' | translate }}</span>
+                    }
+                  </dd>
+                </div>
+                @if (settings.webServer.contentEndpoint.enabled && settings.webServer.contentEndpoint.allowedAddresses.length) {
+                  <div class="oib-summary-entry">
+                    <dt translate="engine.web-server-settings.content-endpoint-allowed-addresses"></dt>
+                    <ng-container
+                      *ngTemplateOutlet="
+                        allowedAddresses;
+                        context: {
+                          $implicit: settings.webServer.contentEndpoint.allowedAddresses,
+                          id: 'content-endpoint-allowed-addresses'
+                        }
+                      "
+                    />
+                  </div>
+                }
+              </dl>
+            </div>
+            <div class="oib-summary-group" id="proxy-server">
+              <div class="oib-summary-group-title d-flex align-items-center gap-1">
+                <span class="me-auto" translate="engine.proxy-settings.title"></span>
+                <button
+                  type="button"
+                  class="btn btn-subtle btn-sm"
+                  id="edit-proxy-button"
+                  (click)="openProxyModal()"
+                  [attr.aria-label]="'engine.tooltips.edit' | translate"
+                >
+                  <i class="fa-solid fa-pencil me-1" aria-hidden="true"></i>
+                  <span translate="common.edit"></span>
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-subtle btn-sm"
+                  id="show-audit-proxy-button"
+                  (click)="showAudit('engine_proxy_server')"
+                  [ngbTooltip]="'engine.tooltips.audit' | translate"
+                  [attr.aria-label]="'engine.tooltips.audit' | translate"
+                >
+                  <i class="fa-solid fa-history" aria-hidden="true"></i>
+                </button>
+              </div>
+              <dl class="oib-summary engine-settings">
+                <div class="oib-summary-entry">
+                  <dt translate="engine.proxy-settings.title"></dt>
+                  @if (settings.proxyServer.enabled) {
+                    <dd id="proxy-status">
+                      <span
+                        translate="engine.proxy-settings.enabled-details"
+                        [translateParams]="{ port: settings.proxyServer.port }"
+                      ></span>
+                      <!-- without allowed address, only the local connections reach it -->
+                      @if (!settings.proxyServer.allowedAddresses.length) {
+                        <span class="text-muted"> · {{ 'engine.allowed-addresses.local-only' | translate }}</span>
+                      }
+                    </dd>
+                  } @else {
+                    <dd translate="engine.proxy-settings.disabled-details"></dd>
+                  }
+                </div>
+                @if (settings.proxyServer.enabled) {
+                  @if (settings.proxyServer.forward.enabled) {
+                    <div class="oib-summary-entry">
+                      <dt translate="engine.proxy-settings.forward-proxy"></dt>
+                      <dd id="forward-proxy">{{ settings.proxyServer.forward.url }}</dd>
+                    </div>
+                  }
+                  @if (settings.proxyServer.allowedAddresses.length) {
+                    <div class="oib-summary-entry">
+                      <dt translate="engine.allowed-addresses.title"></dt>
+                      <ng-container
+                        *ngTemplateOutlet="
+                          allowedAddresses;
+                          context: { $implicit: settings.proxyServer.allowedAddresses, id: 'proxy-allowed-addresses' }
+                        "
+                      />
+                    </div>
+                  }
+                }
+              </dl>
+            </div>
+          </div>
+        </section>
       </div>
     </div>
   </div>
 }
 
-<!-- The allowed addresses of a service, local connections being always allowed -->
+<!-- The allowed addresses of a service, shown only when some are -->
 <ng-template #allowedAddresses let-addresses let-id="id">
-  @if (addresses.length) {
-    <dd [id]="id">
-      @for (allowed of addresses; track allowed.address) {
-        <span [title]="allowed.description">{{ allowed.address }}</span>{{ $last ? '' : ', ' }}
-      }
-    </dd>
-  } @else {
-    <dd [id]="id" translate="engine.allowed-addresses.local-only"></dd>
-  }
+  <dd [id]="id">
+    @for (allowed of addresses; track allowed.address) {
+      <span [title]="allowed.description">{{ allowed.address }}</span>{{ $last ? '' : ', ' }}
+    }
+  </dd>
 </ng-template>

@@ -78,7 +78,7 @@ describe('ScanModeListComponent', () => {
     });
 
     test('should display a list of scan modes, excluding subscription', async () => {
-      await expect.element(tester.root).toMatchTextContent('Scan mode(2)');
+      await expect.element(tester.root).toMatchTextContent('Scan modes(2)');
       await expect.element(tester.rows).toHaveLength(2);
       await expect.element(tester.row(0)).toMatchTextContent('scanMode1my first scanMode');
       await expect.element(tester.row(1)).toMatchTextContent('scanMode2my second scanMode');

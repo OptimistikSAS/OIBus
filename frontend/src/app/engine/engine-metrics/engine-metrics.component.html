@@ -1,4 +1,4 @@
-<!-- On the home page, a box with a link to the engine; on the engine page, a section of the page -->
+<!-- On the home page, a box with a link to the engine; on the engine page, a group of its general settings -->
 @if (displayButton()) {
   <oib-box>
     <ng-template oibBoxTitle>
@@ -26,9 +26,9 @@
     </div>
   </oib-box>
 } @else {
-  <section class="oib-panel">
-    <div class="oib-section-title">
-      <h5 translate="engine.monitoring.title" id="title"></h5>
+  <div class="oib-summary-group">
+    <div class="oib-summary-group-title d-flex align-items-center flex-wrap gap-2">
+      <span class="me-auto" translate="engine.monitoring.title" id="title"></span>
       <ng-container [ngTemplateOutlet]="since" />
       <button type="button" class="btn btn-subtle btn-sm" (click)="resetMetrics()">
         <span class="fa-solid fa-rotate-left me-1" aria-hidden="true"></span>
@@ -36,7 +36,7 @@
       </button>
     </div>
     <ng-container [ngTemplateOutlet]="content" />
-  </section>
+  </div>
 }
 
 <ng-template #since>

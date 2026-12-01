@@ -33,23 +33,17 @@ OIBus 会在首次登录后立即要求您修改此密码，修改前不允许�
 
 引擎页面是 OIBus 全局设置的控制中心。你可以在此处配置：
 
-- 常规设置（名称）
-- [Web 服务器设置](../engine/engine-settings.mdx#web-server)（端口、身份验证时长）
-- [代理服务器](../engine/engine-settings.mdx#proxy-server)
-- [日志参数](../engine/engine-settings.mdx#logging-parameters)
-- [扫描模式](../engine/scan-modes.mdx)
-- [允许的地址](../engine/allowed-addresses.mdx)
-- 证书
-- 转换器
-
-页面顶部的 **OIAnalytics** 按钮会打开 [OIAnalytics 注册](./oianalytics.mdx)设置。
+- 常规设置：名称，以及与引擎相关的每个页面的卡片——[OIAnalytics 注册](./oianalytics.mdx)及其状态、[证书库](../engine/certificates.md)及按类型统计的条目数量、
+  [扫描模式](../engine/scan-modes.mdx)和[自定义转换器](../engine/transformers.mdx)及其数量——然后是 OIBus 进程的指标。该分区的 **⋯** 菜单汇集了针对整个 OIBus 的操作：[配置导出与导入](../engine/config-export-import.mdx)、内存转储和重启
+- [日志参数](../engine/engine-settings.mdx#logging-parameters)：非静默的日志器，以及审计日志保留期限，并附有指向[审计页面](../engine/audit-trail.mdx#the-audit-page)的链接
+- 网络：[Web 服务器](../engine/engine-settings.mdx#web-server)（协议、端口、身份验证时长、[允许的地址](../engine/allowed-addresses.mdx)、内容端点）和[代理服务器](../engine/engine-settings.mdx#proxy-server)
 
 <div style={{ textAlign: 'center' }}>![引擎](@site/static/img/guide/installation/first_access/engine.png)</div>
 
-:::note 重启按钮
-**重启**按钮会停止 OIBus 进程。只有当 OIBus 在 **OIBus 启动器**（`oibus-launcher`）下运行时——这也是已安装系统服务的运行方式——它才会自动重新启动：启动器会检测到 OIBus 进程已退出并再次启动它。
+:::note 重启
+**重启**操作会停止 OIBus 进程。只有当 OIBus 在 **OIBus 启动器**（`oibus-launcher`）下运行时——这也是已安装系统服务的运行方式——它才会自动重新启动：启动器会检测到 OIBus 进程已退出并再次启动它。
 
-如果 `oibus` 二进制文件是直接启动的（例如从终端启动，未使用启动器），点击重启按钮只会停止进程，而不会自动重新拉起它。
+如果 `oibus` 二进制文件是直接启动的（例如从终端启动，未使用启动器），执行重启只会停止进程，而不会自动重新拉起它。
 :::
 
 :::tip 允许远程访问
@@ -61,16 +55,16 @@ OIBus 会在首次登录后立即要求您修改此密码，修改前不允许�
 
 引擎展示页面显示 OIBus 进程的实时资源使用情况，自上次重置指标以来持续跟踪（此页面提供**重置指标**按钮）：
 
-| 指标                             | 描述                                      |
-| -------------------------------- | ----------------------------------------- |
-| **CPU 使用率（最近一秒）**       | 最近一秒的 CPU 使用率。                   |
-| **CPU 使用率（平均）**           | 自上次重置指标以来的滚动平均 CPU 使用率。 |
-| **运行时间**                     | 自 OIBus 进程上次启动以来经过的时间。     |
-| **可用内存**                     | 系统当前可用内存的百分比。                |
-| **内存使用（最小 / 当前 / 最大）** | 自指标重置以来 OIBus 进程占用的常驻内存。 |
-| **堆总量（最小 / 当前 / 最大）** | 为 JavaScript 堆分配的总内存。            |
-| **已用堆（最小 / 当前 / 最大）** | 堆中实际使用的内存。                      |
-| **外部内存（最小 / 当前 / 最大）** | 原生扩展（如 C++ 绑定）使用的内存。       |
+| 指标                                 | 描述                                      |
+| ------------------------------------ | ----------------------------------------- |
+| **CPU 使用率（最近一秒）**           | 最近一秒的 CPU 使用率。                   |
+| **CPU 使用率（平均）**               | 自上次重置指标以来的滚动平均 CPU 使用率。 |
+| **运行时间**                         | 自 OIBus 进程上次启动以来经过的时间。     |
+| **可用内存**                         | 系统当前可用内存的百分比。                |
+| **内存使用（最小 / 当前 / 最大）**   | 自指标重置以来 OIBus 进程占用的常驻内存。 |
+| **堆总量（最小 / 当前 / 最大）**     | 为 JavaScript 堆分配的总内存。            |
+| **已用堆（最小 / 当前 / 最大）**     | 堆中实际使用的内存。                      |
+| **外部内存（最小 / 当前 / 最大）**   | 原生扩展（如 C++ 绑定）使用的内存。       |
 | **数组缓冲区（最小 / 当前 / 最大）** | 为二进制数据缓冲区分配的内存。            |
 
 ## 北向连接器 {#north-connectors}

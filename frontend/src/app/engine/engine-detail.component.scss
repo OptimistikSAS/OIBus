@@ -1,0 +1,77 @@
+@import '../../common';
+
+// The pages of what the engine is linked to (OIAnalytics) and of the resources shared by the connectors, as cards
+.engine-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.engine-link {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.75rem 2.5rem 0.75rem 1rem;
+  border: 1px solid $lightGrey;
+  border-radius: 0.75rem;
+  background-color: $veryLightGrey;
+  color: $darkGrey;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
+
+  &:hover,
+  &:focus-visible {
+    border-color: $new-link-color;
+    background-color: white;
+    color: $darkGrey;
+  }
+
+  &:hover .engine-link-arrow,
+  &:focus-visible .engine-link-arrow {
+    transform: translate(0.2rem, -50%);
+  }
+}
+
+.engine-link-title {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: $new-link-color;
+}
+
+.engine-link-value {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  min-height: 1.75rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.engine-link-detail {
+  font-size: 0.8125rem;
+  color: var(--bs-secondary-color);
+}
+
+.engine-link-arrow {
+  position: absolute;
+  top: 50%;
+  right: 1rem;
+  transform: translateY(-50%);
+  color: $new-link-color;
+  transition: transform 0.15s;
+}
+
+// the status of the registration reads as the counts of the other cards: same size, no badge background
+#registration-status {
+  padding: 0;
+  background-color: transparent;
+  font-size: inherit;
+}
+
+#certificates-to-renew {
+  font-size: 0.8125rem;
+}

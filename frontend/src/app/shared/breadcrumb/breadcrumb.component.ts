@@ -276,7 +276,34 @@ export class BreadcrumbComponent {
           route: null,
           translateKey: true
         });
+      } else if (url.includes('/scan-modes')) {
+        breadcrumbs.push({
+          label: 'engine.scan-mode.list',
+          route: null,
+          translateKey: true
+        });
+      } else if (url.includes('/transformers')) {
+        breadcrumbs.push({
+          label: 'configuration.oibus.manifest.transformers.list',
+          route: null,
+          translateKey: true
+        });
       }
+    }
+    // Handle the certificate store, reached from the engine page
+    else if (url.startsWith('/certificates')) {
+      breadcrumbs.push(
+        {
+          label: 'nav.engine',
+          route: '/engine',
+          translateKey: true
+        },
+        {
+          label: 'engine.certificate.list',
+          route: null,
+          translateKey: true
+        }
+      );
     }
     // Handle logs route
     else if (url.startsWith('/logs')) {
