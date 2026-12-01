@@ -21,8 +21,11 @@ import {
   CertificateCommandDTO,
   CertificateDTO,
   CertificateExportFormat,
-  CertificatePrivateKeyExportCommandDTO
+  CertificatePrivateKeyExportCommandDTO,
+  CertificateRevokeCommandDTO,
+  SshHostKeyImportCommandDTO
 } from '../../../shared/model/api/certificate.model';
+import { CERTIFICATE_PURPOSES, CertificatePurpose } from '../../../shared/model/domain/certificate.model';
 
 import { OIBusValidationError } from '../../model/types';
 import CertificateService, { toCertificateDTO } from '../../service/certificate.service';
@@ -37,14 +40,20 @@ import { CustomExpressRequest } from '../express';
  */
 export class CertificateController extends Controller {
   /**
-   * Retrieves a list of all available certificates
+   * Retrieves the certificates of the store (X.509 certificates and host keys of SSH servers, revoked ones included), with
+   * their validity and what uses them
    * @summary List all certificates
    * @returns {Array<CertificateDTO>} Array of certificate objects
    */
   @Get('/')
   list(@Request() request: CustomExpressRequest): Array<CertificateDTO> {
     const certificateService: CertificateService = request.services.certificateService;
-    return certificateService.list().map(certificate => toCertificateDTO(certificate, id => request.services.userService.getUserInfo(id)));
+    const usages = certificateService.findAllUsages();
+    return certificateService
+      .list()
+      .map(certificate =>
+        toCertificateDTO(certificate, id => request.services.userService.getUserInfo(id), usages.get(certificate.id) ?? [])
+      );
   }
 
   /**
@@ -55,7 +64,11 @@ export class CertificateController extends Controller {
   @Get('/{certificateId}')
   findById(@Path() certificateId: string, @Request() request: CustomExpressRequest): CertificateDTO {
     const certificateService: CertificateService = request.services.certificateService;
-    return toCertificateDTO(certificateService.findById(certificateId), id => request.services.userService.getUserInfo(id));
+    return toCertificateDTO(
+      certificateService.findById(certificateId),
+      id => request.services.userService.getUserInfo(id),
+      certificateService.findUsages(certificateId)
+    );
   }
 
   /**
@@ -81,6 +94,8 @@ export class CertificateController extends Controller {
    * @param privateKeyFile The private key file, PEM (PKCS#1, PKCS#8, optionally encrypted) or DER encoded, omitted for a trusted certificate
    * @param privateKeyPassphrase The passphrase used to decrypt the private key, if it is encrypted
    * @param certificateChainFile The optional CA chain bundle (intermediate/root certificates), PEM encoded
+   * @param purposes The purposes of a certificate imported with its private key, comma-separated (`server-authentication`,
+   * `client-authentication`): read from its extended key usages when omitted
    * @returns {CertificateDTO} The imported certificate
    */
   @Post('/import')
@@ -89,6 +104,7 @@ export class CertificateController extends Controller {
     @FormField() name: string,
     @FormField() description: string,
     @FormField() privateKeyPassphrase: string | undefined = undefined,
+    @FormField() purposes: string | undefined = undefined,
     @UploadedFile('certificate') certificateFile: Express.Multer.File,
     @UploadedFile('privateKey') privateKeyFile: Express.Multer.File | undefined,
     @UploadedFile('certificateChain') certificateChainFile: Express.Multer.File | undefined,
@@ -110,7 +126,8 @@ export class CertificateController extends Controller {
           certificateContent,
           privateKeyContent,
           privateKeyPassphrase: privateKeyPassphrase || null,
-          certificateChainContent
+          certificateChainContent,
+          purposes: parsePurposes(purposes)
         },
         request.user.id
       );
@@ -139,7 +156,52 @@ export class CertificateController extends Controller {
   }
 
   /**
-   * Exports a certificate, optionally including its CA chain
+   * Adds the host key of an SSH server to the store, as a trusted entry: the SFTP connectors validate their server against
+   * it
+   * @summary Import SSH host key
+   * @returns {CertificateDTO} The host key added
+   */
+  @Post('/ssh-host-keys')
+  @SuccessResponse(201, 'SSH host key imported successfully')
+  async importSshHostKey(@Body() command: SshHostKeyImportCommandDTO, @Request() request: CustomExpressRequest): Promise<CertificateDTO> {
+    const certificateService: CertificateService = request.services.certificateService;
+    return toCertificateDTO(await certificateService.importSshHostKey(command, request.user.id), id =>
+      request.services.userService.getUserInfo(id)
+    );
+  }
+
+  /**
+   * Revokes a certificate: it stays in the store, but is never presented nor trusted any more, and cannot be imported or
+   * trusted again. The connectors and history queries using it are restarted, and refuse to connect until another
+   * certificate is selected. A certificate revoked by mistake can be reinstated.
+   * @summary Revoke certificate
+   */
+  @Post('/{certificateId}/revoke')
+  @SuccessResponse(204, 'Certificate revoked successfully')
+  async revoke(
+    @Path() certificateId: string,
+    @Body() command: CertificateRevokeCommandDTO,
+    @Request() request: CustomExpressRequest
+  ): Promise<void> {
+    const certificateService: CertificateService = request.services.certificateService;
+    await certificateService.revoke(certificateId, command.reason, request.user.id);
+  }
+
+  /**
+   * Reinstates a certificate revoked by mistake: it is active again, and the connectors and history queries still selecting
+   * it are restarted to use it.
+   * @summary Reinstate certificate
+   */
+  @Post('/{certificateId}/reinstate')
+  @SuccessResponse(204, 'Certificate reinstated successfully')
+  async reinstate(@Path() certificateId: string, @Request() request: CustomExpressRequest): Promise<void> {
+    const certificateService: CertificateService = request.services.certificateService;
+    await certificateService.reinstate(certificateId, request.user.id);
+  }
+
+  /**
+   * Exports a certificate, optionally including its CA chain. The host key of an SSH server is exported in the OpenSSH
+   * format, whatever the format asked.
    * @summary Export certificate
    * @param certificateId Certificate ID
    * @param format Export format (PEM or DER)
@@ -159,7 +221,7 @@ export class CertificateController extends Controller {
     const certificate = certificateService.findById(certificateId);
     const { extension, content } = certificateService.exportCertificate(certificateId, format, includeChain);
     request.res!.attachment(`${sanitizeFilename(certificate.name)}.${extension}`);
-    request.res!.contentType(extension === 'cer' ? 'application/pkix-cert' : 'application/x-pem-file');
+    request.res!.contentType(extension === 'cer' ? 'application/pkix-cert' : extension === 'pub' ? 'text/plain' : 'application/x-pem-file');
     request.res!.status(200).send(content);
   }
 
@@ -214,3 +276,16 @@ export class CertificateController extends Controller {
     certificateService.delete(certificateId, request.user.id);
   }
 }
+
+/** The purposes of a certificate imported, from a comma-separated form field: `null` when empty */
+const parsePurposes = (purposes: string | undefined): Array<CertificatePurpose> | null => {
+  const values = (purposes ?? '')
+    .split(',')
+    .map(purpose => purpose.trim())
+    .filter(Boolean);
+  const invalid = values.filter(value => !(CERTIFICATE_PURPOSES as ReadonlyArray<string>).includes(value));
+  if (invalid.length > 0) {
+    throw new OIBusValidationError(`Invalid certificate purposes: ${invalid.join(', ')}`);
+  }
+  return values.length > 0 ? (values as Array<CertificatePurpose>) : null;
+};

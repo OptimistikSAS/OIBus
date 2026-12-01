@@ -204,6 +204,7 @@ describe('index.ts bootstrap()', () => {
       __esModule: true,
       default: class FakeDataStreamEngine {
         setWorkflowRunCallback = mock.fn();
+        restartCertificateUsers = mock.fn();
       }
     });
 
@@ -260,8 +261,11 @@ describe('index.ts bootstrap()', () => {
     });
 
     mockModule(nodeRequire, './service/certificate.service', {
+      ...nodeRequire('./service/certificate.service'),
       __esModule: true,
-      default: class FakeCertificateService {}
+      default: class FakeCertificateService {
+        setRevocationListener = mock.fn();
+      }
     });
 
     const sessionMock = oianalyticsSessionServiceMock;

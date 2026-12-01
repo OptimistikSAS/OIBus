@@ -582,6 +582,55 @@ describe('DataStreamEngine', () => {
     });
   });
 
+  describe('Certificate revocation', () => {
+    beforeEach(async () => {
+      await engine.start(northList, southList, historyList);
+    });
+
+    it('should restart the connectors and history queries using a certificate revoked', async () => {
+      const reloadSouth = mock.method(engine, 'reloadSouth', async () => undefined);
+      const reloadNorth = mock.method(engine, 'reloadNorth', async () => undefined);
+      const reloadHistoryQuery = mock.method(engine, 'reloadHistoryQuery', async () => undefined);
+
+      await engine.restartCertificateUsers([
+        { type: 'south', id: testData.south.list[0].id, name: 'South', purpose: 'client-authentication' },
+        { type: 'north', id: testData.north.list[0].id, name: 'North', purpose: 'trust' },
+        { type: 'history-query', id: testData.historyQueries.list[0].id, name: 'History', purpose: 'trust' },
+        // read at each use
+        { type: 'registration', id: null, name: 'https://oia', purpose: 'trust' },
+        // not in the engine
+        { type: 'south', id: 'unknown', name: 'Unknown', purpose: 'trust' }
+      ]);
+
+      assert.deepStrictEqual(
+        reloadSouth.mock.calls.map(call => call.arguments[0]?.id),
+        [testData.south.list[0].id]
+      );
+      assert.deepStrictEqual(
+        reloadNorth.mock.calls.map(call => call.arguments[0]?.id),
+        [testData.north.list[0].id]
+      );
+      assert.deepStrictEqual(
+        reloadHistoryQuery.mock.calls.map(call => call.arguments),
+        [[testData.historyQueries.list[0], false]]
+      );
+    });
+
+    it('should go on restarting when one of them fails', async () => {
+      mock.method(engine, 'reloadSouth', async () => {
+        throw new Error('restart failed');
+      });
+      const reloadNorth = mock.method(engine, 'reloadNorth', async () => undefined);
+
+      await engine.restartCertificateUsers([
+        { type: 'south', id: testData.south.list[0].id, name: 'South', purpose: 'client-authentication' },
+        { type: 'north', id: testData.north.list[0].id, name: 'North', purpose: 'trust' }
+      ]);
+
+      assert.strictEqual(reloadNorth.mock.callCount(), 1);
+    });
+  });
+
   describe('History Query Management', () => {
     beforeEach(async () => {
       await engine.start([], [], historyList);

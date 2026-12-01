@@ -615,7 +615,7 @@ describe('SouthMQTT', () => {
 
     it('should validate the certificate against the trusted certificate of the store', async () => {
       const pem = (await createTestCertificate('CA', { ca: true })).certificate;
-      certificateService.findById.mock.mockImplementation(() => ({ ...testData.certificates.list[0], certificate: pem }));
+      certificateService.getTrustedCertificate.mock.mockImplementation(() => ({ ...testData.certificates.list[0], certificate: pem }));
       configuration.settings.certificateValidation = 'trusted';
       configuration.settings.trustedCertificateId = 'trustedId';
 

@@ -197,7 +197,7 @@ describe('SouthRestAPI connector', () => {
 
     it('should validate the certificate of the server against the trusted certificate of the store', async () => {
       const pem = await certificationAuthority();
-      certificateService.findById.mock.mockImplementation(() => ({ ...testData.certificates.list[0], certificate: pem }));
+      certificateService.getTrustedCertificate.mock.mockImplementation(() => ({ ...testData.certificates.list[0], certificate: pem }));
       configure(settings => {
         settings.certificateValidation = 'trusted';
         settings.trustedCertificateId = 'trustedId';
@@ -207,7 +207,7 @@ describe('SouthRestAPI connector', () => {
       await south.testConnection();
 
       assert.deepStrictEqual(getRequestOptions().tls, { ca: [pem] });
-      assert.deepStrictEqual(certificateService.findById.mock.calls[0].arguments, ['trustedId']);
+      assert.deepStrictEqual(certificateService.getTrustedCertificate.mock.calls[0].arguments, ['trustedId']);
     });
 
     it('should keep the certificate of a server which does not validate as pending, and tell how to trust it', async () => {

@@ -29,6 +29,8 @@ export interface TestCertificateOptions {
   /** Hexadecimal, random by default */
   serialNumber?: string;
   keyType?: 'rsa' | 'ec' | 'ed25519';
+  /** The OIDs of its extended key usages: no extension without */
+  extendedKeyUsages?: Array<string>;
 }
 
 const RSA_ALGORITHM: webcrypto.RsaHashedKeyGenParams = {
@@ -53,7 +55,8 @@ export const createTestCertificate = async (commonName: string, options: TestCer
   ];
   const extensions: Array<x509.Extension> = [
     ...(options.ca === undefined ? [] : [new x509.BasicConstraintsExtension(options.ca)]),
-    ...(altNames.length ? [new x509.SubjectAlternativeNameExtension(altNames)] : [])
+    ...(altNames.length ? [new x509.SubjectAlternativeNameExtension(altNames)] : []),
+    ...(options.extendedKeyUsages ? [new x509.ExtendedKeyUsageExtension(options.extendedKeyUsages)] : [])
   ];
   const subject = [{ CN: [commonName] }];
   const issuerAlgorithm = options.issuer ? (options.issuer.keys.privateKey.algorithm as webcrypto.KeyAlgorithm) : algorithm;

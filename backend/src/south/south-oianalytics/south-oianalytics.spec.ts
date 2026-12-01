@@ -323,7 +323,7 @@ describe('SouthOIAnalytics', () => {
 
     it('should validate the certificate against the trusted certificate of its specific settings', async () => {
       const pem = await certificationAuthority();
-      certificateService.findById.mock.mockImplementation(() => ({ ...testData.certificates.list[0], certificate: pem }));
+      certificateService.getTrustedCertificate.mock.mockImplementation(() => ({ ...testData.certificates.list[0], certificate: pem }));
       south = build({
         specificSettings: { ...baseConfiguration.settings.specificSettings!, certificateValidation: 'trusted', trustedCertificateId: 'ca' }
       });
@@ -331,12 +331,12 @@ describe('SouthOIAnalytics', () => {
       await south.queryData(baseConfiguration.items[0], 'start', 'end');
 
       assert.deepStrictEqual(HTTPRequest.mock.calls[0].arguments[1]!.tls, { ca: [pem] });
-      assert.deepStrictEqual(certificateService.findById.mock.calls[0].arguments, ['ca']);
+      assert.deepStrictEqual(certificateService.getTrustedCertificate.mock.calls[0].arguments, ['ca']);
     });
 
     it('should validate the certificate as the registration does, when it uses it', async () => {
       const pem = await certificationAuthority();
-      certificateService.findById.mock.mockImplementation(() => ({ ...testData.certificates.list[0], certificate: pem }));
+      certificateService.getTrustedCertificate.mock.mockImplementation(() => ({ ...testData.certificates.list[0], certificate: pem }));
       south = build(
         { useOiaModule: true },
         { ...testData.oIAnalytics.registration.completed, certificateValidation: 'trusted', trustedCertificateId: 'registrationCa' }
@@ -345,7 +345,7 @@ describe('SouthOIAnalytics', () => {
       await south.queryData(baseConfiguration.items[0], 'start', 'end');
 
       assert.deepStrictEqual(HTTPRequest.mock.calls[0].arguments[1]!.tls, { ca: [pem] });
-      assert.deepStrictEqual(certificateService.findById.mock.calls[0].arguments, ['registrationCa']);
+      assert.deepStrictEqual(certificateService.getTrustedCertificate.mock.calls[0].arguments, ['registrationCa']);
       assert.strictEqual(await south.retrieveServerIdentity(), null);
     });
 

@@ -460,7 +460,11 @@ describe('Service utils OPCUA', () => {
         isServerTrusted
       );
 
-      assert.deepStrictEqual(certificateService.getKeyPair.mock.calls[0].arguments, ['certificate-id', OPCUA_CERTIFICATE_KEY_TYPES]);
+      assert.deepStrictEqual(certificateService.getKeyPair.mock.calls[0].arguments, [
+        'certificate-id',
+        'client-authentication',
+        OPCUA_CERTIFICATE_KEY_TYPES
+      ]);
       const provider = sessionOptions.certificateKeyPairProvider as InMemoryCertificateKeyPairProvider;
       assert.ok(provider.getCertificate().equals(new crypto.X509Certificate(certificate.certificate).raw));
       assert.strictEqual(sessionOptions.applicationUri, `urn:${os.hostname()}:OIBus`);
@@ -649,7 +653,7 @@ describe('Service utils OPCUA', () => {
       // the certificate of the user, from the store, and not the one securing the connection (none here)
       assert.deepStrictEqual(
         certificateService.getKeyPair.mock.calls.map(call => call.arguments),
-        [['user-certificate-id', OPCUA_CERTIFICATE_KEY_TYPES]]
+        [['user-certificate-id', 'client-authentication', OPCUA_CERTIFICATE_KEY_TYPES]]
       );
     });
   });

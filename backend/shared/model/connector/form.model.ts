@@ -396,11 +396,21 @@ export interface OIBusCertificateAttribute extends BaseOIBusDisplayableAttribute
   type: 'certificate';
 
   /**
-   * Whether a certificate OIBus trusts is selected (a certification authority, or the certificate of a server, without
-   * private key) instead of a certificate OIBus presents, with its private key (the default).
-   * @example true
+   * What the certificate selected is used for: only the certificates of the store with this purpose are offered.
+   * - `trust`: a certificate OIBus trusts (a certification authority, the certificate of a server, or the host key of an
+   *   SSH server), without private key
+   * - `client-authentication`: a certificate OIBus presents as a client, with its private key
+   * - `server-authentication`: a certificate OIBus presents as a server, with its private key
+   * @example "trust"
    */
-  trusted?: boolean;
+  purpose: 'trust' | 'server-authentication' | 'client-authentication';
+
+  /**
+   * The format of the entries of the store selected: X.509 certificates when omitted, or the host keys of SSH servers
+   * (`ssh`, to trust).
+   * @example "ssh"
+   */
+  format?: 'x509' | 'ssh';
 
   /**
    * The types of key of the certificates OIBus presents that the attribute accepts (`rsa`, `ec`): all of them when omitted.

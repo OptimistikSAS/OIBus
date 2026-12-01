@@ -27,8 +27,9 @@ const attr = (type: Exclude<OIBusAttributeType, 'object' | 'array'>, key: string
       return { ...base, type, acceptableType: 'POLL' };
     case 'secret':
     case 'instant':
-    case 'certificate':
       return { ...base, type };
+    case 'certificate':
+      return { ...base, type, purpose: 'client-authentication' };
     default:
       throw new Error(`Unsupported type ${type}`);
   }

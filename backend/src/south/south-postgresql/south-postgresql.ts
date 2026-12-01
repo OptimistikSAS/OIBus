@@ -90,7 +90,7 @@ export default class SouthPostgreSQL
       trustedCertificateId: this.connector.settings.connectionSettings.trustedCertificateId
     }),
     () => this.connector.serverTrust.identity,
-    certificateId => this.certificateService.findById(certificateId),
+    certificateId => this.certificateService.getTrustedCertificate(certificateId),
     () => {
       const { sslMode, host, port, connectionTimeout } = this.connector.settings.connectionSettings;
       if (!sslMode) {

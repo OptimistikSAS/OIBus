@@ -33,8 +33,10 @@ import {
   OIAnalyticsFetchGetNorthCacheFileContentCommandDTO,
   OIAnalyticsFetchImportCertificateCommandDTO,
   OIAnalyticsFetchImportConfigurationCommandDTO,
+  OIAnalyticsFetchReinstateCertificateCommandDTO,
   OIAnalyticsFetchRestartEngineCommandDTO,
   OIAnalyticsFetchRetrieveLogsDatabaseCommandDTO,
+  OIAnalyticsFetchRevokeCertificateCommandDTO,
   OIAnalyticsFetchSearchHistoryCacheContentCommandDTO,
   OIAnalyticsFetchSearchNorthCacheContentCommandDTO,
   OIAnalyticsFetchSetpointCommandDTO,
@@ -855,6 +857,52 @@ describe('OIAnalyticsCommandRepository', () => {
       completedDate: null,
       result: null,
       certificateId: 'certificateId'
+    });
+  });
+
+  it('should create a reinstate certificate command', () => {
+    const command: OIAnalyticsFetchReinstateCertificateCommandDTO = {
+      id: 'reinstateCertificateCommandId',
+      targetVersion: 'v4.0.0',
+      type: 'reinstate-certificate',
+      certificateId: 'certificateId'
+    };
+    repository.create(command);
+
+    assert.deepStrictEqual(stripAuditFields(repository.findById(command.id)), {
+      id: command.id,
+      type: command.type,
+      status: 'RETRIEVED',
+      ack: false,
+      targetVersion: command.targetVersion,
+      retrievedDate: testData.constants.dates.FAKE_NOW,
+      completedDate: null,
+      result: null,
+      certificateId: 'certificateId'
+    });
+  });
+
+  it('should create a revoke certificate command', () => {
+    const command: OIAnalyticsFetchRevokeCertificateCommandDTO = {
+      id: 'revokeCertificateCommandId',
+      targetVersion: 'v4.0.0',
+      type: 'revoke-certificate',
+      certificateId: 'certificateId',
+      commandContent: { reason: 'leaked' }
+    };
+    repository.create(command);
+
+    assert.deepStrictEqual(stripAuditFields(repository.findById(command.id)), {
+      id: command.id,
+      type: command.type,
+      status: 'RETRIEVED',
+      ack: false,
+      targetVersion: command.targetVersion,
+      retrievedDate: testData.constants.dates.FAKE_NOW,
+      completedDate: null,
+      result: null,
+      certificateId: 'certificateId',
+      commandContent: { reason: 'leaked' }
     });
   });
 

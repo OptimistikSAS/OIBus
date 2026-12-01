@@ -54,7 +54,9 @@ import {
   OIBusImportCertificateCommand,
   OIBusImportConfigurationCommand,
   OIBusOpenInteractiveSessionCommand,
+  OIBusReinstateCertificateCommand,
   OIBusRetrieveLogsDatabaseCommand,
+  OIBusRevokeCertificateCommand,
   OIBusSearchHistoryCacheContentCommand,
   OIBusSearchNorthCacheContentCommand,
   OIBusSetpointCommand,
@@ -484,6 +486,17 @@ const executionCases = (): Array<ExecutionCase> => {
     type: 'delete-certificate',
     certificateId: 'certificateId'
   });
+  const revokeCertificateCommand = buildCommand<OIBusRevokeCertificateCommand>({
+    id: 'revokeCertificateId',
+    type: 'revoke-certificate',
+    certificateId: 'certificateId',
+    commandContent: { reason: 'leaked' }
+  });
+  const reinstateCertificateCommand = buildCommand<OIBusReinstateCertificateCommand>({
+    id: 'reinstateCertificateId',
+    type: 'reinstate-certificate',
+    certificateId: 'certificateId'
+  });
   const createCustomTransformerCommand = buildCommand<OIBusCreateCustomTransformerCommand>({
     id: 'createCustomTransformerId',
     type: 'create-custom-transformer',
@@ -705,6 +718,18 @@ const executionCases = (): Array<ExecutionCase> => {
       calls: () => certificateService.delete.mock.calls,
       args: ['certificateId', 'oianalytics'],
       result: 'Certificate deleted successfully'
+    },
+    {
+      command: revokeCertificateCommand,
+      calls: () => certificateService.revoke.mock.calls,
+      args: ['certificateId', 'leaked', 'oianalytics'],
+      result: 'Certificate revoked successfully'
+    },
+    {
+      command: reinstateCertificateCommand,
+      calls: () => certificateService.reinstate.mock.calls,
+      args: ['certificateId', 'oianalytics'],
+      result: 'Certificate reinstated successfully'
     },
     // custom transformers
     {
@@ -1645,11 +1670,29 @@ describe('OIAnalytics Command Service', () => {
         certificateContent: Buffer.from('-----BEGIN CERTIFICATE-----'),
         privateKeyContent: Buffer.from('-----BEGIN PRIVATE KEY-----'),
         privateKeyPassphrase: 'encrypted passphrase',
-        certificateChainContent: Buffer.from('-----BEGIN CERTIFICATE----- chain')
+        certificateChainContent: Buffer.from('-----BEGIN CERTIFICATE----- chain'),
+        purposes: null
       },
       'oianalytics'
     ]);
     assertCompleted(command, 'Certificate imported successfully');
+  });
+
+  it('should execute import-certificate command with the host key of an SSH server', async () => {
+    const command = buildCommand<OIBusImportCertificateCommand>({
+      id: 'importSshHostKeyId',
+      type: 'import-certificate',
+      commandContent: { kind: 'trusted', format: 'ssh', name: 'SFTP', description: null, certificate: 'ssh-ed25519 AAAA' }
+    });
+
+    await executeCommand(command);
+
+    assert.deepStrictEqual(certificateService.importSshHostKey.mock.calls[0].arguments, [
+      { name: 'SFTP', description: '', publicKey: 'ssh-ed25519 AAAA' },
+      'oianalytics'
+    ]);
+    assert.strictEqual(certificateService.import.mock.callCount(), 0);
+    assertCompleted(command, 'SSH host key imported successfully');
   });
 
   it('should execute import-certificate command with a trusted certificate, without private key', async () => {
@@ -1669,7 +1712,8 @@ describe('OIAnalytics Command Service', () => {
         certificateContent: Buffer.from('-----BEGIN CERTIFICATE-----'),
         privateKeyContent: null,
         privateKeyPassphrase: null,
-        certificateChainContent: null
+        certificateChainContent: null,
+        purposes: null
       },
       'oianalytics'
     ]);

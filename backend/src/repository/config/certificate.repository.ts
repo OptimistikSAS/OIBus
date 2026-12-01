@@ -1,6 +1,8 @@
 import { Database } from 'better-sqlite3';
 
-import { Certificate, CertificateUsage } from '../../model/certificate.model';
+import { CertificateUsage } from '../../../shared/model/domain/certificate.model';
+
+import { Certificate } from '../../model/certificate.model';
 import AuditService, { redactAuditSnapshots } from '../../service/audit.service';
 
 const CERTIFICATES_TABLE = 'certificates';
@@ -19,6 +21,12 @@ export default class CertificateRepository {
                               name,
                               description,
                               kind,
+                              format,
+                              purposes,
+                              status,
+                              revoked_at,
+                              revoked_by,
+                              revocation_reason,
                               public_key,
                               private_key,
                               certificate,
@@ -38,18 +46,37 @@ export default class CertificateRepository {
   /**
    * What uses a certificate: the settings of the connectors and history queries refer to it by a `certificateId` key (or
    * `trustedCertificateId` for a trusted certificate), at any depth (as their manifests name every certificate field), and
-   * the web server by its HTTPS certificate, and the registration by the certificate it validates OIAnalytics against
+   * the web server by its HTTPS certificate, and the registration by the certificate it validates OIAnalytics against.
+   * A connector authenticating with a certificate and trusting the same one is listed once by purpose.
    */
   findUsages(certificateId: string): Array<CertificateUsage> {
-    const referringTo = (column: string) =>
-      `EXISTS (SELECT 1 FROM json_tree(${column}) WHERE key IN ('certificateId', 'trustedCertificateId') AND type = 'text' AND atom = @certificateId)`;
+    return this.findAllUsages().get(certificateId) ?? [];
+  }
+
+  /** What uses each certificate of the store (see `findUsages`), by certificate id: the certificates unused are absent */
+  findAllUsages(): Map<string, Array<CertificateUsage>> {
+    // a `certificateId` is the certificate a connector presents, a `trustedCertificateId` the one it trusts
+    const referring = (type: string, table: string, column: string) =>
+      `SELECT '${type}' AS type, t.id AS id, t.name AS name, ` +
+      `CASE j.key WHEN 'certificateId' THEN 'client-authentication' ELSE 'trust' END AS purpose, j.atom AS certificate_id ` +
+      `FROM ${table} t, json_tree(t.${column}) j WHERE j.key IN ('certificateId', 'trustedCertificateId') AND j.type = 'text'`;
+    // UNION (not UNION ALL) counts a history query once when both of its sides use the certificate
     const query =
-      `SELECT 'south' AS type, name FROM south_connectors WHERE ${referringTo('settings')} ` +
-      `UNION ALL SELECT 'north' AS type, name FROM north_connectors WHERE ${referringTo('settings')} ` +
-      `UNION ALL SELECT 'history-query' AS type, name FROM history_queries WHERE ${referringTo('south_settings')} OR ${referringTo('north_settings')} ` +
-      `UNION ALL SELECT 'web-server' AS type, name FROM engines WHERE https_certificate_source = 'store' AND https_certificate_id = @certificateId ` +
-      `UNION ALL SELECT 'registration' AS type, host AS name FROM registrations WHERE certificate_validation = 'trusted' AND trusted_certificate_id = @certificateId;`;
-    return this.database.prepare(query).all({ certificateId }) as Array<CertificateUsage>;
+      `${referring('south', 'south_connectors', 'settings')} ` +
+      `UNION ${referring('north', 'north_connectors', 'settings')} ` +
+      `UNION ${referring('history-query', 'history_queries', 'south_settings')} ` +
+      `UNION ${referring('history-query', 'history_queries', 'north_settings')} ` +
+      `UNION SELECT 'web-server' AS type, NULL AS id, name, 'server-authentication' AS purpose, https_certificate_id AS certificate_id FROM engines ` +
+      `WHERE https_certificate_source = 'store' AND https_certificate_id IS NOT NULL ` +
+      `UNION SELECT 'registration' AS type, NULL AS id, host AS name, 'trust' AS purpose, trusted_certificate_id AS certificate_id FROM registrations ` +
+      `WHERE certificate_validation = 'trusted' AND trusted_certificate_id IS NOT NULL ` +
+      `ORDER BY type, name;`;
+    const usages = new Map<string, Array<CertificateUsage>>();
+    for (const row of this.database.prepare(query).all() as Array<CertificateUsage & { certificate_id: string }>) {
+      const { certificate_id: id, ...usage } = row;
+      usages.set(id, [...(usages.get(id) ?? []), usage]);
+    }
+    return usages;
   }
 
   findById(id: string): Certificate | null {
@@ -57,6 +84,12 @@ export default class CertificateRepository {
                               name,
                               description,
                               kind,
+                              format,
+                              purposes,
+                              status,
+                              revoked_at,
+                              revoked_by,
+                              revocation_reason,
                               public_key,
                               private_key,
                               certificate,
@@ -74,8 +107,9 @@ export default class CertificateRepository {
 
   create(certificate: Omit<Certificate, 'createdAt' | 'updatedAt'>): Certificate {
     const insertQuery =
-      `INSERT INTO ${CERTIFICATES_TABLE} (id, name, description, kind, public_key, private_key, certificate, certificate_chain, expiry, created_by, updated_by, created_at, updated_at) ` +
-      `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
+      `INSERT INTO ${CERTIFICATES_TABLE} (id, name, description, kind, format, purposes, status, revoked_at, revoked_by, revocation_reason, ` +
+      `public_key, private_key, certificate, certificate_chain, expiry, created_by, updated_by, created_at, updated_at) ` +
+      `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
     const result = this.database
       .prepare(insertQuery)
       .run(
@@ -83,6 +117,12 @@ export default class CertificateRepository {
         certificate.name,
         certificate.description,
         certificate.kind,
+        certificate.format,
+        JSON.stringify(certificate.purposes),
+        certificate.status,
+        certificate.revokedAt,
+        certificate.revokedBy,
+        certificate.revocationReason,
         certificate.publicKey,
         certificate.privateKey,
         certificate.certificate,
@@ -96,6 +136,12 @@ export default class CertificateRepository {
                               name,
                               description,
                               kind,
+                              format,
+                              purposes,
+                              status,
+                              revoked_at,
+                              revoked_by,
+                              revocation_reason,
                               public_key,
                               private_key,
                               certificate,
@@ -118,16 +164,23 @@ export default class CertificateRepository {
     return created;
   }
 
-  update(certificate: Omit<Certificate, 'kind' | 'createdBy' | 'createdAt' | 'updatedAt'>): void {
+  /** Replaces the certificate and its key, regenerated: its kind, format and revocation are kept */
+  update(
+    certificate: Omit<
+      Certificate,
+      'kind' | 'format' | 'status' | 'revokedAt' | 'revokedBy' | 'revocationReason' | 'createdBy' | 'createdAt' | 'updatedAt'
+    >
+  ): void {
     const before = this.findById(certificate.id);
     const query =
-      `UPDATE ${CERTIFICATES_TABLE} SET name = ?, description = ?, public_key  = ?, private_key = ?, certificate = ?, certificate_chain = ?, ` +
+      `UPDATE ${CERTIFICATES_TABLE} SET name = ?, description = ?, purposes = ?, public_key  = ?, private_key = ?, certificate = ?, certificate_chain = ?, ` +
       `expiry = ?, updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?;`;
     this.database
       .prepare(query)
       .run(
         certificate.name,
         certificate.description,
+        JSON.stringify(certificate.purposes),
         certificate.publicKey,
         certificate.privateKey,
         certificate.certificate,
@@ -146,15 +199,22 @@ export default class CertificateRepository {
     );
   }
 
-  updateNameAndDescription(certificateId: string, newName: string, newDescription: string, updatedBy: string): void {
+  updateNameDescriptionAndPurposes(
+    certificateId: string,
+    newName: string,
+    newDescription: string,
+    newPurposes: Certificate['purposes'],
+    updatedBy: string
+  ): void {
     const before = this.findById(certificateId);
     const query = `UPDATE ${CERTIFICATES_TABLE}
                        SET name        = ?,
                            description = ?,
+                           purposes    = ?,
                            updated_by  = ?,
                            updated_at  = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
                        WHERE id = ?;`;
-    this.database.prepare(query).run(newName, newDescription, updatedBy, certificateId);
+    this.database.prepare(query).run(newName, newDescription, JSON.stringify(newPurposes), updatedBy, certificateId);
     const after = this.findById(certificateId);
     this.auditService.record(
       'certificate',
@@ -162,6 +222,53 @@ export default class CertificateRepository {
       'UPDATE',
       ...redactAuditSnapshots(before, after, c => this.redact(c)),
       updatedBy
+    );
+  }
+
+  /**
+   * Reinstates a revoked certificate, revoked by mistake: active again, without who revoked it, when and why (which the
+   * audit trail keeps)
+   */
+  reinstate(certificateId: string, reinstatedBy: string): void {
+    const before = this.findById(certificateId);
+    const query = `UPDATE ${CERTIFICATES_TABLE}
+                       SET status            = 'active',
+                           revoked_at        = NULL,
+                           revoked_by        = NULL,
+                           revocation_reason = NULL,
+                           updated_by        = ?,
+                           updated_at        = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+                       WHERE id = ?;`;
+    this.database.prepare(query).run(reinstatedBy, certificateId);
+    const after = this.findById(certificateId);
+    this.auditService.record(
+      'certificate',
+      certificateId,
+      'UPDATE',
+      ...redactAuditSnapshots(before, after, c => this.redact(c)),
+      reinstatedBy
+    );
+  }
+
+  /** Revokes a certificate: it stays in the store, with who revoked it, when and why */
+  revoke(certificateId: string, reason: string | null, revokedBy: string): void {
+    const before = this.findById(certificateId);
+    const query = `UPDATE ${CERTIFICATES_TABLE}
+                       SET status            = 'revoked',
+                           revoked_at        = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),
+                           revoked_by        = ?,
+                           revocation_reason = ?,
+                           updated_by        = ?,
+                           updated_at        = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+                       WHERE id = ?;`;
+    this.database.prepare(query).run(revokedBy, reason, revokedBy, certificateId);
+    const after = this.findById(certificateId);
+    this.auditService.record(
+      'certificate',
+      certificateId,
+      'UPDATE',
+      ...redactAuditSnapshots(before, after, c => this.redact(c)),
+      revokedBy
     );
   }
 
@@ -191,11 +298,17 @@ export default class CertificateRepository {
       name: result.name,
       description: result.description,
       kind: (result.kind as Certificate['kind'] | undefined) ?? 'key-pair',
+      format: (result.format as Certificate['format'] | undefined) ?? 'x509',
+      purposes: JSON.parse(result.purposes ?? '[]'),
+      status: (result.status as Certificate['status'] | undefined) ?? 'active',
+      revokedAt: result.revoked_at ?? null,
+      revokedBy: result.revoked_by ?? null,
+      revocationReason: result.revocation_reason ?? null,
       publicKey: result.public_key,
       privateKey: result.private_key,
       certificate: result.certificate,
       certificateChain: result.certificate_chain ?? null,
-      expiry: result.expiry,
+      expiry: result.expiry ?? null,
       createdBy: result.created_by,
       updatedBy: result.updated_by,
       createdAt: result.created_at,

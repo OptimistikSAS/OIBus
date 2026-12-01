@@ -1,4 +1,4 @@
-import { CertificateCommandDTO } from '../../shared/model/api/certificate.model';
+import { CertificateCommandDTO, CertificateRevokeCommandDTO } from '../../shared/model/api/certificate.model';
 import {
   EngineGeneralCommandDTO,
   EngineLoggerCommandDTO,
@@ -150,6 +150,17 @@ export interface OIBusUpdateCertificateCommand extends BaseOIBusCommand {
 
 export interface OIBusDeleteCertificateCommand extends BaseOIBusCommand {
   type: 'delete-certificate';
+  certificateId: string;
+}
+
+export interface OIBusRevokeCertificateCommand extends BaseOIBusCommand {
+  type: 'revoke-certificate';
+  certificateId: string;
+  commandContent: CertificateRevokeCommandDTO;
+}
+
+export interface OIBusReinstateCertificateCommand extends BaseOIBusCommand {
+  type: 'reinstate-certificate';
   certificateId: string;
 }
 
@@ -408,6 +419,8 @@ export type OIBusCommand =
   | OIBusImportCertificateCommand
   | OIBusUpdateCertificateCommand
   | OIBusDeleteCertificateCommand
+  | OIBusRevokeCertificateCommand
+  | OIBusReinstateCertificateCommand
   | OIBusCreateSouthConnectorCommand
   | OIBusUpdateSouthConnectorCommand
   | OIBusDeleteSouthConnectorCommand

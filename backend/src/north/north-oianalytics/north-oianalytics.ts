@@ -80,7 +80,7 @@ export default class NorthOIAnalytics extends NorthConnector<NorthOIAnalyticsSet
         this.connector.settings.specificSettings
       ),
     () => (this.connector.settings.useOiaModule ? null : this.connector.serverTrust.identity),
-    certificateId => this.certificateService.findById(certificateId),
+    certificateId => this.certificateService.getTrustedCertificate(certificateId),
     () =>
       this.connector.settings.useOiaModule
         ? null

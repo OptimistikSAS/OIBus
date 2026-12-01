@@ -1,4 +1,4 @@
-import { CertificateCommandDTO } from '../api/certificate.model';
+import { CertificateCommandDTO, CertificateRevokeCommandDTO } from '../api/certificate.model';
 import { EngineGeneralCommandDTO, EngineLoggerCommandDTO, EngineProxyCommandDTO, EngineWebServerCommandDTO } from '../api/engine.model';
 import { HistoryQueryCommandDTO, HistoryQueryItemCommandDTO } from '../api/history-query.model';
 import { IPFilterCommandDTO } from '../api/ip-filter.model';
@@ -9,7 +9,7 @@ import { CustomTransformerCommandDTO, TransformerTestRequest } from '../api/tran
 import { Instant } from '../common/types';
 import { OIBusSouthType } from '../connector/south-manifest.model';
 import { SouthItemSettings, SouthSettings } from '../connector/south-settings.model';
-import { CertificateKind } from '../domain/certificate.model';
+import { CertificateFormat, CertificateKind, CertificatePurpose } from '../domain/certificate.model';
 import {
   CacheContentUpdateCommand,
   CacheSearchParam,
@@ -45,6 +45,8 @@ export const OIBUS_COMMAND_TYPES = [
   'import-certificate',
   'update-certificate',
   'delete-certificate',
+  'revoke-certificate',
+  'reinstate-certificate',
   'create-south',
   'update-south',
   'delete-south',
@@ -105,6 +107,8 @@ export const COMMAND_REQUIRED_PERMISSIONS: Readonly<Record<OIBusCommandType, Rea
   'import-certificate': ['configureDataFlow'],
   'update-certificate': ['configureDataFlow'],
   'delete-certificate': ['configureDataFlow'],
+  'revoke-certificate': ['configureDataFlow'],
+  'reinstate-certificate': ['configureDataFlow'],
   'create-south': ['configureDataFlow'],
   'update-south': ['configureDataFlow'],
   'delete-south': ['configureDataFlow'],
@@ -603,6 +607,20 @@ export interface CertificateImportCommandContentDTO {
   kind: CertificateKind;
 
   /**
+   * The format of the entry: an X.509 certificate (`x509`, when omitted), or the host key of an SSH server (`ssh`, a
+   * `trusted` entry whose `certificate` holds the key in the OpenSSH format).
+   * @example "x509"
+   */
+  format?: CertificateFormat;
+
+  /**
+   * The purposes of a `key-pair` certificate (`server-authentication`, `client-authentication`): read from its extended key
+   * usages when omitted. A `trusted` certificate only has the `trust` purpose.
+   * @example ["client-authentication"]
+   */
+  purposes?: Array<CertificatePurpose> | null;
+
+  /**
    * The name of the certificate.
    * @example "Server SSL Certificate"
    */
@@ -685,6 +703,43 @@ export interface OIBusDeleteCertificateCommandDTO extends BaseOIBusCommandDTO {
 
   /**
    * The ID of the certificate to delete.
+   * @example "cert123"
+   */
+  certificateId: string;
+}
+
+/**
+ * Command DTO for revoking a certificate: it stays in the store, but is never presented nor trusted any more.
+ */
+export interface OIBusRevokeCertificateCommandDTO extends BaseOIBusCommandDTO {
+  /**
+   * The type of the command.
+   */
+  type: 'revoke-certificate';
+
+  /**
+   * The ID of the certificate to revoke.
+   * @example "cert123"
+   */
+  certificateId: string;
+
+  /**
+   * Why the certificate is revoked.
+   */
+  commandContent: CertificateRevokeCommandDTO;
+}
+
+/**
+ * Command DTO for reinstating a certificate revoked by mistake: it is active again.
+ */
+export interface OIBusReinstateCertificateCommandDTO extends BaseOIBusCommandDTO {
+  /**
+   * The type of the command.
+   */
+  type: 'reinstate-certificate';
+
+  /**
+   * The ID of the certificate to reinstate.
    * @example "cert123"
    */
   certificateId: string;
@@ -1470,6 +1525,8 @@ export type OIBusCommandDTO =
   | OIBusImportCertificateCommandDTO
   | OIBusUpdateCertificateCommandDTO
   | OIBusDeleteCertificateCommandDTO
+  | OIBusRevokeCertificateCommandDTO
+  | OIBusReinstateCertificateCommandDTO
   | OIBusCreateSouthConnectorCommandDTO
   | OIBusUpdateSouthConnectorCommandDTO
   | OIBusDeleteSouthConnectorCommandDTO

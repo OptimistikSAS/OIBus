@@ -2,12 +2,19 @@ import {
   CertificateCommandDTO,
   CertificateDTO,
   CertificateExportFormat,
-  CertificateOptions
+  CertificateOptions,
+  SshHostKeyImportCommandDTO
 } from '../../shared/model/api/certificate.model';
 import { GetUserInfo } from '../../shared/model/common/types';
-import { CertificateKeyType } from '../../shared/model/domain/certificate.model';
+import { OIBusAttribute, OIBusCertificateAttribute, OIBusObjectAttribute } from '../../shared/model/connector/form.model';
+import {
+  CertificateKeyType,
+  CertificatePurpose,
+  CertificateUsage,
+  KEY_PAIR_CERTIFICATE_PURPOSES
+} from '../../shared/model/domain/certificate.model';
 
-import { Certificate, CertificateImportCommand, CertificateKeyPair, CertificateUsage } from '../model/certificate.model';
+import { Certificate, CertificateImportCommand, CertificateKeyPair } from '../model/certificate.model';
 import type { ILogger } from '../model/logger.model';
 import { NotFoundError, OIBusValidationError } from '../model/types';
 import CertificateRepository from '../repository/config/certificate.repository';
@@ -15,7 +22,9 @@ import JoiValidator from '../web-server/controllers/validators/joi.validator';
 import {
   certificateImportSchema,
   certificatePrivateKeyExportSchema,
-  certificateSchema
+  certificateRevokeSchema,
+  certificateSchema,
+  sshHostKeyImportSchema
 } from '../web-server/controllers/validators/oibus-validation-schema';
 import { encryptionService } from './encryption.service';
 import type OIAnalyticsMessageService from './oia/oianalytics-message.service';
@@ -25,15 +34,23 @@ import {
   certificateContentToPem,
   certificatePemToDer,
   describeCertificate,
+  describeSshPublicKey,
+  getCertificateValidity,
   keyTypeOf,
+  parseSshPublicKey,
   privateKeyContentToPem,
   privateKeyToEncryptedPkcs8Pem,
+  purposesFromExtendedKeyUsages,
   readCertificate,
   readTrustedCertificate,
   splitPemChain
 } from './utils-certificate';
 
 export default class CertificateService {
+  // restarts what uses a certificate revoked or reinstated, so that it stops or starts again presenting or trusting it (set
+  // by the engine, see `index.ts`)
+  private revocationListener: ((usages: Array<CertificateUsage>) => Promise<void>) | null = null;
+
   constructor(
     protected readonly validator: JoiValidator,
     private certificateRepository: CertificateRepository,
@@ -43,6 +60,19 @@ export default class CertificateService {
 
   list(): Array<Certificate> {
     return this.certificateRepository.list();
+  }
+
+  /** What uses each certificate of the store, by certificate id (the ones unused are absent) */
+  findAllUsages(): Map<string, Array<CertificateUsage>> {
+    return this.certificateRepository.findAllUsages();
+  }
+
+  findUsages(certificateId: string): Array<CertificateUsage> {
+    return this.certificateRepository.findUsages(certificateId);
+  }
+
+  setRevocationListener(listener: (usages: Array<CertificateUsage>) => Promise<void>): void {
+    this.revocationListener = listener;
   }
 
   findById(certificateId: string): Certificate {
@@ -55,21 +85,22 @@ export default class CertificateService {
 
   /**
    * The certificate with its private key decrypted, for the connectors and the web server which authenticate with it:
-   * they read the certificates of the store through this service only
+   * they read the certificates of the store through this service only. A revoked certificate, or one without this purpose,
+   * is refused.
+   * @param purpose what the certificate is presented for: as a server (the web server), or as a client (the connectors)
    * @param keyTypes the types of key the usage accepts (OPC UA and the Azure authentication only accept RSA), with the name
    * of the usage for the error: any type when omitted
    */
-  getKeyPair(certificateId: string, keyTypes?: { accepted: ReadonlyArray<CertificateKeyType>; usage: string }): CertificateKeyPair {
+  getKeyPair(
+    certificateId: string,
+    purpose: Exclude<CertificatePurpose, 'trust'>,
+    keyTypes?: { accepted: ReadonlyArray<CertificateKeyType>; usage: string }
+  ): CertificateKeyPair {
     const certificate = this.findById(certificateId);
     assertKeyPair(certificate, 'present it');
+    assertCertificateUsable(certificate, purpose);
     if (keyTypes) {
-      const keyType = keyTypeOf(certificate.certificate);
-      if (!keyType || !(keyTypes.accepted as ReadonlyArray<string>).includes(keyType)) {
-        throw new OIBusValidationError(
-          `Certificate "${certificate.name}" has ${keyType ? `an ${keyType.toUpperCase()}` : 'an unknown'} key: ${keyTypes.usage} ` +
-            `only accepts ${keyTypes.accepted.map(accepted => accepted.toUpperCase()).join(' or ')} certificates`
-        );
-      }
+      assertKeyType(certificate, keyTypes);
     }
     return {
       name: certificate.name,
@@ -79,16 +110,63 @@ export default class CertificateService {
     };
   }
 
+  /**
+   * A certificate of the store a connector validates its server against: a revoked certificate, or one without the `trust`
+   * purpose, is refused
+   */
+  getTrustedCertificate(certificateId: string): Certificate {
+    const certificate = this.findById(certificateId);
+    assertCertificateUsable(certificate, 'trust');
+    return certificate;
+  }
+
+  /**
+   * Checks the certificates the settings of a connector or of a history query select, as their manifest describes them
+   * (`certificate` attributes, at any depth, while enabled): each one must exist, not be revoked, have the purpose and the
+   * format of its attribute, and a key of the types it accepts. Otherwise, the connector could not present or trust it.
+   * The certificates of the attributes disabled (a trusted certificate kept with the standard validation...) are cleared
+   * from the settings first, so that a certificate the connector no longer uses is not one of its usages.
+   * @param owner what the settings are of, for the errors: `South connector "MQTT"`...
+   */
+  checkSettingsCertificates(manifest: OIBusObjectAttribute, settings: object | null | undefined, owner: string): void {
+    for (const { attribute, values, enabled } of findCertificateFields(manifest, settings, true)) {
+      const certificateId = values[attribute.key];
+      if (typeof certificateId !== 'string' || !certificateId) {
+        continue;
+      }
+      if (!enabled) {
+        values[attribute.key] = null;
+        continue;
+      }
+      const certificate = this.certificateRepository.findById(certificateId);
+      if (!certificate) {
+        throw new OIBusValidationError(`${owner} selects the certificate "${certificateId}" in "${attribute.key}", which does not exist`);
+      }
+      assertSelectable(certificate, attribute.purpose, attribute.format ?? 'x509', `${owner} (${attribute.key})`);
+      if (attribute.purpose !== 'trust' && attribute.keyTypes) {
+        assertKeyType(certificate, { accepted: attribute.keyTypes, usage: owner });
+      }
+    }
+  }
+
   async create(command: CertificateCommandDTO, createdBy: string): Promise<Certificate> {
     await this.validator.validate(certificateSchema, command);
-    return this.createSelfSigned(command.name, command.description, command.options!, createdBy);
+    const purposes = command.purposes ?? [...KEY_PAIR_CERTIFICATE_PURPOSES];
+    assertPurposes('key-pair', purposes);
+    return this.createSelfSigned(command.name, command.description, command.options!, createdBy, purposes);
   }
 
   /**
    * Generates a self-signed certificate and adds it to the store, without validating the options: used by OIBus itself,
    * whose options may leave the subject fields empty.
    */
-  async createSelfSigned(name: string, description: string, options: CertificateOptions, createdBy: string): Promise<Certificate> {
+  async createSelfSigned(
+    name: string,
+    description: string,
+    options: CertificateOptions,
+    createdBy: string,
+    purposes: Array<CertificatePurpose> = [...KEY_PAIR_CERTIFICATE_PURPOSES]
+  ): Promise<Certificate> {
     const cert = await encryptionService.generateSelfSignedCertificate({
       commonName: options.commonName,
       organizationName: options.organizationName,
@@ -105,6 +183,9 @@ export default class CertificateService {
       name,
       description,
       kind: 'key-pair',
+      format: 'x509',
+      purposes,
+      ...ACTIVE,
       publicKey: cert.public,
       privateKey: encryptionService.encryptText(cert.private),
       certificate: cert.cert,
@@ -120,8 +201,20 @@ export default class CertificateService {
   async update(certificateId: string, command: CertificateCommandDTO, updatedBy: string): Promise<void> {
     await this.validator.validate(certificateSchema, command);
     const certificate = this.findById(certificateId);
+    const purposes = command.purposes ?? certificate.purposes;
+    assertPurposes(certificate.kind, purposes);
+    const usedFor = this.certificateRepository.findUsages(certificate.id).filter(usage => !purposes.includes(usage.purpose));
+    if (usedFor.length > 0) {
+      throw new OIBusValidationError(
+        `Certificate "${certificate.name}" is used by ${usedFor.map(describeUsage).join(', ')} for a purpose it would no longer have: ` +
+          `select another certificate there first`
+      );
+    }
     if (command.regenerateCertificate) {
       assertKeyPair(certificate, 'regenerate it');
+      if (certificate.status === 'revoked') {
+        throw new OIBusValidationError(`Certificate "${certificate.name}" is revoked: create a new certificate instead of regenerating it`);
+      }
       const cert = await encryptionService.generateSelfSignedCertificate({
         commonName: command.options!.commonName,
         organizationName: command.options!.organizationName,
@@ -136,6 +229,7 @@ export default class CertificateService {
         id: certificate.id,
         name: command.name,
         description: command.description,
+        purposes,
         publicKey: cert.public,
         privateKey: encryptionService.encryptText(cert.private),
         certificate: cert.cert,
@@ -144,7 +238,7 @@ export default class CertificateService {
         updatedBy
       });
     } else {
-      this.certificateRepository.updateNameAndDescription(certificate.id, command.name, command.description, updatedBy);
+      this.certificateRepository.updateNameDescriptionAndPurposes(certificate.id, command.name, command.description, purposes, updatedBy);
     }
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
   }
@@ -161,12 +255,19 @@ export default class CertificateService {
       if (command.certificateChainContent) {
         throw new OIBusValidationError('A trusted certificate is imported without chain: import each certificate to trust');
       }
+      if (command.purposes && command.purposes.some(purpose => purpose !== 'trust')) {
+        throw new OIBusValidationError('A certificate imported without private key is trusted: it cannot be presented by OIBus');
+      }
       const trusted = readTrustedCertificate(certificatePem);
+      this.assertNotRevoked(describeCertificate(trusted.pem).fingerprint);
       return this.createCertificate(
         {
           name: command.name,
           description: command.description,
           kind: 'trusted',
+          format: 'x509',
+          purposes: ['trust'],
+          ...ACTIVE,
           publicKey: trusted.publicKeyPem,
           privateKey: '',
           certificate: trusted.pem,
@@ -178,6 +279,9 @@ export default class CertificateService {
     }
 
     const parsed = readCertificate(certificatePem);
+    this.assertNotRevoked(describeCertificate(parsed.pem).fingerprint);
+    const purposes = command.purposes?.length ? command.purposes : purposesFromExtendedKeyUsages(parsed.pem);
+    assertPurposes('key-pair', purposes);
     const privateKeyPem = privateKeyContentToPem(command.privateKeyContent, command.privateKeyPassphrase);
     assertKeyMatchesCertificate(parsed.pem, privateKeyPem);
     const certificateChain = command.certificateChainContent
@@ -189,6 +293,9 @@ export default class CertificateService {
         name: command.name,
         description: command.description,
         kind: 'key-pair',
+        format: 'x509',
+        purposes,
+        ...ACTIVE,
         publicKey: parsed.publicKeyPem,
         privateKey: encryptionService.encryptText(privateKeyPem),
         certificate: parsed.pem,
@@ -200,11 +307,100 @@ export default class CertificateService {
   }
 
   /**
+   * Adds the host key of an SSH server to the store, as a trusted entry without expiry, unless it was revoked or the store
+   * already has it
+   */
+  async importSshHostKey(command: SshHostKeyImportCommandDTO, createdBy: string): Promise<Certificate> {
+    await this.validator.validate(sshHostKeyImportSchema, command);
+    const parsed = parseSshPublicKey(command.publicKey);
+    this.assertNotRevoked(parsed.fingerprint);
+    const existing = this.certificateRepository
+      .list()
+      .find(certificate => certificate.format === 'ssh' && fingerprintOf(certificate) === parsed.fingerprint);
+    if (existing) {
+      throw new OIBusValidationError(`This SSH host key is already in the store, as "${existing.name}"`);
+    }
+    return this.createCertificate(
+      {
+        name: command.name,
+        description: command.description,
+        kind: 'trusted',
+        format: 'ssh',
+        purposes: ['trust'],
+        ...ACTIVE,
+        publicKey: parsed.publicKey,
+        privateKey: '',
+        certificate: '',
+        certificateChain: null,
+        expiry: null
+      },
+      createdBy
+    );
+  }
+
+  /**
+   * Revokes a certificate: it stays in the store, but is never presented nor trusted any more, and cannot be imported or
+   * trusted again (until it is reinstated). What uses it is restarted, and refuses to connect until another certificate is
+   * selected or it is reinstated. Neither the web server nor the registration with OIAnalytics can lose their certificate this
+   * way (OIBus would no longer serve HTTPS, or reach OIAnalytics, which could then not reinstate it): select another one there
+   * first.
+   */
+  async revoke(certificateId: string, reason: string | null, revokedBy: string): Promise<void> {
+    await this.validator.validate(certificateRevokeSchema, { reason });
+    const certificate = this.findById(certificateId);
+    if (certificate.status === 'revoked') {
+      throw new OIBusValidationError(`Certificate "${certificate.name}" is already revoked`);
+    }
+    const usages = this.certificateRepository.findUsages(certificate.id);
+    if (usages.some(usage => usage.type === 'web-server')) {
+      throw new OIBusValidationError(
+        `Certificate "${certificate.name}" serves HTTPS: select another certificate for the web server before revoking it`
+      );
+    }
+    if (usages.some(usage => usage.type === 'registration')) {
+      throw new OIBusValidationError(
+        `Certificate "${certificate.name}" validates OIAnalytics for the registration: select another certificate for the registration ` +
+          'before revoking it'
+      );
+    }
+    this.certificateRepository.revoke(certificate.id, reason?.trim() || null, revokedBy);
+    this.logger.warn(
+      `Certificate "${certificate.name}" (${certificate.id}) revoked by ${revokedBy}` +
+        (usages.length > 0 ? `: ${usages.map(describeUsage).join(', ')} can no longer use it` : '')
+    );
+    this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
+    if (usages.length > 0 && this.revocationListener) {
+      await this.revocationListener(usages);
+    }
+  }
+
+  /**
+   * Reinstates a certificate revoked by mistake: it is active again, and what still selects it is restarted to use it
+   */
+  async reinstate(certificateId: string, reinstatedBy: string): Promise<void> {
+    const certificate = this.findById(certificateId);
+    if (certificate.status !== 'revoked') {
+      throw new OIBusValidationError(`Certificate "${certificate.name}" is not revoked`);
+    }
+    const usages = this.certificateRepository.findUsages(certificate.id);
+    this.certificateRepository.reinstate(certificate.id, reinstatedBy);
+    this.logger.warn(
+      `Certificate "${certificate.name}" (${certificate.id}), revoked on ${certificate.revokedAt} by ${certificate.revokedBy}, ` +
+        `reinstated by ${reinstatedBy}`
+    );
+    this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
+    if (usages.length > 0 && this.revocationListener) {
+      await this.revocationListener(usages);
+    }
+  }
+
+  /**
    * Trusts the certificate a server presents (PEM), as a connector trusting it reviewed it: added to the store as a trusted
    * certificate, unless the store already trusts this very certificate, which is then reused
    */
   trustServerCertificate(certificatePem: string, name: string, createdBy: string): Certificate {
     const trusted = readTrustedCertificate(certificatePem);
+    this.assertNotRevoked(describeCertificate(trusted.pem).fingerprint);
     const existing = this.findTrustedCertificate(trusted.pem);
     if (existing) {
       return existing;
@@ -214,6 +410,9 @@ export default class CertificateService {
         name,
         description: 'Certificate of a server, trusted from its connector',
         kind: 'trusted',
+        format: 'x509',
+        purposes: ['trust'],
+        ...ACTIVE,
         publicKey: trusted.publicKeyPem,
         privateKey: '',
         certificate: trusted.pem,
@@ -235,7 +434,9 @@ export default class CertificateService {
     const added: Array<string> = [];
     try {
       return await trustAndSave((certificatePem, name) => {
-        const existing = this.findTrustedCertificate(readTrustedCertificate(certificatePem).pem);
+        const pem = readTrustedCertificate(certificatePem).pem;
+        this.assertNotRevoked(describeCertificate(pem).fingerprint);
+        const existing = this.findTrustedCertificate(pem);
         if (existing) {
           return existing;
         }
@@ -254,12 +455,34 @@ export default class CertificateService {
     }
   }
 
-  /** The trusted certificate of the store with the same fingerprint as this one (PEM), if any */
+  /** The active trusted certificate of the store with the same fingerprint as this one (PEM), if any */
   private findTrustedCertificate(certificatePem: string): Certificate | undefined {
     const fingerprint = describeCertificate(certificatePem).fingerprint;
     return this.certificateRepository
       .list()
-      .find(certificate => certificate.kind === 'trusted' && describeCertificate(certificate.certificate).fingerprint === fingerprint);
+      .find(
+        certificate =>
+          certificate.kind === 'trusted' &&
+          certificate.format === 'x509' &&
+          certificate.status === 'active' &&
+          describeCertificate(certificate.certificate).fingerprint === fingerprint
+      );
+  }
+
+  /**
+   * Refuses a certificate or a host key (by its fingerprint) which was revoked: a revocation is not undone by importing or
+   * trusting it again, but by reinstating it
+   */
+  private assertNotRevoked(fingerprint: string): void {
+    const revoked = this.certificateRepository
+      .list()
+      .find(certificate => certificate.status === 'revoked' && fingerprintOf(certificate) === fingerprint);
+    if (revoked) {
+      throw new OIBusValidationError(
+        `This certificate was revoked in the store ("${revoked.name}", on ${revoked.revokedAt}): it cannot be trusted or imported again, ` +
+          'reinstate it if it was revoked by mistake'
+      );
+    }
   }
 
   private createCertificate(
@@ -278,6 +501,13 @@ export default class CertificateService {
   ): { extension: string; content: string | Buffer } {
     const certificate = this.findById(certificateId);
 
+    if (certificate.format === 'ssh') {
+      if (includeChain) {
+        throw new OIBusValidationError('An SSH host key has no chain');
+      }
+      // the OpenSSH format, as in a .pub file, whatever the format asked
+      return { extension: 'pub', content: `${certificate.publicKey}\n` };
+    }
     if (format === 'DER') {
       if (includeChain) {
         throw new OIBusValidationError('The CA chain cannot be exported in DER format');
@@ -311,6 +541,12 @@ export default class CertificateService {
    */
   delete(certificateId: string, userId: string): void {
     const certificate = this.findById(certificateId);
+    if (certificate.status === 'revoked' && getCertificateValidity(certificate.expiry) !== 'expired') {
+      throw new OIBusValidationError(
+        `Certificate "${certificate.name}" is revoked: it stays in the store ${certificate.expiry ? 'until it expires' : 'for good'}, ` +
+          'so that it cannot be trusted again (reinstate it first to delete it)'
+      );
+    }
     const usages = this.certificateRepository.findUsages(certificate.id);
     if (usages.length > 0) {
       throw new OIBusValidationError(
@@ -330,20 +566,46 @@ const USAGE_LABELS: Record<CertificateUsage['type'], string> = {
   registration: 'the registration with OIAnalytics'
 };
 
+const PURPOSE_LABELS: Record<CertificatePurpose, string> = {
+  trust: 'trusting a server',
+  'server-authentication': 'authenticating OIBus as a server',
+  'client-authentication': 'authenticating OIBus as a client'
+};
+
+const ACTIVE = { status: 'active', revokedAt: null, revokedBy: null, revocationReason: null } as const;
+
 const describeUsage = (usage: CertificateUsage): string =>
   usage.type === 'web-server' || usage.type === 'registration' ? USAGE_LABELS[usage.type] : `${USAGE_LABELS[usage.type]} "${usage.name}"`;
 
-export const toCertificateDTO = (certificate: Certificate, getUserInfo: GetUserInfo): CertificateDTO => {
+/** The fingerprint of an entry of the store, in the format of its kind */
+const fingerprintOf = (certificate: Certificate): string =>
+  certificate.format === 'ssh'
+    ? describeSshPublicKey(certificate.publicKey).fingerprint
+    : describeCertificate(certificate.certificate).fingerprint;
+
+export const toCertificateDTO = (
+  certificate: Certificate,
+  getUserInfo: GetUserInfo,
+  usages: Array<CertificateUsage> = []
+): CertificateDTO => {
   return {
     id: certificate.id,
     name: certificate.name,
     description: certificate.description,
+    format: certificate.format,
     publicKey: certificate.publicKey,
     certificate: certificate.certificate,
     certificateChain: certificate.certificateChain,
     expiry: certificate.expiry,
     kind: certificate.kind,
-    ...describeCertificate(certificate.certificate),
+    purposes: certificate.purposes,
+    status: certificate.status,
+    revokedAt: certificate.revokedAt,
+    revokedBy: certificate.revokedBy ? getUserInfo(certificate.revokedBy) : null,
+    revocationReason: certificate.revocationReason,
+    validity: getCertificateValidity(certificate.expiry),
+    usages,
+    ...(certificate.format === 'ssh' ? describeSshPublicKey(certificate.publicKey) : describeCertificate(certificate.certificate)),
     createdBy: getUserInfo(certificate.createdBy),
     updatedBy: getUserInfo(certificate.updatedBy),
     createdAt: certificate.createdAt,
@@ -358,4 +620,96 @@ const assertKeyPair = (certificate: Certificate, operation: string): void => {
   if (certificate.kind === 'trusted') {
     throw new OIBusValidationError(`Certificate "${certificate.name}" is a trusted certificate, without private key: cannot ${operation}`);
   }
+};
+
+/** Refuses a revoked certificate, or one without this purpose, as it is about to be presented or trusted */
+export const assertCertificateUsable = (certificate: Certificate, purpose: CertificatePurpose): void => {
+  if (certificate.status === 'revoked') {
+    throw new OIBusValidationError(
+      `Certificate "${certificate.name}" was revoked on ${certificate.revokedAt}` +
+        (certificate.revocationReason ? ` (${certificate.revocationReason})` : '') +
+        ': select another certificate'
+    );
+  }
+  if (!certificate.purposes.includes(purpose)) {
+    throw new OIBusValidationError(`Certificate "${certificate.name}" is not meant for ${PURPOSE_LABELS[purpose]}`);
+  }
+};
+
+/** Refuses selecting a certificate which is revoked, or of another purpose or format than the attribute selecting it */
+const assertSelectable = (certificate: Certificate, purpose: CertificatePurpose, format: Certificate['format'], owner: string): void => {
+  if (certificate.format !== format) {
+    throw new OIBusValidationError(
+      `${owner} selects "${certificate.name}", which is ${certificate.format === 'ssh' ? 'an SSH host key' : 'an X.509 certificate'}, ` +
+        `not ${format === 'ssh' ? 'an SSH host key' : 'an X.509 certificate'}`
+    );
+  }
+  if (certificate.status === 'revoked') {
+    throw new OIBusValidationError(`${owner} selects "${certificate.name}", which was revoked on ${certificate.revokedAt}`);
+  }
+  if (!certificate.purposes.includes(purpose)) {
+    throw new OIBusValidationError(`${owner} selects "${certificate.name}", which is not meant for ${PURPOSE_LABELS[purpose]}`);
+  }
+};
+
+/** Refuses a certificate whose key is not of the types a usage accepts (OPC UA and the Azure authentication: RSA only) */
+const assertKeyType = (certificate: Certificate, keyTypes: { accepted: ReadonlyArray<CertificateKeyType>; usage: string }): void => {
+  const keyType = keyTypeOf(certificate.certificate);
+  if (!keyType || !(keyTypes.accepted as ReadonlyArray<string>).includes(keyType)) {
+    throw new OIBusValidationError(
+      `Certificate "${certificate.name}" has ${keyType ? `an ${keyType.toUpperCase()}` : 'an unknown'} key: ${keyTypes.usage} ` +
+        `only accepts ${keyTypes.accepted.map(accepted => accepted.toUpperCase()).join(' or ')} certificates`
+    );
+  }
+};
+
+/**
+ * Refuses purposes a certificate of this kind cannot have: a trusted certificate only trusts, a key pair is presented as
+ * a server, a client or both
+ */
+const assertPurposes = (kind: Certificate['kind'], purposes: Array<CertificatePurpose>): void => {
+  if (purposes.length === 0) {
+    throw new OIBusValidationError('A certificate must have at least one purpose');
+  }
+  if (kind === 'trusted' && purposes.some(purpose => purpose !== 'trust')) {
+    throw new OIBusValidationError('A trusted certificate, without private key, can only be used to trust a server');
+  }
+  if (kind === 'key-pair' && purposes.includes('trust')) {
+    throw new OIBusValidationError('A certificate with its private key is presented by OIBus: it cannot be used to trust a server');
+  }
+};
+
+/**
+ * The `certificate` attributes of the manifest the settings hold, in objects and arrays, with the object holding each one
+ * and whether it is enabled: its enabling conditions, and the ones of the objects holding it, hold
+ */
+const findCertificateFields = (
+  manifest: OIBusObjectAttribute,
+  settings: object | null | undefined,
+  enabled: boolean
+): Array<{ attribute: OIBusCertificateAttribute; values: Record<string, unknown>; enabled: boolean }> => {
+  if (!settings || typeof settings !== 'object') {
+    return [];
+  }
+  const values = settings as Record<string, unknown>;
+  const isEnabled = (attribute: OIBusAttribute) =>
+    enabled &&
+    manifest.enablingConditions
+      .filter(condition => condition.targetPathFromRoot === attribute.key)
+      .every(condition => condition.values.includes(values[condition.referralPathFromRoot] as string | number | boolean | null));
+  return manifest.attributes.flatMap(attribute => {
+    const value = values[attribute.key];
+    switch (attribute.type) {
+      case 'certificate':
+        return attribute.key in values ? [{ attribute, values, enabled: isEnabled(attribute) }] : [];
+      case 'object':
+        return findCertificateFields(attribute, value as object | null, isEnabled(attribute));
+      case 'array':
+        return Array.isArray(value)
+          ? value.flatMap(element => findCertificateFields(attribute.rootAttribute, element as object, isEnabled(attribute)))
+          : [];
+      default:
+        return [];
+    }
+  });
 };

@@ -137,6 +137,7 @@ export default class NorthService {
     });
     await this.certificateService.saveTrustingServerCertificates(createdBy, trustCertificate => {
       northEntity.serverTrust = this.trustFormCertificate(northEntity, serverTrust, command, trustCertificate);
+      this.certificateService.checkSettingsCertificates(manifest.settings, northEntity.settings, `North connector "${northEntity.name}"`);
       this.northConnectorRepository.saveNorth(northEntity, true);
     });
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
@@ -181,6 +182,7 @@ export default class NorthService {
 
     await this.certificateService.saveTrustingServerCertificates(updatedBy, trustCertificate => {
       northEntity.serverTrust = this.trustFormCertificate(northEntity, northEntity.serverTrust, command, trustCertificate);
+      this.certificateService.checkSettingsCertificates(manifest.settings, northEntity.settings, `North connector "${northEntity.name}"`);
       this.northConnectorRepository.saveNorth(northEntity, false);
     });
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();

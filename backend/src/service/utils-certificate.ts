@@ -3,9 +3,17 @@ import { createCipheriv, createPrivateKey, KeyObject, pbkdf2Sync, randomBytes, X
 import { DateTime } from 'luxon';
 
 import { Instant } from '../../shared/model/common/types';
-import { CERTIFICATE_KEY_TYPES, CertificateKeyType } from '../../shared/model/domain/certificate.model';
+import {
+  CERTIFICATE_EXPIRING_DAYS,
+  CERTIFICATE_KEY_TYPES,
+  CertificateKeyType,
+  CertificatePurpose,
+  CertificateValidity,
+  KEY_PAIR_CERTIFICATE_PURPOSES
+} from '../../shared/model/domain/certificate.model';
 
 import { OIBusValidationError } from '../model/types';
+import { toSshHostKeyServerIdentity } from './utils-server-identity';
 
 const PEM_CERT_HEADER = '-----BEGIN CERTIFICATE-----';
 
@@ -115,6 +123,106 @@ export const describeCertificate = (pem: string): CertificateDescription => {
     keySize: curve ? curve.size : (asymmetricKeyDetails?.modulusLength ?? null),
     keyCurve: curve?.name ?? null
   };
+};
+
+/** The OIDs of the extended key usages of a certificate presented by a server, and by a client */
+const SERVER_AUTH_OID = '1.3.6.1.5.5.7.3.1';
+const CLIENT_AUTH_OID = '1.3.6.1.5.5.7.3.2';
+
+/**
+ * The purposes of a certificate presented with its private key, from its extended key usages: both without any (a
+ * certificate without the extension may be presented as a server and as a client), or when it has neither of them
+ */
+export const purposesFromExtendedKeyUsages = (pem: string): Array<CertificatePurpose> => {
+  let extendedKeyUsages: Array<string> | undefined;
+  try {
+    extendedKeyUsages = new X509Certificate(pem).keyUsage;
+  } catch {
+    extendedKeyUsages = undefined;
+  }
+  const purposes: Array<CertificatePurpose> = [];
+  if (extendedKeyUsages?.includes(SERVER_AUTH_OID)) {
+    purposes.push('server-authentication');
+  }
+  if (extendedKeyUsages?.includes(CLIENT_AUTH_OID)) {
+    purposes.push('client-authentication');
+  }
+  return purposes.length > 0 ? purposes : [...KEY_PAIR_CERTIFICATE_PURPOSES];
+};
+
+/**
+ * The validity of a certificate of the store at this time, from its expiry (`null` for a host key, which does not expire)
+ */
+export const getCertificateValidity = (expiry: Instant | null, now: DateTime = DateTime.now()): CertificateValidity => {
+  if (!expiry) {
+    return 'no-expiry';
+  }
+  const expiryDate = DateTime.fromISO(expiry);
+  if (!expiryDate.isValid) {
+    return 'no-expiry';
+  }
+  if (expiryDate <= now) {
+    return 'expired';
+  }
+  return expiryDate <= now.plus({ days: CERTIFICATE_EXPIRING_DAYS }) ? 'expiring' : 'valid';
+};
+
+/** The host key of an SSH server, read from the OpenSSH format */
+export interface ParsedSshPublicKey {
+  /** The key in the OpenSSH format, without comment: `<algorithm> <base64 key>` */
+  publicKey: string;
+  /** The algorithm of the key (`ssh-ed25519`, `ecdsa-sha2-nistp256`, `ssh-rsa`...) */
+  keyType: string;
+  /** Its SHA-256 fingerprint, as `ssh-keygen -l` shows it */
+  fingerprint: string;
+}
+
+/** The algorithms of the SSH keys: `ssh-ed25519`, `ssh-rsa`, `ecdsa-sha2-nistp256`, `sk-ssh-ed25519@openssh.com`... */
+const SSH_KEY_ALGORITHM = /^(ssh-|ecdsa-|sk-)[A-Za-z0-9@.+_-]+$/;
+
+/**
+ * Reads the host key of an SSH server, in the OpenSSH format (`<algorithm> <base64 key> [comment]`, as in a `.pub` file) or
+ * as a line of a `known_hosts` file (`<hosts> <algorithm> <base64 key> [comment]`). The algorithm must be the one the key
+ * itself names.
+ */
+export const parseSshPublicKey = (text: string): ParsedSshPublicKey => {
+  const lines = text
+    .split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(line => line && !line.startsWith('#'));
+  if (lines.length !== 1) {
+    throw new OIBusValidationError(lines.length === 0 ? 'No SSH host key given' : 'Give a single SSH host key, on one line');
+  }
+  const tokens = lines[0].split(/\s+/);
+  if (tokens[0] === '@cert-authority' || tokens[0] === '@revoked') {
+    throw new OIBusValidationError(`A ${tokens[0]} line of a known_hosts file is not a host key to trust`);
+  }
+  const algorithmIndex = tokens.findIndex(token => SSH_KEY_ALGORITHM.test(token));
+  if (algorithmIndex < 0 || algorithmIndex > 1 || algorithmIndex + 1 >= tokens.length) {
+    throw new OIBusValidationError('The SSH host key must be in the OpenSSH format: "<algorithm> <base64 key>"');
+  }
+  const keyType = tokens[algorithmIndex];
+  const base64 = tokens[algorithmIndex + 1];
+  const blob = Buffer.from(base64, 'base64');
+  if (blob.length === 0 || blob.toString('base64').replace(/=+$/, '') !== base64.replace(/=+$/, '')) {
+    throw new OIBusValidationError('The SSH host key is not valid base64');
+  }
+  const identity = toSshHostKeyServerIdentity(blob);
+  const blobKeyType = (identity.details as { keyType: string }).keyType;
+  if (blobKeyType !== keyType) {
+    throw new OIBusValidationError(`The SSH host key is a ${blobKeyType} key, not a ${keyType} key`);
+  }
+  return { publicKey: `${keyType} ${blob.toString('base64')}`, keyType, fingerprint: identity.fingerprint };
+};
+
+/** What the DTO of the host key of an SSH server tells about it (see `describeCertificate`) */
+export const describeSshPublicKey = (publicKey: string): CertificateDescription => {
+  try {
+    const { keyType, fingerprint } = parseSshPublicKey(publicKey);
+    return { certificationAuthority: false, fingerprint, keyType, keySize: null, keyCurve: null };
+  } catch {
+    return { certificationAuthority: false, fingerprint: '', keyType: null, keySize: null, keyCurve: null };
+  }
 };
 
 /** The type of the key of a certificate (RSA, EC...), as Node.js names it: undefined when it cannot be read */

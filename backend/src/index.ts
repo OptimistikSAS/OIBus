@@ -14,7 +14,7 @@ import {
 } from './migration/migration-service';
 import AuditCleanupService from './service/audit-cleanup.service';
 import CleanupService from './service/cache/cleanup.service';
-import CertificateService from './service/certificate.service';
+import CertificateService, { assertCertificateUsable } from './service/certificate.service';
 import ConfigImportService from './service/config-transfer/config-import.service';
 import ConfigTransferService from './service/config-transfer/config-transfer.service';
 import ConfigTransferBuilderService from './service/config-transfer/config-transfer-builder.service';
@@ -132,11 +132,13 @@ export async function bootstrap(): Promise<void> {
   loggerService.init(path.resolve(LOG_FOLDER_NAME), path.resolve(CONFIG_DATABASE));
   await loggerService.start(oibusSettings, repositoryService.oianalyticsRegistrationRepository.get()!);
 
+  // the certificate the registration validates OIAnalytics against: refused once revoked
   const oIAnalyticsClient = new OIAnalyticsClient(certificateId => {
     const certificate = repositoryService.certificateRepository.findById(certificateId);
     if (!certificate) {
       throw new Error(`Certificate "${certificateId}" not found`);
     }
+    assertCertificateUsable(certificate, 'trust');
     return certificate;
   });
 
@@ -215,6 +217,8 @@ export async function bootstrap(): Promise<void> {
     repositoryService.scanModeRepository,
     repositoryService.configurationWorkflowRepository
   );
+
+  certificateService.setRevocationListener(usages => dataStreamEngine.restartCertificateUsers(usages));
 
   const transformerService = new TransformerService(
     new JoiValidator(),

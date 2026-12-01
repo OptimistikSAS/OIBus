@@ -225,7 +225,7 @@ const manifest: NorthConnectorManifest = {
         type: 'certificate',
         key: 'trustedCertificateId',
         translationKey: 'configuration.oibus.manifest.north.mqtt.trusted-certificate-id',
-        trusted: true,
+        purpose: 'trust',
         validators: [],
         displayProperties: {
           row: 2,
