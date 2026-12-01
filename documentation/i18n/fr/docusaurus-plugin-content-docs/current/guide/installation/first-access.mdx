@@ -37,21 +37,22 @@ pouvez inspecter les métriques détaillées et le statut du cache.
 
 La page du moteur est le centre de contrôle des paramètres globaux d'OIBus. Depuis cette page, vous pouvez configurer :
 
-- Les paramètres généraux (nom)
-- Les [paramètres du serveur web](../engine/engine-settings.mdx#web-server) (port, durée d'authentification)
-- Le [serveur proxy](../engine/engine-settings.mdx#proxy-server)
-- Les [paramètres de journalisation](../engine/engine-settings.mdx#logging-parameters)
-- Les [modes de scan](../engine/scan-modes.mdx)
-- Les [adresses autorisées](../engine/allowed-addresses.mdx)
-- Les certificats
-- Les transformateurs
-
-Le bouton **OIAnalytics** en haut de la page ouvre les paramètres d'[enregistrement OIAnalytics](./oianalytics.mdx).
+- Les paramètres généraux : le nom, et une carte pour chaque page liée au moteur — l'[enregistrement
+  OIAnalytics](./oianalytics.mdx) avec son état, le [magasin de certificats](../engine/certificates.md) avec son nombre
+  d'entrées par type, les [modes de scan](../engine/scan-modes.mdx) et les
+  [transformateurs personnalisés](../engine/transformers.mdx) avec leur nombre — puis les métriques du processus OIBus.
+  Le menu **⋯** de la section regroupe les actions sur l'ensemble d'OIBus :
+  [export et import de la configuration](../engine/config-export-import.mdx), vidage mémoire et redémarrage
+- Les [paramètres de journalisation](../engine/engine-settings.mdx#logging-parameters) : les journaux qui ne sont pas
+  silencieux, et la rétention du journal d'audit, avec un lien vers la [page Audit](../engine/audit-trail.mdx#the-audit-page)
+- Le réseau : le [serveur web](../engine/engine-settings.mdx#web-server) (protocole, port, durée d'authentification,
+  [adresses autorisées](../engine/allowed-addresses.mdx), points d'accès de contenu) et le
+  [serveur proxy](../engine/engine-settings.mdx#proxy-server)
 
 <div style={{ textAlign: 'center' }}>![Moteur](@site/static/img/guide/installation/first_access/engine.png)</div>
 
-:::note Bouton Redémarrer
-Le bouton **Redémarrer** arrête le processus OIBus. Il ne redémarre automatiquement que lorsqu'OIBus s'exécute sous le
+:::note Redémarrage
+L'action **Redémarrer** arrête le processus OIBus. Il ne redémarre automatiquement que lorsqu'OIBus s'exécute sous le
 **OIBus Launcher** (`oibus-launcher`), qui est la façon dont le service système installé l'exécute — le launcher détecte
 que le processus OIBus s'est arrêté et le relance.
 

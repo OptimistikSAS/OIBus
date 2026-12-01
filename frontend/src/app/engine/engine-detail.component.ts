@@ -3,17 +3,27 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
-import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
+import {
+  NgbDropdown,
+  NgbDropdownButtonItem,
+  NgbDropdownItem,
+  NgbDropdownMenu,
+  NgbDropdownToggle,
+  NgbTooltip
+} from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
-import { firstValueFrom, switchMap } from 'rxjs';
+import { catchError, combineLatest, firstValueFrom, map, Observable, of, switchMap } from 'rxjs';
 
 import { AuditEntityType } from '@oibus/shared/domain/audit.model';
 import { AuthTokenDuration } from '@oibus/shared/domain/engine.model';
 import { ConfigImportResponseDTO } from '@oibus/shared/oia/config-transfer.model';
 
+import { CERTIFICATE_DISPLAY_KINDS, certificateDisplayKind, needsRenewal } from '../certificates/certificate-display';
 import { CertificateService } from '../services/certificate.service';
 import { ConfigTransferService } from '../services/config-transfer.service';
 import { EngineService } from '../services/engine.service';
+import { ScanModeService } from '../services/scan-mode.service';
+import { TransformerService } from '../services/transformer.service';
 import { AuditHistoryModalComponent } from '../shared/audit-history-modal/audit-history-modal.component';
 import { ConfirmationService } from '../shared/confirmation.service';
 import { LogLevelsEnumPipe } from '../shared/log-levels-enum.pipe';
@@ -29,22 +39,31 @@ import { EditEngineLoggerModalComponent } from './edit-engine-logger-modal/edit-
 import { EditEngineProxyModalComponent } from './edit-engine-proxy-modal/edit-engine-proxy-modal.component';
 import { EditEngineWebServerModalComponent } from './edit-engine-web-server-modal/edit-engine-web-server-modal.component';
 import { EngineMetricsComponent } from './engine-metrics/engine-metrics.component';
-import { ScanModeListComponent } from './scan-mode-list/scan-mode-list.component';
-import { TransformerListComponent } from './transformer-list/transformer-list.component';
+
+/** The values of a request, or the fallback when it fails (the error is already notified) */
+function orFallback<T>(values: Observable<T>, fallback: T): Observable<T> {
+  return values.pipe(catchError(() => of(fallback)));
+}
+
+/** The loggers of the engine, in the order they are displayed */
+const LOGGERS = ['console', 'file', 'database', 'loki', 'syslog', 'oia'] as const;
 
 @Component({
   selector: 'oib-engine-detail',
   imports: [
     TranslateDirective,
-    ScanModeListComponent,
     AsyncPipe,
     LogLevelsEnumPipe,
     EngineMetricsComponent,
     RouterLink,
     NgbTooltip,
     TranslatePipe,
-    TransformerListComponent,
-    NgTemplateOutlet
+    NgTemplateOutlet,
+    NgbDropdown,
+    NgbDropdownToggle,
+    NgbDropdownMenu,
+    NgbDropdownItem,
+    NgbDropdownButtonItem
   ],
   templateUrl: './engine-detail.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -58,6 +77,8 @@ export class EngineDetailComponent {
   private readonly modalService = inject(ModalService);
   private readonly configTransferService = inject(ConfigTransferService);
   private readonly certificateService = inject(CertificateService);
+  private readonly scanModeService = inject(ScanModeService);
+  private readonly transformerService = inject(TransformerService);
 
   private readonly engineSettingsResource = rxResource({ stream: () => this.engineService.getEngineSettings() });
   /** The engine settings, kept while they are reloaded after an edition */
@@ -66,7 +87,29 @@ export class EngineDetailComponent {
     pollMetrics(() => this.engineService.getEngineMetrics()),
     { initialValue: null }
   );
-  private readonly certificates = toSignal(this.certificateService.list(), { initialValue: [] });
+  // the page shows its settings even when what it sums up of the other pages cannot be loaded
+  private readonly certificates = toSignal(orFallback(this.certificateService.list(), []), { initialValue: [] });
+  /** The active certificates: the revoked ones stay in the store, but are not used any more */
+  private readonly activeCertificates = computed(() => this.certificates().filter(certificate => certificate.status === 'active'));
+  /** The registration with OIAnalytics, to show its status */
+  readonly registration = toSignal(orFallback(this.engineService.getRegistrationSettings(), null), { initialValue: null });
+  /** The number of active entries of the certificate store of each kind, the kinds without entry left out */
+  readonly certificateCounts = computed(() => {
+    const certificates = this.activeCertificates();
+    return CERTIFICATE_DISPLAY_KINDS.map(kind => ({
+      kind,
+      count: certificates.filter(certificate => certificateDisplayKind(certificate) === kind).length
+    })).filter(({ count }) => count > 0);
+  });
+  /** The host of OIAnalytics, once OIBus is (being) registered */
+  readonly registeredHost = computed(() => {
+    const registration = this.registration();
+    return registration && registration.status !== 'NOT_REGISTERED' ? registration.host : null;
+  });
+  readonly certificateTotal = computed(() => this.activeCertificates().length);
+  readonly revokedCertificates = computed(() => this.certificates().length - this.activeCertificates().length);
+  /** The number of certificates in use which expire soon or have expired */
+  readonly certificatesToRenew = computed(() => this.certificates().filter(needsRenewal).length);
   /** What the web server serves HTTPS with: the name of its certificate of the store or the path of its certificate file */
   readonly httpsCertificate = computed(() => {
     const https = this.engineSettings()?.webServer.https;
@@ -78,9 +121,37 @@ export class EngineDetailComponent {
     }
     return this.certificates().find(certificate => certificate.id === https.certificateId)?.name ?? https.certificateId;
   });
+  /** The number of scan modes, the subscription scan mode left out (as on their page) */
+  readonly scanModeCount = toSignal(
+    orFallback(this.scanModeService.list().pipe(map(scanModes => scanModes.filter(scanMode => scanMode.id !== 'subscription').length)), 0),
+    { initialValue: 0 }
+  );
+  /** The number of custom transformers (the standard ones are not configured) */
+  readonly transformerCount = toSignal(
+    orFallback(
+      this.transformerService.list().pipe(map(transformers => transformers.filter(transformer => transformer.type === 'custom').length)),
+      0
+    ),
+    { initialValue: 0 }
+  );
+  /** The loggers which log something, the silent ones left out */
+  readonly activeLoggers = computed(() => {
+    const logger = this.engineSettings()?.logger;
+    if (!logger) {
+      return [];
+    }
+    return LOGGERS.map(key => ({ key, level: logger[key].level })).filter(({ level }) => level !== 'silent');
+  });
   readonly restarting = new ObservableState();
   readonly exporting = new ObservableState();
   readonly dumpingMemory = new ObservableState();
+  /** Whether an action of the advanced actions menu runs: its toggle shows a spinner */
+  readonly actionPending = toSignal(
+    combineLatest([this.restarting.isPending, this.exporting.isPending, this.dumpingMemory.isPending]).pipe(
+      map(pendings => pendings.some(pending => pending))
+    ),
+    { initialValue: false }
+  );
 
   openGeneralModal() {
     const modal = this.modalService.open(EditEngineGeneralModalComponent);

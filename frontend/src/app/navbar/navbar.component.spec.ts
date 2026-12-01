@@ -74,14 +74,13 @@ describe('NavbarComponent', () => {
     });
 
     test('should display the nav items', async () => {
-      await expect.element(tester.navItems).toHaveLength(12);
+      await expect.element(tester.navItems).toHaveLength(11);
       await expect.element(tester.navItems.nth(0)).toHaveTextContent('Engine');
       await expect.element(tester.navItems.nth(1)).toHaveTextContent('North');
       await expect.element(tester.navItems.nth(2)).toHaveTextContent('South');
       await expect.element(tester.navItems.nth(3)).toHaveTextContent('History');
-      await expect.element(tester.navItems.nth(4)).toHaveTextContent('Certificates');
-      await expect.element(tester.navItems.nth(5)).toHaveTextContent('Logs');
-      await expect.element(tester.navItems.nth(6)).toHaveTextContent('About');
+      await expect.element(tester.navItems.nth(4)).toHaveTextContent('Logs');
+      await expect.element(tester.navItems.nth(5)).toHaveTextContent('About');
       await expect.element(tester.documentationLink).toBeVisible();
     });
 

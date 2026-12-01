@@ -27,6 +27,14 @@ export const ROUTES: Routes = [
         loadComponent: () => import('./engine/oia-registration/oia-registration.component').then(m => m.OIARegistrationComponent)
       },
       {
+        path: 'engine/scan-modes',
+        loadComponent: () => import('./engine/scan-mode-list/scan-mode-list.component').then(m => m.ScanModeListComponent)
+      },
+      {
+        path: 'engine/transformers',
+        loadComponent: () => import('./engine/transformer-list/transformer-list.component').then(m => m.TransformerListComponent)
+      },
+      {
         path: 'north',
         loadComponent: () => import('./north/north-list.component').then(m => m.NorthListComponent)
       },
