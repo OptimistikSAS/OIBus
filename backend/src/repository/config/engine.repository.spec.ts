@@ -25,7 +25,7 @@ const toSettingsCommand = (command: EngineSettingsCommandDTO) =>
       forwardProxyPassword: command.proxyServer.forward?.password ?? null,
       lokiPassword: command.logger.loki.password ?? null
     },
-    testData.engine.settings.webServer
+    testData.engine.settings
   );
 const toLoggerCommand = (command: EngineLoggerCommandDTO) =>
   toEngineLoggerCommand(command, { lokiPassword: command.loki.password ?? null });
@@ -96,7 +96,8 @@ describe('EngineRepository with populated database', () => {
           port: command.webServer.port,
           authTokenDuration: command.webServer.authTokenDuration,
           https: testData.engine.settings.webServer.https,
-          enableContentEndpoint: testData.engine.settings.webServer.enableContentEndpoint
+          allowedAddresses: testData.engine.settings.webServer.allowedAddresses,
+          contentEndpoint: testData.engine.settings.webServer.contentEndpoint
         },
         proxyServer: {
           enabled: command.proxyServer.enabled,
@@ -108,7 +109,8 @@ describe('EngineRepository with populated database', () => {
             password: command.proxyServer.forward!.password
           },
           username: command.proxyServer.username,
-          password: command.proxyServer.password
+          password: command.proxyServer.password,
+          allowedAddresses: testData.engine.settings.proxyServer.allowedAddresses
         },
         logger: loggerOnly
       });
@@ -188,7 +190,8 @@ describe('EngineRepository with populated database', () => {
       const after = repository.get();
       assert.strictEqual(after!.webServer.port, testData.engine.webServerCommand.port);
       assert.deepStrictEqual(after!.webServer.https, testData.engine.webServerCommand.https);
-      assert.strictEqual(after!.webServer.enableContentEndpoint, testData.engine.webServerCommand.enableContentEndpoint);
+      assert.deepStrictEqual(after!.webServer.allowedAddresses, testData.engine.webServerCommand.allowedAddresses);
+      assert.deepStrictEqual(after!.webServer.contentEndpoint, testData.engine.webServerCommand.contentEndpoint);
 
       assert.deepStrictEqual(recorded(), [
         [
@@ -206,12 +209,13 @@ describe('EngineRepository with populated database', () => {
       const disabledForward = { enabled: false, url: null, username: null, password: null };
       const before = repository.get();
       repository.updateProxy(
-        { enabled: false, port: null, username: null, password: null, forward: disabledForward },
+        { enabled: false, port: null, username: null, password: null, forward: disabledForward, allowedAddresses: [] },
         testData.users.list[0].id
       );
       const result = repository.get()!;
       assert.strictEqual(result.proxyServer.enabled, false);
       assert.strictEqual(result.proxyServer.port, null);
+      assert.deepStrictEqual(result.proxyServer.allowedAddresses, []);
 
       assert.deepStrictEqual(recorded(), [
         [
@@ -228,12 +232,20 @@ describe('EngineRepository with populated database', () => {
     it('should update proxy settings with proxy enabled', () => {
       const disabledForward = { enabled: false, url: null, username: null, password: null };
       repository.updateProxy(
-        { enabled: true, port: 8080, username: null, password: null, forward: disabledForward },
+        {
+          enabled: true,
+          port: 8080,
+          username: null,
+          password: null,
+          forward: disabledForward,
+          allowedAddresses: [{ address: '10.0.0.0/8', description: 'Plant' }]
+        },
         testData.users.list[0].id
       );
       const result = repository.get()!;
       assert.strictEqual(result.proxyServer.enabled, true);
       assert.strictEqual(result.proxyServer.port, 8080);
+      assert.deepStrictEqual(result.proxyServer.allowedAddresses, [{ address: '10.0.0.0/8', description: 'Plant' }]);
     });
 
     it('should update logger settings only', () => {
@@ -351,6 +363,10 @@ describe('EngineRepository with empty database', () => {
         certificatePath: null,
         privateKeyPath: null
       });
+      // Only the local connections are allowed, and the content endpoints are disabled
+      assert.deepStrictEqual(result.webServer.allowedAddresses, []);
+      assert.deepStrictEqual(result.webServer.contentEndpoint, { enabled: false, allowedAddresses: [] });
+      assert.deepStrictEqual(result.proxyServer.allowedAddresses, []);
       assert.strictEqual(result.proxyServer.enabled, false);
       assert.strictEqual(result.proxyServer.port, 9000);
       assert.strictEqual(result.proxyServer.username, null);

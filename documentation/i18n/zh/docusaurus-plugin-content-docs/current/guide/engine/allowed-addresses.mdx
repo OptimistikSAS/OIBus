@@ -1,0 +1,104 @@
+---
+sidebar_position: 3
+---
+
+import AllowedAddressTester from '../../../../../../src/components/AllowedAddressTester/index';
+
+# 允许的地址
+
+默认情况下，OIBus 只接受来自本地计算机的连接。只有当远程计算机的地址在 OIBus 的某个服务上被允许时，它才能访问该服务。
+每个服务都有自己的允许地址列表，在[引擎设置](./engine-settings.mdx)中随该服务的设置一起编辑：
+
+| 服务                                                | 允许的地址可以做什么                                                                    |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| [Web 服务器](./engine-settings.mdx#web-server)      | 访问 OIBus 的 Web 界面和 API 以对其进行配置（内容端点除外）。                           |
+| [内容端点](./engine-settings.mdx#content-endpoints) | 在内容端点启用时，通过 OIBus API（`/api/content`）向 North 连接器推送文件和 JSON 内容。 |
+| [代理服务器](./engine-settings.mdx#proxy-server)    | 在代理服务器启用时，将 OIBus 用作代理。                                                 |
+
+这些列表相互独立：允许推送内容的地址无法访问 Web 界面；在 Web 界面上被允许的地址，除非也在内容端点上被允许，否则无法推送
+内容。来自未被允许地址的请求会被拒绝（HTTP 403）。
+
+:::info 始终允许本地连接
+来自运行 OIBus 的计算机的连接（`127.0.0.1` 和 `::1`，无论其表示形式如何）在每个服务上都始终被允许。因此，空列表仅允许
+本地连接。
+:::
+
+## 地址格式 {#address-format}
+
+每个允许的地址都有一个**地址**和一个自由文本**描述**（例如 `Production SCADA server`）。地址可以是 IP 地址，也可以是
+CIDR 表示法的地址范围：
+
+| 格式      | 示例             | 允许                                               |
+| --------- | ---------------- | -------------------------------------------------- |
+| IPv4      | `192.168.1.100`  | 仅该地址                                           |
+| IPv4 范围 | `192.168.1.0/24` | 从 `192.168.1.0` 到 `192.168.1.255` 的所有地址     |
+| IPv6      | `2001:db8::1`    | 仅该地址，无论其表示形式如何                       |
+| IPv6 范围 | `fd00::/8`       | 所有以 `fd` 开头的地址                             |
+| 任意      | `::/0`           | 所有地址，包括 IPv4（`0.0.0.0/0`：所有 IPv4 地址） |
+
+:::note IPv4 和 IPv6 等价性
+IPv4 地址或范围也会匹配这些地址的 IPv4 映射 IPv6 形式（`::ffff:192.168.1.100`），当 OIBus 同时监听两种 IP 版本时，
+它看到的 IPv4 客户端正是这种形式：单个条目即可覆盖两种连接类型。
+:::
+
+同一地址不能在一个列表中出现两次，既不是 IP 地址也不是 CIDR 范围的地址会在保存设置时被拒绝。
+
+## 编辑允许的地址 {#editing-the-allowed-addresses}
+
+允许的地址在其服务的设置中编辑，位于**引擎**页面：**Web 服务器**（用于 Web 服务器和内容端点）和**代理服务器**。更改会
+应用于后续请求，无需重启 OIBus 或其 Web 服务器。
+
+:::warning 保留您自己的访问权限
+OIBus 会拒绝不再允许其保存来源地址的 Web 服务器设置，以免远程编辑这些设置的用户失去对 OIBus 的访问权限；对于其 Web
+服务器不再允许导入来源地址的[导入配置](./config-export-import.mdx)也同样如此。如果仍要移除该地址，请在运行 OIBus 的
+计算机上保存设置。
+:::
+
+## 通过 API 编辑允许的地址 {#editing-the-allowed-addresses-with-the-api}
+
+Web 服务器设置（包括允许的地址）也可以通过 API 更新，例如在自动化部署期间允许某个网络。每个 OIBus API 端点都需要身份
+验证（Basic 或 Bearer 令牌）：
+
+```bash title="Allow a network to reach the web server"
+curl --insecure --location --request PUT 'https://localhost:2223/api/engine/web-server' \
+--user 'admin:<password>' \
+--header 'Content-Type: application/json' \
+--data '{
+  "port": 2223,
+  "authTokenDuration": "7d",
+  "allowedAddresses": [{ "address": "192.168.1.0/24", "description": "Plant network" }]
+}'
+```
+
+此请求中未包含的 HTTPS 和内容端点设置会被保留。代理服务器上允许的地址以同样方式通过 `PUT /api/engine/proxy` 更新。
+
+:::info
+有关可用端点的完整列表，请访问 [API 文档页面](../../api/index.mdx)。
+:::
+
+:::danger 开放访问与代理服务器
+在代理服务器上允许所有地址（`0.0.0.0/0`）会让网络上的任何计算机都能通过 OIBus 转发流量。代理服务器还可以要求用户名和
+密码（见[身份验证](./engine-settings.mdx#authentication)）：如果留空，任何被允许的主机都可以使用它。请始终将代理服务器
+限制为需要它的计算机。
+:::
+
+:::note 不检查允许的地址
+如果 OIBus 是使用 `--ignoreIpFilters` 选项启动的，则在任何服务上都不会检查允许的地址：任何地址都可以访问这些服务。
+设置中会显示这一点，并且允许的地址仍可编辑，待 OIBus 不带此选项启动后生效。
+:::
+
+:::tip 最佳实践
+
+- 允许能满足需求的最窄范围（例如使用 `192.168.10.0/24` 而非 `0.0.0.0/0`）。
+- 在内容端点上只允许推送数据的系统，在代理服务器上只允许使用它的计算机：它们不需要访问 Web 界面。
+- 为每个地址添加清晰的描述，以便日后识别和清理过期条目。
+
+:::
+
+## 测试允许的地址 {#test-the-allowed-addresses}
+
+在将列表应用于实际运行的实例之前，使用下方的测试工具检查该列表允许哪些地址。每行输入一个允许的地址，然后输入您要检查的
+IP 地址并点击**测试**。该测试工具应用与 OIBus 相同的匹配规则：始终允许本地连接，IPv4 地址或范围也会匹配这些地址的 IPv4
+映射 IPv6 形式。
+
+<AllowedAddressTester />

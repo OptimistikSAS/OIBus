@@ -7,7 +7,6 @@ import CertificateRepository from '../repository/config/certificate.repository';
 import ConfigurationWorkflowRepository from '../repository/config/configuration-workflow.repository';
 import EngineRepository from '../repository/config/engine.repository';
 import HistoryQueryRepository from '../repository/config/history-query.repository';
-import IpFilterRepository from '../repository/config/ip-filter.repository';
 import ItemPointMetadataRepository from '../repository/config/item-point-metadata.repository';
 import NorthConnectorRepository from '../repository/config/north-connector.repository';
 import OIAnalyticsCommandRepository from '../repository/config/oianalytics-command.repository';
@@ -38,7 +37,6 @@ export default class RepositoryService {
   private readonly _auditService: AuditService;
   private readonly _engineRepository: EngineRepository;
   private readonly _cryptoRepository: CryptoRepository;
-  private readonly _ipFilterRepository: IpFilterRepository;
   private readonly _scanModeRepository: ScanModeRepository;
   private readonly _certificateRepository: CertificateRepository;
   private readonly _northConnectorRepository: NorthConnectorRepository;
@@ -89,7 +87,6 @@ export default class RepositoryService {
     this._auditRepository = new AuditRepository(this.oibusDatabase);
     this._auditService = new AuditService(this._auditRepository);
 
-    this._ipFilterRepository = new IpFilterRepository(this.oibusDatabase, this._auditService);
     this._scanModeRepository = new ScanModeRepository(this.oibusDatabase, this._auditService);
     this._certificateRepository = new CertificateRepository(this.oibusDatabase, this._auditService);
     this._engineRepository = new EngineRepository(
@@ -190,10 +187,6 @@ export default class RepositoryService {
 
   get engineRepository(): EngineRepository {
     return this._engineRepository;
-  }
-
-  get ipFilterRepository(): IpFilterRepository {
-    return this._ipFilterRepository;
   }
 
   get scanModeRepository(): ScanModeRepository {

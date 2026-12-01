@@ -14,7 +14,6 @@ import type ProxyServerClass from './proxy-server';
 const nodeRequire = createRequire(import.meta.url);
 
 // These objects stay the same for the whole file (the SUT keeps them): their functions are replaced in beforeEach
-const utilsExports: { testIPOnFilter: Mock<(ipFilters: Array<string>, ip: string) => boolean> } = { testIPOnFilter: mock.fn() };
 const httpProxyExports = { __esModule: true, default: { createProxyServer: mock.fn<() => Mocked<httpProxy>>() } };
 // argon2.verify treats the stored password as plain text
 const argon2Exports = { __esModule: true, default: { verify: mock.fn<(hash: string, plain: string) => Promise<boolean>>() } };
@@ -23,7 +22,6 @@ const encryptionExports = { __esModule: true, encryptionService: { decryptText: 
 let logger: PinoLogger;
 
 mockModule(nodeRequire, 'http-proxy', httpProxyExports);
-mockModule(nodeRequire, '../service/utils', utilsExports);
 mockModule(nodeRequire, '../service/logger/logger.service', { loggerService: { createChildLogger: () => logger }, default: class {} });
 mockModule(nodeRequire, 'argon2', argon2Exports);
 mockModule(nodeRequire, '../service/encryption.service', encryptionExports);
@@ -34,7 +32,8 @@ const baseProxySettings: EngineSettings['proxyServer'] = {
   port: 9000,
   forward: { enabled: false, url: null, username: null, password: null },
   username: null,
-  password: null
+  password: null,
+  allowedAddresses: []
 };
 const withForward = (url: string, username: string | null = null, password: string | null = null): EngineSettings['proxyServer'] => ({
   ...baseProxySettings,
@@ -77,7 +76,6 @@ describe('ProxyServer', () => {
 
   beforeEach(() => {
     logger = new PinoLogger();
-    utilsExports.testIPOnFilter = mock.fn(() => true);
     httpProxyExports.default.createProxyServer = mock.fn(() => createMock<httpProxy>());
     argon2Exports.default.verify = mock.fn(async (hash: string, plain: string) => hash === plain);
 
@@ -96,13 +94,15 @@ describe('ProxyServer', () => {
     mock.restoreAll();
   });
 
-  it('should initialize with default IP filters', () => {
-    assert.deepStrictEqual(proxyServer['ipFilters'], []);
+  it('should only allow local connections before it starts', () => {
+    assert.strictEqual(proxyServer['allowList'].allows('127.0.0.1'), true);
+    assert.strictEqual(proxyServer['allowList'].allows('192.168.0.1'), false);
   });
 
-  it('should update IP filters', () => {
-    proxyServer.refreshIpFilters(['192.168.0.1', '10.0.0.1']);
-    assert.deepStrictEqual(proxyServer['ipFilters'], ['192.168.0.1', '10.0.0.1']);
+  it('should allow the addresses of its settings once started', () => {
+    proxyServer.start({ ...baseProxySettings, allowedAddresses: [{ address: '192.168.0.0/24', description: 'Devices' }] });
+    assert.strictEqual(proxyServer['allowList'].allows('192.168.0.1'), true);
+    assert.strictEqual(proxyServer['allowList'].allows('10.0.0.1'), false);
   });
 
   it('should initialize HTTP proxy and webserver on start', () => {
@@ -146,7 +146,7 @@ describe('ProxyServer', () => {
     assert.strictEqual(webServer.close.mock.calls.length, 0);
   });
 
-  it('should allow http requests from whitelisted IPs', async () => {
+  it('should allow http requests from allowed addresses', async () => {
     const mockReq = buildRequest('GET', 'http://example.com');
     const mockRes = createMock<http.ServerResponse>();
     const mockHttpProxy = createMock<httpProxy>();
@@ -163,16 +163,12 @@ describe('ProxyServer', () => {
     assert.strictEqual(typeof mockHttpProxy.web.mock.calls[0].arguments[3], 'function');
   });
 
-  it('should block http requests from non-whitelisted IPs', async () => {
-    utilsExports.testIPOnFilter.mock.mockImplementationOnce(() => false);
-    proxyServer.refreshIpFilters(['*.*.*.*']);
+  it('should block http requests from addresses not allowed', async () => {
     const mockReq = buildRequest('GET', 'http://example.com', { remoteAddress: '192.168.0.1' });
     const mockRes = createMock<http.ServerResponse>();
 
     await proxyServer['handleHttpRequest'](mockReq, mockRes);
 
-    assert.strictEqual(utilsExports.testIPOnFilter.mock.calls.length, 1);
-    assert.deepStrictEqual(utilsExports.testIPOnFilter.mock.calls[0].arguments, [['*.*.*.*'], mockReq.socket.remoteAddress]);
     assert.deepStrictEqual(mockRes.writeHead.mock.calls[0].arguments, [403, { 'Content-Type': 'text/plain' }]);
     assert.deepStrictEqual(mockRes.end.mock.calls[0].arguments, ['Forbidden']);
   });
@@ -186,7 +182,7 @@ describe('ProxyServer', () => {
     assert.deepStrictEqual(mockRes.end.mock.calls[0].arguments, ['Forbidden']);
   });
 
-  it('should allow https requests from whitelisted IPs', async () => {
+  it('should allow https requests from allowed addresses', async () => {
     const clientSocket = buildSocket();
     const targetSocket = buildSocket();
     const { createConnection, connected } = mockCreateConnection(targetSocket);
@@ -204,15 +200,12 @@ describe('ProxyServer', () => {
     assert.strictEqual(clientSocket.on.mock.calls[0].arguments[0], 'error');
   });
 
-  it('should block https requests from non-whitelisted IPs', async () => {
-    utilsExports.testIPOnFilter.mock.mockImplementationOnce(() => false);
+  it('should block https requests from addresses not allowed', async () => {
     const mockReq = buildRequest('CONNECT', 'example.com:443', { remoteAddress: '192.168.0.1' });
     const clientSocket = buildSocket();
 
     await proxyServer['handleHttpsRequest'](mockReq, clientSocket, Buffer.from(''));
 
-    assert.strictEqual(utilsExports.testIPOnFilter.mock.calls.length, 1);
-    assert.deepStrictEqual(utilsExports.testIPOnFilter.mock.calls[0].arguments, [[], mockReq.socket.remoteAddress]);
     assert.deepStrictEqual(clientSocket.write.mock.calls[0].arguments[0], 'HTTP/1.1 403 Forbidden\r\n\r\n');
     assert.strictEqual(clientSocket.end.mock.calls.length, 1);
   });

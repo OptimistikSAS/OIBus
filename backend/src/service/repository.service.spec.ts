@@ -60,7 +60,6 @@ describe('Repository service', () => {
   it('should properly initialize service', () => {
     assert.ok(repositoryService.engineRepository);
     assert.ok(repositoryService.cryptoRepository);
-    assert.ok(repositoryService.ipFilterRepository);
     assert.ok(repositoryService.scanModeRepository);
     assert.ok(repositoryService.northConnectorRepository);
     assert.ok(repositoryService.northMetricsRepository);

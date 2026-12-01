@@ -12,7 +12,6 @@ import Database from 'better-sqlite3';
 
 import { CertificateCommandDTO } from '../../../shared/model/api/certificate.model';
 import { HistoryQueryItemDTO } from '../../../shared/model/api/history-query.model';
-import { IPFilterCommandDTO } from '../../../shared/model/api/ip-filter.model';
 import { ScanModeCommandDTO } from '../../../shared/model/api/scan-mode.model';
 import { SouthConnectorItemDTO, SouthConnectorItemTestResult, SouthItemGroupDTO } from '../../../shared/model/api/south-connector.model';
 import { OIBusContent } from '../../../shared/model/common/content.model';
@@ -36,7 +35,6 @@ import {
   OIBusCreateCertificateCommand,
   OIBusCreateCustomTransformerCommand,
   OIBusCreateHistoryQueryCommand,
-  OIBusCreateIPFilterCommand,
   OIBusCreateNorthConnectorCommand,
   OIBusCreateOrUpdateHistoryQuerySouthItemsFromCSVCommand,
   OIBusCreateOrUpdateSouthConnectorItemsFromCSVCommand,
@@ -45,7 +43,6 @@ import {
   OIBusDeleteCertificateCommand,
   OIBusDeleteCustomTransformerCommand,
   OIBusDeleteHistoryQueryCommand,
-  OIBusDeleteIPFilterCommand,
   OIBusDeleteNorthConnectorCommand,
   OIBusDeleteScanModeCommand,
   OIBusDeleteSouthConnectorCommand,
@@ -78,7 +75,6 @@ import {
   OIBusUpdateHistoryCacheContentCommand,
   OIBusUpdateHistoryQueryCommand,
   OIBusUpdateHistoryQueryStatusCommand,
-  OIBusUpdateIPFilterCommand,
   OIBusUpdateNorthCacheContentCommand,
   OIBusUpdateNorthConnectorCommand,
   OIBusUpdateNorthConnectorStatusCommand,
@@ -100,7 +96,6 @@ import type ConfigImportService from '../config-transfer/config-import.service';
 import { ConfigImportError } from '../config-transfer/config-import.service';
 import type HistoryQueryService from '../history-query.service';
 import { toHistoryQueryItemDTO } from '../history-query-item-dto.utils';
-import type IPFilterService from '../ip-filter.service';
 import type NorthService from '../north.service';
 import type OIBusService from '../oibus.service';
 import type ScanModeService from '../scan-mode.service';
@@ -145,7 +140,6 @@ let oIAnalyticsRegistrationService: Mocked<OIAnalyticsRegistrationService>;
 let oIAnalyticsMessageService: Mocked<OIAnalyticsMessageService>;
 let oIBusService: Mocked<OIBusService>;
 let scanModeService: Mocked<ScanModeService>;
-let ipFilterService: Mocked<IPFilterService>;
 let certificateService: Mocked<CertificateService>;
 let southService: Mocked<SouthService>;
 let northService: Mocked<NorthService>;
@@ -186,7 +180,6 @@ beforeEach(() => {
   oIAnalyticsMessageService = createMock<OIAnalyticsMessageService>();
   oIBusService = createMock<OIBusService>({ loggerEvent: new EventEmitter(), getEngineSettings: () => testData.engine.settings });
   scanModeService = createMock<ScanModeService>();
-  ipFilterService = createMock<IPFilterService>();
   certificateService = createMock<CertificateService>();
   // a manifest for each connector type, to decrypt the secrets of the commands
   southService = createMock<SouthService>({ listManifest: () => OIBUS_SOUTH_TYPES.map(id => ({ ...testData.south.manifest, id })) });
@@ -210,7 +203,6 @@ function makeService(ignoreRemoteUpdate = false, launcherVersion = testData.engi
     oIAnalyticsClient,
     oIBusService,
     scanModeService,
-    ipFilterService,
     certificateService,
     southService,
     northService,
@@ -461,22 +453,6 @@ const executionCases = (): Array<ExecutionCase> => {
     type: 'update-engine-logger',
     commandContent: testData.engine.loggerCommand
   });
-  const createIpFilterCommand = buildCommand<OIBusCreateIPFilterCommand>({
-    id: 'createIpFilterId',
-    type: 'create-ip-filter',
-    commandContent: {} as IPFilterCommandDTO
-  });
-  const updateIpFilterCommand = buildCommand<OIBusUpdateIPFilterCommand>({
-    id: 'updateIpFilterId',
-    type: 'update-ip-filter',
-    ipFilterId: 'ipFilterId',
-    commandContent: {} as IPFilterCommandDTO
-  });
-  const deleteIpFilterCommand = buildCommand<OIBusDeleteIPFilterCommand>({
-    id: 'deleteIpFilterId',
-    type: 'delete-ip-filter',
-    ipFilterId: 'ipFilterId'
-  });
   const createCertificateCommand = buildCommand<OIBusCreateCertificateCommand>({
     id: 'createCertificateId',
     type: 'create-certificate',
@@ -687,25 +663,6 @@ const executionCases = (): Array<ExecutionCase> => {
       calls: () => scanModeService.delete.mock.calls,
       args: [deleteScanModeCommand.scanModeId, 'oianalytics'],
       result: 'Scan mode deleted successfully'
-    },
-    // IP filters
-    {
-      command: createIpFilterCommand,
-      calls: () => ipFilterService.create.mock.calls,
-      args: [createIpFilterCommand.commandContent, 'oianalytics'],
-      result: 'IP Filter created successfully'
-    },
-    {
-      command: updateIpFilterCommand,
-      calls: () => ipFilterService.update.mock.calls,
-      args: ['ipFilterId', updateIpFilterCommand.commandContent, 'oianalytics'],
-      result: 'IP Filter updated successfully'
-    },
-    {
-      command: deleteIpFilterCommand,
-      calls: () => ipFilterService.delete.mock.calls,
-      args: ['ipFilterId', 'oianalytics'],
-      result: 'IP Filter deleted successfully'
     },
     // certificates
     {

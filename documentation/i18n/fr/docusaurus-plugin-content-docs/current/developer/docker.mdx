@@ -102,8 +102,9 @@ Quelques points à connaître :
   [Releases](https://github.com/OptimistikSAS/OIBus/releases). Ce zip est lui-même produit par le pipeline de
   release — voir le [Processus de release](./release.mdx#-what-the-release-workflow-actually-produces).
 - **`--ignoreIpFilters true`** est intégré dans le `CMD` par défaut : le conteneur suppose que vous isolez
-  déjà l'accès au niveau réseau (réseau Docker, reverse proxy, etc.). Si vous voulez que le filtre IP intégré
-  à l'application s'applique, surchargez `CMD` ou reconstruisez sans cette option.
+  déjà l'accès au niveau réseau (réseau Docker, reverse proxy, etc.). Si vous voulez que les
+  [adresses autorisées](../guide/engine/allowed-addresses.mdx) de l'application s'appliquent, surchargez `CMD` ou
+  reconstruisez sans cette option.
 - **`--ignoreRemoteUpdate true`** désactive le chemin de mise à jour automatique du launcher : dans un
   conteneur, les mises à jour se font en remplaçant l'image par un tag plus récent, pas en modifiant le
   conteneur en cours d'exécution.

@@ -253,13 +253,89 @@ describe('Engine web server validator', () => {
     });
   });
 
-  it('should accept the content endpoint setting, and reject a non-boolean one', async () => {
+  it('should accept the content endpoint settings, and reject a non-boolean enabled', async () => {
     await assert.doesNotReject(
-      validator.validate(engineWebServerSchema, { port: 2223, authTokenDuration: '7d', enableContentEndpoint: true })
+      validator.validate(engineWebServerSchema, {
+        port: 2223,
+        authTokenDuration: '7d',
+        contentEndpoint: { enabled: true, allowedAddresses: [{ address: '10.0.0.12', description: 'MES' }] }
+      })
     );
-    await assert.rejects(validator.validate(engineWebServerSchema, { port: 2223, authTokenDuration: '7d', enableContentEndpoint: 'yes' }), {
-      message: '"enableContentEndpoint" must be a boolean'
+    await assert.rejects(
+      validator.validate(engineWebServerSchema, {
+        port: 2223,
+        authTokenDuration: '7d',
+        contentEndpoint: { enabled: 'yes', allowedAddresses: [] }
+      }),
+      { message: '"contentEndpoint.enabled" must be a boolean' }
+    );
+  });
+
+  it('should accept IP addresses and CIDR ranges as allowed addresses', async () => {
+    await assert.doesNotReject(
+      validator.validate(engineWebServerSchema, {
+        port: 2223,
+        authTokenDuration: '7d',
+        allowedAddresses: [
+          { address: '192.168.1.10', description: 'Workstation' },
+          { address: '192.168.2.0/24', description: '' },
+          { address: '2001:db8::/32', description: 'IPv6 network' },
+          { address: '::ffff:10.0.0.1', description: 'Mapped' },
+          { address: '0.0.0.0/0', description: 'Any IPv4' },
+          { address: '::/0', description: 'Any' }
+        ]
+      })
+    );
+  });
+
+  for (const address of ['192.168.1.*', '*', '192.168.1.0/33', '2001:db8::/129', '192.168.1', '256.1.1.1', '1::2::3', 'host', '']) {
+    it(`should reject "${address}" as allowed address`, async () => {
+      await assert.rejects(
+        validator.validate(engineWebServerSchema, {
+          port: 2223,
+          authTokenDuration: '7d',
+          allowedAddresses: [{ address, description: 'description' }]
+        })
+      );
     });
+  }
+
+  it('should accept an allowed address without description', async () => {
+    await assert.doesNotReject(
+      validator.validate(engineWebServerSchema, {
+        port: 2223,
+        authTokenDuration: '7d',
+        allowedAddresses: [{ address: '10.0.0.1', description: null }]
+      })
+    );
+  });
+
+  it('should reject the same allowed address twice, once trimmed', async () => {
+    await assert.rejects(
+      validator.validate(engineWebServerSchema, {
+        port: 2223,
+        authTokenDuration: '7d',
+        allowedAddresses: [
+          { address: '10.0.0.1', description: 'first' },
+          { address: ' 10.0.0.1 ', description: 'second' }
+        ]
+      }),
+      { message: '"allowedAddresses[1]" contains a duplicate value' }
+    );
+  });
+
+  it('should reject the same allowed address twice', async () => {
+    await assert.rejects(
+      validator.validate(engineWebServerSchema, {
+        port: 2223,
+        authTokenDuration: '7d',
+        allowedAddresses: [
+          { address: '10.0.0.1', description: 'first' },
+          { address: '10.0.0.1', description: 'second' }
+        ]
+      }),
+      { message: '"allowedAddresses[1]" contains a duplicate value' }
+    );
   });
 
   const https = { enabled: true, certificateSource: 'store', certificateId: null, certificatePath: null, privateKeyPath: null };
@@ -345,6 +421,20 @@ describe('Engine proxy validator', () => {
     await assert.rejects(
       validator.validate(engineProxySchema, { enabled: false, port: null, forward: { ...disabledForward, enabled: null } }),
       { message: '"forward.enabled" must be a boolean' }
+    );
+  });
+
+  it('should accept the allowed addresses, and reject an invalid one', async () => {
+    await assert.doesNotReject(
+      validator.validate(engineProxySchema, {
+        enabled: true,
+        port: 9000,
+        allowedAddresses: [{ address: '192.168.2.0/24', description: 'Devices' }]
+      })
+    );
+    await assert.rejects(
+      validator.validate(engineProxySchema, { enabled: true, port: 9000, allowedAddresses: [{ address: '192.168.*', description: '' }] }),
+      { message: '"192.168.*" is not an IP address or a CIDR range' }
     );
   });
 

@@ -8,7 +8,6 @@ import CertificateRepository from '../../repository/config/certificate.repositor
 import ConfigurationWorkflowRepository from '../../repository/config/configuration-workflow.repository';
 import EngineRepository from '../../repository/config/engine.repository';
 import HistoryQueryRepository from '../../repository/config/history-query.repository';
-import IpFilterRepository from '../../repository/config/ip-filter.repository';
 import NorthConnectorRepository from '../../repository/config/north-connector.repository';
 import OIAnalyticsRegistrationRepository from '../../repository/config/oianalytics-registration.repository';
 import ScanModeRepository from '../../repository/config/scan-mode.repository';
@@ -50,7 +49,6 @@ export function exportConfigDatabase(database: Database, oibusVersion: string): 
   const builder = new ConfigTransferBuilderService(
     engineRepository,
     new ScanModeRepository(database, auditService),
-    new IpFilterRepository(database, auditService),
     new CertificateRepository(database, auditService),
     new UserRepository(database, auditService),
     new SouthConnectorRepository(database, auditService),

@@ -1,6 +1,6 @@
 import { Database } from 'better-sqlite3';
 
-import { AuthTokenDuration, WebServerCertificateSource } from '../../../shared/model/domain/engine.model';
+import { AllowedAddress, AuthTokenDuration, WebServerCertificateSource } from '../../../shared/model/domain/engine.model';
 import { LogLevel } from '../../../shared/model/domain/logs.model';
 
 import { version } from '../../../package.json';
@@ -72,7 +72,11 @@ const DEFAULT_ENGINE_SETTINGS: Omit<
       certificatePath: null,
       privateKeyPath: null
     },
-    enableContentEndpoint: false
+    allowedAddresses: [],
+    contentEndpoint: {
+      enabled: false,
+      allowedAddresses: []
+    }
   },
   proxyServer: {
     enabled: false,
@@ -84,7 +88,8 @@ const DEFAULT_ENGINE_SETTINGS: Omit<
       password: null
     },
     username: null,
-    password: null
+    password: null,
+    allowedAddresses: []
   },
   logger: {
     console: {
@@ -148,8 +153,9 @@ export default class EngineRepository {
   get(): EngineSettings | null {
     const query =
       'SELECT id, name, description, port, auth_token_duration, https_enabled, https_certificate_source, https_certificate_id, https_certificate_path, ' +
-      'https_private_key_path, enable_content_endpoint, audit_retention_duration, oibus_version, oibus_launcher_version, proxy_enabled, proxy_port, ' +
-      'forward_proxy_enabled, forward_proxy_url, forward_proxy_username, forward_proxy_password, proxy_username, proxy_password, ' +
+      'https_private_key_path, allowed_addresses, enable_content_endpoint, content_endpoint_allowed_addresses, audit_retention_duration, oibus_version, ' +
+      'oibus_launcher_version, proxy_enabled, proxy_port, ' +
+      'forward_proxy_enabled, forward_proxy_url, forward_proxy_username, forward_proxy_password, proxy_username, proxy_password, proxy_allowed_addresses, ' +
       'log_console_level, log_file_level, log_file_max_file_size, log_file_number_of_files, ' +
       'log_database_level, log_database_max_number_of_logs, ' +
       'log_loki_level, log_loki_interval, log_loki_address, log_loki_username, log_loki_password, ' +
@@ -169,9 +175,10 @@ export default class EngineRepository {
     const before = this.get();
     const query =
       `UPDATE ${ENGINES_TABLE} SET name = ?, description = ?, port = ?, auth_token_duration = ?, https_enabled = ?, https_certificate_source = ?, ` +
-      'https_certificate_id = ?, https_certificate_path = ?, https_private_key_path = ?, enable_content_endpoint = ?, audit_retention_duration = ?, ' +
-      'proxy_enabled = ?, proxy_port = ?, ' +
+      'https_certificate_id = ?, https_certificate_path = ?, https_private_key_path = ?, allowed_addresses = ?, enable_content_endpoint = ?, ' +
+      'content_endpoint_allowed_addresses = ?, audit_retention_duration = ?, proxy_enabled = ?, proxy_port = ?, ' +
       'forward_proxy_enabled = ?, forward_proxy_url = ?, forward_proxy_username = ?, forward_proxy_password = ?, proxy_username = ?, proxy_password = ?, ' +
+      'proxy_allowed_addresses = ?, ' +
       'log_console_level = ?, ' +
       'log_file_level = ?, ' +
       'log_file_max_file_size = ?, ' +
@@ -204,7 +211,9 @@ export default class EngineRepository {
         command.webServer.https.certificateId,
         command.webServer.https.certificatePath,
         command.webServer.https.privateKeyPath,
-        +command.webServer.enableContentEndpoint,
+        JSON.stringify(command.webServer.allowedAddresses),
+        +command.webServer.contentEndpoint.enabled,
+        JSON.stringify(command.webServer.contentEndpoint.allowedAddresses),
         command.auditRetentionDuration,
         +command.proxyServer.enabled,
         command.proxyServer.port,
@@ -214,6 +223,7 @@ export default class EngineRepository {
         command.proxyServer.forward.password,
         command.proxyServer.username,
         command.proxyServer.password,
+        JSON.stringify(command.proxyServer.allowedAddresses),
         command.logger.console.level,
         command.logger.file.level,
         command.logger.file.maxFileSize,
@@ -249,7 +259,8 @@ export default class EngineRepository {
     const before = this.get();
     const query =
       `UPDATE ${ENGINES_TABLE} SET port = ?, auth_token_duration = ?, https_enabled = ?, https_certificate_source = ?, https_certificate_id = ?, ` +
-      `https_certificate_path = ?, https_private_key_path = ?, enable_content_endpoint = ?, updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') ` +
+      `https_certificate_path = ?, https_private_key_path = ?, allowed_addresses = ?, enable_content_endpoint = ?, content_endpoint_allowed_addresses = ?, ` +
+      `updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') ` +
       `WHERE rowid=(SELECT MIN(rowid) FROM ${ENGINES_TABLE});`;
     this.database
       .prepare(query)
@@ -261,7 +272,9 @@ export default class EngineRepository {
         command.https.certificateId,
         command.https.certificatePath,
         command.https.privateKeyPath,
-        +command.enableContentEndpoint,
+        JSON.stringify(command.allowedAddresses),
+        +command.contentEndpoint.enabled,
+        JSON.stringify(command.contentEndpoint.allowedAddresses),
         updatedBy
       );
     this.recordSectionChanges(before, this.get(), updatedBy, ['engine_web_server']);
@@ -272,7 +285,7 @@ export default class EngineRepository {
     const query =
       `UPDATE ${ENGINES_TABLE} SET proxy_enabled = ?, proxy_port = ?, ` +
       `forward_proxy_enabled = ?, forward_proxy_url = ?, forward_proxy_username = ?, forward_proxy_password = ?, ` +
-      `proxy_username = ?, proxy_password = ?, ` +
+      `proxy_username = ?, proxy_password = ?, proxy_allowed_addresses = ?, ` +
       `updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') ` +
       `WHERE rowid=(SELECT MIN(rowid) FROM ${ENGINES_TABLE});`;
     this.database
@@ -286,6 +299,7 @@ export default class EngineRepository {
         command.forward.password,
         command.username,
         command.password,
+        JSON.stringify(command.allowedAddresses),
         updatedBy
       );
     this.recordSectionChanges(before, this.get(), updatedBy, ['engine_proxy_server']);
@@ -356,14 +370,15 @@ export default class EngineRepository {
 
     const query =
       `INSERT INTO ${ENGINES_TABLE} (id, name, description, oibus_version, oibus_launcher_version, port, auth_token_duration, https_enabled, https_certificate_source, ` +
-      'https_certificate_id, https_certificate_path, https_private_key_path, enable_content_endpoint, audit_retention_duration, proxy_enabled, proxy_port,' +
-      'forward_proxy_enabled, forward_proxy_url, forward_proxy_username, forward_proxy_password, proxy_username, proxy_password, ' +
+      'https_certificate_id, https_certificate_path, https_private_key_path, allowed_addresses, enable_content_endpoint, content_endpoint_allowed_addresses, ' +
+      'audit_retention_duration, proxy_enabled, proxy_port, ' +
+      'forward_proxy_enabled, forward_proxy_url, forward_proxy_username, forward_proxy_password, proxy_username, proxy_password, proxy_allowed_addresses, ' +
       'log_console_level, log_file_level, log_file_max_file_size, log_file_number_of_files, log_database_level, ' +
       'log_database_max_number_of_logs, log_loki_level, log_loki_interval, log_loki_address, ' +
       'log_loki_username, log_loki_password, log_oia_level, log_oia_interval, ' +
       'log_syslog_level, log_syslog_host, log_syslog_port, log_syslog_protocol, ' +
       `created_by, updated_by, created_at, updated_at) ` +
-      `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
+      `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
     this.database
       .prepare(query)
       .run(
@@ -379,7 +394,9 @@ export default class EngineRepository {
         command.webServer.https.certificateId,
         command.webServer.https.certificatePath,
         command.webServer.https.privateKeyPath,
-        +command.webServer.enableContentEndpoint,
+        JSON.stringify(command.webServer.allowedAddresses),
+        +command.webServer.contentEndpoint.enabled,
+        JSON.stringify(command.webServer.contentEndpoint.allowedAddresses),
         command.auditRetentionDuration,
         +command.proxyServer.enabled,
         command.proxyServer.port,
@@ -389,6 +406,7 @@ export default class EngineRepository {
         command.proxyServer.forward.password,
         command.proxyServer.username,
         command.proxyServer.password,
+        JSON.stringify(command.proxyServer.allowedAddresses),
         command.logger.console.level,
         command.logger.file.level,
         command.logger.file.maxFileSize,
@@ -457,7 +475,11 @@ export default class EngineRepository {
           certificatePath: (result.https_certificate_path as string) || null,
           privateKeyPath: (result.https_private_key_path as string) || null
         },
-        enableContentEndpoint: Boolean(result.enable_content_endpoint)
+        allowedAddresses: JSON.parse(result.allowed_addresses as string) as Array<AllowedAddress>,
+        contentEndpoint: {
+          enabled: Boolean(result.enable_content_endpoint),
+          allowedAddresses: JSON.parse(result.content_endpoint_allowed_addresses as string) as Array<AllowedAddress>
+        }
       },
       proxyServer: {
         enabled: Boolean(result.proxy_enabled),
@@ -469,7 +491,8 @@ export default class EngineRepository {
           password: (result.forward_proxy_password as string) || null
         },
         username: (result.proxy_username as string) || null,
-        password: (result.proxy_password as string) || null
+        password: (result.proxy_password as string) || null,
+        allowedAddresses: JSON.parse(result.proxy_allowed_addresses as string) as Array<AllowedAddress>
       },
       createdBy: result.created_by as string,
       updatedBy: result.updated_by as string,

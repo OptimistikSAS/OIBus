@@ -128,9 +128,32 @@
               }
             </div>
             <div class="oib-summary-entry">
-              <dt translate="engine.web-server-settings.content-endpoint"></dt>
-              <dd [translate]="settings.webServer.enableContentEndpoint ? 'common.enabled' : 'common.disabled'"></dd>
+              <dt translate="engine.allowed-addresses.title"></dt>
+              <ng-container
+                *ngTemplateOutlet="
+                  allowedAddresses;
+                  context: { $implicit: settings.webServer.allowedAddresses, id: 'web-server-allowed-addresses' }
+                "
+              />
             </div>
+            <div class="oib-summary-entry">
+              <dt translate="engine.web-server-settings.content-endpoint"></dt>
+              <dd
+                id="content-endpoint"
+                [translate]="settings.webServer.contentEndpoint.enabled ? 'common.enabled' : 'common.disabled'"
+              ></dd>
+            </div>
+            @if (settings.webServer.contentEndpoint.enabled) {
+              <div class="oib-summary-entry">
+                <dt translate="engine.web-server-settings.content-endpoint-allowed-addresses"></dt>
+                <ng-container
+                  *ngTemplateOutlet="
+                    allowedAddresses;
+                    context: { $implicit: settings.webServer.contentEndpoint.allowedAddresses, id: 'content-endpoint-allowed-addresses' }
+                  "
+                />
+              </div>
+            }
           </dl>
         </section>
         <section class="oib-panel">
@@ -166,6 +189,17 @@
                 <dd translate="engine.proxy-settings.disabled-details"></dd>
               }
             </div>
+            @if (settings.proxyServer.enabled) {
+              <div class="oib-summary-entry">
+                <dt translate="engine.allowed-addresses.title"></dt>
+                <ng-container
+                  *ngTemplateOutlet="
+                    allowedAddresses;
+                    context: { $implicit: settings.proxyServer.allowedAddresses, id: 'proxy-allowed-addresses' }
+                  "
+                />
+              </div>
+            }
           </dl>
         </section>
         <section class="oib-panel">
@@ -224,7 +258,6 @@
           </dl>
         </section>
         <oib-scan-mode-list />
-        <oib-ip-filter-list />
         <oib-transformer-list />
         <div class="d-flex justify-content-end">
           <button (click)="dumpMemory()" type="button" [disabled]="dumpingMemory.isPending | async" class="btn btn-subtle" id="memory-dump">
@@ -240,3 +273,16 @@
     </div>
   </div>
 }
+
+<!-- The allowed addresses of a service, local connections being always allowed -->
+<ng-template #allowedAddresses let-addresses let-id="id">
+  @if (addresses.length) {
+    <dd [id]="id">
+      @for (allowed of addresses; track allowed.address) {
+        <span [title]="allowed.description">{{ allowed.address }}</span>{{ $last ? '' : ', ' }}
+      }
+    </dd>
+  } @else {
+    <dd [id]="id" translate="engine.allowed-addresses.local-only"></dd>
+  }
+</ng-template>

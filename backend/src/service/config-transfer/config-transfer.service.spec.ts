@@ -7,7 +7,6 @@ import type CertificateRepository from '../../repository/config/certificate.repo
 import type ConfigurationWorkflowRepository from '../../repository/config/configuration-workflow.repository';
 import type EngineRepository from '../../repository/config/engine.repository';
 import type HistoryQueryRepository from '../../repository/config/history-query.repository';
-import type IpFilterRepository from '../../repository/config/ip-filter.repository';
 import type NorthConnectorRepository from '../../repository/config/north-connector.repository';
 import type ScanModeRepository from '../../repository/config/scan-mode.repository';
 import type SouthConnectorRepository from '../../repository/config/south-connector.repository';
@@ -24,7 +23,6 @@ import ConfigTransferBuilderService from './config-transfer-builder.service';
 describe('Config Transfer Service', () => {
   let engineRepository: Mocked<EngineRepository>;
   let scanModeRepository: Mocked<ScanModeRepository>;
-  let ipFilterRepository: Mocked<IpFilterRepository>;
   let certificateRepository: Mocked<CertificateRepository>;
   let userRepository: Mocked<UserRepository>;
   let southRepository: Mocked<SouthConnectorRepository>;
@@ -38,7 +36,6 @@ describe('Config Transfer Service', () => {
   beforeEach(() => {
     engineRepository = createMock<EngineRepository>();
     scanModeRepository = createMock<ScanModeRepository>();
-    ipFilterRepository = createMock<IpFilterRepository>();
     certificateRepository = createMock<CertificateRepository>();
     userRepository = createMock<UserRepository>();
     southRepository = createMock<SouthConnectorRepository>();
@@ -49,7 +46,6 @@ describe('Config Transfer Service', () => {
 
     engineRepository.get.mock.mockImplementation(() => testData.engine.settings);
     scanModeRepository.findAll.mock.mockImplementation(() => testData.scanMode.list);
-    ipFilterRepository.list.mock.mockImplementation(() => testData.ipFilters.list);
     certificateRepository.list.mock.mockImplementation(() => testData.certificates.list);
     userRepository.list.mock.mockImplementation(() => testData.users.list);
     southRepository.findAllSouth.mock.mockImplementation(() => testData.south.listed);
@@ -67,7 +63,6 @@ describe('Config Transfer Service', () => {
     builderService = new ConfigTransferBuilderService(
       engineRepository,
       scanModeRepository,
-      ipFilterRepository,
       certificateRepository,
       userRepository,
       southRepository,
@@ -91,7 +86,6 @@ describe('Config Transfer Service', () => {
       'certificates',
       'engine',
       'historyQueries',
-      'ipFilters',
       'northConnectors',
       'registration',
       'scanModes',

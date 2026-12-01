@@ -351,10 +351,6 @@ describe('AuditRepository', () => {
     });
 
     it('should use the relevant column as name for entities without name', () => {
-      assert.strictEqual(
-        repository.findEntityReference('ip_filter', testData.ipFilters.list[0].id)!.name,
-        testData.ipFilters.list[0].address
-      );
       assert.strictEqual(repository.findEntityReference('user', testData.users.list[0].id)!.name, testData.users.list[0].login);
       assert.strictEqual(
         repository.findEntityReference('oianalytics_registration', testData.oIAnalytics.registration.completed.id)!.name,

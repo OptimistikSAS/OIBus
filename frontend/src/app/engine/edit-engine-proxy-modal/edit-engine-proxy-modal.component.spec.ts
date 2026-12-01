@@ -9,6 +9,7 @@ import { EngineSettingsDTO } from '@oibus/shared/api/engine.model';
 
 import { provideI18nTesting } from '../../../i18n/mock-i18n';
 import { buildEngineSettings } from '../../../test/builders';
+import testData from '../../../test/test-data';
 import { catchUnhandledErrors } from '../../../test/unhandled-errors';
 import { createMock, MockObject } from '../../../test/vitest-create-mock';
 import { EngineService } from '../../services/engine.service';
@@ -21,7 +22,8 @@ const disabledProxy: EngineSettingsDTO['proxyServer'] = {
   port: null,
   username: null,
   password: null,
-  forward: { enabled: false, url: null, username: null, password: null }
+  forward: { enabled: false, url: null, username: null, password: null },
+  allowedAddresses: []
 };
 
 const forwardingProxy: EngineSettingsDTO['proxyServer'] = {
@@ -29,7 +31,8 @@ const forwardingProxy: EngineSettingsDTO['proxyServer'] = {
   port: 3128,
   username: 'proxy-user',
   password: 'proxy-password',
-  forward: { enabled: true, url: 'http://upstream:3128', username: 'forward-user', password: 'forward-password' }
+  forward: { enabled: true, url: 'http://upstream:3128', username: 'forward-user', password: 'forward-password' },
+  allowedAddresses: [{ address: '192.168.2.0/24', description: 'Devices' }]
 };
 
 class EditEngineProxyModalTester {
@@ -43,6 +46,9 @@ class EditEngineProxyModalTester {
   readonly forwardUrl = this.root.getByLabelText('URL');
   readonly forwardUsername = this.root.getByCss('#forward-proxy-username');
   readonly forwardPassword = this.root.getByCss('#forward-proxy-password');
+  readonly addresses = this.root.getByRole('textbox', { name: 'Address' });
+  readonly addAddressButton = this.root.getByRole('button', { name: 'Add an address' });
+  readonly removeAddressButtons = this.root.getByRole('button', { name: 'Remove the address' });
   readonly saveButton = this.root.getByRole('button', { name: 'Save' });
   readonly cancelButton = this.root.getByRole('button', { name: 'Cancel' });
 
@@ -61,6 +67,7 @@ describe('EditEngineProxyModalComponent', () => {
     engineService = createMock(EngineService);
     notificationService = createMock(NotificationService);
     engineService.updateEngineProxy.mockReturnValue(of(undefined));
+    engineService.getInfo.mockReturnValue(of(testData.engine.oIBusInfo));
 
     TestBed.configureTestingModule({
       providers: [
@@ -93,7 +100,8 @@ describe('EditEngineProxyModalComponent', () => {
       port: null,
       username: null,
       password: null,
-      forward: { enabled: false, url: undefined, username: null, password: null }
+      forward: { enabled: false, url: undefined, username: null, password: null },
+      allowedAddresses: []
     });
     expect(notificationService.success).toHaveBeenCalledWith('engine.updated');
     expect(activeModal.close).toHaveBeenCalled();
@@ -133,7 +141,8 @@ describe('EditEngineProxyModalComponent', () => {
       port: 3128,
       username: 'proxy-user',
       password: 'proxy-password',
-      forward: { enabled: false, url: undefined, username: null, password: null }
+      forward: { enabled: false, url: undefined, username: null, password: null },
+      allowedAddresses: []
     });
   });
 
@@ -156,7 +165,8 @@ describe('EditEngineProxyModalComponent', () => {
       port: 3128,
       username: 'proxy-user',
       password: null,
-      forward: { enabled: true, url: 'http://upstream:3128', username: 'forward-user', password: 'forward-password' }
+      forward: { enabled: true, url: 'http://upstream:3128', username: 'forward-user', password: 'forward-password' },
+      allowedAddresses: []
     });
   });
 
@@ -172,7 +182,8 @@ describe('EditEngineProxyModalComponent', () => {
       port: 3128,
       username: 'proxy-user',
       password: 'proxy-password',
-      forward: { enabled: false, url: undefined, username: null, password: null }
+      forward: { enabled: false, url: undefined, username: null, password: null },
+      allowedAddresses: forwardingProxy.allowedAddresses
     });
   });
 
@@ -195,8 +206,41 @@ describe('EditEngineProxyModalComponent', () => {
       port: null,
       username: null,
       password: null,
-      forward: { enabled: false, url: undefined, username: null, password: null }
+      forward: { enabled: false, url: undefined, username: null, password: null },
+      allowedAddresses: forwardingProxy.allowedAddresses
     });
+  });
+
+  test('should edit the addresses allowed to use the proxy server', async () => {
+    const tester = new EditEngineProxyModalTester(forwardingProxy);
+
+    await expect.element(tester.addresses).toHaveValue('192.168.2.0/24');
+    await tester.removeAddressButtons.click();
+    await tester.addAddressButton.click();
+    await tester.addresses.fill('192.168.3.0/24');
+    await tester.saveButton.click();
+
+    expect(engineService.updateEngineProxy).toHaveBeenCalledWith(
+      expect.objectContaining({ allowedAddresses: [{ address: '192.168.3.0/24', description: '' }] })
+    );
+  });
+
+  test('should leave out the empty addresses of a disabled proxy server', async () => {
+    const tester = new EditEngineProxyModalTester(forwardingProxy);
+
+    await tester.addAddressButton.click();
+    await tester.proxyEnabled.click();
+    await tester.saveButton.click();
+
+    expect(engineService.updateEngineProxy).toHaveBeenCalledWith(
+      expect.objectContaining({ enabled: false, allowedAddresses: forwardingProxy.allowedAddresses })
+    );
+  });
+
+  test('should not display the allowed addresses of a disabled proxy server', async () => {
+    const tester = new EditEngineProxyModalTester(disabledProxy);
+
+    await expect.element(tester.addAddressButton).not.toBeInTheDocument();
   });
 
   test('should keep the modal open when the save fails', async () => {

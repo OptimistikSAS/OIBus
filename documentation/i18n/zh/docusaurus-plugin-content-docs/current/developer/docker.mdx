@@ -97,7 +97,7 @@ CMD ["./oibus-launcher", "--config", "./OIBusData", "--ignoreIpFilters", "true",
   [Releases](https://github.com/OptimistikSAS/OIBus/releases) 获取 `oibus-linux_<arch>-<version>.zip`。这个压缩包本身也是由发布流水线产生的 —— 参见
   [发布流程](./release.mdx#-what-the-release-workflow-actually-produces)。
 - **`--ignoreIpFilters true`** 被固化在默认的 `CMD` 中：容器假定你已经在网络层（Docker 网络、反向代理等）隔离了访问。如果你希望应用内的
-  IP 过滤生效，请覆盖 `CMD` 或在不带该参数的情况下重新构建。
+  [允许的地址](../guide/engine/allowed-addresses.mdx)生效，请覆盖 `CMD` 或在不带该参数的情况下重新构建。
 - **`--ignoreRemoteUpdate true`** 禁用了 launcher 的自动更新路径：在容器中，更新是通过用更新的标签替换镜像来完成的，而不是修改正在运行的容器。
 - Dockerfile 中默认的 `VERSION="v3.9.6"` 仅是本地构建的占位符。 {/* <!-- x-release-please-version --> */}
   发布流水线总是会传入 `--build-arg VERSION=<tag>` 来覆盖它。

@@ -1,0 +1,12 @@
+.allowed-addresses {
+  td {
+    vertical-align: top;
+    // the validation message of an address wraps under it, instead of being cut by the single-line cells of the table
+    white-space: normal;
+    overflow: visible;
+  }
+
+  th:first-child {
+    width: 40%;
+  }
+}

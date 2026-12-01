@@ -21,7 +21,7 @@ Chaque entrée du journal d'audit enregistre :
 
 Les types d'entités suivants sont audités : connecteur South, élément South, groupe d'éléments South, connecteur
 North, transformateur North, requête d'historique, élément de requête d'historique, transformateur de requête
-d'historique, mode de scan, filtre IP, certificat, utilisateur, transformateur, et enregistrement OIAnalytics.
+d'historique, mode de scan, certificat, utilisateur, transformateur, et enregistrement OIAnalytics.
 
 Les paramètres du moteur sont audités par section, comme ils sont modifiés sur la page Moteur : **paramètres
 généraux**, **serveur web**, **serveur proxy**, et **journalisation et audit**. Chaque entrée ne contient que les
@@ -43,16 +43,16 @@ ouvrir son historique complet.
 La colonne **Entité** affiche le nom de l'entité. Lorsque l'entité existe toujours, son nom est un lien vers la
 page où elle se trouve : la page du connecteur ou de la requête d'historique pour les connecteurs, les requêtes
 d'historique et leurs éléments, groupes, synchronisations des points et transformateurs ; la page Moteur pour les modes
-de scan, filtres IP, certificats, transformateurs et paramètres du moteur. Les entités supprimées sont grisées et
-affichent leur dernier nom connu.
+de scan, certificats, transformateurs et paramètres du moteur. Les entités supprimées sont grisées et affichent leur
+dernier nom connu.
 
 La colonne **Utilisateur** affiche le nom de l'utilisateur à l'origine du changement, ou **OIAnalytics** lorsque le
 changement a été envoyé depuis OIAnalytics.
 
 ### Depuis la liste propre à une entité {#from-an-entitys-own-list}
 
-La plupart des pages de liste de configuration — South, North, Requêtes d'historique, Modes de scan, Filtres IP,
-Certificats, et Transformateurs — disposent également d'une icône d'audit sur chaque ligne, ouvrant directement
+La plupart des pages de liste de configuration — South, North, Requêtes d'historique, Modes de scan, Certificats,
+et Transformateurs — disposent également d'une icône d'audit sur chaque ligne, ouvrant directement
 l'historique propre à cette entité sans passer par la page Audit globale. Les pages South, North et Requête
 d'historique disposent aussi d'une icône d'audit à côté de leur bouton de modification, ainsi que sur chaque ligne
 de leurs listes d'éléments et de transformateurs. Sur la page Moteur, chaque section de paramètres dispose de sa

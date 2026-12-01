@@ -506,40 +506,6 @@
     }
   </div>
 
-  <!-- IP filters -->
-  <div class="preview-section">
-    <ng-container
-      *ngTemplateOutlet="
-        header;
-        context: { key: 'ip-filters', title: 'engine.config-transfer.import.preview.ip-filters' | translate, count: cfg.ipFilters.length }
-      "
-    />
-    @if (isExpanded('ip-filters')) {
-      <div class="preview-content">
-        @if (cfg.ipFilters.length > 0) {
-          <table class="table table-sm oib-table preview-table mb-0" oibResizableColumns>
-            <thead class="light">
-              <tr>
-                <th translate="engine.config-transfer.import.preview.address"></th>
-                <th translate="engine.config-transfer.import.preview.description"></th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (ipFilter of cfg.ipFilters; track ipFilter.oIBusInternalId) {
-                <tr>
-                  <td>{{ ipFilter.settings.address }}</td>
-                  <td>{{ ipFilter.settings.description }}</td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        } @else {
-          <ng-container *ngTemplateOutlet="empty" />
-        }
-      </div>
-    }
-  </div>
-
   <!-- Certificates -->
   <div class="preview-section">
     <ng-container

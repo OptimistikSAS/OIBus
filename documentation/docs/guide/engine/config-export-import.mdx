@@ -19,7 +19,6 @@ The export file (`oibus-config-export.json`) has three top-level fields:
 - `exportedAt`: when the file was produced, for information only.
 - `config`: the configuration itself, made of the same sections OIBus sends to OIAnalytics:
   - Scan modes
-  - IP filters
   - Certificates
   - Transformers
   - South connectors (including items, groups and items synchronisations)
@@ -49,9 +48,9 @@ means those fields must be re-entered manually after an import — see
 Importing a configuration file **wipes every in-scope section of the target instance's local
 configuration and recreates it from the file**, preserving each entity's original internal ID.
 This is destructive and cannot be undone: every south connector, north connector, history query,
-items synchronisation, scan mode, IP filter, transformer, certificate and user currently on the
+items synchronisation, scan mode, transformer, certificate and user currently on the
 instance is deleted before the imported ones are created, and the engine settings of the instance
-(name, web server, proxy server and logging) are overwritten by the imported ones. The UI requires an
+(name, web server, proxy server and logging, allowed addresses included) are overwritten by the imported ones. The UI requires an
 explicit confirmation, restating this, before an import is submitted.
 
 The OIAnalytics registration is never wiped or overwritten by an import — see
@@ -66,7 +65,7 @@ Selecting a file in the **Import configuration** dialog does not import it yet: 
 and validates it exactly as the import would, without writing anything, and displays everything it
 is about to import — south connectors (with their configuration, items, item groups and
 items synchronisations), north connectors (with their configuration, caching and transformers),
-history queries, scan modes, IP filters, certificates, transformers, users and engine settings.
+history queries, scan modes, certificates, transformers, users and engine settings.
 Each section can be expanded to review its content. A file that fails validation shows its errors
 right away, and the import can only be confirmed once the preview succeeded.
 

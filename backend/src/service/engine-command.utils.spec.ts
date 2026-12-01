@@ -18,7 +18,7 @@ const loggerCommand: EngineLoggerCommandDTO = {
 
 describe('engine-command utils', () => {
   describe('toEngineWebServerCommand', () => {
-    const current = { ...testData.engine.settings.webServer, enableContentEndpoint: true };
+    const current = testData.engine.settings.webServer;
 
     it('should map the web server settings', () => {
       assert.deepStrictEqual(
@@ -27,7 +27,8 @@ describe('engine-command utils', () => {
             port: 2223,
             authTokenDuration: '7d',
             https: { enabled: true, certificateSource: 'store', certificateId: 'certificateId', certificatePath: '', privateKeyPath: '' },
-            enableContentEndpoint: false
+            allowedAddresses: [{ address: ' 10.0.0.0/8 ', description: ' Plant ' }],
+            contentEndpoint: { enabled: false, allowedAddresses: [{ address: '10.0.0.12', description: 'MES' }] }
           },
           current
         ),
@@ -35,61 +36,69 @@ describe('engine-command utils', () => {
           port: 2223,
           authTokenDuration: '7d',
           https: { enabled: true, certificateSource: 'store', certificateId: 'certificateId', certificatePath: null, privateKeyPath: null },
-          enableContentEndpoint: false
+          allowedAddresses: [{ address: '10.0.0.0/8', description: 'Plant' }],
+          contentEndpoint: { enabled: false, allowedAddresses: [{ address: '10.0.0.12', description: 'MES' }] }
         }
       );
     });
 
-    it('should keep the current https and content endpoint settings when the command has none', () => {
+    it('should keep the current https, allowed addresses and content endpoint settings when the command has none', () => {
       assert.deepStrictEqual(toEngineWebServerCommand({ port: 2223, authTokenDuration: '7d' }, current), {
         port: 2223,
         authTokenDuration: '7d',
         https: current.https,
-        enableContentEndpoint: true
+        allowedAddresses: current.allowedAddresses,
+        contentEndpoint: current.contentEndpoint
       });
     });
   });
 
   describe('toEngineProxyCommand', () => {
+    const current = testData.engine.settings.proxyServer;
+
     it('should store the given secrets, never the ones of the API command', () => {
       const command: EngineProxyCommandDTO = {
         enabled: true,
         port: 9000,
         username: 'user',
         password: 'plain-text',
-        forward: { enabled: true, url: 'http://forward', username: 'forward-user', password: 'plain-text' }
+        forward: { enabled: true, url: 'http://forward', username: 'forward-user', password: 'plain-text' },
+        allowedAddresses: [{ address: '192.168.3.0/24', description: 'Line 3' }]
       };
-      assert.deepStrictEqual(toEngineProxyCommand(command, { proxyPassword: 'hashed', forwardProxyPassword: 'encrypted' }), {
+      assert.deepStrictEqual(toEngineProxyCommand(command, { proxyPassword: 'hashed', forwardProxyPassword: 'encrypted' }, current), {
         enabled: true,
         port: 9000,
         username: 'user',
         password: 'hashed',
-        forward: { enabled: true, url: 'http://forward', username: 'forward-user', password: 'encrypted' }
+        forward: { enabled: true, url: 'http://forward', username: 'forward-user', password: 'encrypted' },
+        allowedAddresses: [{ address: '192.168.3.0/24', description: 'Line 3' }]
       });
     });
 
-    it('should turn omitted values into nulls', () => {
+    it('should turn omitted values into nulls, and keep the current allowed addresses', () => {
       assert.deepStrictEqual(
-        toEngineProxyCommand({ enabled: true, forward: { enabled: false } }, { proxyPassword: null, forwardProxyPassword: null }),
+        toEngineProxyCommand({ enabled: true, forward: { enabled: false } }, { proxyPassword: null, forwardProxyPassword: null }, current),
         {
           enabled: true,
           port: null,
           username: null,
           password: null,
-          forward: { enabled: false, url: null, username: null, password: null }
+          forward: { enabled: false, url: null, username: null, password: null },
+          allowedAddresses: current.allowedAddresses
         }
       );
     });
 
     it('should fall back to a disabled forward proxy when the command has none', () => {
       assert.deepStrictEqual(
-        toEngineProxyCommand({ enabled: true, port: 8081 }, { proxyPassword: null, forwardProxyPassword: 'ignored' }),
+        toEngineProxyCommand({ enabled: true, port: 8081 }, { proxyPassword: null, forwardProxyPassword: 'ignored' }, current),
         {
           enabled: true,
           port: 8081,
           username: null,
           password: null,
-          forward: { enabled: false, url: null, username: null, password: null }
+          forward: { enabled: false, url: null, username: null, password: null },
+          allowedAddresses: current.allowedAddresses
         }
       );
     });
@@ -125,7 +134,7 @@ describe('engine-command utils', () => {
           forwardProxyPassword: 'encrypted',
           lokiPassword: 'secret'
         },
-        testData.engine.settings.webServer
+        testData.engine.settings
       );
 
       assert.strictEqual(result.auditRetentionDuration, 45);
@@ -133,7 +142,11 @@ describe('engine-command utils', () => {
       assert.deepStrictEqual(result.webServer, toEngineWebServerCommand(command.webServer, testData.engine.settings.webServer));
       assert.deepStrictEqual(
         result.proxyServer,
-        toEngineProxyCommand(command.proxyServer, { proxyPassword: 'hashed', forwardProxyPassword: 'encrypted' })
+        toEngineProxyCommand(
+          command.proxyServer,
+          { proxyPassword: 'hashed', forwardProxyPassword: 'encrypted' },
+          testData.engine.settings.proxyServer
+        )
       );
       const { auditRetentionDuration: _, ...logger } = toEngineLoggerCommand(loggerCommand, { lokiPassword: 'secret' });
       assert.deepStrictEqual(result.logger, logger);

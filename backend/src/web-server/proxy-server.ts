@@ -8,7 +8,7 @@ import httpProxy from 'http-proxy';
 import { EngineSettings } from '../model/engine.model';
 import { encryptionService } from '../service/encryption.service';
 import { loggerService } from '../service/logger/logger.service';
-import { testIPOnFilter } from '../service/utils';
+import { AddressAllowList } from '../service/utils';
 
 /**
  * Class Server - Provides the web client and establish socket connections.
@@ -17,19 +17,14 @@ export default class ProxyServer {
   private readonly _logger = loggerService.createChildLogger('internal');
   private webServer: http.Server | null = null;
   private httpProxy: httpProxy | null = null;
-  private ipFilters: Array<string> = [];
+  private allowList = new AddressAllowList([]);
   private settings: EngineSettings['proxyServer'] | null = null;
 
-  constructor(private readonly ignoreIpFilters: boolean) {
-    this.refreshIpFilters([]);
-  }
-
-  refreshIpFilters(ipFilters: Array<string>) {
-    this.ipFilters = ipFilters;
-  }
+  constructor(private readonly ignoreIpFilters: boolean) {}
 
   start(settings: EngineSettings['proxyServer']): void {
     this.settings = settings;
+    this.allowList = new AddressAllowList(settings.allowedAddresses.map(allowed => allowed.address));
     if (this.settings.enabled) {
       this.initHttpProxy();
       this.initWebServer(this.settings.port!);
@@ -270,8 +265,7 @@ export default class ProxyServer {
       return false;
     }
 
-    const allowed = testIPOnFilter(this.ipFilters, clientIpAddress);
-    if (!allowed) {
+    if (!this.allowList.allows(clientIpAddress)) {
       this._logger.trace(`Ignore ${req.method} request to ${req.url} from IP ${clientIpAddress}`);
       return false;
     }

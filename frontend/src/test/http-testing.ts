@@ -8,7 +8,7 @@ import { expect } from 'vitest';
  * Returns what the observable emitted (or `undefined` for calls that complete without emitting).
  *
  * ```
- * const result = await expectHttp(http, service.update('id1', command), { method: 'PUT', url: '/api/ip-filters/id1' }, { body: command });
+ * const result = await expectHttp(http, service.update('id1', command), { method: 'PUT', url: '/api/scan-modes/id1' }, { body: command });
  * ```
  */
 export function expectHttp<T>(

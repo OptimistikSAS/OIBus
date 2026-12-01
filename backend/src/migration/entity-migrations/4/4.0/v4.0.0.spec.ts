@@ -53,6 +53,7 @@ import {
   replaceCsvAndJsonReaders,
   replaceCsvAndJsonWriters,
   replaceFileTransformer,
+  replaceIpFiltersByAllowedAddresses,
   replaceIsoAndIgnoreTransformers,
   replaceRawResampling,
   replaceTimeValuesByRecordLists,
@@ -2188,7 +2189,7 @@ describe('Entity migration v4.0.0: reworkRegistrationPermissions', () => {
     command_configure_engine: 'update-engine-general',
     command_configure_data_flow: 'create-south',
     command_configure_custom_code: 'create-custom-transformer',
-    command_manage_access: 'create-ip-filter',
+    command_manage_access: 'update-engine-web-server',
     command_manage_registration: 'update-registration-settings',
     command_connect_to_data_sources: 'test-south-item',
     command_manage_cache: 'search-north-cache-content',
@@ -2222,7 +2223,7 @@ describe('Entity migration v4.0.0: reworkRegistrationPermissions', () => {
 
     const columns = (await columnNames(db, 'registrations')).filter(column => column.startsWith('command_'));
     assert.deepStrictEqual(columns.sort(), ['command_refresh_interval', 'command_retry_interval']);
-    assert.strictEqual(Object.keys(commands).length, 55);
+    assert.strictEqual(Object.keys(commands).length, 52);
     assert.ok(
       Object.entries(commands).every(([type, allowed]) => allowed === (['dump-memory', 'retrieve-logs-database'].includes(type) ? 0 : 1))
     );
@@ -2594,6 +2595,101 @@ describe('Entity migration v4.0.0: addContentEndpointSetting', () => {
     await down(db);
 
     assert.ok(!(await columnNames(db, 'engines')).includes('enable_content_endpoint'));
+  });
+});
+
+describe('Entity migration v4.0.0: replaceIpFiltersByAllowedAddresses', () => {
+  const harness = createMigrationSchemaHarness({
+    buildSchema: db => buildSchemaBeforeStep(replaceIpFiltersByAllowedAddresses, db)
+  });
+  let db: Knex;
+
+  before(() => harness.before());
+  after(() => harness.after());
+
+  beforeEach(async () => {
+    await harness.beforeEach();
+    db = harness.getDb();
+    await db('engines').insert({
+      id: 'test-engine-id',
+      name: 'Test Engine',
+      port: 2223,
+      auth_token_duration: '7d',
+      log_console_level: 'silent',
+      log_file_level: 'silent',
+      log_file_max_file_size: 50,
+      log_file_number_of_files: 5,
+      log_database_level: 'silent',
+      log_database_max_number_of_logs: 100000,
+      log_loki_level: 'silent',
+      log_loki_interval: 60,
+      log_oia_level: 'silent',
+      log_oia_interval: 10,
+      proxy_enabled: 0,
+      proxy_port: 9000,
+      oibus_version: '3.9.0',
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z'
+    });
+  });
+  afterEach(() => harness.afterEach());
+
+  const allowedAddresses = async () => {
+    const engine = await db('engines').where('id', 'test-engine-id').first();
+    return {
+      webServer: JSON.parse(engine.allowed_addresses),
+      contentEndpoint: JSON.parse(engine.content_endpoint_allowed_addresses),
+      proxyServer: JSON.parse(engine.proxy_allowed_addresses)
+    };
+  };
+
+  it('should allow the former IP filters on the web server, the content endpoints and the proxy server', async () => {
+    await db('ip_filters').insert([
+      { id: 'f1', address: '192.168.1.*', description: 'Plant', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' },
+      { id: 'f2', address: '10.0.0.1', description: null, created_at: '2026-01-02T00:00:00Z', updated_at: '2026-01-02T00:00:00Z' },
+      { id: 'f3', address: '2001:db8::*', description: 'Dropped', created_at: '2026-01-03T00:00:00Z', updated_at: '2026-01-03T00:00:00Z' }
+    ]);
+    const expected = [
+      { address: '192.168.1.0/24', description: 'Plant' },
+      { address: '10.0.0.1', description: '' }
+    ];
+
+    await replaceIpFiltersByAllowedAddresses(db);
+
+    assert.deepStrictEqual(await allowedAddresses(), { webServer: expected, contentEndpoint: expected, proxyServer: expected });
+    assert.strictEqual(await db.schema.hasTable('ip_filters'), false);
+  });
+
+  it('should only allow the local connections without IP filter', async () => {
+    await replaceIpFiltersByAllowedAddresses(db);
+
+    assert.deepStrictEqual(await allowedAddresses(), { webServer: [], contentEndpoint: [], proxyServer: [] });
+  });
+
+  it('should delete the IP filter commands and their column', async () => {
+    const command = { status: 'COMPLETED', ack: 1, retrieved_date: '2026-01-01T00:00:00Z', target_version: '3.9.0' };
+    await db('commands').insert([
+      { ...command, id: 'c1', type: 'create-ip-filter', command_content: '{"address":"1.1.1.1","description":""}' },
+      { ...command, id: 'c2', type: 'delete-ip-filter', ip_filter_id: 'f1' },
+      { ...command, id: 'c3', type: 'restart-engine' }
+    ]);
+
+    await replaceIpFiltersByAllowedAddresses(db);
+
+    assert.deepStrictEqual(await db('commands').pluck('id'), ['c3']);
+    assert.ok(!(await columnNames(db, 'commands')).includes('ip_filter_id'));
+  });
+
+  it('should restore the IP filters table and drop the allowed addresses on down', async () => {
+    await runStepsFrom(replaceIpFiltersByAllowedAddresses, db);
+    await down(db);
+
+    assert.strictEqual(await db.schema.hasTable('ip_filters'), true);
+    assert.ok((await columnNames(db, 'commands')).includes('ip_filter_id'));
+    const engineColumns = await columnNames(db, 'engines');
+    for (const column of ['allowed_addresses', 'content_endpoint_allowed_addresses', 'proxy_allowed_addresses']) {
+      assert.ok(!engineColumns.includes(column), column);
+    }
   });
 });
 

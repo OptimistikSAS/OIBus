@@ -24,7 +24,6 @@ import type ConfigTransferService from '../service/config-transfer/config-transf
 import type ConfigurationWorkflowService from '../service/configuration-workflow.service';
 import type ConfigurationWorkflowRunService from '../service/configuration-workflow-run.service';
 import type HistoryQueryService from '../service/history-query.service';
-import type IPFilterService from '../service/ip-filter.service';
 import type LogService from '../service/log.service';
 import type NorthService from '../service/north.service';
 import type OIAnalyticsCommandService from '../service/oia/oianalytics-command.service';
@@ -104,7 +103,6 @@ function buildResponse(): Mocked<express.Response> {
 describe('WebServer', () => {
   let WebServer: typeof WebServerClass;
   let webServer: WebServerClass;
-  let ipFilterService: Mocked<IPFilterService>;
   let oIBusService: Mocked<OIBusService>;
   let loggerMock: PinoLogger;
 
@@ -172,7 +170,6 @@ describe('WebServer', () => {
       { ...testData.engine.settings.webServer, port, https: httpsSettings },
       createMock<AuditService>(),
       createMock<ScanModeService>(),
-      ipFilterService,
       createMock<CertificateService>(),
       createMock<LogService>(),
       createMock<UserService>(),
@@ -193,7 +190,6 @@ describe('WebServer', () => {
   }
 
   beforeEach(() => {
-    ipFilterService = createMock<IPFilterService>({ list: () => [], whiteListEvent: new EventEmitter() });
     oIBusService = createMock<OIBusService>({ loggerEvent: new EventEmitter(), webServerChangeEvent: new EventEmitter() });
     loggerMock = new PinoLogger();
 
@@ -205,16 +201,17 @@ describe('WebServer', () => {
     mock.restoreAll();
   });
 
-  it('should expose port, logger and whiteList getters', () => {
+  it('should expose port and logger getters', () => {
     assert.equal(webServer.port, TEST_PORT);
     assert.ok(webServer.logger);
-    assert.deepEqual(webServer.whiteList, []);
   });
 
-  it('should populate whiteList from ipFilterService.list() on construction', () => {
-    ipFilterService.list.mock.mockImplementation(() => [{ address: '192.168.1.1' }] as never);
-    const ws = buildWebServer(TEST_PORT + 1);
-    assert.deepEqual(ws.whiteList, ['192.168.1.1']);
+  it('should allow the addresses of its settings, the content endpoints having their own', () => {
+    // testData: 192.168.1.0/24 on the web server, 10.0.0.12 on the content endpoints
+    assert.strictEqual(webServer['allowLists'].webServer.allows('192.168.1.5'), true);
+    assert.strictEqual(webServer['allowLists'].webServer.allows('10.0.0.12'), false);
+    assert.strictEqual(webServer['allowLists'].contentEndpoint.allows('10.0.0.12'), true);
+    assert.strictEqual(webServer['allowLists'].contentEndpoint.allows('192.168.1.5'), false);
   });
 
   it('stop() should return early if server was never started', async () => {
@@ -232,11 +229,11 @@ describe('WebServer', () => {
   });
 
   it('should reject the content endpoints when they are disabled', async () => {
-    oIBusService.getEngineSettings.mock.mockImplementation(() => ({
-      ...testData.engine.settings,
-      webServer: { ...testData.engine.settings.webServer, enableContentEndpoint: false }
-    }));
     await webServer.init();
+    oIBusService.webServerChangeEvent.emit('access-updated', {
+      ...testData.engine.settings.webServer,
+      contentEndpoint: { enabled: false, allowedAddresses: [] }
+    });
 
     const res = await fetch(`http://localhost:${TEST_PORT}/api/content/content?northId=n1&dataSourceId=ds`, { method: 'POST' });
 
@@ -248,10 +245,6 @@ describe('WebServer', () => {
   });
 
   it('should authenticate the calls to the content endpoints when they are enabled', async () => {
-    oIBusService.getEngineSettings.mock.mockImplementation(() => ({
-      ...testData.engine.settings,
-      webServer: { ...testData.engine.settings.webServer, enableContentEndpoint: true }
-    }));
     await webServer.init();
 
     const res = await fetch(`http://localhost:${TEST_PORT}/api/content/content?northId=n1&dataSourceId=ds`, { method: 'POST' });
@@ -317,10 +310,15 @@ describe('WebServer', () => {
     assert.strictEqual(webServer.logger, newLogger);
   });
 
-  it('should update whiteList when whiteListEvent fires', async () => {
+  it('should apply its allowed addresses when they are updated, without restarting', async () => {
     await webServer.init();
-    ipFilterService.whiteListEvent.emit('update-white-list', ['10.0.0.1']);
-    assert.deepEqual(webServer.whiteList, ['10.0.0.1']);
+    const stop = mock.method(webServer, 'stop');
+    const settings = { ...testData.engine.settings.webServer, allowedAddresses: [{ address: '10.0.0.1', description: 'Workstation' }] };
+    oIBusService.webServerChangeEvent.emit('access-updated', settings);
+    assert.strictEqual(webServer.settings, settings);
+    assert.strictEqual(webServer['allowLists'].webServer.allows('10.0.0.1'), true);
+    assert.strictEqual(webServer['allowLists'].webServer.allows('192.168.1.5'), false);
+    assert.strictEqual(stop.mock.calls.length, 0);
   });
 
   it('should enable CORS in development mode', async () => {

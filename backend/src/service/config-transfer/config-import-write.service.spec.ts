@@ -14,7 +14,6 @@ import CertificateRepository from '../../repository/config/certificate.repositor
 import ConfigurationWorkflowRepository from '../../repository/config/configuration-workflow.repository';
 import EngineRepository from '../../repository/config/engine.repository';
 import HistoryQueryRepository from '../../repository/config/history-query.repository';
-import IpFilterRepository from '../../repository/config/ip-filter.repository';
 import NorthConnectorRepository from '../../repository/config/north-connector.repository';
 import ScanModeRepository from '../../repository/config/scan-mode.repository';
 import SouthConnectorRepository from '../../repository/config/south-connector.repository';
@@ -45,7 +44,6 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
   let auditService: AuditService;
   let engineRepository: EngineRepository;
   let scanModeRepository: ScanModeRepository;
-  let ipFilterRepository: IpFilterRepository;
   let certificateRepository: CertificateRepository;
   let userRepository: UserRepository;
   let southConnectorRepository: SouthConnectorRepository;
@@ -69,7 +67,6 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
     auditService = createAuditServiceMock();
     engineRepository = new EngineRepository(database, auditService, '3.9.9');
     scanModeRepository = new ScanModeRepository(database, auditService);
-    ipFilterRepository = new IpFilterRepository(database, auditService);
     certificateRepository = new CertificateRepository(database, auditService);
     userRepository = new UserRepository(database, auditService);
     southConnectorRepository = new SouthConnectorRepository(database, auditService);
@@ -83,7 +80,6 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
     const builderService = new ConfigTransferBuilderService(
       engineRepository,
       scanModeRepository,
-      ipFilterRepository,
       certificateRepository,
       userRepository,
       southConnectorRepository,
@@ -128,7 +124,6 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
       new JoiValidator(),
       database,
       scanModeRepository,
-      ipFilterRepository,
       certificateRepository,
       transformerRepository,
       southConnectorRepository,
@@ -163,10 +158,6 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
       .findAll()
       .map(scanMode => scanMode.id)
       .sort();
-    const beforeIpFilterIds = ipFilterRepository
-      .list()
-      .map(ipFilter => ipFilter.id)
-      .sort();
     const beforeSouthIds = southConnectorRepository
       .findAllSouth()
       .map(south => south.id)
@@ -197,13 +188,6 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
         .map(scanMode => scanMode.id)
         .sort(),
       beforeScanModeIds
-    );
-    assert.deepStrictEqual(
-      ipFilterRepository
-        .list()
-        .map(ipFilter => ipFilter.id)
-        .sort(),
-      beforeIpFilterIds
     );
     assert.deepStrictEqual(
       southConnectorRepository
@@ -366,13 +350,15 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
 
     const afterEngine = engineRepository.get()!;
     assert.strictEqual(afterEngine.general.name, 'imported name');
-    // an export without https or content endpoint settings keeps the local ones
+    // an export without https, allowed addresses or content endpoint settings keeps the local ones
     assert.deepStrictEqual(afterEngine.webServer, {
       port: beforeEngine.webServer.port + 1,
       authTokenDuration: '1d',
       https: beforeEngine.webServer.https,
-      enableContentEndpoint: beforeEngine.webServer.enableContentEndpoint
+      allowedAddresses: beforeEngine.webServer.allowedAddresses,
+      contentEndpoint: beforeEngine.webServer.contentEndpoint
     });
+    assert.deepStrictEqual(afterEngine.proxyServer.allowedAddresses, beforeEngine.proxyServer.allowedAddresses);
     assert.strictEqual(afterEngine.proxyServer.enabled, true);
     assert.strictEqual(afterEngine.proxyServer.port, 8888);
     assert.strictEqual(afterEngine.logger.console.level, 'debug');
@@ -385,17 +371,25 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
     assert.ok(result.warnings.some(warning => warning.includes(`port ${beforeEngine.webServer.port + 1}`)));
   });
 
-  it('imports the content endpoint setting', async () => {
-    const beforeEngine = engineRepository.get()!;
+  it('imports the allowed addresses and the content endpoint settings', async () => {
     const envelope = cloneEnvelope();
+    const contentEndpoint = { enabled: true, allowedAddresses: [{ address: '10.0.0.12', description: 'MES' }] };
     envelope.config.engine.settings.webServer = {
       ...envelope.config.engine.settings.webServer,
-      enableContentEndpoint: !beforeEngine.webServer.enableContentEndpoint
+      allowedAddresses: [{ address: '192.168.10.0/24', description: 'Imported' }],
+      contentEndpoint
+    };
+    envelope.config.engine.settings.proxyServer = {
+      ...envelope.config.engine.settings.proxyServer,
+      allowedAddresses: [{ address: 'fd00::/8', description: 'Devices' }]
     };
 
     await service.importConfiguration(envelope, importerId());
 
-    assert.strictEqual(engineRepository.get()!.webServer.enableContentEndpoint, !beforeEngine.webServer.enableContentEndpoint);
+    const engine = engineRepository.get()!;
+    assert.deepStrictEqual(engine.webServer.allowedAddresses, [{ address: '192.168.10.0/24', description: 'Imported' }]);
+    assert.deepStrictEqual(engine.webServer.contentEndpoint, contentEndpoint);
+    assert.deepStrictEqual(engine.proxyServer.allowedAddresses, [{ address: 'fd00::/8', description: 'Devices' }]);
   });
 
   it('imports the https settings disabled, and redirects to http when the local web server served https', async () => {
@@ -438,7 +432,7 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
   it('keeps the local proxy passwords when the imported proxy settings target the same users and forward proxy', async () => {
     const forward = { enabled: true, url: 'http://forward:3128', username: 'forward-user', password: 'encrypted-forward' };
     engineRepository.updateProxy(
-      { enabled: true, port: 9000, username: 'proxy-user', password: 'hashed-proxy-password', forward },
+      { enabled: true, port: 9000, username: 'proxy-user', password: 'hashed-proxy-password', forward, allowedAddresses: [] },
       importerId()
     );
     const envelope = cloneEnvelope();
@@ -466,7 +460,8 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
         port: 9000,
         username: 'proxy-user',
         password: 'hashed-proxy-password',
-        forward: { enabled: true, url: 'http://forward:3128', username: 'forward-user', password: 'encrypted-forward' }
+        forward: { enabled: true, url: 'http://forward:3128', username: 'forward-user', password: 'encrypted-forward' },
+        allowedAddresses: []
       },
       importerId()
     );
@@ -750,14 +745,13 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
     assert.ok(envelope.config.northConnectors.length > 0, 'expected the fixture to include a north connector');
 
     const beforeScanModes = scanModeRepository.findAll();
-    const beforeIpFilters = ipFilterRepository.list();
     const beforeCertificates = certificateRepository.list();
     const beforeSouths = southConnectorRepository.findAllSouth();
     const beforeNorths = northConnectorRepository.findAllNorth();
     const beforeUsers = userRepository.list();
     const beforeTransformers = transformerRepository.list();
 
-    // Every south connector, scan mode, ip filter, certificate and transformer is wiped and
+    // Every south connector, scan mode, certificate and transformer is wiped and
     // recreated before this throws — proving the fault rolls back everything already done inside
     // the same outer transaction, not just the section that failed.
     mock.method(northConnectorRepository, 'saveNorth', () => {
@@ -767,7 +761,6 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
     await assert.rejects(() => service.importConfiguration(envelope, importerId()), /injected config import fault/);
 
     assert.deepStrictEqual(scanModeRepository.findAll(), beforeScanModes);
-    assert.deepStrictEqual(ipFilterRepository.list(), beforeIpFilters);
     assert.deepStrictEqual(certificateRepository.list(), beforeCertificates);
     assert.deepStrictEqual(southConnectorRepository.findAllSouth(), beforeSouths);
     assert.deepStrictEqual(northConnectorRepository.findAllNorth(), beforeNorths);

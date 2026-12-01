@@ -152,7 +152,6 @@ describe('OiaCommandDetailsModalComponent', () => {
   });
 
   test.each<OIBusCommandDTO>([
-    { ...base, type: 'create-ip-filter', commandContent: testData.ipFilters.command },
     { ...base, type: 'create-certificate', commandContent: testData.certificates.command },
     {
       ...base,
@@ -183,7 +182,6 @@ describe('OiaCommandDetailsModalComponent', () => {
   });
 
   test.each<{ command: OIBusCommandDTO; expected: string }>([
-    { command: { ...base, type: 'delete-ip-filter', ipFilterId: 'ipFilterId1' }, expected: 'IP filter ID: ipFilterId1' },
     { command: { ...base, type: 'delete-certificate', certificateId: 'certificateId1' }, expected: 'Certificate ID: certificateId1' },
     { command: { ...base, type: 'delete-history-query', historyQueryId: 'historyId1' }, expected: 'History query ID: historyId1' },
     { command: { ...base, type: 'delete-custom-transformer', transformerId: 'transformerId1' }, expected: 'Transformer ID: transformerId1' }
@@ -279,10 +277,6 @@ describe('OiaCommandDetailsModalComponent', () => {
   });
 
   test.each<{ command: OIBusCommandDTO; expected: string }>([
-    {
-      command: { ...base, type: 'update-ip-filter', ipFilterId: 'ipFilterId1', commandContent: testData.ipFilters.command },
-      expected: 'IP filter ID: ipFilterId1'
-    },
     {
       command: { ...base, type: 'update-certificate', certificateId: 'certificateId1', commandContent: testData.certificates.command },
       expected: 'Certificate ID: certificateId1'

@@ -29,7 +29,6 @@ import { createMock, type Mocked, mockModule, reloadModule } from '../tests/util
 import type JoiValidator from '../web-server/controllers/validators/joi.validator';
 import type CertificateService from './certificate.service';
 import type HistoryQueryService from './history-query.service';
-import type IPFilterService from './ip-filter.service';
 import type LoggerService from './logger/logger.service';
 import type HistoryQueryMetricsService from './metrics/history-query-metrics.service';
 import type NorthConnectorMetricsService from './metrics/north-connector-metrics.service';
@@ -51,7 +50,6 @@ class MockProxyServer {
   static lastInstance: MockProxyServer;
   start = mock.fn(async (_settings: unknown) => undefined);
   stop = mock.fn(async () => undefined);
-  refreshIpFilters = mock.fn();
   constructor() {
     MockProxyServer.lastInstance = this;
   }
@@ -102,7 +100,6 @@ describe('OIBus Service', () => {
   let engineRepository: Mocked<EngineRepository>;
   let engineMetricsRepository: Mocked<EngineMetricsRepository>;
   let certificateService: Mocked<CertificateService>;
-  let ipFilterService: Mocked<IPFilterService>;
   let oIAnalyticsRegistrationService: Mocked<OIAnalyticsRegistrationService>;
   let loggerService: Mocked<LoggerService>;
   let oIAnalyticsMessageService: Mocked<OIAnalyticsMessageService>;
@@ -130,7 +127,6 @@ describe('OIBus Service', () => {
         throw new NotFoundError(`Certificate "${id}" not found`);
       }
     });
-    ipFilterService = createMock<IPFilterService>({ whiteListEvent: new EventEmitter(), list: () => testData.ipFilters.list });
     oIAnalyticsRegistrationService = createMock<OIAnalyticsRegistrationService>({ registrationEvent: new EventEmitter() });
     loggerService = loggerExports.loggerService = createMock<LoggerService>({ createChildLogger: () => logger });
     oIAnalyticsMessageService = createMock<OIAnalyticsMessageService>();
@@ -154,7 +150,6 @@ describe('OIBus Service', () => {
       engineRepository,
       engineMetricsRepository,
       certificateService,
-      ipFilterService,
       oIAnalyticsRegistrationService,
       oIAnalyticsMessageService,
       southService,
@@ -169,7 +164,6 @@ describe('OIBus Service', () => {
 
   afterEach(() => {
     oIAnalyticsRegistrationService.registrationEvent.removeAllListeners();
-    ipFilterService.whiteListEvent.removeAllListeners();
     mock.restoreAll();
     mock.timers.reset();
   });
@@ -194,7 +188,8 @@ describe('OIBus Service', () => {
     ]);
     assert.ok((logger.info.mock.calls[0].arguments[0] as string).includes('Starting OIBus...'));
     assert.ok(service.getProxyServer() !== undefined && service.getProxyServer() !== null);
-    assert.strictEqual(ipFilterService.list.mock.calls.length, 1);
+    // The proxy server starts with its settings, its allowed addresses included
+    assert.deepStrictEqual(MockProxyServer.lastInstance.start.mock.calls[0].arguments, [testData.engine.settings.proxyServer]);
 
     const settingsWithoutOIAlog: EngineSettings = JSON.parse(JSON.stringify(testData.engine.settings));
     settingsWithoutOIAlog.logger.oia.level = 'silent';
@@ -210,20 +205,6 @@ describe('OIBus Service', () => {
     assert.strictEqual(resetLogger.mock.calls.length, 1);
     assert.deepStrictEqual(resetLogger.mock.calls[0].arguments, [testData.engine.settings]);
 
-    settingsWithoutOIAlog.proxyServer.enabled = false;
-    engineRepository.get.mock.mockImplementation(() => settingsWithoutOIAlog);
-    service.getProxyServer();
-    // refreshIpFilters was called once in start()
-    const proxyServer = MockProxyServer.lastInstance;
-    assert.strictEqual(proxyServer.refreshIpFilters.mock.calls.length, 1);
-
-    ipFilterService.whiteListEvent.emit('update-white-list');
-    assert.strictEqual(proxyServer.refreshIpFilters.mock.calls.length, 1);
-
-    engineRepository.get.mock.mockImplementation(() => testData.engine.settings);
-    ipFilterService.whiteListEvent.emit('update-white-list');
-    assert.strictEqual(proxyServer.refreshIpFilters.mock.calls.length, 2);
-
     await service.stop();
     assert.strictEqual(engine.stop.mock.calls.length, 1);
   });
@@ -237,7 +218,7 @@ describe('OIBus Service', () => {
     engineRepository.get.mock.mockImplementation(() => settingsWithoutProxy);
 
     await service.start();
-    assert.strictEqual(ipFilterService.list.mock.calls.length, 0);
+    assert.strictEqual(MockProxyServer.lastInstance.start.mock.calls.length, 0);
   });
 
   it('should stop OIBus without starting', async () => {
@@ -390,6 +371,88 @@ describe('OIBus Service', () => {
     // the https settings are kept when the command has none
     assert.deepStrictEqual(engineRepository.updateWebServer.mock.calls[0].arguments[0].https, testData.engine.settings.webServer.https);
     assert.strictEqual(oIAnalyticsMessageService.createFullConfigMessageIfNotPending.mock.calls.length, 1);
+  });
+
+  it('should apply the allowed addresses and content endpoint settings without restarting the web server', async () => {
+    const newSettings: EngineSettings = {
+      ...testData.engine.settings,
+      webServer: { ...testData.engine.settings.webServer, allowedAddresses: [{ address: '10.0.0.0/8', description: 'Plant' }] }
+    };
+    engineRepository.get.mock.mockImplementation(() => newSettings);
+    engineRepository.get.mock.mockImplementationOnce(() => testData.engine.settings);
+    const webServerChangeEmitSpy = mock.method(service.webServerChangeEvent, 'emit', mock.fn());
+
+    const result = await service.updateEngineWebServer(
+      {
+        port: testData.engine.settings.webServer.port,
+        authTokenDuration: testData.engine.settings.webServer.authTokenDuration,
+        allowedAddresses: [{ address: '10.0.0.0/8', description: 'Plant' }]
+      },
+      testData.users.list[0].id,
+      '10.1.2.3'
+    );
+
+    assert.deepStrictEqual(result, { needsRedirect: false, newPort: null, newProtocol: null });
+    assert.deepStrictEqual(engineRepository.updateWebServer.mock.calls[0].arguments[0].allowedAddresses, [
+      { address: '10.0.0.0/8', description: 'Plant' }
+    ]);
+    assert.deepStrictEqual(
+      webServerChangeEmitSpy.mock.calls.map(call => call.arguments),
+      [['access-updated', newSettings.webServer]]
+    );
+  });
+
+  it('should reject web server settings no longer allowing the address they are saved from', async () => {
+    const command = {
+      port: testData.engine.settings.webServer.port,
+      authTokenDuration: testData.engine.settings.webServer.authTokenDuration,
+      allowedAddresses: [{ address: '10.0.0.0/8', description: 'Plant' }]
+    };
+
+    await assert.rejects(service.updateEngineWebServer(command, testData.users.list[0].id, '::ffff:192.168.1.12'), {
+      message:
+        'The address ::ffff:192.168.1.12 you are connected from would no longer be allowed to reach the web server: add it to the ' +
+        'allowed addresses'
+    });
+    await assert.rejects(
+      service.updateEngineSettings(
+        { ...testData.engine.command, webServer: command, proxyServer: { ...testData.engine.command.proxyServer, port: 9001 } },
+        testData.users.list[0].id,
+        '192.168.1.12'
+      ),
+      { message: /^The address 192.168.1.12 you are connected from would no longer be allowed/ }
+    );
+    assert.strictEqual(engineRepository.updateWebServer.mock.calls.length, 0);
+    assert.strictEqual(engineRepository.update.mock.calls.length, 0);
+
+    // A local connection is always allowed
+    await service.updateEngineWebServer(command, testData.users.list[0].id, '127.0.0.1');
+    assert.strictEqual(engineRepository.updateWebServer.mock.calls.length, 1);
+  });
+
+  it('should not check the address the web server settings are saved from when the allowed addresses are ignored', async () => {
+    const ignoringService = new OIBusService(
+      createMock<JoiValidator>(),
+      engineRepository,
+      engineMetricsRepository,
+      certificateService,
+      oIAnalyticsRegistrationService,
+      oIAnalyticsMessageService,
+      southService,
+      northService,
+      historyQueryService,
+      createMock<UserService>(),
+      engine,
+      true,
+      false
+    );
+
+    await ignoringService.updateEngineWebServer(
+      { port: testData.engine.settings.webServer.port, authTokenDuration: '7d', allowedAddresses: [] },
+      testData.users.list[0].id,
+      '192.168.1.12'
+    );
+    assert.strictEqual(engineRepository.updateWebServer.mock.calls.length, 1);
   });
 
   it('should update engine web server port with redirect when port changed', async () => {
@@ -955,7 +1018,8 @@ describe('OIBus Service', () => {
           port: engineSettings.webServer.port,
           authTokenDuration: engineSettings.webServer.authTokenDuration,
           https: engineSettings.webServer.https,
-          enableContentEndpoint: engineSettings.webServer.enableContentEndpoint
+          allowedAddresses: engineSettings.webServer.allowedAddresses,
+          contentEndpoint: engineSettings.webServer.contentEndpoint
         },
         proxyServer: {
           enabled: engineSettings.proxyServer.enabled,
@@ -967,7 +1031,8 @@ describe('OIBus Service', () => {
             password: ''
           },
           username: engineSettings.proxyServer.username,
-          password: ''
+          password: '',
+          allowedAddresses: engineSettings.proxyServer.allowedAddresses
         },
         logger: {
           console: {

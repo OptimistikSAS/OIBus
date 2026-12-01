@@ -139,7 +139,9 @@ describe('NorthTransformersComponent', () => {
     confirmationService.confirm.mockReturnValue(of(undefined));
     engineService = createMock(EngineService);
     const settings = buildEngineSettings();
-    engineService.getEngineSettings.mockReturnValue(of({ ...settings, webServer: { ...settings.webServer, enableContentEndpoint: true } }));
+    engineService.getEngineSettings.mockReturnValue(
+      of({ ...settings, webServer: { ...settings.webServer, contentEndpoint: { enabled: true, allowedAddresses: [] } } })
+    );
     engineService.getRegistrationSettings.mockReturnValue(of(testData.oIAnalytics.registration.completed));
 
     northConnector = structuredClone(testData.north.list[0]);
