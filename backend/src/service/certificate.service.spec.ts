@@ -761,6 +761,10 @@ describe('Certificate Service', () => {
       keyType: null,
       keySize: null,
       keyCurve: null,
+      subject: null,
+      issuer: null,
+      subjectAltNames: [],
+      chain: [],
       createdBy: getUserInfo(certificate.createdBy),
       updatedBy: getUserInfo(certificate.updatedBy),
       createdAt: certificate.createdAt,
@@ -794,6 +798,8 @@ describe('Certificate Service', () => {
       const dto = toCertificateDTO(created, id => ({ id, friendlyName: id }));
       assert.strictEqual(dto.validity, 'no-expiry');
       assert.strictEqual(dto.keyType, 'ssh-ed25519');
+      assert.strictEqual(dto.subject, null);
+      assert.deepStrictEqual(dto.chain, []);
       assert.match(dto.fingerprint, /^SHA256:[A-Za-z0-9+/]{43}$/);
       certificateRepository.findById.mock.mockImplementation(() => created);
       assert.deepStrictEqual(service.exportCertificate(created.id, 'PEM', false), { extension: 'pub', content: `${sshLine}\n` });

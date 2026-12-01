@@ -91,7 +91,38 @@ describe('CertificateService', () => {
       body: command,
       response: null
     },
-    { name: 'delete a certificate', call: s => s.delete('id1'), method: 'DELETE', url: '/api/certificates/id1', body: null, response: null }
+    {
+      name: 'delete a certificate',
+      call: s => s.delete('id1'),
+      method: 'DELETE',
+      url: '/api/certificates/id1',
+      body: null,
+      response: null
+    },
+    {
+      name: 'revoke a certificate',
+      call: s => s.revoke('id1', { reason: 'leaked' }),
+      method: 'POST',
+      url: '/api/certificates/id1/revoke',
+      body: { reason: 'leaked' },
+      response: null
+    },
+    {
+      name: 'reinstate a certificate',
+      call: s => s.reinstate('id1'),
+      method: 'POST',
+      url: '/api/certificates/id1/reinstate',
+      body: null,
+      response: null
+    },
+    {
+      name: 'import an SSH host key',
+      call: s => s.importSshHostKey({ name: 'SFTP', description: '', publicKey: 'ssh-ed25519 AAAA' }),
+      method: 'POST',
+      url: '/api/certificates/ssh-host-keys',
+      body: { name: 'SFTP', description: '', publicKey: 'ssh-ed25519 AAAA' },
+      response: certificate
+    }
   ])('should $name', async ({ call, method, url, body, response }) => {
     const result = await expectHttp(http, call(service), { method, url }, { body, response });
 
@@ -123,11 +154,19 @@ describe('CertificateService', () => {
     { name: 'create', call: s => s.create(command), method: 'POST', url: '/api/certificates' },
     { name: 'update', call: s => s.update('id1', command), method: 'PUT', url: '/api/certificates/id1' },
     { name: 'delete', call: s => s.delete('id1'), method: 'DELETE', url: '/api/certificates/id1' },
+    { name: 'revocation', call: s => s.revoke('id1', { reason: null }), method: 'POST', url: '/api/certificates/id1/revoke' },
+    { name: 'reinstatement', call: s => s.reinstate('id1'), method: 'POST', url: '/api/certificates/id1/reinstate' },
+    {
+      name: 'SSH host key import',
+      call: s => s.importSshHostKey({ name: 'SFTP', description: '', publicKey: 'ssh-ed25519 AAAA' }),
+      method: 'POST',
+      url: '/api/certificates/ssh-host-keys'
+    },
     {
       name: 'import',
       call: s =>
         s.importCertificate(
-          { name: 'my cert', description: 'desc', privateKeyPassphrase: null },
+          { name: 'my cert', description: 'desc', privateKeyPassphrase: null, purposes: null },
           { certificate: certificateFile, privateKey: privateKeyFile, certificateChain: null }
         ),
       method: 'POST',
@@ -146,7 +185,7 @@ describe('CertificateService', () => {
   test('should import a certificate', async () => {
     const result = firstValueFrom(
       service.importCertificate(
-        { name: 'my cert', description: 'desc', privateKeyPassphrase: null },
+        { name: 'my cert', description: 'desc', privateKeyPassphrase: null, purposes: null },
         { certificate: certificateFile, privateKey: privateKeyFile, certificateChain: null }
       )
     );
@@ -159,6 +198,7 @@ describe('CertificateService', () => {
     expect(body.get('name')).toBe('my cert');
     expect(body.get('description')).toBe('desc');
     expect(body.get('privateKeyPassphrase')).toBeNull();
+    expect(body.get('purposes')).toBeNull();
     expect(request.request.headers.get('Content-Type')).toBeNull();
     expectBadRequestAndNotFoundIgnored(request);
     request.flush(certificate);
@@ -171,7 +211,7 @@ describe('CertificateService', () => {
 
     const result = firstValueFrom(
       service.importCertificate(
-        { name: 'my cert', description: 'desc', privateKeyPassphrase: 'secret' },
+        { name: 'my cert', description: 'desc', privateKeyPassphrase: 'secret', purposes: ['client-authentication'] },
         { certificate: certificateFile, privateKey: privateKeyFile, certificateChain: certificateChainFile }
       )
     );
@@ -180,6 +220,7 @@ describe('CertificateService', () => {
     const body = formDataOf(request);
     expect(body.get('certificateChain')).toBe(certificateChainFile);
     expect(body.get('privateKeyPassphrase')).toBe('secret');
+    expect(body.get('purposes')).toBe('client-authentication');
     request.flush(certificate);
 
     await expect(result).resolves.toEqual(certificate);
@@ -188,7 +229,7 @@ describe('CertificateService', () => {
   test('should surface the backend message when importing a certificate fails', async () => {
     const result = firstValueFrom(
       service.importCertificate(
-        { name: 'my cert', description: 'desc', privateKeyPassphrase: null },
+        { name: 'my cert', description: 'desc', privateKeyPassphrase: null, purposes: null },
         { certificate: certificateFile, privateKey: privateKeyFile, certificateChain: null }
       )
     );
@@ -255,7 +296,7 @@ describe('CertificateService', () => {
     await created;
     const importResult = firstValueFrom(
       service.importCertificate(
-        { name: 'my cert', description: 'desc', privateKeyPassphrase: null },
+        { name: 'my cert', description: 'desc', privateKeyPassphrase: null, purposes: null },
         { certificate: certificateFile, privateKey: privateKeyFile, certificateChain: null }
       )
     );
@@ -279,5 +320,28 @@ describe('CertificateService', () => {
     await updated;
 
     expect(service.created()).toEqual([{ ...certificate, name: 'renamed', description: 'new description' }]);
+
+    const purposesUpdated = firstValueFrom(service.update(certificate.id, { ...command, purposes: ['client-authentication'] }));
+    http.expectOne({ method: 'PUT', url: `/api/certificates/${certificate.id}` }).flush(null);
+    await purposesUpdated;
+
+    expect(service.created()[0].purposes).toEqual(['client-authentication']);
+  });
+
+  test.each<{ name: string; call: (service: CertificateService) => Observable<unknown>; url: string }>([
+    { name: 'revoking a certificate', call: s => s.revoke('id1', { reason: null }), url: '/api/certificates/id1/revoke' },
+    {
+      name: 'importing an SSH host key',
+      call: s => s.importSshHostKey({ name: 'SFTP', description: '', publicKey: 'bad' }),
+      url: '/api/certificates/ssh-host-keys'
+    }
+  ])('should surface the backend message when $name fails', async ({ call, url }) => {
+    const result = firstValueFrom(call(service));
+
+    const request = http.expectOne({ url, method: 'POST' });
+    expectBadRequestAndNotFoundIgnored(request);
+    request.flush({ message: 'refused' }, { status: 400, statusText: 'Bad Request' });
+
+    await expect(result).rejects.toBe('refused');
   });
 });

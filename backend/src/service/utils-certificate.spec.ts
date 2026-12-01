@@ -10,6 +10,7 @@ import {
   certificateContentToPem,
   certificatePemToDer,
   describeCertificate,
+  describeCertificateSubject,
   fingerprintOfEntry,
   keyTypeOf,
   privateKeyContentToPem,
@@ -116,6 +117,44 @@ describe('utils-certificate', () => {
         () => readCertificate(ed25519Certificate.certificate),
         new OIBusValidationError('Only RSA and EC certificates are supported')
       );
+    });
+  });
+
+  describe('describeCertificateSubject', () => {
+    it('describes the subject, the issuer, the alternative names and the chain of a certificate', async () => {
+      const authority = await createTestCertificate('Test CA', { ca: true });
+      const leaf = await createTestCertificate('opcua.example.com', {
+        issuer: authority,
+        dnsNames: ['opcua.example.com', 'opcua'],
+        uris: ['urn:example:opcua']
+      });
+
+      assert.deepStrictEqual(describeCertificateSubject(leaf.certificate, `${authority.certificate}\nnot a certificate`), {
+        subject: 'CN=opcua.example.com',
+        issuer: 'CN=Test CA',
+        subjectAltNames: ['URI:urn:example:opcua', 'DNS:opcua.example.com', 'DNS:opcua'],
+        chain: [
+          {
+            subject: 'CN=Test CA',
+            issuer: 'CN=Test CA',
+            expiry: new Date(new crypto.X509Certificate(authority.certificate).validToDate).toISOString(),
+            fingerprint: new crypto.X509Certificate(authority.certificate).fingerprint256
+          }
+        ]
+      });
+    });
+
+    it('describes a certificate without alternative names nor chain', () => {
+      assert.deepStrictEqual(describeCertificateSubject(certPem, null), {
+        subject: 'CN=oibus-test',
+        issuer: 'CN=oibus-test',
+        subjectAltNames: [],
+        chain: []
+      });
+    });
+
+    it('describes nothing of a certificate it cannot read', () => {
+      assert.deepStrictEqual(describeCertificateSubject('', 'chain'), { subject: null, issuer: null, subjectAltNames: [], chain: [] });
     });
   });
 

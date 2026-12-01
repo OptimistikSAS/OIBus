@@ -2507,7 +2507,6 @@
       "name": "名称",
       "description": "描述",
       "expiry": "过期时间",
-      "public-key": "公钥",
       "certificate": "证书",
       "created-by": "创建者",
       "created-at": "创建于",
@@ -2529,16 +2528,17 @@
       "key-curve": "曲线",
       "days-before-expiry": "距过期天数",
       "tooltips": {
-        "add": "添加新证书",
         "export": "导出证书",
         "edit": "编辑证书",
         "delete": "删除证书",
-        "copy-public-key": "复制公钥到剪贴板",
         "copy-certificate": "复制证书到剪贴板",
-        "audit": "查看证书审计历史"
+        "audit": "查看证书审计历史",
+        "detail": "显示 {{ name }} 的详细信息",
+        "revoke": "吊销证书",
+        "reinstate": "恢复证书",
+        "copy-fingerprint": "将指纹复制到剪贴板"
       },
       "import": {
-        "button": "导入",
         "title": "导入证书",
         "certificate": "证书",
         "private-key": "私钥",
@@ -2550,11 +2550,8 @@
         "private-key-passphrase": "私钥密码",
         "file-too-large": "所选文件过大。最大大小为 1 MB",
         "hint": "选择或拖放文件（PEM、CRT、CER、DER），或粘贴其 PEM 文本。仅当私钥已加密时才需要密码。",
-        "kind": {
-          "key-pair": "由 OIBus 出示的证书，含私钥（HTTPS、OPC UA 等）",
-          "trusted": "由 OIBus 信任的证书，不含私钥：证书颁发机构，或服务器的证书"
-        },
-        "trusted-hint": "选择或拖放文件（PEM、CRT、CER、DER），或粘贴其 PEM 文本。服务器的证书将依据此证书进行验证：证书颁发机构验证其颁发的证书，服务器证书仅验证其自身。"
+        "trusted-hint": "选择或拖放文件（PEM、CRT、CER、DER），或粘贴其 PEM 文本。服务器的证书将依据此证书进行验证：证书颁发机构验证其颁发的证书，服务器证书仅验证其自身。",
+        "title-trusted": "导入受信任的证书"
       },
       "export": {
         "title": "导出证书",
@@ -2569,9 +2566,131 @@
       },
       "kind": {
         "title": "类型",
-        "key-pair": "由 OIBus 出示",
-        "trusted-ca": "受信任的证书颁发机构",
-        "trusted-server": "受信任的服务器证书"
+        "key-pair": "密钥对",
+        "trusted-ca": "证书颁发机构",
+        "trusted-server": "服务器证书",
+        "ssh-host-key": "SSH 主机密钥"
+      },
+      "search": "按名称、主题、颁发者或指纹搜索",
+      "none-matching": "没有符合搜索和筛选条件的证书",
+      "updated-by": "更新者",
+      "subject-and-issuer": "主题 / 颁发者",
+      "subject": "主题",
+      "issuer": "颁发者",
+      "subject-alt-names": "主题备用名称",
+      "chain": "证书链",
+      "fingerprint": "SHA-256 指纹",
+      "host-key": "SSH 主机密钥",
+      "issued-by": "由 {{ issuer }} 颁发",
+      "self-signed": "自签名",
+      "add-ssh-host-key": "添加 SSH 主机密钥...",
+      "revoked": "证书 {{ name }} 已吊销",
+      "reinstated": "证书 {{ name }} 已恢复",
+      "delete-used": "被 {{ count }} 个对象使用：删除前请在那里选择其他证书",
+      "delete-revoked": "已吊销的证书会保留在存储中直至过期，以防再次被信任：请先恢复后再删除",
+      "delete-revoked-for-good": "已吊销的 SSH 主机密钥会永久保留在存储中，以防再次被信任：请先恢复后再删除",
+      "purposes": {
+        "title": "用途",
+        "trust": "信任",
+        "server-authentication": "服务器认证",
+        "client-authentication": "客户端认证",
+        "required": "请至少选择一种用途"
+      },
+      "formats": {
+        "x509": "X.509 证书",
+        "ssh": "SSH 主机密钥"
+      },
+      "statuses": {
+        "active": "有效",
+        "revoked": "已吊销"
+      },
+      "validities": {
+        "valid": "有效",
+        "expiring": "即将过期",
+        "expired": "已过期",
+        "no-expiry": "永不过期"
+      },
+      "filters": {
+        "purpose": "用途",
+        "format": "格式",
+        "status": "状态",
+        "validity": "有效性",
+        "usage": "使用情况",
+        "keyType": "密钥类型",
+        "used": "已使用",
+        "unused": "未使用"
+      },
+      "usages": {
+        "title": "使用者",
+        "count": "被 {{ count }} 个对象使用",
+        "none": "未使用",
+        "types": {
+          "south": "South",
+          "north": "North",
+          "history-query": "历史查询",
+          "web-server": "Web 服务器",
+          "registration": "OIAnalytics 注册"
+        }
+      },
+      "renewal": {
+        "expiring": "即将过期，正被 {{ users }} 使用",
+        "expired": "已过期，仍被 {{ users }} 使用",
+        "banner": "正在使用的证书即将过期或已过期：请在连接失败前续期或选择其他证书。",
+        "banner-expiring": "将于 {{ date }} 过期，正被 {{ users }} 使用",
+        "banner-expired": "已于 {{ date }} 过期，仍被 {{ users }} 使用",
+        "open-store": "打开证书存储"
+      },
+      "revoke": {
+        "title": "吊销 {{ name }}",
+        "consequence": "已吊销的证书会保留在存储中，但不再被出示或信任：出示该证书的服务器将被拒绝，在恢复之前也无法再次导入或信任。",
+        "usages": "以下连接器和历史查询将重新启动，并在选择其他证书之前拒绝连接：",
+        "unused": "没有对象使用此证书。",
+        "reinstate-hint": "误吊销的证书可以恢复。",
+        "reason": "原因（可选）",
+        "button": "吊销",
+        "web-server": "Web 服务器正使用此证书提供 HTTPS：吊销前请在那里选择其他证书",
+        "registration": "OIAnalytics 注册正使用此证书验证 OIAnalytics：吊销前请在那里选择其他证书"
+      },
+      "reinstate": {
+        "title": "恢复证书",
+        "message": "恢复 {{ name }}？它将重新生效：仍选择它的对象会重新启动以使用它，出示它的服务器也不再被拒绝。",
+        "button": "恢复"
+      },
+      "detail": {
+        "revoked": "由 {{ user }} 于 {{ date }} 吊销",
+        "revocation-reason": "原因：",
+        "none": "无",
+        "no-chain": "无证书链",
+        "expires": "于 {{ date }} 过期"
+      },
+      "ssh-host-key": {
+        "title": "添加 SSH 主机密钥",
+        "hint": "粘贴 SSH 服务器的主机密钥（与其 .pub 文件相同，如 \"ssh-ed25519 AAAA...\"），或 known_hosts 文件中的一行。选择该密钥的 SFTP 连接器只会连接到出示此密钥的服务器。"
+      },
+      "add": {
+        "title": "添加证书",
+        "purpose": "用途是什么？",
+        "method": "如何添加？",
+        "purposes": {
+          "trust": "信任服务器或证书颁发机构",
+          "server-authentication": "OIBus 作为服务器",
+          "client-authentication": "OIBus 作为客户端"
+        },
+        "purpose-hints": {
+          "trust": "验证连接器所连接服务器的身份：证书颁发机构、服务器证书或 SSH 服务器主机密钥",
+          "server-authentication": "带私钥的证书，由 OIBus 的 Web 服务器出示 (HTTPS)",
+          "client-authentication": "带私钥的证书，由连接器出示以认证 OIBus（OPC UA、TLS 客户端证书、Azure 等）"
+        },
+        "methods": {
+          "generate": "生成自签名证书",
+          "import": "导入证书",
+          "ssh-host-key": "添加 SSH 主机密钥"
+        },
+        "method-hints": {
+          "generate": "OIBus 生成证书及其私钥",
+          "import": "从文件或粘贴的 PEM 文本导入",
+          "ssh-host-key": "SFTP 服务器的主机密钥，由 SFTP 连接器信任"
+        }
       }
     },
     "ip-filter": {
@@ -3880,7 +3999,8 @@
     "tooltips": {
       "documentation": "文档"
     },
-    "menu": "菜单"
+    "menu": "菜单",
+    "certificates": "证书"
   },
   "login": {
     "title": "登录",

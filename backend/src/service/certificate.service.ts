@@ -39,6 +39,7 @@ import {
   certificateContentToPem,
   certificatePemToDer,
   describeCertificate,
+  describeCertificateSubject,
   describeSshPublicKey,
   fingerprintOfEntry,
   getCertificateValidity,
@@ -666,6 +667,9 @@ export const toCertificateDTO = (
     validity: getCertificateValidity(certificate.expiry),
     usages,
     ...(certificate.format === 'ssh' ? describeSshPublicKey(certificate.publicKey) : describeCertificate(certificate.certificate)),
+    ...(certificate.format === 'ssh'
+      ? { subject: null, issuer: null, subjectAltNames: [], chain: [] }
+      : describeCertificateSubject(certificate.certificate, certificate.certificateChain)),
     createdBy: getUserInfo(certificate.createdBy),
     updatedBy: getUserInfo(certificate.updatedBy),
     createdAt: certificate.createdAt,
