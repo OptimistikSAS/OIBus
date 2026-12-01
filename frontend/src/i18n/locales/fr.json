@@ -3614,9 +3614,9 @@
       "confirm-unregistration": "Êtes-vous sûr de vouloir désenregistrer cet OIBus ?",
       "unregistered": "OIBus désenregistré",
       "not-registered": "OIBus n'est pas enregistré auprès d'OIAnalytics. Cliquez sur le bouton ci-dessous pour l'enregistrer.",
-      "pending": "Enregistrement en attente. Activez-le sur OIAnalytics avec le code d'activation suivant",
-      "expiration-date": "Expiré le",
-      "registered": "OIBus enregistré le {{ activationDate }}",
+      "pending": "Saisissez ce code d'activation dans OIAnalytics, dans Configuration → OIBus, pour activer l'enregistrement.",
+      "expiration-date": "Le code expire le {{ date }}",
+      "registered": "Activé le {{ activationDate }}",
       "test-connection": "Tester la connexion",
       "test-connection-success": "Connexion réussie",
       "test-connection-error": "Erreur lors du test de connexion",
@@ -3679,7 +3679,8 @@
             "label": "Consignes",
             "description": "Écrire des valeurs dans les équipements via les connecteurs South"
           }
-        }
+        },
+        "none-allowed": "Aucune autorisée"
       },
       "server-trust": {
         "title": "Identité d'OIAnalytics",
@@ -3693,6 +3694,16 @@
         },
         "trusted": "Identité d'OIAnalytics approuvée",
         "trusted-in-form": "Identité d'OIAnalytics approuvée : son certificat est ajouté au magasin de certificats et sélectionné à l'enregistrement de l'inscription."
+      },
+      "audit": "Historique de l'enregistrement",
+      "activation": "Activation",
+      "copy-activation-code": "Copier le code d'activation",
+      "proxy": "Proxy",
+      "api-gateway": "Passerelle API",
+      "status": {
+        "NOT_REGISTERED": "Non enregistré",
+        "PENDING": "Activation en attente",
+        "REGISTERED": "Enregistré"
       }
     },
     "commands": {

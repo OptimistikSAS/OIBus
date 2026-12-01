@@ -13,6 +13,7 @@ import testData from '../../../test/test-data';
 import { createMock, MockObject, stubRoute } from '../../../test/vitest-create-mock';
 import { EngineService } from '../../services/engine.service';
 import { OibusCommandService } from '../../services/oibus-command.service';
+import { AuditHistoryModalComponent } from '../../shared/audit-history-modal/audit-history-modal.component';
 import { ConfirmationService } from '../../shared/confirmation.service';
 import { provideCurrentUser } from '../../shared/current-user-testing';
 import { MockModalService, provideModalTesting } from '../../shared/mock-modal.service.testing';
@@ -38,7 +39,9 @@ class OIARegistrationComponentTester {
   readonly registerButton = this.root.getByRole('button', { name: 'Register' });
   readonly unregisterButton = this.root.getByRole('button', { name: 'Unregister' });
   readonly editRegisterButton = this.root.getByRole('button', { name: 'Edit registration' });
-  readonly activationCode = this.root.getByRole('heading', { name: 'ABC123' });
+  readonly status = this.root.getByCss('#registration-status');
+  readonly activationCode = this.root.getByText('ABC123', { exact: true });
+  readonly settings = this.root.getByCss('#registration-settings');
   readonly hostLink = this.root.getByRole('link', { name: registered.host });
   readonly commandRows = this.root.getByCss('tbody tr');
   readonly noCommand = this.root.getByText('No command');
@@ -55,7 +58,9 @@ describe('OIARegistrationComponent', () => {
   let oibusCommandService: MockObject<OibusCommandService>;
   let confirmationService: MockObject<ConfirmationService>;
   let notificationService: MockObject<NotificationService>;
-  let modalService: MockModalService<RegisterOibusModalComponent | OiaCommandDetailsModalComponent | ServerTrustModalComponent>;
+  let modalService: MockModalService<
+    RegisterOibusModalComponent | OiaCommandDetailsModalComponent | ServerTrustModalComponent | AuditHistoryModalComponent
+  >;
 
   beforeEach(() => {
     engineService = createMock(EngineService);
@@ -93,8 +98,10 @@ describe('OIARegistrationComponent', () => {
       const tester = new OIARegistrationComponentTester();
 
       await expect.element(tester.title).toHaveTextContent('OIAnalytics registration');
+      await expect.element(tester.status).toHaveTextContent('Not registered');
       await expect.element(tester.registerButton).toBeInTheDocument();
       await expect.element(tester.unregisterButton).not.toBeInTheDocument();
+      await expect.element(tester.settings).not.toBeInTheDocument();
       await expect.element(tester.commandRows).toHaveLength(0);
     });
 
@@ -128,9 +135,14 @@ describe('OIARegistrationComponent', () => {
       engineService.getRegistrationSettings.mockReturnValue(of(pending));
       const tester = new OIARegistrationComponentTester();
 
+      await expect.element(tester.status).toHaveTextContent('Activation pending');
       await expect.element(tester.activationCode).toBeInTheDocument();
-      await expect.element(tester.root.getByText(/^Expired on/)).toBeInTheDocument();
+      await expect.element(tester.root.getByRole('button', { name: 'Copy the activation code' })).toBeInTheDocument();
+      await expect.element(tester.root.getByText(/^The code expires on/)).toBeInTheDocument();
       await expect.element(tester.registerButton).not.toBeInTheDocument();
+      // the settings are shown, but only edited once registered
+      await expect.element(tester.settings).toBeInTheDocument();
+      await expect.element(tester.editRegisterButton).not.toBeInTheDocument();
     });
 
     test('should check the registration every 3 seconds until it is no longer pending', async () => {
@@ -181,14 +193,16 @@ describe('OIARegistrationComponent', () => {
       const tester = new OIARegistrationComponentTester();
 
       await expect.element(tester.hostLink).toHaveAttribute('href', registered.host);
+      await expect.element(tester.status).toHaveTextContent('Registered');
       await expect.element(tester.commandRows).toHaveLength(2);
-      await expect.element(tester.commandCell(0, 2)).toHaveTextContent(`Upgrade version (${commands[0].id})`);
-      await expect.element(tester.commandCell(0, 3)).toHaveTextContent('Completed');
-      await expect.element(tester.commandCell(1, 3)).toHaveTextContent('Pending');
+      await expect.element(tester.commandCell(0, 1)).toHaveTextContent(`Upgrade version ${commands[0].id}`);
+      await expect.element(tester.commandCell(0, 2)).toHaveTextContent('Completed');
+      await expect.element(tester.commandCell(1, 2)).toHaveTextContent('Pending');
       // details only for the completed or errored commands
       await expect.element(tester.commandRows.nth(0).getByRole('button', { name: 'Command details' })).toBeInTheDocument();
       await expect.element(tester.commandRows.nth(1).getByRole('button', { name: 'Command details' })).not.toBeInTheDocument();
-      await expect.element(tester.pagination).toBeInTheDocument();
+      // a single page of commands
+      await expect.element(tester.pagination).not.toBeInTheDocument();
       expect(oibusCommandService.search).toHaveBeenCalledWith({
         page: 0,
         types: ['restart-engine'],
@@ -197,6 +211,62 @@ describe('OIARegistrationComponent', () => {
         end: undefined,
         ack: undefined
       });
+    });
+
+    test('should paginate the commands on several pages', async () => {
+      oibusCommandService.search.mockReturnValue(of({ ...toPage(commands), totalElements: 30, totalPages: 2 }));
+      const tester = new OIARegistrationComponentTester();
+
+      await expect.element(tester.pagination).toBeInTheDocument();
+    });
+
+    test('should sum up the settings of the registration', async () => {
+      engineService.getRegistrationSettings.mockReturnValue(
+        of({
+          ...registered,
+          useProxy: true,
+          proxyUrl: 'http://proxy:3128',
+          proxyUsername: 'proxy-user',
+          commandPermissions: { ...registered.commandPermissions, configureCustomCode: false, diagnostics: false, setpoint: false },
+          partialCommandPermissions: []
+        })
+      );
+      const tester = new OIARegistrationComponentTester();
+
+      await expect.element(tester.settings.getByCss('#summary-proxy')).toHaveTextContent('http://proxy:3128 proxy-user');
+      await expect.element(tester.settings.getByCss('#summary-api-gateway')).toHaveTextContent('Disabled');
+      await expect.element(tester.settings.getByCss('#summary-permissions-configuration')).toHaveTextContent('Engine settingsData flow');
+      await expect.element(tester.settings.getByCss('#summary-permissions-data')).toHaveTextContent('Connect to data sourcesManage cache');
+      // OIAnalytics is reached over HTTP: no certificate is validated
+      await expect.element(tester.settings.getByCss('#summary-certificate-validation')).not.toBeInTheDocument();
+    });
+
+    test('should not show Update version as granted while remote update is disabled', async () => {
+      engineService.getInfo.mockReturnValue(of({ ...testData.engine.oIBusInfo, ignoreRemoteUpdate: true }));
+      const tester = new OIARegistrationComponentTester();
+
+      await expect.element(tester.settings.getByCss('#summary-permissions-lifecycle .badge')).toHaveLength(1);
+      await expect.element(tester.settings.getByCss('#summary-permissions-lifecycle .badge')).toHaveTextContent('Operate');
+      await expect.element(tester.settings.getByCss('#summary-remote-update-disabled')).toBeInTheDocument();
+    });
+
+    test('should show the validation of the certificate of OIAnalytics with TLS', async () => {
+      engineService.getRegistrationSettings.mockReturnValue(
+        of({ ...registered, host: 'https://oianalytics.example.com', certificateValidation: 'trusted' as const })
+      );
+      const tester = new OIARegistrationComponentTester();
+
+      await expect.element(tester.settings.getByCss('#summary-certificate-validation')).toHaveTextContent('Trusted certificate');
+    });
+
+    test('should show the history of the registration', async () => {
+      const fakeModal = createMock(AuditHistoryModalComponent);
+      modalService.mockClosedModal(fakeModal);
+      const tester = new OIARegistrationComponentTester();
+
+      await tester.root.getByRole('button', { name: 'Registration history' }).click();
+
+      expect(fakeModal.prepare).toHaveBeenCalledWith('oianalytics_registration', registered.id);
     });
 
     test('should display an empty command list', async () => {

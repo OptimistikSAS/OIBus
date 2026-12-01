@@ -82,6 +82,14 @@ export const REGISTRATION_STATUS = ['NOT_REGISTERED', 'PENDING', 'REGISTERED'] a
 export type RegistrationStatus = (typeof REGISTRATION_STATUS)[number];
 
 /**
+ * Whether OIBus reaches OIAnalytics at this host with TLS, validating its certificate (see `ServerCertificateValidation`):
+ * not with an `http://` host
+ */
+export function usesTls(host: string): boolean {
+  return /^https:\/\//i.test(host);
+}
+
+/**
  * The permissions granted to OIAnalytics, each one allowing a set of remote commands with the same risk.
  */
 export const COMMAND_PERMISSIONS = [
