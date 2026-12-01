@@ -519,9 +519,9 @@
       "confirm-unregistration": "Are you sure you want to unregister this OIBus?",
       "unregistered": "OIBus unregistered",
       "not-registered": "OIBus is not registered to OIAnalytics. Click on the button below to register.",
-      "pending": "Registration pending. Activate it on OIAnalytics with the following activation code",
-      "expiration-date": "Expired on",
-      "registered": "OIBus registered on {{ activationDate }}",
+      "pending": "Enter this activation code in OIAnalytics, under Configuration → OIBus, to activate the registration.",
+      "expiration-date": "The code expires on {{ date }}",
+      "registered": "Activated on {{ activationDate }}",
       "test-connection": "Test connection",
       "test-connection-success": "Connection successful",
       "test-connection-error": "Error when testing connection",
@@ -584,7 +584,8 @@
             "label": "Setpoints",
             "description": "Write values to the equipment through the South connectors"
           }
-        }
+        },
+        "none-allowed": "None allowed"
       },
       "server-trust": {
         "title": "Identity of OIAnalytics",
@@ -598,6 +599,16 @@
         },
         "trusted": "Identity of OIAnalytics trusted",
         "trusted-in-form": "Identity of OIAnalytics trusted: its certificate is added to the certificate store and selected when the registration is saved."
+      },
+      "audit": "Registration history",
+      "activation": "Activation",
+      "copy-activation-code": "Copy the activation code",
+      "proxy": "Proxy",
+      "api-gateway": "API Gateway",
+      "status": {
+        "NOT_REGISTERED": "Not registered",
+        "PENDING": "Activation pending",
+        "REGISTERED": "Registered"
       }
     },
     "commands": {

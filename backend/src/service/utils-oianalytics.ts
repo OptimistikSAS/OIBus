@@ -2,6 +2,7 @@ import { ClientCertificateCredential, ClientSecretCredential, type TokenCredenti
 
 import { NorthOIAnalyticsSettingsSpecificSettings } from '../../shared/model/connector/north-settings.model';
 import { SouthOIAnalyticsSettingsSpecificSettings } from '../../shared/model/connector/south-settings.model';
+import { usesTls } from '../../shared/model/domain/engine.model';
 
 import { OIAnalyticsRegistration } from '../model/oianalytics-registration.model';
 import { BoundedCache } from './bounded-cache';
@@ -213,7 +214,7 @@ export const getOIAnalyticsProbeTarget = (
   timeoutMs: number
 ): TlsProbeTarget | null => {
   const host = getHost(useOIAnalyticsRegistration, registrationSettings, specificSettings);
-  if (!/^https:\/\//i.test(host)) {
+  if (!usesTls(host)) {
     return null;
   }
   const settings = useOIAnalyticsRegistration ? registrationSettings : specificSettings!;

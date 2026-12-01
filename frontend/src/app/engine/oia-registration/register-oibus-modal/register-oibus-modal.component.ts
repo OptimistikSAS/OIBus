@@ -5,11 +5,11 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
-import { map } from 'rxjs';
+import { map, merge } from 'rxjs';
 
 import { CertificateDTO } from '@oibus/shared/api/certificate.model';
 import { RegistrationSettingsCommandDTO, RegistrationSettingsDTO } from '@oibus/shared/api/engine.model';
-import { CommandPermission } from '@oibus/shared/domain/engine.model';
+import { CommandPermission, usesTls } from '@oibus/shared/domain/engine.model';
 import {
   PresentedServerIdentity,
   SERVER_CERTIFICATE_VALIDATIONS,
@@ -29,7 +29,7 @@ import { ObservableState, SaveButtonComponent } from '../../../shared/save-butto
 import { ServerIdentityComponent } from '../../../shared/server-trust/server-identity/server-identity.component';
 import { serverEndpointOf } from '../../../shared/server-trust/server-trust';
 
-interface CommandPermissionGroup {
+export interface CommandPermissionGroup {
   key: string;
   permissions: ReadonlyArray<CommandPermission>;
 }
@@ -37,7 +37,7 @@ interface CommandPermissionGroup {
 /**
  * The permissions granted to OIAnalytics, grouped by what they put at risk.
  */
-const COMMAND_PERMISSION_GROUPS: ReadonlyArray<CommandPermissionGroup> = [
+export const COMMAND_PERMISSION_GROUPS: ReadonlyArray<CommandPermissionGroup> = [
   { key: 'lifecycle', permissions: ['updateVersion', 'operate'] },
   { key: 'configuration', permissions: ['configureEngine', 'configureDataFlow', 'configureCustomCode'] },
   { key: 'security', permissions: ['manageAccess', 'manageRegistration'] },
@@ -93,6 +93,8 @@ export class RegisterOibusModalComponent {
    */
   readonly trustedIdentity = signal<ServerIdentity | null>(null);
   private trustedEndpoint: string | null = null;
+  /** The server the last connection test connected to: the identity it presented is only reviewed for this server */
+  private testedEndpoint: string | null = null;
   readonly ignoreRemoteUpdate = signal(false);
   /** The permissions whose commands are only partly allowed: shown revoked, saving applies them to all their commands */
   readonly partialPermissions = signal<ReadonlyArray<CommandPermission>>([]);
@@ -135,21 +137,37 @@ export class RegisterOibusModalComponent {
   readonly certificateValidation = toSignal(this.form.controls.certificateValidation.valueChanges, {
     initialValue: this.form.controls.certificateValidation.value
   });
+  // the host is disabled in edition: its raw value is tracked
+  private readonly host$ = this.form.controls.host.valueChanges.pipe(map(() => this.form.controls.host.getRawValue()));
+  /** Whether OIBus reaches OIAnalytics with TLS: its certificate is only validated then (not with an `http://` host) */
+  readonly usesTls = toSignal(this.host$.pipe(map(host => usesTls(host))), { initialValue: false });
 
   constructor() {
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
       if (this.trustedIdentity() && this.endpoint() !== this.trustedEndpoint) {
         this.trustedIdentity.set(null);
       }
-    });
-    // the trusted certificate is only selected, and required, with the trusted validation
-    this.form.controls.certificateValidation.valueChanges.pipe(takeUntilDestroyed()).subscribe(validation => {
-      if (validation === 'trusted') {
-        this.form.controls.trustedCertificateId.enable();
-      } else {
-        this.form.controls.trustedCertificateId.disable();
+      if (this.testServerIdentity() && this.endpoint() !== this.testedEndpoint) {
+        this.testServerIdentity.set(null);
       }
     });
+    // the validation of the certificate of OIAnalytics only applies with TLS, and the trusted certificate is only selected,
+    // and required, with the trusted validation
+    merge(this.host$, this.form.controls.certificateValidation.valueChanges)
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => {
+        const { certificateValidation, trustedCertificateId } = this.form.controls;
+        if (usesTls(this.form.controls.host.getRawValue())) {
+          certificateValidation.enable({ emitEvent: false });
+        } else {
+          certificateValidation.disable({ emitEvent: false });
+        }
+        if (certificateValidation.enabled && certificateValidation.value === 'trusted') {
+          trustedCertificateId.enable({ emitEvent: false });
+        } else {
+          trustedCertificateId.disable({ emitEvent: false });
+        }
+      });
   }
   private readonly commandPermissions = trackControl(() => this.form.controls.commandPermissions);
   // the "All" / "None" buttons of a group are disabled when they would change nothing (locked permissions ignored)
@@ -211,6 +229,7 @@ export class RegisterOibusModalComponent {
     this.testSuccess.set(false);
     this.testError.set(null);
     this.testServerIdentity.set(null);
+    this.testedEndpoint = this.endpoint();
 
     this.oibusService
       .testOIAnalyticsConnection(command)
@@ -271,10 +290,12 @@ export class RegisterOibusModalComponent {
 
   private buildCommand(): RegistrationSettingsCommandDTO {
     const formValue = this.form.getRawValue();
+    // without TLS, no certificate is validated
+    const certificateValidation = this.form.controls.certificateValidation.enabled ? formValue.certificateValidation : 'standard';
     return {
       host: this.mode === 'edit' ? this.host : formValue.host,
-      certificateValidation: formValue.certificateValidation,
-      trustedCertificateId: formValue.certificateValidation === 'trusted' ? formValue.trustedCertificateId : null,
+      certificateValidation,
+      trustedCertificateId: certificateValidation === 'trusted' ? formValue.trustedCertificateId : null,
       useProxy: formValue.useProxy,
       proxyUrl: formValue.proxyUrl,
       proxyUsername: formValue.proxyUsername,

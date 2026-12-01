@@ -3614,9 +3614,9 @@
       "confirm-unregistration": "您确定要取消注册此 OIBus 吗？",
       "unregistered": "OIBus 已取消注册",
       "not-registered": "OIBus 尚未注册到 OIAnalytics。点击下方按钮进行注册。",
-      "pending": "注册待处理。请在 OIAnalytics 上使用以下激活码进行激活",
-      "expiration-date": "过期时间",
-      "registered": "OIBus 已于 {{ activationDate }} 注册",
+      "pending": "请在 OIAnalytics 的“配置 → OIBus”中输入此激活码以激活注册。",
+      "expiration-date": "激活码将于 {{ date }} 过期",
+      "registered": "激活于 {{ activationDate }}",
       "test-connection": "测试连接",
       "test-connection-success": "连接成功",
       "test-connection-error": "测试连接时出错",
@@ -3679,7 +3679,8 @@
             "label": "设定值",
             "description": "通过南向连接器向设备写入数值"
           }
-        }
+        },
+        "none-allowed": "均未允许"
       },
       "server-trust": {
         "title": "OIAnalytics 的身份",
@@ -3693,6 +3694,16 @@
         },
         "trusted": "已信任 OIAnalytics 的身份",
         "trusted-in-form": "已信任 OIAnalytics 的身份：保存注册时，其证书将添加到证书存储并被选中。"
+      },
+      "audit": "注册历史",
+      "activation": "激活",
+      "copy-activation-code": "复制激活码",
+      "proxy": "代理",
+      "api-gateway": "API 网关",
+      "status": {
+        "NOT_REGISTERED": "未注册",
+        "PENDING": "等待激活",
+        "REGISTERED": "已注册"
       }
     },
     "commands": {

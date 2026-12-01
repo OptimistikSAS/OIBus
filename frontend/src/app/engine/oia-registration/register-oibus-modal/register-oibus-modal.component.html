@@ -15,20 +15,22 @@
         </div>
       </div>
 
-      <!-- Validation of the certificate of OIAnalytics -->
-      <div class="col-6">
-        <div class="form-group">
-          <label class="form-label" for="certificate-validation" translate="oia-module.registration.certificate-validation.title"></label>
-          <select class="form-select" id="certificate-validation" formControlName="certificateValidation">
-            @for (validation of certificateValidations; track validation) {
-              <option [ngValue]="validation" [translate]="'oia-module.registration.certificate-validation.' + validation"></option>
-            }
-          </select>
+      <!-- Validation of the certificate of OIAnalytics, with TLS only -->
+      @if (usesTls()) {
+        <div class="col-6">
+          <div class="form-group">
+            <label class="form-label" for="certificate-validation" translate="oia-module.registration.certificate-validation.title"></label>
+            <select class="form-select" id="certificate-validation" formControlName="certificateValidation">
+              @for (validation of certificateValidations; track validation) {
+                <option [ngValue]="validation" [translate]="'oia-module.registration.certificate-validation.' + validation"></option>
+              }
+            </select>
+          </div>
         </div>
-      </div>
+      }
     </div>
 
-    @if (certificateValidation() === 'trusted') {
+    @if (usesTls() && certificateValidation() === 'trusted') {
       <div class="row">
         <div class="col-6">
           <div class="form-group">

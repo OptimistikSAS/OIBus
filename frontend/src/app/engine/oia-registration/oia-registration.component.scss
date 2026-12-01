@@ -1,0 +1,12 @@
+// the code to enter in OIAnalytics to activate the registration, large enough to be read out
+.activation-code {
+  font-family: var(--bs-font-monospace);
+  font-size: 2rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+}
+
+// a filter of the commands, its multi-select wide enough for the labels of its choices
+.command-filter {
+  min-width: 16rem;
+}

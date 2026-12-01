@@ -123,7 +123,7 @@ describe('RegisterOibusModalComponent', () => {
 
   test('should validate the certificate of OIAnalytics against a trusted certificate', async () => {
     const tester = new RegisterOibusModalComponentTester();
-    tester.fixture.componentInstance.prepare(registration, 'register', false);
+    tester.fixture.componentInstance.prepare({ ...registration, host: 'https://oia' }, 'register', false);
 
     await expect.element(tester.certificateValidation).toHaveDisplayValue('Standard');
     await expect.element(tester.trustedCertificate).not.toBeInTheDocument();
@@ -133,14 +133,33 @@ describe('RegisterOibusModalComponent', () => {
     await tester.saveButton.click();
 
     expect(engineService.register).toHaveBeenCalledWith(
-      expectedCommand({ certificateValidation: 'trusted', trustedCertificateId: 'trusted' })
+      expectedCommand({ host: 'https://oia', certificateValidation: 'trusted', trustedCertificateId: 'trusted' })
+    );
+  });
+
+  test('should not validate the certificate of OIAnalytics without TLS', async () => {
+    const tester = new RegisterOibusModalComponentTester();
+    tester.fixture.componentInstance.prepare(
+      { ...registration, host: 'https://oia', certificateValidation: 'trusted', trustedCertificateId: 'trusted' },
+      'register',
+      false
+    );
+    await expect.element(tester.trustedCertificate).toBeInTheDocument();
+
+    await tester.host.fill('http://oia');
+
+    await expect.element(tester.certificateValidation).not.toBeInTheDocument();
+    await expect.element(tester.trustedCertificate).not.toBeInTheDocument();
+    await tester.saveButton.click();
+    expect(engineService.register).toHaveBeenCalledWith(
+      expectedCommand({ host: 'http://oia', certificateValidation: 'standard', trustedCertificateId: null })
     );
   });
 
   test('should require a trusted certificate with the trusted validation', async () => {
     const tester = new RegisterOibusModalComponentTester();
     tester.fixture.componentInstance.prepare(
-      { ...registration, certificateValidation: 'trusted', trustedCertificateId: null },
+      { ...registration, host: 'https://oia', certificateValidation: 'trusted', trustedCertificateId: null },
       'register',
       false
     );
@@ -207,6 +226,24 @@ describe('RegisterOibusModalComponent', () => {
     expect(activeModal.close).toHaveBeenCalled();
   });
 
+  test('should edit the validation of the certificate of an https registration', async () => {
+    const tester = new RegisterOibusModalComponentTester();
+    tester.fixture.componentInstance.prepare(
+      { ...registration, host: 'https://oia', certificateValidation: 'trusted', trustedCertificateId: 'trusted' },
+      'edit',
+      false
+    );
+
+    await expect.element(tester.host).toBeDisabled();
+    await expect.element(tester.certificateValidation).toHaveDisplayValue('Trusted certificate');
+    await expect.element(tester.trustedCertificate).toBeInTheDocument();
+    await tester.saveButton.click();
+
+    expect(engineService.editRegistrationSettings).toHaveBeenCalledWith(
+      expectedCommand({ host: 'https://oia', certificateValidation: 'trusted', trustedCertificateId: 'trusted' })
+    );
+  });
+
   test('should test the connection', async () => {
     const tester = new RegisterOibusModalComponentTester();
     tester.fixture.componentInstance.prepare(registration, 'register', false);
@@ -243,6 +280,19 @@ describe('RegisterOibusModalComponent', () => {
 
       await tester.saveButton.click();
       expect(engineService.register).toHaveBeenCalledWith(expectedCommand({ serverTrust: { identity: x509 } }));
+    });
+
+    test('should drop the identity to review when the settings connect to another server', async () => {
+      engineService.testOIAnalyticsConnection.mockReturnValueOnce(of({ items: [], serverIdentity: { identity: x509, status: 'unknown' } }));
+      const tester = new RegisterOibusModalComponentTester();
+      tester.fixture.componentInstance.prepare({ ...registration, host: 'https://oia' }, 'register', false);
+
+      await tester.testButton.click();
+      await expect.element(tester.root.getByCss('#server-not-trusted')).toBeInTheDocument();
+      await tester.host.fill('http://oia');
+
+      await expect.element(tester.root.getByCss('#server-not-trusted')).not.toBeInTheDocument();
+      await expect.element(tester.root.getByRole('button', { name: 'Trust this identity' })).not.toBeInTheDocument();
     });
 
     test('should drop the identity trusted in the form when the settings connect to another server', async () => {

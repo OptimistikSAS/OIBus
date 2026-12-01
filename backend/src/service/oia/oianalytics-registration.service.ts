@@ -9,7 +9,8 @@ import {
   COMMAND_PERMISSIONS,
   CommandPermission,
   OIBusConnectionTestResult,
-  RegistrationCommandPermissions
+  RegistrationCommandPermissions,
+  usesTls
 } from '../../../shared/model/domain/engine.model';
 import {
   PresentedServerIdentity,
@@ -58,12 +59,18 @@ const CHECK_REGISTRATION_INTERVAL = 10_000;
 /** Adds the certificate a server presents to the certificate store as a trusted certificate (see `CertificateService`) */
 export type TrustCertificate = (identity: ServerIdentity) => { id: string };
 
-/** Where the registration selects the certificate of the store it validates the certificate of OIAnalytics against */
-const toRegistrationTrustSettings = (registration: object): StoreTrustSettings => ({
-  values: registration as Record<string, unknown>,
-  entryKey: 'trustedCertificateId',
-  withValidation: true
-});
+/**
+ * Where the registration selects the certificate of the store it validates the certificate of OIAnalytics against: `null`
+ * without TLS (an `http://` host), where no certificate is validated
+ */
+const toRegistrationTrustSettings = (registration: { host: string }): StoreTrustSettings | null =>
+  usesTls(registration.host)
+    ? {
+        values: registration as unknown as Record<string, unknown>,
+        entryKey: 'trustedCertificateId',
+        withValidation: true
+      }
+    : null;
 
 /**
  * The registration settings validate the certificate of OIAnalytics against the certificate trusted in their form (see
@@ -344,11 +351,12 @@ export default class OIAnalyticsRegistrationService {
     trustCertificate: TrustCertificate | null = null
   ): Promise<void> {
     await this.validator.validate(registrationSchema, command);
+    const currentRegistration = this.oIAnalyticsRegistrationRepository.get()!;
+    // the host is not edited: the certificate of OIAnalytics is validated as it is reached now
+    command.host = currentRegistration.host;
     if (trustCertificate) {
       trustFormCertificate(command, trustCertificate);
     }
-
-    const currentRegistration = this.oIAnalyticsRegistrationRepository.get()!;
 
     if (!command.proxyPassword) {
       command.proxyPassword = currentRegistration.proxyPassword;
@@ -542,9 +550,11 @@ export const toOIAnalyticsRegistrationDTO = (registration: OIAnalyticsRegistrati
 };
 
 /**
- * The registration settings to save: the permissions granted to OIAnalytics apply to all their commands.
+ * The registration settings to save: the permissions granted to OIAnalytics apply to all their commands. Without TLS (an
+ * `http://` host), no certificate is validated: none is selected.
  */
 const toRegistrationEditCommand = (command: RegistrationSettingsCommandDTO): OIAnalyticsRegistrationEditCommand => {
   const { commandPermissions, serverTrust: _serverTrust, ...settings } = command;
-  return { ...settings, allowedCommands: toAllowedCommands(commandPermissions) };
+  const tlsSettings = usesTls(command.host) ? {} : { certificateValidation: 'standard' as const, trustedCertificateId: null };
+  return { ...settings, ...tlsSettings, allowedCommands: toAllowedCommands(commandPermissions) };
 };
