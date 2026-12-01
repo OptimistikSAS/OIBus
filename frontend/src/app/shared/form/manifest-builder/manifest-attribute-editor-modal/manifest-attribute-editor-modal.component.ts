@@ -350,7 +350,6 @@ export class ManifestAttributeEditorModalComponent {
 
       case 'secret':
       case 'instant':
-      case 'certificate':
         return {
           ...baseAttribute,
           type: formValue.type,
@@ -360,6 +359,29 @@ export class ManifestAttributeEditorModalComponent {
             displayInViewMode: formValue.displayInViewMode ?? true
           }
         };
+
+      case 'certificate': {
+        // an edited certificate attribute keeps what it selects; a new one selects a certificate presented by OIBus
+        const edited = this.attribute();
+        const selection =
+          edited?.type === 'certificate'
+            ? {
+                purpose: edited.purpose,
+                ...(edited.format ? { format: edited.format } : {}),
+                ...(edited.keyTypes ? { keyTypes: edited.keyTypes } : {})
+              }
+            : { purpose: 'client-authentication' as const };
+        return {
+          ...baseAttribute,
+          type: 'certificate',
+          ...selection,
+          displayProperties: {
+            row: Number(formValue.row ?? 0),
+            columns: Number(formValue.columns ?? 4),
+            displayInViewMode: formValue.displayInViewMode ?? true
+          }
+        };
+      }
 
       case 'scan-mode':
         return {

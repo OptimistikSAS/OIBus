@@ -18,7 +18,7 @@ const nodeRequire = createRequire(import.meta.url);
 
 // The DTO mapper returns the entity as is, after asking for the user info like the real one
 const createCertificateServiceModuleMocks = () => ({
-  toCertificateDTO: mock.fn((cert: unknown, getUserInfo: (id: string) => void) => {
+  toCertificateDTO: mock.fn((cert: unknown, getUserInfo: (id: string) => void, _usages?: unknown) => {
     getUserInfo('');
     return cert;
   })
@@ -46,7 +46,7 @@ describe('CertificateController', () => {
   let mockRes: Mocked<express.Response>;
 
   beforeEach(() => {
-    certificateService = createMock<CertificateService>();
+    certificateService = createMock<CertificateService>({ findAllUsages: () => new Map(), findUsages: () => [] });
     userService = createMock<UserService>();
     mockRes = createMock<express.Response>();
     mockRes.status.mock.mockImplementation(() => mockRes);
@@ -71,6 +71,19 @@ describe('CertificateController', () => {
 
     assert.strictEqual(certificateService.list.mock.calls.length, 1);
     assert.deepStrictEqual(result, mockCertificates);
+  });
+
+  it('should give each certificate of the list with what uses it', async () => {
+    const usages = [{ type: 'south' as const, id: 'southId', name: 'MQTT', purpose: 'trust' as const }];
+    certificateService.list.mock.mockImplementation(() => testData.certificates.list);
+    certificateService.findAllUsages.mock.mockImplementation(() => new Map([[testData.certificates.list[0].id, usages]]));
+
+    controller.list(mockRequest as CustomExpressRequest);
+
+    assert.deepStrictEqual(
+      certificateServiceModule.toCertificateDTO.mock.calls.map(call => call.arguments[2]),
+      [usages, []]
+    );
   });
 
   it('should return a certificate by ID', async () => {
@@ -128,6 +141,7 @@ describe('CertificateController', () => {
       'my cert',
       'my description',
       'passphrase',
+      undefined,
       certificateFile,
       privateKeyFile,
       certificateChainFile,
@@ -143,7 +157,8 @@ describe('CertificateController', () => {
         certificateContent: Buffer.from('content-of-certPath'),
         privateKeyContent: Buffer.from('content-of-keyPath'),
         privateKeyPassphrase: 'passphrase',
-        certificateChainContent: Buffer.from('content-of-chainPath')
+        certificateChainContent: Buffer.from('content-of-chainPath'),
+        purposes: null
       },
       'test'
     ]);
@@ -160,6 +175,7 @@ describe('CertificateController', () => {
       'my cert',
       'my description',
       undefined,
+      undefined,
       certificateFile,
       privateKeyFile,
       undefined,
@@ -172,14 +188,91 @@ describe('CertificateController', () => {
       certificateContent: Buffer.from('content-of-certPath'),
       privateKeyContent: Buffer.from('content-of-keyPath'),
       privateKeyPassphrase: null,
-      certificateChainContent: null
+      certificateChainContent: null,
+      purposes: null
     });
     assert.strictEqual(unlinkMock.mock.calls.length, 2);
   });
 
+  it('should import a certificate for the purposes given, and refuse unknown ones', async () => {
+    certificateService.import.mock.mockImplementation(async () => testData.certificates.list[0]);
+    mock.method(fs, 'readFile', async (path: string) => Buffer.from(`content-of-${path}`));
+    mock.method(fs, 'unlink', async () => undefined);
+
+    await controller.import(
+      'my cert',
+      'my description',
+      undefined,
+      ' client-authentication, server-authentication ',
+      certificateFile,
+      privateKeyFile,
+      undefined,
+      mockRequest as CustomExpressRequest
+    );
+    assert.deepStrictEqual(certificateService.import.mock.calls[0].arguments[0].purposes, [
+      'client-authentication',
+      'server-authentication'
+    ]);
+
+    await assert.rejects(
+      controller.import(
+        'my cert',
+        'my description',
+        undefined,
+        'client-authentication,signing',
+        certificateFile,
+        privateKeyFile,
+        undefined,
+        mockRequest as CustomExpressRequest
+      ),
+      { message: 'Invalid certificate purposes: signing' }
+    );
+  });
+
+  it('should import the host key of an SSH server', async () => {
+    const command = { name: 'SFTP', description: '', publicKey: 'ssh-ed25519 AAAA' };
+    certificateService.importSshHostKey.mock.mockImplementation(async () => testData.certificates.list[0]);
+
+    const result = await controller.importSshHostKey(command, mockRequest as CustomExpressRequest);
+
+    assert.deepStrictEqual(certificateService.importSshHostKey.mock.calls[0].arguments, [command, 'test']);
+    assert.deepStrictEqual(result, testData.certificates.list[0]);
+  });
+
+  it('should revoke a certificate', async () => {
+    await controller.revoke('test-id', { reason: 'leaked' }, mockRequest as CustomExpressRequest);
+
+    assert.deepStrictEqual(certificateService.revoke.mock.calls[0].arguments, ['test-id', 'leaked', 'test']);
+  });
+
+  it('should reinstate a certificate', async () => {
+    await controller.reinstate('test-id', mockRequest as CustomExpressRequest);
+
+    assert.deepStrictEqual(certificateService.reinstate.mock.calls[0].arguments, ['test-id', 'test']);
+  });
+
+  it('should export an SSH host key as plain text', () => {
+    certificateService.findById.mock.mockImplementation(() => ({ ...testData.certificates.list[0], name: 'sftp' }));
+    certificateService.exportCertificate.mock.mockImplementation(() => ({ extension: 'pub', content: 'ssh-ed25519 AAAA\n' }));
+
+    controller.exportCertificate('test-id', 'PEM', false, mockRequest as CustomExpressRequest);
+
+    assert.deepStrictEqual(mockRes.attachment.mock.calls[0].arguments, ['sftp.pub']);
+    assert.deepStrictEqual(mockRes.contentType.mock.calls[0].arguments, ['text/plain']);
+  });
+
   it('should not import a certificate if the certificate file is missing', async () => {
     await assert.rejects(
-      controller.import('my cert', 'my description', undefined, undefined!, privateKeyFile, undefined, mockRequest as CustomExpressRequest),
+      controller.import(
+        'my cert',
+        'my description',
+        undefined,
+        undefined,
+        undefined!,
+        privateKeyFile,
+        undefined,
+        mockRequest as CustomExpressRequest
+      ),
       { message: 'Missing file "certificate"' }
     );
   });
@@ -193,6 +286,7 @@ describe('CertificateController', () => {
       'my CA',
       'my description',
       undefined,
+      undefined,
       certificateFile,
       undefined,
       undefined,
@@ -205,7 +299,8 @@ describe('CertificateController', () => {
       certificateContent: Buffer.from('content-of-certPath'),
       privateKeyContent: null,
       privateKeyPassphrase: null,
-      certificateChainContent: null
+      certificateChainContent: null,
+      purposes: null
     });
     assert.strictEqual(unlinkMock.mock.calls.length, 1);
   });
@@ -221,6 +316,7 @@ describe('CertificateController', () => {
       controller.import(
         'my cert',
         'my description',
+        undefined,
         undefined,
         certificateFile,
         privateKeyFile,
@@ -244,6 +340,7 @@ describe('CertificateController', () => {
       'my cert',
       'my description',
       'passphrase',
+      undefined,
       certificateFile,
       privateKeyFile,
       certificateChainFile,

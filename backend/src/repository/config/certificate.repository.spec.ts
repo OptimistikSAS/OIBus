@@ -51,13 +51,22 @@ describe('CertificateRepository', () => {
     database.prepare(`UPDATE registrations SET certificate_validation = 'trusted', trusted_certificate_id = ?;`).run(certificateId);
     const registrationHost = (database.prepare('SELECT host FROM registrations;').get() as { host: string }).host;
 
+    // ordered by type, then name
     assert.deepStrictEqual(repository.findUsages(certificateId), [
-      { type: 'south', name: testData.south.list[0].name },
-      { type: 'south', name: testData.south.list[1].name },
-      { type: 'north', name: testData.north.list[0].name },
-      { type: 'history-query', name: testData.historyQueries.list[0].name },
-      { type: 'web-server', name: testData.engine.settings.general.name },
-      { type: 'registration', name: registrationHost }
+      {
+        type: 'history-query',
+        id: testData.historyQueries.list[0].id,
+        name: testData.historyQueries.list[0].name,
+        purpose: 'client-authentication'
+      },
+      { type: 'north', id: testData.north.list[0].id, name: testData.north.list[0].name, purpose: 'trust' },
+      { type: 'registration', id: null, name: registrationHost, purpose: 'trust' },
+      { type: 'south', id: testData.south.list[0].id, name: testData.south.list[0].name, purpose: 'client-authentication' },
+      { type: 'south', id: testData.south.list[1].id, name: testData.south.list[1].name, purpose: 'client-authentication' },
+      { type: 'web-server', id: null, name: testData.engine.settings.general.name, purpose: 'server-authentication' }
+    ]);
+    assert.deepStrictEqual(repository.findAllUsages().get('other'), [
+      { type: 'south', id: testData.south.list[2].id, name: testData.south.list[2].name, purpose: 'client-authentication' }
     ]);
     assert.deepStrictEqual(repository.findUsages('unused'), []);
 
@@ -70,7 +79,7 @@ describe('CertificateRepository', () => {
     const certificateKeys = (attribute: OIBusAttribute): Array<string> => {
       switch (attribute.type) {
         case 'certificate':
-          return [`${attribute.trusted ? 'trusted:' : ''}${attribute.key}`];
+          return [`${attribute.purpose}:${attribute.key}`];
         case 'object':
           return attribute.attributes.flatMap(certificateKeys);
         case 'array':
@@ -81,9 +90,10 @@ describe('CertificateRepository', () => {
     };
     const manifests = [...southManifestList, ...northManifestList];
     assert.ok(manifests.flatMap(manifest => certificateKeys(manifest.settings)).length > 0);
+    // the usages tell the purpose of a certificate from its key
     assert.deepStrictEqual([...new Set(manifests.flatMap(manifest => certificateKeys(manifest.settings)))].sort(), [
-      'certificateId',
-      'trusted:trustedCertificateId'
+      'client-authentication:certificateId',
+      'trust:trustedCertificateId'
     ]);
     assert.deepStrictEqual(
       southManifestList.flatMap(manifest => certificateKeys(manifest.items.rootAttribute)),
@@ -162,17 +172,67 @@ describe('CertificateRepository', () => {
     assert.notStrictEqual((recorded()[0][4] as { privateKey: string }).privateKey, result.privateKey);
   });
 
-  it('should update name and description certificate', () => {
+  it('should update name, description and purposes certificate', () => {
     const before = repository.findById('new id');
-    repository.updateNameAndDescription('new id', 'new name', 'new description', 'userTest');
+    repository.updateNameDescriptionAndPurposes('new id', 'new name', 'new description', ['client-authentication'], 'userTest');
     const result = repository.findById('new id')!;
     assert.strictEqual(result.name, 'new name');
     assert.strictEqual(result.description, 'new description');
+    assert.deepStrictEqual(result.purposes, ['client-authentication']);
     assert.strictEqual(result.updatedBy, 'userTest');
 
     assert.deepStrictEqual(recorded(), [
       ['certificate', 'new id', 'UPDATE', { ...before, privateKey: '' }, { ...result, privateKey: '' }, 'userTest']
     ]);
+  });
+
+  it('should revoke a certificate, keeping it with who revoked it, when and why', () => {
+    const before = repository.findById('new id');
+    repository.revoke('new id', 'leaked', 'userTest');
+    const result = repository.findById('new id')!;
+    assert.strictEqual(result.status, 'revoked');
+    assert.strictEqual(result.revokedBy, 'userTest');
+    assert.strictEqual(result.revocationReason, 'leaked');
+    assert.ok(result.revokedAt);
+    assert.strictEqual(result.updatedBy, 'userTest');
+
+    assert.deepStrictEqual(recorded(), [
+      ['certificate', 'new id', 'UPDATE', { ...before, privateKey: '' }, { ...result, privateKey: '' }, 'userTest']
+    ]);
+  });
+
+  it('should reinstate a certificate revoked by mistake, forgetting who revoked it', () => {
+    const before = repository.findById('new id');
+    repository.reinstate('new id', 'otherUser');
+    const result = repository.findById('new id')!;
+    assert.strictEqual(result.status, 'active');
+    assert.strictEqual(result.revokedAt, null);
+    assert.strictEqual(result.revokedBy, null);
+    assert.strictEqual(result.revocationReason, null);
+    assert.strictEqual(result.updatedBy, 'otherUser');
+
+    // the audit trail keeps the revocation
+    assert.deepStrictEqual(recorded(), [
+      ['certificate', 'new id', 'UPDATE', { ...before, privateKey: '' }, { ...result, privateKey: '' }, 'otherUser']
+    ]);
+    assert.strictEqual((recorded()[0][3] as { revokedBy: string }).revokedBy, 'userTest');
+  });
+
+  it('should keep the format, purposes and missing expiry of an SSH host key', () => {
+    const hostKey: Certificate = {
+      ...JSON.parse(JSON.stringify(testData.certificates.list[0])),
+      id: 'ssh id',
+      kind: 'trusted',
+      format: 'ssh',
+      purposes: ['trust'],
+      publicKey: 'ssh-ed25519 AAAA',
+      privateKey: '',
+      certificate: '',
+      expiry: null
+    };
+    repository.create(hostKey);
+
+    assert.deepStrictEqual(stripAuditFields(repository.findById('ssh id')), stripAuditFields(hostKey));
   });
 
   it('should delete certificate', () => {

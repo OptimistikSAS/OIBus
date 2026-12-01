@@ -34,7 +34,7 @@ import { getPartialCommandPermissions, toCommandPermissions } from '../oia/comma
 import { southManifestList } from '../south-manifests';
 import { getStandardManifest } from '../transformer.service';
 import { getOIBusInfo } from '../utils';
-import { describeCertificate } from '../utils-certificate';
+import { describeCertificate, describeSshPublicKey } from '../utils-certificate';
 
 /**
  * The shape `NorthConnectorEntity['caching']` and `HistoryQueryEntity['caching']` both share —
@@ -289,12 +289,18 @@ export default class ConfigTransferBuilderService {
       settings: {
         name: certificate.name,
         description: certificate.description,
+        format: certificate.format,
         publicKey: certificate.publicKey,
         certificate: certificate.certificate,
         certificateChain: certificate.certificateChain,
         expiry: certificate.expiry,
         kind: certificate.kind,
-        ...describeCertificate(certificate.certificate)
+        purposes: certificate.purposes,
+        status: certificate.status,
+        revokedAt: certificate.revokedAt,
+        revokedBy: certificate.revokedBy,
+        revocationReason: certificate.revocationReason,
+        ...(certificate.format === 'ssh' ? describeSshPublicKey(certificate.publicKey) : describeCertificate(certificate.certificate))
       }
     }));
   }

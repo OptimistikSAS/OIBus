@@ -71,7 +71,7 @@ const manifest: SouthConnectorManifest = {
         type: 'certificate',
         key: 'trustedCertificateId',
         translationKey: 'configuration.oibus.manifest.south.rest.trusted-certificate-id',
-        trusted: true,
+        purpose: 'trust',
         validators: [],
         displayProperties: {
           row: 1,

@@ -182,6 +182,16 @@ export default class HistoryQueryService {
 
     await this.southService.saveTrustingServerCertificates(createdBy, trustCertificate => {
       this.trustFormCertificates(historyQuery, command, trustCertificate);
+      this.southService.checkSettingsCertificates(
+        southManifest.settings,
+        historyQuery.southSettings,
+        `History query "${historyQuery.name}" (South)`
+      );
+      this.southService.checkSettingsCertificates(
+        northManifest.settings,
+        historyQuery.northSettings,
+        `History query "${historyQuery.name}" (North)`
+      );
       this.historyQueryRepository.saveHistory(historyQuery, true);
     });
     this.oIAnalyticsMessageService.createFullHistoryQueriesMessageIfNotPending();
@@ -268,6 +278,16 @@ export default class HistoryQueryService {
 
     await this.southService.saveTrustingServerCertificates(updatedBy, trustCertificate => {
       this.trustFormCertificates(historyQuery, command, trustCertificate);
+      this.southService.checkSettingsCertificates(
+        southManifest.settings,
+        historyQuery.southSettings,
+        `History query "${historyQuery.name}" (South)`
+      );
+      this.southService.checkSettingsCertificates(
+        northManifest.settings,
+        historyQuery.northSettings,
+        `History query "${historyQuery.name}" (North)`
+      );
       this.historyQueryRepository.saveHistory(historyQuery, false);
     });
     this.oIAnalyticsMessageService.createFullHistoryQueriesMessageIfNotPending();

@@ -2,7 +2,7 @@ import Joi from 'joi';
 import { DateTime } from 'luxon';
 
 import { INPUT_TYPES, OUTPUT_TYPES } from '../../../../shared/model/connector/transformer-manifest.model';
-import { CERTIFICATE_KEY_TYPES, EC_KEY_SIZES } from '../../../../shared/model/domain/certificate.model';
+import { CERTIFICATE_KEY_TYPES, CERTIFICATE_PURPOSES, EC_KEY_SIZES } from '../../../../shared/model/domain/certificate.model';
 import { AUTH_TOKEN_DURATIONS, WEB_SERVER_CERTIFICATE_SOURCES } from '../../../../shared/model/domain/engine.model';
 import { INTERVAL_UNITS, SCAN_MODE_TYPES, ScanModeInterval } from '../../../../shared/model/domain/scan-mode.model';
 import { SERVER_CERTIFICATE_VALIDATIONS } from '../../../../shared/model/domain/server-identity.model';
@@ -62,6 +62,11 @@ const scanModeSchema: Joi.ObjectSchema = Joi.object({
 const certificateSchema: Joi.ObjectSchema = Joi.object({
   name: Joi.string().required(),
   description: Joi.string().required().allow(null, ''),
+  purposes: Joi.array()
+    .items(Joi.string().valid(...CERTIFICATE_PURPOSES))
+    .min(1)
+    .unique()
+    .optional(),
   regenerateCertificate: Joi.boolean(),
   options: Joi.object({
     commonName: Joi.string().required(),
@@ -89,6 +94,16 @@ const certificateSchema: Joi.ObjectSchema = Joi.object({
 const certificateImportSchema: Joi.ObjectSchema = Joi.object({
   name: Joi.string().required(),
   description: Joi.string().required().allow(null, '')
+});
+
+const certificateRevokeSchema: Joi.ObjectSchema = Joi.object({
+  reason: Joi.string().max(1024).allow(null, '')
+});
+
+const sshHostKeyImportSchema: Joi.ObjectSchema = Joi.object({
+  name: Joi.string().required(),
+  description: Joi.string().required().allow(null, ''),
+  publicKey: Joi.string().required()
 });
 
 const certificatePrivateKeyExportSchema: Joi.ObjectSchema = Joi.object({
@@ -298,6 +313,7 @@ function timezoneValidator(value: string, helper: Joi.CustomHelpers) {
 export {
   certificateImportSchema,
   certificatePrivateKeyExportSchema,
+  certificateRevokeSchema,
   certificateSchema,
   changePasswordSchema,
   engineGeneralSchema,
@@ -309,6 +325,7 @@ export {
   oianalyticsRegistrationSettingsSchema,
   registrationSchema,
   scanModeSchema,
+  sshHostKeyImportSchema,
   transformerSchema,
   userPasswordSchema,
   userSchema

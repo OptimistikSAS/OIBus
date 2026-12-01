@@ -19,6 +19,7 @@ import {
   createMigrationSchemaHarness
 } from '../../../../tests/utils/migration-test-utils';
 import {
+  addCertificatePurposesAndRevocation,
   addContentEndpointSetting,
   addDatabaseConnectionSettings,
   addEmptyIntervalStrategies,
@@ -2221,7 +2222,7 @@ describe('Entity migration v4.0.0: reworkRegistrationPermissions', () => {
 
     const columns = (await columnNames(db, 'registrations')).filter(column => column.startsWith('command_'));
     assert.deepStrictEqual(columns.sort(), ['command_refresh_interval', 'command_retry_interval']);
-    assert.strictEqual(Object.keys(commands).length, 53);
+    assert.strictEqual(Object.keys(commands).length, 55);
     assert.ok(
       Object.entries(commands).every(([type, allowed]) => allowed === (['dump-memory', 'retrieve-logs-database'].includes(type) ? 0 : 1))
     );
@@ -6078,5 +6079,112 @@ describe('Entity migration v4.0.0: useTrustedCertificates', () => {
       identity: null
     });
     assert.deepStrictEqual(await settingsOf('south_connectors', 'sftp'), { host: 'h' });
+  });
+});
+
+describe('Entity migration v4.0.0: addCertificatePurposesAndRevocation', () => {
+  const harness = createMigrationSchemaHarness({
+    buildSchema: db => buildSchemaBeforeStep(addCertificatePurposesAndRevocation, db)
+  });
+  let db: Knex;
+  const SERVER_AUTH = '1.3.6.1.5.5.7.3.1';
+  const CLIENT_AUTH = '1.3.6.1.5.5.7.3.2';
+  const certificateRow = (id: string, kind: string, certificate: string) => ({
+    id,
+    name: id,
+    description: '',
+    kind,
+    public_key: 'public key',
+    private_key: kind === 'trusted' ? '' : 'private key',
+    certificate,
+    expiry: '2030-01-01T00:00:00.000Z'
+  });
+  const purposesOf = async (id: string) => JSON.parse((await db('certificates').where('id', id).first('purposes')).purposes);
+
+  before(() => harness.before());
+  after(() => harness.after());
+
+  beforeEach(async () => {
+    await harness.beforeEach();
+    db = harness.getDb();
+    const noExtendedKeyUsage = (await createTestCertificate('no eku')).certificate;
+    const serverOnly = (await createTestCertificate('server', { extendedKeyUsages: [SERVER_AUTH] })).certificate;
+    const clientOnly = (await createTestCertificate('client', { extendedKeyUsages: [CLIENT_AUTH] })).certificate;
+    await db('certificates').insert([
+      certificateRow('trusted', 'trusted', noExtendedKeyUsage),
+      certificateRow('no-eku', 'key-pair', noExtendedKeyUsage),
+      certificateRow('server-eku', 'key-pair', serverOnly),
+      certificateRow('client-eku-web-server', 'key-pair', clientOnly),
+      certificateRow('server-eku-connector', 'key-pair', serverOnly),
+      certificateRow('unreadable', 'key-pair', 'not a certificate')
+    ]);
+    await db('engines').insert({
+      id: 'test-engine-id',
+      name: 'Test Engine',
+      port: 2223,
+      auth_token_duration: '7d',
+      log_console_level: 'silent',
+      log_file_level: 'silent',
+      log_file_max_file_size: 50,
+      log_file_number_of_files: 5,
+      log_database_level: 'silent',
+      log_database_max_number_of_logs: 100000,
+      log_loki_level: 'silent',
+      log_loki_interval: 60,
+      log_oia_level: 'silent',
+      log_oia_interval: 10,
+      proxy_enabled: 0,
+      proxy_port: 9000,
+      oibus_version: '3.9.0',
+      https_enabled: 1,
+      https_certificate_source: 'store',
+      https_certificate_id: 'client-eku-web-server'
+    });
+    await db('south_connectors').insert({
+      id: 'opcua',
+      name: 'OPC UA',
+      type: 'opcua',
+      enabled: true,
+      settings: JSON.stringify({ authentication: { type: 'cert', certificateId: 'server-eku-connector' } })
+    });
+  });
+  afterEach(() => harness.afterEach());
+
+  it('should give the certificates their purposes, from their kind, extended key usages and usages', async () => {
+    await runStepsFrom(addCertificatePurposesAndRevocation, db);
+
+    assert.deepStrictEqual(await purposesOf('trusted'), ['trust']);
+    assert.deepStrictEqual(await purposesOf('no-eku'), ['server-authentication', 'client-authentication']);
+    assert.deepStrictEqual(await purposesOf('server-eku'), ['server-authentication']);
+    // the web server presents it as a server, whatever its extended key usages
+    assert.deepStrictEqual(await purposesOf('client-eku-web-server'), ['server-authentication', 'client-authentication']);
+    // a connector presents it as a client
+    assert.deepStrictEqual(await purposesOf('server-eku-connector'), ['server-authentication', 'client-authentication']);
+    assert.deepStrictEqual(await purposesOf('unreadable'), ['server-authentication', 'client-authentication']);
+  });
+
+  it('should keep the certificates X.509 and active', async () => {
+    await runStepsFrom(addCertificatePurposesAndRevocation, db);
+
+    assert.deepStrictEqual(
+      await db('certificates').where('id', 'trusted').first('format', 'status', 'revoked_at', 'revoked_by', 'revocation_reason'),
+      {
+        format: 'x509',
+        status: 'active',
+        revoked_at: null,
+        revoked_by: null,
+        revocation_reason: null
+      }
+    );
+  });
+
+  it('should drop the columns on down', async () => {
+    await runStepsFrom(addCertificatePurposesAndRevocation, db);
+    await down(db);
+
+    const columns = await columnNames(db, 'certificates');
+    for (const column of ['format', 'purposes', 'status', 'revoked_at', 'revoked_by', 'revocation_reason']) {
+      assert.ok(!columns.includes(column), column);
+    }
   });
 });

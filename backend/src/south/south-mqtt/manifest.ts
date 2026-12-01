@@ -230,7 +230,7 @@ const manifest: SouthConnectorManifest = {
         type: 'certificate',
         key: 'trustedCertificateId',
         translationKey: 'configuration.oibus.manifest.south.mqtt.trusted-certificate-id',
-        trusted: true,
+        purpose: 'trust',
         validators: [],
         displayProperties: {
           row: 2,

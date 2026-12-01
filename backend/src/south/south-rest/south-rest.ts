@@ -63,7 +63,7 @@ export default class SouthRest extends SouthConnector<SouthRestSettings, SouthRe
   private readonly tlsServerTrust = new TlsServerTrust(
     () => this.connector.settings,
     () => this.connector.serverTrust.identity,
-    certificateId => this.certificateService.findById(certificateId),
+    certificateId => this.certificateService.getTrustedCertificate(certificateId),
     () => {
       const { host, proxy, timeout } = this.connector.settings;
       if (!/^https:\/\//i.test(host)) {

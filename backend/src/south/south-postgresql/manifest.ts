@@ -150,7 +150,7 @@ const manifest: SouthConnectorManifest = {
             type: 'certificate',
             key: 'trustedCertificateId',
             translationKey: 'configuration.oibus.manifest.south.postgresql.connection-settings.trusted-certificate-id',
-            trusted: true,
+            purpose: 'trust',
             validators: [],
             displayProperties: {
               row: 3,

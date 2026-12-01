@@ -246,6 +246,22 @@ describe('North Service', () => {
     assert.strictEqual(oIAnalyticsMessageService.createFullConfigMessageIfNotPending.mock.calls.length, 1);
     assert.strictEqual(engine.createNorth.mock.calls.length, 1);
     assert.strictEqual(engine.startNorth.mock.calls.length, 1);
+    // the certificates its settings select are checked
+    assert.strictEqual(
+      certificateService.checkSettingsCertificates.mock.calls[0].arguments[2],
+      `North connector "${testData.north.command.name}"`
+    );
+  });
+
+  it('should not save a north connector selecting a certificate it cannot use', async () => {
+    certificateService.checkSettingsCertificates.mock.mockImplementation(() => {
+      throw new Error('revoked');
+    });
+
+    await assert.rejects(service.create(testData.north.command, null, 'userTest'), { message: 'revoked' });
+    await assert.rejects(service.update(testData.north.list[0].id, testData.north.command, 'userTest'), { message: 'revoked' });
+
+    assert.strictEqual(northConnectorRepository.saveNorth.mock.calls.length, 0);
   });
 
   it('should create a north connector with a transformer group', async () => {

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 
 import { CONFIG_TRANSFER_FIXTURES_DIR } from '../../../../tests/config-transfer-fixtures/config-transfer-fixture';
+import { createTestCertificate } from '../../../../tests/utils/certificate-utils';
 import { JsonObject } from '../config-upgrade';
 import {
   addFolderMaxSizes,
@@ -12,6 +13,7 @@ import {
   FILE_AS_IS_OPTIONS,
   getCertificationAuthorityFile,
   keepsResolvedTransformer,
+  toCertificatePurposes,
   toCertificateValidation,
   toCsvDelimiter,
   toFieldProcessOperations,
@@ -1992,5 +1994,44 @@ describe('4.0.0 config upgrade', () => {
 
       assert.deepStrictEqual(upgrade.apply(structuredClone(once)), once);
     });
+  });
+});
+
+describe('Config upgrade v4.0.0: certificate purposes', () => {
+  const SERVER_AUTH = '1.3.6.1.5.5.7.3.1';
+
+  it('gives the certificates the purposes of their kind, extended key usages and usages', async () => {
+    const serverOnly = (await createTestCertificate('server', { extendedKeyUsages: [SERVER_AUTH] })).certificate;
+    const noExtendedKeyUsage = (await createTestCertificate('no eku')).certificate;
+
+    assert.deepStrictEqual(toCertificatePurposes('trusted', serverOnly, true, true), ['trust']);
+    assert.deepStrictEqual(toCertificatePurposes('key-pair', noExtendedKeyUsage, false, false), [
+      'server-authentication',
+      'client-authentication'
+    ]);
+    assert.deepStrictEqual(toCertificatePurposes('key-pair', serverOnly, false, false), ['server-authentication']);
+    // a connector presents it as a client
+    assert.deepStrictEqual(toCertificatePurposes('key-pair', serverOnly, false, true), ['server-authentication', 'client-authentication']);
+    assert.deepStrictEqual(toCertificatePurposes('key-pair', 'not a certificate', false, false), [
+      'server-authentication',
+      'client-authentication'
+    ]);
+  });
+
+  it('adds the purposes of the connectors presenting a certificate, as the migration does', async () => {
+    const config = fixtureConfig('3.9.3');
+    const certificate = (config.certificates as Array<JsonObject>)[0];
+    (certificate.settings as JsonObject).certificate = (
+      await createTestCertificate('server', { extendedKeyUsages: [SERVER_AUTH] })
+    ).certificate;
+    const south = (config.southConnectors as Array<JsonObject>)[0];
+    ((south.settings as JsonObject).settings as JsonObject).certificateId = certificate.oIBusInternalId;
+
+    const upgraded = upgrade.apply(config);
+
+    const upgradedCertificate = (upgraded.certificates as Array<JsonObject>).find(
+      entry => entry.oIBusInternalId === certificate.oIBusInternalId
+    )!;
+    assert.deepStrictEqual((upgradedCertificate.settings as JsonObject).purposes, ['server-authentication', 'client-authentication']);
   });
 });

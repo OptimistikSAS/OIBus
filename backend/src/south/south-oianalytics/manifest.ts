@@ -174,7 +174,7 @@ const manifest: SouthConnectorManifest = {
             type: 'certificate',
             key: 'trustedCertificateId',
             translationKey: 'configuration.oibus.manifest.south.oianalytics.specific-settings.trusted-certificate-id',
-            trusted: true,
+            purpose: 'trust',
             validators: [],
             displayProperties: {
               row: 0,
@@ -277,6 +277,7 @@ const manifest: SouthConnectorManifest = {
             type: 'certificate',
             key: 'certificateId',
             translationKey: 'configuration.oibus.manifest.south.oianalytics.specific-settings.certificate-id',
+            purpose: 'client-authentication',
             keyTypes: ['rsa'],
             validators: [
               {

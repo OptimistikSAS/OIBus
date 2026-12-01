@@ -401,6 +401,19 @@ describe('Config Import Service', () => {
         JSON.stringify(typeError.validationErrors)
       );
     });
+
+    it('rejects certificate purposes contradicting the kind of the certificate', async () => {
+      const file = validFile();
+      const certificate = file.config.certificates[0];
+      Object.assign(certificate.settings, { kind: 'trusted', purposes: ['client-authentication'] });
+
+      const purposeError = await rejection(file);
+
+      assert.ok(
+        purposeError.validationErrors.some(entry => entry.scope.startsWith('certificate') && /purposes/.test(entry.message)),
+        JSON.stringify(purposeError.validationErrors)
+      );
+    });
   });
 
   describe('settings validation', () => {

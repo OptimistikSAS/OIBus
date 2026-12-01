@@ -305,6 +305,45 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
     );
   });
 
+  it('imports a revoked certificate as revoked, with its purposes, and without warning about its private key', async () => {
+    const envelope = cloneEnvelope();
+    const certificateEntry = envelope.config.certificates[0];
+    Object.assign(certificateEntry.settings, {
+      purposes: ['client-authentication'],
+      status: 'revoked',
+      revokedAt: '2026-06-01T00:00:00.000Z',
+      revokedBy: 'admin',
+      revocationReason: 'leaked'
+    });
+
+    const result = await service.importConfiguration(envelope, importerId());
+
+    const recreated = certificateRepository.findById(certificateEntry.oIBusInternalId)!;
+    assert.deepStrictEqual(recreated.purposes, ['client-authentication']);
+    assert.strictEqual(recreated.status, 'revoked');
+    assert.strictEqual(recreated.revokedAt, '2026-06-01T00:00:00.000Z');
+    assert.strictEqual(recreated.revokedBy, 'admin');
+    assert.strictEqual(recreated.revocationReason, 'leaked');
+    assert.ok(!result.warnings.some(warning => warning.includes(`Certificate "${certificateEntry.settings.name}"`)));
+  });
+
+  it('imports a certificate of an export predating the store purposes as an active X.509 certificate', async () => {
+    const envelope = cloneEnvelope();
+    const certificateEntry = envelope.config.certificates[0];
+    const settings = certificateEntry.settings as Partial<typeof certificateEntry.settings>;
+    delete settings.format;
+    delete settings.purposes;
+    delete settings.status;
+
+    await service.importConfiguration(envelope, importerId());
+
+    const recreated = certificateRepository.findById(certificateEntry.oIBusInternalId)!;
+    assert.strictEqual(recreated.format, 'x509');
+    // not a parsable certificate in the fixture: presented as a server and as a client
+    assert.deepStrictEqual(recreated.purposes, ['server-authentication', 'client-authentication']);
+    assert.strictEqual(recreated.status, 'active');
+  });
+
   it('imports the engine name, web server, proxy server and logging settings', async () => {
     const beforeEngine = engineRepository.get()!;
     const envelope = cloneEnvelope();

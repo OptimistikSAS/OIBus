@@ -195,6 +195,7 @@ export default class SouthService {
     const configurationWorkflows = this.toConfigurationWorkflowCommands(command, scanModes);
     const northIds = await this.certificateService.saveTrustingServerCertificates(createdBy, trustCertificate => {
       southEntity.serverTrust = this.trustFormCertificate(southEntity, serverTrust, command, trustCertificate);
+      this.certificateService.checkSettingsCertificates(manifest.settings, southEntity.settings, `South connector "${southEntity.name}"`);
       return this.saveWithNorthTransformers(command.items, createdBy, () => {
         this.southConnectorRepository.saveSouth(southEntity, true, configurationWorkflows);
         return southEntity.id;
@@ -255,6 +256,7 @@ export default class SouthService {
     const configurationWorkflows = this.toConfigurationWorkflowCommands(command, scanModes);
     const northIds = await this.certificateService.saveTrustingServerCertificates(updatedBy, trustCertificate => {
       southEntity.serverTrust = this.trustFormCertificate(southEntity, southEntity.serverTrust, command, trustCertificate);
+      this.certificateService.checkSettingsCertificates(manifest.settings, southEntity.settings, `South connector "${southEntity.name}"`);
       return this.saveWithNorthTransformers(command.items, updatedBy, () => {
         this.southConnectorRepository.saveSouth(southEntity, false, configurationWorkflows);
         return southEntity.id;
@@ -374,6 +376,11 @@ export default class SouthService {
     trustAndSave: (trustCertificate: (certificatePem: string, name: string) => { id: string }) => T | Promise<T>
   ): Promise<T> {
     return await this.certificateService.saveTrustingServerCertificates(trustedBy, trustAndSave);
+  }
+
+  /** Checks the certificates the settings select (see `CertificateService.checkSettingsCertificates`) */
+  checkSettingsCertificates(manifest: OIBusObjectAttribute, settings: object | null | undefined, owner: string): void {
+    this.certificateService.checkSettingsCertificates(manifest, settings, owner);
   }
 
   /** A certificate of the store, as a history query trusting one shows it */

@@ -186,6 +186,15 @@ export default class OIAnalyticsCommandRepository {
         queryParams.push(command.certificateId);
         insertQuery += `(id, retrieved_date, type, status, ack, target_version, certificate_id) VALUES (?, ?, ?, ?, ?, ?, ?);`;
         break;
+      case 'reinstate-certificate':
+        queryParams.push(command.certificateId);
+        insertQuery += `(id, retrieved_date, type, status, ack, target_version, certificate_id) VALUES (?, ?, ?, ?, ?, ?, ?);`;
+        break;
+      case 'revoke-certificate':
+        queryParams.push(command.certificateId);
+        queryParams.push(JSON.stringify(command.commandContent));
+        insertQuery += `(id, retrieved_date, type, status, ack, target_version, certificate_id, command_content) VALUES (?, ?, ?, ?, ?, ?, ?, ?);`;
+        break;
       case 'create-south':
         queryParams.push(command.retrieveSecretsFromSouth || '');
         queryParams.push(JSON.stringify(command.commandContent));
@@ -642,6 +651,19 @@ export default class OIAnalyticsCommandRepository {
           ...baseCommandFields(command),
           type: 'delete-certificate',
           certificateId: command.certificate_id as string
+        };
+      case 'reinstate-certificate':
+        return {
+          ...baseCommandFields(command),
+          type: 'reinstate-certificate',
+          certificateId: command.certificate_id as string
+        };
+      case 'revoke-certificate':
+        return {
+          ...baseCommandFields(command),
+          type: 'revoke-certificate',
+          certificateId: command.certificate_id as string,
+          commandContent: JSON.parse(command.command_content as string)
         };
       case 'create-history-query':
         return {

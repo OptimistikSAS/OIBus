@@ -275,7 +275,7 @@ describe('OIBusObjectFormControlComponent', () => {
         { type: 'boolean', key: 'boolean', translationKey, validators: [], defaultValue: false, displayProperties },
         { type: 'instant', key: 'instant', translationKey, validators: [], displayProperties },
         { type: 'scan-mode', key: 'scanMode', translationKey, acceptableType: 'POLL', validators: [], displayProperties },
-        { type: 'certificate', key: 'certificate', translationKey, validators: [], displayProperties },
+        { type: 'certificate', key: 'certificate', translationKey, purpose: 'trust', validators: [], displayProperties },
         { type: 'timezone', key: 'timezone', translationKey, validators: [], defaultValue: null, displayProperties },
         {
           type: 'object',

@@ -33,7 +33,13 @@ export interface OIAnalyticsIPFilterCommandDTO extends BaseAuditFields {
 }
 
 export interface OIAnalyticsCertificateCommandDTO extends BaseAuditFields {
-  settings: Omit<CertificateDTO, 'id' | 'createdAt' | 'createdBy' | 'updatedAt' | 'updatedBy'>;
+  /**
+   * The certificate, without what OIBus computes when it is read (its validity and usages), and with the id of the user
+   * who revoked it
+   */
+  settings: Omit<CertificateDTO, 'id' | 'createdAt' | 'createdBy' | 'updatedAt' | 'updatedBy' | 'revokedBy' | 'validity' | 'usages'> & {
+    revokedBy: string | null;
+  };
 }
 
 export interface OIAnalyticsUserCommandDTO extends BaseAuditFields {

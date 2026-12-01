@@ -21,6 +21,7 @@ import {
 } from '../../../../service/config-transfer/config-upgrades/4.0/passthrough-transformers';
 import {
   buildRecordListToCsvOptions,
+  collectPresentedCertificateIds,
   COMPRESSED_FILE_OPTIONS,
   COMPRESSING_SOUTH_TYPES,
   defaultRecordListToOIAnalyticsOptions,
@@ -48,6 +49,7 @@ import {
   SETPOINT_TRANSFORMER_REPLACEMENTS,
   SQL_SOUTH_TYPES,
   TIME_VALUES_TRANSFORMER_REPLACEMENTS,
+  toCertificatePurposes,
   toCertificateValidation,
   toDatabaseSouthSettings,
   toFieldProcessOperations,
@@ -147,7 +149,8 @@ export const STEPS: Array<(knex: Knex) => Promise<void>> = [
   removeOPCUAUserCertificateFiles,
   addServerTrust,
   addTrustedCertificates,
-  useTrustedCertificates
+  useTrustedCertificates,
+  addCertificatePurposesAndRevocation
 ];
 
 export async function up(knex: Knex): Promise<void> {
@@ -259,7 +262,16 @@ export async function down(knex: Knex): Promise<void> {
   await dropColumns(knex, ENGINES_TABLE, ['audit_retention_duration']);
 
   await dropColumns(knex, SCAN_MODES_TABLE, ['type', 'interval', 'activation_window']);
-  await dropColumns(knex, CERTIFICATES_TABLE, ['certificate_chain', 'kind']);
+  await dropColumns(knex, CERTIFICATES_TABLE, [
+    'certificate_chain',
+    'kind',
+    'format',
+    'purposes',
+    'status',
+    'revoked_at',
+    'revoked_by',
+    'revocation_reason'
+  ]);
 }
 
 async function dropColumns(knex: Knex, table: string, columns: Array<string>): Promise<void> {
@@ -884,6 +896,8 @@ const COMMAND_REQUIRED_PERMISSIONS_4_0: Readonly<Record<string, ReadonlyArray<st
   'import-certificate': ['configureDataFlow'],
   'update-certificate': ['configureDataFlow'],
   'delete-certificate': ['configureDataFlow'],
+  'revoke-certificate': ['configureDataFlow'],
+  'reinstate-certificate': ['configureDataFlow'],
   'create-south': ['configureDataFlow'],
   'update-south': ['configureDataFlow'],
   'delete-south': ['configureDataFlow'],
@@ -2548,5 +2562,56 @@ export async function useTrustedCertificates(knex: Knex): Promise<void> {
           .update({ [settingsColumn]: JSON.stringify(converted) });
       }
     }
+  }
+}
+
+/**
+ * The certificates of the store gain:
+ * - their format: every certificate stored until now is an X.509 certificate (the host keys of SSH servers come next);
+ * - their purposes (a JSON array), as in the config upgrade (see `toCertificatePurposes`);
+ * - their status, all active, and who revoked them, when and why, none yet.
+ */
+export async function addCertificatePurposesAndRevocation(knex: Knex): Promise<void> {
+  await knex.schema.alterTable(CERTIFICATES_TABLE, table => {
+    table.string('format').notNullable().defaultTo('x509');
+    table.text('purposes').notNullable().defaultTo('[]');
+    table.string('status').notNullable().defaultTo('active');
+    table.string('revoked_at').nullable();
+    table.string('revoked_by').nullable();
+    table.text('revocation_reason').nullable();
+  });
+
+  const webServerCertificateIds = new Set(
+    (
+      await knex(ENGINES_TABLE)
+        .where('https_certificate_source', 'store')
+        .whereNotNull('https_certificate_id')
+        .select('https_certificate_id')
+    ).map(row => row.https_certificate_id as string)
+  );
+  // the certificates the connectors and history queries present, by the `certificateId` keys of their settings
+  const clientCertificateIds = new Set<string>();
+  for (const [table, columns] of [
+    [SOUTH_CONNECTORS_TABLE, ['settings']],
+    [NORTH_CONNECTORS_TABLE, ['settings']],
+    [HISTORY_QUERIES_TABLE, ['south_settings', 'north_settings']]
+  ] as const) {
+    for (const row of await knex(table).select(...columns)) {
+      for (const column of columns) {
+        collectPresentedCertificateIds(JSON.parse(row[column] ?? '{}'), clientCertificateIds);
+      }
+    }
+  }
+
+  for (const certificate of await knex(CERTIFICATES_TABLE).select('id', 'kind', 'certificate')) {
+    const purposes = toCertificatePurposes(
+      certificate.kind,
+      certificate.certificate,
+      webServerCertificateIds.has(certificate.id),
+      clientCertificateIds.has(certificate.id)
+    );
+    await knex(CERTIFICATES_TABLE)
+      .where('id', certificate.id)
+      .update({ purposes: JSON.stringify(purposes) });
   }
 }

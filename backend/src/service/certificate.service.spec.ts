@@ -3,6 +3,8 @@ import crypto from 'node:crypto';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import { CertificateCommandDTO } from '../../shared/model/api/certificate.model';
+import { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
+import { CertificateUsage } from '../../shared/model/domain/certificate.model';
 
 import type { Certificate, CertificateImportCommand } from '../model/certificate.model';
 import { NotFoundError, OIBusValidationError } from '../model/types';
@@ -15,9 +17,11 @@ import type JoiValidator from '../web-server/controllers/validators/joi.validato
 import {
   certificateImportSchema,
   certificatePrivateKeyExportSchema,
-  certificateSchema
+  certificateRevokeSchema,
+  certificateSchema,
+  sshHostKeyImportSchema
 } from '../web-server/controllers/validators/oibus-validation-schema';
-import CertificateService, { toCertificateDTO } from './certificate.service';
+import CertificateService, { assertCertificateUsable, toCertificateDTO } from './certificate.service';
 import { encryptionService } from './encryption.service';
 import type OIAnalyticsMessageService from './oia/oianalytics-message.service';
 import { certificateContentToPem, certificatePemToDer, readCertificate, splitPemChain } from './utils-certificate';
@@ -79,7 +83,7 @@ describe('Certificate Service', () => {
 
   beforeEach(() => {
     validator = createMock<JoiValidator>();
-    certificateRepository = createMock<CertificateRepository>({ findUsages: () => [] });
+    certificateRepository = createMock<CertificateRepository>({ findUsages: () => [], list: () => [] });
     generateSelfSignedCertificateMock = mock.method(encryptionService, 'generateSelfSignedCertificate', async () => ({
       public: 'public',
       private: 'private',
@@ -106,7 +110,7 @@ describe('Certificate Service', () => {
       privateKey: 'encrypted private key'
     }));
 
-    assert.deepStrictEqual(service.getKeyPair(testData.certificates.list[0].id), {
+    assert.deepStrictEqual(service.getKeyPair(testData.certificates.list[0].id, 'client-authentication'), {
       name: testData.certificates.list[0].name,
       certificate: testData.certificates.list[0].certificate,
       certificateChain: 'chain',
@@ -127,14 +131,14 @@ describe('Certificate Service', () => {
     it('should give a certificate of a key type the usage accepts', () => {
       certificateRepository.findById.mock.mockImplementation(() => ({ ...testData.certificates.list[0], certificate: certPem }));
 
-      assert.strictEqual(service.getKeyPair(testData.certificates.list[0].id, rsaOnly).certificate, certPem);
+      assert.strictEqual(service.getKeyPair(testData.certificates.list[0].id, 'client-authentication', rsaOnly).certificate, certPem);
     });
 
     it('should not give a certificate of a key type the usage does not accept', () => {
       certificateRepository.findById.mock.mockImplementation(() => ({ ...testData.certificates.list[0], certificate: ecCertificatePem }));
 
       assert.throws(
-        () => service.getKeyPair(testData.certificates.list[0].id, rsaOnly),
+        () => service.getKeyPair(testData.certificates.list[0].id, 'client-authentication', rsaOnly),
         new OIBusValidationError(`Certificate "${testData.certificates.list[0].name}" has an EC key: OPC UA only accepts RSA certificates`)
       );
     });
@@ -143,7 +147,7 @@ describe('Certificate Service', () => {
       certificateRepository.findById.mock.mockImplementation(() => ({ ...testData.certificates.list[0], certificate: '' }));
 
       assert.throws(
-        () => service.getKeyPair(testData.certificates.list[0].id, { accepted: ['rsa', 'ec'], usage: 'HTTPS' }),
+        () => service.getKeyPair(testData.certificates.list[0].id, 'server-authentication', { accepted: ['rsa', 'ec'], usage: 'HTTPS' }),
         new OIBusValidationError(
           `Certificate "${testData.certificates.list[0].name}" has an unknown key: HTTPS only accepts RSA or EC certificates`
         )
@@ -154,7 +158,48 @@ describe('Certificate Service', () => {
   it('should not give a certificate which does not exist', () => {
     certificateRepository.findById.mock.mockImplementation(() => null);
 
-    assert.throws(() => service.getKeyPair('unknown'), new NotFoundError('Certificate "unknown" not found'));
+    assert.throws(() => service.getKeyPair('unknown', 'client-authentication'), new NotFoundError('Certificate "unknown" not found'));
+  });
+
+  it('should not give a revoked certificate, or one without the purpose asked', () => {
+    const revoked: Certificate = {
+      ...testData.certificates.list[0],
+      status: 'revoked',
+      revokedAt: '2026-06-01T00:00:00Z',
+      revokedBy: 'admin',
+      revocationReason: 'leaked'
+    };
+    certificateRepository.findById.mock.mockImplementation(() => revoked);
+    assert.throws(
+      () => service.getKeyPair(revoked.id, 'client-authentication'),
+      new OIBusValidationError(`Certificate "${revoked.name}" was revoked on 2026-06-01T00:00:00Z (leaked): select another certificate`)
+    );
+
+    certificateRepository.findById.mock.mockImplementation(() => ({
+      ...testData.certificates.list[0],
+      purposes: ['client-authentication']
+    }));
+    assert.throws(
+      () => service.getKeyPair(revoked.id, 'server-authentication'),
+      new OIBusValidationError(`Certificate "${revoked.name}" is not meant for authenticating OIBus as a server`)
+    );
+  });
+
+  it('should give a trusted certificate to validate a server against, unless revoked or not meant to trust', () => {
+    const trusted: Certificate = { ...testData.certificates.list[0], kind: 'trusted', purposes: ['trust'], privateKey: '' };
+    certificateRepository.findById.mock.mockImplementation(() => trusted);
+    assert.strictEqual(service.getTrustedCertificate(trusted.id), trusted);
+
+    certificateRepository.findById.mock.mockImplementation(() => ({ ...trusted, status: 'revoked', revokedAt: '2026-06-01T00:00:00Z' }));
+    assert.throws(() => service.getTrustedCertificate(trusted.id), {
+      message: `Certificate "${trusted.name}" was revoked on 2026-06-01T00:00:00Z: select another certificate`
+    });
+
+    certificateRepository.findById.mock.mockImplementation(() => testData.certificates.list[0]);
+    assert.throws(() => service.getTrustedCertificate(trusted.id), {
+      message: `Certificate "${trusted.name}" is not meant for trusting a server`
+    });
+    assert.throws(() => assertCertificateUsable(testData.certificates.list[0], 'trust'));
   });
 
   it('should list all certificated', () => {
@@ -203,7 +248,25 @@ describe('Certificate Service', () => {
     assert.strictEqual(createArgs.expiry, readCertificate(certPem).expiry);
     assert.strictEqual(createArgs.createdBy, 'userTest');
     assert.strictEqual(createArgs.updatedBy, 'userTest');
+    // presented as a server and as a client when the command gives no purpose
+    assert.deepStrictEqual(createArgs.purposes, ['server-authentication', 'client-authentication']);
+    assert.strictEqual(createArgs.format, 'x509');
+    assert.strictEqual(createArgs.status, 'active');
     assert.deepStrictEqual(result, testData.certificates.list[0]);
+  });
+
+  it('should create a certificate with the purposes asked for, which must be presentation purposes', async () => {
+    certificateRepository.create.mock.mockImplementationOnce(() => testData.certificates.list[0]);
+
+    await service.create({ ...testData.certificates.command, purposes: ['client-authentication'] }, 'userTest');
+    assert.deepStrictEqual(certificateRepository.create.mock.calls[0].arguments[0].purposes, ['client-authentication']);
+
+    await assert.rejects(service.create({ ...testData.certificates.command, purposes: ['trust'] }, 'userTest'), {
+      message: 'A certificate with its private key is presented by OIBus: it cannot be used to trust a server'
+    });
+    await assert.rejects(service.create({ ...testData.certificates.command, purposes: [] }, 'userTest'), {
+      message: 'A certificate must have at least one purpose'
+    });
   });
 
   it('should create a certificate of the key type asked for', async () => {
@@ -249,6 +312,7 @@ describe('Certificate Service', () => {
         id: testData.certificates.list[0].id,
         name: command.name,
         description: command.description,
+        purposes: testData.certificates.list[0].purposes,
         publicKey: 'public',
         privateKey: 'private',
         certificate: certPem,
@@ -259,26 +323,67 @@ describe('Certificate Service', () => {
     ]);
   });
 
-  it('should just update name and description if regenerateCertificate is false', async () => {
+  it('should just update name, description and purposes if regenerateCertificate is false', async () => {
     certificateRepository.findById.mock.mockImplementationOnce(() => testData.certificates.list[0]);
 
     const command: CertificateCommandDTO = JSON.parse(JSON.stringify(testData.certificates.command));
     command.regenerateCertificate = false;
+    command.purposes = ['server-authentication'];
     await service.update(testData.certificates.list[0].id, command, 'userTest');
-    assert.deepStrictEqual(certificateRepository.updateNameAndDescription.mock.calls[0].arguments, [
+    assert.deepStrictEqual(certificateRepository.updateNameDescriptionAndPurposes.mock.calls[0].arguments, [
       testData.certificates.list[0].id,
       command.name,
       command.description,
+      ['server-authentication'],
       'userTest'
     ]);
+  });
+
+  it('should not remove a purpose a usage of the certificate needs', async () => {
+    certificateRepository.findById.mock.mockImplementation(() => testData.certificates.list[0]);
+    certificateRepository.findUsages.mock.mockImplementation(() => [
+      { type: 'web-server', id: null, name: 'OIBus', purpose: 'server-authentication' }
+    ]);
+
+    await assert.rejects(
+      service.update(
+        testData.certificates.list[0].id,
+        { ...testData.certificates.command, regenerateCertificate: false, purposes: ['client-authentication'] },
+        'userTest'
+      ),
+      {
+        message:
+          `Certificate "${testData.certificates.list[0].name}" is used by the web server (HTTPS) for a purpose it would no longer have: ` +
+          'select another certificate there first'
+      }
+    );
+    await assert.rejects(
+      service.update(
+        testData.certificates.list[0].id,
+        { ...testData.certificates.command, regenerateCertificate: false, purposes: ['trust'] },
+        'userTest'
+      ),
+      { message: 'A certificate with its private key is presented by OIBus: it cannot be used to trust a server' }
+    );
+    assert.strictEqual(certificateRepository.updateNameDescriptionAndPurposes.mock.callCount(), 0);
+  });
+
+  it('should not regenerate a revoked certificate', async () => {
+    certificateRepository.findById.mock.mockImplementation(() => ({ ...testData.certificates.list[0], status: 'revoked' }));
+
+    await assert.rejects(
+      service.update(testData.certificates.list[0].id, { ...testData.certificates.command, regenerateCertificate: true }, 'userTest'),
+      { message: `Certificate "${testData.certificates.list[0].name}" is revoked: create a new certificate instead of regenerating it` }
+    );
+    assert.strictEqual(certificateRepository.update.mock.callCount(), 0);
   });
 
   it('should not delete a certificate in use', () => {
     certificateRepository.findById.mock.mockImplementation(() => testData.certificates.list[0]);
     certificateRepository.findUsages.mock.mockImplementation(() => [
-      { type: 'south', name: 'OPC UA' },
-      { type: 'web-server', name: 'OIBus' },
-      { type: 'registration', name: 'https://oia' }
+      { type: 'south', id: 'southId', name: 'OPC UA', purpose: 'client-authentication' },
+      { type: 'web-server', id: null, name: 'OIBus', purpose: 'server-authentication' },
+      { type: 'registration', id: null, name: 'https://oia', purpose: 'trust' }
     ]);
 
     assert.throws(
@@ -289,6 +394,24 @@ describe('Certificate Service', () => {
       )
     );
     assert.strictEqual(certificateRepository.delete.mock.callCount(), 0);
+  });
+
+  it('should keep a revoked certificate until it expires', () => {
+    const revoked: Certificate = { ...testData.certificates.list[0], status: 'revoked', expiry: '2100-01-01T00:00:00.000Z' };
+    certificateRepository.findById.mock.mockImplementation(() => revoked);
+    assert.throws(() => service.delete(revoked.id, 'userTest'), {
+      message: `Certificate "${revoked.name}" is revoked: it stays in the store until it expires, so that it cannot be trusted again (reinstate it first to delete it)`
+    });
+
+    certificateRepository.findById.mock.mockImplementation(() => ({ ...revoked, format: 'ssh', expiry: null }));
+    assert.throws(() => service.delete(revoked.id, 'userTest'), {
+      message: `Certificate "${revoked.name}" is revoked: it stays in the store for good, so that it cannot be trusted again (reinstate it first to delete it)`
+    });
+
+    // expired (the test data expires in 2020)
+    certificateRepository.findById.mock.mockImplementation(() => ({ ...revoked, expiry: testData.certificates.list[0].expiry }));
+    service.delete(revoked.id, 'userTest');
+    assert.strictEqual(certificateRepository.delete.mock.callCount(), 1);
   });
 
   it('should delete a certificate', async () => {
@@ -321,6 +444,8 @@ describe('Certificate Service', () => {
     assert.strictEqual(createArgs.expiry, readCertificate(certPem).expiry);
     assert.strictEqual(createArgs.createdBy, 'userTest');
     assert.strictEqual(createArgs.updatedBy, 'userTest');
+    // the test certificate has no extended key usage: presented as a server and as a client
+    assert.deepStrictEqual(createArgs.purposes, ['server-authentication', 'client-authentication']);
     assert.strictEqual(oIAnalyticsMessageService.createFullConfigMessageIfNotPending.mock.calls.length, 1);
     assert.deepStrictEqual(result, testData.certificates.list[0]);
   });
@@ -341,6 +466,7 @@ describe('Certificate Service', () => {
 
     const createArgs = certificateRepository.create.mock.calls[0].arguments[0];
     assert.strictEqual(createArgs.kind, 'trusted');
+    assert.deepStrictEqual(createArgs.purposes, ['trust']);
     assert.strictEqual(createArgs.privateKey, '');
     assert.strictEqual(createArgs.certificate, EC_CA_PEM);
     assert.strictEqual(createArgs.certificateChain, null);
@@ -349,12 +475,48 @@ describe('Certificate Service', () => {
     assert.strictEqual(oIAnalyticsMessageService.createFullConfigMessageIfNotPending.mock.calls.length, 1);
   });
 
-  it('should import a certificate with its private key as presented by OIBus', async () => {
+  it('should import a certificate with its private key as presented by OIBus, for the purposes asked', async () => {
     certificateRepository.create.mock.mockImplementationOnce(() => testData.certificates.list[0]);
 
-    await service.import(importCommand(), 'userTest');
+    await service.import(importCommand({ purposes: ['client-authentication'] }), 'userTest');
 
     assert.strictEqual(certificateRepository.create.mock.calls[0].arguments[0].kind, 'key-pair');
+    assert.deepStrictEqual(certificateRepository.create.mock.calls[0].arguments[0].purposes, ['client-authentication']);
+  });
+
+  it('should not import a certificate without private key for a presentation purpose', async () => {
+    await assert.rejects(
+      service.import(
+        importCommand({ certificateContent: Buffer.from(EC_CA_PEM), privateKeyContent: null, purposes: ['client-authentication'] }),
+        'userTest'
+      ),
+      { message: 'A certificate imported without private key is trusted: it cannot be presented by OIBus' }
+    );
+  });
+
+  it('should not import or trust again a certificate which was revoked', async () => {
+    const revoked: Certificate = {
+      ...testData.certificates.list[1],
+      kind: 'trusted',
+      certificate: EC_CA_PEM,
+      status: 'revoked',
+      revokedAt: '2026-06-01T00:00:00Z'
+    };
+    certificateRepository.list.mock.mockImplementation(() => [revoked]);
+    const refused = {
+      message: `This certificate was revoked in the store ("${revoked.name}", on 2026-06-01T00:00:00Z): it cannot be trusted or imported again, reinstate it if it was revoked by mistake`
+    };
+
+    await assert.rejects(
+      service.import(importCommand({ certificateContent: Buffer.from(EC_CA_PEM), privateKeyContent: null }), 'userTest'),
+      refused
+    );
+    assert.throws(() => service.trustServerCertificate(EC_CA_PEM, 'REST server', 'userTest'), refused);
+    await assert.rejects(
+      service.saveTrustingServerCertificates('userTest', trust => trust(EC_CA_PEM, 'REST server')),
+      refused
+    );
+    assert.strictEqual(certificateRepository.create.mock.callCount(), 0);
   });
 
   it('should import an EC certificate with its private key, stored in PKCS#8', async () => {
@@ -383,13 +545,13 @@ describe('Certificate Service', () => {
   });
 
   it('should not present, regenerate or export the private key of a trusted certificate, which has none', async () => {
-    const trusted = { ...testData.certificates.list[0], kind: 'trusted' as const, privateKey: '' };
+    const trusted: Certificate = { ...testData.certificates.list[0], kind: 'trusted', purposes: ['trust'], privateKey: '' };
     certificateRepository.findById.mock.mockImplementation(() => trusted);
     const refused = (operation: string) => ({
       message: `Certificate "${trusted.name}" is a trusted certificate, without private key: cannot ${operation}`
     });
 
-    assert.throws(() => service.getKeyPair(trusted.id), refused('present it'));
+    assert.throws(() => service.getKeyPair(trusted.id, 'client-authentication'), refused('present it'));
     await assert.rejects(
       service.update(trusted.id, { name: 'name', description: '', regenerateCertificate: true, options: null }, 'userTest'),
       refused('regenerate it')
@@ -453,12 +615,16 @@ describe('Certificate Service', () => {
   });
 
   it('should tell whether a certificate is a certification authority, with its fingerprint', () => {
-    const dto = toCertificateDTO({ ...testData.certificates.list[0], kind: 'trusted', certificate: EC_CA_PEM }, id => ({
-      id,
-      friendlyName: id
-    }));
+    const dto = toCertificateDTO(
+      { ...testData.certificates.list[0], kind: 'trusted', certificate: EC_CA_PEM, expiry: '2126-11-02T22:00:51.000Z' },
+      id => ({
+        id,
+        friendlyName: id
+      })
+    );
 
     assert.strictEqual(dto.kind, 'trusted');
+    assert.strictEqual(dto.validity, 'valid');
     assert.strictEqual(dto.certificationAuthority, true);
     assert.strictEqual(dto.fingerprint, EC_CA_FINGERPRINT);
   });
@@ -543,15 +709,25 @@ describe('Certificate Service', () => {
   it('should properly convert to DTO', () => {
     const certificate = testData.certificates.list[0];
     const getUserInfo = (id: string) => ({ id, friendlyName: id });
-    assert.deepStrictEqual(toCertificateDTO(certificate, getUserInfo), {
+    const usages: Array<CertificateUsage> = [{ type: 'south', id: 'southId', name: 'South', purpose: 'client-authentication' }];
+    assert.deepStrictEqual(toCertificateDTO(certificate, getUserInfo, usages), {
       id: certificate.id,
       name: certificate.name,
       description: certificate.description,
+      format: 'x509',
       publicKey: certificate.publicKey,
       certificate: certificate.certificate,
       certificateChain: certificate.certificateChain,
       expiry: certificate.expiry,
       kind: 'key-pair',
+      purposes: certificate.purposes,
+      status: 'active',
+      revokedAt: null,
+      revokedBy: null,
+      revocationReason: null,
+      // the test data expires in 2020
+      validity: 'expired',
+      usages,
       // not a parsable certificate in the test data
       certificationAuthority: false,
       fingerprint: '',
@@ -562,6 +738,318 @@ describe('Certificate Service', () => {
       updatedBy: getUserInfo(certificate.updatedBy),
       createdAt: certificate.createdAt,
       updatedAt: certificate.updatedAt
+    });
+  });
+
+  describe('SSH host keys', () => {
+    const ED25519_KEY = crypto.generateKeyPairSync('ed25519').publicKey;
+    // the OpenSSH wire format of an Ed25519 key: the algorithm, then the 32 bytes of the key
+    const sshLine = (() => {
+      const raw = ED25519_KEY.export({ format: 'der', type: 'spki' }).subarray(-32);
+      const field = (buffer: Buffer) => Buffer.concat([Buffer.from([0, 0, 0, buffer.length]), buffer]);
+      return `ssh-ed25519 ${Buffer.concat([field(Buffer.from('ssh-ed25519')), field(raw)]).toString('base64')}`;
+    })();
+
+    it('should import the host key of an SSH server, as a trusted entry without expiry', async () => {
+      certificateRepository.create.mock.mockImplementation(certificate => ({ ...certificate, createdAt: '', updatedAt: '' }));
+      const command = { name: 'SFTP', description: 'host key', publicKey: `sftp.local,10.0.0.1 ${sshLine} comment` };
+
+      const created = await service.importSshHostKey(command, 'userTest');
+
+      assert.deepStrictEqual(validator.validate.mock.calls[0].arguments, [sshHostKeyImportSchema, command]);
+      assert.strictEqual(created.format, 'ssh');
+      assert.strictEqual(created.kind, 'trusted');
+      assert.deepStrictEqual(created.purposes, ['trust']);
+      assert.strictEqual(created.publicKey, sshLine);
+      assert.strictEqual(created.certificate, '');
+      assert.strictEqual(created.expiry, null);
+
+      const dto = toCertificateDTO(created, id => ({ id, friendlyName: id }));
+      assert.strictEqual(dto.validity, 'no-expiry');
+      assert.strictEqual(dto.keyType, 'ssh-ed25519');
+      assert.match(dto.fingerprint, /^SHA256:[A-Za-z0-9+/]{43}$/);
+      certificateRepository.findById.mock.mockImplementation(() => created);
+      assert.deepStrictEqual(service.exportCertificate(created.id, 'PEM', false), { extension: 'pub', content: `${sshLine}\n` });
+    });
+
+    it('should not import an SSH host key which is not one', async () => {
+      await assert.rejects(service.importSshHostKey({ name: 'SFTP', description: '', publicKey: 'not a key' }, 'userTest'), {
+        message: 'The SSH host key must be in the OpenSSH format: "<algorithm> <base64 key>"'
+      });
+      await assert.rejects(
+        service.importSshHostKey({ name: 'SFTP', description: '', publicKey: sshLine.replace('ssh-ed25519', 'ssh-rsa') }, 'userTest'),
+        { message: 'The SSH host key is a ssh-ed25519 key, not a ssh-rsa key' }
+      );
+      await assert.rejects(
+        service.importSshHostKey({ name: 'SFTP', description: '', publicKey: `@cert-authority * ${sshLine}` }, 'userTest'),
+        { message: 'A @cert-authority line of a known_hosts file is not a host key to trust' }
+      );
+      assert.strictEqual(certificateRepository.create.mock.callCount(), 0);
+    });
+
+    it('should not import an SSH host key the store already has', async () => {
+      certificateRepository.list.mock.mockImplementation(() => [
+        { ...testData.certificates.list[0], name: 'SFTP plant', kind: 'trusted', format: 'ssh', purposes: ['trust'], publicKey: sshLine }
+      ]);
+
+      await assert.rejects(service.importSshHostKey({ name: 'SFTP', description: '', publicKey: `sftp.local ${sshLine}` }, 'userTest'), {
+        message: 'This SSH host key is already in the store, as "SFTP plant"'
+      });
+      assert.strictEqual(certificateRepository.create.mock.callCount(), 0);
+    });
+
+    it('should not import again an SSH host key which was revoked', async () => {
+      certificateRepository.list.mock.mockImplementation(() => [
+        { ...testData.certificates.list[0], format: 'ssh', publicKey: sshLine, status: 'revoked', revokedAt: '2026-06-01T00:00:00Z' }
+      ]);
+
+      await assert.rejects(service.importSshHostKey({ name: 'SFTP', description: '', publicKey: sshLine }, 'userTest'), {
+        message: `This certificate was revoked in the store ("${testData.certificates.list[0].name}", on 2026-06-01T00:00:00Z): it cannot be trusted or imported again, reinstate it if it was revoked by mistake`
+      });
+    });
+  });
+
+  describe('revocation', () => {
+    it('should revoke a certificate and restart what uses it', async () => {
+      const usages: Array<CertificateUsage> = [{ type: 'south', id: 'southId', name: 'MQTT', purpose: 'trust' }];
+      certificateRepository.findById.mock.mockImplementation(() => testData.certificates.list[0]);
+      certificateRepository.findUsages.mock.mockImplementation(() => usages);
+      const listener = mock.fn(async (_usages: Array<CertificateUsage>) => undefined);
+      service.setRevocationListener(listener);
+
+      await service.revoke(testData.certificates.list[0].id, '  leaked  ', 'userTest');
+
+      assert.deepStrictEqual(validator.validate.mock.calls[0].arguments, [certificateRevokeSchema, { reason: '  leaked  ' }]);
+      assert.deepStrictEqual(certificateRepository.revoke.mock.calls[0].arguments, [
+        testData.certificates.list[0].id,
+        'leaked',
+        'userTest'
+      ]);
+      assert.strictEqual(oIAnalyticsMessageService.createFullConfigMessageIfNotPending.mock.callCount(), 1);
+      assert.deepStrictEqual(listener.mock.calls[0].arguments, [usages]);
+      assert.strictEqual(
+        logger.warn.mock.calls[0].arguments[0],
+        `Certificate "${testData.certificates.list[0].name}" (${testData.certificates.list[0].id}) revoked by userTest: the South connector "MQTT" can no longer use it`
+      );
+    });
+
+    it('should revoke an unused certificate without reason, nor restarting anything', async () => {
+      certificateRepository.findById.mock.mockImplementation(() => testData.certificates.list[0]);
+      const listener = mock.fn(async (_usages: Array<CertificateUsage>) => undefined);
+      service.setRevocationListener(listener);
+
+      await service.revoke(testData.certificates.list[0].id, null, 'userTest');
+
+      assert.deepStrictEqual(certificateRepository.revoke.mock.calls[0].arguments, [testData.certificates.list[0].id, null, 'userTest']);
+      assert.strictEqual(listener.mock.callCount(), 0);
+    });
+
+    it('should not revoke a certificate twice, nor the one of the web server or of the registration', async () => {
+      certificateRepository.findById.mock.mockImplementation(() => ({ ...testData.certificates.list[0], status: 'revoked' }));
+      await assert.rejects(service.revoke(testData.certificates.list[0].id, null, 'userTest'), {
+        message: `Certificate "${testData.certificates.list[0].name}" is already revoked`
+      });
+
+      certificateRepository.findById.mock.mockImplementation(() => testData.certificates.list[0]);
+      certificateRepository.findUsages.mock.mockImplementation(() => [
+        { type: 'web-server', id: null, name: 'OIBus', purpose: 'server-authentication' }
+      ]);
+      await assert.rejects(service.revoke(testData.certificates.list[0].id, null, 'userTest'), {
+        message: `Certificate "${testData.certificates.list[0].name}" serves HTTPS: select another certificate for the web server before revoking it`
+      });
+
+      // OIBus would no longer reach OIAnalytics, which could then not reinstate it
+      certificateRepository.findUsages.mock.mockImplementation(() => [
+        { type: 'registration', id: null, name: 'https://oia', purpose: 'trust' }
+      ]);
+      await assert.rejects(service.revoke(testData.certificates.list[0].id, null, 'userTest'), {
+        message:
+          `Certificate "${testData.certificates.list[0].name}" validates OIAnalytics for the registration: ` +
+          'select another certificate for the registration before revoking it'
+      });
+      assert.strictEqual(certificateRepository.revoke.mock.callCount(), 0);
+    });
+  });
+
+  describe('reinstatement', () => {
+    const revoked: Certificate = {
+      ...testData.certificates.list[0],
+      status: 'revoked',
+      revokedAt: '2026-06-01T00:00:00Z',
+      revokedBy: 'admin',
+      revocationReason: 'mistake'
+    };
+
+    it('should reinstate a certificate revoked by mistake and restart what selects it', async () => {
+      const usages: Array<CertificateUsage> = [{ type: 'north', id: 'northId', name: 'REST', purpose: 'trust' }];
+      certificateRepository.findById.mock.mockImplementation(() => revoked);
+      certificateRepository.findUsages.mock.mockImplementation(() => usages);
+      const listener = mock.fn(async (_usages: Array<CertificateUsage>) => undefined);
+      service.setRevocationListener(listener);
+
+      await service.reinstate(revoked.id, 'userTest');
+
+      assert.deepStrictEqual(certificateRepository.reinstate.mock.calls[0].arguments, [revoked.id, 'userTest']);
+      assert.strictEqual(oIAnalyticsMessageService.createFullConfigMessageIfNotPending.mock.callCount(), 1);
+      assert.deepStrictEqual(listener.mock.calls[0].arguments, [usages]);
+      assert.strictEqual(
+        logger.warn.mock.calls[0].arguments[0],
+        `Certificate "${revoked.name}" (${revoked.id}), revoked on 2026-06-01T00:00:00Z by admin, reinstated by userTest`
+      );
+    });
+
+    it('should reinstate an unused certificate without restarting anything', async () => {
+      certificateRepository.findById.mock.mockImplementation(() => revoked);
+      const listener = mock.fn(async (_usages: Array<CertificateUsage>) => undefined);
+      service.setRevocationListener(listener);
+
+      await service.reinstate(revoked.id, 'userTest');
+
+      assert.strictEqual(listener.mock.callCount(), 0);
+    });
+
+    it('should not reinstate a certificate which is not revoked', async () => {
+      certificateRepository.findById.mock.mockImplementation(() => testData.certificates.list[0]);
+
+      await assert.rejects(service.reinstate(testData.certificates.list[0].id, 'userTest'), {
+        message: `Certificate "${testData.certificates.list[0].name}" is not revoked`
+      });
+      assert.strictEqual(certificateRepository.reinstate.mock.callCount(), 0);
+    });
+  });
+
+  describe('certificates selected by settings', () => {
+    const manifest: OIBusObjectAttribute = {
+      type: 'object',
+      key: 'settings',
+      translationKey: '',
+      displayProperties: { visible: true, wrapInBox: false },
+      enablingConditions: [
+        { referralPathFromRoot: 'certificateValidation', targetPathFromRoot: 'trustedCertificateId', values: ['trusted'] }
+      ],
+      validators: [],
+      attributes: [
+        {
+          type: 'string',
+          key: 'certificateValidation',
+          translationKey: '',
+          defaultValue: null,
+          validators: [],
+          displayProperties: { row: 0, columns: 4, displayInViewMode: true }
+        },
+        {
+          type: 'certificate',
+          key: 'trustedCertificateId',
+          translationKey: '',
+          purpose: 'trust',
+          validators: [],
+          displayProperties: { row: 0, columns: 4, displayInViewMode: true }
+        },
+        {
+          type: 'object',
+          key: 'authentication',
+          translationKey: '',
+          displayProperties: { visible: true, wrapInBox: false },
+          enablingConditions: [],
+          validators: [],
+          attributes: [
+            {
+              type: 'certificate',
+              key: 'certificateId',
+              translationKey: '',
+              purpose: 'client-authentication',
+              keyTypes: ['rsa'],
+              validators: [],
+              displayProperties: { row: 0, columns: 4, displayInViewMode: true }
+            }
+          ]
+        }
+      ]
+    } as unknown as OIBusObjectAttribute;
+    const trusted: Certificate = { ...testData.certificates.list[1], kind: 'trusted', purposes: ['trust'], certificate: EC_CA_PEM };
+
+    beforeEach(() => {
+      certificateRepository.findById.mock.mockImplementation(id =>
+        id === trusted.id
+          ? trusted
+          : id === testData.certificates.list[0].id
+            ? { ...testData.certificates.list[0], certificate: certPem }
+            : null
+      );
+    });
+
+    it('should accept the certificates the settings select for their purpose', () => {
+      service.checkSettingsCertificates(
+        manifest,
+        {
+          certificateValidation: 'trusted',
+          trustedCertificateId: trusted.id,
+          authentication: { certificateId: testData.certificates.list[0].id }
+        },
+        'South connector "MQTT"'
+      );
+      // a certificate in a disabled attribute, or none, is not checked
+      const settings = { certificateValidation: 'standard', trustedCertificateId: 'deleted', authentication: { certificateId: null } };
+      service.checkSettingsCertificates(manifest, settings, 'South');
+      // and cleared, so that it is not one of the usages of the certificate
+      assert.deepStrictEqual(settings, {
+        certificateValidation: 'standard',
+        trustedCertificateId: null,
+        authentication: { certificateId: null }
+      });
+    });
+
+    it('should clear the certificates of an object attribute disabled', () => {
+      const withDisabledObject: OIBusObjectAttribute = {
+        ...manifest,
+        attributes: [
+          ...manifest.attributes,
+          {
+            type: 'boolean',
+            key: 'useAuthentication',
+            translationKey: '',
+            defaultValue: false,
+            validators: [],
+            displayProperties: { row: 0, columns: 4, displayInViewMode: true }
+          }
+        ],
+        enablingConditions: [
+          ...manifest.enablingConditions,
+          { referralPathFromRoot: 'useAuthentication', targetPathFromRoot: 'authentication', values: [true] }
+        ]
+      } as unknown as OIBusObjectAttribute;
+      const settings = { useAuthentication: false, certificateValidation: 'standard', authentication: { certificateId: 'deleted' } };
+
+      service.checkSettingsCertificates(withDisabledObject, settings, 'South');
+
+      assert.deepStrictEqual(settings.authentication, { certificateId: null });
+      assert.strictEqual(certificateRepository.findById.mock.callCount(), 0);
+    });
+
+    it('should refuse a certificate which does not exist, is revoked, or has another purpose, format or key type', () => {
+      const check = (settings: object) => () => service.checkSettingsCertificates(manifest, settings, 'South connector "MQTT"');
+      assert.throws(check({ certificateValidation: 'trusted', trustedCertificateId: 'unknown' }), {
+        message: 'South connector "MQTT" selects the certificate "unknown" in "trustedCertificateId", which does not exist'
+      });
+      assert.throws(check({ certificateValidation: 'trusted', trustedCertificateId: testData.certificates.list[0].id }), {
+        message: `South connector "MQTT" (trustedCertificateId) selects "${testData.certificates.list[0].name}", which is not meant for trusting a server`
+      });
+      assert.throws(check({ authentication: { certificateId: trusted.id } }), {
+        message: `South connector "MQTT" (certificateId) selects "${trusted.name}", which is not meant for authenticating OIBus as a client`
+      });
+
+      certificateRepository.findById.mock.mockImplementation(() => ({ ...trusted, status: 'revoked', revokedAt: '2026-06-01T00:00:00Z' }));
+      assert.throws(check({ certificateValidation: 'trusted', trustedCertificateId: trusted.id }), {
+        message: `South connector "MQTT" (trustedCertificateId) selects "${trusted.name}", which was revoked on 2026-06-01T00:00:00Z`
+      });
+      certificateRepository.findById.mock.mockImplementation(() => ({ ...trusted, format: 'ssh' }));
+      assert.throws(check({ certificateValidation: 'trusted', trustedCertificateId: trusted.id }), {
+        message: `South connector "MQTT" (trustedCertificateId) selects "${trusted.name}", which is an SSH host key, not an X.509 certificate`
+      });
+      certificateRepository.findById.mock.mockImplementation(() => ({ ...testData.certificates.list[0], certificate: EC_CA_PEM }));
+      assert.throws(check({ authentication: { certificateId: testData.certificates.list[0].id } }), {
+        message: `Certificate "${testData.certificates.list[0].name}" has an EC key: South connector "MQTT" only accepts RSA certificates`
+      });
     });
   });
 });

@@ -1,5 +1,13 @@
-import { BaseEntity, Instant } from '../common/types';
-import { CertificateKeyType, CertificateKind } from '../domain/certificate.model';
+import { BaseEntity, Instant, UserInfo } from '../common/types';
+import {
+  CertificateFormat,
+  CertificateKeyType,
+  CertificateKind,
+  CertificatePurpose,
+  CertificateStatus,
+  CertificateUsage,
+  CertificateValidity
+} from '../domain/certificate.model';
 
 /**
  * Data Transfer Object for a certificate.
@@ -19,22 +27,29 @@ export interface CertificateDTO extends BaseEntity {
   description: string;
 
   /**
-   * The public key of the certificate in PEM format.
+   * The format of the entry: an X.509 certificate, or the host key of an SSH server.
+   * @example "x509"
+   */
+  format: CertificateFormat;
+
+  /**
+   * The public key of the certificate in PEM format, or the host key of an SSH server in the OpenSSH format.
    * @example "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA..."
    */
   publicKey: string;
 
   /**
-   * The certificate in PEM format.
+   * The certificate in PEM format, empty for the host key of an SSH server.
    * @example "-----BEGIN CERTIFICATE-----\nMIIDXTCCAkWgAwIBAgIJAKoK/heBjcOuMA0GCSqGSIb3DQEBBQUAMEUx..."
    */
   certificate: string;
 
   /**
-   * The expiry date and time of the certificate in ISO 8601 format.
+   * The expiry date and time of the certificate in ISO 8601 format, `null` for the host key of an SSH server, which does
+   * not expire.
    * @example "2026-01-01T00:00:00.000Z"
    */
-  expiry: Instant;
+  expiry: Instant | null;
 
   /**
    * The PEM bundle of intermediate/root CA certificates supplied when importing an externally-issued
@@ -50,6 +65,48 @@ export interface CertificateDTO extends BaseEntity {
   kind: CertificateKind;
 
   /**
+   * What the certificate is used for: `trust` for a certificate trusted, one or both of `server-authentication` and
+   * `client-authentication` for a certificate presented with its private key.
+   * @example ["client-authentication"]
+   */
+  purposes: Array<CertificatePurpose>;
+
+  /**
+   * Whether the certificate can be used (`active`), or was revoked: a revoked certificate is never presented nor trusted.
+   * @example "active"
+   */
+  status: CertificateStatus;
+
+  /**
+   * When the certificate was revoked, `null` when it is active (never revoked, or reinstated).
+   * @example "2026-06-01T00:00:00.000Z"
+   */
+  revokedAt: Instant | null;
+
+  /**
+   * Who revoked the certificate, `null` when it is active.
+   */
+  revokedBy: UserInfo | null;
+
+  /**
+   * Why the certificate was revoked, as the user who revoked it told: `null` when it is active or no reason was given.
+   * @example "Private key leaked"
+   */
+  revocationReason: string | null;
+
+  /**
+   * The validity of the certificate now, from its expiry.
+   * @example "valid"
+   */
+  validity: CertificateValidity;
+
+  /**
+   * What uses the certificate: the connectors and history queries selecting it, the web server, the registration with
+   * OIAnalytics.
+   */
+  usages: Array<CertificateUsage>;
+
+  /**
    * Whether the certificate is a certification authority (its basic constraints allow it to issue certificates): a trusted
    * certification authority validates the certificates it issued, a trusted server certificate only itself.
    * @example false
@@ -58,7 +115,8 @@ export interface CertificateDTO extends BaseEntity {
 
   /**
    * The type of the key of the certificate, as Node.js names it: `rsa`, `ec`, or another one for a trusted certificate
-   * (`ed25519`, `rsa-pss`...); null when the certificate cannot be read.
+   * (`ed25519`, `rsa-pss`...), the algorithm of the host key of an SSH server (`ssh-ed25519`...); null when the
+   * certificate cannot be read.
    * @example "rsa"
    */
   keyType: string | null;
@@ -76,7 +134,9 @@ export interface CertificateDTO extends BaseEntity {
   keyCurve: string | null;
 
   /**
-   * The SHA-256 fingerprint of the certificate, to compare with the one shown by the server or its administrator.
+   * The SHA-256 fingerprint of the certificate, to compare with the one shown by the server or its administrator:
+   * colon-separated hexadecimal for an X.509 certificate, `SHA256:` then base64 for the host key of an SSH server (as
+   * `ssh-keygen -l` shows it).
    * @example "C3:5D:A2:4A:30:F6:52:27:1F:C4:30:16:79:99:DD:60:8A:D4:43:9C:EA:12:94:D7:F4:88:63:CE:A4:73:B6:1A"
    */
   fingerprint: string;
@@ -98,6 +158,14 @@ export interface CertificateCommandDTO {
    * @example "New SSL certificate for securing server communications"
    */
   description: string;
+
+  /**
+   * What the certificate is used for: one or both of `server-authentication` and `client-authentication` for a
+   * certificate presented with its private key, `trust` for a certificate trusted. Omitted (an older client or
+   * OIAnalytics), the purposes are kept, or both presentation purposes for a certificate created.
+   * @example ["client-authentication"]
+   */
+  purposes?: Array<CertificatePurpose>;
 
   /**
    * Whether to regenerate the certificate.
@@ -180,4 +248,39 @@ export interface CertificatePrivateKeyExportCommandDTO {
    * @example "S3cr3tPassphrase!"
    */
   passphrase: string;
+}
+
+/**
+ * Command DTO for revoking a certificate: it stays in the store, but is never presented nor trusted any more.
+ */
+export interface CertificateRevokeCommandDTO {
+  /**
+   * Why the certificate is revoked, `null` to give no reason.
+   * @example "Private key leaked"
+   */
+  reason: string | null;
+}
+
+/**
+ * Command DTO for adding the host key of an SSH server to the store, as a trusted entry.
+ */
+export interface SshHostKeyImportCommandDTO {
+  /**
+   * The name of the entry.
+   * @example "SFTP server"
+   */
+  name: string;
+
+  /**
+   * A description of the entry.
+   * @example "Host key of the SFTP server of the plant"
+   */
+  description: string;
+
+  /**
+   * The host key, in the OpenSSH format (`<algorithm> <base64 key> [comment]`), as in a `.pub` file, or a line of a
+   * `known_hosts` file (`<host> <algorithm> <base64 key>`).
+   * @example "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"
+   */
+  publicKey: string;
 }

@@ -123,7 +123,11 @@ export default class NorthAzureDataExplorer extends NorthConnector<NorthAzureDat
           : new ClientSecretCredential(settings.tenantId!, settings.clientId!, clientSecret);
       }
       case 'aad-app-certificate': {
-        const { certificate, privateKey } = this.certificateService.getKeyPair(settings.certificateId!, AZURE_CERTIFICATE_KEY_TYPES);
+        const { certificate, privateKey } = this.certificateService.getKeyPair(
+          settings.certificateId!,
+          'client-authentication',
+          AZURE_CERTIFICATE_KEY_TYPES
+        );
         const configuration = { certificate: `${certificate}\n${privateKey}` };
         return proxyOptions
           ? new ClientCertificateCredential(settings.tenantId!, settings.clientId!, configuration, { proxyOptions })

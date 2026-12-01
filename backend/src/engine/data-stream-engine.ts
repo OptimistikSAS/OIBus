@@ -6,6 +6,7 @@ import { DateTime } from 'luxon';
 import { OIBusContent } from '../../shared/model/common/content.model';
 import { NorthSettings } from '../../shared/model/connector/north-settings.model';
 import { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
+import { CertificateUsage } from '../../shared/model/domain/certificate.model';
 import {
   CacheContentUpdateCommand,
   CacheSearchParam,
@@ -487,6 +488,32 @@ export default class DataStreamEngine {
     const south = this.getSouth(southConnector.id).south;
     south.refreshLogger();
     this.startSouth(southConnector.id);
+  }
+
+  /**
+   * Restarts the connectors and history queries using a certificate which was just revoked, so that they stop presenting or
+   * trusting it: they read it again as they start, and refuse it. The web server and the registration read their
+   * certificate at each use.
+   */
+  async restartCertificateUsers(usages: Array<CertificateUsage>): Promise<void> {
+    for (const usage of usages) {
+      if (!usage.id) {
+        continue;
+      }
+      try {
+        if (usage.type === 'south' && this.hasSouth(usage.id)) {
+          await this.reloadSouth(this.southConnectorRepository.findSouthById(usage.id)!);
+        } else if (usage.type === 'north' && this.northConnectors.has(usage.id)) {
+          await this.reloadNorth(this.northConnectorRepository.findNorthById(usage.id)!);
+        } else if (usage.type === 'history-query' && this.historyQueries.has(usage.id)) {
+          await this.reloadHistoryQuery(this.historyQueryRepository.findHistoryById(usage.id)!, false);
+        }
+      } catch (error: unknown) {
+        this._logger.error(
+          `Error while restarting ${usage.type} "${usage.name}" after the revocation of its certificate: ${(error as Error).message}`
+        );
+      }
+    }
   }
 
   async reloadSouthItems(southConnector: SouthConnectorEntity<SouthSettings, SouthItemSettings>): Promise<void> {

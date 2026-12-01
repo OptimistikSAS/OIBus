@@ -54,7 +54,7 @@ export default class SouthMQTT extends SouthConnector<SouthMQTTSettings, SouthMQ
   private readonly tlsServerTrust = new TlsServerTrust(
     () => this.connector.settings,
     () => this.connector.serverTrust.identity,
-    certificateId => this.certificateService.findById(certificateId),
+    certificateId => this.certificateService.getTrustedCertificate(certificateId),
     () => getMQTTProbeTarget(this.connector.settings),
     (presented, status) => this.serverIdentityVerifier.refuse(presented, status)
   );
