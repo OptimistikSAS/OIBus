@@ -4,7 +4,7 @@ sidebar_position: 5
 
 # Certificats
 
-Le magasin de certificats (**Certificats** dans la barre de navigation) contient les certificats qu'OIBus présente, avec
+Le magasin de certificats (la carte **Magasin de certificats** dans les paramètres généraux de la page **Moteur**) contient les certificats qu'OIBus présente, avec
 leur clé privée, ainsi que les certificats et les clés d'hôte SSH qu'il approuve pour valider l'identité des serveurs
 auxquels il se connecte. Les connecteurs, les requêtes d'historique, le serveur web (HTTPS) et l'enregistrement auprès
 d'OIAnalytics y sélectionnent leurs certificats.

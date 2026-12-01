@@ -4,7 +4,7 @@ sidebar_position: 5
 
 # Certificates
 
-The certificate store (**Certificates** in the navigation bar) holds the certificates OIBus presents, with their
+The certificate store (the **Certificate store** card in the general settings of the **Engine** page) holds the certificates OIBus presents, with their
 private key, and the certificates and SSH host keys it trusts to validate the identity of the servers it connects to.
 The connectors, the history queries, the web server (HTTPS) and the registration with OIAnalytics select their
 certificates from it.

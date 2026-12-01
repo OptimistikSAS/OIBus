@@ -2320,7 +2320,20 @@
       "database": "数据库：{{ level }}",
       "loki": "Loki：{{ level }}",
       "oia": "OIAnalytics：{{ level }}",
-      "syslog": "Syslog：{{ level }}"
+      "syslog": "Syslog：{{ level }}",
+      "certificate-store": "证书库",
+      "no-certificate": "无证书",
+      "certificates-to-renew": "{{ count }} 个待续期",
+      "certificate-kinds": {
+        "trusted-ca": "证书颁发机构",
+        "trusted-server": "服务器证书",
+        "key-pair": "密钥对",
+        "ssh-host-key": "SSH 主机密钥"
+      },
+      "oianalytics-description": "从 OIAnalytics 远程管理此 OIBus",
+      "scan-modes-description": "连接器何时获取和发送数据",
+      "transformers-description": "在发送前转换数据的自定义代码",
+      "revoked-certificates": "{{ count }} 个已吊销"
     },
     "web-server-settings": {
       "title": "Web 服务器",
@@ -2337,7 +2350,6 @@
       },
       "https": "HTTPS",
       "https-enabled": "启用 HTTPS",
-      "https-disabled": "已禁用",
       "certificate-source": "证书来源",
       "certificate-sources": {
         "store": "证书存储",
@@ -2353,7 +2365,8 @@
       "content-endpoint-allowed-addresses": "内容端点允许的地址",
       "content-endpoint-allowed-addresses-hint": "允许推送内容的远程地址，将代替 Web 服务器的允许地址进行检查。始终允许本地连接。",
       "file-hint": "PEM 文件（证书后可附带其 CA 链，私钥不能加密）。相对路径从 OIBus 数据文件夹解析。",
-      "allowed-addresses-hint": "允许访问 OIBus Web 界面和 API（内容端点除外）的远程地址。始终允许本地连接。地址可以是 IP 地址（192.168.1.10）或 CIDR 表示法的地址范围（192.168.1.0/24、fd00::/8）。"
+      "allowed-addresses-hint": "允许访问 OIBus Web 界面和 API（内容端点除外）的远程地址。始终允许本地连接。地址可以是 IP 地址（192.168.1.10）或 CIDR 表示法的地址范围（192.168.1.0/24、fd00::/8）。",
+      "protocol": "协议"
     },
     "proxy-settings": {
       "title": "代理服务器",
@@ -2367,7 +2380,8 @@
       "forward-proxy-url": "URL",
       "forward-proxy-username": "用户名",
       "forward-proxy-password": "密码",
-      "allowed-addresses-hint": "允许使用代理服务器的远程地址。始终允许本地连接。地址可以是 IP 地址（192.168.1.10）或 CIDR 表示法的地址范围（192.168.1.0/24、fd00::/8）。"
+      "allowed-addresses-hint": "允许使用代理服务器的远程地址。始终允许本地连接。地址可以是 IP 地址（192.168.1.10）或 CIDR 表示法的地址范围（192.168.1.0/24、fd00::/8）。",
+      "forward-proxy": "上游代理"
     },
     "logger": {
       "title": "日志与审计",
@@ -2402,7 +2416,10 @@
         "host": "Syslog 主机",
         "port": "Syslog 端口",
         "protocol": "Syslog 协议"
-      }
+      },
+      "loggers": "日志器",
+      "all-silent": "所有日志器均为静默",
+      "view-audit-log": "查看审计日志"
     },
     "monitoring": {
       "title": "指标",
@@ -2705,8 +2722,8 @@
       "add": "添加地址",
       "remove": "移除地址",
       "none": "无地址：仅允许本地连接。",
-      "local-only": "仅本地连接",
-      "ignored": "OIBus 以 --ignoreIpFilters 启动：不检查允许的地址。"
+      "ignored": "OIBus 以 --ignoreIpFilters 启动：不检查允许的地址。",
+      "local-only": "仅本地连接"
     },
     "transformer": {
       "created-by": "创建者",
@@ -2786,6 +2803,10 @@
     "tooltips": {
       "edit": "编辑引擎设置",
       "audit": "查看审计历史"
+    },
+    "advanced-actions": "高级操作",
+    "network": {
+      "title": "网络"
     }
   },
   "enums": {
@@ -3995,8 +4016,7 @@
     "tooltips": {
       "documentation": "文档"
     },
-    "menu": "菜单",
-    "certificates": "证书"
+    "menu": "菜单"
   },
   "login": {
     "title": "登录",

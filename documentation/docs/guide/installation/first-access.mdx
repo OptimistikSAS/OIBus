@@ -37,21 +37,22 @@ inspect detailed metrics and cache status.
 
 The engine page is the control centre for OIBus-wide settings. From here you can configure:
 
-- General settings (name)
-- [Web server settings](../engine/engine-settings.mdx#web-server) (port, authentication duration)
-- [Proxy server](../engine/engine-settings.mdx#proxy-server)
-- [Logging parameters](../engine/engine-settings.mdx#logging-parameters)
-- [Scan Modes](../engine/scan-modes.mdx)
-- [Allowed Addresses](../engine/allowed-addresses.mdx)
-- Certificates
-- Transformers
-
-The **OIAnalytics** button at the top of the page opens the [OIAnalytics registration](./oianalytics.mdx) settings.
+- General settings: the name, and a card for each page linked to the engine — the
+  [OIAnalytics registration](./oianalytics.mdx) with its status, the [certificate store](../engine/certificates.md) with
+  its number of entries by kind, the [scan modes](../engine/scan-modes.mdx) and the
+  [custom transformers](../engine/transformers.mdx) with their number — then the metrics of the OIBus process. The
+  **⋯** menu of the section holds the actions on the whole OIBus:
+  [export and import of the configuration](../engine/config-export-import.mdx), memory dump and restart
+- [Logging parameters](../engine/engine-settings.mdx#logging-parameters): the loggers which are not silent, and the
+  audit log retention, with a link to the [audit page](../engine/audit-trail.mdx#the-audit-page)
+- Network: the [web server](../engine/engine-settings.mdx#web-server) (protocol, port, authentication duration,
+  [allowed addresses](../engine/allowed-addresses.mdx), content endpoints) and the
+  [proxy server](../engine/engine-settings.mdx#proxy-server)
 
 <div style={{ textAlign: 'center' }}>![Engine](@site/static/img/guide/installation/first_access/engine.png)</div>
 
-:::note Restart button
-The **Restart** button stops the OIBus process. It comes back up automatically only when OIBus runs under the
+:::note Restart
+The **Restart** action stops the OIBus process. It comes back up automatically only when OIBus runs under the
 **OIBus Launcher** (`oibus-launcher`), which is how the installed system service runs it — the launcher detects
 that the OIBus process exited and starts it again.
 

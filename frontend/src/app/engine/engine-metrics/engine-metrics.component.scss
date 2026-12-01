@@ -1,0 +1,8 @@
+@import '../../../common';
+
+// Since when the metrics are counted, next to the title of the group
+.oib-summary-group-title .oib-section-note {
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: $new-link-color;
+}

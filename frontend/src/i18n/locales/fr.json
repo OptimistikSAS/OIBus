@@ -2320,7 +2320,20 @@
       "database": "Base de données : {{ level }}",
       "loki": "Loki : {{ level }}",
       "oia": "OIAnalytics : {{ level }}",
-      "syslog": "Syslog : {{ level }}"
+      "syslog": "Syslog : {{ level }}",
+      "certificate-store": "Magasin de certificats",
+      "no-certificate": "Aucun certificat",
+      "certificates-to-renew": "{{ count }} à renouveler",
+      "certificate-kinds": {
+        "trusted-ca": "Autorités de certification",
+        "trusted-server": "Certificats de serveur",
+        "key-pair": "Paires de clés",
+        "ssh-host-key": "Clés d'hôte SSH"
+      },
+      "oianalytics-description": "Gestion à distance de cet OIBus depuis OIAnalytics",
+      "scan-modes-description": "Quand les connecteurs récupèrent et envoient les données",
+      "transformers-description": "Votre propre code qui convertit les données avant leur envoi",
+      "revoked-certificates": "{{ count }} révoqué(s)"
     },
     "web-server-settings": {
       "title": "Serveur web",
@@ -2337,7 +2350,6 @@
       },
       "https": "HTTPS",
       "https-enabled": "Servir en HTTPS",
-      "https-disabled": "Désactivé",
       "certificate-source": "Source du certificat",
       "certificate-sources": {
         "store": "Magasin de certificats",
@@ -2353,7 +2365,8 @@
       "content-endpoint-allowed-addresses": "Autorisées sur les points d'accès de contenu",
       "content-endpoint-allowed-addresses-hint": "Les adresses distantes autorisées à envoyer du contenu, vérifiées à la place de celles du serveur web. Les connexions locales sont toujours autorisées.",
       "file-hint": "Fichiers PEM (le certificat peut être suivi de sa chaîne de certification, la clé privée ne doit pas être chiffrée). Un chemin relatif est résolu depuis le dossier de données d'OIBus.",
-      "allowed-addresses-hint": "Les adresses distantes autorisées à accéder à l'interface web et à l'API d'OIBus, hors points d'accès de contenu. Les connexions locales sont toujours autorisées. Une adresse est une adresse IP (192.168.1.10) ou une plage en notation CIDR (192.168.1.0/24, fd00::/8)."
+      "allowed-addresses-hint": "Les adresses distantes autorisées à accéder à l'interface web et à l'API d'OIBus, hors points d'accès de contenu. Les connexions locales sont toujours autorisées. Une adresse est une adresse IP (192.168.1.10) ou une plage en notation CIDR (192.168.1.0/24, fd00::/8).",
+      "protocol": "Protocole"
     },
     "proxy-settings": {
       "title": "Serveur proxy",
@@ -2367,7 +2380,8 @@
       "forward-proxy-url": "URL",
       "forward-proxy-username": "Nom d'utilisateur",
       "forward-proxy-password": "Mot de passe",
-      "allowed-addresses-hint": "Les adresses distantes autorisées à utiliser le serveur proxy. Les connexions locales sont toujours autorisées. Une adresse est une adresse IP (192.168.1.10) ou une plage en notation CIDR (192.168.1.0/24, fd00::/8)."
+      "allowed-addresses-hint": "Les adresses distantes autorisées à utiliser le serveur proxy. Les connexions locales sont toujours autorisées. Une adresse est une adresse IP (192.168.1.10) ou une plage en notation CIDR (192.168.1.0/24, fd00::/8).",
+      "forward-proxy": "Proxy amont"
     },
     "logger": {
       "title": "Journalisation et audit",
@@ -2402,7 +2416,10 @@
         "host": "Hôte Syslog",
         "port": "Port Syslog",
         "protocol": "Protocole Syslog"
-      }
+      },
+      "loggers": "Journaux",
+      "all-silent": "Tous les journaux sont silencieux",
+      "view-audit-log": "Voir le journal d'audit"
     },
     "monitoring": {
       "title": "Métriques",
@@ -2423,7 +2440,7 @@
       }
     },
     "scan-mode": {
-      "list": "Mode de scan",
+      "list": "Modes de scan",
       "title-create": "Créer un mode de scan",
       "title-edit": "Modifier le mode de scan",
       "confirm-deletion": "Êtes-vous sûr de vouloir supprimer le mode de scan {{ name }} ? Assurez-vous au préalable qu'il n'est pas utilisé.",
@@ -2705,8 +2722,8 @@
       "add": "Ajouter une adresse",
       "remove": "Retirer l'adresse",
       "none": "Aucune adresse : seules les connexions locales sont autorisées.",
-      "local-only": "Connexions locales uniquement",
-      "ignored": "OIBus a été démarré avec --ignoreIpFilters : les adresses autorisées ne sont pas vérifiées."
+      "ignored": "OIBus a été démarré avec --ignoreIpFilters : les adresses autorisées ne sont pas vérifiées.",
+      "local-only": "Connexions locales uniquement"
     },
     "transformer": {
       "created-by": "Créé par",
@@ -2786,6 +2803,10 @@
     "tooltips": {
       "edit": "Modifier les paramètres du moteur",
       "audit": "Voir l'historique d'audit"
+    },
+    "advanced-actions": "Actions avancées",
+    "network": {
+      "title": "Réseau"
     }
   },
   "enums": {
@@ -3995,8 +4016,7 @@
     "tooltips": {
       "documentation": "Documentation"
     },
-    "menu": "Menu",
-    "certificates": "Certificats"
+    "menu": "Menu"
   },
   "login": {
     "title": "Connexion",

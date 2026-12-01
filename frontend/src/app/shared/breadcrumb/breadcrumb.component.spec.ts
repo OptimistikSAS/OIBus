@@ -45,6 +45,9 @@ const routes: Routes = [
   'engine',
   'engine/edit',
   'engine/oianalytics',
+  'engine/scan-modes',
+  'engine/transformers',
+  'certificates',
   'logs',
   'about',
   'user-settings'
@@ -132,6 +135,9 @@ describe('BreadcrumbComponent', () => {
     { url: '/engine', expected: ['Engine'] },
     { url: '/engine/edit', expected: ['Engine', 'Edit engine settings'] },
     { url: '/engine/oianalytics', expected: ['Engine', 'OIAnalytics registration'] },
+    { url: '/engine/scan-modes', expected: ['Engine', 'Scan modes'] },
+    { url: '/engine/transformers', expected: ['Engine', 'Custom Transformers'] },
+    { url: '/certificates', expected: ['Engine', 'Certificates'] },
     { url: '/logs', expected: ['Logs'] },
     { url: '/about', expected: ['About'] },
     { url: '/user-settings', expected: ['Settings'] }
