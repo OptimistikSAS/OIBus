@@ -429,8 +429,7 @@
     "tooltips": {
       "documentation": "Documentation"
     },
-    "menu": "Menu",
-    "certificates": "Certificates"
+    "menu": "Menu"
   },
   "login": {
     "title": "Sign in",
@@ -726,7 +725,20 @@
       "database": "Database: {{ level }}",
       "loki": "Loki: {{ level }}",
       "oia": "OIAnalytics: {{ level }}",
-      "syslog": "Syslog: {{ level }}"
+      "syslog": "Syslog: {{ level }}",
+      "certificate-store": "Certificate store",
+      "no-certificate": "No certificate",
+      "certificates-to-renew": "{{ count }} to renew",
+      "certificate-kinds": {
+        "trusted-ca": "Certification authorities",
+        "trusted-server": "Server certificates",
+        "key-pair": "Key pairs",
+        "ssh-host-key": "SSH host keys"
+      },
+      "oianalytics-description": "Remote management of this OIBus from OIAnalytics",
+      "scan-modes-description": "When the connectors retrieve and send data",
+      "transformers-description": "Your own code converting data before it is sent",
+      "revoked-certificates": "{{ count }} revoked"
     },
     "web-server-settings": {
       "title": "Web server",
@@ -743,7 +755,6 @@
       },
       "https": "HTTPS",
       "https-enabled": "Serve HTTPS",
-      "https-disabled": "Disabled",
       "certificate-source": "Certificate source",
       "certificate-sources": {
         "store": "Certificate store",
@@ -759,7 +770,8 @@
       "content-endpoint-allowed-addresses": "Allowed on the content endpoints",
       "content-endpoint-allowed-addresses-hint": "The remote addresses allowed to push content, checked instead of the ones of the web server. Local connections are always allowed.",
       "file-hint": "PEM files (the certificate may be followed by its CA chain, the private key must not be encrypted). A relative path is resolved from the OIBus data folder.",
-      "allowed-addresses-hint": "The remote addresses allowed to reach the web interface and the API of OIBus, the content endpoints excepted. Local connections are always allowed. An address is an IP address (192.168.1.10) or a range in CIDR notation (192.168.1.0/24, fd00::/8)."
+      "allowed-addresses-hint": "The remote addresses allowed to reach the web interface and the API of OIBus, the content endpoints excepted. Local connections are always allowed. An address is an IP address (192.168.1.10) or a range in CIDR notation (192.168.1.0/24, fd00::/8).",
+      "protocol": "Protocol"
     },
     "proxy-settings": {
       "title": "Proxy server",
@@ -773,7 +785,8 @@
       "forward-proxy-url": "URL",
       "forward-proxy-username": "Username",
       "forward-proxy-password": "Password",
-      "allowed-addresses-hint": "The remote addresses allowed to use the proxy server. Local connections are always allowed. An address is an IP address (192.168.1.10) or a range in CIDR notation (192.168.1.0/24, fd00::/8)."
+      "allowed-addresses-hint": "The remote addresses allowed to use the proxy server. Local connections are always allowed. An address is an IP address (192.168.1.10) or a range in CIDR notation (192.168.1.0/24, fd00::/8).",
+      "forward-proxy": "Upstream proxy"
     },
     "logger": {
       "title": "Logging and audit",
@@ -808,7 +821,10 @@
         "host": "Syslog host",
         "port": "Syslog port",
         "protocol": "Syslog protocol"
-      }
+      },
+      "loggers": "Loggers",
+      "all-silent": "All loggers are silent",
+      "view-audit-log": "View the audit log"
     },
     "monitoring": {
       "title": "Metrics",
@@ -829,7 +845,7 @@
       }
     },
     "scan-mode": {
-      "list": "Scan mode",
+      "list": "Scan modes",
       "title-create": "Create a scan mode",
       "title-edit": "Edit scan mode",
       "confirm-deletion": "Are you sure you want to delete the scan mode {{ name }}? Beforehand, be sure it is not used.",
@@ -1111,8 +1127,8 @@
       "add": "Add an address",
       "remove": "Remove the address",
       "none": "No address: only local connections are allowed.",
-      "local-only": "Local connections only",
-      "ignored": "OIBus was started with --ignoreIpFilters: the allowed addresses are not checked."
+      "ignored": "OIBus was started with --ignoreIpFilters: the allowed addresses are not checked.",
+      "local-only": "Local connections only"
     },
     "transformer": {
       "created-by": "Created by",
@@ -1192,6 +1208,10 @@
     "tooltips": {
       "edit": "Edit engine settings",
       "audit": "View audit history"
+    },
+    "advanced-actions": "Advanced actions",
+    "network": {
+      "title": "Network"
     }
   },
   "configuration": {

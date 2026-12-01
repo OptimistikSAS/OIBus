@@ -17,7 +17,7 @@ import { provideCurrentUser } from '../shared/current-user-testing';
 import { provideNgbConfigTesting } from '../shared/form/oi-ngb-testing';
 import { MockModalService, provideModalTesting } from '../shared/mock-modal.service.testing';
 import { emptyPage, toPage } from '../shared/utils/page.utils';
-import { auditEntityLink, AuditListComponent } from './audit-list.component';
+import { auditEntityLink, auditEntityLinkParams, AuditListComponent } from './audit-list.component';
 
 class AuditListComponentTester {
   readonly root = page.elementLocator(document.body);
@@ -252,7 +252,7 @@ describe('AuditListComponent', () => {
     expect(fakeModal.prepare).toHaveBeenCalledWith('south_connector', 'south1');
   });
 
-  describe('auditEntityLink()', () => {
+  describe('auditEntityLink() and auditEntityLinkParams()', () => {
     const entry = (entityType: AuditLogDTO['entityType'], exists = true, parentId: string | null = 'parent1'): AuditLogDTO => ({
       id: '1',
       entityType,
@@ -281,9 +281,9 @@ describe('AuditListComponent', () => {
       { entry: entry('north_transformer', true, null), link: null },
       { entry: entry('history_query_item', true, null), link: null },
       // engine-level entities: the engine page
-      { entry: entry('scan_mode', true, null), link: ['/engine'] },
-      { entry: entry('certificate', true, null), link: ['/engine'] },
-      { entry: entry('transformer', true, null), link: ['/engine'] },
+      { entry: entry('scan_mode', true, null), link: ['/engine', 'scan-modes'] },
+      { entry: entry('certificate', true, null), link: ['/certificates'] },
+      { entry: entry('transformer', true, null), link: ['/engine', 'transformers'] },
       { entry: entry('engine_general', true, null), link: ['/engine'] },
       { entry: entry('engine_web_server', true, null), link: ['/engine'] },
       { entry: entry('engine_proxy_server', true, null), link: ['/engine'] },
@@ -294,6 +294,14 @@ describe('AuditListComponent', () => {
       { entry: entry('south_connector', false, null), link: null }
     ])('should link $entry.entityType (exists: $entry.entity.exists, parent: $entry.entity.parentId) to $link', ({ entry, link }) => {
       expect(auditEntityLink(entry)).toEqual(link);
+    });
+
+    test('should open the audited certificate in the certificate store', () => {
+      expect(auditEntityLinkParams(entry('certificate', true, null))).toEqual({ certificate: 'entity1' });
+    });
+
+    test('should not add query parameters to the link of another entity', () => {
+      expect(auditEntityLinkParams(entry('scan_mode', true, null))).toBeNull();
     });
   });
 });

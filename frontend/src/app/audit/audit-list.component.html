@@ -87,6 +87,7 @@
                   <a
                     class="entity-link"
                     [routerLink]="link"
+                    [queryParams]="entityLinkParams(entry)"
                     [ngbTooltip]="'audit.tooltips.entity-id' | translate: { id: entry.entityId }"
                     >{{ entityName }}</a
                   >

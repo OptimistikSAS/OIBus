@@ -29,7 +29,7 @@ import { emptyPage } from '../shared/utils/page.utils';
 /**
  * Router link to the page displaying an audited entity: its own page for connectors and history queries, the
  * page of its owning connector or history query for child entities (items, groups, workflows, transformers),
- * and the engine page for engine-level entities (scan modes, IP filters, certificates…).
+ * the page of the scan modes, the custom transformers or the certificate store, and the engine page for its settings.
  * Returns null when the entity does not exist anymore, or has no page to display it (users).
  */
 export function auditEntityLink(entry: AuditLogDTO): Array<string> | null {
@@ -58,14 +58,22 @@ export function auditEntityLink(entry: AuditLogDTO): Array<string> | null {
     case 'user':
       return null;
     case 'scan_mode':
-    case 'certificate':
+      return ['/engine', 'scan-modes'];
     case 'transformer':
+      return ['/engine', 'transformers'];
+    case 'certificate':
+      return ['/certificates'];
     case 'engine_general':
     case 'engine_web_server':
     case 'engine_proxy_server':
     case 'engine_logging':
       return ['/engine'];
   }
+}
+
+/** The query parameters of the link to an audited entity: the certificate store opens the certificate audited */
+export function auditEntityLinkParams(entry: AuditLogDTO): Record<string, string> | null {
+  return entry.entityType === 'certificate' ? { certificate: entry.entityId } : null;
 }
 
 /** The icon of each audited action, its shape and color telling them apart */
@@ -114,6 +122,7 @@ export class AuditListComponent implements OnInit {
   readonly entityTypes: ReadonlyArray<AuditEntityType> = AUDIT_ENTITY_TYPES;
   readonly actions: ReadonlyArray<AuditAction> = AUDIT_ACTIONS;
   readonly entityLink = auditEntityLink;
+  readonly entityLinkParams = auditEntityLinkParams;
   readonly actionIcon = (action: AuditAction) => AUDIT_ACTION_ICONS[action];
 
   readonly searchForm = this.fb.group(
