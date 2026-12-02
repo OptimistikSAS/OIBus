@@ -221,6 +221,9 @@ Use **Trace** and **Debug** log levels only for troubleshooting, as they generat
 If OIBus is [registered with OIAnalytics](../installation/oianalytics.mdx), logs can be forwarded to OIAnalytics. These settings are ignored if
 OIBus is not registered.
 
+The logs are sent by batches of 500, or at the interval set when fewer come. While OIAnalytics is unreachable or slow,
+OIBus keeps up to 10,000 logs to send: beyond, the oldest are dropped, and the number dropped is written to the console.
+
 #### Database {#database}
 
 Save logs in a local **SQLite database**. View logs in the **Logs tab** of OIBus. Set a **maximum number of logs** to

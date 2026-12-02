@@ -257,6 +257,44 @@ describe('SqliteTransport (createTransport)', () => {
     assert.strictEqual(mockRepoSaveAll.mock.calls.length, 1);
   });
 
+  it('should remove old logs by chunks, letting other work run in between', async () => {
+    mockRepoCount = mock.fn(() => 60_000);
+    mockRepoDelete = mock.fn((count: number) => count);
+
+    // 60,000 - 50,000 + 50,000 / 5 = 20,000 logs to remove
+    createTransport({ filename: 'test.db', maxNumberOfLogs: 50_000 });
+    // The first chunk is removed at once, the next one after other work
+    assert.deepStrictEqual(
+      mockRepoDelete.mock.calls.map(call => call.arguments[0]),
+      [10_000]
+    );
+    await new Promise(resolve => setImmediate(resolve));
+    await new Promise(resolve => setImmediate(resolve));
+
+    assert.deepStrictEqual(
+      mockRepoDelete.mock.calls.map(call => call.arguments[0]),
+      [10_000, 10_000]
+    );
+  });
+
+  it('should stop removing old logs once closed, and report a removal failure', async () => {
+    mockRepoCount = mock.fn(() => 60_000);
+    mockRepoDelete = mock.fn((count: number) => count);
+    createTransport({ filename: 'test.db', maxNumberOfLogs: 50_000 });
+
+    await capturedCloseFn!();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.strictEqual(mockRepoDelete.mock.calls.length, 1);
+
+    const consoleErrorSpy = mock.method(console, 'error', () => undefined);
+    mockRepoDelete = mock.fn(() => {
+      throw new Error('locked');
+    });
+    createTransport({ filename: 'test.db', maxNumberOfLogs: 50_000 });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepStrictEqual(consoleErrorSpy.mock.calls[0].arguments, ['Error while removing old logs: locked']);
+  });
+
   it('should use DEFAULT_MAX_NUMBER_OF_LOGS when maxNumberOfLogs is 0', () => {
     mockRepoCount = mock.fn(() => 0);
 

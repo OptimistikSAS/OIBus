@@ -201,6 +201,7 @@ describe('OianalyticsTransport (createTransport)', () => {
   it('should cap the interval at MAX_BATCH_INTERVAL_S (60s) when interval > 60', async () => {
     const opts: OIAnalyticsOptions = { ...defaultOpts, interval: 120 };
     await createTransport(opts);
+    await capturedSourceFn!(makeSource([makeLog('log')]));
 
     // Tick 60 000 ms — the interval fires and calls sendOIALogs
     // Note: mock.timers also intercepts setImmediate, so we use drainMicrotasks instead
@@ -213,6 +214,7 @@ describe('OianalyticsTransport (createTransport)', () => {
   it('should use MAX_BATCH_INTERVAL_S when interval is 0 (falsy batchInterval fallback)', async () => {
     const opts: OIAnalyticsOptions = { ...defaultOpts, interval: 0 };
     await createTransport(opts);
+    await capturedSourceFn!(makeSource([makeLog('log')]));
 
     mock.timers.tick(60000);
     await drainMicrotasks();
@@ -381,32 +383,18 @@ describe('OianalyticsTransport (createTransport)', () => {
     assert.strictEqual(payload[0].groupName, 'MyGroup');
   });
 
-  it('addLogs should trigger an immediate send and reschedule the interval when batch reaches batchLimit', async () => {
+  it('addLogs should send a full batch at once, and the interval nothing when there is no log', async () => {
     const opts: OIAnalyticsOptions = { ...defaultOpts, batchLimit: 2 };
     await createTransport(opts);
 
     await capturedSourceFn!(makeSource([makeLog('log1'), makeLog('log2')]));
-
-    // Immediate send happens synchronously within the source iteration (awaited)
+    await drainMicrotasks();
     assert.strictEqual(mockHTTPRequest.mock.calls.length, 1);
 
-    // A new interval is rescheduled — ticking should trigger another send
+    // No empty batch is sent
     mock.timers.tick(30000);
     await drainMicrotasks();
-    assert.strictEqual(mockHTTPRequest.mock.calls.length, 2);
-  });
-
-  it('addLogs should cap the rescheduled interval at MAX_BATCH_INTERVAL_S when interval > 60', async () => {
-    const opts: OIAnalyticsOptions = { ...defaultOpts, interval: 120, batchLimit: 1 };
-    await createTransport(opts);
-
-    await capturedSourceFn!(makeSource([makeLog('log1')]));
     assert.strictEqual(mockHTTPRequest.mock.calls.length, 1);
-
-    // Rescheduled interval must be capped at MAX_BATCH_INTERVAL_S (60s), not the full 120s
-    mock.timers.tick(60000);
-    await drainMicrotasks();
-    assert.strictEqual(mockHTTPRequest.mock.calls.length, 2);
   });
 
   it('addLogs should use default MAX_BATCH_LOG (500) when batchLimit is not provided', async () => {
@@ -414,10 +402,146 @@ describe('OianalyticsTransport (createTransport)', () => {
 
     const logs499 = Array.from({ length: 499 }, (_, i) => makeLog(`log ${i}`));
     await capturedSourceFn!(makeSource(logs499));
+    await drainMicrotasks();
     assert.strictEqual(mockHTTPRequest.mock.calls.length, 0); // not yet at 500
 
     await capturedSourceFn!(makeSource([makeLog('log 500')]));
+    await drainMicrotasks();
     assert.strictEqual(mockHTTPRequest.mock.calls.length, 1); // 500th triggers flush
+  });
+
+  it('addLogs should keep reading the logs while a batch is sent, and send the next one right after', async () => {
+    const answers: Array<() => void> = [];
+    mockHTTPRequest = mock.fn(
+      () =>
+        new Promise(resolve => {
+          answers.push(() => resolve({ statusCode: 200, body: { text: async () => '', dump: async () => undefined } }));
+        })
+    );
+    await createTransport({ ...defaultOpts, batchLimit: 2 });
+
+    await capturedSourceFn!(makeSource([makeLog('log1'), makeLog('log2'), makeLog('log3'), makeLog('log4'), makeLog('log5')]));
+    await drainMicrotasks();
+    // One request at a time: the logs read meanwhile wait for it
+    assert.strictEqual(mockHTTPRequest.mock.calls.length, 1);
+
+    answers[0]();
+    await drainMicrotasks(20);
+    // The next batch was full already: sent at once
+    assert.strictEqual(mockHTTPRequest.mock.calls.length, 2);
+
+    answers[1]();
+    await drainMicrotasks(20);
+    // log5 alone waits for the interval or the end
+    assert.strictEqual(mockHTTPRequest.mock.calls.length, 2);
+    assert.deepStrictEqual(
+      mockHTTPRequest.mock.calls.map(call =>
+        (JSON.parse((call.arguments[1] as { body: string }).body) as Array<{ message: string }>).map(log => log.message)
+      ),
+      [
+        ['log1', 'log2'],
+        ['log3', 'log4']
+      ]
+    );
+  });
+
+  it('addLogs should drop the oldest logs beyond what it keeps, and report them with the next send', async () => {
+    const consoleErrorSpy = mock.method(console, 'error', () => undefined);
+    // OIAnalytics does not answer the first batch while the logs pile up
+    let answerFirst: () => void = () => undefined;
+    mockHTTPRequest = mock.fn(async () => ({ statusCode: 200, body: { text: async () => '', dump: async () => undefined } }));
+    mockHTTPRequest.mock.mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          answerFirst = () => resolve({ statusCode: 200, body: { text: async () => '', dump: async () => undefined } });
+        })
+    );
+    await createTransport({ ...defaultOpts, batchLimit: 1000 });
+
+    await capturedSourceFn!(makeSource(Array.from({ length: 12_001 }, (_, i) => makeLog(`log ${i}`))));
+    await drainMicrotasks();
+    const closing = capturedCloseFn!();
+    answerFirst();
+    await closing;
+
+    // 1,000 logs in the first batch, then 11,001 kept meanwhile: a batch of the oldest is dropped each time more than
+    // 10,000 are kept, twice
+    assert.ok(
+      consoleErrorSpy.mock.calls.some(
+        call => call.arguments[0] === '2000 logs were not sent to OIAnalytics: it did not take them as fast as they came'
+      )
+    );
+    const lastBody = JSON.parse((mockHTTPRequest.mock.calls.at(-1)!.arguments[1] as { body: string }).body) as Array<{ message: string }>;
+    assert.strictEqual(lastBody.length, 9001);
+    assert.strictEqual(lastBody[0].message, 'log 3000');
+  });
+
+  it('close handler should wait for the batch being sent before closing oibus.db', async () => {
+    // The request reads oibus.db (certificates) after it starts: it must stay open until the request is done
+    let answerFirst: () => void = () => undefined;
+    mockHTTPRequest = mock.fn(async () => {
+      await new Promise<void>(resolve => {
+        answerFirst = resolve;
+      });
+      return { statusCode: 200, body: { text: async () => '', dump: async () => undefined } };
+    });
+    await createTransport({ ...defaultOpts, batchLimit: 1 });
+    await capturedSourceFn!(makeSource([makeLog('log1')]));
+    await drainMicrotasks();
+
+    const closing = capturedCloseFn!();
+    await drainMicrotasks();
+    assert.strictEqual(mockDatabaseClose.mock.calls.length, 0);
+
+    answerFirst();
+    await closing;
+    assert.strictEqual(mockDatabaseClose.mock.calls.length, 1);
+  });
+
+  it('close handler should not wait more than 5 s for the batch being sent', async () => {
+    mock.timers.reset();
+    mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+    mockHTTPRequest = mock.fn(() => new Promise(() => undefined)); // OIAnalytics never answers
+    await createTransport({ ...defaultOpts, batchLimit: 1 });
+    await capturedSourceFn!(makeSource([makeLog('log1')]));
+    await drainMicrotasks();
+
+    const closing = capturedCloseFn!();
+    await drainMicrotasks();
+    mock.timers.tick(4_999);
+    await drainMicrotasks();
+    assert.strictEqual(mockDatabaseClose.mock.calls.length, 0);
+
+    mock.timers.tick(1);
+    await closing;
+    assert.strictEqual(mockDatabaseClose.mock.calls.length, 1);
+  });
+
+  it('close handler should report a failure of the last send and still close oibus.db', async () => {
+    const consoleErrorSpy = mock.method(console, 'error', () => undefined);
+    await createTransport(defaultOpts);
+    await capturedSourceFn!(makeSource([makeLog('final')]));
+    mockBuildHttpOptions = mock.fn(async () => {
+      throw new Error('options error');
+    });
+
+    await capturedCloseFn!();
+
+    assert.ok(consoleErrorSpy.mock.calls.some(call => String(call.arguments[0]).includes('options error')));
+    assert.strictEqual(mockDatabaseClose.mock.calls.length, 1);
+  });
+
+  it('should report an error of a send without stopping', async () => {
+    const consoleErrorSpy = mock.method(console, 'error', () => undefined);
+    mockBuildHttpOptions = mock.fn(async () => {
+      throw new Error('options error');
+    });
+    await createTransport({ ...defaultOpts, batchLimit: 1 });
+
+    await capturedSourceFn!(makeSource([makeLog('log1')]));
+    await drainMicrotasks(20);
+
+    assert.ok(consoleErrorSpy.mock.calls.some(call => String(call.arguments[0]).includes('options error')));
   });
 
   it('close handler should call sendOIALogs once and prevent further interval sends', async () => {

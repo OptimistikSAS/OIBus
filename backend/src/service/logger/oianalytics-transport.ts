@@ -28,6 +28,8 @@ interface OIAnalyticsLog {
 }
 
 const MAX_BATCH_LOG = 500;
+// Logs kept while OIAnalytics does not take them (unreachable, slow): beyond, the oldest are dropped
+const MAX_BUFFERED_LOGS = 10_000;
 const MAX_BATCH_INTERVAL_S = 60;
 const LEVEL_FORMAT: Record<string, 'TRACE' | 'DEBUG' | 'INFO' | 'WARN' | 'ERROR'> = {
   '10': 'TRACE',
@@ -65,6 +67,10 @@ class OianalyticsTransport {
   private readonly options: OIAnalyticsOptions;
   private sendOIALogsInterval: NodeJS.Timeout | null = null;
   private batchLogs: Array<OIAnalyticsLog> = [];
+  private readonly batchLimit: number;
+  // The batch being sent: one at a time, the logs keep coming meanwhile
+  private sending: Promise<void> | null = null;
+  private droppedLogs = 0;
   private stopping = false;
   private readonly configDatabase: Database.Database;
   private readonly selectToken: Database.Statement<[], { token: string | null }>;
@@ -78,6 +84,7 @@ class OianalyticsTransport {
 
   constructor(options: OIAnalyticsOptions) {
     this.options = options;
+    this.batchLimit = this.options.batchLimit || MAX_BATCH_LOG;
     this.configDatabase = new Database(this.options.configDatabasePath, { readonly: true, fileMustExist: true });
     this.selectToken = this.configDatabase.prepare('SELECT token FROM registrations WHERE rowid=(SELECT MIN(rowid) FROM registrations);');
     this.selectCertificate = this.configDatabase.prepare('SELECT certificate, status FROM certificates WHERE id = ?;');
@@ -92,24 +99,41 @@ class OianalyticsTransport {
     }
 
     const batchInterval = this.options.interval > MAX_BATCH_INTERVAL_S ? MAX_BATCH_INTERVAL_S : this.options.interval;
-    this.sendOIALogsInterval = setInterval(
-      async () => {
-        await this.sendOIALogs();
-      },
-      (batchInterval || MAX_BATCH_INTERVAL_S) * 1000
-    );
+    this.sendOIALogsInterval = setInterval(() => void this.flush(), (batchInterval || MAX_BATCH_INTERVAL_S) * 1000);
   }
 
   /**
-   * Method used to send the log to OIAnalytics
+   * Sends the next batch, unless there is no log to send or a batch is being sent: the logs keep coming meanwhile, and
+   * the next batch is sent as soon as this one is if it is full already.
    */
-  sendOIALogs = async (timeout = SEND_TIMEOUT_MS): Promise<void> => {
+  private flush = (): Promise<void> => {
+    if (this.sending) return this.sending;
+    if (this.batchLogs.length === 0) return Promise.resolve();
+    this.sending = this.sendOIALogs()
+      .catch((error: unknown) => console.error(`Error when sending logs to OIAnalytics. ${error}`))
+      .finally(() => {
+        this.sending = null;
+        if (!this.stopping && this.batchLogs.length >= this.batchLimit) {
+          void this.flush();
+        }
+      });
+    return this.sending;
+  };
+
+  /**
+   * Method used to send the logs to OIAnalytics: a batch of them, or all of them for the last send
+   */
+  sendOIALogs = async (timeout = SEND_TIMEOUT_MS, all = false): Promise<void> => {
     const url = getUrl(LOGS_OIANALYTICS_ENDPOINT, this.options.registrationSettings.host, {
       useApiGateway: this.options.registrationSettings.useApiGateway,
       apiGatewayBaseEndpoint: this.options.registrationSettings.apiGatewayBaseEndpoint
     });
-    const dataBuffer = JSON.stringify(this.batchLogs);
-    this.batchLogs = [];
+    const logs = all ? this.batchLogs.splice(0) : this.batchLogs.splice(0, this.batchLimit);
+    if (this.droppedLogs > 0) {
+      console.error(`${this.droppedLogs} logs were not sent to OIAnalytics: it did not take them as fast as they came`);
+      this.droppedLogs = 0;
+    }
+    const dataBuffer = JSON.stringify(logs);
 
     const registrationSettings = this.currentRegistrationSettings();
     const httpOptions = await buildHttpOptions('POST', true, registrationSettings, null, timeout, null);
@@ -151,9 +175,10 @@ class OianalyticsTransport {
   };
 
   /**
-   * Store the log in the batch log array and send them immediately if the array is full
+   * Store the log in the batch log array and send the batch if it is full, without waiting for the request: the logs
+   * keep being read meanwhile
    */
-  addLogs = async (log: PinoLog): Promise<void> => {
+  addLogs = (log: PinoLog): void => {
     if (this.stopping) return;
     this.batchLogs.push({
       timestamp: log.time,
@@ -167,20 +192,12 @@ class OianalyticsTransport {
       groupName: log.groupName || null,
       message: log.msg
     });
-    const batchLimit = this.options.batchLimit || MAX_BATCH_LOG;
-    if (this.batchLogs.length >= batchLimit) {
-      if (this.sendOIALogsInterval) {
-        clearInterval(this.sendOIALogsInterval);
-        this.sendOIALogsInterval = null;
-      }
-      await this.sendOIALogs();
-
-      if (!this.stopping) {
-        const batchInterval = this.options.interval > MAX_BATCH_INTERVAL_S ? MAX_BATCH_INTERVAL_S : this.options.interval;
-        this.sendOIALogsInterval = setInterval(async () => {
-          await this.sendOIALogs();
-        }, batchInterval * 1000);
-      }
+    if (this.batchLogs.length > MAX_BUFFERED_LOGS) {
+      // Dropped a batch at a time: shifting a large array for every log would cost more than the logs themselves
+      this.droppedLogs += this.batchLogs.splice(0, this.batchLimit).length;
+    }
+    if (this.batchLogs.length >= this.batchLimit) {
+      void this.flush();
     }
   };
 
@@ -200,10 +217,30 @@ class OianalyticsTransport {
       clearInterval(this.sendOIALogsInterval);
       this.sendOIALogsInterval = null;
     }
+    // The rest is sent along with the batch being sent, if any. Both read oibus.db (trusted and revoked certificates) after
+    // they start: it is closed once they are done, or after FINAL_SEND_TIMEOUT_MS (the batch being sent has a 30 s timeout)
+    const sends: Array<Promise<void>> = [];
+    if (this.sending) {
+      sends.push(this.sending);
+    }
+    if (this.batchLogs.length > 0) {
+      sends.push(
+        this.sendOIALogs(FINAL_SEND_TIMEOUT_MS, true).catch((error: unknown) =>
+          console.error(`Error when sending the last logs to OIAnalytics. ${error}`)
+        )
+      );
+    }
+    let timeout: NodeJS.Timeout | null = null;
     try {
-      if (this.batchLogs.length === 0) return;
-      await this.sendOIALogs(FINAL_SEND_TIMEOUT_MS);
+      await Promise.race([
+        Promise.allSettled(sends),
+        new Promise<void>(resolve => {
+          timeout = setTimeout(resolve, FINAL_SEND_TIMEOUT_MS);
+          timeout.unref();
+        })
+      ]);
     } finally {
+      if (timeout) clearTimeout(timeout);
       this.configDatabase.close();
     }
   };
@@ -215,7 +252,7 @@ const createTransport = (opts: OIAnalyticsOptions) => {
   return build(
     async source => {
       for await (const log of source) {
-        await oianalyticsTransport.addLogs(log);
+        oianalyticsTransport.addLogs(log);
       }
     },
     {

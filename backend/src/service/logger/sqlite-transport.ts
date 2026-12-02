@@ -1,3 +1,5 @@
+import { setImmediate } from 'node:timers/promises';
+
 import Database from 'better-sqlite3';
 import build from 'pino-abstract-transport';
 
@@ -6,6 +8,9 @@ import LogRepository from '../../repository/logs/log.repository';
 
 const DEFAULT_MAX_NUMBER_OF_LOGS = 2_000_000;
 const BATCH_TEMPO = 700; // Store logs in the database every x ms
+// Logs deleted by statement when rotating: a single statement deleting a fifth of a large database (400,000 logs with
+// the default maximum) holds the write lock for seconds, failing the deletions of the main thread (busy timeout)
+const ROTATION_CHUNK_SIZE = 10_000;
 
 interface SqliteOptions {
   filename: string;
@@ -20,6 +25,8 @@ class SqliteTransport {
   private storeLogsInterval: NodeJS.Timeout | null = null;
   private batchLogs: Array<PinoLog> = [];
   private numberOfLogs = 0;
+  private rotating = false;
+  private closed = false;
   private readonly maxNumberOfLogs;
   private readonly logsDatabase;
 
@@ -41,7 +48,7 @@ class SqliteTransport {
       this.numberOfLogs = this.repository.count();
       console.info(`${this.numberOfLogs} logs in database`);
       if (this.numberOfLogs >= this.maxNumberOfLogs) {
-        this.deleteOldLogsIfDatabaseTooLarge();
+        void this.deleteOldLogsIfDatabaseTooLarge();
       }
       // No vacuum logic here — the v3.8.0 migration switches the DB to
       // `auto_vacuum = FULL`, so SQLite reclaims free pages itself as part
@@ -65,7 +72,7 @@ class SqliteTransport {
         this.repository.saveAll(logsToStore);
         this.numberOfLogs += logsToStore.length;
         if (this.numberOfLogs >= this.maxNumberOfLogs) {
-          this.deleteOldLogsIfDatabaseTooLarge();
+          void this.deleteOldLogsIfDatabaseTooLarge();
         }
       }
     } catch (error: unknown) {
@@ -80,12 +87,29 @@ class SqliteTransport {
     this.batchLogs.push(payload);
   };
 
-  deleteOldLogsIfDatabaseTooLarge = (): void => {
-    // Remove the excess of logs and one fifth of the max allowed size
-    const numberOfRecordToDelete = this.numberOfLogs - this.maxNumberOfLogs + this.maxNumberOfLogs / 5;
-    console.info(`Removing ${numberOfRecordToDelete} rows from logs table`);
-    const deleted = this.repository.delete(numberOfRecordToDelete);
-    this.numberOfLogs -= deleted;
+  /**
+   * Removes the excess of logs and one fifth of the max allowed size, by chunks: each chunk is its own transaction, so
+   * the other connections (searches and deletions of the main thread) get the database in between, and new logs are
+   * stored meanwhile.
+   */
+  deleteOldLogsIfDatabaseTooLarge = async (): Promise<void> => {
+    if (this.rotating) return;
+    this.rotating = true;
+    try {
+      let numberOfRecordToDelete = Math.ceil(this.numberOfLogs - this.maxNumberOfLogs + this.maxNumberOfLogs / 5);
+      console.info(`Removing ${numberOfRecordToDelete} rows from logs table`);
+      while (numberOfRecordToDelete > 0 && !this.closed) {
+        const deleted = this.repository.delete(Math.min(numberOfRecordToDelete, ROTATION_CHUNK_SIZE));
+        this.numberOfLogs -= deleted;
+        numberOfRecordToDelete -= deleted;
+        if (deleted === 0 || numberOfRecordToDelete <= 0) break;
+        await setImmediate();
+      }
+    } catch (error: unknown) {
+      console.error(`Error while removing old logs: ${(error as Error).message}`);
+    } finally {
+      this.rotating = false;
+    }
   };
 
   /**
@@ -93,6 +117,7 @@ class SqliteTransport {
    */
   end = () => {
     this.writeLogs(true);
+    this.closed = true;
     this.logsDatabase.close();
   };
 }

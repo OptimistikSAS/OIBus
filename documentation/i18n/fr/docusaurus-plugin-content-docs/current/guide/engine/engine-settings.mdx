@@ -254,6 +254,10 @@ données.
 Si OIBus est [enregistré auprès d'OIAnalytics](../installation/oianalytics.mdx), les journaux peuvent être transmis à
 OIAnalytics. Ces paramètres sont ignorés si OIBus n'est pas enregistré.
 
+Les journaux sont envoyés par lots de 500, ou à l'intervalle défini quand il en vient moins. Tant qu'OIAnalytics est
+injoignable ou lent, OIBus garde jusqu'à 10 000 journaux à envoyer : au-delà, les plus anciens sont abandonnés, et leur
+nombre est écrit dans la console.
+
 #### Base de données {#database}
 
 Enregistre les journaux dans une **base de données SQLite** locale. Consultez-les dans l'onglet **Journaux** d'OIBus.

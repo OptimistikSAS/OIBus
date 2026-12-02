@@ -17,6 +17,8 @@ import MetricsHistoryRepository, {
 const TEST_DB_PATH = 'src/tests/test-metrics-history.db';
 const PERIOD_1 = '2026-01-01T00:00:00.000Z';
 const PERIOD_2 = '2026-01-01T00:01:00.000Z';
+/** The instants are stored as epoch milliseconds */
+const ms = (instant: string) => Date.parse(instant);
 
 const engineMetrics: EngineMetricsPeriod = {
   periodStart: PERIOD_1,
@@ -189,7 +191,7 @@ describe('MetricsHistoryRepository', () => {
     assert.strictEqual(row.gc_count, 5);
     assert.strictEqual(row.gc_duration, 15);
     assert.strictEqual(row.uptime, 5);
-    assert.strictEqual(row.oia_last_contact, '2026-01-01T00:05:00.000Z');
+    assert.strictEqual(row.oia_last_contact, ms('2026-01-01T00:05:00.000Z'));
     assert.strictEqual(row.oia_requests, 66);
     assert.strictEqual(row.oia_pending_commands, 0);
   });
@@ -204,8 +206,8 @@ describe('MetricsHistoryRepository', () => {
     ]);
 
     assert.deepStrictEqual(rows(LOG_COUNTS_HISTORY_TABLE), [
-      { period_start: PERIOD_1, scope_type: 'internal', scope_id: '', scope_name: null, seq: 2, warn_count: 0, error_count: 3 },
-      { period_start: PERIOD_1, scope_type: 'south', scope_id: 'south1', scope_name: 'South 1', seq: 3, warn_count: 3, error_count: 2 }
+      { period_start: ms(PERIOD_1), scope_type: 'internal', scope_id: '', scope_name: null, seq: 2, warn_count: 0, error_count: 3 },
+      { period_start: ms(PERIOD_1), scope_type: 'south', scope_id: 'south1', scope_name: 'South 1', seq: 3, warn_count: 3, error_count: 2 }
     ]);
   });
 
@@ -229,29 +231,29 @@ describe('MetricsHistoryRepository', () => {
     assert.deepStrictEqual(rows(SOUTH_METRICS_HISTORY_TABLE), [
       {
         south_id: 'south1',
-        period_start: PERIOD_2,
+        period_start: ms(PERIOD_2),
         seq: 2,
         values_retrieved: 10,
         files_retrieved: 1,
         run_count: 2,
         run_failures: 1,
         run_duration_max: 100,
-        last_retrieval: '2026-01-01T00:00:30.000Z',
-        newest_value_timestamp: '2026-01-01T00:00:20.000Z',
+        last_retrieval: ms('2026-01-01T00:00:30.000Z'),
+        newest_value_timestamp: ms('2026-01-01T00:00:20.000Z'),
         disconnections: 1,
         connected_duration: 30_000
       },
       {
         south_id: 'south1',
-        period_start: PERIOD_1,
+        period_start: ms(PERIOD_1),
         seq: 3,
         values_retrieved: 15,
         files_retrieved: 1,
         run_count: 3,
         run_failures: 1,
         run_duration_max: 300,
-        last_retrieval: '2026-01-01T00:00:30.000Z',
-        newest_value_timestamp: '2026-01-01T00:00:50.000Z',
+        last_retrieval: ms('2026-01-01T00:00:30.000Z'),
+        newest_value_timestamp: ms('2026-01-01T00:00:50.000Z'),
         disconnections: 1,
         connected_duration: 40_000
       }
@@ -279,7 +281,7 @@ describe('MetricsHistoryRepository', () => {
     assert.deepStrictEqual(rows(NORTH_METRICS_HISTORY_TABLE), [
       {
         north_id: 'north1',
-        period_start: PERIOD_1,
+        period_start: ms(PERIOD_1),
         seq: 2,
         run_count: 2,
         run_duration_max: 50,
@@ -325,14 +327,14 @@ describe('MetricsHistoryRepository', () => {
     assert.deepStrictEqual(rows(HISTORY_QUERY_METRICS_HISTORY_TABLE), [
       {
         history_query_id: 'history1',
-        period_start: PERIOD_1,
+        period_start: ms(PERIOD_1),
         seq: 2,
         status: 'FINISHED',
         running: 1, // running at some point of the period
         progress: 0.5,
         values_retrieved: 150,
         files_retrieved: 0,
-        newest_value_timestamp: '2025-07-01T00:00:00.000Z',
+        newest_value_timestamp: ms('2025-07-01T00:00:00.000Z'),
         south_disconnections: 0,
         north_disconnections: 2,
         north_run_count: 3,
@@ -352,6 +354,18 @@ describe('MetricsHistoryRepository', () => {
         archive_size: 0
       }
     ]);
+  });
+
+  it('should store an invalid instant as null', () => {
+    repository.saveSouthMetrics([{ ...southMetrics, lastRetrieval: 'not a date', newestValueTimestamp: null }]);
+
+    assert.partialDeepStrictEqual(rows(SOUTH_METRICS_HISTORY_TABLE)[0], { last_retrieval: null, newest_value_timestamp: null });
+  });
+
+  it('should not delete anything with an invalid cutoff', () => {
+    repository.saveSouthMetrics([southMetrics]);
+
+    assert.strictEqual(repository.deleteOlderThan('not a date', 10), 0);
   });
 
   it('should keep the sequence growing when the pruning empties the tables', () => {
@@ -381,7 +395,7 @@ describe('MetricsHistoryRepository', () => {
     assert.strictEqual(repository.deleteOlderThan(PERIOD_2, 1), 5);
     assert.deepStrictEqual(
       rows(SOUTH_METRICS_HISTORY_TABLE).map(row => row.period_start),
-      [PERIOD_1, PERIOD_2]
+      [ms(PERIOD_1), ms(PERIOD_2)]
     );
 
     assert.strictEqual(repository.deleteOlderThan(PERIOD_2, 1), 1);
@@ -390,7 +404,7 @@ describe('MetricsHistoryRepository', () => {
     assert.strictEqual(rows(LOG_COUNTS_HISTORY_TABLE).length, 0);
     assert.deepStrictEqual(
       rows(SOUTH_METRICS_HISTORY_TABLE).map(row => row.period_start),
-      [PERIOD_2]
+      [ms(PERIOD_2)]
     );
     assert.strictEqual(rows(NORTH_METRICS_HISTORY_TABLE).length, 0);
     assert.strictEqual(rows(HISTORY_QUERY_METRICS_HISTORY_TABLE).length, 0);

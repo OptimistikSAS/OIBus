@@ -15,12 +15,13 @@ export const SOUTH_METRICS_HISTORY_TABLE = 'south_metrics_history';
 export const NORTH_METRICS_HISTORY_TABLE = 'north_metrics_history';
 export const HISTORY_QUERY_METRICS_HISTORY_TABLE = 'history_query_metrics_history';
 
-const HISTORY_TABLES = [
-  ENGINE_METRICS_HISTORY_TABLE,
-  LOG_COUNTS_HISTORY_TABLE,
-  SOUTH_METRICS_HISTORY_TABLE,
-  NORTH_METRICS_HISTORY_TABLE,
-  HISTORY_QUERY_METRICS_HISTORY_TABLE
+/** The tables of the metrics history and their primary key, by which the pruning deletes (most have no rowid) */
+const HISTORY_TABLES: Array<{ table: string; key: Array<string> }> = [
+  { table: ENGINE_METRICS_HISTORY_TABLE, key: ['period_start'] },
+  { table: LOG_COUNTS_HISTORY_TABLE, key: ['period_start', 'scope_type', 'scope_id'] },
+  { table: SOUTH_METRICS_HISTORY_TABLE, key: ['period_start', 'south_id'] },
+  { table: NORTH_METRICS_HISTORY_TABLE, key: ['period_start', 'north_id'] },
+  { table: HISTORY_QUERY_METRICS_HISTORY_TABLE, key: ['period_start', 'history_query_id'] }
 ];
 
 /**
@@ -33,10 +34,11 @@ const HISTORY_TABLES = [
  * - `{ weightedBy }`: averages weighted by the number of samples or contents of each write
  */
 type Merge = 'key' | 'add' | 'max' | 'replace' | 'known' | { weightedBy: string };
-type Columns<T> = Array<[column: string, field: keyof T, merge: Merge]>;
+/** `instant`: an ISO instant of the model, stored as epoch milliseconds (see v4.0.0_2-compact-metrics-history) */
+type Columns<T> = Array<[column: string, field: keyof T, merge: Merge, kind?: 'instant']>;
 
 const ENGINE_COLUMNS: Columns<EngineMetricsPeriod> = [
-  ['period_start', 'periodStart', 'key'],
+  ['period_start', 'periodStart', 'key', 'instant'],
   ['samples', 'samples', 'add'],
   ['cpu_average', 'cpuAverage', { weightedBy: 'samples' }],
   ['cpu_max', 'cpuMax', 'max'],
@@ -64,7 +66,7 @@ const ENGINE_COLUMNS: Columns<EngineMetricsPeriod> = [
   ['metrics_database_size', 'metricsDatabaseSize', 'known'],
   ['uptime', 'uptime', 'replace'],
   ['active_resources', 'activeResources', 'replace'],
-  ['oia_last_contact', 'oiaLastContact', 'max'],
+  ['oia_last_contact', 'oiaLastContact', 'max', 'instant'],
   ['oia_requests', 'oiaRequests', 'add'],
   ['oia_failed_requests', 'oiaFailedRequests', 'add'],
   ['oia_pending_messages', 'oiaPendingMessages', 'known'],
@@ -72,7 +74,7 @@ const ENGINE_COLUMNS: Columns<EngineMetricsPeriod> = [
 ];
 
 const LOG_COUNTS_COLUMNS: Columns<LogCountsPeriod> = [
-  ['period_start', 'periodStart', 'key'],
+  ['period_start', 'periodStart', 'key', 'instant'],
   ['scope_type', 'scopeType', 'key'],
   ['scope_id', 'scopeId', 'key'],
   ['scope_name', 'scopeName', 'known'],
@@ -82,21 +84,21 @@ const LOG_COUNTS_COLUMNS: Columns<LogCountsPeriod> = [
 
 const SOUTH_COLUMNS: Columns<SouthMetricsPeriod> = [
   ['south_id', 'southId', 'key'],
-  ['period_start', 'periodStart', 'key'],
+  ['period_start', 'periodStart', 'key', 'instant'],
   ['values_retrieved', 'valuesRetrieved', 'add'],
   ['files_retrieved', 'filesRetrieved', 'add'],
   ['run_count', 'runCount', 'add'],
   ['run_failures', 'runFailures', 'add'],
   ['run_duration_max', 'runDurationMax', 'max'],
-  ['last_retrieval', 'lastRetrieval', 'max'],
-  ['newest_value_timestamp', 'newestValueTimestamp', 'max'],
+  ['last_retrieval', 'lastRetrieval', 'max', 'instant'],
+  ['newest_value_timestamp', 'newestValueTimestamp', 'max', 'instant'],
   ['disconnections', 'disconnections', 'add'],
   ['connected_duration', 'connectedDuration', 'add']
 ];
 
 const NORTH_COLUMNS: Columns<NorthMetricsPeriod> = [
   ['north_id', 'northId', 'key'],
-  ['period_start', 'periodStart', 'key'],
+  ['period_start', 'periodStart', 'key', 'instant'],
   ['run_count', 'runCount', 'add'],
   ['run_duration_max', 'runDurationMax', 'max'],
   ['contents_sent', 'contentsSent', 'add'],
@@ -118,13 +120,13 @@ const NORTH_COLUMNS: Columns<NorthMetricsPeriod> = [
 
 const HISTORY_QUERY_COLUMNS: Columns<HistoryQueryMetricsPeriod> = [
   ['history_query_id', 'historyQueryId', 'key'],
-  ['period_start', 'periodStart', 'key'],
+  ['period_start', 'periodStart', 'key', 'instant'],
   ['status', 'status', 'replace'],
   ['running', 'running', 'max'],
   ['progress', 'progress', 'known'],
   ['values_retrieved', 'valuesRetrieved', 'add'],
   ['files_retrieved', 'filesRetrieved', 'add'],
-  ['newest_value_timestamp', 'newestValueTimestamp', 'max'],
+  ['newest_value_timestamp', 'newestValueTimestamp', 'max', 'instant'],
   ['south_disconnections', 'southDisconnections', 'add'],
   ['north_disconnections', 'northDisconnections', 'add'],
   ['north_run_count', 'northRunCount', 'add'],
@@ -144,8 +146,18 @@ const HISTORY_QUERY_COLUMNS: Columns<HistoryQueryMetricsPeriod> = [
   ['archive_size', 'archiveSize', 'replace']
 ];
 
-/** SQLite has no boolean: they are stored as 0 or 1 */
-const toSqlite = (value: unknown): unknown => (typeof value === 'boolean' ? +value : value);
+/** An instant as epoch milliseconds, null when it is not a valid date */
+const toMillis = (instant: string): number | null => {
+  const millis = Date.parse(instant);
+  return Number.isNaN(millis) ? null : millis;
+};
+
+/** The value bound to SQLite: booleans as 0 or 1 (SQLite has none), instants as epoch milliseconds */
+const toSqlite = (value: unknown, kind?: 'instant'): unknown => {
+  if (typeof value === 'boolean') return +value;
+  if (kind === 'instant' && typeof value === 'string') return toMillis(value);
+  return value;
+};
 
 const mergeExpression = (column: string, merge: Exclude<Merge, 'key'>): string => {
   if (merge === 'add') return `${column} + excluded.${column}`;
@@ -186,6 +198,7 @@ export default class MetricsHistoryRepository {
   private readonly southStatement: Statement;
   private readonly northStatement: Statement;
   private readonly historyQueryStatement: Statement;
+  private readonly deleteStatements: Array<Statement>;
 
   constructor(private readonly database: Database) {
     this.nextSeqStatement = database.prepare(
@@ -196,6 +209,11 @@ export default class MetricsHistoryRepository {
     this.southStatement = database.prepare(upsertQuery(SOUTH_METRICS_HISTORY_TABLE, SOUTH_COLUMNS));
     this.northStatement = database.prepare(upsertQuery(NORTH_METRICS_HISTORY_TABLE, NORTH_COLUMNS));
     this.historyQueryStatement = database.prepare(upsertQuery(HISTORY_QUERY_METRICS_HISTORY_TABLE, HISTORY_QUERY_COLUMNS));
+    this.deleteStatements = HISTORY_TABLES.map(({ table, key }) =>
+      database.prepare(
+        `DELETE FROM ${table} WHERE (${key.join(', ')}) IN (SELECT ${key.join(', ')} FROM ${table} WHERE period_start < ? LIMIT ?);`
+      )
+    );
   }
 
   saveEngineMetrics(metrics: EngineMetricsPeriod): void {
@@ -222,7 +240,7 @@ export default class MetricsHistoryRepository {
     this.database.transaction(() => {
       for (const row of rows) {
         const seq = (this.nextSeqStatement.get() as { value: number }).value;
-        statement.run(...columns.map(([, field]) => toSqlite(row[field])), seq);
+        statement.run(...columns.map(([, field, , kind]) => toSqlite(row[field], kind)), seq);
       }
     })();
   }
@@ -233,11 +251,11 @@ export default class MetricsHistoryRepository {
    * @returns the number of rows deleted
    */
   deleteOlderThan(cutoff: string, limit: number): number {
+    const cutoffMillis = toMillis(cutoff);
+    if (cutoffMillis === null) return 0;
     let deleted = 0;
-    for (const table of HISTORY_TABLES) {
-      deleted += this.database
-        .prepare(`DELETE FROM ${table} WHERE rowid IN (SELECT rowid FROM ${table} WHERE period_start < ? LIMIT ?);`)
-        .run(cutoff, limit).changes;
+    for (const statement of this.deleteStatements) {
+      deleted += statement.run(cutoffMillis, limit).changes;
     }
     return deleted;
   }
