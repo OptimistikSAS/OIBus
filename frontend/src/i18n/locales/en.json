@@ -213,6 +213,7 @@
   "monitoring": {
     "title": "Monitoring",
     "truncated-markers": "Only the {{ count }} latest configuration changes of the time range are marked on the charts.",
+    "top-entities": "{{ title }} (top {{ count }} of {{ total }})",
     "sections": {
       "engine": "Engine",
       "logs": "Warnings and errors",

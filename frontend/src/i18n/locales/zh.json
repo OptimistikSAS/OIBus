@@ -4140,6 +4140,7 @@
   "monitoring": {
     "title": "监控",
     "truncated-markers": "图表上仅标记了该时间范围内最近的 {{ count }} 次配置更改。",
+    "top-entities": "{{ title }}（前 {{ count }} 个，共 {{ total }} 个）",
     "sections": {
       "engine": "引擎",
       "logs": "警告和错误",

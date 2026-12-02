@@ -81,8 +81,9 @@ export function seriesValues<T extends { periodStart: string }>(
 }
 
 /**
- * One series per entity (connector, history query, log scope), folding the ones beyond the colors into a series of
- * the others (added up), the entities with the largest values being kept
+ * One series per entity (connector, history query, log scope), the entities with the largest values being kept when
+ * there are more than colors: the others are folded into a series of their sum when they add up (`additive`), left out
+ * otherwise (see shownEntities)
  */
 export function entitySeries<T extends { periodStart: string }>(
   history: MetricsHistoryDTO<T>,
@@ -100,7 +101,7 @@ export function entitySeries<T extends { periodStart: string }>(
     return all;
   }
   const total = (series: ChartSeries) => series.values.reduce<number>((sum, v) => sum + Math.abs(v ?? 0), 0);
-  const kept = new Set([...all].sort((a, b) => total(b) - total(a)).slice(0, SERIES_COLORS.length - 1));
+  const kept = new Set([...all].sort((a, b) => total(b) - total(a)).slice(0, shownEntities(all.length, options.additive)));
   const others = all.filter(series => !kept.has(series));
   const result = all.filter(series => kept.has(series));
   if (options.additive !== false) {
@@ -113,6 +114,10 @@ export function entitySeries<T extends { periodStart: string }>(
   }
   return result;
 }
+
+/** The number of entities with a series of their own: one color is kept for the others when they add up */
+export const shownEntities = (entities: number, additive = true): number =>
+  entities <= SERIES_COLORS.length ? entities : additive ? SERIES_COLORS.length - 1 : SERIES_COLORS.length;
 
 /** Whether a series holds a value other than 0 */
 export const hasValues = (series: Array<ChartSeries>): boolean => series.some(s => s.values.some(v => v !== null && v !== 0));
