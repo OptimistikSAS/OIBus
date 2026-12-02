@@ -8,6 +8,7 @@ import {
   ElementRef,
   inject,
   input,
+  output,
   signal,
   viewChild
 } from '@angular/core';
@@ -19,14 +20,25 @@ import { TranslateDirective, TranslatePipe, TranslateService } from '@ngx-transl
 import { DataFlowLinkDTO, DataFlowTransformerDTO, HomeMetrics } from '@oibus/shared/api/engine.model';
 import { NorthConnectorLightDTO } from '@oibus/shared/api/north-connector.model';
 import { SouthConnectorListDTO } from '@oibus/shared/api/south-connector.model';
+import { OIBusNorthType } from '@oibus/shared/connector/north-manifest.model';
+import { OIBusSouthType } from '@oibus/shared/connector/south-manifest.model';
 
 import { FileSizePipe } from '../../shared/file-size.pipe';
 import { OIBusNorthTypeEnumPipe } from '../../shared/oibus-north-type-enum.pipe';
 import { OIBusSouthTypeEnumPipe } from '../../shared/oibus-south-type-enum.pipe';
+import { ConnectorFilter, matchesFilter, NO_CONNECTOR_FILTER } from '../connector-filter/connector-filter';
 
 /** Where the data of a north comes from: a south, or the sources which are not connectors (the OIBus API, OIAnalytics) */
-export type FlowSource =
-  { key: string; type: 'south'; south: SouthConnectorListDTO } | { key: string; type: 'oibus-api' | 'oianalytics-setpoint' };
+export type FlowSource = SouthSource | OtherSource;
+export interface SouthSource {
+  key: string;
+  type: 'south';
+  south: SouthConnectorListDTO;
+}
+export interface OtherSource {
+  key: string;
+  type: 'oibus-api' | 'oianalytics-setpoint';
+}
 
 /** The data of a source a north takes, through its transformers */
 export interface FlowLink {
@@ -54,14 +66,13 @@ export interface FlowLinkGeometry {
 const LINK_SPACING_REM = 1.75;
 const NODE_MIN_HEIGHT_REM = 4.5;
 
-const southKey = (southId: string) => `south:${southId}`;
-const northKey = (northId: string) => `north:${northId}`;
+/** The key of the node of a south, or of a north */
+export const southKey = (southId: string) => `south:${southId}`;
+export const northKey = (northId: string) => `north:${northId}`;
 const sourceKeyOf = (link: DataFlowLinkDTO) => (link.sourceType === 'south' ? southKey(link.southId!) : link.sourceType);
-/** The enabled connectors first, each group in its order */
-const enabledFirst = <T extends { enabled: boolean }>(connectors: Array<T>): Array<T> => [
-  ...connectors.filter(connector => connector.enabled),
-  ...connectors.filter(connector => !connector.enabled)
-];
+/** The enabled connectors first, each group by name, in ascending order */
+const enabledFirst = <T extends { name: string; enabled: boolean }>(connectors: Array<T>): Array<T> =>
+  [...connectors].sort((a, b) => Number(b.enabled) - Number(a.enabled) || a.name.localeCompare(b.name));
 
 /**
  * The data flow of OIBus: the souths (and the other sources) on the left, the norths on the right, and a link from a source to
@@ -92,6 +103,15 @@ export class DataFlowComponent {
   readonly norths = input.required<Array<NorthConnectorLightDTO>>();
   readonly links = input.required<Array<DataFlowLinkDTO>>();
   readonly metrics = input<HomeMetrics | null>(null);
+  /** The souths shown, the others hidden with their links */
+  readonly southFilter = input<ConnectorFilter<OIBusSouthType>>(NO_CONNECTOR_FILTER);
+  /** The norths shown, the others hidden with their links */
+  readonly northFilter = input<ConnectorFilter<OIBusNorthType>>(NO_CONNECTOR_FILTER);
+  /** The nodes of the connectors being started or stopped (see southKey() and northKey()) */
+  readonly pendingToggles = input<ReadonlySet<string>>(new Set());
+  /** The start/stop button of a connector clicked: to start it when disabled, to stop it otherwise */
+  readonly toggleSouth = output<SouthConnectorListDTO>();
+  readonly toggleNorth = output<NorthConnectorLightDTO>();
 
   private readonly flow = viewChild.required<ElementRef<HTMLElement>>('flow');
 
@@ -101,8 +121,8 @@ export class DataFlowComponent {
     equal: (a, b) => a.length === b.length && a.every((geometry, i) => JSON.stringify(geometry) === JSON.stringify(b[i]))
   });
 
-  /** The links between the connectors shown, the ones joining a disabled connector inactive */
-  readonly flowLinks = computed<Array<FlowLink>>(() => {
+  /** The links between all the connectors, the ones joining a disabled connector inactive, whether the connectors are shown or not */
+  private readonly allLinks = computed<Array<FlowLink>>(() => {
     const southsById = new Map(this.souths().map(south => [south.id, south]));
     const northsById = new Map(this.norths().map(north => [north.id, north]));
     return this.links()
@@ -117,16 +137,40 @@ export class DataFlowComponent {
       }));
   });
 
-  /** The souths, then the sources which are not connectors, only when a north takes their data */
+  /**
+   * The souths shown, then the sources which are not connectors, only when a north takes their data; the filter of the souths
+   * does not apply to them
+   */
   readonly sources = computed<Array<FlowSource>>(() => {
-    const linkedSources = new Set(this.flowLinks().map(link => link.sourceKey));
+    const southFilter = this.southFilter();
+    const linkedSources = new Set(this.allLinks().map(link => link.sourceKey));
     return [
-      ...enabledFirst(this.souths()).map(south => ({ key: southKey(south.id), type: 'south' as const, south })),
+      ...enabledFirst(this.souths().filter(south => matchesFilter(south, southFilter))).map(south => ({
+        key: southKey(south.id),
+        type: 'south' as const,
+        south
+      })),
       ...(['oibus-api', 'oianalytics-setpoint'] as const).filter(type => linkedSources.has(type)).map(type => ({ key: type, type }))
     ];
   });
 
-  readonly northNodes = computed(() => enabledFirst(this.norths()).map(north => ({ key: northKey(north.id), north })));
+  readonly southSources = computed(() => this.sources().filter((source): source is SouthSource => source.type === 'south'));
+  /** Shown apart from the souths */
+  readonly otherSources = computed(() => this.sources().filter((source): source is OtherSource => source.type !== 'south'));
+
+  readonly northNodes = computed(() =>
+    enabledFirst(this.norths().filter(north => matchesFilter(north, this.northFilter()))).map(north => ({ key: northKey(north.id), north }))
+  );
+
+  /** The links between the nodes shown */
+  readonly flowLinks = computed<Array<FlowLink>>(() => {
+    const shown = new Set([...this.sources().map(source => source.key), ...this.northNodes().map(node => node.key)]);
+    return this.allLinks().filter(link => shown.has(link.sourceKey) && shown.has(link.northKey));
+  });
+
+  /** True when every connector of a side is hidden by its filter */
+  readonly allSouthsHidden = computed(() => this.souths().length > 0 && this.southSources().length === 0);
+  readonly allNorthsHidden = computed(() => this.norths().length > 0 && this.northNodes().length === 0);
 
   /** The links of each source, to give it room for their labels */
   readonly linkCounts = computed(() => {
@@ -138,9 +182,12 @@ export class DataFlowComponent {
     return counts;
   });
 
-  /** The nodes data goes through, to tell the enabled connectors whose data goes nowhere, or which take none */
+  /**
+   * The nodes data goes through, to tell the enabled connectors whose data goes nowhere, or which take none; the links of the
+   * connectors hidden by the filters count
+   */
   private readonly activeNodes = computed(
-    () => new Set(this.flowLinks().flatMap(link => (link.inactive ? [] : [link.sourceKey, link.northKey])))
+    () => new Set(this.allLinks().flatMap(link => (link.inactive ? [] : [link.sourceKey, link.northKey])))
   );
 
   constructor() {

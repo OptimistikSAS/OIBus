@@ -126,7 +126,9 @@ export class EngineController extends Controller {
 
   /**
    * Returns the data flow displayed on the home page: for each north connector, enabled or not, the sources it takes data
-   * from through its transformers and, for a south connector, the number of its enabled items whose data the north takes
+   * from through its transformers and, for a south connector, the number of its enabled items whose data the north takes. The
+   * content endpoints are left out when disabled, and the OIAnalytics setpoints when OIBus is not registered or does not allow
+   * the setpoint commands
    * @summary Retrieve the data flow from the souths to the norths
    * @returns {Array<DataFlowLinkDTO>} One link per north connector and source of its transformers
    */

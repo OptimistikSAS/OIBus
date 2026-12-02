@@ -31,18 +31,24 @@ La page d'accueil montre comment les données circulent dans votre instance OIBu
   utilisés qui expirent bientôt ou ont expiré, les connecteurs, requêtes d'historique et l'inscription qui refusent leur
   serveur jusqu'à ce que vous vérifiiez son identité, et les connecteurs North qui ont des données en erreur. Rien ne
   s'affiche quand tout va bien.
-- Les connecteurs South à gauche, avec le nombre de valeurs ou de fichiers qu'ils ont récupérés, suivis de l'API OIBus
-  et des consignes OIAnalytics quand un connecteur North prend leurs données.
+- Les connecteurs South à gauche, avec le nombre de valeurs ou de fichiers qu'ils ont récupérés. En dessous, à part
+  sous **Autres sources**, l'API OIBus quand les
+  [points d'accès de contenu](../engine/engine-settings.mdx#content-endpoints) sont activés, et les consignes
+  OIAnalytics quand OIBus est [enregistré](./oianalytics.mdx) et autorise les commandes de consigne, chacune seulement
+  quand un connecteur North prend ses données.
 - Les connecteurs North à droite, avec la taille des données qu'ils ont envoyées et celle de leur cache, et la taille
-  de leurs erreurs quand ils en ont. Les connecteurs désactivés viennent après les connecteurs activés, marqués comme
-  désactivés, et leurs liens sont en pointillés : aucune donnée n'y passe.
+  de leurs erreurs quand ils en ont. De chaque côté, les connecteurs sont triés par nom, les connecteurs désactivés
+  après les connecteurs activés, marqués comme désactivés, et leurs liens sont en pointillés : aucune donnée n'y passe.
 - Un lien d'une source vers chaque connecteur North qui prend ses données par l'un de ses
   [transformateurs](../engine/transformers.mdx). Un connecteur North écarte les données auxquelles aucun transformateur
   ne s'applique : un connecteur South sans lien n'envoie ses données nulle part. L'étiquette d'un lien donne le nombre
   d'items activés du connecteur South que prend le connecteur North ; survolez-la pour voir les transformateurs.
   Survolez un connecteur pour mettre ses liens en évidence.
+- Au-dessus de chaque côté, un filtre sur le nom, les types et le statut de ses connecteurs, gardé dans l'adresse de la
+  page. Les liens d'un connecteur masqué sont masqués avec lui. Les autres sources ne sont pas filtrées.
 - Le moteur dans le coin supérieur droit : le CPU et la mémoire utilisés par le processus OIBus, et sa durée de
-  fonctionnement.
+  fonctionnement. En dessous, les [requêtes d'historique](../history-queries.md) en cours, avec leur
+  période et leur avancement.
 
 Sur un nouvel OIBus, sans aucun connecteur, la page d'accueil vous invite à créer vos premiers connecteurs South et
 North.
@@ -50,7 +56,8 @@ North.
 <div style={{ textAlign: 'center' }}>![Page d'accueil](@site/static/img/guide/installation/first_access/home-page.png)</div>
 
 Cliquez sur un connecteur ou sur le moteur pour ouvrir sa page, où vous pouvez inspecter les métriques détaillées et le
-statut du cache.
+statut du cache. Survolez un connecteur pour afficher son bouton pour le démarrer ou l'arrêter, comme dans les listes
+de connecteurs.
 
 ## Moteur {#engine}
 

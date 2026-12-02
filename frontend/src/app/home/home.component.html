@@ -25,37 +25,55 @@
             <div class="oib-section-title">
               <h5 translate="home.data-flow.title"></h5>
             </div>
-            <oib-data-flow [souths]="souths" [norths]="norths" [links]="dataFlow()" [metrics]="metrics" />
+            <!-- the filters of each side, above its column -->
+            <div class="home-flow-filters">
+              <oib-connector-filter side="south" [params]="SOUTH_FILTER_PARAMS" [connectors]="souths" />
+              <oib-connector-filter side="north" [params]="NORTH_FILTER_PARAMS" [connectors]="norths" />
+            </div>
+            <oib-data-flow
+              [souths]="souths"
+              [norths]="norths"
+              [links]="dataFlow()"
+              [metrics]="metrics"
+              [southFilter]="southFilter()"
+              [northFilter]="northFilter()"
+              [pendingToggles]="pendingToggles()"
+              (toggleSouth)="toggleSouth($event)"
+              (toggleNorth)="toggleNorth($event)"
+            />
           </section>
         }
       }
     }
-    <!-- the engine, in a corner: what the OIBus process uses, with a link to the engine page -->
-    <a class="home-engine" id="engine-card" routerLink="/engine">
-      <span class="home-engine-title">
-        <span translate="home.engine.title"></span>
-        <span class="fa-solid fa-chevron-right" aria-hidden="true"></span>
-      </span>
-      @if (metrics?.engine; as engineMetrics) {
-        <dl class="home-engine-metrics">
-          <div>
-            <dt translate="home.engine.cpu"></dt>
-            <dd id="engine-cpu">{{ engineMetrics.processCpuUsageInstant | percent: '1.0-1' }}</dd>
-          </div>
-          <div>
-            <dt translate="home.engine.memory"></dt>
-            <dd id="engine-memory">{{ engineMetrics.currentRss | fileSize }}</dd>
-          </div>
-          <div>
-            <dt translate="home.engine.free-memory"></dt>
-            <dd id="engine-free-memory">{{ engineMetrics.freeMemory / engineMetrics.totalMemory | percent }}</dd>
-          </div>
-          <div>
-            <dt translate="home.engine.uptime"></dt>
-            <dd id="engine-uptime">{{ engineMetrics.processUptime | duration: 'short' }}</dd>
-          </div>
-        </dl>
-      }
-    </a>
+    <aside class="home-side">
+      <!-- the engine, in a corner: what the OIBus process uses, with a link to the engine page -->
+      <a class="home-engine" id="engine-card" routerLink="/engine">
+        <span class="home-engine-title">
+          <span translate="home.engine.title"></span>
+          <span class="fa-solid fa-chevron-right" aria-hidden="true"></span>
+        </span>
+        @if (metrics?.engine; as engineMetrics) {
+          <dl class="home-engine-metrics">
+            <div>
+              <dt translate="home.engine.cpu"></dt>
+              <dd id="engine-cpu">{{ engineMetrics.processCpuUsageInstant | percent: '1.0-1' }}</dd>
+            </div>
+            <div>
+              <dt translate="home.engine.memory"></dt>
+              <dd id="engine-memory">{{ engineMetrics.currentRss | fileSize }}</dd>
+            </div>
+            <div>
+              <dt translate="home.engine.free-memory"></dt>
+              <dd id="engine-free-memory">{{ engineMetrics.freeMemory / engineMetrics.totalMemory | percent }}</dd>
+            </div>
+            <div>
+              <dt translate="home.engine.uptime"></dt>
+              <dd id="engine-uptime">{{ engineMetrics.processUptime | duration: 'short' }}</dd>
+            </div>
+          </dl>
+        }
+      </a>
+      <oib-home-history-queries />
+    </aside>
   </div>
 </div>
