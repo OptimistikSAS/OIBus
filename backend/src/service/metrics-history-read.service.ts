@@ -28,6 +28,14 @@ const CONNECTOR_PERIOD = MINUTE;
 const ENGINE_PERIOD = 10 * MINUTE;
 /** Time range read when none is given */
 const DEFAULT_RANGE = DAY;
+/**
+ * Longest time range read at once: a longer one is read in several queries, letting the data stream run in between
+ * (about 100 ms for a day of 50 connectors, where a month at once blocks the event loop for 2 s)
+ */
+const CHUNK_DURATION = DAY;
+
+/** Lets the other callbacks of the event loop (the data stream) run */
+const yieldToEventLoop = (): Promise<void> => new Promise(resolve => setImmediate(resolve));
 
 /**
  * The shortest bucket duration, not shorter than the recorded period, keeping a range under MAX_POINTS buckets (one
@@ -41,25 +49,37 @@ export const bucketDurationFor = (range: number, period: number): number =>
 export default class MetricsHistoryReadService {
   constructor(private readonly metricsHistoryRepository: MetricsHistoryRepository) {}
 
-  getEngineMetrics(start: Instant | undefined, end: Instant | undefined): MetricsHistoryDTO<EngineMetricsPeriodDTO> {
+  getEngineMetrics(start: Instant | undefined, end: Instant | undefined): Promise<MetricsHistoryDTO<EngineMetricsPeriodDTO>> {
     return this.read(start, end, [], ENGINE_PERIOD, searchParams =>
       this.metricsHistoryRepository.findEngineMetrics(searchParams).map(period => ({ ...period }))
     );
   }
 
-  getLogCounts(start: Instant | undefined, end: Instant | undefined, scopeIds: Array<string>): MetricsHistoryDTO<LogCountsPeriodDTO> {
+  getLogCounts(
+    start: Instant | undefined,
+    end: Instant | undefined,
+    scopeIds: Array<string>
+  ): Promise<MetricsHistoryDTO<LogCountsPeriodDTO>> {
     return this.read(start, end, scopeIds, ENGINE_PERIOD, searchParams =>
       this.metricsHistoryRepository.findLogCounts(searchParams).map(period => ({ ...period }))
     );
   }
 
-  getSouthMetrics(start: Instant | undefined, end: Instant | undefined, southIds: Array<string>): MetricsHistoryDTO<SouthMetricsPeriodDTO> {
+  getSouthMetrics(
+    start: Instant | undefined,
+    end: Instant | undefined,
+    southIds: Array<string>
+  ): Promise<MetricsHistoryDTO<SouthMetricsPeriodDTO>> {
     return this.read(start, end, southIds, CONNECTOR_PERIOD, searchParams =>
       this.metricsHistoryRepository.findSouthMetrics(searchParams).map(period => ({ ...period }))
     );
   }
 
-  getNorthMetrics(start: Instant | undefined, end: Instant | undefined, northIds: Array<string>): MetricsHistoryDTO<NorthMetricsPeriodDTO> {
+  getNorthMetrics(
+    start: Instant | undefined,
+    end: Instant | undefined,
+    northIds: Array<string>
+  ): Promise<MetricsHistoryDTO<NorthMetricsPeriodDTO>> {
     return this.read(start, end, northIds, CONNECTOR_PERIOD, searchParams =>
       this.metricsHistoryRepository.findNorthMetrics(searchParams).map(period => ({ ...period }))
     );
@@ -69,7 +89,7 @@ export default class MetricsHistoryReadService {
     start: Instant | undefined,
     end: Instant | undefined,
     historyQueryIds: Array<string>
-  ): MetricsHistoryDTO<HistoryQueryMetricsPeriodDTO> {
+  ): Promise<MetricsHistoryDTO<HistoryQueryMetricsPeriodDTO>> {
     return this.read(start, end, historyQueryIds, CONNECTOR_PERIOD, searchParams =>
       this.metricsHistoryRepository.findHistoryQueryMetrics(searchParams).map(period => ({ ...period }))
     );
@@ -77,15 +97,16 @@ export default class MetricsHistoryReadService {
 
   /**
    * Reads a range of the history (the last day until now by default), its start rounded down to a bucket so that the
-   * first bucket is complete
+   * first bucket is complete. A long range is read a day at a time (whole buckets), yielding to the event loop between
+   * the reads: the history is never read at the expense of the data stream.
    */
-  private read<T>(
+  private async read<T>(
     start: Instant | undefined,
     end: Instant | undefined,
     ids: Array<string>,
     period: number,
     find: (searchParams: MetricsHistorySearchParam) => Array<T>
-  ): MetricsHistoryDTO<T> {
+  ): Promise<MetricsHistoryDTO<T>> {
     const endTime = end ? DateTime.fromISO(end) : DateTime.now();
     const startTime = start ? DateTime.fromISO(start) : endTime.minus(DEFAULT_RANGE);
     if (!startTime.isValid || !endTime.isValid) {
@@ -96,12 +117,21 @@ export default class MetricsHistoryReadService {
     }
     const bucketDuration = bucketDurationFor(endTime.toMillis() - startTime.toMillis(), period);
     const alignedStart = startTime.toMillis() - (startTime.toMillis() % bucketDuration);
-    const searchParams: MetricsHistorySearchParam = {
-      start: new Date(alignedStart).toISOString(),
-      end: endTime.toUTC().toISO()!,
-      bucketDuration,
-      ids
-    };
-    return { start: searchParams.start, end: searchParams.end, bucketDuration, periods: find(searchParams) };
+    const endMillis = endTime.toMillis();
+    const chunkDuration = Math.max(1, Math.floor(CHUNK_DURATION / bucketDuration)) * bucketDuration;
+    const periods: Array<T> = [];
+    for (let chunkStart = alignedStart; chunkStart < endMillis; chunkStart += chunkDuration) {
+      if (chunkStart > alignedStart) {
+        await yieldToEventLoop();
+      }
+      const chunk = find({
+        start: new Date(chunkStart).toISOString(),
+        end: new Date(Math.min(chunkStart + chunkDuration, endMillis)).toISOString(),
+        bucketDuration,
+        ids
+      });
+      for (const period of chunk) periods.push(period);
+    }
+    return { start: new Date(alignedStart).toISOString(), end: endTime.toUTC().toISO()!, bucketDuration, periods };
   }
 }

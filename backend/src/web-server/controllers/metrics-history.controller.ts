@@ -43,7 +43,7 @@ export class MetricsHistoryController extends Controller {
     @Request() request: CustomExpressRequest,
     @Query() start?: Instant,
     @Query() end?: Instant
-  ): MetricsHistoryDTO<EngineMetricsPeriodDTO> {
+  ): Promise<MetricsHistoryDTO<EngineMetricsPeriodDTO>> {
     return request.services.metricsHistoryReadService.getEngineMetrics(start, end);
   }
 
@@ -62,7 +62,7 @@ export class MetricsHistoryController extends Controller {
     @Query() start?: Instant,
     @Query() end?: Instant,
     @Query() scopeIds?: string
-  ): MetricsHistoryDTO<LogCountsPeriodDTO> {
+  ): Promise<MetricsHistoryDTO<LogCountsPeriodDTO>> {
     return request.services.metricsHistoryReadService.getLogCounts(start, end, toIds(scopeIds));
   }
 
@@ -81,7 +81,7 @@ export class MetricsHistoryController extends Controller {
     @Query() start?: Instant,
     @Query() end?: Instant,
     @Query() ids?: string
-  ): MetricsHistoryDTO<SouthMetricsPeriodDTO> {
+  ): Promise<MetricsHistoryDTO<SouthMetricsPeriodDTO>> {
     return request.services.metricsHistoryReadService.getSouthMetrics(start, end, toIds(ids));
   }
 
@@ -100,7 +100,7 @@ export class MetricsHistoryController extends Controller {
     @Query() start?: Instant,
     @Query() end?: Instant,
     @Query() ids?: string
-  ): MetricsHistoryDTO<NorthMetricsPeriodDTO> {
+  ): Promise<MetricsHistoryDTO<NorthMetricsPeriodDTO>> {
     return request.services.metricsHistoryReadService.getNorthMetrics(start, end, toIds(ids));
   }
 
@@ -119,7 +119,7 @@ export class MetricsHistoryController extends Controller {
     @Query() start?: Instant,
     @Query() end?: Instant,
     @Query() ids?: string
-  ): MetricsHistoryDTO<HistoryQueryMetricsPeriodDTO> {
+  ): Promise<MetricsHistoryDTO<HistoryQueryMetricsPeriodDTO>> {
     return request.services.metricsHistoryReadService.getHistoryQueryMetrics(start, end, toIds(ids));
   }
 }
