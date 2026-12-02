@@ -17,6 +17,8 @@ import { OIAnalyticsCommandController } from './controllers/oianalytics-command.
 // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
 import { NorthConnectorController } from './controllers/north-connector.controller';
 // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+import { MetricsHistoryController } from './controllers/metrics-history.controller';
+// WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
 import { LogController } from './controllers/log.controller';
 // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
 import { HistoryQueryController } from './controllers/history-query.controller';
@@ -9457,9 +9459,193 @@ const models: TsoaRoute.Models = {
         "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "EngineMetricsPeriodDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "periodStart": {"ref":"Instant","required":true},
+            "samples": {"dataType":"double","required":true},
+            "cpuAverage": {"dataType":"double","required":true},
+            "cpuMax": {"dataType":"double","required":true},
+            "systemCpuAverage": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "systemCpuMax": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "loadAverage": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "eventLoopUtilization": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "eventLoopDelayP99": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "eventLoopDelayMax": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "gcCount": {"dataType":"double","required":true},
+            "gcDuration": {"dataType":"double","required":true},
+            "rssAverage": {"dataType":"double","required":true},
+            "rssMax": {"dataType":"double","required":true},
+            "heapTotalAverage": {"dataType":"double","required":true},
+            "heapTotalMax": {"dataType":"double","required":true},
+            "heapUsedAverage": {"dataType":"double","required":true},
+            "heapUsedMax": {"dataType":"double","required":true},
+            "freeMemory": {"dataType":"double","required":true},
+            "totalMemory": {"dataType":"double","required":true},
+            "diskFree": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "diskTotal": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "configDatabaseSize": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "cacheDatabaseSize": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "logsDatabaseSize": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "metricsDatabaseSize": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "uptime": {"dataType":"double","required":true},
+            "activeResources": {"dataType":"double","required":true},
+            "oiaLastContact": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "oiaRequests": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "oiaFailedRequests": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "oiaPendingMessages": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "oiaPendingCommands": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "MetricsHistoryDTO_EngineMetricsPeriodDTO_": {
+        "dataType": "refObject",
+        "properties": {
+            "start": {"ref":"Instant","required":true},
+            "end": {"ref":"Instant","required":true},
+            "bucketDuration": {"dataType":"double","required":true},
+            "periods": {"dataType":"array","array":{"dataType":"refObject","ref":"EngineMetricsPeriodDTO"},"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "ScopeType": {
         "dataType": "refAlias",
         "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["north"]},{"dataType":"enum","enums":["history-query"]},{"dataType":"enum","enums":["south"]},{"dataType":"enum","enums":["internal"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "LogCountsPeriodDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "periodStart": {"ref":"Instant","required":true},
+            "scopeType": {"ref":"ScopeType","required":true},
+            "scopeId": {"dataType":"string","required":true},
+            "scopeName": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "warnCount": {"dataType":"double","required":true},
+            "errorCount": {"dataType":"double","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "MetricsHistoryDTO_LogCountsPeriodDTO_": {
+        "dataType": "refObject",
+        "properties": {
+            "start": {"ref":"Instant","required":true},
+            "end": {"ref":"Instant","required":true},
+            "bucketDuration": {"dataType":"double","required":true},
+            "periods": {"dataType":"array","array":{"dataType":"refObject","ref":"LogCountsPeriodDTO"},"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "SouthMetricsPeriodDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "southId": {"dataType":"string","required":true},
+            "periodStart": {"ref":"Instant","required":true},
+            "valuesRetrieved": {"dataType":"double","required":true},
+            "filesRetrieved": {"dataType":"double","required":true},
+            "runCount": {"dataType":"double","required":true},
+            "runFailures": {"dataType":"double","required":true},
+            "runDurationMax": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "lastRetrieval": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "newestValueTimestamp": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "disconnections": {"dataType":"double","required":true},
+            "connectedDuration": {"dataType":"double","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "MetricsHistoryDTO_SouthMetricsPeriodDTO_": {
+        "dataType": "refObject",
+        "properties": {
+            "start": {"ref":"Instant","required":true},
+            "end": {"ref":"Instant","required":true},
+            "bucketDuration": {"dataType":"double","required":true},
+            "periods": {"dataType":"array","array":{"dataType":"refObject","ref":"SouthMetricsPeriodDTO"},"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "NorthMetricsPeriodDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "northId": {"dataType":"string","required":true},
+            "periodStart": {"ref":"Instant","required":true},
+            "runCount": {"dataType":"double","required":true},
+            "runDurationMax": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "contentsSent": {"dataType":"double","required":true},
+            "elementsSent": {"dataType":"double","required":true},
+            "bytesSent": {"dataType":"double","required":true},
+            "sendFailures": {"dataType":"double","required":true},
+            "contentsArchived": {"dataType":"double","required":true},
+            "deliveryDelayCount": {"dataType":"double","required":true},
+            "deliveryDelayAverage": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "deliveryDelayMax": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "disconnections": {"dataType":"double","required":true},
+            "connectedDuration": {"dataType":"double","required":true},
+            "contentsWaiting": {"dataType":"double","required":true},
+            "oldestContentAge": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "cacheSize": {"dataType":"double","required":true},
+            "errorSize": {"dataType":"double","required":true},
+            "archiveSize": {"dataType":"double","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "MetricsHistoryDTO_NorthMetricsPeriodDTO_": {
+        "dataType": "refObject",
+        "properties": {
+            "start": {"ref":"Instant","required":true},
+            "end": {"ref":"Instant","required":true},
+            "bucketDuration": {"dataType":"double","required":true},
+            "periods": {"dataType":"array","array":{"dataType":"refObject","ref":"NorthMetricsPeriodDTO"},"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "HistoryQueryMetricsPeriodDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "historyQueryId": {"dataType":"string","required":true},
+            "periodStart": {"ref":"Instant","required":true},
+            "status": {"ref":"HistoryQueryStatus","required":true},
+            "running": {"dataType":"boolean","required":true},
+            "progress": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "valuesRetrieved": {"dataType":"double","required":true},
+            "filesRetrieved": {"dataType":"double","required":true},
+            "newestValueTimestamp": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "southDisconnections": {"dataType":"double","required":true},
+            "northDisconnections": {"dataType":"double","required":true},
+            "northRunCount": {"dataType":"double","required":true},
+            "northRunDurationMax": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "contentsSent": {"dataType":"double","required":true},
+            "elementsSent": {"dataType":"double","required":true},
+            "bytesSent": {"dataType":"double","required":true},
+            "sendFailures": {"dataType":"double","required":true},
+            "contentsArchived": {"dataType":"double","required":true},
+            "deliveryDelayCount": {"dataType":"double","required":true},
+            "deliveryDelayAverage": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "deliveryDelayMax": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "contentsWaiting": {"dataType":"double","required":true},
+            "oldestContentAge": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "cacheSize": {"dataType":"double","required":true},
+            "errorSize": {"dataType":"double","required":true},
+            "archiveSize": {"dataType":"double","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "MetricsHistoryDTO_HistoryQueryMetricsPeriodDTO_": {
+        "dataType": "refObject",
+        "properties": {
+            "start": {"ref":"Instant","required":true},
+            "end": {"ref":"Instant","required":true},
+            "bucketDuration": {"dataType":"double","required":true},
+            "periods": {"dataType":"array","array":{"dataType":"refObject","ref":"HistoryQueryMetricsPeriodDTO"},"required":true},
+        },
+        "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "LogDTO": {
@@ -14616,6 +14802,170 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 next,
                 validatedArgs,
                 successStatus: 204,
+              });
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        const argsMetricsHistoryController_getEngineMetrics: Record<string, TsoaRoute.ParameterSchema> = {
+                request: {"in":"request","name":"request","required":true,"dataType":"object"},
+                start: {"in":"query","name":"start","ref":"Instant"},
+                end: {"in":"query","name":"end","ref":"Instant"},
+        };
+        app.get('/api/metrics-history/engine',
+            ...(fetchMiddlewares<RequestHandler>(MetricsHistoryController)),
+            ...(fetchMiddlewares<RequestHandler>(MetricsHistoryController.prototype.getEngineMetrics)),
+
+            async function MetricsHistoryController_getEngineMetrics(request: ExRequest, response: ExResponse, next: any) {
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = templateService.getValidatedArgs({ args: argsMetricsHistoryController_getEngineMetrics, request, response });
+
+                const controller = new MetricsHistoryController();
+
+              await templateService.apiHandler({
+                methodName: 'getEngineMetrics',
+                controller,
+                response,
+                next,
+                validatedArgs,
+                successStatus: undefined,
+              });
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        const argsMetricsHistoryController_getLogCounts: Record<string, TsoaRoute.ParameterSchema> = {
+                request: {"in":"request","name":"request","required":true,"dataType":"object"},
+                start: {"in":"query","name":"start","ref":"Instant"},
+                end: {"in":"query","name":"end","ref":"Instant"},
+                scopeIds: {"in":"query","name":"scopeIds","dataType":"string"},
+        };
+        app.get('/api/metrics-history/logs',
+            ...(fetchMiddlewares<RequestHandler>(MetricsHistoryController)),
+            ...(fetchMiddlewares<RequestHandler>(MetricsHistoryController.prototype.getLogCounts)),
+
+            async function MetricsHistoryController_getLogCounts(request: ExRequest, response: ExResponse, next: any) {
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = templateService.getValidatedArgs({ args: argsMetricsHistoryController_getLogCounts, request, response });
+
+                const controller = new MetricsHistoryController();
+
+              await templateService.apiHandler({
+                methodName: 'getLogCounts',
+                controller,
+                response,
+                next,
+                validatedArgs,
+                successStatus: undefined,
+              });
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        const argsMetricsHistoryController_getSouthMetrics: Record<string, TsoaRoute.ParameterSchema> = {
+                request: {"in":"request","name":"request","required":true,"dataType":"object"},
+                start: {"in":"query","name":"start","ref":"Instant"},
+                end: {"in":"query","name":"end","ref":"Instant"},
+                ids: {"in":"query","name":"ids","dataType":"string"},
+        };
+        app.get('/api/metrics-history/south',
+            ...(fetchMiddlewares<RequestHandler>(MetricsHistoryController)),
+            ...(fetchMiddlewares<RequestHandler>(MetricsHistoryController.prototype.getSouthMetrics)),
+
+            async function MetricsHistoryController_getSouthMetrics(request: ExRequest, response: ExResponse, next: any) {
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = templateService.getValidatedArgs({ args: argsMetricsHistoryController_getSouthMetrics, request, response });
+
+                const controller = new MetricsHistoryController();
+
+              await templateService.apiHandler({
+                methodName: 'getSouthMetrics',
+                controller,
+                response,
+                next,
+                validatedArgs,
+                successStatus: undefined,
+              });
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        const argsMetricsHistoryController_getNorthMetrics: Record<string, TsoaRoute.ParameterSchema> = {
+                request: {"in":"request","name":"request","required":true,"dataType":"object"},
+                start: {"in":"query","name":"start","ref":"Instant"},
+                end: {"in":"query","name":"end","ref":"Instant"},
+                ids: {"in":"query","name":"ids","dataType":"string"},
+        };
+        app.get('/api/metrics-history/north',
+            ...(fetchMiddlewares<RequestHandler>(MetricsHistoryController)),
+            ...(fetchMiddlewares<RequestHandler>(MetricsHistoryController.prototype.getNorthMetrics)),
+
+            async function MetricsHistoryController_getNorthMetrics(request: ExRequest, response: ExResponse, next: any) {
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = templateService.getValidatedArgs({ args: argsMetricsHistoryController_getNorthMetrics, request, response });
+
+                const controller = new MetricsHistoryController();
+
+              await templateService.apiHandler({
+                methodName: 'getNorthMetrics',
+                controller,
+                response,
+                next,
+                validatedArgs,
+                successStatus: undefined,
+              });
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        const argsMetricsHistoryController_getHistoryQueryMetrics: Record<string, TsoaRoute.ParameterSchema> = {
+                request: {"in":"request","name":"request","required":true,"dataType":"object"},
+                start: {"in":"query","name":"start","ref":"Instant"},
+                end: {"in":"query","name":"end","ref":"Instant"},
+                ids: {"in":"query","name":"ids","dataType":"string"},
+        };
+        app.get('/api/metrics-history/history-queries',
+            ...(fetchMiddlewares<RequestHandler>(MetricsHistoryController)),
+            ...(fetchMiddlewares<RequestHandler>(MetricsHistoryController.prototype.getHistoryQueryMetrics)),
+
+            async function MetricsHistoryController_getHistoryQueryMetrics(request: ExRequest, response: ExResponse, next: any) {
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = templateService.getValidatedArgs({ args: argsMetricsHistoryController_getHistoryQueryMetrics, request, response });
+
+                const controller = new MetricsHistoryController();
+
+              await templateService.apiHandler({
+                methodName: 'getHistoryQueryMetrics',
+                controller,
+                response,
+                next,
+                validatedArgs,
+                successStatus: undefined,
               });
             } catch (err) {
                 return next(err);

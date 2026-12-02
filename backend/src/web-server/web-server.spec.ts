@@ -25,6 +25,7 @@ import type ConfigurationWorkflowService from '../service/configuration-workflow
 import type ConfigurationWorkflowRunService from '../service/configuration-workflow-run.service';
 import type HistoryQueryService from '../service/history-query.service';
 import type LogService from '../service/log.service';
+import type MetricsHistoryReadService from '../service/metrics-history-read.service';
 import type NorthService from '../service/north.service';
 import type OIAnalyticsCommandService from '../service/oia/oianalytics-command.service';
 import type OIAnalyticsRegistrationService from '../service/oia/oianalytics-registration.service';
@@ -172,6 +173,7 @@ describe('WebServer', () => {
       createMock<ScanModeService>(),
       createMock<CertificateService>(),
       createMock<LogService>(),
+      createMock<MetricsHistoryReadService>(),
       createMock<UserService>(),
       createMock<OIAnalyticsRegistrationService>(),
       createMock<OIAnalyticsCommandService>(),

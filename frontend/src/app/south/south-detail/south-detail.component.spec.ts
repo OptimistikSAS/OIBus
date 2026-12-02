@@ -28,6 +28,7 @@ import { LogService } from '../../services/log.service';
 import { ScanModeService } from '../../services/scan-mode.service';
 import { SouthConnectorService } from '../../services/south-connector.service';
 import { AuditHistoryModalComponent } from '../../shared/audit-history-modal/audit-history-modal.component';
+import { provideMetricsHistoryTesting } from '../../shared/chart/metrics-history-testing';
 import { ConfirmationService } from '../../shared/confirmation.service';
 import { provideCurrentUser } from '../../shared/current-user-testing';
 import { ExportItemModalComponent } from '../../shared/export-item-modal/export-item-modal.component';
@@ -184,6 +185,7 @@ describe('SouthDetailComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         provideI18nTesting(),
+        provideMetricsHistoryTesting(),
         provideRouter([]),
         provideCurrentUser(),
         provideModalTesting(),
@@ -979,7 +981,7 @@ describe('SouthDetailComponent', () => {
       await vi.waitFor(() => expect(queryParams()).toEqual({ other: 'kept' }));
     });
 
-    test('should link to the items and to the logs', async () => {
+    test('should link to the items, the metrics history and the logs', async () => {
       await TestBed.inject(Router).navigateByUrl('/?itemsSearch=item');
       const tester = await createTester();
 
@@ -988,6 +990,9 @@ describe('SouthDetailComponent', () => {
         .toHaveAttribute('href', '/?itemsSearch=item#items');
       await expect
         .element(tester.root.getByRole('link', { name: 'Link to this section' }).nth(1))
+        .toHaveAttribute('href', '/?itemsSearch=item#metrics-history');
+      await expect
+        .element(tester.root.getByRole('link', { name: 'Link to this section' }).nth(2))
         .toHaveAttribute('href', '/?itemsSearch=item#logs');
     });
   });
