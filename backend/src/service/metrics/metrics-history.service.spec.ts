@@ -6,7 +6,7 @@ import perfHooks from 'node:perf_hooks';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import type DataStreamEngine from '../../engine/data-stream-engine';
-import { NorthMetricsPeriod, SouthMetricsPeriod } from '../../model/metrics-history.model';
+import { HistoryQueryMetricsPeriod, NorthMetricsPeriod, SouthMetricsPeriod } from '../../model/metrics-history.model';
 import type OIAnalyticsCommandRepository from '../../repository/config/oianalytics-command.repository';
 import type OIAnalyticsMessageRepository from '../../repository/config/oianalytics-message.repository';
 import type OIAnalyticsRegistrationRepository from '../../repository/config/oianalytics-registration.repository';
@@ -118,7 +118,8 @@ describe('MetricsHistoryService', () => {
     engine = createMock<DataStreamEngine>({
       takeConnectorPeriodMetrics: (periodStart: string) => ({
         souths: [{ southId: 'south1', periodStart } as SouthMetricsPeriod],
-        norths: [] as Array<NorthMetricsPeriod>
+        norths: [] as Array<NorthMetricsPeriod>,
+        historyQueries: [{ historyQueryId: 'history1', periodStart } as HistoryQueryMetricsPeriod]
       })
     });
     registrationRepository = createMock<OIAnalyticsRegistrationRepository>({ get: () => testData.oIAnalytics.registration.completed });
@@ -153,6 +154,9 @@ describe('MetricsHistoryService', () => {
       { southId: 'south1', periodStart: '2026-01-01T00:09:00.000Z' }
     ]);
     assert.deepStrictEqual(repository.saveNorthMetrics.mock.calls[0].arguments[0], []);
+    assert.deepStrictEqual(repository.saveHistoryQueryMetrics.mock.calls[0].arguments[0], [
+      { historyQueryId: 'history1', periodStart: '2026-01-01T00:09:00.000Z' }
+    ]);
 
     mock.timers.tick(60_000);
     assert.deepStrictEqual(engine.takeConnectorPeriodMetrics.mock.calls[1].arguments, ['2026-01-01T00:10:00.000Z']);

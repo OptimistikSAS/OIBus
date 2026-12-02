@@ -1,14 +1,27 @@
 import { Database, Statement } from 'better-sqlite3';
 
-import { EngineMetricsPeriod, LogCountsPeriod, NorthMetricsPeriod, SouthMetricsPeriod } from '../../model/metrics-history.model';
+import {
+  EngineMetricsPeriod,
+  HistoryQueryMetricsPeriod,
+  LogCountsPeriod,
+  NorthMetricsPeriod,
+  SouthMetricsPeriod
+} from '../../model/metrics-history.model';
 
 export const METRICS_HISTORY_SEQUENCE_TABLE = 'metrics_history_sequence';
 export const ENGINE_METRICS_HISTORY_TABLE = 'engine_metrics_history';
 export const LOG_COUNTS_HISTORY_TABLE = 'log_counts_history';
 export const SOUTH_METRICS_HISTORY_TABLE = 'south_metrics_history';
 export const NORTH_METRICS_HISTORY_TABLE = 'north_metrics_history';
+export const HISTORY_QUERY_METRICS_HISTORY_TABLE = 'history_query_metrics_history';
 
-const HISTORY_TABLES = [ENGINE_METRICS_HISTORY_TABLE, LOG_COUNTS_HISTORY_TABLE, SOUTH_METRICS_HISTORY_TABLE, NORTH_METRICS_HISTORY_TABLE];
+const HISTORY_TABLES = [
+  ENGINE_METRICS_HISTORY_TABLE,
+  LOG_COUNTS_HISTORY_TABLE,
+  SOUTH_METRICS_HISTORY_TABLE,
+  NORTH_METRICS_HISTORY_TABLE,
+  HISTORY_QUERY_METRICS_HISTORY_TABLE
+];
 
 /**
  * How a column of a period written again (OIBus stopped and restarted during it) is merged with the row already written:
@@ -103,6 +116,37 @@ const NORTH_COLUMNS: Columns<NorthMetricsPeriod> = [
   ['archive_size', 'archiveSize', 'replace']
 ];
 
+const HISTORY_QUERY_COLUMNS: Columns<HistoryQueryMetricsPeriod> = [
+  ['history_query_id', 'historyQueryId', 'key'],
+  ['period_start', 'periodStart', 'key'],
+  ['status', 'status', 'replace'],
+  ['running', 'running', 'max'],
+  ['progress', 'progress', 'known'],
+  ['values_retrieved', 'valuesRetrieved', 'add'],
+  ['files_retrieved', 'filesRetrieved', 'add'],
+  ['newest_value_timestamp', 'newestValueTimestamp', 'max'],
+  ['south_disconnections', 'southDisconnections', 'add'],
+  ['north_disconnections', 'northDisconnections', 'add'],
+  ['north_run_count', 'northRunCount', 'add'],
+  ['north_run_duration_max', 'northRunDurationMax', 'max'],
+  ['contents_sent', 'contentsSent', 'add'],
+  ['elements_sent', 'elementsSent', 'add'],
+  ['bytes_sent', 'bytesSent', 'add'],
+  ['send_failures', 'sendFailures', 'add'],
+  ['contents_archived', 'contentsArchived', 'add'],
+  ['delivery_delay_count', 'deliveryDelayCount', 'add'],
+  ['delivery_delay_average', 'deliveryDelayAverage', { weightedBy: 'delivery_delay_count' }],
+  ['delivery_delay_max', 'deliveryDelayMax', 'max'],
+  ['contents_waiting', 'contentsWaiting', 'replace'],
+  ['oldest_content_age', 'oldestContentAge', 'replace'],
+  ['cache_size', 'cacheSize', 'replace'],
+  ['error_size', 'errorSize', 'replace'],
+  ['archive_size', 'archiveSize', 'replace']
+];
+
+/** SQLite has no boolean: they are stored as 0 or 1 */
+const toSqlite = (value: unknown): unknown => (typeof value === 'boolean' ? +value : value);
+
 const mergeExpression = (column: string, merge: Exclude<Merge, 'key'>): string => {
   if (merge === 'add') return `${column} + excluded.${column}`;
   if (merge === 'max') return `CASE WHEN ${column} IS NULL OR excluded.${column} > ${column} THEN excluded.${column} ELSE ${column} END`;
@@ -141,6 +185,7 @@ export default class MetricsHistoryRepository {
   private readonly logCountsStatement: Statement;
   private readonly southStatement: Statement;
   private readonly northStatement: Statement;
+  private readonly historyQueryStatement: Statement;
 
   constructor(private readonly database: Database) {
     this.nextSeqStatement = database.prepare(
@@ -150,6 +195,7 @@ export default class MetricsHistoryRepository {
     this.logCountsStatement = database.prepare(upsertQuery(LOG_COUNTS_HISTORY_TABLE, LOG_COUNTS_COLUMNS));
     this.southStatement = database.prepare(upsertQuery(SOUTH_METRICS_HISTORY_TABLE, SOUTH_COLUMNS));
     this.northStatement = database.prepare(upsertQuery(NORTH_METRICS_HISTORY_TABLE, NORTH_COLUMNS));
+    this.historyQueryStatement = database.prepare(upsertQuery(HISTORY_QUERY_METRICS_HISTORY_TABLE, HISTORY_QUERY_COLUMNS));
   }
 
   saveEngineMetrics(metrics: EngineMetricsPeriod): void {
@@ -168,11 +214,15 @@ export default class MetricsHistoryRepository {
     this.save(this.northStatement, NORTH_COLUMNS, metricsList);
   }
 
+  saveHistoryQueryMetrics(metricsList: Array<HistoryQueryMetricsPeriod>): void {
+    this.save(this.historyQueryStatement, HISTORY_QUERY_COLUMNS, metricsList);
+  }
+
   private save<T>(statement: Statement, columns: Columns<T>, rows: Array<T>): void {
     this.database.transaction(() => {
       for (const row of rows) {
         const seq = (this.nextSeqStatement.get() as { value: number }).value;
-        statement.run(...columns.map(([, field]) => row[field] as unknown), seq);
+        statement.run(...columns.map(([, field]) => toSqlite(row[field])), seq);
       }
     })();
   }
