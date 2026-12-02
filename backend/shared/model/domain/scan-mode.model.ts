@@ -104,3 +104,69 @@ export interface ActivationWindow {
    */
   recurring?: ActivationWindowRecurring | null;
 }
+
+/**
+ * What uses a scan mode: a south (its items, its item groups or its configuration workflows), or a north or history
+ * query (the trigger of its cache).
+ */
+export const SCAN_MODE_USAGE_TYPES = ['south', 'north', 'history-query'] as const;
+
+/**
+ * What uses a scan mode (see `SCAN_MODE_USAGE_TYPES`).
+ * @example "south"
+ */
+export type ScanModeUsageType = (typeof SCAN_MODE_USAGE_TYPES)[number];
+
+/**
+ * What of a south, north or history query uses a scan mode: the items or item groups of a south it scans, the
+ * configuration workflows of a south it runs, or the cache of a north or history query it sends.
+ */
+export const SCAN_MODE_USAGE_PURPOSES = ['items', 'groups', 'workflows', 'cache'] as const;
+
+/**
+ * What of a south, north or history query uses a scan mode (see `SCAN_MODE_USAGE_PURPOSES`).
+ * @example "items"
+ */
+export type ScanModeUsagePurpose = (typeof SCAN_MODE_USAGE_PURPOSES)[number];
+
+/**
+ * A south, north or history query using a scan mode, for one purpose: a south using a scan mode for its items and for
+ * one of its groups is listed twice.
+ */
+export interface ScanModeUsage {
+  /**
+   * The id of the scan mode used.
+   * @example "scanModeId"
+   */
+  scanModeId: string;
+
+  /**
+   * What uses the scan mode.
+   * @example "south"
+   */
+  type: ScanModeUsageType;
+
+  /**
+   * The id of the south, north or history query.
+   * @example "southId"
+   */
+  id: string;
+
+  /**
+   * The name of the south, north or history query.
+   * @example "OPC UA server"
+   */
+  name: string;
+
+  /**
+   * What of it uses the scan mode.
+   * @example "items"
+   */
+  purpose: ScanModeUsagePurpose;
+
+  /**
+   * How many of its items, groups or workflows use the scan mode (1 for the cache of a north or history query).
+   * @example 12
+   */
+  count: number;
+}

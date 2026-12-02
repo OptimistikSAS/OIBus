@@ -870,6 +870,14 @@ Les transformateurs personnalisés sont créés dans la page **Transformateurs p
 charges utiles) ou `record-list` (enregistrements, et consignes OIAnalytics) ; leur **type de sortie** est `file`,
 `record-list`, `mqtt`, `opcua`, `modbus` ou `oianalytics`.
 
+La page liste les transformateurs personnalisés, recherchés par nom ou description, filtrés par type d'entrée, type de
+sortie, langage et utilisation (utilisé ou inutilisé), et triés par nom ou par date de modification ; la recherche, les
+filtres et le transformateur affiché sont conservés dans l'adresse de la page. La colonne **Utilisé par** indique combien
+de connecteurs North et de requêtes d'historique transforment leurs données avec chacun ; la sélectionner les liste,
+chacun avec un lien vers sa page. Supprimer un transformateur utilisé le retire de ceux-ci. Sélectionner un
+transformateur affiche son détail (types, langage, options, code et utilisations), et le bouton **Modifier** du détail
+permet de le modifier.
+
 ### Fonction Transform {#transform-function}
 
 Votre code doit exporter une fonction `transform` (ou un export par défaut). Elle reçoit quatre arguments et doit

@@ -892,7 +892,7 @@
       "list": "Scan modes",
       "title-create": "Create a scan mode",
       "title-edit": "Edit scan mode",
-      "confirm-deletion": "Are you sure you want to delete the scan mode {{ name }}? Beforehand, be sure it is not used.",
+      "confirm-deletion": "Are you sure you want to delete the scan mode {{ name }}?",
       "updated": "Scan mode {{ name }} successfully updated",
       "created": "Scan mode {{ name }} successfully created",
       "create-new": "Create a new scan mode...",
@@ -933,7 +933,6 @@
       "time-start": "Start",
       "time-end": "End",
       "live-summary": "Live summary",
-      "window-restricted": "Restricted activation window",
       "window-never-fires": "This activation window can never fire again",
       "timezone-changed-warning": "This activation window was saved with the timezone {{ persisted }}. Saving now will re-anchor it to your current timezone {{ current }}.",
       "summary": {
@@ -959,7 +958,29 @@
         "delete": "Delete scan mode",
         "overnight": "The end time is on the following day",
         "audit": "View scan mode audit history"
-      }
+      },
+      "search": "Search by name, description or cron",
+      "none-matching": "No scan mode matches the search or the filters",
+      "filters": {
+        "type": "Type",
+        "window": "Activation window",
+        "restricted": "Restricted",
+        "unrestricted": "None"
+      },
+      "next-executions": "Next executions",
+      "no-next-execution": "No upcoming execution",
+      "usage": {
+        "items": "Items: {{ count }}",
+        "groups": "Item groups: {{ count }}",
+        "workflows": "Configuration workflows: {{ count }}",
+        "cache": "Cache trigger"
+      },
+      "delete-used": "Used by {{ count }}: choose another scan mode for them before deleting it",
+      "updated-by": "Updated by",
+      "meaning": "Meaning",
+      "activation-window": "Activation window",
+      "always-active": "Always active",
+      "detail-tooltip": "Show the details of {{ name }}"
     },
     "certificate": {
       "list": "Certificates",
@@ -1086,15 +1107,9 @@
         "format": "Format",
         "status": "Status",
         "validity": "Validity",
-        "usage": "Usage",
-        "keyType": "Key type",
-        "used": "Used",
-        "unused": "Unused"
+        "keyType": "Key type"
       },
       "usages": {
-        "title": "Used by",
-        "count": "Used by {{ count }}",
-        "none": "Unused",
         "types": {
           "south": "South",
           "north": "North",
@@ -1253,6 +1268,25 @@
     "network": {
       "title": "Network"
     }
+  },
+  "usages": {
+    "title": "Used by",
+    "none": "Unused",
+    "show": "Show what uses {{ name }}",
+    "modal-title": "What uses {{ name }}",
+    "categories": {
+      "south": "South",
+      "north": "North",
+      "history-query": "History query",
+      "engine": "Engine"
+    },
+    "filter": {
+      "title": "Usage",
+      "used": "Used",
+      "unused": "Unused"
+    },
+    "unavailable": "Unavailable",
+    "loading": "Loading what uses it"
   },
   "configuration": {
     "oibus": {
@@ -1915,7 +1949,18 @@
           "select-group": "Select a group...",
           "no-groups": "No groups available",
           "group-selected": "Group: {{ groupName }}",
-          "tooltip-overflow": "... ({{ count }} more)"
+          "tooltip-overflow": "... ({{ count }} more)",
+          "search": "Search by name or description",
+          "none-matching": "No custom transformer matches the search or the filters",
+          "usage": {
+            "transformations": "Transformations: {{ count }}"
+          },
+          "confirm-deletion-unused": "Are you sure you want to delete the custom transformer {{ name }}?",
+          "detail-tooltip": "Show the details of {{ name }}",
+          "created-by": "Created by",
+          "updated-by": "Updated by",
+          "no-options": "No option",
+          "copy-code": "Copy the code to clipboard"
         },
         "south": {
           "tooltips": {

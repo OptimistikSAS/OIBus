@@ -1,6 +1,6 @@
 import { Database } from 'better-sqlite3';
 
-import { ActivationWindow, ScanModeInterval, ScanModeType } from '../../../shared/model/domain/scan-mode.model';
+import { ActivationWindow, ScanModeInterval, ScanModeType, ScanModeUsage } from '../../../shared/model/domain/scan-mode.model';
 
 import { ScanMode } from '../../model/scan-mode.model';
 import AuditService from '../../service/audit.service';
@@ -89,6 +89,31 @@ export default class ScanModeRepository {
     const query = `SELECT ${scanModeColumns()} FROM ${SCAN_MODES_TABLE} WHERE id = ?;`;
     const result = this.database.prepare(query).get(id);
     return result ? toScanMode(result as Record<string, string>) : null;
+  }
+
+  /**
+   * What uses the scan modes: the items, item groups and configuration workflows of the souths (counted by south), and the
+   * cache trigger of the norths and history queries. The scan modes unused are absent.
+   */
+  findAllUsages(): Array<ScanModeUsage> {
+    const query =
+      `SELECT si.scan_mode_id AS scanModeId, 'south' AS type, c.id, c.name, 'items' AS purpose, COUNT(*) AS count ` +
+      `FROM south_items si JOIN south_connectors c ON c.id = si.connector_id WHERE si.scan_mode_id IS NOT NULL ` +
+      `GROUP BY si.scan_mode_id, c.id ` +
+      `UNION ALL SELECT g.scan_mode_id, 'south', c.id, c.name, 'groups', COUNT(*) ` +
+      `FROM south_item_groups g JOIN south_connectors c ON c.id = g.south_id GROUP BY g.scan_mode_id, c.id ` +
+      `UNION ALL SELECT w.scan_mode_id, 'south', c.id, c.name, 'workflows', COUNT(*) ` +
+      `FROM configuration_workflows w JOIN south_connectors c ON c.id = w.south_id WHERE w.scan_mode_id IS NOT NULL ` +
+      `GROUP BY w.scan_mode_id, c.id ` +
+      `UNION ALL SELECT caching_trigger_schedule, 'north', id, name, 'cache', 1 FROM north_connectors ` +
+      `UNION ALL SELECT caching_trigger_schedule, 'history-query', id, name, 'cache', 1 FROM history_queries ` +
+      `ORDER BY type, name COLLATE NOCASE, purpose;`;
+    return this.database.prepare(query).all() as Array<ScanModeUsage>;
+  }
+
+  /** What uses a scan mode (see `findAllUsages`) */
+  findUsages(scanModeId: string): Array<ScanModeUsage> {
+    return this.findAllUsages().filter(usage => usage.scanModeId === scanModeId);
   }
 
   create(

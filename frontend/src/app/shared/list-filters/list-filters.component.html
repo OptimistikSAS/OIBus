@@ -1,0 +1,49 @@
+<form class="mb-2 search-form" (submit)="$event.preventDefault()">
+  <label for="search" class="visually-hidden" [translate]="searchPlaceholder()"></label>
+  <div class="d-flex align-items-center flex-wrap gap-3">
+    <div class="input-group oib-list-search">
+      <span class="input-group-text"><i class="fa-solid fa-search" aria-hidden="true"></i></span>
+      <input type="text" class="form-control" id="search" [formControl]="searchControl()" [placeholder]="searchPlaceholder() | translate" />
+    </div>
+    <oib-filter-summary [shown]="shown()" [total]="total()" [filtered]="filtered()" (resetFilters)="resetFilters.emit()" />
+  </div>
+
+  @if (total() > 0 && groups().length > 0) {
+    <div class="d-flex align-items-center gap-1 flex-wrap py-2">
+      @for (group of groups(); track group.name; let first = $first) {
+        @if (!first) {
+          <div class="vr mx-2"></div>
+        }
+        <span class="filter-label text-muted" [id]="'filter-' + group.name" [translate]="group.label"></span>
+        <div class="d-flex gap-1 flex-wrap" role="group" [attr.aria-labelledby]="'filter-' + group.name">
+          @for (chip of group.chips; track chip.value) {
+            <button
+              type="button"
+              class="filter-chip d-flex align-items-center px-2 py-1"
+              [class.active]="group.active.includes(chip.value)"
+              [class.inactive]="group.active.length > 0 && !group.active.includes(chip.value)"
+              [attr.aria-pressed]="group.active.includes(chip.value)"
+              (click)="toggleFilter.emit({ group: group.name, value: chip.value })"
+            >
+              @if (chip.translated) {
+                <span class="filter-chip-label" [translate]="chip.label"></span>
+              } @else {
+                <span class="filter-chip-label">{{ chip.label }}</span>
+              }
+            </button>
+          }
+        </div>
+        @if (group.active.length > 0) {
+          <button
+            type="button"
+            class="btn btn-sm btn-link text-secondary"
+            [attr.aria-label]="('common.clear' | translate) + ' ' + (group.label | translate)"
+            (click)="clearFilter.emit(group.name)"
+          >
+            <span class="fa-solid fa-times" aria-hidden="true"></span>
+          </button>
+        }
+      }
+    </div>
+  }
+</form>

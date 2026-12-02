@@ -32,11 +32,12 @@ which does not exist, is revoked, or does not have the purpose (or format) of it
 The store page lists the entries with their kind (key pair, certification authority, server certificate or SSH host
 key), purposes, expiry and usages. They can be searched by name, subject, issuer or fingerprint, filtered by purpose,
 format (X.509 certificate or SSH host key), status (active or revoked), [validity](#validity), usage (used or unused)
-and key type, and sorted by name or expiry. The filters are kept in the address of the page, so that a filtered view can
+and key type, and sorted by name, expiry or update date. The filters are kept in the address of the page, so that a filtered view can
 be bookmarked or shared.
 
 Selecting an entry shows its details: subject and issuer, subject alternative names, SHA-256 fingerprint, certificate
-chain, the connectors and history queries using it, and who created, updated or revoked it, and when.
+chain, the connectors and history queries using it, and who created, updated or revoked it, and when. The **Edit**
+button of the details edits it.
 
 ## Adding a Certificate {#adding-a-certificate}
 
@@ -139,9 +140,9 @@ validity period is never trusted, and a server does not accept an expired certif
 
 ## Usages {#usages}
 
-The **Used by** column of the list shows how many South connectors, North connectors, history queries, the web server
-and the registration with OIAnalytics select each entry, and the details of the entry list them, each with a link to its
-page. The **Usage** filter shows the entries used, or the unused ones to clean up the store.
+The **Used by** column of the list shows how many South connectors, North connectors, history queries and parts of the
+engine (the web server and the registration with OIAnalytics) select each entry; selecting it, or the details of the
+entry, lists them, each with a link to its page. The **Usage** filter shows the entries used, or the unused ones to clean up the store.
 
 ## Revoking a Certificate {#revoking-a-certificate}
 
