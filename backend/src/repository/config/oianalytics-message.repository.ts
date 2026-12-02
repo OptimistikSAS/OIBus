@@ -88,6 +88,12 @@ export default class OIAnalyticsMessageRepository {
       .map(result => this.toMessage(result as Record<string, string>));
   }
 
+  /** The number of messages still to send */
+  countPending(): number {
+    const query = `SELECT COUNT(*) AS count FROM ${OIANALYTICS_MESSAGE_TABLE} WHERE status = 'PENDING';`;
+    return (this.database.prepare(query).get() as { count: number }).count;
+  }
+
   /** The messages still to send, oldest first: the order they are sent in. */
   listPending(): Array<OIAnalyticsMessage> {
     const query = `SELECT * FROM ${OIANALYTICS_MESSAGE_TABLE} WHERE status = 'PENDING' ORDER BY created_at ASC, ROWID ASC;`;

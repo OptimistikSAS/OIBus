@@ -72,6 +72,7 @@ function makeRepositoryServiceMock(engineSettings: unknown, cryptoSettings: unkn
     southCacheRepository: {},
     southMetricsRepository: {},
     northMetricsRepository: {},
+    metricsHistoryRepository: {},
     oianalyticsCommandRepository: {},
     engineMetricsRepository: {},
     southItemGroupRepository: {},
@@ -99,6 +100,7 @@ describe('index.ts bootstrap()', () => {
   let oianalyticsSessionServiceMock: ReturnType<typeof makeServiceMock>;
   let oianalyticsMessageServiceMock: { start: ReturnType<typeof mock.fn>; stop: ReturnType<typeof mock.fn> };
   let cleanupServiceMock: ReturnType<typeof makeServiceMock>;
+  let metricsHistoryServiceMock: ReturnType<typeof makeServiceMock>;
   let oianalyticsRegistrationServiceMock: { start: ReturnType<typeof mock.fn>; stop: ReturnType<typeof mock.fn> };
   let createOwnerOnlyFileMock: ReturnType<typeof mock.fn>;
 
@@ -120,6 +122,7 @@ describe('index.ts bootstrap()', () => {
     oianalyticsSessionServiceMock = makeServiceMock();
     oianalyticsMessageServiceMock = { start: mock.fn(), stop: mock.fn(async () => undefined) };
     cleanupServiceMock = makeServiceMock();
+    metricsHistoryServiceMock = makeServiceMock();
     oianalyticsRegistrationServiceMock = { start: mock.fn(), stop: mock.fn() };
 
     mockModule(nodeRequire, './service/utils', {
@@ -289,11 +292,21 @@ describe('index.ts bootstrap()', () => {
     });
 
     const cleanMock = cleanupServiceMock;
-    mockModule(nodeRequire, './service/audit-cleanup.service', {
+    mockModule(nodeRequire, './service/retention-cleanup.service', {
       __esModule: true,
-      default: class FakeAuditCleanupService {
+      default: class FakeRetentionCleanupService {
         start = async () => undefined;
         stop = async () => undefined;
+      }
+    });
+
+    const metricsHistoryMock = metricsHistoryServiceMock;
+    mockModule(nodeRequire, './service/metrics/metrics-history.service', {
+      __esModule: true,
+      default: class FakeMetricsHistoryService {
+        constructor() {
+          Object.assign(this, metricsHistoryMock);
+        }
       }
     });
 
@@ -356,6 +369,7 @@ describe('index.ts bootstrap()', () => {
     assert.equal(oibusServiceMock.start.mock.calls.length, 1);
     assert.equal(oianalyticsCommandServiceMock.start.mock.calls.length, 1);
     assert.equal(cleanupServiceMock.start.mock.calls.length, 1);
+    assert.equal(metricsHistoryServiceMock.start.mock.calls.length, 1);
   });
 
   it('creates the configuration and crypto databases for their owner only', async () => {
@@ -425,6 +439,7 @@ describe('index.ts bootstrap()', () => {
     assert.equal(oianalyticsMessageServiceMock.stop.mock.calls.length, 1);
     assert.equal(webServerMock.stop.mock.calls.length, 1);
     assert.equal(cleanupServiceMock.stop.mock.calls.length, 1);
+    assert.equal(metricsHistoryServiceMock.stop.mock.calls.length, 1);
     assert.equal(oianalyticsRegistrationServiceMock.stop.mock.calls.length, 1);
     assert.equal(loggerServiceMock.stop.mock.calls.length, 1);
     assert.equal(exitMock.mock.calls.length, 1);

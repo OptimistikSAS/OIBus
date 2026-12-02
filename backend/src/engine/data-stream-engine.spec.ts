@@ -11,6 +11,7 @@ import type { CacheContentUpdateCommand, CacheSearchParam, HistoryQueryMetrics }
 
 import type { ConfigurationWorkflowEntity } from '../model/configuration-workflow.model';
 import type { HistoryQueryEntity, HistoryQueryEntityLight } from '../model/histor-query.model';
+import type { NorthPeriodCounters, SouthPeriodCounters } from '../model/metrics-history.model';
 import type { NorthConnectorEntity, NorthConnectorEntityLight } from '../model/north-connector.model';
 import type { ScanMode } from '../model/scan-mode.model';
 import type { SouthConnectorEntity, SouthConnectorEntityLight } from '../model/south-connector.model';
@@ -101,6 +102,32 @@ const northList: Array<NorthConnectorEntityLight> = testData.north.list;
 const southList: Array<SouthConnectorEntityLight> = testData.south.list.slice(0, 2);
 const historyList: Array<HistoryQueryEntityLight> = testData.historyQueries.listLight;
 
+const idleSouthCounters: SouthPeriodCounters = {
+  valuesRetrieved: 0,
+  filesRetrieved: 0,
+  runCount: 0,
+  runFailures: 0,
+  runDurationMax: null,
+  lastRetrieval: null,
+  newestValueTimestamp: null,
+  disconnections: 0,
+  connectedDuration: 0
+};
+const idleNorthCounters: NorthPeriodCounters = {
+  runCount: 0,
+  runDurationMax: null,
+  contentsSent: 0,
+  elementsSent: 0,
+  bytesSent: 0,
+  sendFailures: 0,
+  contentsArchived: 0,
+  deliveryDelayCount: 0,
+  deliveryDelayAverage: null,
+  deliveryDelayMax: null,
+  disconnections: 0,
+  connectedDuration: 0
+};
+
 const loggedError = (text: string) => logger.error.mock.calls.some(c => String(c.arguments[0]).includes(text));
 const givenScanModes = (...scanModes: Array<ScanMode>) => scanModeRepository.findAll.mock.mockImplementation(() => scanModes);
 const fireCron = () => mocks.cron.CronJob.mock.calls[0].arguments[1]();
@@ -149,8 +176,8 @@ describe('DataStreamEngine', () => {
     Object.assign(mocks.history, fresh.history);
     Object.assign(mocks.cron, fresh.cron);
 
-    northConnectorMetricsService = createMock<NorthConnectorMetricsService>();
-    southConnectorMetricsService = createMock<SouthConnectorMetricsService>();
+    northConnectorMetricsService = createMock<NorthConnectorMetricsService>({ takePeriodCounters: () => idleNorthCounters });
+    southConnectorMetricsService = createMock<SouthConnectorMetricsService>({ takePeriodCounters: () => idleSouthCounters });
     historyQueryMetricsService = createMock<HistoryQueryMetricsService>({ metrics: { north: {} } as HistoryQueryMetrics });
 
     mockedNorth1 = new NorthConnectorMock(testData.north.list[0]);
@@ -821,6 +848,102 @@ describe('DataStreamEngine', () => {
         assert.strictEqual(spyUpdateNorthConfig.mock.calls.length, 0);
         assert.strictEqual(spyReloadHistoryQuery.mock.calls.length, 0);
       });
+    });
+  });
+
+  describe('Metrics history', () => {
+    const period = testData.constants.dates.DATE_1;
+
+    it('should take the period metrics of the enabled connectors and of the disabled ones which did something', () => {
+      const activeSouthCounters = { ...idleSouthCounters, valuesRetrieved: 3 };
+      const northCounters = { ...idleNorthCounters, runCount: 1, runDurationMax: 10, contentsSent: 1, elementsSent: 2, bytesSent: 3 };
+      const enabledNorth = createMock<NorthConnectorMetricsService>({
+        takePeriodCounters: () => northCounters,
+        getCacheSizes: () => ({ cache: 1, error: 2, archive: 3 }),
+        // cached one minute before now
+        getCacheQueue: () => ({ contents: 4, oldestCreatedAt: '2021-01-01T23:59:00.000Z' })
+      });
+      const idleDisabledNorth = createMock<NorthConnectorMetricsService>({ takePeriodCounters: () => idleNorthCounters });
+      const idleDisabledSouth = createMock<SouthConnectorMetricsService>({ takePeriodCounters: () => idleSouthCounters });
+      engine['southConnectors'].set('s1', {
+        south: new SouthConnectorMock({ ...testData.south.list[0], enabled: true }),
+        metrics: createMock<SouthConnectorMetricsService>({ takePeriodCounters: () => idleSouthCounters })
+      });
+      engine['southConnectors'].set('s2', {
+        south: new SouthConnectorMock({ ...testData.south.list[0], enabled: false }),
+        metrics: createMock<SouthConnectorMetricsService>({ takePeriodCounters: () => activeSouthCounters })
+      });
+      engine['southConnectors'].set('s3', {
+        south: new SouthConnectorMock({ ...testData.south.list[0], enabled: false }),
+        metrics: idleDisabledSouth
+      });
+      engine['northConnectors'].set('n1', {
+        north: new NorthConnectorMock({ ...testData.north.list[0], enabled: true }),
+        metrics: enabledNorth
+      });
+      engine['northConnectors'].set('n2', {
+        north: new NorthConnectorMock({ ...testData.north.list[0], enabled: false }),
+        metrics: idleDisabledNorth
+      });
+
+      assert.deepStrictEqual(engine.takeConnectorPeriodMetrics(period), {
+        souths: [
+          { southId: 's1', periodStart: period, ...idleSouthCounters },
+          { southId: 's2', periodStart: period, ...activeSouthCounters }
+        ],
+        norths: [
+          {
+            northId: 'n1',
+            periodStart: period,
+            ...northCounters,
+            contentsWaiting: 4,
+            oldestContentAge: 60_000,
+            cacheSize: 1,
+            errorSize: 2,
+            archiveSize: 3
+          }
+        ]
+      });
+      assert.strictEqual(idleDisabledSouth.takePeriodCounters.mock.calls.length, 1);
+      assert.strictEqual(idleDisabledNorth.takePeriodCounters.mock.calls.length, 1);
+      assert.strictEqual(idleDisabledNorth.getCacheSizes.mock.calls.length, 0);
+    });
+
+    it('should keep what the deleted connectors did during the period', async () => {
+      await engine.start(northList.slice(0, 1), southList.slice(0, 1), []);
+      const southCounters = { ...idleSouthCounters, valuesRetrieved: 5 };
+      const northCounters = { ...idleNorthCounters, runCount: 2, contentsSent: 2 };
+      southConnectorMetricsService.takePeriodCounters.mock.mockImplementationOnce(() => southCounters);
+      northConnectorMetricsService.takePeriodCounters.mock.mockImplementationOnce(() => northCounters);
+
+      await engine.deleteSouth(testData.south.list[0]);
+      await engine.deleteNorth(testData.north.list[0]);
+
+      assert.deepStrictEqual(engine.takeConnectorPeriodMetrics(period), {
+        souths: [{ southId: testData.south.list[0].id, periodStart: period, ...southCounters }],
+        norths: [
+          {
+            northId: testData.north.list[0].id,
+            periodStart: period,
+            ...northCounters,
+            contentsWaiting: 0,
+            oldestContentAge: null,
+            cacheSize: 0,
+            errorSize: 0,
+            archiveSize: 0
+          }
+        ]
+      });
+      assert.deepStrictEqual(engine.takeConnectorPeriodMetrics(period), { souths: [], norths: [] });
+    });
+
+    it('should not keep the deleted connectors which did nothing during the period', async () => {
+      await engine.start(northList.slice(0, 1), southList.slice(0, 1), []);
+
+      await engine.deleteSouth(testData.south.list[0]);
+      await engine.deleteNorth(testData.north.list[0]);
+
+      assert.deepStrictEqual(engine.takeConnectorPeriodMetrics(period), { souths: [], norths: [] });
     });
   });
 

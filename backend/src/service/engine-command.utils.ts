@@ -74,6 +74,7 @@ export const toEngineLoggerCommand = (
   secrets: Pick<EngineSecrets, 'lokiPassword'>
 ): EngineLoggerCommand => ({
   auditRetentionDuration: command.auditRetentionDuration,
+  metricsRetentionDuration: command.metricsRetentionDuration,
   console: { level: command.console.level },
   file: { level: command.file.level, maxFileSize: command.file.maxFileSize, numberOfFiles: command.file.numberOfFiles },
   database: { level: command.database.level, maxNumberOfLogs: command.database.maxNumberOfLogs },
@@ -93,9 +94,10 @@ export const toEngineSettingsCommand = (
   secrets: EngineSecrets,
   current: { webServer: EngineWebServerCommand; proxyServer: EngineProxyCommand }
 ): EngineSettingsCommand => {
-  const { auditRetentionDuration: _, ...logger } = toEngineLoggerCommand(command.logger, secrets);
+  const { auditRetentionDuration: _audit, metricsRetentionDuration: _metrics, ...logger } = toEngineLoggerCommand(command.logger, secrets);
   return {
     auditRetentionDuration: command.auditRetentionDuration,
+    metricsRetentionDuration: command.metricsRetentionDuration,
     general: { name: command.general.name, description: command.general.description },
     webServer: toEngineWebServerCommand(command.webServer, current.webServer),
     proxyServer: toEngineProxyCommand(command.proxyServer, secrets, current.proxyServer),

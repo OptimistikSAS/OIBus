@@ -107,6 +107,8 @@ export default class SouthMQTT extends SouthConnector<SouthMQTTSettings, SouthMQ
           this.logger.debug('MQTT Client intentionally disconnected');
         } else {
           this.logger.debug(`MQTT Client closed unintentionally`);
+          // Reconnects without disconnecting: the lost connection is reported here
+          this.metricsEvent.emit('disconnect', { expected: false });
           this.reconnectTimeout = setTimeout(this.connect.bind(this), this.connector.settings.reconnectPeriod);
         }
       });

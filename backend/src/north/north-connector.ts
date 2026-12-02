@@ -48,6 +48,8 @@ export interface NorthMetricsEvents {
   /** Size delta of a file just added to the cache (counter increment). */
   'cache-content-size': number;
   connect: { lastConnection: Instant };
+  /** The connector disconnects: expected when it is stopping, a lost connection otherwise */
+  disconnect: { expected: boolean };
   'run-start': { lastRunStart: Instant };
   'run-end': { lastRunDuration: number; metadata: CacheMetadata; action: 'sent' | 'errored' | 'archived' };
 }
@@ -135,6 +137,11 @@ export default abstract class NorthConnector<T extends NorthSettings> {
   /** Live cache/error/archive folder sizes, read from the cache service (the authoritative source). */
   getCacheSizes(): CacheSize {
     return this.cacheService.getCacheContentSizes();
+  }
+
+  /** The number of contents waiting in the cache to be sent, and the creation time of the oldest one */
+  getCacheQueue(): { contents: number; oldestCreatedAt: Instant | null } {
+    return this.cacheService.getQueueState();
   }
 
   /**
@@ -847,6 +854,7 @@ export default abstract class NorthConnector<T extends NorthSettings> {
    * internal timers cleanly.
    */
   disconnect(): Promise<void> {
+    this.metricsEvent.emit('disconnect', { expected: this.stopping });
     this.cacheService.stop();
     this.logger.info(`"${this.connector.name}" (${this.connector.id}) disconnected`);
     return Promise.resolve();

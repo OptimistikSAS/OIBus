@@ -771,6 +771,28 @@ describe('OIBus Service', () => {
     assert.strictEqual(command.loki.password, '');
   });
 
+  it('should keep the metrics retention duration when the logger command does not carry it', async () => {
+    const command = JSON.parse(JSON.stringify(testData.engine.loggerCommand));
+    delete command.metricsRetentionDuration;
+    engineRepository.get.mock.mockImplementation(() => testData.engine.settings);
+
+    await service.updateEngineLogger(command, testData.users.list[0].id);
+
+    assert.strictEqual(
+      engineRepository.updateLogger.mock.calls[0].arguments[0].metricsRetentionDuration,
+      testData.engine.settings.metricsRetentionDuration
+    );
+  });
+
+  it('should keep the metrics history forever when the logger command sets its retention to null', async () => {
+    const command = { ...JSON.parse(JSON.stringify(testData.engine.loggerCommand)), metricsRetentionDuration: null };
+    engineRepository.get.mock.mockImplementation(() => testData.engine.settings);
+
+    await service.updateEngineLogger(command, testData.users.list[0].id);
+
+    assert.strictEqual(engineRepository.updateLogger.mock.calls[0].arguments[0].metricsRetentionDuration, null);
+  });
+
   it('should correctly restart OIBus', async () => {
     const processExitSpy = mock.method(process, 'exit', mock.fn());
 
@@ -1145,6 +1167,7 @@ describe('OIBus Service', () => {
         version: engineSettings.version,
         launcherVersion: engineSettings.launcherVersion,
         auditRetentionDuration: engineSettings.auditRetentionDuration,
+        metricsRetentionDuration: engineSettings.metricsRetentionDuration,
         general: {
           name: engineSettings.general.name,
           description: engineSettings.general.description

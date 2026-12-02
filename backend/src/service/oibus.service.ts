@@ -376,7 +376,15 @@ export default class OIBusService {
     await this.validator.validate(engineLoggerSchema, command);
     const oldEngineSettings = this.getEngineSettings();
     this.engineRepository.updateLogger(
-      toEngineLoggerCommand(command, { lokiPassword: encryptedOrCurrent(command.loki.password, oldEngineSettings.logger.loki.password) }),
+      toEngineLoggerCommand(
+        // An OIAnalytics not aware of the metrics retention yet does not send it: the current one is kept
+        {
+          ...command,
+          metricsRetentionDuration:
+            command.metricsRetentionDuration === undefined ? oldEngineSettings.metricsRetentionDuration : command.metricsRetentionDuration
+        },
+        { lokiPassword: encryptedOrCurrent(command.loki.password, oldEngineSettings.logger.loki.password) }
+      ),
       updatedBy
     );
     const settings = this.getEngineSettings();
@@ -654,6 +662,7 @@ export const toEngineSettingsDTO = (engineSettings: EngineSettings, getUserInfo:
     version: engineSettings.version,
     launcherVersion: engineSettings.launcherVersion,
     auditRetentionDuration: engineSettings.auditRetentionDuration,
+    metricsRetentionDuration: engineSettings.metricsRetentionDuration,
     general: {
       name: engineSettings.general.name,
       description: engineSettings.general.description

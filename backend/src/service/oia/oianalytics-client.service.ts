@@ -2,6 +2,8 @@ import { createReadStream, createWriteStream } from 'node:fs';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
+import { DateTime } from 'luxon';
+
 import { OIBusInfo, RegistrationSettingsCommandDTO } from '../../../shared/model/api/engine.model';
 import { Instant } from '../../../shared/model/common/types';
 import { PresentedServerIdentity, ServerIdentity } from '../../../shared/model/domain/server-identity.model';
@@ -104,6 +106,9 @@ export const toFormRegistration = (command: RegistrationSettingsCommandDTO): OIA
 
 export default class OIAnalyticsClient {
   private pending: PresentedServerIdentity | null = null;
+  // The requests sent with the saved registration since the metrics history last took them (see takeLinkStatistics)
+  private linkStatistics = { requests: 0, failedRequests: 0 };
+  private lastContact: Instant | null = null;
 
   constructor(private readonly store: TrustStore) {}
 
@@ -113,6 +118,27 @@ export default class OIAnalyticsClient {
    */
   get pendingServerIdentity(): PresentedServerIdentity | null {
     return this.pending;
+  }
+
+  /** Counts a request sent with the saved registration (not a test of settings not saved yet) for the metrics history */
+  private countRequest(saved: boolean, ok: boolean): void {
+    if (!saved) return;
+    this.linkStatistics.requests += 1;
+    if (ok) {
+      this.lastContact = DateTime.now().toUTC().toISO()!;
+    } else {
+      this.linkStatistics.failedRequests += 1;
+    }
+  }
+
+  /**
+   * The requests sent to OIAnalytics (and those which failed: no answer, or an error status) since the previous call, and
+   * when OIAnalytics last answered successfully
+   */
+  takeLinkStatistics(): { requests: number; failedRequests: number; lastContact: Instant | null } {
+    const statistics = { ...this.linkStatistics, lastContact: this.lastContact };
+    this.linkStatistics = { requests: 0, failedRequests: 0 };
+    return statistics;
   }
 
   /** Forget the identity refused, when no request is sent to OIAnalytics anymore (OIBus unregistered) */
@@ -152,11 +178,13 @@ export default class OIAnalyticsClient {
     try {
       response = await HTTPRequest(url, { ...options, tls: tlsServerTrust.tls() });
     } catch (error: unknown) {
+      this.countRequest(saved, false);
       if (await tlsServerTrust.refuseIfNotTrusted(error)) {
         throw toRegistrationNotTrustedError(error);
       }
       throw error;
     }
+    this.countRequest(saved, response.ok);
     if (saved) {
       this.pending = null;
     }

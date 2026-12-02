@@ -28,6 +28,37 @@ type HistoryQueryWarning = 'missing-time-variable' | 'inline-offset';
 interface HistoryRunState {
   cancelled: boolean;
 }
+/**
+ * The newest `timestamp` field of records, as a UTC ISO instant, null when none carries a valid one. Timestamps in UTC
+ * (ending with `Z`, as OIBus produces them) are compared as text, so that a large batch is not parsed record by record;
+ * a batch with other offsets is parsed.
+ */
+export const newestTimestamp = (records: Array<OIBusRecord>): Instant | null => {
+  let newest: string | null = null;
+  let allUtc = true;
+  for (const record of records) {
+    const timestamp = record.timestamp;
+    if (typeof timestamp !== 'string') continue;
+    allUtc &&= timestamp.endsWith('Z');
+    if (newest === null || timestamp > newest) {
+      newest = timestamp;
+    }
+  }
+  if (newest === null) return null;
+  if (!allUtc) {
+    let newestMillis: number | null = null;
+    for (const record of records) {
+      const parsed = typeof record.timestamp === 'string' ? DateTime.fromISO(record.timestamp) : null;
+      if (parsed?.isValid && (newestMillis === null || parsed.toMillis() > newestMillis)) {
+        newestMillis = parsed.toMillis();
+      }
+    }
+    return newestMillis === null ? null : DateTime.fromMillis(newestMillis).toUTC().toISO();
+  }
+  const parsed = DateTime.fromISO(newest);
+  return parsed.isValid ? parsed.toUTC().toISO() : null;
+};
+
 // Maximum time stop() waits for the history queries in flight, see SouthConnector.waitForHistoryRuns
 const HISTORY_RUN_STOP_TIMEOUT_MS = 10_000;
 
@@ -36,6 +67,10 @@ export interface SouthMetricsEvents {
   connect: { lastConnection: Instant };
   'run-start': { lastRunStart: Instant };
   'run-end': { lastRunDuration: number };
+  // Emitted at the end of every run, even when runs overlap (unlike run-end): failed when a query threw
+  'run-complete': { runDuration: number; failed: boolean };
+  // Emitted when the connector disconnects: expected when it is stopping, a lost connection otherwise
+  disconnect: { expected: boolean };
   'history-query-interval': {
     currentIntervalStart: Instant;
     currentIntervalEnd: Instant;
@@ -53,7 +88,8 @@ export interface SouthMetricsEvents {
   // UI would otherwise have no boundary event to show progress moving to the next item.
   'history-query-item-start': { itemName: string; currentItemNumber: number; numberOfItems: number };
   // a file (e.g. MQTT payloads) has no record, hence the `| null`.
-  'add-values': { numberOfValuesRetrieved: number; lastValueRetrieved: OIBusRecord | null };
+  // newestValueTimestamp: the newest `timestamp` field of the records retrieved, null when none carries one
+  'add-values': { numberOfValuesRetrieved: number; lastValueRetrieved: OIBusRecord | null; newestValueTimestamp: Instant | null };
   'add-file': { lastFileRetrieved: string };
 }
 import type { ILogger } from '../model/logger.model';
@@ -561,10 +597,12 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
       lastRunStart: runStart.toUTC().toISO()!
     });
 
+    let failed = false;
     if (this.hasDirectQuery()) {
       try {
         await this.directQueryHandler(items);
       } catch (error: unknown) {
+        failed = true;
         this.logger.error(workUnitLogCtx(items), `Error when querying items with direct access: ${getErrorMessage(error)}`);
       }
     }
@@ -584,17 +622,18 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
         const now = DateTime.now().toUTC();
         await this.historyQueryHandler(items, now.minus((maxReadInterval || 3600) * 1000).toISO() as Instant, now.toISO() as Instant);
       } catch (error: unknown) {
+        failed = true;
         this.logger.error(workUnitLogCtx(items), `Error when querying items with history capabilities: ${getErrorMessage(error)}`);
       }
     }
 
+    const runDuration = DateTime.now().toMillis() - runStart.toMillis();
+    this.metricsEvent.emit('run-complete', { runDuration, failed });
     // With runs in parallel, the last run duration is the one of the most recently started run that has ended, as
     // the last run start is the one of the most recently started run
     if (!this.lastEndedRunStart || runStart >= this.lastEndedRunStart) {
       this.lastEndedRunStart = runStart;
-      this.metricsEvent.emit('run-end', {
-        lastRunDuration: DateTime.now().toMillis() - runStart.toMillis()
-      });
+      this.metricsEvent.emit('run-end', { lastRunDuration: runDuration });
     }
   }
 
@@ -1081,7 +1120,8 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
       );
       this.metricsEvent.emit('add-values', {
         numberOfValuesRetrieved: data.content.length,
-        lastValueRetrieved: data.content[data.content.length - 1]
+        lastValueRetrieved: data.content[data.content.length - 1],
+        newestValueTimestamp: newestTimestamp(data.content)
       });
     }
   }
@@ -1110,7 +1150,8 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
       // carry no "last value" (no record).
       this.metricsEvent.emit('add-values', {
         numberOfValuesRetrieved: 1,
-        lastValueRetrieved: null
+        lastValueRetrieved: null,
+        newestValueTimestamp: null
       });
     } else {
       this.metricsEvent.emit('add-file', {
@@ -1127,6 +1168,7 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
    * Idempotent — safe to call when already disconnected.
    */
   disconnect(): Promise<void> {
+    this.metricsEvent.emit('disconnect', { expected: this.stopping });
     // Anything still sitting in the queue never got its run() called - settle its promise anyway so
     // a caller awaiting it (e.g. a manual "run now" HTTP request) doesn't hang forever.
     for (const task of this.taskQueue) {

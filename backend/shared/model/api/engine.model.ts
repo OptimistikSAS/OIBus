@@ -43,6 +43,13 @@ export interface EngineSettingsDTO extends BaseEntity {
   auditRetentionDuration: number | null;
 
   /**
+   * Number of days the metrics history (engine metrics, log counts, connector throughput and cache sizes) is kept
+   * before being pruned. `null` (or 0) means the metrics history is kept forever.
+   * @example 30
+   */
+  metricsRetentionDuration: number | null;
+
+  /**
    * General engine settings.
    */
   general: {
@@ -531,6 +538,13 @@ export interface EngineSettingsCommandDTO {
    * @example 90
    */
   auditRetentionDuration: number | null;
+
+  /**
+   * Number of days the metrics history (engine metrics, log counts, connector throughput and cache sizes) is kept
+   * before being pruned. `null` (or 0) means the metrics history is kept forever.
+   * @example 30
+   */
+  metricsRetentionDuration: number | null;
 }
 
 /**
@@ -663,6 +677,13 @@ export interface EngineLoggerCommandDTO {
    * @example 90
    */
   auditRetentionDuration: number | null;
+
+  /**
+   * Number of days the metrics history (engine metrics, log counts, connector throughput and cache sizes) is kept
+   * before being pruned. `null` (or 0) means the metrics history is kept forever.
+   * @example 30
+   */
+  metricsRetentionDuration: number | null;
 
   /**
    * Console logging configuration.

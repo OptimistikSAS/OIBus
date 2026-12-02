@@ -318,7 +318,7 @@ const historyQueryEntry = Joi.object({
  * update endpoint, since an import writes all of them at once.
  */
 const importedEngineLoggerSchema = engineLoggerSchema.fork(
-  ['auditRetentionDuration', 'console', 'file', 'database', 'loki', 'oia', 'syslog'],
+  ['auditRetentionDuration', 'metricsRetentionDuration', 'console', 'file', 'database', 'loki', 'oia', 'syslog'],
   schema => schema.required()
 );
 

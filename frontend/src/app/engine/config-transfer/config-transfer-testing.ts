@@ -64,6 +64,7 @@ export const configImportPreview: ConfigImportPreviewDTO = {
       settings: {
         general: { name: 'OIBus', description: null },
         auditRetentionDuration: 90,
+        metricsRetentionDuration: 30,
         webServer: { port: 2224, authTokenDuration: '7d' },
         proxyServer: {
           enabled: true,
@@ -74,6 +75,7 @@ export const configImportPreview: ConfigImportPreviewDTO = {
         },
         logger: {
           auditRetentionDuration: 90,
+          metricsRetentionDuration: 30,
           console: { level: 'info' },
           file: { level: 'debug', maxFileSize: 50, numberOfFiles: 5 },
           database: { level: 'info', maxNumberOfLogs: 100_000 },

@@ -373,8 +373,13 @@ describe('NorthConnector', () => {
   });
 
   it('should properly disconnect', async () => {
+    const disconnectListener = mock.fn();
+    north.metricsEvent.on('disconnect', disconnectListener);
+
     await north.disconnect();
     assert.ok(logged(logger.info, `"${testData.north.list[0].name}" (${testData.north.list[0].id}) disconnected`));
+    // Not stopping: a lost connection
+    assert.deepStrictEqual(disconnectListener.mock.calls[0].arguments, [{ expected: false }]);
   });
 
   it('should properly stop', async () => {
@@ -1268,6 +1273,11 @@ describe('NorthConnector', () => {
     cacheService.getCacheContentSizes.mock.mockImplementation(() => ({ cache: 10, error: 20, archive: 30 }));
     assert.deepStrictEqual(north.getCacheSizes(), { cache: 10, error: 20, archive: 30 });
     assert.strictEqual(cacheService.getCacheContentSizes.mock.calls.length, 1);
+  });
+
+  it('should get the cache queue from the cache service', () => {
+    cacheService.getQueueState.mock.mockImplementation(() => ({ contents: 2, oldestCreatedAt: testData.constants.dates.DATE_1 }));
+    assert.deepStrictEqual(north.getCacheQueue(), { contents: 2, oldestCreatedAt: testData.constants.dates.DATE_1 });
   });
 
   it('should resolve an oianalytics-setpoint transformer and only keep the first one found', () => {

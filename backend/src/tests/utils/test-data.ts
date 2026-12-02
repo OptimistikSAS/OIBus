@@ -1537,6 +1537,7 @@ const engineSettings: EngineSettings = {
   version: '3.4.9',
   launcherVersion: '3.4.9',
   auditRetentionDuration: null,
+  metricsRetentionDuration: 30,
   general: {
     name: 'OIBus',
     description: 'OIBus of the test plant'
@@ -1641,6 +1642,7 @@ const engineProxyCommand: EngineProxyCommandDTO = {
 };
 const engineLoggerCommand: EngineLoggerCommandDTO = {
   auditRetentionDuration: 90,
+  metricsRetentionDuration: 30,
   console: {
     level: 'silent'
   },
@@ -1674,6 +1676,7 @@ const engineLoggerCommand: EngineLoggerCommandDTO = {
 const engineSettingsCommand: EngineSettingsCommandDTO = {
   general: { name: 'updated OIBus', description: 'updated description' },
   auditRetentionDuration: null,
+  metricsRetentionDuration: null,
   webServer: { port: 2223, authTokenDuration: '7d' },
   proxyServer: {
     enabled: true,

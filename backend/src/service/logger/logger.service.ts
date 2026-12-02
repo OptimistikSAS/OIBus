@@ -8,11 +8,15 @@ import { ScopeType } from '../../../shared/model/domain/logs.model';
 
 import { EngineSettings } from '../../model/engine.model';
 import type { ILogger } from '../../model/logger.model';
+import type { LogCountsPeriod } from '../../model/metrics-history.model';
 import { OIAnalyticsRegistration } from '../../model/oianalytics-registration.model';
 import { encryptionService } from '../encryption.service';
 import FileCleanupService from './file-cleanup.service';
 
 const LOG_DB_NAME = 'logs.db';
+
+/** The warnings and errors logged by a scope (scopeId is empty for the internal scopes logging without an id) */
+export type LogCounts = Omit<LogCountsPeriod, 'periodStart'>;
 const LOG_FILE_NAME = 'journal.log';
 
 /**
@@ -91,12 +95,15 @@ class LoggerProxy implements ILogger {
     this.current?.info(obj, msg, ...args);
   }
   warn(obj: unknown, msg?: string, ...args: Array<unknown>): void {
+    this.service.countLog('warn', this.bindings);
     this.current?.warn(obj, msg, ...args);
   }
   error(obj: unknown, msg?: string, ...args: Array<unknown>): void {
+    this.service.countLog('error', this.bindings);
     this.current?.error(obj, msg, ...args);
   }
   fatal(obj: unknown, msg?: string, ...args: Array<unknown>): void {
+    this.service.countLog('error', this.bindings);
     this.current?.fatal(obj, msg, ...args);
   }
   isLevelEnabled(level: string): boolean {
@@ -129,6 +136,8 @@ class LoggerService {
   private _transport: ReturnType<typeof pino.transport> | null = null;
   private _stopInFlight: Promise<void> | null = null;
   fileCleanUpService: FileCleanupService | null = null;
+  // Warnings and errors logged by each scope since the metrics history last took them (see takeLogCounts)
+  private _logCounts = new Map<string, LogCounts>();
 
   // Stable proxy for the default 'internal' scope. Non-null from construction;
   // drops logs silently until start() is called.
@@ -251,6 +260,34 @@ class LoggerService {
 
     this.fileCleanUpService = new FileCleanupService(this._folder, this.logger, LOG_FILE_NAME, engineSettings.logger.file.numberOfFiles);
     await this.fileCleanUpService.start();
+  }
+
+  /**
+   * Counts a warning or an error (fatal included) logged by a scope, whatever the level of the transports: they are
+   * counted before pino filters them.
+   */
+  countLog(level: 'warn' | 'error', bindings: Record<string, unknown>): void {
+    const scopeType = bindings.scopeType as ScopeType;
+    const scopeId = (bindings.scopeId as string | undefined) ?? '';
+    const key = `${scopeType}\0${scopeId}`;
+    let counts = this._logCounts.get(key);
+    if (!counts) {
+      counts = { scopeType, scopeId, scopeName: null, warnCount: 0, errorCount: 0 };
+      this._logCounts.set(key, counts);
+    }
+    counts.scopeName = (bindings.scopeName as string | undefined) ?? counts.scopeName;
+    if (level === 'warn') {
+      counts.warnCount += 1;
+    } else {
+      counts.errorCount += 1;
+    }
+  }
+
+  /** Returns the warnings and errors logged by each scope since the previous call, and starts counting again */
+  takeLogCounts(): Array<LogCounts> {
+    const counts = [...this._logCounts.values()];
+    this._logCounts = new Map();
+    return counts;
   }
 
   /**

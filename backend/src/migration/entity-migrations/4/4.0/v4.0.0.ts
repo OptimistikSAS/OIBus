@@ -155,7 +155,8 @@ export const STEPS: Array<(knex: Knex) => Promise<void>> = [
   addTrustedServerEntries,
   addTrustedCertificates,
   useTrustedCertificates,
-  addCertificatePurposesAndRevocation
+  addCertificatePurposesAndRevocation,
+  addMetricsRetention
 ];
 
 export async function up(knex: Knex): Promise<void> {
@@ -273,6 +274,7 @@ export async function down(knex: Knex): Promise<void> {
   await dropColumns(knex, SOUTH_ITEMS_TABLE, ['created_by_workflow_id', 'disabled_reason']);
   await knex.schema.dropTableIfExists(CONFIGURATION_WORKFLOWS_TABLE);
 
+  await dropColumns(knex, ENGINES_TABLE, ['metrics_retention_duration']);
   await knex.schema.dropTableIfExists(AUDIT_LOGS_TABLE);
   await dropColumns(knex, ENGINES_TABLE, ['audit_retention_duration']);
 
@@ -638,6 +640,17 @@ export async function addAuditTrail(knex: Knex): Promise<void> {
   });
 
   await knex(ENGINES_TABLE).update({ audit_retention_duration: 90 });
+}
+
+/**
+ * Adds `engines.metrics_retention_duration`, the number of days the metrics history of metrics.db is kept before being
+ * pruned (null/0 meaning "keep forever"), set to 30 on the existing row.
+ */
+export async function addMetricsRetention(knex: Knex): Promise<void> {
+  await knex.schema.alterTable(ENGINES_TABLE, table => {
+    table.integer('metrics_retention_duration').nullable();
+  });
+  await knex(ENGINES_TABLE).update({ metrics_retention_duration: 30 });
 }
 
 /**

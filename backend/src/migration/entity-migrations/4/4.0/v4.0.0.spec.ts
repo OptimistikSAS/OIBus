@@ -27,6 +27,7 @@ import {
   addErrorAndArchiveMaxSizes,
   addHttpsSettings,
   addItemAndWorkflowDescriptions,
+  addMetricsRetention,
   addOIAnalyticsReferenceProcess,
   addOPCUATimeoutsAndSubscriptionSettings,
   addRegistrationTokenRefresh,
@@ -6303,5 +6304,57 @@ describe('Entity migration v4.0.0: addCertificatePurposesAndRevocation', () => {
     for (const column of ['format', 'purposes', 'status', 'revoked_at', 'revoked_by', 'revocation_reason']) {
       assert.ok(!columns.includes(column), column);
     }
+  });
+});
+
+describe('Entity migration v4.0.0: addMetricsRetention', () => {
+  const harness = createMigrationSchemaHarness({
+    buildSchema: db => buildSchemaBeforeStep(addMetricsRetention, db)
+  });
+  let db: Knex;
+
+  before(() => harness.before());
+  after(() => harness.after());
+
+  beforeEach(async () => {
+    await harness.beforeEach();
+    db = harness.getDb();
+    await db('engines').insert({
+      id: 'test-engine-id',
+      name: 'Test Engine',
+      port: 2223,
+      auth_token_duration: '7d',
+      log_console_level: 'silent',
+      log_file_level: 'silent',
+      log_file_max_file_size: 50,
+      log_file_number_of_files: 5,
+      log_database_level: 'silent',
+      log_database_max_number_of_logs: 100000,
+      log_loki_level: 'silent',
+      log_loki_interval: 60,
+      log_oia_level: 'silent',
+      log_oia_interval: 10,
+      proxy_enabled: 0,
+      proxy_port: 9000,
+      oibus_version: '3.9.0',
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z'
+    });
+  });
+  afterEach(() => harness.afterEach());
+
+  it('should add a metrics retention duration of 30 days to the existing engine', async () => {
+    await addMetricsRetention(db);
+
+    const engine = await db('engines').where('id', 'test-engine-id').first('metrics_retention_duration');
+    assert.strictEqual(engine.metrics_retention_duration, 30);
+  });
+
+  it('should drop the metrics retention duration column on down', async () => {
+    await runStepsFrom(addMetricsRetention, db);
+    await down(db);
+
+    assert.ok(!(await columnNames(db, 'engines')).includes('metrics_retention_duration'));
+    assert.strictEqual((await db('engines').select('id')).length, 1);
   });
 });
