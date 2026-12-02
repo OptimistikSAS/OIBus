@@ -4,7 +4,8 @@ import { inject, Service, signal } from '@angular/core';
 import { BehaviorSubject, Observable, shareReplay, switchMap } from 'rxjs';
 import { tap } from 'rxjs/operators';
 
-import { ScanModeCommandDTO, ScanModeDTO, ValidatedCronExpression } from '@oibus/shared/api/scan-mode.model';
+import { ScanModeCommandDTO, ScanModeDTO, ScanModeNextExecutionsDTO, ValidatedCronExpression } from '@oibus/shared/api/scan-mode.model';
+import { ScanModeUsage } from '@oibus/shared/domain/scan-mode.model';
 
 /**
  * Service used to interact with the backend for CRUD operations on Scan Modes
@@ -30,6 +31,21 @@ export class ScanModeService {
    */
   list(): Observable<Array<ScanModeDTO>> {
     return this.list$;
+  }
+
+  /**
+   * What uses the scan modes: the souths (their items, groups and workflows), the norths and the history queries
+   */
+  listUsages(): Observable<Array<ScanModeUsage>> {
+    return this.http.get<Array<ScanModeUsage>>(`/api/scan-modes/usages`);
+  }
+
+  /**
+   * The next executions of the scan modes (but the subscription one)
+   * @param count - how many executions for each scan mode
+   */
+  listNextExecutions(count: number): Observable<Array<ScanModeNextExecutionsDTO>> {
+    return this.http.get<Array<ScanModeNextExecutionsDTO>>(`/api/scan-modes/next-executions`, { params: { count } });
   }
 
   /**

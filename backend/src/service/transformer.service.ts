@@ -18,7 +18,7 @@ import { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
 import { NorthSettings } from '../../shared/model/connector/north-settings.model';
 import { InputType, TransformerManifest } from '../../shared/model/connector/transformer-manifest.model';
 import { CacheMetadata } from '../../shared/model/domain/engine.model';
-import { TransformerSearchParam } from '../../shared/model/domain/transformer.model';
+import { TransformerSearchParam, TransformerUsage } from '../../shared/model/domain/transformer.model';
 
 import { CacheMetadataSource } from '../model/engine.model';
 import type { ILogger } from '../model/logger.model';
@@ -113,6 +113,11 @@ export default class TransformerService {
     private oIAnalyticsMessageService: OIAnalyticsMessageService,
     private engine: TransformerReloadEngine
   ) {}
+
+  /** What uses the transformers: the norths and history queries (the unused transformers are absent) */
+  findAllUsages(): Array<TransformerUsage> {
+    return this.transformerRepository.findAllUsages();
+  }
 
   listManifest(): Array<TransformerManifest> {
     return transformerManifestList;

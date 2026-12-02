@@ -12,7 +12,6 @@ import {
 
 import { NgbActiveModal, NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { DateTime, WeekdayNumbers } from 'luxon';
 import { map, Observable, of, switchMap, take } from 'rxjs';
 
 import { ScanModeCommandDTO, ScanModeDTO, ValidatedCronExpression } from '@oibus/shared/api/scan-mode.model';
@@ -27,8 +26,9 @@ import {
 } from '@oibus/shared/domain/scan-mode.model';
 
 import { ScanModeService } from '../../../services/scan-mode.service';
+import { isOvernightWindow, summarizeActivationWindow } from '../../../shared/activation-window-summary';
 import { CurrentUserService } from '../../../shared/current-user.service';
-import { DatetimePipe, formatDateTime } from '../../../shared/datetime.pipe';
+import { DatetimePipe } from '../../../shared/datetime.pipe';
 import { DatetimepickerComponent } from '../../../shared/datetimepicker/datetimepicker.component';
 import { DayOfWeekSelectorComponent } from '../../../shared/form/day-of-week-selector/day-of-week-selector.component';
 import { OI_FORM_VALIDATION_DIRECTIVES } from '../../../shared/form/form-validation-directives';
@@ -375,74 +375,17 @@ export class EditScanModeModalComponent {
     return this.formValue().type === 'interval' && milliseconds !== null && milliseconds >= 10 && milliseconds < 1000;
   });
 
-  /**
-   * Whether the time-of-day window wraps past midnight. A lexicographic comparison is safe because
-   * `<input type="time">` always produces zero-padded "HH:mm".
-   */
-  readonly isOvernight = computed(() => {
-    const { timeStart, timeEnd } = this.formValue().activationWindow;
-    return !!timeStart && !!timeEnd && timeEnd < timeStart;
-  });
+  /** Whether the time-of-day window wraps past midnight. */
+  readonly isOvernight = computed(() => isOvernightWindow(this.formValue().activationWindow));
 
-  /**
-   * Human-readable rendition of the activation window, assembled from independently translated
-   * clauses. Each clause is a whole phrase in its own key so translators can reorder words within
-   * it; the clauses themselves are joined with a translatable separator, since which clauses are
-   * present varies and ngx-translate cannot express that in a single key.
-   */
+  /** Human-readable rendition of the activation window (see `summarizeActivationWindow`) */
   readonly activationWindowSummary = computed(() => {
     const formValue = this.formValue();
     if (!formValue.activationWindowEnabled) {
       return '';
     }
-    const value = formValue.activationWindow;
-    const clauses: Array<string> = [];
-
-    const formatBound = (instant: Instant) => formatDateTime(instant, this.locale, this.timezone, 'medium')!;
-    if (value.start && value.end) {
-      clauses.push(
-        this.translateService.instant('engine.scan-mode.summary.between-dates', {
-          start: formatBound(value.start),
-          end: formatBound(value.end)
-        })
-      );
-    } else if (value.start) {
-      clauses.push(this.translateService.instant('engine.scan-mode.summary.from-date', { start: formatBound(value.start) }));
-    } else if (value.end) {
-      clauses.push(this.translateService.instant('engine.scan-mode.summary.until-date', { end: formatBound(value.end) }));
-    } else {
-      clauses.push(this.translateService.instant('engine.scan-mode.summary.always'));
-    }
-
-    const days = [...(value.daysOfWeek ?? [])].sort((a, b) => a - b);
-    if (days.length > 0 && days.length < 7) {
-      clauses.push(
-        this.translateService.instant('engine.scan-mode.summary.on-days', {
-          days: days.map(day => this.dayLabel(day)).join(this.translateService.instant('engine.scan-mode.summary.day-separator'))
-        })
-      );
-    }
-
-    if (value.timeStart && value.timeEnd) {
-      clauses.push(
-        this.translateService.instant(
-          this.isOvernight() ? 'engine.scan-mode.summary.between-times-overnight' : 'engine.scan-mode.summary.between-times',
-          { start: value.timeStart, end: value.timeEnd, timezone: this.timezone }
-        )
-      );
-    } else {
-      clauses.push(this.translateService.instant('engine.scan-mode.summary.all-day'));
-    }
-
-    return clauses.join(this.translateService.instant('engine.scan-mode.summary.separator'));
+    return summarizeActivationWindow(formValue.activationWindow, this.translateService, this.locale, this.timezone, this.timezone);
   });
-
-  /** Locale-aware short day name, where 0 is Sunday and 6 is Saturday. */
-  private dayLabel(day: number): string {
-    return DateTime.fromObject({ weekday: (day === 0 ? 7 : day) as WeekdayNumbers })
-      .setLocale(this.locale === 'en' ? 'en-GB' : this.locale)
-      .toFormat('ccc');
-  }
 
   /** The human-readable version of the cron expression. */
   readonly humanReadableCron = computed(() => this.cronValidationResponse()?.humanReadableForm ?? '');

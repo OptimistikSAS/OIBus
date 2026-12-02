@@ -118,23 +118,9 @@
         </div>
       }
       <div class="oib-summary-entry oib-summary-wide">
-        <dt translate="engine.certificate.usages.title"></dt>
-        <dd>
-          @if (certificate.usages.length) {
-            <ul class="list-unstyled mb-0" id="usages">
-              @for (usage of certificate.usages; track $index) {
-                <li>
-                  <a [routerLink]="usage | usageLink" (click)="close()">{{ usage.name }}</a>
-                  <span class="text-muted small ms-1">
-                    (<span [translate]="'engine.certificate.usages.types.' + usage.type"></span>,
-                    <span [translate]="'engine.certificate.purposes.' + usage.purpose"></span>)
-                  </span>
-                </li>
-              }
-            </ul>
-          } @else {
-            <span class="oib-summary-empty" translate="engine.certificate.usages.none"></span>
-          }
+        <dt translate="usages.title"></dt>
+        <dd id="usages">
+          <oib-usage-list [usages]="usages()" (navigate)="close()" />
         </dd>
       </div>
       <div class="oib-summary-entry">
@@ -178,4 +164,8 @@
 }
 <div class="modal-footer">
   <button type="button" class="btn btn-cancel" (click)="close()" translate="common.close"></button>
+  <button type="button" class="btn btn-primary" id="edit" (click)="edit()">
+    <span class="fa-solid fa-pencil me-1" aria-hidden="true"></span>
+    <span translate="common.edit"></span>
+  </button>
 </div>

@@ -135,6 +135,16 @@ describe('TransformerRepository', () => {
     }
   });
 
+  it('should list what uses the transformers', () => {
+    assert.deepStrictEqual(
+      repository.findAllUsages().filter(usage => usage.transformerId === 'transformerId1'),
+      [
+        { transformerId: 'transformerId1', type: 'history-query', id: 'historyId1', name: 'my first History Query', count: 1 },
+        { transformerId: 'transformerId1', type: 'north', id: 'northId1', name: 'North 1', count: 1 }
+      ]
+    );
+  });
+
   it('should properly find a transformer by its ID', () => {
     const result = stripAuditFields(repository.findById(testData.transformers.list[0].id));
     assert.ok(result);

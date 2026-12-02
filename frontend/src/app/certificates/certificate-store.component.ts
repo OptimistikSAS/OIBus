@@ -1,9 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { NonNullableFormBuilder } from '@angular/forms';
 
-import { NgbPopover, NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
+import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { firstValueFrom, switchMap } from 'rxjs';
 
@@ -18,10 +17,11 @@ import {
 
 import { CertificateService } from '../services/certificate.service';
 import { AuditHistoryModalComponent } from '../shared/audit-history-modal/audit-history-modal.component';
+import { AuditInfoComponent } from '../shared/audit-info/audit-info.component';
 import { ConfirmationService } from '../shared/confirmation.service';
 import { DatetimePipe } from '../shared/datetime.pipe';
 import { DocsUrlService } from '../shared/docs-url.service';
-import { FilterSummaryComponent } from '../shared/filter-summary/filter-summary.component';
+import { FilterChip, FilterGroup, ListFiltersComponent, translatedChips } from '../shared/list-filters/list-filters.component';
 import { LoadingSpinnerComponent } from '../shared/loading-spinner/loading-spinner.component';
 import { ModalService } from '../shared/modal.service';
 import { NotificationService } from '../shared/notification.service';
@@ -40,15 +40,16 @@ import {
   toggled,
   UrlState
 } from '../shared/url-state';
+import { UsageSummaryComponent } from '../shared/usages/usage-summary.component';
 import { CertificateCreator } from './certificate-creator.service';
 import { CertificateDetailModalComponent } from './certificate-detail-modal/certificate-detail-modal.component';
-import { certificateDisplayKind, needsRenewal, UsageLinkPipe, VALIDITY_BADGES } from './certificate-display';
+import { certificateDisplayKind, certificateUsages, needsRenewal, VALIDITY_BADGES } from './certificate-display';
 import { CertificateKeyPipe } from './certificate-key.pipe';
 import { EditCertificateModalComponent } from './edit-certificate-modal/edit-certificate-modal.component';
 import { ExportCertificateModalComponent } from './export-certificate-modal/export-certificate-modal.component';
 import { RevokeCertificateModalComponent } from './revoke-certificate-modal/revoke-certificate-modal.component';
 
-const SORT_FIELDS = ['name', 'expiry'] as const;
+const SORT_FIELDS = ['name', 'expiry', 'updatedAt'] as const;
 type CertificateSortField = (typeof SORT_FIELDS)[number];
 const USAGE_FILTERS = ['used', 'unused'] as const;
 const PAGE_SIZE = 20;
@@ -81,13 +82,6 @@ const FIRST_PAGE = paramValue(PARAMS.page, 0);
 type FilterName = 'purpose' | 'format' | 'status' | 'validity' | 'usage' | 'keyType';
 const FILTERS: ReadonlyArray<FilterName> = ['purpose', 'format', 'status', 'validity', 'usage', 'keyType'];
 
-export interface FilterChip {
-  value: string;
-  /** The translation key of the chip, or its text for a key type */
-  label: string;
-  translated: boolean;
-}
-
 /**
  * The certificate store: the certificates OIBus presents, the certificates and SSH host keys it trusts, what uses them,
  * and their validity
@@ -101,14 +95,12 @@ export interface FilterChip {
     DatetimePipe,
     OibHelpComponent,
     NgbTooltip,
-    NgbPopover,
     PaginationComponent,
     CertificateKeyPipe,
-    ReactiveFormsModule,
-    RouterLink,
     LoadingSpinnerComponent,
-    FilterSummaryComponent,
-    UsageLinkPipe
+    ListFiltersComponent,
+    UsageSummaryComponent,
+    AuditInfoComponent
   ],
   templateUrl: './certificate-store.component.html',
   styleUrl: './certificate-store.component.scss',
@@ -127,7 +119,7 @@ export class CertificateStoreComponent {
   private readonly docsUrlService = inject(DocsUrlService);
 
   readonly helpUrl = this.docsUrlService.resolve('guide/engine/certificates');
-  readonly searchForm = this.fb.group({ search: '' });
+  readonly searchControl = this.fb.control('');
   readonly displayKind = certificateDisplayKind;
   readonly needsRenewal = needsRenewal;
   readonly validityBadges = VALIDITY_BADGES;
@@ -135,6 +127,10 @@ export class CertificateStoreComponent {
   private readonly certificatesResource = rxResource({ stream: () => this.certificateService.list() });
   /** All the certificates, null while they are loaded for the first time (or if loading failed) */
   readonly allCertificates = computed(() => (this.certificatesResource.hasValue() ? this.certificatesResource.value() : null));
+  /** What uses each certificate, by id, as every list shows it */
+  readonly usages = computed(
+    () => new Map((this.allCertificates() ?? []).map(certificate => [certificate.id, certificateUsages(certificate)]))
+  );
 
   private readonly search = this.urlState.get(PARAMS.search);
   private readonly sort = this.urlState.get(PARAMS.sort);
@@ -147,17 +143,17 @@ export class CertificateStoreComponent {
   );
 
   /** The chips of each filter: the key types are the ones of the store, and the ones filtered on (from a link) */
-  readonly filterGroups = computed(() => {
+  readonly filterGroups = computed<Array<FilterGroup>>(() => {
     const keyTypes = new Set([
       ...(this.allCertificates() ?? []).flatMap(certificate => (certificate.keyType ? [certificate.keyType] : [])),
       ...this.activeFilters().keyType
     ]);
     const chips: Record<FilterName, Array<FilterChip>> = {
-      purpose: CERTIFICATE_PURPOSES.map(value => ({ value, label: `engine.certificate.purposes.${value}`, translated: true })),
-      format: CERTIFICATE_FORMATS.map(value => ({ value, label: `engine.certificate.formats.${value}`, translated: true })),
-      status: CERTIFICATE_STATUSES.map(value => ({ value, label: `engine.certificate.statuses.${value}`, translated: true })),
-      validity: CERTIFICATE_VALIDITIES.map(value => ({ value, label: `engine.certificate.validities.${value}`, translated: true })),
-      usage: USAGE_FILTERS.map(value => ({ value, label: `engine.certificate.filters.${value}`, translated: true })),
+      purpose: translatedChips(CERTIFICATE_PURPOSES, 'engine.certificate.purposes.'),
+      format: translatedChips(CERTIFICATE_FORMATS, 'engine.certificate.formats.'),
+      status: translatedChips(CERTIFICATE_STATUSES, 'engine.certificate.statuses.'),
+      validity: translatedChips(CERTIFICATE_VALIDITIES, 'engine.certificate.validities.'),
+      usage: translatedChips(USAGE_FILTERS, 'usages.filter.'),
       keyType: [...keyTypes]
         .sort((a, b) => a.localeCompare(b))
         .map(value => ({
@@ -166,7 +162,12 @@ export class CertificateStoreComponent {
           translated: false
         }))
     };
-    return FILTERS.map(name => ({ name, chips: chips[name], active: this.activeFilters()[name] }));
+    return FILTERS.map(name => ({
+      name,
+      label: name === 'usage' ? 'usages.filter.title' : `engine.certificate.filters.${name}`,
+      chips: chips[name],
+      active: this.activeFilters()[name]
+    }));
   });
 
   /** True when the search or a filter hides certificates, once they are loaded */
@@ -183,7 +184,7 @@ export class CertificateStoreComponent {
   });
 
   constructor() {
-    this.urlState.syncControl(PARAMS.search, this.searchForm.controls.search, { debounce: 200, otherChanges: () => FIRST_PAGE });
+    this.urlState.syncControl(PARAMS.search, this.searchControl, { debounce: 200, otherChanges: () => FIRST_PAGE });
     this.urlState.openLinked(PARAMS.certificate, this.allCertificates, certificate => this.showDetail(certificate));
   }
 
@@ -218,9 +219,11 @@ export class CertificateStoreComponent {
     this.certificateCreator.add().subscribe();
   }
 
+  /** Displays a certificate, and edits it if the user chooses to */
   showDetail(certificate: CertificateDTO) {
     const modalRef = this.modalService.open(CertificateDetailModalComponent, { size: 'lg' });
     modalRef.componentInstance.prepare(certificate);
+    modalRef.result.subscribe(() => this.editCertificate(certificate));
     this.urlState.showInUrl(PARAMS.certificate, certificate.id, modalRef.result);
   }
 
@@ -285,13 +288,13 @@ export class CertificateStoreComponent {
     modalRef.componentInstance.prepare('certificate', certificate.id);
   }
 
-  toggleFilter(name: FilterName, value: string) {
-    const param = PARAMS[name] as QueryParam<Array<string>>;
-    this.urlState.patch({ ...paramValue(param, toggled(this.activeFilters()[name], value)), ...FIRST_PAGE });
+  toggleFilter(name: string, value: string) {
+    const param = PARAMS[name as FilterName] as QueryParam<Array<string>>;
+    this.urlState.patch({ ...paramValue(param, toggled(this.activeFilters()[name as FilterName], value)), ...FIRST_PAGE });
   }
 
-  clearFilter(name: FilterName) {
-    this.urlState.patch({ ...paramValue(PARAMS[name] as QueryParam<Array<string>>, []), ...FIRST_PAGE });
+  clearFilter(name: string) {
+    this.urlState.patch({ ...paramValue(PARAMS[name as FilterName] as QueryParam<Array<string>>, []), ...FIRST_PAGE });
   }
 
   /** Shows all the certificates: no search, no filter (the sort is kept) */
@@ -347,6 +350,9 @@ export class CertificateStoreComponent {
           return (a.expiry ? 0 : 1) - (b.expiry ? 0 : 1);
         }
         return a.expiry.localeCompare(b.expiry) * factor;
+      }
+      if (field === 'updatedAt') {
+        return (a.updatedAt ?? '').localeCompare(b.updatedAt ?? '') * factor;
       }
       return a.name.localeCompare(b.name) * factor;
     });

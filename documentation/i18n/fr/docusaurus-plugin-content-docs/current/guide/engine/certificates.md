@@ -33,11 +33,13 @@ l'enregistrement qui sélectionne un certificat inexistant, révoqué, ou qui n'
 La page du magasin liste les entrées avec leur type (paire de clés, autorité de certification, certificat de serveur ou
 clé d'hôte SSH), leurs usages, leur expiration et leurs utilisations. Elles peuvent être recherchées par nom, sujet,
 émetteur ou empreinte, filtrées par usage, format (certificat X.509 ou clé d'hôte SSH), statut (actif ou révoqué),
-[validité](#validity), utilisation (utilisé ou inutilisé) et type de clé, et triées par nom ou par expiration. Les
+[validité](#validity), utilisation (utilisé ou inutilisé) et type de clé, et triées par nom, par expiration ou par date de
+modification. Les
 filtres sont conservés dans l'adresse de la page, pour qu'une vue filtrée puisse être mise en favori ou partagée.
 
 Sélectionner une entrée affiche son détail : sujet et émetteur, noms alternatifs du sujet, empreinte SHA-256, chaîne de
 certificats, les connecteurs et requêtes d'historique qui l'utilisent, et qui l'a créée, modifiée ou révoquée, et quand.
+Le bouton **Modifier** du détail permet de la modifier.
 
 ## Ajouter un certificat {#adding-a-certificate}
 
@@ -147,8 +149,8 @@ expiré de la part d'OIBus.
 ## Utilisations {#usages}
 
 La colonne **Utilisé par** de la liste indique combien de connecteurs South, de connecteurs North, de requêtes
-d'historique, le serveur web et l'enregistrement auprès d'OIAnalytics sélectionnent chaque entrée, et le détail de
-l'entrée les liste, chacun avec un lien vers sa page. Le filtre **Utilisation** affiche les entrées utilisées, ou celles
+d'historique et de parties du moteur (le serveur web et l'enregistrement auprès d'OIAnalytics) sélectionnent chaque
+entrée ; la sélectionner, ou le détail de l'entrée, les liste, chacun avec un lien vers sa page. Le filtre **Utilisation** affiche les entrées utilisées, ou celles
 inutilisées pour faire le ménage dans le magasin.
 
 ## Révoquer un certificat {#revoking-a-certificate}

@@ -14,7 +14,7 @@ import {
 import { OIBusDataType } from '../../../shared/model/common/content.model';
 import { Page } from '../../../shared/model/common/types';
 import { InputType, TransformerManifest } from '../../../shared/model/connector/transformer-manifest.model';
-import { TransformerSearchParam } from '../../../shared/model/domain/transformer.model';
+import { TransformerSearchParam, TransformerUsage } from '../../../shared/model/domain/transformer.model';
 
 import { OIBusTestingError } from '../../model/types';
 import { testFieldOperations } from '../../service/field-process.utils';
@@ -96,6 +96,17 @@ export class TransformerController extends Controller {
     const transformerService = request.services.transformerService;
     const result = transformerService.findAll();
     return result.map(element => toTransformerDTO(element, id => request.services.userService.getUserInfo(id)));
+  }
+
+  /**
+   * Retrieves what uses the transformers: the norths and history queries transforming their data with them
+   * @summary List the usages of the transformers
+   * @returns {Array<TransformerUsage>} The usages, by transformer, north or history query
+   */
+  @Get('/usages')
+  findAllUsages(@Request() request: CustomExpressRequest): Array<TransformerUsage> {
+    const transformerService = request.services.transformerService;
+    return transformerService.findAllUsages();
   }
 
   /**

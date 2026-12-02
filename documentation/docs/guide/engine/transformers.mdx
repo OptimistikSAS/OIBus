@@ -829,6 +829,13 @@ Custom transformers are created in the **Custom Transformers** page (the **Custo
 settings of the **Engine** page) and are then available in the transformer selection list of any North connector. Their **input type** is `file` (files and payloads) or `record-list`
 (records, and the OIAnalytics setpoints); their **output type** is `file`, `record-list`, `mqtt`, `opcua`, `modbus` or `oianalytics`.
 
+The page lists the custom transformers, searched by name or description, filtered by input type, output type, language
+and usage (used or unused), and sorted by name or update date; the search, the filters and the transformer shown are
+kept in the address of the page. The **Used by** column shows how many North connectors and history queries transform
+their data with each one; selecting it lists them, each with a link to its page. Deleting a transformer in use removes it
+from them. Selecting a transformer shows its details (types, language, options, code and usages), and the **Edit**
+button of the details edits it.
+
 ### Transform Function {#transform-function}
 
 Your code must export a `transform` function (or a default export). It receives four arguments and must return a
