@@ -119,3 +119,21 @@ export interface ValidatedCronExpression {
    */
   humanReadableForm: string;
 }
+
+/**
+ * The next executions of a scan mode: the ticks of its schedule that its activation window lets through.
+ */
+export interface ScanModeNextExecutionsDTO {
+  /**
+   * The id of the scan mode.
+   * @example "scanModeId"
+   */
+  scanModeId: string;
+
+  /**
+   * The next executions, the soonest first. Fewer than asked (possibly none) when the schedule or the activation window
+   * lets fewer through in the near future, or when the schedule is invalid.
+   * @example ["2024-01-01T00:00:00.000Z", "2024-01-02T00:00:00.000Z", "2024-01-03T00:00:00.000Z"]
+   */
+  nextExecutions: Array<Instant>;
+}

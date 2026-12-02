@@ -76,6 +76,13 @@ describe('TransformerController', () => {
     controller = new TransformerController();
   });
 
+  it('should list what uses the transformers', () => {
+    const usages = [{ transformerId: 'id', type: 'north' as const, id: 'northId', name: 'North', count: 2 }];
+    transformerService.findAllUsages.mock.mockImplementation(() => usages);
+
+    assert.deepStrictEqual(controller.findAllUsages(mockRequest as CustomExpressRequest), usages);
+  });
+
   it('should return transformer types', async () => {
     const mockManifests = [isoManifest];
     transformerService.listManifest.mock.mockImplementation(() => mockManifests);

@@ -2,8 +2,8 @@
   <div class="oib-page-header">
     <h1>
       <span translate="configuration.oibus.manifest.transformers.list" id="title"></span>
-      @if (allTransformers().length) {
-        <span class="mx-1">({{ allTransformers().length }})</span>
+      @if (allTransformers()?.length) {
+        <span class="mx-1">({{ allTransformers()?.length }})</span>
       }
       <oib-help [url]="helpUrl" />
     </h1>
@@ -22,11 +22,25 @@
   </div>
 
   <section class="oib-panel">
-    <!-- the Custom Transformers list -->
-    @if (displayedTransformers().content.length !== 0) {
-      <div>
-        <table class="mb-2 table table-sm table-hover oib-table" oibResizableColumns="transformers">
-          <thead class="light">
+    <oib-list-filters
+      [searchControl]="searchControl"
+      searchPlaceholder="configuration.oibus.manifest.transformers.search"
+      [shown]="filteredTransformers().length"
+      [total]="allTransformers()?.length ?? 0"
+      [filtered]="filtered()"
+      [groups]="filterGroups()"
+      (toggleFilter)="toggleFilter($event.group, $event.value)"
+      (clearFilter)="clearFilter($event)"
+      (resetFilters)="resetFilters()"
+    />
+
+    @if (!allTransformers()) {
+      <oib-loading-spinner />
+    } @else {
+      @let displayed = displayedTransformers();
+      @if (displayed.content.length !== 0) {
+        <table class="mt-2 table table-sm table-hover oib-table" oibResizableColumns="transformers">
+          <thead>
             <tr>
               <th>
                 <button type="button" class="sort-button" (click)="toggleSort('name')">
@@ -34,9 +48,10 @@
                   <span class="fa-solid {{ getSortIcon('name') }}" aria-hidden="true"></span>
                 </button>
               </th>
-              <th translate="configuration.oibus.manifest.transformers.edit-transformer-modal.description"></th>
               <th translate="configuration.oibus.manifest.transformers.edit-transformer-modal.input-type"></th>
               <th translate="configuration.oibus.manifest.transformers.edit-transformer-modal.output-type"></th>
+              <th translate="configuration.oibus.manifest.transformers.edit-transformer-modal.language"></th>
+              <th class="usage-column" translate="usages.title"></th>
               <th>
                 <button type="button" class="sort-button" (click)="toggleSort('updatedAt')">
                   <span translate="engine.transformer.updated-at" class="me-2"></span>
@@ -47,12 +62,27 @@
             </tr>
           </thead>
           <tbody>
-            @for (transformer of displayedTransformers().content; track transformer.id) {
-              <tr>
-                <td>{{ transformer.name }}</td>
-                <td>{{ transformer.description }}</td>
-                <td>{{ transformer.inputType }}</td>
-                <td>{{ transformer.outputType }}</td>
+            @for (transformer of displayed.content; track transformer.id) {
+              <tr [attr.data-testid]="'transformer-' + transformer.id">
+                <td>
+                  <button
+                    type="button"
+                    class="btn btn-link p-0 text-start transformer-name"
+                    [attr.aria-label]="'configuration.oibus.manifest.transformers.detail-tooltip' | translate: { name: transformer.name }"
+                    (click)="showDetail(transformer)"
+                  >
+                    {{ transformer.name }}
+                  </button>
+                  @if (transformer.description) {
+                    <div class="small text-muted">{{ transformer.description }}</div>
+                  }
+                </td>
+                <td>{{ transformer.inputType | oIBusInputDataTypeEnum }}</td>
+                <td>{{ transformer.outputType | oIBusOutputDataTypeEnum }}</td>
+                <td>{{ transformer.language | oIBusTransformerLanguageEnum }}</td>
+                <td>
+                  <oib-usage-summary [usages]="usagesOf(transformer)" [unavailable]="usagesUnavailable()" [name]="transformer.name" />
+                </td>
                 <td>
                   <oib-audit-info
                     [createdAt]="transformer.createdAt"
@@ -62,7 +92,6 @@
                   />
                 </td>
                 <td class="oib-actions">
-                  <!-- Edit button -->
                   <button
                     type="button"
                     class="btn btn-link edit-transformer"
@@ -72,7 +101,6 @@
                   >
                     <span class="fa-solid fa-pencil" aria-hidden="true"></span>
                   </button>
-                  <!-- Delete button -->
                   <button
                     type="button"
                     class="btn btn-link delete-transformer"
@@ -82,7 +110,6 @@
                   >
                     <span class="fa-solid fa-trash-can" aria-hidden="true"></span>
                   </button>
-                  <!-- Audit history button -->
                   <button
                     type="button"
                     class="btn btn-link show-audit-transformer"
@@ -97,12 +124,18 @@
             }
           </tbody>
         </table>
-        @if (displayedTransformers().totalPages > 1) {
-          <oib-pagination class="d-flex justify-content-end mt-2" [page]="displayedTransformers()" (pageChanged)="changePage($event)" />
+        @if (displayed.totalPages > 1) {
+          <oib-pagination class="d-flex justify-content-end mt-2" [page]="displayed" (pageChanged)="changePage($event)" />
         }
-      </div>
-    } @else {
-      <div class="oib-grey-container empty" id="no-transformer" translate="configuration.oibus.manifest.transformers.none"></div>
+      } @else if (filtered()) {
+        <div
+          class="oib-grey-container empty"
+          id="no-matching-transformer"
+          translate="configuration.oibus.manifest.transformers.none-matching"
+        ></div>
+      } @else {
+        <div class="oib-grey-container empty" id="no-transformer" translate="configuration.oibus.manifest.transformers.none"></div>
+      }
     }
   </section>
 </div>

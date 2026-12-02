@@ -113,6 +113,13 @@ describe('Transformer Service', () => {
     mock.restoreAll();
   });
 
+  it('should list what uses the transformers', () => {
+    const usages = [{ transformerId: 'id', type: 'north' as const, id: 'northId', name: 'North', count: 2 }];
+    transformerRepository.findAllUsages.mock.mockImplementation(() => usages);
+
+    assert.deepStrictEqual(service.findAllUsages(), usages);
+  });
+
   it('should search transformers', () => {
     const searchPage = {
       content: testData.transformers.list,

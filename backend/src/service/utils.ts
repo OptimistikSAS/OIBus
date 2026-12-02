@@ -683,6 +683,13 @@ export const getPlatformFromOsType = (osType: string): string => {
 export const getCurrentPlatform = (): string => getPlatformFromOsType(os.type());
 
 /**
+ * The first tick of a cron expression strictly after the given instant, in the timezone of the system (as the cron jobs
+ * of the engine). Throws when the expression is invalid.
+ */
+export const nextCronTick = (cron: string, after: DateTime): DateTime =>
+  DateTime.fromJSDate(cronparser.parse(cron, { currentDate: after.toJSDate() }).next().toDate());
+
+/**
  * Validates a cron expression and returns the next 3 executions and a human-readable form.
  * Next executions are in UTC.
  */

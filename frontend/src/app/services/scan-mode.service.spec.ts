@@ -63,6 +63,22 @@ describe('ScanModeService', () => {
     },
     { name: 'delete a scan mode', call: s => s.delete('id1'), method: 'DELETE', url: '/api/scan-modes/id1', body: null, response: null },
     {
+      name: 'list the usages of the scan modes',
+      call: s => s.listUsages(),
+      method: 'GET',
+      url: '/api/scan-modes/usages',
+      body: null,
+      response: [{ scanModeId: 'id1', type: 'north', id: 'northId', name: 'North', purpose: 'cache', count: 1 }]
+    },
+    {
+      name: 'list the next executions of the scan modes',
+      call: s => s.listNextExecutions(3),
+      method: 'GET',
+      url: '/api/scan-modes/next-executions?count=3',
+      body: null,
+      response: [{ scanModeId: 'id1', nextExecutions: ['2020-03-15T00:00:00.000Z'] }]
+    },
+    {
       name: 'verify a cron expression',
       call: s => s.verifyCron('* * * * * *'),
       method: 'POST',

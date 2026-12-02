@@ -14,8 +14,9 @@ import { CertificateService } from '../services/certificate.service';
 import { AuditHistoryModalComponent } from '../shared/audit-history-modal/audit-history-modal.component';
 import { ConfirmationService } from '../shared/confirmation.service';
 import { provideCurrentUser } from '../shared/current-user-testing';
-import { MockModalService, provideModalTesting } from '../shared/mock-modal.service.testing';
+import { fakeModal, MockModalService, provideModalTesting } from '../shared/mock-modal.service.testing';
 import { NotificationService } from '../shared/notification.service';
+import { UsagesModalComponent } from '../shared/usages/usages-modal.component';
 import { CertificateCreator } from './certificate-creator.service';
 import { CertificateDetailModalComponent } from './certificate-detail-modal/certificate-detail-modal.component';
 import { CertificateStoreComponent } from './certificate-store.component';
@@ -68,6 +69,7 @@ describe('CertificateStoreComponent', () => {
     | ExportCertificateModalComponent
     | RevokeCertificateModalComponent
     | AuditHistoryModalComponent
+    | UsagesModalComponent
   >;
 
   async function createTester(url = '/'): Promise<CertificateStoreComponentTester> {
@@ -105,7 +107,7 @@ describe('CertificateStoreComponent', () => {
   test('should display the certificates sorted by name, with what they are and whom they identify', async () => {
     const tester = await createTester();
 
-    await expect.element(tester.title).toHaveTextContent('Certificates');
+    await expect.element(tester.title).toHaveTextContent('Certificates(5)');
     expect(await tester.displayedNames()).toEqual(['Certificate 1', 'HTTPS', 'Old server', 'Plant CA', 'SFTP server']);
     const caRow = tester.row(plantCa);
     await expect.element(caRow).toMatchTextContent('Issues the certificates of the OPC UA servers');
@@ -148,12 +150,22 @@ describe('CertificateStoreComponent', () => {
   });
 
   test('should link to what uses a certificate', async () => {
+    const usagesModal = createMock(UsagesModalComponent);
+    modalService.mockClosedModal(usagesModal);
     const tester = await createTester();
 
-    await tester.row(plantCa).getByRole('button', { name: 'Used by 2' }).click();
+    await expect.element(tester.row(plantCa)).toMatchTextContent('South1Engine1');
+    await tester.row(plantCa).getByRole('button', { name: 'Show what uses Plant CA' }).click();
 
-    await expect.element(page.getByRole('link', { name: 'OPC UA south' })).toHaveAttribute('href', '/south/southId');
-    await expect.element(page.getByRole('link', { name: 'oia.example.com' })).toHaveAttribute('href', '/engine/oianalytics');
+    expect(usagesModal.prepare).toHaveBeenCalledWith('Plant CA', [
+      { category: 'south', name: 'OPC UA south', link: ['/south', 'southId'], details: [{ key: 'engine.certificate.purposes.trust' }] },
+      {
+        category: 'engine',
+        name: 'oia.example.com',
+        link: ['/engine', 'oianalytics'],
+        details: [{ key: 'engine.certificate.usages.types.registration' }, { key: 'engine.certificate.purposes.trust' }]
+      }
+    ]);
   });
 
   test('should display a caption when the store is empty', async () => {
@@ -168,6 +180,25 @@ describe('CertificateStoreComponent', () => {
     const tester = await createTester();
 
     await expect.element(tester.root.getByCss('oib-loading-spinner')).toBeInTheDocument();
+  });
+
+  test('should sort by update date, and show who updated each certificate', async () => {
+    certificateService.list.mockReturnValue(
+      of([
+        { ...plantCa, updatedAt: '2026-03-01T00:00:00.000Z' },
+        { ...https, updatedAt: '2026-01-01T00:00:00.000Z' },
+        { ...certificate1, updatedAt: '2026-02-01T00:00:00.000Z' }
+      ])
+    );
+    const tester = await createTester();
+
+    await tester.root.getByRole('button', { name: 'Updated on' }).click();
+
+    await vi.waitFor(() => expect(queryParams()).toEqual({ sort: 'updatedAt:asc' }));
+    await expect
+      .poll(() => tester.names.elements().map(element => element.textContent!.trim()))
+      .toEqual(['HTTPS', 'Certificate 1', 'Plant CA']);
+    await expect.element(tester.row(plantCa)).toMatchTextContent('1 Mar 2026');
   });
 
   test('should sort by expiry, the entries without expiry last', async () => {
@@ -295,6 +326,18 @@ describe('CertificateStoreComponent', () => {
       await createTester('/?certificate=revoked');
 
       await vi.waitFor(() => expect(detail.prepare).toHaveBeenCalledWith(oldServer));
+    });
+
+    test('should edit a certificate from its detail', async () => {
+      const edit = createMock(EditCertificateModalComponent);
+      vi.spyOn(modalService, 'open')
+        .mockReturnValueOnce(fakeModal(createMock(CertificateDetailModalComponent), Promise.resolve()))
+        .mockReturnValueOnce(fakeModal(edit));
+      const tester = await createTester();
+
+      await tester.row(https).getByRole('button', { name: 'Show the details of HTTPS' }).click();
+
+      await vi.waitFor(() => expect(edit.prepareForEdition).toHaveBeenCalledWith(https));
     });
 
     test('should edit a certificate', async () => {

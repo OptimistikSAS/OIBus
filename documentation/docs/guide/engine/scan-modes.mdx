@@ -31,6 +31,23 @@ A seventh, non-editable **Subscription** scan mode also exists (with no cron exp
 that push data as it arrives rather than on a schedule (e.g. MQTT, OPC UA® DA). It is not displayed in the scan
 mode list since it cannot be triggered or edited like the others.
 
+## Scan Mode List {#scan-mode-list}
+
+The scan mode page lists the scan modes with their schedule, their activation window and their **next three
+executions**: the ticks of the schedule the activation window lets through, refreshed while the page is open. An
+interval scan mode ticks a whole number of periods after OIBus started it, so its next executions are the actual ones.
+
+The scan modes can be searched by name, description or cron expression, filtered by type, activation window (restricted
+or not) and usage (used or unused), and sorted by name or update date. The search, the filters and the scan mode shown
+are kept in the address of the page, so that a view can be bookmarked or shared.
+
+The **Used by** column shows how many South connectors (through their items, item groups or configuration workflows),
+North connectors and history queries (through the trigger of their cache) use each scan mode; selecting it lists them,
+each with a link to its page. A scan mode in use cannot be deleted: select another scan mode where it is used first.
+
+Selecting a scan mode shows its details: its schedule and what a cron expression means, its activation window, its next
+executions and what uses it. The **Edit** button of the details edits it.
+
 ## Custom Scan Modes {#custom-scan-modes}
 
 You can create **custom scan modes** to fit your specific scheduling requirements. Each one has a

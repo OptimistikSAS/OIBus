@@ -1,4 +1,8 @@
-import { ScanModeCommandDTO, ValidatedCronExpression } from '../../shared/model/api/scan-mode.model';
+import { DateTime } from 'luxon';
+
+import { ScanModeCommandDTO, ScanModeNextExecutionsDTO, ValidatedCronExpression } from '../../shared/model/api/scan-mode.model';
+import { Instant } from '../../shared/model/common/types';
+import { ScanModeUsage } from '../../shared/model/domain/scan-mode.model';
 
 import DataStreamEngine from '../engine/data-stream-engine';
 import { ScanMode } from '../model/scan-mode.model';
@@ -9,8 +13,8 @@ import SouthConnectorRepository from '../repository/config/south-connector.repos
 import JoiValidator from '../web-server/controllers/validators/joi.validator';
 import { scanModeSchema } from '../web-server/controllers/validators/oibus-validation-schema';
 import type OIAnalyticsMessageService from './oia/oianalytics-message.service';
-import { hasScheduleChanged } from './scan-mode.utils';
-import { validateCronExpression } from './utils';
+import { hasScheduleChanged, nextScanModeExecutions } from './scan-mode.utils';
+import { nextCronTick, validateCronExpression } from './utils';
 export { toScanModeDTO } from './scan-mode-dto.utils';
 
 export default class ScanModeService {
@@ -70,8 +74,37 @@ export default class ScanModeService {
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
   }
 
+  /** What uses the scan modes: the souths, norths and history queries, for each purpose (the unused scan modes are absent) */
+  findAllUsages(): Array<ScanModeUsage> {
+    return this.scanModeRepository.findAllUsages();
+  }
+
+  /** The next executions of every scan mode (but the subscription one), as many as asked when the schedule allows */
+  findAllNextExecutions(count: number): Array<ScanModeNextExecutionsDTO> {
+    const now = DateTime.utc();
+    return this.scanModeRepository
+      .findAll()
+      .filter(scanMode => scanMode.id !== 'subscription')
+      .map(scanMode => ({
+        scanModeId: scanMode.id,
+        nextExecutions: nextScanModeExecutions(
+          scanMode,
+          now,
+          count,
+          this.dataStreamEngine.getIntervalOrigin(scanMode.id),
+          nextCronTick
+        ).map(execution => execution.toUTC().toISO() as Instant)
+      }));
+  }
+
   delete(scanModeId: string, userId: string): void {
     const scanMode = this.findById(scanModeId);
+    const usages = this.scanModeRepository.findUsages(scanMode.id);
+    if (usages.length > 0) {
+      // the items, groups, norths and history queries refer to it: it cannot be deleted from under them
+      const users = [...new Set(usages.map(usage => `${usage.type} "${usage.name}"`))];
+      throw new OIBusValidationError(`Scan mode "${scanMode.name}" is used by ${users.join(', ')}`);
+    }
     this.scanModeRepository.delete(scanMode.id, userId);
     this.dataStreamEngine.deleteScanMode(scanMode.id);
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();

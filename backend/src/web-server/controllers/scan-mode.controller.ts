@@ -1,6 +1,12 @@
-import { Body, Controller, Delete, Get, Path, Post, Put, Request, Route, SuccessResponse, Tags } from 'tsoa';
+import { Body, Controller, Delete, Get, Path, Post, Put, Query, Request, Route, SuccessResponse, Tags } from 'tsoa';
 
-import { ScanModeCommandDTO, ScanModeDTO, ValidatedCronExpression } from '../../../shared/model/api/scan-mode.model';
+import {
+  ScanModeCommandDTO,
+  ScanModeDTO,
+  ScanModeNextExecutionsDTO,
+  ValidatedCronExpression
+} from '../../../shared/model/api/scan-mode.model';
+import { ScanModeUsage } from '../../../shared/model/domain/scan-mode.model';
 
 import ScanModeService, { toScanModeDTO } from '../../service/scan-mode.service';
 import { CustomExpressRequest } from '../express';
@@ -21,6 +27,30 @@ export class ScanModeController extends Controller {
   list(@Request() request: CustomExpressRequest): Array<ScanModeDTO> {
     const scanModeService: ScanModeService = request.services.scanModeService;
     return scanModeService.list().map(scanMode => toScanModeDTO(scanMode, id => request.services.userService.getUserInfo(id)));
+  }
+
+  /**
+   * Retrieves what uses the scan modes: the items, item groups and configuration workflows of the souths, and the cache
+   * of the norths and history queries
+   * @summary List the usages of the scan modes
+   * @returns {Array<ScanModeUsage>} The usages, by scan mode, south, north or history query and purpose
+   */
+  @Get('/usages')
+  findAllUsages(@Request() request: CustomExpressRequest): Array<ScanModeUsage> {
+    const scanModeService: ScanModeService = request.services.scanModeService;
+    return scanModeService.findAllUsages();
+  }
+
+  /**
+   * Retrieves the next executions of the scan modes: the ticks of their schedule their activation window lets through
+   * @summary List the next executions of the scan modes
+   * @param count How many executions to compute for each scan mode (1 to 10)
+   * @returns {Array<ScanModeNextExecutionsDTO>} The next executions of each scan mode
+   */
+  @Get('/next-executions')
+  findAllNextExecutions(@Query() count = 3, @Request() request: CustomExpressRequest): Array<ScanModeNextExecutionsDTO> {
+    const scanModeService: ScanModeService = request.services.scanModeService;
+    return scanModeService.findAllNextExecutions(Math.min(Math.max(Math.trunc(Number(count)) || 3, 1), 10));
   }
 
   /**

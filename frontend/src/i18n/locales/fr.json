@@ -660,7 +660,18 @@
           "select-group": "Sélectionner un groupe...",
           "no-groups": "Aucun groupe disponible",
           "group-selected": "Groupe : {{ groupName }}",
-          "tooltip-overflow": "... ({{ count }} de plus)"
+          "tooltip-overflow": "... ({{ count }} de plus)",
+          "search": "Rechercher par nom ou description",
+          "none-matching": "Aucun transformateur personnalisé ne correspond à la recherche ou aux filtres",
+          "usage": {
+            "transformations": "Transformations : {{ count }}"
+          },
+          "confirm-deletion-unused": "Êtes-vous sûr de vouloir supprimer le transformateur personnalisé {{ name }} ?",
+          "detail-tooltip": "Afficher le détail de {{ name }}",
+          "created-by": "Créé par",
+          "updated-by": "Modifié par",
+          "no-options": "Aucune option",
+          "copy-code": "Copier le code dans le presse-papiers"
         },
         "south": {
           "tooltips": {
@@ -2438,7 +2449,7 @@
       "list": "Modes de scan",
       "title-create": "Créer un mode de scan",
       "title-edit": "Modifier le mode de scan",
-      "confirm-deletion": "Êtes-vous sûr de vouloir supprimer le mode de scan {{ name }} ? Assurez-vous au préalable qu'il n'est pas utilisé.",
+      "confirm-deletion": "Êtes-vous sûr de vouloir supprimer le mode de scan {{ name }} ?",
       "updated": "Mode de scan {{ name }} mis à jour avec succès",
       "created": "Mode de scan {{ name }} créé avec succès",
       "create-new": "Créer un nouveau mode de scan...",
@@ -2479,7 +2490,6 @@
       "time-start": "Début",
       "time-end": "Fin",
       "live-summary": "Résumé en direct",
-      "window-restricted": "Fenêtre d'activation restreinte",
       "window-never-fires": "Cette fenêtre d'activation ne peut plus jamais se déclencher",
       "timezone-changed-warning": "Cette fenêtre d'activation a été enregistrée avec le fuseau horaire {{ persisted }}. L'enregistrer maintenant la réancrera à votre fuseau horaire actuel {{ current }}.",
       "summary": {
@@ -2505,7 +2515,29 @@
         "delete": "Supprimer le mode de scan",
         "overnight": "L'heure de fin est le jour suivant",
         "audit": "Voir l'historique d'audit du mode de scan"
-      }
+      },
+      "search": "Rechercher par nom, description ou cron",
+      "none-matching": "Aucun mode de scan ne correspond à la recherche ou aux filtres",
+      "filters": {
+        "type": "Type",
+        "window": "Fenêtre d'activation",
+        "restricted": "Restreinte",
+        "unrestricted": "Aucune"
+      },
+      "next-executions": "Prochaines exécutions",
+      "no-next-execution": "Aucune exécution à venir",
+      "usage": {
+        "items": "Items : {{ count }}",
+        "groups": "Groupes d'items : {{ count }}",
+        "workflows": "Workflows de configuration : {{ count }}",
+        "cache": "Déclenchement du cache"
+      },
+      "delete-used": "Utilisé par {{ count }} : choisissez-leur un autre mode de scan avant de le supprimer",
+      "updated-by": "Modifié par",
+      "meaning": "Signification",
+      "activation-window": "Fenêtre d'activation",
+      "always-active": "Toujours active",
+      "detail-tooltip": "Afficher le détail de {{ name }}"
     },
     "certificate": {
       "list": "Certificats",
@@ -2632,15 +2664,9 @@
         "format": "Format",
         "status": "Statut",
         "validity": "Validité",
-        "usage": "Utilisation",
-        "keyType": "Type de clé",
-        "used": "Utilisé",
-        "unused": "Inutilisé"
+        "keyType": "Type de clé"
       },
       "usages": {
-        "title": "Utilisé par",
-        "count": "Utilisé par {{ count }}",
-        "none": "Inutilisé",
         "types": {
           "south": "South",
           "north": "North",
@@ -2799,6 +2825,25 @@
     "network": {
       "title": "Réseau"
     }
+  },
+  "usages": {
+    "title": "Utilisé par",
+    "none": "Inutilisé",
+    "show": "Afficher ce qui utilise {{ name }}",
+    "modal-title": "Ce qui utilise {{ name }}",
+    "categories": {
+      "south": "South",
+      "north": "North",
+      "history-query": "Requête historique",
+      "engine": "Moteur"
+    },
+    "filter": {
+      "title": "Utilisation",
+      "used": "Utilisé",
+      "unused": "Inutilisé"
+    },
+    "unavailable": "Indisponible",
+    "loading": "Chargement de ce qui l'utilise"
   },
   "enums": {
     "boolean": {
