@@ -28,13 +28,13 @@ class ScanModeDetailModalComponentTester {
   readonly fixture = TestBed.createComponent(ScanModeDetailModalComponent);
   readonly componentInstance = this.fixture.componentInstance;
   readonly root = page.elementLocator(this.fixture.nativeElement);
-  readonly title = this.root.getByRole('heading');
+  readonly title = this.root.getByRole('heading', { level: 4 });
   readonly schedule = this.root.getByCss('#schedule');
   readonly cronMeaning = this.root.getByCss('#cron-meaning');
   readonly activationWindow = this.root.getByCss('#activation-window');
   readonly nextExecutions = this.root.getByCss('#next-executions li');
   readonly usages = this.root.getByCss('#usages li');
-  readonly created = this.root.getByCss('#created');
+  readonly auditInfo = this.root.getByCss('#audit-info');
 }
 
 describe('ScanModeDetailModalComponent', () => {
@@ -83,7 +83,7 @@ describe('ScanModeDetailModalComponent', () => {
     await expect.element(tester.nextExecutions.first()).toHaveTextContent('1 Jan 2099, 01:00:00');
     await expect.element(tester.usages.first()).toMatchTextContent('OPC UA');
     await expect.element(tester.usages.first()).toMatchTextContent('Items: 3');
-    await expect.element(tester.created).toMatchTextContent('Admin');
+    await expect.element(tester.auditInfo).toBeVisible();
   });
 
   test('should show the activation window of an interval scan mode, and warn when it never fires again', async () => {

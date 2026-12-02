@@ -245,6 +245,7 @@ export class ScanModeListComponent {
 
   editScanMode(scanMode: ScanModeDTO) {
     const modalRef = this.modalService.open(EditScanModeModalComponent, {
+      size: 'lg',
       beforeDismiss: () => {
         const component: EditScanModeModalComponent = modalRef.componentInstance;
         const result = component.canDismiss();

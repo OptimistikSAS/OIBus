@@ -5,8 +5,8 @@ import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 
 import { CustomTransformerDTO } from '@oibus/shared/api/transformer.model';
 
+import { AuditInfoComponent } from '../../../shared/audit-info/audit-info.component';
 import { ClipboardCopyDirective } from '../../../shared/clipboard-copy-directive';
-import { DatetimePipe } from '../../../shared/datetime.pipe';
 import { OibusInputDataTypeEnumPipe } from '../../../shared/oibus-input-data-type-enum.pipe';
 import { OibusOutputDataTypeEnumPipe } from '../../../shared/oibus-output-data-type-enum.pipe';
 import { OIBusTransformerLanguageEnumPipe } from '../../../shared/oibus-transformer-language-enum.pipe';
@@ -25,13 +25,13 @@ import { UsageListComponent } from '../../../shared/usages/usage-list.component'
   imports: [
     TranslateDirective,
     TranslatePipe,
-    DatetimePipe,
     ClipboardCopyDirective,
     NgbTooltip,
     OibusInputDataTypeEnumPipe,
     OibusOutputDataTypeEnumPipe,
     OIBusTransformerLanguageEnumPipe,
-    UsageListComponent
+    UsageListComponent,
+    AuditInfoComponent
   ]
 })
 export class TransformerDetailModalComponent {

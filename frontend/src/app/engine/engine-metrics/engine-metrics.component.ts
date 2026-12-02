@@ -1,5 +1,5 @@
 import { PercentPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 
 import { TranslateDirective } from '@ngx-translate/core';
 
@@ -23,6 +23,8 @@ export class EngineMetricsComponent {
   private readonly notificationService = inject(NotificationService);
 
   readonly metrics = input.required<EngineMetrics>();
+  /** All the metrics, with their minimum and maximum since they are counted, instead of the key ones */
+  readonly advanced = signal(false);
 
   resetMetrics() {
     this.engineService.resetEngineMetrics().subscribe(() => {

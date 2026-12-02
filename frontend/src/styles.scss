@@ -72,6 +72,25 @@ html {
   }
 }
 
+// The few metrics to look at first (e.g. the engine on the home page): small labels above large values, in columns set by the page
+.oib-key-metrics {
+  display: grid;
+  gap: 0.5rem 1rem;
+  margin: 0;
+
+  dt {
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: var(--bs-secondary-color);
+  }
+
+  dd {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+}
+
 // A read-only summary of settings (e.g. the review step of the item modals): they flow in columns, each one with its label above
 // its value; the long ones (code, tables) and the groups take the whole width
 .oib-summary {

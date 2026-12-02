@@ -20,4 +20,19 @@ describe('FileSizePipe', () => {
     expect(pipe.transform('10')).toBe('10 B');
     expect(pipe.transform('1025')).toBe('1.0 kB');
   });
+
+  test('should display several sizes in the unit of the largest one', () => {
+    TestBed.configureTestingModule({ providers: [provideI18nTesting()] });
+    const pipe = TestBed.runInInjectionContext(() => new FileSizePipe());
+    expect(pipe.transform([512 * 1024, 2 * 1024 * 1024, 3 * 1024 * 1024])).toBe('0.5 / 2.0 / 3.0 MB');
+    expect(pipe.transform([10, 20])).toBe('10 / 20 B');
+    expect(pipe.transform([0, 2048])).toBe('0.0 / 2.0 kB');
+  });
+
+  test('should display a size too small for the unit of the largest one in its own unit', () => {
+    TestBed.configureTestingModule({ providers: [provideI18nTesting()] });
+    const pipe = TestBed.runInInjectionContext(() => new FileSizePipe());
+    expect(pipe.transform([10 * 1024, 22.6 * 1024 * 1024, 23.4 * 1024 * 1024])).toBe('10.0 kB / 22.6 / 23.4 MB');
+    expect(pipe.transform([10, 2048])).toBe('10 B / 2.0 kB');
+  });
 });

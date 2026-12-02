@@ -170,12 +170,17 @@ export class RegisterOibusModalComponent {
       });
   }
   private readonly commandPermissions = trackControl(() => this.form.controls.commandPermissions);
-  // the "All" / "None" buttons of a group are disabled when they would change nothing (locked permissions ignored)
+  // the checkbox of a group shows whether all, none or only some of its permissions are allowed (locked permissions ignored)
   readonly permissionGroups = computed(() => {
     const controls = this.commandPermissions()!.controls;
     return COMMAND_PERMISSION_GROUPS.map(group => {
       const values = group.permissions.filter(permission => controls[permission].enabled).map(permission => controls[permission].value);
-      return { ...group, allAllowed: values.every(value => value), noneAllowed: values.every(value => !value) };
+      return {
+        ...group,
+        allAllowed: values.length > 0 && values.every(value => value),
+        noneAllowed: values.every(value => !value),
+        locked: values.length === 0
+      };
     });
   });
 

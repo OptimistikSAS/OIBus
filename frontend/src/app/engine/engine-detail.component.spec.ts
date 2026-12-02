@@ -47,6 +47,7 @@ class EngineDetailComponentTester {
     await this.actionsToggle.click();
   }
   readonly engineMetrics = this.root.getByCss('oib-engine-metrics');
+  readonly engineCpu = this.root.getByCss('#engine-cpu');
   readonly registrationStatus = this.root.getByCss('#registration-status');
   readonly certificateCounts = this.root.getByCss('.certificate-count');
 }
@@ -415,11 +416,11 @@ describe('EngineDetailComponent', () => {
 
       await vi.advanceTimersByTimeAsync(0);
       expect(engineService.getEngineMetrics).toHaveBeenCalledTimes(1);
-      await expect.element(tester.engineMetrics).toMatchTextContent('0.00%');
+      await expect.element(tester.engineCpu).toHaveTextContent('0%');
 
       await vi.advanceTimersByTimeAsync(METRICS_REFRESH_INTERVAL_MS);
       expect(engineService.getEngineMetrics).toHaveBeenCalledTimes(2);
-      await expect.element(tester.engineMetrics).toMatchTextContent('50.00%');
+      await expect.element(tester.engineCpu).toHaveTextContent('50%');
 
       tester.fixture.destroy();
       await vi.advanceTimersByTimeAsync(METRICS_REFRESH_INTERVAL_MS);

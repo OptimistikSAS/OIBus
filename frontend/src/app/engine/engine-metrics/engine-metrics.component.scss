@@ -1,8 +1,22 @@
 @import '../../../common';
 
-// Since when the metrics are counted, next to the title of the group
-.oib-summary-group-title .oib-section-note {
+// Since when the metrics are counted, above them
+.oib-section-note {
   font-size: 0.8125rem;
   font-weight: 400;
   color: $new-link-color;
+}
+
+// the key metrics side by side, two by two on narrow screens
+.key-metrics {
+  grid-template-columns: repeat(2, 1fr);
+
+  @media (min-width: 576px) {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.oib-summary-group-title .form-check-label {
+  font-size: 0.8125rem;
+  font-weight: 400;
 }

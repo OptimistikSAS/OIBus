@@ -8,6 +8,7 @@ import { ScanModeDTO } from '@oibus/shared/api/scan-mode.model';
 
 import { ScanModeService } from '../../../services/scan-mode.service';
 import { ActivationWindowSummaryPipe } from '../../../shared/activation-window-summary';
+import { AuditInfoComponent } from '../../../shared/audit-info/audit-info.component';
 import { DatetimePipe } from '../../../shared/datetime.pipe';
 import { isScanModeWindowExpired, ScanModeSchedulePipe } from '../../../shared/scan-mode-schedule.pipe';
 import { LoadedUsages } from '../../../shared/usages/usage';
@@ -21,8 +22,17 @@ import { DisplayedExecution, executionFormat } from '../scan-mode-executions';
 @Component({
   selector: 'oib-scan-mode-detail-modal',
   templateUrl: './scan-mode-detail-modal.component.html',
+  styleUrl: './scan-mode-detail-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslateDirective, TranslatePipe, DatetimePipe, ScanModeSchedulePipe, ActivationWindowSummaryPipe, UsageListComponent]
+  imports: [
+    TranslateDirective,
+    TranslatePipe,
+    DatetimePipe,
+    ScanModeSchedulePipe,
+    ActivationWindowSummaryPipe,
+    UsageListComponent,
+    AuditInfoComponent
+  ]
 })
 export class ScanModeDetailModalComponent {
   private readonly modal = inject(NgbActiveModal);

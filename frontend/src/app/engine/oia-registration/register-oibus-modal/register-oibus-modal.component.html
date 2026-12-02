@@ -178,30 +178,22 @@
       }
       @for (group of permissionGroups(); track group.key) {
         <div class="permission-group">
-          <div class="permission-group-header">
-            <h6
-              class="oib-group-title"
+          <!-- the group title labels a checkbox allowing or revoking all its permissions at once, mixed when only some are -->
+          <div class="permission-group-header form-check">
+            <input
+              type="checkbox"
+              class="form-check-input"
               [id]="'permission-group-' + group.key"
+              [checked]="group.allAllowed"
+              [indeterminate]="!group.allAllowed && !group.noneAllowed"
+              [disabled]="group.locked"
+              (change)="setGroupPermissions(group, !group.allAllowed)"
+            />
+            <label
+              class="form-check-label oib-group-title"
+              [for]="'permission-group-' + group.key"
               [translate]="'oia-module.registration.permissions.group.' + group.key"
-            ></h6>
-            <div class="btn-group btn-group-sm" role="group" [attr.aria-labelledby]="'permission-group-' + group.key">
-              <button
-                type="button"
-                class="btn btn-outline-secondary"
-                (click)="setGroupPermissions(group, true)"
-                [disabled]="group.allAllowed"
-                [id]="'allow-all-' + group.key"
-                translate="oia-module.registration.permissions.all"
-              ></button>
-              <button
-                type="button"
-                class="btn btn-outline-secondary"
-                (click)="setGroupPermissions(group, false)"
-                [disabled]="group.noneAllowed"
-                [id]="'allow-none-' + group.key"
-                translate="oia-module.registration.permissions.none"
-              ></button>
-            </div>
+            ></label>
           </div>
           <div class="row">
             @for (permission of group.permissions; track permission) {
