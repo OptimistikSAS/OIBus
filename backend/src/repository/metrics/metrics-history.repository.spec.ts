@@ -3,10 +3,11 @@ import { after, before, beforeEach, describe, it } from 'node:test';
 
 import { Database } from 'better-sqlite3';
 
-import { EngineMetricsPeriod, NorthMetricsPeriod, SouthMetricsPeriod } from '../../model/metrics-history.model';
+import { EngineMetricsPeriod, HistoryQueryMetricsPeriod, NorthMetricsPeriod, SouthMetricsPeriod } from '../../model/metrics-history.model';
 import { emptyDatabase, initDatabase } from '../../tests/utils/database-utils';
 import MetricsHistoryRepository, {
   ENGINE_METRICS_HISTORY_TABLE,
+  HISTORY_QUERY_METRICS_HISTORY_TABLE,
   LOG_COUNTS_HISTORY_TABLE,
   METRICS_HISTORY_SEQUENCE_TABLE,
   NORTH_METRICS_HISTORY_TABLE,
@@ -89,6 +90,34 @@ const northMetrics: NorthMetricsPeriod = {
   archiveSize: 30
 };
 
+const historyQueryMetrics: HistoryQueryMetricsPeriod = {
+  historyQueryId: 'history1',
+  periodStart: PERIOD_1,
+  status: 'RUNNING',
+  running: true,
+  progress: 0.25,
+  valuesRetrieved: 100,
+  filesRetrieved: 0,
+  newestValueTimestamp: '2025-06-01T00:00:00.000Z',
+  southDisconnections: 0,
+  northDisconnections: 1,
+  northRunCount: 2,
+  northRunDurationMax: 40,
+  contentsSent: 2,
+  elementsSent: 100,
+  bytesSent: 4096,
+  sendFailures: 0,
+  contentsArchived: 0,
+  deliveryDelayCount: 2,
+  deliveryDelayAverage: 1000,
+  deliveryDelayMax: 1500,
+  contentsWaiting: 5,
+  oldestContentAge: 3000,
+  cacheSize: 10,
+  errorSize: 0,
+  archiveSize: 0
+};
+
 let database: Database;
 
 describe('MetricsHistoryRepository', () => {
@@ -108,7 +137,8 @@ describe('MetricsHistoryRepository', () => {
       ENGINE_METRICS_HISTORY_TABLE,
       LOG_COUNTS_HISTORY_TABLE,
       SOUTH_METRICS_HISTORY_TABLE,
-      NORTH_METRICS_HISTORY_TABLE
+      NORTH_METRICS_HISTORY_TABLE,
+      HISTORY_QUERY_METRICS_HISTORY_TABLE
     ]) {
       database.prepare(`DELETE FROM ${table};`).run();
     }
@@ -272,6 +302,58 @@ describe('MetricsHistoryRepository', () => {
     ]);
   });
 
+  it('should save the history query metrics and merge a period written twice', () => {
+    repository.saveHistoryQueryMetrics([historyQueryMetrics]);
+    repository.saveHistoryQueryMetrics([
+      {
+        ...historyQueryMetrics,
+        status: 'FINISHED',
+        running: false,
+        progress: 0.5,
+        valuesRetrieved: 50,
+        newestValueTimestamp: '2025-07-01T00:00:00.000Z',
+        northRunCount: 1,
+        contentsSent: 1,
+        deliveryDelayCount: 1,
+        deliveryDelayAverage: 2500,
+        deliveryDelayMax: 2500,
+        contentsWaiting: 2,
+        oldestContentAge: 500
+      }
+    ]);
+
+    assert.deepStrictEqual(rows(HISTORY_QUERY_METRICS_HISTORY_TABLE), [
+      {
+        history_query_id: 'history1',
+        period_start: PERIOD_1,
+        seq: 2,
+        status: 'FINISHED',
+        running: 1, // running at some point of the period
+        progress: 0.5,
+        values_retrieved: 150,
+        files_retrieved: 0,
+        newest_value_timestamp: '2025-07-01T00:00:00.000Z',
+        south_disconnections: 0,
+        north_disconnections: 2,
+        north_run_count: 3,
+        north_run_duration_max: 40,
+        contents_sent: 3,
+        elements_sent: 200,
+        bytes_sent: 8192,
+        send_failures: 0,
+        contents_archived: 0,
+        delivery_delay_count: 3,
+        delivery_delay_average: 1500, // (1000 * 2 + 2500) / 3
+        delivery_delay_max: 2500,
+        contents_waiting: 2,
+        oldest_content_age: 500,
+        cache_size: 10,
+        error_size: 0,
+        archive_size: 0
+      }
+    ]);
+  });
+
   it('should keep the sequence growing when the pruning empties the tables', () => {
     repository.saveSouthMetrics([southMetrics]);
     repository.deleteOlderThan(PERIOD_2, 100);
@@ -294,7 +376,9 @@ describe('MetricsHistoryRepository', () => {
     ]);
     repository.saveNorthMetrics([northMetrics]);
 
-    assert.strictEqual(repository.deleteOlderThan(PERIOD_2, 1), 4);
+    repository.saveHistoryQueryMetrics([historyQueryMetrics]);
+
+    assert.strictEqual(repository.deleteOlderThan(PERIOD_2, 1), 5);
     assert.deepStrictEqual(
       rows(SOUTH_METRICS_HISTORY_TABLE).map(row => row.period_start),
       [PERIOD_1, PERIOD_2]
@@ -309,5 +393,6 @@ describe('MetricsHistoryRepository', () => {
       [PERIOD_2]
     );
     assert.strictEqual(rows(NORTH_METRICS_HISTORY_TABLE).length, 0);
+    assert.strictEqual(rows(HISTORY_QUERY_METRICS_HISTORY_TABLE).length, 0);
   });
 });

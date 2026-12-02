@@ -178,6 +178,10 @@ OIBus keeps a history of its metrics in its metrics database:
   attempts to send a content, the contents archived, the time between the caching of a content and its sending
   (average and maximum), the connections lost and the time it was connected, the number of contents waiting in its
   cache and the age of the oldest one, and the size of its cache, error and archive folders
+- every minute, for each history query started (even when it makes no progress, its South not connecting for example)
+  or sending: its status, whether it was querying, its progress through its time range, the number of values and files
+  retrieved and the newest timestamp of the values, what its North sent (as for a North
+  connector), the connections lost by its South and its North, and the state of its cache
 - every 10 minutes, for OIBus and its machine: the CPU used by OIBus and by the whole machine (average and maximum),
   the load average (not on Windows), the memory used by OIBus (average and maximum), the free memory and disk space,
   the size of the databases, the activity and delay of the event loop, the garbage collections, the time since OIBus
@@ -188,7 +192,7 @@ OIBus keeps a history of its metrics in its metrics database:
 - every 10 minutes, the number of warnings and errors logged by each connector and by the engine, whatever the level
   of the loggers
 
-Deleted connectors keep their history until it is pruned.
+Deleted connectors and history queries keep their history until it is pruned.
 
 **Metrics history retention** sets the number of days this history is kept before being automatically pruned. Set it
 to `0` to keep it forever. It defaults to 30 days.
