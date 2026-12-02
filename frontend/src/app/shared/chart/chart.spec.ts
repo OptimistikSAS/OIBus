@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { MetricsHistoryDTO, SouthMetricsPeriodDTO } from '@oibus/shared/api/metrics-history.model';
 
 import testData from '../../../test/test-data';
-import { entitySeries, formatChartValue, hasValues, seriesValues, timelineOf } from './chart';
+import { entitySeries, formatChartValue, hasValues, seriesValues, shownEntities, timelineOf } from './chart';
 
 const history = testData.metricsHistory.south;
 const T0 = Date.parse('2026-01-01T00:00:00.000Z');
@@ -82,7 +82,10 @@ describe('chart', () => {
         period => period.valuesRetrieved,
         { ...options, additive: false }
       )
-    ).toHaveLength(7);
+    ).toHaveLength(8);
+    expect(shownEntities(10)).toBe(7);
+    expect(shownEntities(10, false)).toBe(8);
+    expect(shownEntities(8)).toBe(8);
   });
 
   test.each([

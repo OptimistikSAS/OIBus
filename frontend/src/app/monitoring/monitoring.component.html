@@ -34,5 +34,9 @@
         </div>
       </section>
     }
+  } @else if (!loading()) {
+    <section class="oib-panel">
+      <div class="oib-grey-container empty" id="no-data" translate="chart.no-data"></div>
+    </section>
   }
 </div>

@@ -107,6 +107,50 @@ describe('MetricsHistoryReadService', () => {
     assert.strictEqual(Date.parse(chunks[1].start) - Date.parse(chunks[0].start), 7 * DAY);
   });
 
+  it('should let the reads of the requests take turns, a single one per turn of the event loop', async () => {
+    const events: Array<string> = [];
+    repository.findSouthMetrics.mock.mockImplementation(searchParams => {
+      events.push(`${searchParams.ids[0]} ${searchParams.start.slice(0, 10)}`);
+      setImmediate(() => events.push('event loop'));
+      return [];
+    });
+
+    await Promise.all([
+      service.getSouthMetrics('2026-01-01T00:00:00.000Z', '2026-01-03T00:00:00.000Z', ['south1']),
+      service.getSouthMetrics('2026-01-01T00:00:00.000Z', '2026-01-03T00:00:00.000Z', ['south2'])
+    ]);
+
+    assert.deepStrictEqual(events.slice(0, 7), [
+      'south1 2026-01-01',
+      'event loop',
+      'south2 2026-01-01',
+      'event loop',
+      'south1 2026-01-02',
+      'event loop',
+      'south2 2026-01-02'
+    ]);
+  });
+
+  it('should stop reading when the request is aborted', async () => {
+    const abortController = new AbortController();
+    repository.findSouthMetrics.mock.mockImplementation(() => {
+      abortController.abort();
+      return [southPeriod];
+    });
+
+    const history = await service.getSouthMetrics('2026-01-01T00:00:00.000Z', '2026-01-31T00:00:00.000Z', [], abortController.signal);
+
+    assert.strictEqual(repository.findSouthMetrics.mock.callCount(), 1);
+    assert.deepStrictEqual(history.periods, [southPeriod]);
+  });
+
+  it('should round down a start before the epoch', async () => {
+    const history = await service.getSouthMetrics('1969-12-31T23:58:00.000Z', '1970-01-02T00:00:00.000Z', []);
+
+    assert.strictEqual(history.bucketDuration, 5 * MINUTE);
+    assert.strictEqual(history.start, '1969-12-31T23:55:00.000Z');
+  });
+
   it('should read the range given, grouped by periods of 10 minutes at least for the engine and the logs', async () => {
     const logCounts: LogCountsPeriod = {
       periodStart: '2026-01-01T00:00:00.000Z',
