@@ -29,26 +29,26 @@ describe('MetricsHistoryController', () => {
   beforeEach(() => {
     metricsHistoryReadService = createMock<MetricsHistoryReadService>();
     for (const method of ['getEngineMetrics', 'getLogCounts', 'getSouthMetrics', 'getNorthMetrics', 'getHistoryQueryMetrics'] as const) {
-      metricsHistoryReadService[method].mock.mockImplementation(() => history);
+      metricsHistoryReadService[method].mock.mockImplementation(async () => history);
     }
     request = { services: createMockServices({ metricsHistoryReadService }) } as CustomExpressRequest;
     controller = new MetricsHistoryController();
   });
 
-  it('should get the engine metrics', () => {
-    assert.deepStrictEqual(controller.getEngineMetrics(request, START, END), history);
+  it('should get the engine metrics', async () => {
+    assert.deepStrictEqual(await controller.getEngineMetrics(request, START, END), history);
     assert.deepStrictEqual(metricsHistoryReadService.getEngineMetrics.mock.calls[0].arguments, [START, END]);
   });
 
-  it('should get the log counts of the scopes asked', () => {
-    assert.deepStrictEqual(controller.getLogCounts(request, START, END, 'south1, ,north1 '), history);
+  it('should get the log counts of the scopes asked', async () => {
+    assert.deepStrictEqual(await controller.getLogCounts(request, START, END, 'south1, ,north1 '), history);
     assert.deepStrictEqual(metricsHistoryReadService.getLogCounts.mock.calls[0].arguments, [START, END, ['south1', 'north1']]);
   });
 
-  it('should get the metrics of the connectors and history queries asked, all by default', () => {
-    controller.getSouthMetrics(request, START, END, 'south1,south2');
-    controller.getNorthMetrics(request, undefined, undefined, undefined);
-    controller.getHistoryQueryMetrics(request, START, undefined, '');
+  it('should get the metrics of the connectors and history queries asked, all by default', async () => {
+    await controller.getSouthMetrics(request, START, END, 'south1,south2');
+    await controller.getNorthMetrics(request, undefined, undefined, undefined);
+    await controller.getHistoryQueryMetrics(request, START, undefined, '');
 
     assert.deepStrictEqual(metricsHistoryReadService.getSouthMetrics.mock.calls[0].arguments, [START, END, ['south1', 'south2']]);
     assert.deepStrictEqual(metricsHistoryReadService.getNorthMetrics.mock.calls[0].arguments, [undefined, undefined, []]);

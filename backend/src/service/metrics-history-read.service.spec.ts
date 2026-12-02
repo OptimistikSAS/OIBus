@@ -66,19 +66,48 @@ describe('MetricsHistoryReadService', () => {
     mock.timers.reset();
   });
 
-  it('should read the last day by default, from the start of its first bucket', () => {
-    assert.deepStrictEqual(service.getSouthMetrics(undefined, undefined, ['south1']), {
+  it('should read the last day by default, from the start of its first bucket, a day at a time', async () => {
+    assert.deepStrictEqual(await service.getSouthMetrics(undefined, undefined, ['south1']), {
       start: '2026-01-01T00:05:00.000Z',
       end: '2026-01-02T00:07:30.000Z',
       bucketDuration: 5 * MINUTE,
-      periods: [southPeriod]
+      periods: [southPeriod, southPeriod]
     });
-    assert.deepStrictEqual(repository.findSouthMetrics.mock.calls[0].arguments, [
-      { start: '2026-01-01T00:05:00.000Z', end: '2026-01-02T00:07:30.000Z', bucketDuration: 5 * MINUTE, ids: ['south1'] }
-    ]);
+    assert.deepStrictEqual(
+      repository.findSouthMetrics.mock.calls.map(call => call.arguments),
+      [
+        [{ start: '2026-01-01T00:05:00.000Z', end: '2026-01-02T00:05:00.000Z', bucketDuration: 5 * MINUTE, ids: ['south1'] }],
+        [{ start: '2026-01-02T00:05:00.000Z', end: '2026-01-02T00:07:30.000Z', bucketDuration: 5 * MINUTE, ids: ['south1'] }]
+      ]
+    );
   });
 
-  it('should read the range given, grouped by periods of 10 minutes at least for the engine and the logs', () => {
+  it('should read a long range in chunks of whole buckets, letting the event loop run between them', async () => {
+    const events: Array<string> = [];
+    repository.findSouthMetrics.mock.mockImplementation(searchParams => {
+      events.push(`read ${searchParams.start}`);
+      setImmediate(() => events.push('event loop'));
+      return [];
+    });
+
+    const history = await service.getSouthMetrics('2026-01-01T00:00:00.000Z', '2026-01-31T00:00:00.000Z', []);
+
+    assert.strictEqual(history.bucketDuration, 2 * HOUR);
+    assert.strictEqual(repository.findSouthMetrics.mock.callCount(), 30);
+    assert.deepStrictEqual(events.slice(0, 4), [
+      'read 2026-01-01T00:00:00.000Z',
+      'event loop',
+      'read 2026-01-02T00:00:00.000Z',
+      'event loop'
+    ]);
+    // a bucket longer than a day is read alone
+    await service.getEngineMetrics('2026-01-01T00:00:00.000Z', '2030-01-01T00:00:00.000Z');
+    const chunks = repository.findEngineMetrics.mock.calls.map(call => call.arguments[0]);
+    assert.strictEqual(chunks[0].bucketDuration, 7 * DAY);
+    assert.strictEqual(Date.parse(chunks[1].start) - Date.parse(chunks[0].start), 7 * DAY);
+  });
+
+  it('should read the range given, grouped by periods of 10 minutes at least for the engine and the logs', async () => {
     const logCounts: LogCountsPeriod = {
       periodStart: '2026-01-01T00:00:00.000Z',
       scopeType: 'internal',
@@ -89,21 +118,21 @@ describe('MetricsHistoryReadService', () => {
     };
     repository.findLogCounts.mock.mockImplementation(() => [logCounts]);
 
-    assert.deepStrictEqual(service.getLogCounts('2026-01-01T00:00:00.000Z', '2026-01-01T02:00:00+01:00', ['south1']), {
+    assert.deepStrictEqual(await service.getLogCounts('2026-01-01T00:00:00.000Z', '2026-01-01T02:00:00+01:00', ['south1']), {
       start: '2026-01-01T00:00:00.000Z',
       end: '2026-01-01T01:00:00.000Z',
       bucketDuration: 10 * MINUTE,
       periods: [logCounts]
     });
-    service.getEngineMetrics('2026-01-01T00:00:00.000Z', '2026-01-01T06:00:00.000Z');
+    await service.getEngineMetrics('2026-01-01T00:00:00.000Z', '2026-01-01T06:00:00.000Z');
     assert.deepStrictEqual(repository.findEngineMetrics.mock.calls[0].arguments, [
       { start: '2026-01-01T00:00:00.000Z', end: '2026-01-01T06:00:00.000Z', bucketDuration: 10 * MINUTE, ids: [] }
     ]);
   });
 
-  it('should read the north and history query metrics of the connectors asked', () => {
-    service.getNorthMetrics('2026-01-01T00:00:00.000Z', '2026-01-01T01:00:00.000Z', ['north1']);
-    service.getHistoryQueryMetrics('2026-01-01T00:00:00.000Z', '2026-01-01T01:00:00.000Z', []);
+  it('should read the north and history query metrics of the connectors asked', async () => {
+    await service.getNorthMetrics('2026-01-01T00:00:00.000Z', '2026-01-01T01:00:00.000Z', ['north1']);
+    await service.getHistoryQueryMetrics('2026-01-01T00:00:00.000Z', '2026-01-01T01:00:00.000Z', []);
 
     assert.deepStrictEqual(repository.findNorthMetrics.mock.calls[0].arguments, [
       { start: '2026-01-01T00:00:00.000Z', end: '2026-01-01T01:00:00.000Z', bucketDuration: MINUTE, ids: ['north1'] }
@@ -113,13 +142,13 @@ describe('MetricsHistoryReadService', () => {
     ]);
   });
 
-  it('should reject an invalid range', () => {
-    assert.throws(
-      () => service.getSouthMetrics('not a date', undefined, []),
+  it('should reject an invalid range', async () => {
+    await assert.rejects(
+      service.getSouthMetrics('not a date', undefined, []),
       new OIBusValidationError('Invalid time range: "not a date" to "undefined"')
     );
-    assert.throws(
-      () => service.getSouthMetrics('2026-01-01T01:00:00.000Z', '2026-01-01T00:00:00.000Z', []),
+    await assert.rejects(
+      service.getSouthMetrics('2026-01-01T01:00:00.000Z', '2026-01-01T00:00:00.000Z', []),
       new OIBusValidationError('The start of the time range (2026-01-01T01:00:00.000Z) must be before its end (2026-01-01T00:00:00.000Z)')
     );
     assert.strictEqual(repository.findSouthMetrics.mock.callCount(), 0);
