@@ -309,7 +309,7 @@ export default class SouthService {
     const southConnector = this.findById(southId);
     await this.engine.deleteSouth(southConnector);
     this.southConnectorRepository.deleteSouth(southConnector.id, userId);
-    this.logRepository.deleteLogsByScopeId('south', southConnector.id);
+    await this.logRepository.deleteLogsByScopeId('south', southConnector.id);
     this.southMetricsRepository.removeMetrics(southConnector.id);
     this.southCacheRepository.deleteItemsBySouth(southConnector.id);
     this.engine.updateNorthTransformerBySouth(southConnector.id); // Do this once it has been removed from the database to properly reload the subscription list

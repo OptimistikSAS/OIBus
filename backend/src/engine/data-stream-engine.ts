@@ -571,7 +571,7 @@ export default class DataStreamEngine {
     // The statuses are read from the configuration: the engine copy of a history query is only refreshed when it stops
     const statuses =
       this.historyQueries.size > 0
-        ? new Map(this.historyQueryRepository.findAllHistoriesLight().map(history => [history.id, history.status]))
+        ? new Map(this.historyQueryRepository.findAllStatuses().map(history => [history.id, history.status]))
         : new Map<string, HistoryQueryStatus>();
     for (const [historyQueryId, { metrics }] of this.historyQueries.entries()) {
       const counters = metrics.takePeriodCounters();

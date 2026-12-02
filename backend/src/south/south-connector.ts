@@ -31,7 +31,7 @@ interface HistoryRunState {
 /**
  * The newest `timestamp` field of records, as a UTC ISO instant, null when none carries a valid one. Timestamps in UTC
  * (ending with `Z`, as OIBus produces them) are compared as text, so that a large batch is not parsed record by record;
- * a batch with other offsets is parsed.
+ * a batch with other offsets is parsed with `Date.parse` (several times faster than luxon on large batches).
  */
 export const newestTimestamp = (records: Array<OIBusRecord>): Instant | null => {
   let newest: string | null = null;
@@ -45,18 +45,18 @@ export const newestTimestamp = (records: Array<OIBusRecord>): Instant | null => 
     }
   }
   if (newest === null) return null;
-  if (!allUtc) {
-    let newestMillis: number | null = null;
+  let newestMillis = Number.NaN;
+  if (allUtc) {
+    newestMillis = Date.parse(newest);
+  } else {
     for (const record of records) {
-      const parsed = typeof record.timestamp === 'string' ? DateTime.fromISO(record.timestamp) : null;
-      if (parsed?.isValid && (newestMillis === null || parsed.toMillis() > newestMillis)) {
-        newestMillis = parsed.toMillis();
+      const millis = typeof record.timestamp === 'string' ? Date.parse(record.timestamp) : Number.NaN;
+      if (!Number.isNaN(millis) && (Number.isNaN(newestMillis) || millis > newestMillis)) {
+        newestMillis = millis;
       }
     }
-    return newestMillis === null ? null : DateTime.fromMillis(newestMillis).toUTC().toISO();
   }
-  const parsed = DateTime.fromISO(newest);
-  return parsed.isValid ? parsed.toUTC().toISO() : null;
+  return Number.isNaN(newestMillis) ? null : new Date(newestMillis).toISOString();
 };
 
 // Maximum time stop() waits for the history queries in flight, see SouthConnector.waitForHistoryRuns

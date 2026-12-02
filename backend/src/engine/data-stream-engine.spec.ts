@@ -908,10 +908,10 @@ describe('DataStreamEngine', () => {
         north: new NorthConnectorMock({ ...testData.north.list[0], enabled: false }),
         metrics: idleDisabledNorth
       });
-      historyQueryRepository.findAllHistoriesLight.mock.mockImplementation(() => [
-        { ...testData.historyQueries.listLight[0], id: 'h1', status: 'RUNNING' },
-        { ...testData.historyQueries.listLight[0], id: 'h2', status: 'PAUSED' },
-        { ...testData.historyQueries.listLight[0], id: 'h3', status: 'RUNNING' }
+      historyQueryRepository.findAllStatuses.mock.mockImplementation(() => [
+        { id: 'h1', status: 'RUNNING' },
+        { id: 'h2', status: 'PAUSED' },
+        { id: 'h3', status: 'RUNNING' }
       ]);
       const runningCounters = { ...idleHistoryQueryCounters, running: true, progress: 0.5, valuesRetrieved: 10 };
       engine['historyQueries'].set('h1', {

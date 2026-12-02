@@ -287,7 +287,7 @@ export default class HistoryQueryService {
     const historyQuery = this.findById(historyId);
     await this.engine.deleteHistoryQuery(historyQuery);
     this.historyQueryRepository.deleteHistory(historyQuery.id, deletedBy);
-    this.logRepository.deleteLogsByScopeId('history-query', historyQuery.id);
+    await this.logRepository.deleteLogsByScopeId('history-query', historyQuery.id);
     this.historyQueryMetricsRepository.removeMetrics(historyQuery.id);
     this.oIAnalyticsMessageService.createFullHistoryQueriesMessageIfNotPending();
 
