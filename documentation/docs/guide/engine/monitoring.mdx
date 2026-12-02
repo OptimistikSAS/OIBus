@@ -18,7 +18,8 @@ the page, which can be bookmarked or shared.
 On a long range, the periods recorded by OIBus are grouped into larger ones (5 minutes over a day, 2 hours over 30 days),
 so that a chart never shows more than about 500 points: the counts are added up, the averages and maxima computed over
 the larger period, and the sizes are those at its end. A gap in a chart is a time when nothing was recorded: OIBus was
-stopped, or the connector disabled.
+stopped, or the connector disabled. The larger periods start on a multiple of their duration in UTC: while the times
+are shown in your timezone, a 2-hour period may start at 01:00, and a day at midnight UTC.
 
 Reading a long range of the history of many connectors takes longer: prefer the shorter ranges on a large instance.
 
@@ -36,7 +37,8 @@ user.
 | **History queries**     | Progress through the time range and values retrieved per minute of each history query                                                                                                           |
 
 A chart shows one line per connector or history query, deleted ones being named by their id. Beyond eight, the ones
-with the smallest values are added up into **Others**.
+with the smallest values are added up into **Others**; where values cannot be added up (progress, delivery delay),
+only the eight largest are shown, the title telling how many there are.
 
 ## Configuration Changes {#configuration-changes}
 

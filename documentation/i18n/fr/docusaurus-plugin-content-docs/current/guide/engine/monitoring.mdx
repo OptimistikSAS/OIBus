@@ -18,7 +18,9 @@ La période est conservée dans l'adresse de la page, qui peut être mise en fav
 Sur une longue période, les périodes enregistrées par OIBus sont regroupées en périodes plus longues (5 minutes sur un
 jour, 2 heures sur 30 jours), pour qu'un graphique n'affiche jamais plus d'environ 500 points : les nombres sont
 additionnés, les moyennes et maxima calculés sur la période plus longue, et les tailles sont celles de sa fin. Un trou
-dans un graphique est un moment où rien n'a été enregistré : OIBus était arrêté, ou le connecteur désactivé.
+dans un graphique est un moment où rien n'a été enregistré : OIBus était arrêté, ou le connecteur désactivé. Les
+périodes plus longues commencent à un multiple de leur durée en UTC : les heures sont affichées dans votre fuseau
+horaire, mais une période de 2 heures peut commencer à 01:00, et un jour à minuit UTC.
 
 La lecture d'une longue période de l'historique de nombreux connecteurs prend plus de temps : préférez les périodes
 courtes sur une instance importante.
@@ -37,7 +39,8 @@ horaire de votre utilisateur.
 | **Requêtes historiques**      | Progression dans la période et valeurs récupérées par minute de chaque requête historique                                                                                                                                                |
 
 Un graphique affiche une courbe par connecteur ou requête historique, ceux qui ont été supprimés étant nommés par leur
-identifiant. Au-delà de huit, ceux dont les valeurs sont les plus faibles sont additionnés dans **Autres**.
+identifiant. Au-delà de huit, ceux dont les valeurs sont les plus faibles sont additionnés dans **Autres** ; quand les valeurs ne s'additionnent pas (progression, délai de livraison), seuls
+les huit plus grands sont affichés, le titre indiquant leur nombre total.
 
 ## Modifications de configuration {#configuration-changes}
 

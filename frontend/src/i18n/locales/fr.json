@@ -4140,6 +4140,7 @@
   "monitoring": {
     "title": "Supervision",
     "truncated-markers": "Seules les {{ count }} dernières modifications de configuration de la période sont marquées sur les graphiques.",
+    "top-entities": "{{ title }} ({{ count }} premiers sur {{ total }})",
     "sections": {
       "engine": "Moteur",
       "logs": "Avertissements et erreurs",

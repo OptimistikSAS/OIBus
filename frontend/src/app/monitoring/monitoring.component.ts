@@ -31,6 +31,7 @@ import {
   hasValues,
   SeriesOptions,
   seriesValues,
+  shownEntities,
   timelineOf
 } from '../shared/chart/chart';
 import { DEFAULT_METRICS_RANGE, isMetricsRangePreset, MetricsRange, resolveMetricsRange } from '../shared/chart/metrics-range';
@@ -197,9 +198,14 @@ export class MonitoringComponent {
       options: SeriesOptions & { steps?: boolean; additive?: boolean } = {}
     ): ChartDefinition => {
       const timestamps = timelineOf(history);
+      const shown = shownEntities(entities.length, options.additive);
       return {
         key,
-        title: title(key),
+        // the entities left out are told (those added up are in the others)
+        title:
+          options.additive === false && shown < entities.length
+            ? this.translate.instant('monitoring.top-entities', { title: title(key), count: shown, total: entities.length })
+            : title(key),
         unit,
         steps: options.steps,
         data: { timestamps, series: entitySeries(history, timestamps, entities, idOf, value, { ...options, othersLabel }) }

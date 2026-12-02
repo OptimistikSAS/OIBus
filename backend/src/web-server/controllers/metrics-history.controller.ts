@@ -21,6 +21,15 @@ const toIds = (ids: string | undefined): Array<string> =>
         .filter(id => id !== '')
     : [];
 
+/** Aborted when the response is closed before being sent (the client went away): the read can stop */
+const abortSignal = (request: CustomExpressRequest): AbortSignal => {
+  const controller = new AbortController();
+  request.res?.on('close', () => {
+    if (!request.res?.writableFinished) controller.abort();
+  });
+  return controller.signal;
+};
+
 @Route('/api/metrics-history')
 @Tags('Metrics history')
 /**
@@ -44,7 +53,7 @@ export class MetricsHistoryController extends Controller {
     @Query() start?: Instant,
     @Query() end?: Instant
   ): Promise<MetricsHistoryDTO<EngineMetricsPeriodDTO>> {
-    return request.services.metricsHistoryReadService.getEngineMetrics(start, end);
+    return request.services.metricsHistoryReadService.getEngineMetrics(start, end, abortSignal(request));
   }
 
   /**
@@ -63,7 +72,7 @@ export class MetricsHistoryController extends Controller {
     @Query() end?: Instant,
     @Query() scopeIds?: string
   ): Promise<MetricsHistoryDTO<LogCountsPeriodDTO>> {
-    return request.services.metricsHistoryReadService.getLogCounts(start, end, toIds(scopeIds));
+    return request.services.metricsHistoryReadService.getLogCounts(start, end, toIds(scopeIds), abortSignal(request));
   }
 
   /**
@@ -82,7 +91,7 @@ export class MetricsHistoryController extends Controller {
     @Query() end?: Instant,
     @Query() ids?: string
   ): Promise<MetricsHistoryDTO<SouthMetricsPeriodDTO>> {
-    return request.services.metricsHistoryReadService.getSouthMetrics(start, end, toIds(ids));
+    return request.services.metricsHistoryReadService.getSouthMetrics(start, end, toIds(ids), abortSignal(request));
   }
 
   /**
@@ -101,7 +110,7 @@ export class MetricsHistoryController extends Controller {
     @Query() end?: Instant,
     @Query() ids?: string
   ): Promise<MetricsHistoryDTO<NorthMetricsPeriodDTO>> {
-    return request.services.metricsHistoryReadService.getNorthMetrics(start, end, toIds(ids));
+    return request.services.metricsHistoryReadService.getNorthMetrics(start, end, toIds(ids), abortSignal(request));
   }
 
   /**
@@ -120,6 +129,6 @@ export class MetricsHistoryController extends Controller {
     @Query() end?: Instant,
     @Query() ids?: string
   ): Promise<MetricsHistoryDTO<HistoryQueryMetricsPeriodDTO>> {
-    return request.services.metricsHistoryReadService.getHistoryQueryMetrics(start, end, toIds(ids));
+    return request.services.metricsHistoryReadService.getHistoryQueryMetrics(start, end, toIds(ids), abortSignal(request));
   }
 }
