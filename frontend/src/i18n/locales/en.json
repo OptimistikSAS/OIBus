@@ -143,6 +143,84 @@
     "last-day": "Last day",
     "custom": "Custom"
   },
+  "chart": {
+    "no-data": "No data over this time range",
+    "marker": "{{ action }} {{ entityType }}: {{ name }} (by {{ user }}, {{ date }})",
+    "range": {
+      "label": "Time range",
+      "last-hour": "Last hour",
+      "last-6-hours": "Last 6 hours",
+      "last-day": "Last 24 hours",
+      "last-7-days": "Last 7 days",
+      "last-30-days": "Last 30 days",
+      "custom": "Custom",
+      "start": "From",
+      "end": "To",
+      "refresh": "Refresh"
+    }
+  },
+  "metrics-history": {
+    "title": "Metrics history",
+    "charts": {
+      "cpu": "CPU",
+      "memory": "Memory of the process",
+      "event-loop-utilization": "Event loop utilization",
+      "event-loop-delay": "Event loop delay",
+      "disk": "Free disk space",
+      "databases": "Database sizes",
+      "errors": "Errors",
+      "warnings": "Warnings",
+      "logs": "Warnings and errors",
+      "values-retrieved": "Values retrieved (per minute)",
+      "files-retrieved": "Files retrieved (per minute)",
+      "runs": "Runs",
+      "contents-sent": "Contents sent (per minute)",
+      "cache": "Cache size",
+      "backlog": "Contents waiting to be sent",
+      "delivery-delay": "Delivery delay",
+      "progress": "Progress"
+    },
+    "series": {
+      "process-cpu": "OIBus (share of a core)",
+      "system-cpu": "Machine",
+      "rss": "Resident memory",
+      "heap-total": "Heap allocated",
+      "heap-used": "Heap used",
+      "event-loop-utilization": "Utilization",
+      "p99": "99th percentile",
+      "max": "Maximum",
+      "average": "Average",
+      "disk-free": "Free space",
+      "config-database": "Configuration",
+      "cache-database": "Cache",
+      "logs-database": "Logs",
+      "metrics-database": "Metrics",
+      "values": "Values",
+      "files": "Files",
+      "runs": "Runs",
+      "run-failures": "Failed runs",
+      "warnings": "Warnings",
+      "errors": "Errors",
+      "contents": "Contents",
+      "cache": "Cache",
+      "error": "Error",
+      "archive": "Archive",
+      "waiting": "Waiting",
+      "progress": "Progress",
+      "others": "Others"
+    }
+  },
+  "monitoring": {
+    "title": "Monitoring",
+    "truncated-markers": "Only the {{ count }} latest configuration changes of the time range are marked on the charts.",
+    "sections": {
+      "engine": "Engine",
+      "logs": "Warnings and errors",
+      "south": "South",
+      "north": "North",
+      "history-queries": "History queries"
+    }
+  },
   "duration-pipe": {
     "long": {
       "hour": "{{ hours }} hour",
@@ -419,6 +497,7 @@
     "south-list": "South",
     "history-queries": "History",
     "logs": "Logs",
+    "monitoring": "Monitoring",
     "about": "About",
     "version": "Version: {{ version }}",
     "account": {

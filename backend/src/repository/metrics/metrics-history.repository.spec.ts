@@ -409,4 +409,153 @@ describe('MetricsHistoryRepository', () => {
     assert.strictEqual(rows(NORTH_METRICS_HISTORY_TABLE).length, 0);
     assert.strictEqual(rows(HISTORY_QUERY_METRICS_HISTORY_TABLE).length, 0);
   });
+
+  describe('read', () => {
+    const MINUTE = 60_000;
+    const at = (minutes: number) => new Date(ms(PERIOD_1) + minutes * MINUTE).toISOString();
+    const search = (start: string, end: string, bucketMinutes: number, ids: Array<string> = []) => ({
+      start,
+      end,
+      bucketDuration: bucketMinutes * MINUTE,
+      ids
+    });
+
+    it('should group the engine metrics into buckets of the range', () => {
+      repository.saveEngineMetrics({ ...engineMetrics, periodStart: at(-10) }); // before the range
+      repository.saveEngineMetrics(engineMetrics);
+      repository.saveEngineMetrics({
+        ...engineMetrics,
+        periodStart: at(10),
+        samples: 6,
+        cpuAverage: 0.5,
+        cpuMax: 0.9,
+        systemCpuAverage: null,
+        systemCpuMax: null,
+        freeMemory: 800,
+        diskFree: null,
+        uptime: 1200,
+        oiaLastContact: '2026-01-01T00:15:00.000Z',
+        oiaRequests: 40
+      });
+      repository.saveEngineMetrics({ ...engineMetrics, periodStart: at(20) });
+      repository.saveEngineMetrics({ ...engineMetrics, periodStart: at(40) }); // after the range
+
+      assert.deepStrictEqual(repository.findEngineMetrics(search(PERIOD_1, at(40), 20)), [
+        {
+          ...engineMetrics,
+          samples: 8,
+          cpuAverage: (0.1 * 2 + 0.5 * 6) / 8,
+          cpuMax: 0.9,
+          systemCpuAverage: 0.3, // the periods without a value do not weigh in
+          systemCpuMax: 0.6,
+          eventLoopUtilization: 0.2,
+          eventLoopDelayP99: 12,
+          gcCount: 8,
+          gcDuration: 25,
+          rssAverage: 100,
+          heapTotalAverage: 80,
+          heapUsedAverage: 40,
+          freeMemory: 800, // the gauges are those at the end of the bucket
+          diskFree: null,
+          uptime: 1200,
+          oiaLastContact: '2026-01-01T00:15:00.000Z',
+          oiaRequests: 100,
+          oiaFailedRequests: 2
+        },
+        { ...engineMetrics, periodStart: at(20) }
+      ]);
+    });
+
+    it('should group the south metrics of the connectors asked by connector', () => {
+      repository.saveSouthMetrics([
+        southMetrics,
+        { ...southMetrics, southId: 'south2' },
+        { ...southMetrics, southId: 'south3' },
+        { ...southMetrics, periodStart: PERIOD_2, valuesRetrieved: 5, runDurationMax: null, lastRetrieval: '2026-01-01T00:01:30.000Z' }
+      ]);
+
+      assert.deepStrictEqual(repository.findSouthMetrics(search(PERIOD_1, at(5), 5, ['south1', 'south2'])), [
+        {
+          ...southMetrics,
+          valuesRetrieved: 15,
+          filesRetrieved: 2,
+          runCount: 4,
+          runFailures: 2,
+          lastRetrieval: '2026-01-01T00:01:30.000Z',
+          disconnections: 2,
+          connectedDuration: 60_000
+        },
+        { ...southMetrics, southId: 'south2' }
+      ]);
+      assert.strictEqual(repository.findSouthMetrics(search(PERIOD_1, at(5), 5)).length, 3);
+    });
+
+    it('should weight the delivery delay of the north metrics and keep the cache state at the end of the bucket', () => {
+      repository.saveNorthMetrics([
+        northMetrics,
+        {
+          ...northMetrics,
+          periodStart: PERIOD_2,
+          deliveryDelayCount: 0,
+          deliveryDelayAverage: null,
+          deliveryDelayMax: null,
+          contentsWaiting: 0,
+          oldestContentAge: null,
+          cacheSize: 0
+        },
+        { ...northMetrics, periodStart: at(2), deliveryDelayCount: 6, deliveryDelayAverage: 200, contentsWaiting: 1, cacheSize: 5 }
+      ]);
+
+      const [period] = repository.findNorthMetrics(search(PERIOD_1, at(10), 10, ['north1']));
+      assert.partialDeepStrictEqual(period, {
+        periodStart: PERIOD_1,
+        contentsSent: 6,
+        deliveryDelayCount: 8,
+        deliveryDelayAverage: 175,
+        deliveryDelayMax: 150,
+        contentsWaiting: 1,
+        oldestContentAge: 5000,
+        cacheSize: 5
+      });
+    });
+
+    it('should read the history query metrics with their status and running flag', () => {
+      repository.saveHistoryQueryMetrics([
+        historyQueryMetrics,
+        { ...historyQueryMetrics, periodStart: PERIOD_2, status: 'FINISHED', running: false, progress: 1 }
+      ]);
+
+      assert.partialDeepStrictEqual(repository.findHistoryQueryMetrics(search(PERIOD_1, at(2), 1)), [
+        { periodStart: PERIOD_1, status: 'RUNNING', running: true, progress: 0.25 },
+        { periodStart: PERIOD_2, status: 'FINISHED', running: false, progress: 1 }
+      ]);
+      assert.partialDeepStrictEqual(repository.findHistoryQueryMetrics(search(PERIOD_1, at(2), 2)), [
+        { periodStart: PERIOD_1, status: 'FINISHED', running: true, progress: 1, valuesRetrieved: 200 }
+      ]);
+    });
+
+    it('should group the log counts by scope, of the scopes asked', () => {
+      repository.saveLogCounts([
+        { periodStart: PERIOD_1, scopeType: 'south', scopeId: 'south1', scopeName: 'South 1', warnCount: 2, errorCount: 1 },
+        { periodStart: PERIOD_1, scopeType: 'internal', scopeId: '', scopeName: null, warnCount: 0, errorCount: 3 },
+        { periodStart: at(10), scopeType: 'south', scopeId: 'south1', scopeName: 'South one', warnCount: 1, errorCount: 0 }
+      ]);
+
+      assert.deepStrictEqual(repository.findLogCounts(search(PERIOD_1, at(20), 20)), [
+        { periodStart: PERIOD_1, scopeType: 'internal', scopeId: '', scopeName: null, warnCount: 0, errorCount: 3 },
+        { periodStart: PERIOD_1, scopeType: 'south', scopeId: 'south1', scopeName: 'South one', warnCount: 3, errorCount: 1 }
+      ]);
+      assert.deepStrictEqual(
+        repository.findLogCounts(search(PERIOD_1, at(20), 10, ['south1'])).map(period => period.warnCount),
+        [2, 1]
+      );
+    });
+
+    it('should not read anything with an invalid range', () => {
+      repository.saveSouthMetrics([southMetrics]);
+
+      assert.deepStrictEqual(repository.findSouthMetrics(search('not a date', at(5), 5)), []);
+      assert.deepStrictEqual(repository.findSouthMetrics(search(PERIOD_1, at(5), 0)), []);
+    });
+  });
 });

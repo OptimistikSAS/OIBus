@@ -1,0 +1,38 @@
+<div class="oib-padded-container">
+  <div class="oib-page-header">
+    <h1 id="title" translate="monitoring.title"></h1>
+  </div>
+
+  <section class="oib-panel">
+    <div class="p-3">
+      <oib-metrics-range [range]="range()" [loading]="loading()" (rangeChange)="changeRange($event)" />
+      @if (truncatedMarkers(); as count) {
+        <div class="form-text mt-2" id="truncated-markers" translate="monitoring.truncated-markers" [translateParams]="{ count }"></div>
+      }
+    </div>
+  </section>
+
+  @if (timeRange(); as timeRange) {
+    @for (section of sections(); track section.key) {
+      <section class="oib-panel" [id]="section.key + '-section'">
+        <div class="oib-section-title">
+          <h5 [translate]="'monitoring.sections.' + section.key"></h5>
+        </div>
+        <div class="row">
+          @for (chart of section.charts; track chart.key) {
+            <div class="col-lg-6">
+              <oib-time-series-chart
+                [title]="chart.title"
+                [data]="chart.data"
+                [unit]="chart.unit"
+                [steps]="chart.steps ?? false"
+                [range]="timeRange"
+                [markers]="markers()"
+              />
+            </div>
+          }
+        </div>
+      </section>
+    }
+  }
+</div>

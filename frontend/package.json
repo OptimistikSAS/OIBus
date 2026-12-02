@@ -45,7 +45,8 @@
     "ngx-valdemort": "16.0.1",
     "papaparse": "5.7.1",
     "rxjs": "7.8.2",
-    "tslib": "2.9.1"
+    "tslib": "2.9.1",
+    "uplot": "1.6.32"
   },
   "devDependencies": {
     "@angular/build": "22.3.0",

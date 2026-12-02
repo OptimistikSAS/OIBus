@@ -33,6 +33,7 @@ import { SouthConnectorService } from '../../services/south-connector.service';
 import { TransformerService } from '../../services/transformer.service';
 import { AuditHistoryModalComponent } from '../../shared/audit-history-modal/audit-history-modal.component';
 import { AuditInfoComponent } from '../../shared/audit-info/audit-info.component';
+import { ConnectorMetricsHistoryComponent } from '../../shared/chart/connector-metrics-history.component';
 import { ConfirmationService } from '../../shared/confirmation.service';
 import { DatetimePipe } from '../../shared/datetime.pipe';
 import { DocsUrlService } from '../../shared/docs-url.service';
@@ -79,6 +80,7 @@ import { HistoryMetricsComponent } from './history-metrics/history-metrics.compo
     AsyncPipe,
     ClipboardModule,
     LogsComponent,
+    ConnectorMetricsHistoryComponent,
     OIBusNorthTypeEnumPipe,
     OIBusSouthTypeEnumPipe,
     TranslatePipe,

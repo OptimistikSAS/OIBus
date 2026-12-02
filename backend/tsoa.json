@@ -53,6 +53,10 @@
         "description": "Endpoints for searching and retrieving system logs"
       },
       {
+        "name": "Metrics history",
+        "description": "Endpoints reading the history of the engine, connectors and history queries metrics, and of the warnings and errors logged"
+      },
+      {
         "name": "Users",
         "description": "Endpoints for managing user accounts and authentication"
       },

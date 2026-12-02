@@ -24,6 +24,7 @@ import HistoryQueryService from './service/history-query.service';
 import LogService from './service/log.service';
 import { loggerService } from './service/logger/logger.service';
 import MetricsHistoryService from './service/metrics/metrics-history.service';
+import MetricsHistoryReadService from './service/metrics-history-read.service';
 import NorthService from './service/north.service';
 import OIAnalyticsClient from './service/oia/oianalytics-client.service';
 import OIAnalyticsCommandService from './service/oia/oianalytics-command.service';
@@ -405,6 +406,7 @@ export async function bootstrap(): Promise<void> {
     scanModeService,
     certificateService,
     logService,
+    new MetricsHistoryReadService(repositoryService.metricsHistoryRepository),
     userService,
     oIAnalyticsRegistrationService,
     oIAnalyticsCommandService,

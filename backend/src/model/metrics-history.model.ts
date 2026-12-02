@@ -158,6 +158,18 @@ export interface HistoryQueryMetricsPeriod {
   archiveSize: number;
 }
 
+/**
+ * A read of the metrics history over a time range (`start` included, `end` excluded), its periods grouped into buckets
+ * of `bucketDuration` milliseconds aligned on the epoch, of the connectors, history queries or log scopes whose id is
+ * in `ids` (all when empty)
+ */
+export interface MetricsHistorySearchParam {
+  start: Instant;
+  end: Instant;
+  bucketDuration: number;
+  ids: Array<string>;
+}
+
 /** The counters of a connector accumulated from its events, before the period they belong to is known */
 export type SouthPeriodCounters = Omit<SouthMetricsPeriod, 'southId' | 'periodStart'>;
 export type NorthPeriodCounters = Omit<

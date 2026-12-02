@@ -1,0 +1,61 @@
+---
+sidebar_position: 8
+---
+
+# Supervision
+
+La page **Supervision** (dans le menu du haut, à côté de **Logs**) affiche l'[historique des métriques](./engine-settings.mdx#metrics-history-retention)
+conservé par OIBus sous forme de graphiques sur une période : comment OIBus et sa machine se sont comportés, les
+avertissements et erreurs journalisés, la quantité de données récupérées et envoyées par les connecteurs, et
+l'avancement des requêtes historiques. Elle aide à trouver quand un problème a commencé et ce qui a changé à ce moment.
+
+## Période {#time-range}
+
+Choisissez la période en haut de la page : la dernière heure, les 6 ou 24 dernières heures (par défaut), les 7 ou 30
+derniers jours, ou une période **Personnalisée** entre deux dates. **Actualiser** relit la période, jusqu'à maintenant.
+La période est conservée dans l'adresse de la page, qui peut être mise en favori ou partagée.
+
+Sur une longue période, les périodes enregistrées par OIBus sont regroupées en périodes plus longues (5 minutes sur un
+jour, 2 heures sur 30 jours), pour qu'un graphique n'affiche jamais plus d'environ 500 points : les nombres sont
+additionnés, les moyennes et maxima calculés sur la période plus longue, et les tailles sont celles de sa fin. Un trou
+dans un graphique est un moment où rien n'a été enregistré : OIBus était arrêté, ou le connecteur désactivé.
+
+La lecture d'une longue période de l'historique de nombreux connecteurs prend plus de temps : préférez les périodes
+courtes sur une instance importante.
+
+## Graphiques {#charts}
+
+Survolez un graphique pour lire dans sa légende les valeurs sous le curseur. Les instants sont affichés dans le fuseau
+horaire de votre utilisateur.
+
+| Section                       | Graphiques                                                                                                                                                                                                                               |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Moteur**                    | CPU utilisé par OIBus (en part d'un cœur : au-delà de 100 % lorsqu'il en utilise plusieurs) et par toute la machine, mémoire d'OIBus, utilisation et latence de la boucle d'événements, espace disque libre, taille des bases de données |
+| **Avertissements et erreurs** | Nombre d'erreurs et d'avertissements journalisés par chaque connecteur, requête historique et service interne                                                                                                                            |
+| **South**                     | Valeurs récupérées par minute par chaque connecteur South, et fichiers récupérés par minute lorsqu'un connecteur récupère des fichiers                                                                                                   |
+| **North**                     | Contenus envoyés par minute, taille du cache, contenus en attente d'envoi et délai d'envoi moyen de chaque connecteur North                                                                                                              |
+| **Requêtes historiques**      | Progression dans la période et valeurs récupérées par minute de chaque requête historique                                                                                                                                                |
+
+Un graphique affiche une courbe par connecteur ou requête historique, ceux qui ont été supprimés étant nommés par leur
+identifiant. Au-delà de huit, ceux dont les valeurs sont les plus faibles sont additionnés dans **Autres**.
+
+## Modifications de configuration {#configuration-changes}
+
+Les modifications enregistrées par la [piste d'audit](./audit-trail.mdx) sont marquées sur l'axe du temps des
+graphiques par une ligne pointillée : survolez-la pour voir ce qui a changé, qui l'a changé et quand. Un ralentissement
+ou une hausse des erreurs juste après une modification en indique la cause. La page marque les 50 dernières
+modifications de la période : réduisez la période pour voir les autres.
+
+## Sur la page d'un connecteur ou d'une requête historique {#on-a-connector-or-history-query-page}
+
+La page de chaque connecteur South, connecteur North et requête historique a une section **Historique des métriques**
+avec les graphiques de ce connecteur sur sa propre période :
+
+- connecteur South : valeurs récupérées par minute (et fichiers, lorsqu'il récupère des fichiers), exécutions et
+  exécutions en échec, avertissements et erreurs
+- connecteur North : contenus envoyés par minute, taille des dossiers cache, erreur et archive, contenus en attente
+  d'envoi, délai d'envoi (moyen et maximum), avertissements et erreurs
+- requête historique : progression, valeurs récupérées et contenus envoyés par minute, taille du cache, avertissements
+  et erreurs
+
+Les modifications du connecteur ou de la requête historique elle-même sont marquées sur ces graphiques.
