@@ -25,7 +25,7 @@ import { loggerService } from '../service/logger/logger.service';
 import ServerIdentityVerifier from '../service/server-identity-verifier';
 import TypedEventEmitter from '../service/typed-event-emitter';
 import { delay, generateIntervals } from '../service/utils';
-import SouthConnector from '../south/south-connector';
+import SouthConnector, { type SouthMetricsEvents } from '../south/south-connector';
 import HistoryQueryStoppedError from './history-query-stopped-error';
 
 const FINISH_INTERVAL = 5000;
@@ -40,11 +40,13 @@ const FINISH_INTERVAL = 5000;
 /** Events published by a History Query's {@link HistoryQuery.metricsEvent} (relayed from its north/south). */
 export interface HistoryMetricsEvents {
   'north-connect': { lastConnection: Instant };
+  'north-disconnect': { expected: boolean };
   'north-run-start': { lastRunStart: Instant };
   'north-run-end': { lastRunDuration: number; metadata: CacheMetadata; action: 'sent' | 'errored' | 'archived' };
   'north-cache-size': CacheSize;
   'north-cache-content-size': number;
   'south-connect': { lastConnection: Instant };
+  'south-disconnect': { expected: boolean };
   'south-run-start': { lastRunStart: Instant };
   'south-run-end': { lastRunDuration: number };
   'south-history-query-start': { running: boolean };
@@ -79,7 +81,7 @@ export interface HistoryMetricsEvents {
     numberOfItems: number;
     itemsStatus: Array<HistoryQueryItemStatus>;
   };
-  'south-add-values': { numberOfValuesRetrieved: number; lastValueRetrieved: OIBusRecord | null };
+  'south-add-values': { numberOfValuesRetrieved: number; lastValueRetrieved: OIBusRecord | null; newestValueTimestamp: Instant | null };
   'south-add-file': { lastFileRetrieved: string };
 }
 
@@ -124,6 +126,11 @@ export default class HistoryQuery {
     return this.north.getCacheSizes();
   }
 
+  /** The number of contents waiting in the north cache to be sent, and the creation time of the oldest one */
+  getNorthCacheQueue(): { contents: number; oldestCreatedAt: Instant | null } {
+    return this.north.getCacheQueue();
+  }
+
   /**
    * Relay a scan-mode tick to the north, which decides whether the scan mode is its caching
    * trigger. Only the north is ticked: the south side of a history query is a one-shot backfill
@@ -147,6 +154,9 @@ export default class HistoryQuery {
     this.stopController = new AbortController();
     this.north.metricsEvent.on('connect', (data: { lastConnection: Instant }) => {
       this.metricsEvent.emit('north-connect', data);
+    });
+    this.north.metricsEvent.on('disconnect', (data: { expected: boolean }) => {
+      this.metricsEvent.emit('north-disconnect', data);
     });
     this.north.metricsEvent.on('run-start', (data: { lastRunStart: Instant }) => {
       this.metricsEvent.emit('north-run-start', data);
@@ -216,6 +226,9 @@ export default class HistoryQuery {
     this.south.metricsEvent.on('connect', (data: { lastConnection: Instant }) => {
       this.metricsEvent.emit('south-connect', data);
     });
+    this.south.metricsEvent.on('disconnect', (data: { expected: boolean }) => {
+      this.metricsEvent.emit('south-disconnect', data);
+    });
     this.south.metricsEvent.on('run-start', (data: { lastRunStart: Instant }) => {
       this.metricsEvent.emit('south-run-start', data);
     });
@@ -256,7 +269,7 @@ export default class HistoryQuery {
         });
       }
     );
-    this.south.metricsEvent.on('add-values', (data: { numberOfValuesRetrieved: number; lastValueRetrieved: OIBusRecord | null }) => {
+    this.south.metricsEvent.on('add-values', (data: SouthMetricsEvents['add-values']) => {
       // The last record of a point-based source carries its instant
       const lastTimestamp = data.lastValueRetrieved?.timestamp;
       this.updateRunningItemStatus(data.numberOfValuesRetrieved, typeof lastTimestamp === 'string' ? lastTimestamp : null);

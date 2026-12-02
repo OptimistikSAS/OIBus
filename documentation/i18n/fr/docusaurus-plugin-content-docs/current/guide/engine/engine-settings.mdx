@@ -208,6 +208,10 @@ OIBus conserve un historique de ses métriques dans sa base de données de métr
   tentatives d'envoi échouées, les contenus archivés, le temps entre la mise en cache d'un contenu et son envoi
   (moyenne et maximum), les connexions perdues et le temps pendant lequel il était connecté, le nombre de contenus en
   attente dans son cache et l'âge du plus ancien, et la taille de ses dossiers de cache, d'erreur et d'archive
+- chaque minute, pour chaque requête d'historique démarrée (même sans progression, quand son South ne se connecte pas
+  par exemple) ou en envoi : son statut, si elle interrogeait sa source, sa progression dans sa plage de temps, le nombre de valeurs et de fichiers récupérés et l'horodatage le plus récent des valeurs, ce que
+  son North a envoyé (comme pour un connecteur North), les connexions perdues par son South et son North, et l'état de
+  son cache
 - toutes les 10 minutes, pour OIBus et sa machine : le CPU utilisé par OIBus et par toute la machine (moyenne et
   maximum), la charge moyenne (sauf sous Windows), la mémoire utilisée par OIBus (moyenne et maximum), la mémoire et
   l'espace disque libres, la taille des bases de données, l'activité et le délai de la boucle d'événements, les
@@ -219,7 +223,7 @@ OIBus conserve un historique de ses métriques dans sa base de données de métr
 - toutes les 10 minutes, le nombre d'avertissements et d'erreurs journalisés par chaque connecteur et par le moteur,
   quel que soit le niveau des journaux
 
-Les connecteurs supprimés gardent leur historique jusqu'à sa purge.
+Les connecteurs et requêtes d'historique supprimés gardent leur historique jusqu'à sa purge.
 
 **Durée de conservation de l'historique des métriques** définit le nombre de jours pendant lesquels cet historique est
 conservé avant d'être automatiquement purgé. Réglez-la sur `0` pour le conserver indéfiniment. Elle vaut 30 jours par

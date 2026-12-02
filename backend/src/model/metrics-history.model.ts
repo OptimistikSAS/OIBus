@@ -1,3 +1,4 @@
+import { HistoryQueryStatus } from '../../shared/model/domain/history-query.model';
 import { ScopeType } from '../../shared/model/domain/logs.model';
 
 import { Instant } from './types';
@@ -120,9 +121,50 @@ export interface NorthMetricsPeriod {
   archiveSize: number;
 }
 
+/**
+ * What a history query did during a period of the metrics history: its South retrieving the data of its time range,
+ * its North sending it, and the state of the North cache (sizes in bytes) at its end
+ */
+export interface HistoryQueryMetricsPeriod {
+  historyQueryId: string;
+  periodStart: Instant;
+  /** The status of the history query at the end of the period: a RUNNING one is kept even when it makes no progress */
+  status: HistoryQueryStatus;
+  /** Whether the South was querying its time range at some point of the period (not when it cannot connect) */
+  running: boolean;
+  /** Progress (0 to 1) through the time range at the end of the period, null before the first interval */
+  progress: number | null;
+  valuesRetrieved: number;
+  filesRetrieved: number;
+  /** Newest `timestamp` of the records retrieved during the period: how far in the time range the query is */
+  newestValueTimestamp: Instant | null;
+  /** Connections lost during the period, by the South and by the North (a stop is not one) */
+  southDisconnections: number;
+  northDisconnections: number;
+  northRunCount: number;
+  northRunDurationMax: number | null;
+  contentsSent: number;
+  elementsSent: number;
+  bytesSent: number;
+  sendFailures: number;
+  contentsArchived: number;
+  deliveryDelayCount: number;
+  deliveryDelayAverage: number | null;
+  deliveryDelayMax: number | null;
+  contentsWaiting: number;
+  oldestContentAge: number | null;
+  cacheSize: number;
+  errorSize: number;
+  archiveSize: number;
+}
+
 /** The counters of a connector accumulated from its events, before the period they belong to is known */
 export type SouthPeriodCounters = Omit<SouthMetricsPeriod, 'southId' | 'periodStart'>;
 export type NorthPeriodCounters = Omit<
   NorthMetricsPeriod,
   'northId' | 'periodStart' | 'contentsWaiting' | 'oldestContentAge' | 'cacheSize' | 'errorSize' | 'archiveSize'
+>;
+export type HistoryQueryPeriodCounters = Omit<
+  HistoryQueryMetricsPeriod,
+  'historyQueryId' | 'periodStart' | 'status' | 'contentsWaiting' | 'oldestContentAge' | 'cacheSize' | 'errorSize' | 'archiveSize'
 >;

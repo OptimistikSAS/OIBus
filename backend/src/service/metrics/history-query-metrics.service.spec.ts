@@ -212,4 +212,103 @@ describe('HistoryMetricsService', () => {
     assert.ok(offEvents.includes('south-add-values'));
     assert.ok(offEvents.includes('south-add-file'));
   });
+
+  it('should count what happened during the period and start again once taken', () => {
+    historyQueryMock.metricsEvent.emit('south-connect', { lastConnection: testData.constants.dates.FAKE_NOW });
+    historyQueryMock.metricsEvent.emit('north-connect', { lastConnection: testData.constants.dates.FAKE_NOW });
+    historyQueryMock.metricsEvent.emit('south-history-query-start', { running: true });
+    historyQueryMock.metricsEvent.emit('south-history-query-interval', {
+      running: true,
+      intervalProgress: 0.4,
+      currentIntervalStart: testData.constants.dates.DATE_1,
+      currentIntervalEnd: testData.constants.dates.DATE_2,
+      currentIntervalNumber: 2,
+      numberOfIntervals: 5
+    });
+    historyQueryMock.metricsEvent.emit('south-add-values', {
+      numberOfValuesRetrieved: 10,
+      lastValueRetrieved: null,
+      newestValueTimestamp: '2020-06-01T00:00:00.000Z'
+    });
+    historyQueryMock.metricsEvent.emit('south-add-values', {
+      numberOfValuesRetrieved: 5,
+      lastValueRetrieved: null,
+      newestValueTimestamp: null
+    });
+    historyQueryMock.metricsEvent.emit('south-add-file', { lastFileRetrieved: 'file.csv' });
+    historyQueryMock.metricsEvent.emit('north-run-end', {
+      lastRunDuration: 30,
+      metadata: { contentSize: 100, contentFile: 'file.csv', numberOfElement: 15, createdAt: '2021-01-01T23:59:58.000Z' },
+      action: 'sent'
+    });
+    // The North loses its connection, the South stops as the query is done
+    historyQueryMock.metricsEvent.emit('north-disconnect', { expected: false });
+    historyQueryMock.metricsEvent.emit('south-history-query-stop', { running: false });
+    historyQueryMock.metricsEvent.emit('south-disconnect', { expected: true });
+
+    assert.deepStrictEqual(service.takePeriodCounters(), {
+      running: true,
+      progress: 0.4,
+      valuesRetrieved: 15,
+      filesRetrieved: 1,
+      newestValueTimestamp: '2020-06-01T00:00:00.000Z',
+      southDisconnections: 0,
+      northDisconnections: 1,
+      northRunCount: 1,
+      northRunDurationMax: 30,
+      contentsSent: 1,
+      elementsSent: 15,
+      bytesSent: 100,
+      sendFailures: 0,
+      contentsArchived: 0,
+      deliveryDelayCount: 1,
+      deliveryDelayAverage: 2000,
+      deliveryDelayMax: 2000
+    });
+    // Not running anymore: the next period has nothing to report but the progress reached
+    assert.deepStrictEqual(service.takePeriodCounters(), {
+      running: false,
+      progress: 0.4,
+      valuesRetrieved: 0,
+      filesRetrieved: 0,
+      newestValueTimestamp: null,
+      southDisconnections: 0,
+      northDisconnections: 0,
+      northRunCount: 0,
+      northRunDurationMax: null,
+      contentsSent: 0,
+      elementsSent: 0,
+      bytesSent: 0,
+      sendFailures: 0,
+      contentsArchived: 0,
+      deliveryDelayCount: 0,
+      deliveryDelayAverage: null,
+      deliveryDelayMax: null
+    });
+  });
+
+  it('should not report as running a history query whose persisted metrics say so, without a run in this process', () => {
+    // Persisted after a crash during a run
+    service['_metrics'].historyMetrics = { ...service['_metrics'].historyMetrics, running: true };
+
+    assert.strictEqual(service.takePeriodCounters().running, false);
+
+    historyQueryMock.metricsEvent.emit('south-history-query-start', { running: true });
+    service.takePeriodCounters();
+    // Still querying in the next period
+    assert.strictEqual(service.takePeriodCounters().running, true);
+  });
+
+  it('should have no progress before the first interval', () => {
+    service['_metrics'].historyMetrics = { ...service['_metrics'].historyMetrics, numberOfIntervals: 0 };
+
+    assert.partialDeepStrictEqual(service.takePeriodCounters(), { progress: null });
+  });
+
+  it('should give the north cache queue and sizes', () => {
+    historyQueryMock.getNorthCacheQueue.mock.mockImplementation(() => ({ contents: 3, oldestCreatedAt: testData.constants.dates.DATE_1 }));
+
+    assert.deepStrictEqual(service.getNorthCacheQueue(), { contents: 3, oldestCreatedAt: testData.constants.dates.DATE_1 });
+    assert.deepStrictEqual(service.getNorthCacheSizes(), { cache: 10, error: 20, archive: 30 });
+  });
 });
