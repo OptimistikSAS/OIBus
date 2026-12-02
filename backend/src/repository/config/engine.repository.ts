@@ -46,8 +46,12 @@ const ENGINE_SECTIONS: Record<
     })
   },
   engine_logging: {
-    // The audit retention duration is edited along with the logging settings
-    extract: settings => ({ ...settings.logger, auditRetentionDuration: settings.auditRetentionDuration }),
+    // The audit and metrics retention durations are edited along with the logging settings
+    extract: settings => ({
+      ...settings.logger,
+      auditRetentionDuration: settings.auditRetentionDuration,
+      metricsRetentionDuration: settings.metricsRetentionDuration
+    }),
     redact: section => ({ ...section, loki: { ...(section.loki as EngineSettings['logger']['loki']), password: '' } })
   }
 };
@@ -57,6 +61,7 @@ const DEFAULT_ENGINE_SETTINGS: Omit<
   'id' | 'version' | 'launcherVersion' | 'createdBy' | 'updatedBy' | 'createdAt' | 'updatedAt'
 > = {
   auditRetentionDuration: 90,
+  metricsRetentionDuration: 30,
   general: {
     name: 'OIBus',
     description: null
@@ -153,7 +158,7 @@ export default class EngineRepository {
   get(): EngineSettings | null {
     const query =
       'SELECT id, name, description, port, auth_token_duration, https_enabled, https_certificate_source, https_certificate_id, https_certificate_path, ' +
-      'https_private_key_path, allowed_addresses, enable_content_endpoint, content_endpoint_allowed_addresses, audit_retention_duration, oibus_version, ' +
+      'https_private_key_path, allowed_addresses, enable_content_endpoint, content_endpoint_allowed_addresses, audit_retention_duration, metrics_retention_duration, oibus_version, ' +
       'oibus_launcher_version, proxy_enabled, proxy_port, ' +
       'forward_proxy_enabled, forward_proxy_url, forward_proxy_username, forward_proxy_password, proxy_username, proxy_password, proxy_allowed_addresses, ' +
       'log_console_level, log_file_level, log_file_max_file_size, log_file_number_of_files, ' +
@@ -176,7 +181,7 @@ export default class EngineRepository {
     const query =
       `UPDATE ${ENGINES_TABLE} SET name = ?, description = ?, port = ?, auth_token_duration = ?, https_enabled = ?, https_certificate_source = ?, ` +
       'https_certificate_id = ?, https_certificate_path = ?, https_private_key_path = ?, allowed_addresses = ?, enable_content_endpoint = ?, ' +
-      'content_endpoint_allowed_addresses = ?, audit_retention_duration = ?, proxy_enabled = ?, proxy_port = ?, ' +
+      'content_endpoint_allowed_addresses = ?, audit_retention_duration = ?, metrics_retention_duration = ?, proxy_enabled = ?, proxy_port = ?, ' +
       'forward_proxy_enabled = ?, forward_proxy_url = ?, forward_proxy_username = ?, forward_proxy_password = ?, proxy_username = ?, proxy_password = ?, ' +
       'proxy_allowed_addresses = ?, ' +
       'log_console_level = ?, ' +
@@ -215,6 +220,7 @@ export default class EngineRepository {
         +command.webServer.contentEndpoint.enabled,
         JSON.stringify(command.webServer.contentEndpoint.allowedAddresses),
         command.auditRetentionDuration,
+        command.metricsRetentionDuration,
         +command.proxyServer.enabled,
         command.proxyServer.port,
         +command.proxyServer.forward.enabled,
@@ -310,6 +316,7 @@ export default class EngineRepository {
     const query =
       `UPDATE ${ENGINES_TABLE} SET ` +
       'audit_retention_duration = ?, ' +
+      'metrics_retention_duration = ?, ' +
       'log_console_level = ?, ' +
       'log_file_level = ?, ' +
       'log_file_max_file_size = ?, ' +
@@ -333,6 +340,7 @@ export default class EngineRepository {
       .prepare(query)
       .run(
         command.auditRetentionDuration,
+        command.metricsRetentionDuration,
         command.console.level,
         command.file.level,
         command.file.maxFileSize,
@@ -371,14 +379,14 @@ export default class EngineRepository {
     const query =
       `INSERT INTO ${ENGINES_TABLE} (id, name, description, oibus_version, oibus_launcher_version, port, auth_token_duration, https_enabled, https_certificate_source, ` +
       'https_certificate_id, https_certificate_path, https_private_key_path, allowed_addresses, enable_content_endpoint, content_endpoint_allowed_addresses, ' +
-      'audit_retention_duration, proxy_enabled, proxy_port, ' +
+      'audit_retention_duration, metrics_retention_duration, proxy_enabled, proxy_port, ' +
       'forward_proxy_enabled, forward_proxy_url, forward_proxy_username, forward_proxy_password, proxy_username, proxy_password, proxy_allowed_addresses, ' +
       'log_console_level, log_file_level, log_file_max_file_size, log_file_number_of_files, log_database_level, ' +
       'log_database_max_number_of_logs, log_loki_level, log_loki_interval, log_loki_address, ' +
       'log_loki_username, log_loki_password, log_oia_level, log_oia_interval, ' +
       'log_syslog_level, log_syslog_host, log_syslog_port, log_syslog_protocol, ' +
       `created_by, updated_by, created_at, updated_at) ` +
-      `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
+      `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
     this.database
       .prepare(query)
       .run(
@@ -398,6 +406,7 @@ export default class EngineRepository {
         +command.webServer.contentEndpoint.enabled,
         JSON.stringify(command.webServer.contentEndpoint.allowedAddresses),
         command.auditRetentionDuration,
+        command.metricsRetentionDuration,
         +command.proxyServer.enabled,
         command.proxyServer.port,
         +command.proxyServer.forward.enabled,
@@ -461,6 +470,7 @@ export default class EngineRepository {
       version: result.oibus_version as string,
       launcherVersion: result.oibus_launcher_version as string,
       auditRetentionDuration: (result.audit_retention_duration as number | null) ?? null,
+      metricsRetentionDuration: (result.metrics_retention_duration as number | null) ?? null,
       general: {
         name: result.name as string,
         description: result.description as string | null

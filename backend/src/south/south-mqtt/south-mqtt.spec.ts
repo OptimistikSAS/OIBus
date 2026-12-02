@@ -254,9 +254,13 @@ describe('SouthMQTT', () => {
     assert.strictEqual(connectAsync.mock.calls.length, 1);
     assert.strictEqual(south['reconnectTimeout'], null);
 
+    const disconnectListener = mock.fn();
+    south.metricsEvent.on('disconnect', disconnectListener);
     mqttClient.emit('close');
     assert.ok(logged(logger.debug, 'MQTT Client closed unintentionally'));
     assert.notStrictEqual(south['reconnectTimeout'], null);
+    // A lost connection for the metrics history, though the connector reconnects without disconnecting
+    assert.deepStrictEqual(disconnectListener.mock.calls[0].arguments, [{ expected: false }]);
   });
 
   it('should properly flush queued messages and reset the queue', async () => {

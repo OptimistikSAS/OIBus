@@ -4,7 +4,7 @@
 </div>
 <div class="modal-body">
   <form id="engine-logger-form" [formGroup]="form" (ngSubmit)="save()">
-    <!-- Audit trail settings -->
+    <!-- Audit trail and metrics history settings -->
     <div class="row">
       <div class="col-4">
         <div class="form-group">
@@ -15,6 +15,17 @@
           </div>
           <val-errors controlName="auditRetentionDuration" />
           <div class="form-text" translate="engine.logger.audit-retention-duration-hint"></div>
+        </div>
+      </div>
+      <div class="col-4">
+        <div class="form-group">
+          <label class="form-label" for="metrics-retention-duration" translate="engine.logger.metrics-retention-duration"></label>
+          <div class="input-group">
+            <input type="number" formControlName="metricsRetentionDuration" id="metrics-retention-duration" class="form-control" />
+            <span class="input-group-text" translate="common.unit.days"></span>
+          </div>
+          <val-errors controlName="metricsRetentionDuration" />
+          <div class="form-text" translate="engine.logger.metrics-retention-duration-hint"></div>
         </div>
       </div>
     </div>

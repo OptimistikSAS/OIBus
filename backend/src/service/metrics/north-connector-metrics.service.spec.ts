@@ -125,4 +125,80 @@ describe('NorthConnectorMetricsService', () => {
     assert.ok(offEvents.includes('run-start'));
     assert.ok(offEvents.includes('run-end'));
   });
+
+  it('should count what happened during the period and start again once taken', () => {
+    // The contents were cached 1 and 3 seconds ago
+    northMock.metricsEvent.emit('run-end', {
+      lastRunDuration: 200,
+      metadata: { contentSize: 10, contentFile: 'file.csv', numberOfElement: 5, createdAt: '2021-01-01T23:59:59.000Z' },
+      action: 'sent'
+    });
+    northMock.metricsEvent.emit('run-end', {
+      lastRunDuration: 500,
+      metadata: { contentSize: 20, contentFile: 'file.csv', numberOfElement: 0, createdAt: '2021-01-01T23:59:57.000Z' },
+      action: 'archived'
+    });
+    // Without a valid creation time, a content has no delivery delay
+    northMock.metricsEvent.emit('run-end', {
+      lastRunDuration: 50,
+      metadata: { contentSize: 5, contentFile: 'file.csv', numberOfElement: 1, createdAt: 'invalid' },
+      action: 'sent'
+    });
+    northMock.metricsEvent.emit('run-end', {
+      lastRunDuration: 100,
+      metadata: { contentSize: 30, contentFile: 'file.csv', numberOfElement: 7, createdAt: '2021-01-01T23:00:00.000Z' },
+      action: 'errored'
+    });
+    service.resetMetrics();
+
+    assert.deepStrictEqual(service.takePeriodCounters(), {
+      runCount: 4,
+      runDurationMax: 500,
+      contentsSent: 3,
+      elementsSent: 6,
+      bytesSent: 35,
+      sendFailures: 1,
+      contentsArchived: 1,
+      deliveryDelayCount: 2,
+      deliveryDelayAverage: 2000,
+      deliveryDelayMax: 3000,
+      disconnections: 0,
+      connectedDuration: 0
+    });
+    assert.deepStrictEqual(service.takePeriodCounters(), {
+      runCount: 0,
+      runDurationMax: null,
+      contentsSent: 0,
+      elementsSent: 0,
+      bytesSent: 0,
+      sendFailures: 0,
+      contentsArchived: 0,
+      deliveryDelayCount: 0,
+      deliveryDelayAverage: null,
+      deliveryDelayMax: null,
+      disconnections: 0,
+      connectedDuration: 0
+    });
+  });
+
+  it('should follow the connection of the connector during the period', () => {
+    northMock.metricsEvent.emit('connect', { lastConnection: testData.constants.dates.FAKE_NOW });
+    mock.timers.tick(10_000);
+    northMock.metricsEvent.emit('disconnect', { expected: false });
+    mock.timers.tick(10_000);
+
+    assert.partialDeepStrictEqual(service.takePeriodCounters(), { disconnections: 1, connectedDuration: 10_000 });
+  });
+
+  it('should give the cache queue', () => {
+    mock.method(northMock, 'getCacheQueue', () => ({ contents: 2, oldestCreatedAt: testData.constants.dates.DATE_1 }));
+
+    assert.deepStrictEqual(service.getCacheQueue(), { contents: 2, oldestCreatedAt: testData.constants.dates.DATE_1 });
+  });
+
+  it('should give the current cache sizes', () => {
+    northMock.getCacheSizes.mock.mockImplementation(() => ({ cache: 1, error: 2, archive: 3 }));
+
+    assert.deepStrictEqual(service.getCacheSizes(), { cache: 1, error: 2, archive: 3 });
+  });
 });

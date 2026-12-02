@@ -12,7 +12,6 @@ import {
   migrateMetrics,
   migrateSouthCache
 } from './migration/migration-service';
-import AuditCleanupService from './service/audit-cleanup.service';
 import CleanupService from './service/cache/cleanup.service';
 import CertificateService, { assertCertificateUsable } from './service/certificate.service';
 import ConfigImportService from './service/config-transfer/config-import.service';
@@ -24,6 +23,7 @@ import { encryptionService } from './service/encryption.service';
 import HistoryQueryService from './service/history-query.service';
 import LogService from './service/log.service';
 import { loggerService } from './service/logger/logger.service';
+import MetricsHistoryService from './service/metrics/metrics-history.service';
 import NorthService from './service/north.service';
 import OIAnalyticsClient from './service/oia/oianalytics-client.service';
 import OIAnalyticsCommandService from './service/oia/oianalytics-command.service';
@@ -32,6 +32,7 @@ import OianalyticsRegistrationService from './service/oia/oianalytics-registrati
 import OIAnalyticsSessionService from './service/oia/oianalytics-session.service';
 import OIBusService from './service/oibus.service';
 import RepositoryService from './service/repository.service';
+import RetentionCleanupService from './service/retention-cleanup.service';
 import ScanModeService from './service/scan-mode.service';
 import SouthService from './service/south.service';
 import TransformerService from './service/transformer.service';
@@ -369,8 +370,33 @@ export async function bootstrap(): Promise<void> {
   );
   await cleanupService.start();
 
-  const auditCleanupService = new AuditCleanupService(repositoryService.auditRepository, repositoryService.engineRepository);
-  await auditCleanupService.start();
+  const retentionCleanupService = new RetentionCleanupService(
+    repositoryService.auditRepository,
+    repositoryService.metricsHistoryRepository,
+    repositoryService.engineRepository
+  );
+  await retentionCleanupService.start();
+
+  const metricsHistoryService = new MetricsHistoryService(
+    repositoryService.metricsHistoryRepository,
+    dataStreamEngine,
+    {
+      registrationRepository: repositoryService.oianalyticsRegistrationRepository,
+      messageRepository: repositoryService.oianalyticsMessageRepository,
+      commandRepository: repositoryService.oianalyticsCommandRepository,
+      client: oIAnalyticsClient
+    },
+    {
+      dataFolder: baseDir,
+      databases: {
+        config: path.resolve(CONFIG_DATABASE),
+        cache: path.resolve(CACHE_FOLDER, CACHE_DATABASE),
+        logs: path.resolve(LOG_FOLDER_NAME, LOG_DB_NAME),
+        metrics: path.resolve(LOG_FOLDER_NAME, METRICS_DB_NAME)
+      }
+    }
+  );
+  metricsHistoryService.start();
 
   const server = new WebServer(
     // Read again: OIBus generates the certificate of the web server of a new OIBus when it starts
@@ -408,8 +434,10 @@ export async function bootstrap(): Promise<void> {
     await oIAnalyticsMessageService.stop();
     await server.stop();
     await cleanupService.stop();
-    await auditCleanupService.stop();
+    await retentionCleanupService.stop();
     oIAnalyticsRegistrationService.stop();
+    // Last, to keep what was done and logged while stopping
+    metricsHistoryService.stop();
     await loggerService.stop();
     console.info('OIBus stopped');
     stopping = false;

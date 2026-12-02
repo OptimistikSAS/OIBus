@@ -8,6 +8,7 @@ import { toEngineLoggerCommand, toEngineProxyCommand, toEngineSettingsCommand, t
 
 const loggerCommand: EngineLoggerCommandDTO = {
   auditRetentionDuration: 30,
+  metricsRetentionDuration: 15,
   console: { level: 'info' },
   file: { level: 'debug', maxFileSize: 10, numberOfFiles: 5 },
   database: { level: 'warn', maxNumberOfLogs: 100_000 },
@@ -125,8 +126,13 @@ describe('engine-command utils', () => {
   });
 
   describe('toEngineSettingsCommand', () => {
-    it('should map every section, keeping the audit retention duration at the top level only', () => {
-      const command = { ...testData.engine.command, auditRetentionDuration: 45, logger: { ...loggerCommand, auditRetentionDuration: 12 } };
+    it('should map every section, keeping the retention durations at the top level only', () => {
+      const command = {
+        ...testData.engine.command,
+        auditRetentionDuration: 45,
+        metricsRetentionDuration: 20,
+        logger: { ...loggerCommand, auditRetentionDuration: 12, metricsRetentionDuration: 6 }
+      };
       const result = toEngineSettingsCommand(
         command,
         {
@@ -138,6 +144,7 @@ describe('engine-command utils', () => {
       );
 
       assert.strictEqual(result.auditRetentionDuration, 45);
+      assert.strictEqual(result.metricsRetentionDuration, 20);
       assert.deepStrictEqual(result.general, { name: command.general.name, description: command.general.description });
       assert.deepStrictEqual(result.webServer, toEngineWebServerCommand(command.webServer, testData.engine.settings.webServer));
       assert.deepStrictEqual(
@@ -148,7 +155,11 @@ describe('engine-command utils', () => {
           testData.engine.settings.proxyServer
         )
       );
-      const { auditRetentionDuration: _, ...logger } = toEngineLoggerCommand(loggerCommand, { lokiPassword: 'secret' });
+      const {
+        auditRetentionDuration: _audit,
+        metricsRetentionDuration: _metrics,
+        ...logger
+      } = toEngineLoggerCommand(loggerCommand, { lokiPassword: 'secret' });
       assert.deepStrictEqual(result.logger, logger);
     });
   });

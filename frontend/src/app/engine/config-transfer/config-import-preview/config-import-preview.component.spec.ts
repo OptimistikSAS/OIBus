@@ -198,6 +198,7 @@ describe('ConfigImportPreviewComponent', () => {
       await expect.element(tester.loggingOutputs.nth(index)).toHaveTextContent(output);
     }
     await expect.element(tester.root.getByCss('#preview-audit-retention')).toMatchTextContent('90');
+    await expect.element(tester.root.getByCss('#preview-metrics-retention')).toMatchTextContent('30');
 
     await tester.open('logging:console', 'logging:file', 'logging:loki');
     await expect.element(tester.root.getByText('No additional settings.')).toBeInTheDocument();

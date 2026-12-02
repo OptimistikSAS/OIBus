@@ -20,6 +20,7 @@ class EditEngineLoggerModalTester {
   readonly fixture = TestBed.createComponent(EditEngineLoggerModalComponent);
   readonly root = page.elementLocator(this.fixture.nativeElement);
   readonly auditRetentionDuration = this.root.getByLabelText('Audit log retention');
+  readonly metricsRetentionDuration = this.root.getByLabelText('Metrics history retention');
   readonly consoleLevel = this.root.getByLabelText('Console level');
   readonly fileLevel = this.root.getByLabelText('File level');
   readonly databaseLevel = this.root.getByLabelText('Database level');
@@ -38,6 +39,7 @@ class EditEngineLoggerModalTester {
 // the logger settings of buildEngineSettings()
 const expectedCommand: EngineLoggerCommandDTO = {
   auditRetentionDuration: 90,
+  metricsRetentionDuration: 30,
   console: { level: 'silent' },
   file: { level: 'trace', maxFileSize: 50, numberOfFiles: 5 },
   database: { level: 'silent', maxNumberOfLogs: 100_000 },
@@ -73,6 +75,7 @@ describe('EditEngineLoggerModalComponent', () => {
     const tester = new EditEngineLoggerModalTester();
 
     await expect.element(tester.auditRetentionDuration).toHaveValue(90);
+    await expect.element(tester.metricsRetentionDuration).toHaveValue(30);
     await expect.element(tester.consoleLevel).toHaveDisplayValue('Silent');
     await expect.element(tester.fileLevel).toHaveDisplayValue('Trace');
     await expect.element(tester.databaseLevel).toHaveDisplayValue('Silent');
@@ -83,11 +86,12 @@ describe('EditEngineLoggerModalComponent', () => {
     await expect.element(tester.root.getByLabelText('Loki url')).toHaveValue('http://loki:3100');
   });
 
-  test('should initialize the audit retention duration to 0 when not set', async () => {
+  test('should initialize the retention durations to 0 when not set', async () => {
     const tester = new EditEngineLoggerModalTester();
-    tester.fixture.componentInstance.initialize(buildEngineSettings({ auditRetentionDuration: null }));
+    tester.fixture.componentInstance.initialize(buildEngineSettings({ auditRetentionDuration: null, metricsRetentionDuration: null }));
 
     await expect.element(tester.auditRetentionDuration).toHaveValue(0);
+    await expect.element(tester.metricsRetentionDuration).toHaveValue(0);
   });
 
   test.each([
@@ -125,6 +129,7 @@ describe('EditEngineLoggerModalComponent', () => {
     const tester = new EditEngineLoggerModalTester();
 
     await tester.auditRetentionDuration.fill('30');
+    await tester.metricsRetentionDuration.fill('7');
     await tester.consoleLevel.selectOptions('Debug');
     await tester.oiaLevel.selectOptions('Warning');
     await tester.root.getByLabelText('OIAnalytics interval').fill('20');
@@ -136,6 +141,7 @@ describe('EditEngineLoggerModalComponent', () => {
     expect(engineService.updateEngineLogger).toHaveBeenCalledWith({
       ...expectedCommand,
       auditRetentionDuration: 30,
+      metricsRetentionDuration: 7,
       console: { level: 'debug' },
       oia: { level: 'warn', interval: 20 },
       syslog: { level: 'info', host: 'syslog.example.com', port: 514, protocol: 'tcp' }
@@ -146,6 +152,16 @@ describe('EditEngineLoggerModalComponent', () => {
     const tester = new EditEngineLoggerModalTester();
 
     await tester.auditRetentionDuration.fill('-1');
+    await tester.saveButton.click();
+
+    await expect.element(tester.root.getByText('This field must be at least 0')).toBeInTheDocument();
+    expect(engineService.updateEngineLogger).not.toHaveBeenCalled();
+  });
+
+  test('should reject a negative metrics retention duration', async () => {
+    const tester = new EditEngineLoggerModalTester();
+
+    await tester.metricsRetentionDuration.fill('-1');
     await tester.saveButton.click();
 
     await expect.element(tester.root.getByText('This field must be at least 0')).toBeInTheDocument();

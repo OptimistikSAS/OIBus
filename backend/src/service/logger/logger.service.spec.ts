@@ -284,6 +284,27 @@ describe('Logger', () => {
     assert.deepStrictEqual(child2.mock.calls[0].arguments[0], { scopeType: 'south', scopeId: undefined, scopeName: undefined });
   });
 
+  it('should count the warnings and errors of each scope, even when the logger is stopped', () => {
+    internals()._rawLogger = null;
+    const south = service.createChildLogger('south', 'id1', 'name1');
+    const internal = service.createChildLogger('internal');
+    service.takeLogCounts();
+
+    south.warn('warning');
+    south.error('error');
+    south.fatal('fatal');
+    south.info('not counted');
+    internal.child({ scopeId: 'engine' }).warn('engine warning');
+    internal.error('internal error');
+
+    assert.deepStrictEqual(service.takeLogCounts(), [
+      { scopeType: 'south', scopeId: 'id1', scopeName: 'name1', warnCount: 1, errorCount: 2 },
+      { scopeType: 'internal', scopeId: 'engine', scopeName: null, warnCount: 1, errorCount: 0 },
+      { scopeType: 'internal', scopeId: '', scopeName: null, warnCount: 0, errorCount: 1 }
+    ]);
+    assert.deepStrictEqual(service.takeLogCounts(), []);
+  });
+
   it('should drop log calls silently when the logger is stopped', () => {
     internals()._rawLogger = { ...new PinoLogger() };
     const proxy = service.createChildLogger('internal');

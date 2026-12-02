@@ -606,7 +606,11 @@ export default class ConfigImportService {
 
     this.engineRepository!.update(
       toEngineSettingsCommand(
-        { ...imported, auditRetentionDuration: logger.auditRetentionDuration },
+        {
+          ...imported,
+          auditRetentionDuration: logger.auditRetentionDuration,
+          metricsRetentionDuration: logger.metricsRetentionDuration
+        },
         { proxyPassword, forwardProxyPassword, lokiPassword },
         local
       ),

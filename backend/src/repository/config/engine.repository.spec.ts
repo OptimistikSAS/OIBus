@@ -46,7 +46,8 @@ function auditedSection(settings: EngineSettings | null, section: EngineSection)
       return {
         ...settings!.logger,
         loki: { ...settings!.logger.loki, password: '' },
-        auditRetentionDuration: settings!.auditRetentionDuration
+        auditRetentionDuration: settings!.auditRetentionDuration,
+        metricsRetentionDuration: settings!.metricsRetentionDuration
       };
   }
 }
@@ -82,7 +83,11 @@ describe('EngineRepository with populated database', () => {
 
     it('should update engine settings', () => {
       const command = { ...testData.engine.command, general: { name: 'updated engine', description: 'updated description' } };
-      const { auditRetentionDuration: _loggerAuditRetentionDuration, ...loggerOnly } = command.logger;
+      const {
+        auditRetentionDuration: _loggerAuditRetentionDuration,
+        metricsRetentionDuration: _loggerMetricsRetentionDuration,
+        ...loggerOnly
+      } = command.logger;
       const before = repository.get();
       repository.update(toSettingsCommand(command), testData.users.list[0].id);
       const after = repository.get();
@@ -91,6 +96,7 @@ describe('EngineRepository with populated database', () => {
         version: testData.engine.settings.version,
         launcherVersion: testData.engine.settings.launcherVersion,
         auditRetentionDuration: null,
+        metricsRetentionDuration: null,
         general: { name: 'updated engine', description: 'updated description' },
         webServer: {
           port: command.webServer.port,
@@ -161,6 +167,18 @@ describe('EngineRepository with populated database', () => {
       // Reset back to null so subsequent tests relying on the default fixture are unaffected
       repository.update(toSettingsCommand(testData.engine.command), testData.users.list[0].id);
       assert.strictEqual(repository.get()!.auditRetentionDuration, null);
+    });
+
+    it('should round-trip metricsRetentionDuration on update', () => {
+      repository.update(toSettingsCommand({ ...testData.engine.command, metricsRetentionDuration: 7 }), testData.users.list[0].id);
+      assert.strictEqual(repository.get()!.metricsRetentionDuration, 7);
+
+      // Reset back to the fixture value so subsequent tests are unaffected
+      repository.update(
+        toSettingsCommand({ ...testData.engine.command, metricsRetentionDuration: testData.engine.settings.metricsRetentionDuration }),
+        testData.users.list[0].id
+      );
+      assert.strictEqual(repository.get()!.metricsRetentionDuration, testData.engine.settings.metricsRetentionDuration);
     });
 
     it('should update general settings only', () => {
@@ -252,9 +270,10 @@ describe('EngineRepository with populated database', () => {
       const before = repository.get();
       repository.updateLogger(toLoggerCommand(testData.engine.loggerCommand), testData.users.list[0].id);
       const after = repository.get();
-      const { auditRetentionDuration, ...loggerOnly } = testData.engine.loggerCommand;
+      const { auditRetentionDuration, metricsRetentionDuration, ...loggerOnly } = testData.engine.loggerCommand;
       assert.deepStrictEqual(after!.logger, loggerOnly);
       assert.strictEqual(after!.auditRetentionDuration, auditRetentionDuration);
+      assert.strictEqual(after!.metricsRetentionDuration, metricsRetentionDuration);
 
       assert.deepStrictEqual(recorded(), [
         [

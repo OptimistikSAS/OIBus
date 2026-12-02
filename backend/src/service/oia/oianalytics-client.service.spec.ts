@@ -113,6 +113,37 @@ describe('OIAnalytics Client', () => {
     mock.restoreAll();
   });
 
+  describe('takeLinkStatistics', () => {
+    it('should count the requests sent with the registration and when OIAnalytics last answered', async () => {
+      mock.timers.enable({ apis: ['Date'], now: new Date(testData.constants.dates.FAKE_NOW) });
+      try {
+        assert.deepStrictEqual(service.takeLinkStatistics(), { requests: 0, failedRequests: 0, lastContact: null });
+
+        await service.updateCommandStatus(testData.oIAnalytics.registration.completed, 'payload');
+        respondWith(500, 'Internal error');
+        await assert.rejects(service.updateCommandStatus(testData.oIAnalytics.registration.completed, 'payload'));
+        httpRequestExports.HTTPRequest.mock.mockImplementation(async () => {
+          throw new Error('ECONNREFUSED');
+        });
+        await assert.rejects(service.updateCommandStatus(testData.oIAnalytics.registration.completed, 'payload'));
+
+        assert.deepStrictEqual(service.takeLinkStatistics(), {
+          requests: 3,
+          failedRequests: 2,
+          lastContact: testData.constants.dates.FAKE_NOW
+        });
+        // The counters start again, the last contact is kept
+        assert.deepStrictEqual(service.takeLinkStatistics(), {
+          requests: 0,
+          failedRequests: 0,
+          lastContact: testData.constants.dates.FAKE_NOW
+        });
+      } finally {
+        mock.timers.reset();
+      }
+    });
+  });
+
   describe('updateCommandStatus', () => {
     it('should call PUT endpoint with correct options', async () => {
       await service.updateCommandStatus(testData.oIAnalytics.registration.completed, 'payload');

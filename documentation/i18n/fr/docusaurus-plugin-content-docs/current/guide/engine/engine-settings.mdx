@@ -196,6 +196,35 @@ temps. Préférez une durée de rétention bornée, sauf si vous avez une raison
 tout conserver.
 :::
 
+### Rétention de l'historique des métriques {#metrics-history-retention}
+
+OIBus conserve un historique de ses métriques dans sa base de données de métriques :
+
+- chaque minute, pour chaque connecteur South activé : le nombre de valeurs et de fichiers récupérés, le nombre
+  d'exécutions, celles en échec complet (pas les erreurs sur une partie des éléments seulement) et la plus longue, quand il a récupéré des données pour la dernière fois et
+  l'horodatage le plus récent des valeurs récupérées, les connexions perdues et le temps pendant lequel il était
+  connecté
+- chaque minute, pour chaque connecteur North activé : le nombre de contenus et de valeurs envoyés, leur taille, les
+  tentatives d'envoi échouées, les contenus archivés, le temps entre la mise en cache d'un contenu et son envoi
+  (moyenne et maximum), les connexions perdues et le temps pendant lequel il était connecté, le nombre de contenus en
+  attente dans son cache et l'âge du plus ancien, et la taille de ses dossiers de cache, d'erreur et d'archive
+- toutes les 10 minutes, pour OIBus et sa machine : le CPU utilisé par OIBus et par toute la machine (moyenne et
+  maximum), la charge moyenne (sauf sous Windows), la mémoire utilisée par OIBus (moyenne et maximum), la mémoire et
+  l'espace disque libres, la taille des bases de données, l'activité et le délai de la boucle d'événements, les
+  passages du ramasse-miettes, le temps écoulé depuis le démarrage d'OIBus (qui montre ses redémarrages) et le nombre
+  de ressources qu'il garde ouvertes
+- toutes les 10 minutes, quand OIBus est enregistré : les requêtes de l'enregistrement envoyées à OIAnalytics
+  (commandes, messages, jetons : ni les journaux ni les données des connecteurs North OIAnalytics) et celles en échec,
+  la dernière réponse d'OIAnalytics, et les messages et commandes en attente
+- toutes les 10 minutes, le nombre d'avertissements et d'erreurs journalisés par chaque connecteur et par le moteur,
+  quel que soit le niveau des journaux
+
+Les connecteurs supprimés gardent leur historique jusqu'à sa purge.
+
+**Durée de conservation de l'historique des métriques** définit le nombre de jours pendant lesquels cet historique est
+conservé avant d'être automatiquement purgé. Réglez-la sur `0` pour le conserver indéfiniment. Elle vaut 30 jours par
+défaut.
+
 ### Niveaux de journal {#log-levels}
 
 OIBus prend en charge six niveaux de journalisation, du plus critique au moins critique :

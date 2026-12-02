@@ -5,8 +5,10 @@ import { Instant } from '../../../shared/model/common/types';
 import { SouthItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
 import { SouthConnectorMetrics } from '../../../shared/model/domain/engine.model';
 
+import { SouthPeriodCounters } from '../../model/metrics-history.model';
 import SouthConnectorMetricsRepository from '../../repository/metrics/south-connector-metrics.repository';
 import SouthConnector from '../../south/south-connector';
+import ConnectionTracker from './connection-tracker';
 
 /**
  * Coalesce DB writes for metrics updates. With a high-rate South (MQTT msg
@@ -15,6 +17,17 @@ import SouthConnector from '../../south/south-connector';
  * the web UI polls), while the persisted copy is flushed at most once per interval.
  */
 const METRICS_FLUSH_INTERVAL_MS = 1000;
+
+type SouthEventCounters = Omit<SouthPeriodCounters, 'lastRetrieval' | 'disconnections' | 'connectedDuration'>;
+
+const emptyPeriodCounters = (): SouthEventCounters => ({
+  valuesRetrieved: 0,
+  filesRetrieved: 0,
+  runCount: 0,
+  runFailures: 0,
+  runDurationMax: null,
+  newestValueTimestamp: null
+});
 
 export default class SouthConnectorMetricsService {
   private metricsFlushTimer: NodeJS.Timeout | null = null;
@@ -30,21 +43,34 @@ export default class SouthConnectorMetricsService {
     lastRunDuration: null
   };
 
+  // What happened since the metrics history last took the counters (see takePeriodCounters)
+  private _periodCounters: SouthEventCounters = emptyPeriodCounters();
+  private readonly connections = new ConnectionTracker();
+  // When values or files were last retrieved, kept from one period to the next
+  private lastRetrieval: Instant | null = null;
+
   constructor(
     private readonly southConnector: SouthConnector<SouthSettings, SouthItemSettings>,
     private readonly southConnectorMetricsRepository: SouthConnectorMetricsRepository
   ) {
     this.initMetrics();
     this.southConnector.metricsEvent.on('connect', this.onConnect);
+    this.southConnector.metricsEvent.on('disconnect', this.onDisconnect);
     this.southConnector.metricsEvent.on('run-start', this.onRunStart);
     this.southConnector.metricsEvent.on('run-end', this.onRunEnd);
+    this.southConnector.metricsEvent.on('run-complete', this.onRunComplete);
     this.southConnector.metricsEvent.on('add-values', this.onAddValues);
     this.southConnector.metricsEvent.on('add-file', this.onAddFile);
   }
 
   private onConnect = (data: { lastConnection: Instant }) => {
     this._metrics.lastConnection = data.lastConnection;
+    this.connections.connected();
     this.updateMetrics();
+  };
+
+  private onDisconnect = (data: { expected: boolean }) => {
+    this.connections.disconnected(data.expected);
   };
 
   private onRunStart = (data: { lastRunStart: Instant }) => {
@@ -57,14 +83,32 @@ export default class SouthConnectorMetricsService {
     this.updateMetrics();
   };
 
-  private onAddValues = (data: { numberOfValuesRetrieved: number; lastValueRetrieved: OIBusRecord | null }) => {
+  private onRunComplete = (data: { runDuration: number; failed: boolean }) => {
+    this._periodCounters.runCount += 1;
+    if (data.failed) this._periodCounters.runFailures += 1;
+    this._periodCounters.runDurationMax = Math.max(this._periodCounters.runDurationMax ?? 0, data.runDuration);
+  };
+
+  private onAddValues = (data: {
+    numberOfValuesRetrieved: number;
+    lastValueRetrieved: OIBusRecord | null;
+    newestValueTimestamp: Instant | null;
+  }) => {
     this._metrics.numberOfValuesRetrieved += data.numberOfValuesRetrieved;
+    this._periodCounters.valuesRetrieved += data.numberOfValuesRetrieved;
+    const newest = this._periodCounters.newestValueTimestamp;
+    if (data.newestValueTimestamp && (!newest || data.newestValueTimestamp > newest)) {
+      this._periodCounters.newestValueTimestamp = data.newestValueTimestamp;
+    }
+    this.lastRetrieval = DateTime.now().toUTC().toISO()!;
     this._metrics.lastValueRetrieved = data.lastValueRetrieved;
     this.updateMetrics();
   };
 
   private onAddFile = (data: { lastFileRetrieved: string }) => {
     this._metrics.numberOfFilesRetrieved += 1;
+    this._periodCounters.filesRetrieved += 1;
+    this.lastRetrieval = DateTime.now().toUTC().toISO()!;
     this._metrics.lastFileRetrieved = data.lastFileRetrieved;
     this.updateMetrics();
   };
@@ -105,6 +149,8 @@ export default class SouthConnectorMetricsService {
 
   destroy(): void {
     this.southConnector.metricsEvent.off('connect', this.onConnect);
+    this.southConnector.metricsEvent.off('disconnect', this.onDisconnect);
+    this.southConnector.metricsEvent.off('run-complete', this.onRunComplete);
     this.southConnector.metricsEvent.off('run-start', this.onRunStart);
     this.southConnector.metricsEvent.off('run-end', this.onRunEnd);
     this.southConnector.metricsEvent.off('add-values', this.onAddValues);
@@ -119,5 +165,15 @@ export default class SouthConnectorMetricsService {
 
   get metrics(): SouthConnectorMetrics {
     return this._metrics;
+  }
+
+  /**
+   * Returns what happened since the previous call and starts counting again, for the metrics history. Unlike the
+   * metrics, these counters are not reset by resetMetrics().
+   */
+  takePeriodCounters(): SouthPeriodCounters {
+    const counters = this._periodCounters;
+    this._periodCounters = emptyPeriodCounters();
+    return { ...counters, lastRetrieval: this.lastRetrieval, ...this.connections.take() };
   }
 }

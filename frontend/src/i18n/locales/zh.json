@@ -2394,6 +2394,8 @@
       "title": "日志与审计",
       "audit-retention-duration": "审计日志保留期",
       "audit-retention-duration-hint": "审计日志条目在被清除前保留的天数。0 表示永久保留。",
+      "metrics-retention-duration": "指标历史保留期",
+      "metrics-retention-duration-hint": "指标历史（引擎、记录的警告和错误、连接器）在被清除前保留的天数。0 表示永久保留。",
       "console": {
         "level": "控制台级别"
       },

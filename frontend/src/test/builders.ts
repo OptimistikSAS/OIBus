@@ -114,6 +114,7 @@ export function buildEngineSettings(overrides: Partial<EngineSettingsDTO> = {}):
     version: '3.7.0',
     launcherVersion: '3.7.0',
     auditRetentionDuration: 90,
+    metricsRetentionDuration: 30,
     general: { name: 'OIBus Test', description: null },
     webServer: {
       port: 2223,

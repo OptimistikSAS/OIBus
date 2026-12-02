@@ -173,6 +173,12 @@ describe('OIAnalyticsCommandRepository', () => {
     assert.ok(['RETRIEVED', 'RUNNING'].includes(firstToExecute!.status));
   });
 
+  it('should count the commands not executed yet', () => {
+    const pending = repository.findAll().filter(command => ['RETRIEVED', 'RUNNING'].includes(command.status));
+    assert.ok(pending.length > 0);
+    assert.strictEqual(repository.countPending(), pending.length);
+  });
+
   it('should create an update version command', () => {
     const command: OIAnalyticsFetchUpdateVersionCommandDTO = testData.oIAnalytics.commands
       .oIAnalyticsList[0] as OIAnalyticsFetchUpdateVersionCommandDTO;

@@ -41,6 +41,7 @@ const engineSettings: EngineSettingsDTO = {
   version: '3.4.9',
   launcherVersion: '3.4.9',
   auditRetentionDuration: null,
+  metricsRetentionDuration: null,
   general: engineCommand.general,
   webServer: {
     ...engineCommand.webServer,
