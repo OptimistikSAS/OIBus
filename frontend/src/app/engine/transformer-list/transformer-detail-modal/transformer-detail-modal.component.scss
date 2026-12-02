@@ -1,5 +1,37 @@
+@import '../../../../common';
+
+// the code, in a light frame as the code editor of the edit modal
 .oib-code {
   max-height: 24rem;
   overflow: auto;
+  padding: 0.75rem 1rem;
+  border: 1px solid $lightGrey;
+  border-radius: 0.5rem;
+  background-color: $veryLightGrey;
   white-space: pre;
+}
+
+// the options side by side: their key, and their type in a lighter tone
+.transformer-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.125rem 0.5rem;
+    border: 1px solid $lightGrey;
+    border-radius: 0.5rem;
+    background-color: $veryLightGrey;
+  }
+}
+
+.option-type {
+  font-size: 0.75rem;
+  color: var(--bs-secondary-color);
 }

@@ -125,7 +125,8 @@
     "metrics": "Metrics",
     "filtered-count": "{{shown}} of {{total}}",
     "reset-filters": "Reset filters",
-    "section-link": "Link to this section"
+    "section-link": "Link to this section",
+    "general": "General"
   },
   "datepicker": {
     "parse-pattern": "d/M/yyyy",
@@ -572,8 +573,6 @@
       "permissions": {
         "title": "OIAnalytics command permissions",
         "info": "What OIAnalytics is allowed to make this OIBus do, grouped by what it puts at risk. Importing a full configuration replaces all of it, so it requires every Configuration permission and Manage access.",
-        "all": "All",
-        "none": "None",
         "remote-update-disabled": "Remote update is disabled on this OIBus (started with --ignoreRemoteUpdate), so the Update version permission cannot be granted.",
         "partial": "Partly allowed: an OIBus update changed the commands this permission covers, so it is shown revoked. Saving applies this setting to all of them.",
         "group": {
@@ -886,7 +885,10 @@
       "external": "External memory (min / current / max)",
       "array-buffer": "Array buffer (min / current / max)",
       "reset-metrics": "Reset metrics",
-      "since": "since {{ date }}"
+      "since": "since {{ date }}",
+      "cpu": "CPU",
+      "memory": "RAM",
+      "advanced": "Advanced metrics"
     },
     "scan-mode": {
       "list": "Scan modes",
@@ -947,7 +949,6 @@
         "separator": ", ",
         "day-separator": ", "
       },
-      "created-by": "Created by",
       "created-at": "Created on",
       "updated-at": "Updated on",
       "cron-meaning": "Cron meaning:",
@@ -976,7 +977,6 @@
         "cache": "Cache trigger"
       },
       "delete-used": "Used by {{ count }}: choose another scan mode for them before deleting it",
-      "updated-by": "Updated by",
       "meaning": "Meaning",
       "activation-window": "Activation window",
       "always-active": "Always active",
@@ -1000,7 +1000,6 @@
       "description": "Description",
       "expiry": "Expires",
       "certificate": "Certificate",
-      "created-by": "Created by",
       "created-at": "Created on",
       "updated-at": "Updated on",
       "regenerate-certificate": "Regenerate certificate",
@@ -1065,7 +1064,6 @@
       },
       "search": "Search by name, subject, issuer or fingerprint",
       "none-matching": "No certificate matches the search and the filters",
-      "updated-by": "Updated by",
       "subject-and-issuer": "Subject / issuer",
       "subject": "Subject",
       "issuer": "Issuer",
@@ -1957,8 +1955,6 @@
           },
           "confirm-deletion-unused": "Are you sure you want to delete the custom transformer {{ name }}?",
           "detail-tooltip": "Show the details of {{ name }}",
-          "created-by": "Created by",
-          "updated-by": "Updated by",
           "no-options": "No option",
           "copy-code": "Copy the code to clipboard"
         },

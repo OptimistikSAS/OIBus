@@ -5,20 +5,23 @@
 } @else {
   @for (entry of categories(); track entry.category) {
     <div class="usage-category" [attr.data-testid]="'usages-' + entry.category">
-      <div class="fw-semibold small text-muted">
-        <span [translate]="'usages.categories.' + entry.category"></span> ({{ entry.usages.length }})
+      <div class="usage-category-title">
+        <span [translate]="'usages.categories.' + entry.category"></span>
+        <span class="usage-count">{{ entry.usages.length }}</span>
       </div>
-      <ul class="list-unstyled mb-2">
+      <ul class="usage-cards">
         @for (usage of entry.usages; track $index) {
-          <li>
-            <a [routerLink]="usage.link" (click)="navigate.emit()">{{ usage.name }}</a>
+          <!-- the whole card links to the page of what uses the element, its name only naming the link -->
+          <li class="usage-card">
+            <a class="usage-name stretched-link" [routerLink]="usage.link" (click)="navigate.emit()">{{ usage.name }}</a>
             @if (usage.details.length) {
-              <span class="text-muted small ms-1 usage-details">
+              <span class="usage-details">
                 @for (detail of usage.details; track $index) {
                   <span class="usage-detail" [translate]="detail.key" [translateParams]="detail.params ?? {}"></span>
                 }
               </span>
             }
+            <span class="fa-solid fa-chevron-right usage-arrow" aria-hidden="true"></span>
           </li>
         }
       </ul>

@@ -29,7 +29,7 @@ export class UsageSummaryComponent {
   readonly counts = computed(() => countByCategory(this.usages() ?? []));
 
   showUsages() {
-    const modalRef = this.modalService.open(UsagesModalComponent);
+    const modalRef = this.modalService.open(UsagesModalComponent, { size: 'lg' });
     modalRef.componentInstance.prepare(this.name(), this.usages() ?? []);
   }
 }

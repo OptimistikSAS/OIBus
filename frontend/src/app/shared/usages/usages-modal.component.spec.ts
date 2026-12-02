@@ -41,9 +41,9 @@ describe('UsagesModalComponent', () => {
     const root = page.elementLocator(fixture.nativeElement);
 
     await expect.element(root.getByRole('heading')).toHaveTextContent('What uses Every minute');
-    await expect.element(root.getByTestId('usages-south')).toMatchTextContent('South (1)');
+    await expect.element(root.getByTestId('usages-south')).toMatchTextContent('South1');
     await expect.element(root.getByTestId('usages-south')).toMatchTextContent('Items: 12Item groups: 1');
-    await expect.element(root.getByTestId('usages-history-query')).toMatchTextContent('History query (1)');
+    await expect.element(root.getByTestId('usages-history-query')).toMatchTextContent('History query1');
     await expect.element(root.getByRole('link', { name: 'OPC UA' })).toHaveAttribute('href', '/south/southId');
 
     await root.getByRole('link', { name: 'Backfill' }).click();
