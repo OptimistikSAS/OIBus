@@ -1,0 +1,29 @@
+@import '../../../common';
+
+.connector-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.connector-filter-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: $new-link-color;
+}
+
+.connector-filter-name {
+  width: 11rem;
+}
+
+.connector-filter-types {
+  display: block;
+  width: 10rem;
+}
+
+.connector-filter-status {
+  width: auto;
+}

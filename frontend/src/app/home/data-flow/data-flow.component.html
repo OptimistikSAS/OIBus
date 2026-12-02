@@ -14,41 +14,71 @@
   </svg>
 
   <div class="data-flow-column">
-    <h2 class="data-flow-title" id="sources-title" translate="home.data-flow.sources"></h2>
-    @for (source of sources(); track source.key) {
-      @if (source.type === 'south') {
-        @let south = source.south;
-        @let southMetrics = metrics?.souths[south.id];
-        <a
-          class="data-flow-node"
-          [routerLink]="['/south', south.id]"
-          [attr.data-node]="source.key"
-          [class.dimmed]="isNodeDimmed(source.key)"
-          [class.disabled]="!south.enabled"
-          [style.min-height.rem]="sourceMinHeight(source.key, south.enabled)"
-          (mouseenter)="highlighted.set(source.key)"
-          (mouseleave)="highlighted.set(null)"
-          (focus)="highlighted.set(source.key)"
-          (blur)="highlighted.set(null)"
+    <h2 class="data-flow-title" id="souths-title" translate="home.data-flow.souths"></h2>
+    @for (source of southSources(); track source.key) {
+      @let south = source.south;
+      @let southMetrics = metrics?.souths[south.id];
+      <!-- the whole card opens the page of the connector, through its name -->
+      <div
+        class="data-flow-node"
+        [attr.data-node]="source.key"
+        [class.dimmed]="isNodeDimmed(source.key)"
+        [class.disabled]="!south.enabled"
+        [style.min-height.rem]="sourceMinHeight(source.key, south.enabled)"
+        (mouseenter)="highlighted.set(source.key)"
+        (mouseleave)="highlighted.set(null)"
+        (focusin)="highlighted.set(source.key)"
+        (focusout)="highlighted.set(null)"
+      >
+        <a class="data-flow-node-name stretched-link" [routerLink]="['/south', south.id]">{{ south.name }}</a>
+        @let togglePending = pendingToggles().has(source.key);
+        <button
+          type="button"
+          class="btn btn-link data-flow-toggle"
+          [class.pending]="togglePending"
+          [ngbTooltip]="(south.enabled ? 'south.tooltips.stop' : 'south.tooltips.start') | translate"
+          [attr.aria-label]="(south.enabled ? 'south.tooltips.stop' : 'south.tooltips.start') | translate"
+          [disabled]="togglePending"
+          (click)="toggleSouth.emit(south)"
         >
-          <span class="data-flow-node-name">{{ south.name }}</span>
-          <span class="data-flow-node-detail">{{ south.type | oIBusSouthTypeEnum }}</span>
-          @if (!south.enabled) {
-            <span class="data-flow-node-note disabled-note" translate="home.data-flow.disabled"></span>
-          } @else if (southMetrics) {
-            <span class="data-flow-node-detail south-metrics">
-              @if (southMetrics.numberOfFilesRetrieved > 0) {
-                {{ 'home.data-flow.files' | translate: { count: southMetrics.numberOfFilesRetrieved | number } }}
-              } @else {
-                {{ 'home.data-flow.values' | translate: { count: southMetrics.numberOfValuesRetrieved | number } }}
-              }
-            </span>
+          @if (togglePending) {
+            <span class="fa-solid fa-spinner fa-spin" role="status"></span>
+          } @else if (south.enabled) {
+            <span class="fa-solid fa-pause" aria-hidden="true"></span>
+          } @else {
+            <span class="fa-solid fa-play" aria-hidden="true"></span>
           }
-          @if (south.enabled && !isActive(source.key)) {
-            <span class="data-flow-node-note unlinked" translate="home.data-flow.no-north"></span>
-          }
-        </a>
+        </button>
+        <span class="data-flow-node-detail">{{ south.type | oIBusSouthTypeEnum }}</span>
+        @if (!south.enabled) {
+          <span class="data-flow-node-note disabled-note" translate="home.data-flow.disabled"></span>
+        } @else if (southMetrics) {
+          <span class="data-flow-node-detail south-metrics">
+            @if (southMetrics.numberOfFilesRetrieved > 0) {
+              {{ 'home.data-flow.files' | translate: { count: southMetrics.numberOfFilesRetrieved | number } }}
+            } @else {
+              {{ 'home.data-flow.values' | translate: { count: southMetrics.numberOfValuesRetrieved | number } }}
+            }
+          </span>
+        }
+        @if (south.enabled && !isActive(source.key)) {
+          <span class="data-flow-node-note unlinked" translate="home.data-flow.no-north"></span>
+        }
+      </div>
+    } @empty {
+      @if (allSouthsHidden()) {
+        <p class="data-flow-empty" id="no-south-shown" translate="home.data-flow.no-south-shown"></p>
       } @else {
+        <p class="data-flow-empty" id="no-south">
+          <span translate="home.data-flow.no-south"></span>
+          <a routerLink="/south/create" translate="home.data-flow.create"></a>
+        </p>
+      }
+    }
+    <!-- the sources which are not connectors, apart from the souths: the filters do not apply to them -->
+    @if (otherSources().length > 0) {
+      <h2 class="data-flow-title data-flow-subtitle" id="other-sources-title" translate="home.data-flow.other-sources"></h2>
+      @for (source of otherSources(); track source.key) {
         <div
           class="data-flow-node data-flow-node-other"
           tabindex="0"
@@ -64,11 +94,6 @@
           <span class="data-flow-node-detail" [translate]="'home.data-flow.source-descriptions.' + source.type"></span>
         </div>
       }
-    } @empty {
-      <p class="data-flow-empty" id="no-south">
-        <span translate="home.data-flow.no-south"></span>
-        <a routerLink="/south/create" translate="home.data-flow.create"></a>
-      </p>
     }
   </div>
 
@@ -102,19 +127,36 @@
     @for (node of northNodes(); track node.key) {
       @let north = node.north;
       @let northMetrics = metrics?.norths[north.id];
-      <a
+      <div
         class="data-flow-node"
-        [routerLink]="['/north', north.id]"
         [attr.data-node]="node.key"
         [class.dimmed]="isNodeDimmed(node.key)"
         [class.disabled]="!north.enabled"
         [class.warning]="north.enabled && !!northMetrics && northMetrics.currentErrorSize > 0"
         (mouseenter)="highlighted.set(node.key)"
         (mouseleave)="highlighted.set(null)"
-        (focus)="highlighted.set(node.key)"
-        (blur)="highlighted.set(null)"
+        (focusin)="highlighted.set(node.key)"
+        (focusout)="highlighted.set(null)"
       >
-        <span class="data-flow-node-name">{{ north.name }}</span>
+        <a class="data-flow-node-name stretched-link" [routerLink]="['/north', north.id]">{{ north.name }}</a>
+        @let togglePending = pendingToggles().has(node.key);
+        <button
+          type="button"
+          class="btn btn-link data-flow-toggle"
+          [class.pending]="togglePending"
+          [ngbTooltip]="(north.enabled ? 'north.tooltips.stop' : 'north.tooltips.start') | translate"
+          [attr.aria-label]="(north.enabled ? 'north.tooltips.stop' : 'north.tooltips.start') | translate"
+          [disabled]="togglePending"
+          (click)="toggleNorth.emit(north)"
+        >
+          @if (togglePending) {
+            <span class="fa-solid fa-spinner fa-spin" role="status"></span>
+          } @else if (north.enabled) {
+            <span class="fa-solid fa-pause" aria-hidden="true"></span>
+          } @else {
+            <span class="fa-solid fa-play" aria-hidden="true"></span>
+          }
+        </button>
         <span class="data-flow-node-detail">{{ north.type | oIBusNorthTypeEnum }}</span>
         @if (!north.enabled) {
           <span class="data-flow-node-note disabled-note" translate="home.data-flow.disabled"></span>
@@ -133,12 +175,16 @@
         @if (north.enabled && !isActive(node.key)) {
           <span class="data-flow-node-note unlinked" translate="home.data-flow.no-source"></span>
         }
-      </a>
+      </div>
     } @empty {
-      <p class="data-flow-empty" id="no-north">
-        <span translate="home.data-flow.no-north-enabled"></span>
-        <a routerLink="/north/create" translate="home.data-flow.create"></a>
-      </p>
+      @if (allNorthsHidden()) {
+        <p class="data-flow-empty" id="no-north-shown" translate="home.data-flow.no-north-shown"></p>
+      } @else {
+        <p class="data-flow-empty" id="no-north">
+          <span translate="home.data-flow.no-north-enabled"></span>
+          <a routerLink="/north/create" translate="home.data-flow.create"></a>
+        </p>
+      }
     }
   </div>
 </div>

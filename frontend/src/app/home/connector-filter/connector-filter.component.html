@@ -1,0 +1,37 @@
+@let side = this.side();
+<form class="connector-filter" [id]="side + '-filter'" [formGroup]="form">
+  <span class="connector-filter-label" [translate]="'home.filters.' + side"></span>
+  <div class="input-group input-group-sm connector-filter-name">
+    <span class="input-group-text"><span class="fa-solid fa-search" aria-hidden="true"></span></span>
+    <input
+      type="text"
+      class="form-control"
+      formControlName="name"
+      [id]="side + '-filter-name'"
+      [placeholder]="'home.filters.name' | translate"
+      [attr.aria-label]="'home.filters.' + side + '-name' | translate"
+    />
+  </div>
+  <oib-multi-select
+    class="connector-filter-types"
+    formControlName="types"
+    [id]="side + '-filter-types'"
+    [isSmall]="true"
+    [placeholder]="'home.filters.all-types' | translate"
+  >
+    @for (option of types(); track option.type) {
+      <oib-multi-select-option [value]="option.type" [label]="option.label" />
+    }
+  </oib-multi-select>
+  <select
+    class="form-select form-select-sm connector-filter-status"
+    formControlName="status"
+    [id]="side + '-filter-status'"
+    [attr.aria-label]="'home.filters.status' | translate"
+  >
+    <option [ngValue]="null" translate="home.filters.all-statuses"></option>
+    <option ngValue="enabled" translate="common.enabled"></option>
+    <option ngValue="disabled" translate="common.disabled"></option>
+  </select>
+  <oib-filter-summary [shown]="shown()" [total]="connectors().length" [filtered]="filtered()" (resetFilters)="resetFilters()" />
+</form>

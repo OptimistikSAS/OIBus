@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
-import { beforeEach, describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
 import { DataFlowLinkDTO, HomeMetrics } from '@oibus/shared/api/engine.model';
@@ -20,6 +20,9 @@ class DataFlowComponentTester {
   readonly labels = this.root.getByCss('.data-flow-label');
   readonly noSouth = this.root.getByCss('#no-south');
   readonly noNorth = this.root.getByCss('#no-north');
+  readonly noSouthShown = this.root.getByCss('#no-south-shown');
+  readonly otherSourcesTitle = this.root.getByCss('#other-sources-title');
+  readonly noNorthShown = this.root.getByCss('#no-north-shown');
 
   constructor(
     souths: Array<SouthConnectorListDTO>,
@@ -39,6 +42,10 @@ class DataFlowComponentTester {
 
   link(key: string) {
     return this.root.getByCss(`[data-link="${key}"]`);
+  }
+
+  toggle(key: string) {
+    return this.node(key).getByCss('.data-flow-toggle');
   }
 
   label(key: string) {
@@ -85,9 +92,25 @@ describe('DataFlowComponent', () => {
     await expect.element(tester.label('oibus-api>northId1')).toHaveTextContent('File (as is, renamed or converted)');
 
     // a source and a north, with the page they open
-    await expect.element(tester.node('south:southId1')).toHaveAttribute('href', '/south/southId1');
-    await expect.element(tester.node('north:northId1')).toHaveAttribute('href', '/north/northId1');
+    await expect.element(tester.node('south:southId1').getByRole('link')).toHaveAttribute('href', '/south/southId1');
+    await expect.element(tester.node('north:northId1').getByRole('link')).toHaveAttribute('href', '/north/northId1');
     await expect.element(tester.node('oibus-api')).toMatchTextContent('OIBus APIData sent to the OIBus API');
+  });
+
+  test('should show the sources which are not connectors apart from the souths', async () => {
+    const tester = new DataFlowComponentTester([south1, south3], [north1, north3], testData.engine.dataFlow, metrics);
+
+    await expect.element(tester.otherSourcesTitle).toHaveTextContent('Other sources');
+    await expect
+      .element(tester.root.getByCss('.data-flow-column').nth(0))
+      .toMatchTextContent(/^South.*South 1.*South 3.*Other sources.*OIBus API/);
+  });
+
+  test('should not show the group of the other sources when no north takes their data', async () => {
+    const tester = new DataFlowComponentTester([south1, south3], [north1, north3], [testData.engine.dataFlow[0]], metrics);
+
+    await expect.element(tester.links).toHaveLength(1);
+    await expect.element(tester.otherSourcesTitle).not.toBeInTheDocument();
   });
 
   test('should display the metrics of the connectors, and the errors of a north', async () => {
@@ -140,6 +163,29 @@ describe('DataFlowComponent', () => {
     await expect.element(tester.link('south:southId1>northId1')).not.toHaveClass('inactive');
   });
 
+  test('should sort the connectors of each side by name, the enabled ones first', async () => {
+    const [, south2] = testData.south.listLight;
+    const [, north2] = testData.north.listLight;
+    const southB: SouthConnectorListDTO = { ...south1, id: 'southB', name: 'b south' };
+    const southA: SouthConnectorListDTO = { ...south1, id: 'southA', name: 'A south' };
+    const northZ: NorthConnectorLightDTO = { ...north1, id: 'northZ', name: 'Z north' };
+    // South 2 and North 2 are disabled
+    const tester = new DataFlowComponentTester([south3, south2, southB, south1, southA], [northZ, north2, north1], [], null);
+
+    await expect.element(tester.nodes).toHaveLength(8);
+    const order = await Promise.all([0, 1, 2, 3, 4, 5, 6, 7].map(i => tester.nodes.nth(i).element().getAttribute('data-node')));
+    expect(order).toEqual([
+      'south:southA',
+      'south:southB',
+      'south:southId1',
+      'south:southId3',
+      'south:southId2',
+      'north:northId1',
+      'north:northZ',
+      'north:northId2'
+    ]);
+  });
+
   test('should tell an enabled connector whose links are all inactive that no data goes through', async () => {
     const [, north2] = testData.north.listLight;
     const links: Array<DataFlowLinkDTO> = [{ northId: north2.id, sourceType: 'south', southId: south1.id, transformers: [], itemCount: 2 }];
@@ -186,6 +232,68 @@ describe('DataFlowComponent', () => {
     await expect.element(tester.node('oibus-api')).not.toHaveClass('dimmed');
     await expect.element(tester.link('oibus-api>northId1')).not.toHaveClass('dimmed');
     await expect.element(tester.node('north:northId3')).toHaveClass('dimmed');
+  });
+
+  test('should only show the connectors matching the filters, with their links', async () => {
+    const tester = new DataFlowComponentTester([south1, south3], [north1, north3], testData.engine.dataFlow, metrics);
+    await expect.element(tester.links).toHaveLength(3);
+
+    tester.fixture.componentRef.setInput('southFilter', { name: ' SOUTH 3 ', types: [], status: null });
+    tester.fixture.componentRef.setInput('northFilter', { name: '', types: ['file-writer'], status: 'enabled' });
+
+    await expect.element(tester.nodes).toHaveLength(3);
+    await expect.element(tester.node('south:southId3')).toBeInTheDocument();
+    await expect.element(tester.node('north:northId1')).toBeInTheDocument();
+    await expect.element(tester.links).toHaveLength(2);
+    await expect.element(tester.link('south:southId3>northId1')).toBeInTheDocument();
+    // the OIBus API is not a south: the filter of the souths does not apply to it
+    await expect.element(tester.link('oibus-api>northId1')).toBeInTheDocument();
+  });
+
+  test('should keep telling whether data goes through a connector whose links are hidden by the filters', async () => {
+    const tester = new DataFlowComponentTester([south1, south3], [north1, north3], testData.engine.dataFlow, metrics);
+    tester.fixture.componentRef.setInput('northFilter', { name: 'North 3', types: [], status: null });
+
+    await expect.element(tester.links).not.toBeInTheDocument();
+    await expect.element(tester.node('south:southId1')).not.toMatchTextContent('No north takes its data');
+    await expect.element(tester.node('north:northId3')).toMatchTextContent('Takes no data');
+  });
+
+  test('should tell when the filters hide every connector of a side', async () => {
+    const tester = new DataFlowComponentTester([south1, south3], [north1, north3], testData.engine.dataFlow, metrics);
+    tester.fixture.componentRef.setInput('southFilter', { name: '', types: ['mssql'], status: null });
+    tester.fixture.componentRef.setInput('northFilter', { name: '', types: [], status: 'disabled' });
+
+    await expect.element(tester.noSouthShown).toHaveTextContent('No South connector matches the filters');
+    await expect.element(tester.noNorthShown).toHaveTextContent('No North connector matches the filters');
+    await expect.element(tester.noSouth).not.toBeInTheDocument();
+    await expect.element(tester.noNorth).not.toBeInTheDocument();
+  });
+
+  test('should ask to start or stop a connector from its button', async () => {
+    const [, north2] = testData.north.listLight;
+    const tester = new DataFlowComponentTester([south1], [north1, north2], testData.engine.dataFlow, metrics);
+    const toggleSouth = vi.fn();
+    const toggleNorth = vi.fn();
+    tester.fixture.componentInstance.toggleSouth.subscribe(toggleSouth);
+    tester.fixture.componentInstance.toggleNorth.subscribe(toggleNorth);
+
+    await expect.element(tester.toggle('south:southId1')).toHaveAccessibleName('Stop south connector');
+    await expect.element(tester.toggle('north:northId2')).toHaveAccessibleName('Start north connector');
+    await tester.toggle('south:southId1').click();
+    await tester.toggle('north:northId2').click();
+
+    expect(toggleSouth).toHaveBeenCalledWith(south1);
+    expect(toggleNorth).toHaveBeenCalledWith(north2);
+  });
+
+  test('should wait for the connector being started or stopped', async () => {
+    const tester = new DataFlowComponentTester([south1], [north1], testData.engine.dataFlow, metrics);
+    tester.fixture.componentRef.setInput('pendingToggles', new Set(['south:southId1']));
+
+    await expect.element(tester.toggle('south:southId1')).toBeDisabled();
+    await expect.element(tester.toggle('south:southId1').getByRole('status')).toBeInTheDocument();
+    await expect.element(tester.toggle('north:northId1')).toBeEnabled();
   });
 
   test('should invite to create the connectors of an empty side', async () => {

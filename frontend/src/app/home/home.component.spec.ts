@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
@@ -9,12 +9,15 @@ import { HomeMetrics } from '@oibus/shared/api/engine.model';
 
 import { provideI18nTesting } from '../../i18n/mock-i18n';
 import testData from '../../test/test-data';
+import { catchUnhandledErrors } from '../../test/unhandled-errors';
 import { createMock, MockObject } from '../../test/vitest-create-mock';
 import { CertificateService } from '../services/certificate.service';
 import { EngineService } from '../services/engine.service';
+import { HistoryQueryService } from '../services/history-query.service';
 import { NorthConnectorService } from '../services/north-connector.service';
 import { SouthConnectorService } from '../services/south-connector.service';
 import { provideCurrentUser } from '../shared/current-user-testing';
+import { NotificationService } from '../shared/notification.service';
 import { METRICS_REFRESH_INTERVAL_MS } from '../shared/polling';
 import { HomeComponent } from './home.component';
 
@@ -34,6 +37,9 @@ class HomeComponentTester {
   readonly empty = this.root.getByCss('#home-empty');
   readonly createSouth = this.root.getByCss('#create-south');
   readonly createNorth = this.root.getByCss('#create-north');
+  readonly southFilter = this.root.getByCss('#south-filter');
+  readonly northFilter = this.root.getByCss('#north-filter');
+  readonly historyQueries = this.root.getByCss('#history-queries-card');
 }
 
 describe('HomeComponent', () => {
@@ -41,6 +47,8 @@ describe('HomeComponent', () => {
   let northService: MockObject<NorthConnectorService>;
   let engineService: MockObject<EngineService>;
   let certificateService: MockObject<CertificateService>;
+  let historyQueryService: MockObject<HistoryQueryService>;
+  let notificationService: MockObject<NotificationService>;
 
   // the second connector of each list is disabled
   const [north1, north2] = testData.north.listLight;
@@ -56,6 +64,9 @@ describe('HomeComponent', () => {
     northService = createMock(NorthConnectorService);
     engineService = createMock(EngineService);
     certificateService = createMock(CertificateService);
+    historyQueryService = createMock(HistoryQueryService);
+    notificationService = createMock(NotificationService);
+    historyQueryService.list.mockReturnValue(of(testData.historyQueries.listLight));
     certificateService.list.mockReturnValue(of([]));
     engineService.getHomeMetrics.mockReturnValue(of(homeMetrics));
     engineService.getServerIdentityReviews.mockReturnValue(of([]));
@@ -71,7 +82,9 @@ describe('HomeComponent', () => {
         { provide: SouthConnectorService, useValue: southService },
         { provide: NorthConnectorService, useValue: northService },
         { provide: EngineService, useValue: engineService },
-        { provide: CertificateService, useValue: certificateService }
+        { provide: CertificateService, useValue: certificateService },
+        { provide: HistoryQueryService, useValue: historyQueryService },
+        { provide: NotificationService, useValue: notificationService }
       ]
     });
   });
@@ -100,6 +113,75 @@ describe('HomeComponent', () => {
     await expect.element(tester.nodes.nth(5)).toMatchTextContent(north2.name);
     await expect.element(tester.labels).toHaveLength(3);
     await expect.element(tester.labels.nth(0)).toHaveTextContent('2 items');
+  });
+
+  test('should only display the connectors matching the filters of the URL', async () => {
+    await TestBed.inject(Router).navigateByUrl('/?southStatus=enabled&southType=opcua&northName=north%202');
+    const tester = new HomeComponentTester();
+
+    // South 3, the only enabled OPC UA south, the OIBus API (not filtered), and North 2
+    await expect.element(tester.nodes).toHaveLength(3);
+    await expect.element(tester.nodes.nth(0)).toMatchTextContent(south3.name);
+    await expect.element(tester.nodes.nth(1)).toMatchTextContent('OIBus API');
+    await expect.element(tester.nodes.nth(2)).toMatchTextContent(north2.name);
+    await expect.element(tester.southFilter).toMatchTextContent('1 of 3');
+    await expect.element(tester.northFilter).toMatchTextContent('1 of 2');
+  });
+
+  test('should start a connector from the data flow, then load its side again', async () => {
+    const started = new Subject<void>();
+    southService.start.mockReturnValue(started);
+    const tester = new HomeComponentTester();
+    const toggle = tester.root.getByCss(`[data-node="south:${south2.id}"] .data-flow-toggle`);
+    await expect.element(tester.nodes).toHaveLength(6);
+    southService.list.mockReturnValue(of(testData.south.listLight.map(south => ({ ...south, enabled: true }))));
+
+    await toggle.click();
+
+    expect(southService.start).toHaveBeenCalledWith(south2.id);
+    await expect.element(toggle).toBeDisabled();
+
+    started.next();
+    started.complete();
+
+    await expect.element(tester.root.getByCss(`[data-node="south:${south2.id}"]`)).not.toHaveClass('disabled');
+    await expect.element(toggle).toBeEnabled();
+    expect(notificationService.success).toHaveBeenCalledWith('south.started', { name: south2.name });
+    expect(northService.list).toHaveBeenCalledOnce();
+  });
+
+  test('should stop a north from the data flow', async () => {
+    northService.stop.mockReturnValue(of(undefined));
+    const tester = new HomeComponentTester();
+    await expect.element(tester.nodes).toHaveLength(6);
+    northService.list.mockReturnValue(of(testData.north.listLight.map(north => ({ ...north, enabled: false }))));
+
+    await tester.root.getByCss(`[data-node="north:${north1.id}"] .data-flow-toggle`).click();
+
+    expect(northService.stop).toHaveBeenCalledWith(north1.id);
+    await expect.element(tester.root.getByCss(`[data-node="north:${north1.id}"]`)).toHaveClass('disabled');
+    expect(notificationService.success).toHaveBeenCalledWith('north.stopped', { name: north1.name });
+  });
+
+  test('should keep the connectors shown when loading them again fails', async () => {
+    southService.stop.mockReturnValue(of(undefined));
+    const tester = new HomeComponentTester();
+    await expect.element(tester.nodes).toHaveLength(6);
+    southService.list.mockReturnValue(throwError(() => new Error('failed')));
+    const unhandledErrors = catchUnhandledErrors();
+
+    await tester.root.getByCss(`[data-node="south:${south1.id}"] .data-flow-toggle`).click();
+
+    await expect.element(tester.root.getByCss(`[data-node="south:${south1.id}"] .data-flow-toggle`)).toBeEnabled();
+    await expect.element(tester.nodes).toHaveLength(6);
+    await expect.element(tester.flowTitle).toBeVisible();
+    expect(unhandledErrors).toHaveBeenCalledOnce();
+  });
+
+  test('should display the running history queries', async () => {
+    const tester = new HomeComponentTester();
+
+    await expect.element(tester.historyQueries).toMatchTextContent(testData.historyQueries.listLight[0].name);
   });
 
   test('should display the engine metrics in a card linking to the engine page', async () => {

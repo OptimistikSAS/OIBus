@@ -50,8 +50,14 @@
   color: $new-link-color;
 }
 
-// A source or a north, as the cards of the engine page
+// the sources which are not connectors, after the souths
+.data-flow-subtitle {
+  margin-top: 0.75rem;
+}
+
+// A source or a north, as the cards of the engine page; the link of its name covers the whole card (stretched-link)
 .data-flow-node {
+  position: relative;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -67,7 +73,8 @@
     opacity 0.15s;
 
   &:hover,
-  &:focus-visible {
+  &:focus-visible,
+  &:has(:focus-visible) {
     border-color: $new-link-color;
     background-color: white;
     color: $darkGrey;
@@ -98,6 +105,47 @@
 .data-flow-node-name {
   font-weight: 600;
   overflow-wrap: anywhere;
+  // the room of the start/stop button
+  padding-right: 1.5rem;
+  color: inherit;
+
+  &:hover,
+  &:focus-visible {
+    color: inherit;
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+// Start or stop the connector, in the top right corner: shown on the card hovered or focused (always on a touch screen), so
+// that the overview stays calm and a stray click on a card does not stop a connector
+.data-flow-toggle {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  // above the link of the card
+  z-index: 2;
+  padding: 0.125rem 0.375rem;
+  color: $new-link-color;
+  opacity: 0;
+  transition: opacity 0.15s;
+
+  .data-flow-node:hover &,
+  .data-flow-node:focus-within &,
+  &.pending {
+    opacity: 1;
+  }
+
+  @media (hover: none) {
+    opacity: 1;
+  }
+
+  &:hover,
+  &:focus-visible {
+    color: $darkGrey;
+  }
 }
 
 .data-flow-node-detail {

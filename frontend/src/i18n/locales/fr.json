@@ -3812,14 +3812,24 @@
       "server-identity-changed": "refuse de se connecter : l'identité de son serveur a changé, vérifiez-la et approuvez-la",
       "north-errors": "{{ size }} de données en erreur : réessayez-les ou retirez-les du cache"
     },
-    "history-query": {
-      "title": "Requête d'historique",
+    "filters": {
+      "south": "South",
+      "north": "North",
       "name": "Nom",
-      "status": "Statut"
+      "south-name": "Rechercher un connecteur South par nom",
+      "north-name": "Rechercher un connecteur North par nom",
+      "all-types": "Tous les types",
+      "status": "Statut",
+      "all-statuses": "Tous les statuts"
+    },
+    "history-queries": {
+      "title": "Requêtes historiques en cours",
+      "none": "Aucune requête historique en cours"
     },
     "data-flow": {
       "title": "Flux de données",
-      "sources": "Sources",
+      "souths": "South",
+      "other-sources": "Autres sources",
       "norths": "North",
       "items": "{{ count }} items",
       "transformers": "Transformateurs : {{ names }}",
@@ -3831,7 +3841,9 @@
       "no-north": "Aucun North ne prend ses données",
       "no-source": "Ne reçoit aucune donnée",
       "no-south": "Aucun connecteur South",
+      "no-south-shown": "Aucun connecteur South ne correspond aux filtres",
       "no-north-enabled": "Aucun connecteur North",
+      "no-north-shown": "Aucun connecteur North ne correspond aux filtres",
       "source-types": {
         "oibus-api": "API OIBus",
         "oianalytics-setpoint": "Consignes OIAnalytics"
