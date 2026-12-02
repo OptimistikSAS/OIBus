@@ -25,6 +25,7 @@ export class ScanModeCreator implements OptionCreator<ScanModeDTO> {
 
   create(): Observable<ScanModeDTO> {
     const modalRef = this.modalService.open(EditScanModeModalComponent, {
+      size: 'lg',
       beforeDismiss: () => {
         const component: EditScanModeModalComponent = modalRef.componentInstance;
         const result = component.canDismiss();

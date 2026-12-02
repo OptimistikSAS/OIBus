@@ -9,17 +9,7 @@ import { Usage, USAGE_CATEGORIES } from './usage';
 @Component({
   selector: 'oib-usage-list',
   templateUrl: './usage-list.component.html',
-  styles: `
-    .usage-details::before {
-      content: '(';
-    }
-    .usage-details::after {
-      content: ')';
-    }
-    .usage-detail:not(:last-child)::after {
-      content: ', ';
-    }
-  `,
+  styleUrl: './usage-list.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslateDirective, TranslatePipe, RouterLink]
 })

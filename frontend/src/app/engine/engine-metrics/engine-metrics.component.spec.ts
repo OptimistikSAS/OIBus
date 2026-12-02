@@ -30,6 +30,8 @@ class EngineMetricsComponentTester {
   readonly fixture = TestBed.createComponent(EngineMetricsComponent);
   readonly root = page.elementLocator(this.fixture.nativeElement);
   readonly rows = this.root.getByCss('.oib-summary-entry');
+  readonly keyMetrics = this.root.getByCss('.key-metrics > div');
+  readonly advancedToggle = this.root.getByRole('switch', { name: 'Advanced metrics' });
   readonly resetButton = this.root.getByRole('button', { name: 'Reset metrics' });
 
   constructor() {
@@ -54,22 +56,42 @@ describe('EngineMetricsComponent', () => {
     });
   });
 
-  test('should display metrics', async () => {
+  test('should display the key metrics', async () => {
     const tester = new EngineMetricsComponentTester();
 
     await expect.element(tester.root).toMatchTextContent('Metrics');
+    await expect.element(tester.advancedToggle).not.toBeChecked();
+    await expect.element(tester.keyMetrics).toHaveLength(4);
+    await expect.element(tester.keyMetrics.nth(0)).toMatchTextContent('CPU1.5%');
+    await expect.element(tester.keyMetrics.nth(1)).toMatchTextContent('RAM60.0 MB');
+    await expect.element(tester.keyMetrics.nth(2)).toMatchTextContent('Free memory10%');
+    await expect.element(tester.keyMetrics.nth(3)).toMatchTextContent('Uptime1 h');
+    await expect.element(tester.rows).toHaveLength(0);
+    await expect.element(tester.resetButton).not.toBeInTheDocument();
+  });
+
+  test('should display the advanced metrics', async () => {
+    const tester = new EngineMetricsComponentTester();
+
+    await tester.advancedToggle.click();
+
+    await expect.element(tester.keyMetrics).toHaveLength(0);
     await expect.element(tester.root).toMatchTextContent('since 1 Jan 2020');
     await expect.element(tester.rows).toHaveLength(9);
     await expect.element(tester.rows.nth(0)).toMatchTextContent('CPU usage (last second)1.50%');
     await expect.element(tester.rows.nth(1)).toMatchTextContent('CPU usage (average)2.00%');
     await expect.element(tester.rows.nth(2)).toMatchTextContent('Uptime1 hour');
     await expect.element(tester.rows.nth(3)).toMatchTextContent('Free memory10%');
-    await expect.element(tester.rows.nth(4)).toMatchTextContent('50.0 MB / 60.0 MB / 70.0 MB');
+    await expect.element(tester.rows.nth(4)).toMatchTextContent('RAM usage (min / current / max)50.0 / 60.0 / 70.0 MB');
+
+    await tester.advancedToggle.click();
+    await expect.element(tester.keyMetrics).toHaveLength(4);
   });
 
   test('should reset metrics', async () => {
     engineService.resetEngineMetrics.mockReturnValue(of(undefined));
     const tester = new EngineMetricsComponentTester();
+    await tester.advancedToggle.click();
 
     await tester.resetButton.click();
 

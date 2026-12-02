@@ -106,20 +106,5 @@
 }
 
 .home-engine-metrics {
-  display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.5rem 1rem;
-  margin: 0;
-
-  dt {
-    font-size: 0.75rem;
-    font-weight: 400;
-    color: var(--bs-secondary-color);
-  }
-
-  dd {
-    margin: 0;
-    font-size: 1.125rem;
-    font-weight: 600;
-  }
 }
