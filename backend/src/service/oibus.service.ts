@@ -589,11 +589,19 @@ export default class OIBusService {
       }
       return southItems.get(southId)!;
     };
+    // the sources which cannot send data are left out: the content endpoints when disabled, and the setpoints when OIAnalytics
+    // cannot send them (OIBus not registered, or the setpoint commands not allowed)
+    const registration = this.oIAnalyticsRegistrationService.getRegistrationSettings();
+    const sendingSources: Record<Exclude<DataFlowLinkDTO['sourceType'], 'south'>, boolean> = {
+      'oibus-api': this.getEngineSettings().webServer.contentEndpoint.enabled,
+      'oianalytics-setpoint': registration.status === 'REGISTERED' && registration.allowedCommands.includes('setpoint')
+    };
     const links: Array<DataFlowLinkDTO> = [];
     for (const northLight of this.northService.list()) {
       const north = this.northService.findById(northLight.id);
       const bySource = new Map<string, { link: DataFlowLinkDTO; itemIds: Set<string> }>();
       for (const { transformer, source } of north.transformers) {
+        if (source.type !== 'south' && !sendingSources[source.type]) continue;
         const southId = source.type === 'south' ? source.south.id : null;
         const key = southId ? `south:${southId}` : source.type;
         let entry = bySource.get(key);

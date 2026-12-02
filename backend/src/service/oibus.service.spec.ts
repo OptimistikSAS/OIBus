@@ -1014,6 +1014,7 @@ describe('OIBus Service', () => {
       id === north.id ? { ...north, transformers: transformersOf } : { ...disabledNorth, transformers: [transformersOf[2]] }
     );
     southService.listItems.mock.mockImplementation(southId => (southId === southA.id ? southAItems : southBItems));
+    oIAnalyticsRegistrationService.getRegistrationSettings.mock.mockImplementation(() => testData.oIAnalytics.registration.completed);
 
     const customLink = { id: custom.id, type: 'custom', name: (custom as CustomTransformer).name };
     const isoLink = { id: 'iso', type: 'standard', functionName: 'iso' };
@@ -1034,6 +1035,56 @@ describe('OIBus Service', () => {
       [[southA.id], [southB.id]]
     );
   });
+
+  for (const { title, contentEndpoint, registration, sources } of [
+    {
+      title: 'without the content endpoints when disabled',
+      contentEndpoint: false,
+      registration: testData.oIAnalytics.registration.completed,
+      sources: ['oianalytics-setpoint']
+    },
+    {
+      title: 'without the setpoints when OIBus is not registered',
+      contentEndpoint: true,
+      registration: testData.oIAnalytics.registration.pending,
+      sources: ['oibus-api']
+    },
+    {
+      title: 'without the setpoints when OIAnalytics is not allowed to send them',
+      contentEndpoint: true,
+      registration: {
+        ...testData.oIAnalytics.registration.completed,
+        allowedCommands: testData.oIAnalytics.registration.completed.allowedCommands.filter(command => command !== 'setpoint')
+      },
+      sources: ['oibus-api']
+    }
+  ]) {
+    it(`should give the data flow ${title}`, () => {
+      const [north] = testData.north.list;
+      const iso: Transformer = { id: 'iso', type: 'standard', functionName: 'iso', inputType: 'record-list', outputType: 'record-list' };
+      engineRepository.get.mock.mockImplementation(() => ({
+        ...testData.engine.settings,
+        webServer: {
+          ...testData.engine.settings.webServer,
+          contentEndpoint: { ...testData.engine.settings.webServer.contentEndpoint, enabled: contentEndpoint }
+        }
+      }));
+      oIAnalyticsRegistrationService.getRegistrationSettings.mock.mockImplementation(() => registration);
+      northService.list.mock.mockImplementation(() => [north]);
+      northService.findById.mock.mockImplementation(() => ({
+        ...north,
+        transformers: [
+          { id: 'nt1', transformer: iso, options: {}, source: { type: 'oibus-api', dataSourceId: 'ds1' } },
+          { id: 'nt2', transformer: iso, options: {}, source: { type: 'oianalytics-setpoint' } }
+        ]
+      }));
+
+      assert.deepStrictEqual(
+        service.getDataFlow().map(link => link.sourceType),
+        sources
+      );
+    });
+  }
 
   it('should get OIBus info', () => {
     utilsExports.getOIBusInfo.mock.mockImplementation(() => testData.engine.oIBusInfo);

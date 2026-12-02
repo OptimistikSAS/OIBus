@@ -3812,14 +3812,24 @@
       "server-identity-changed": "拒绝连接：其服务器的身份已更改，请查看并信任它",
       "north-errors": "{{ size }} 的数据出错：请重试或将其从缓存中移除"
     },
-    "history-query": {
-      "title": "历史查询",
+    "filters": {
+      "south": "南向",
+      "north": "北向",
       "name": "名称",
-      "status": "状态"
+      "south-name": "按名称搜索南向连接器",
+      "north-name": "按名称搜索北向连接器",
+      "all-types": "所有类型",
+      "status": "状态",
+      "all-statuses": "所有状态"
+    },
+    "history-queries": {
+      "title": "运行中的历史查询",
+      "none": "没有正在运行的历史查询"
     },
     "data-flow": {
       "title": "数据流",
-      "sources": "数据源",
+      "souths": "南向",
+      "other-sources": "其他数据源",
       "norths": "North",
       "items": "{{ count }} 个数据项",
       "transformers": "转换器：{{ names }}",
@@ -3831,7 +3841,9 @@
       "no-north": "没有 North 接收其数据",
       "no-source": "未接收任何数据",
       "no-south": "没有南向连接器",
+      "no-south-shown": "没有符合筛选条件的南向连接器",
       "no-north-enabled": "没有北向连接器",
+      "no-north-shown": "没有符合筛选条件的北向连接器",
       "source-types": {
         "oibus-api": "OIBus API",
         "oianalytics-setpoint": "OIAnalytics 设定值"
