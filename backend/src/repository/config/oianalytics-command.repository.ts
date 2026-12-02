@@ -118,6 +118,12 @@ export default class OIAnalyticsCommandRepository {
     return result ? this.toOIBusCommand(result as Record<string, string>) : null;
   }
 
+  /** The number of commands retrieved from OIAnalytics and not executed yet (running ones included) */
+  countPending(): number {
+    const query = `SELECT COUNT(*) AS count FROM ${COMMANDS_TABLE} WHERE status IN ('RETRIEVED', 'RUNNING');`;
+    return (this.database.prepare(query).get() as { count: number }).count;
+  }
+
   findFirstToExecute(): OIBusCommand | null {
     const query = `SELECT *
                    FROM ${COMMANDS_TABLE}

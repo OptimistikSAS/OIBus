@@ -164,6 +164,7 @@ describe('OIAnalyticsMessageRepository', () => {
     const pending = repository.listPending();
     assert.ok(pending.every(message => message.status === 'PENDING'));
     assert.strictEqual(pending.at(-1)!.id, created.id);
+    assert.strictEqual(repository.countPending(), pending.length);
 
     repository.markAsCompleted(created.id, testData.constants.dates.FAKE_NOW);
     assert.deepStrictEqual(repository.findPendingSyncMetadataIds(workflow.id), []);

@@ -20,6 +20,7 @@ import {
 
 import { ConfigurationWorkflowEntity } from '../model/configuration-workflow.model';
 import { HistoryQueryEntity, HistoryQueryEntityLight, HistoryQueryItemEntity } from '../model/histor-query.model';
+import { NorthMetricsPeriod, SouthMetricsPeriod, SouthPeriodCounters } from '../model/metrics-history.model';
 import { NorthConnectorEntity, NorthConnectorEntityLight } from '../model/north-connector.model';
 import { ScanMode } from '../model/scan-mode.model';
 import { SouthConnectorEntity, SouthConnectorEntityLight, SouthConnectorItemEntity } from '../model/south-connector.model';
@@ -59,6 +60,10 @@ import { buildSouth, deleteSouthCache, initSouthCache } from '../south/south-con
 import HistoryQuery from './history-query';
 import { buildHistoryQuery, createHistoryQueryOrchestrator, deleteHistoryQueryCache, initHistoryQueryCache } from './history-query-factory';
 
+/** Whether a South did something during a period: a disabled South is written to the metrics history only then */
+const southPeriodHasActivity = (counters: SouthPeriodCounters): boolean =>
+  counters.runCount > 0 || counters.valuesRetrieved > 0 || counters.filesRetrieved > 0 || counters.connectedDuration > 0;
+
 export default class DataStreamEngine {
   private northConnectors = new Map<string, { north: NorthConnector<NorthSettings>; metrics: NorthConnectorMetricsService }>();
   private southConnectors = new Map<
@@ -66,6 +71,9 @@ export default class DataStreamEngine {
     { south: SouthConnector<SouthSettings, SouthItemSettings>; metrics: SouthConnectorMetricsService }
   >();
   private historyQueries = new Map<string, { historyQuery: HistoryQuery; metrics: HistoryQueryMetricsService }>();
+  // The period counters of the connectors deleted since the metrics history last took them (see takeConnectorPeriodMetrics)
+  private deletedSouthPeriods: Array<Omit<SouthMetricsPeriod, 'periodStart'>> = [];
+  private deletedNorthPeriods: Array<Omit<NorthMetricsPeriod, 'periodStart'>> = [];
   // One shared cron per scan mode, regardless of whether any connector currently uses it — see
   // start()/onScanModeTriggered() for why this replaced per-connector cron ownership.
   private cronByScanModeId = new Map<string, CronJob>();
@@ -419,6 +427,19 @@ export default class DataStreamEngine {
   async deleteNorth(northEntity: NorthConnectorEntity<NorthSettings>): Promise<void> {
     const northConnector = this.getNorth(northEntity.id);
     await this.stopNorth(northEntity.id);
+    // What the North did during the current period is still written to the metrics history, with an empty cache
+    const counters = northConnector.metrics.takePeriodCounters();
+    if (counters.runCount > 0) {
+      this.deletedNorthPeriods.push({
+        northId: northEntity.id,
+        ...counters,
+        contentsWaiting: 0,
+        oldestContentAge: null,
+        cacheSize: 0,
+        errorSize: 0,
+        archiveSize: 0
+      });
+    }
     await deleteNorthCache(northEntity.id, this.baseFolder);
     northConnector.metrics.destroy();
     this.northConnectors.delete(northEntity.id);
@@ -484,6 +505,43 @@ export default class DataStreamEngine {
       metricsList[id] = value.metrics.metrics;
     }
     return metricsList;
+  }
+
+  /**
+   * The metrics history of the period starting at `periodStart`, which just ended: what each connector did since the
+   * previous call, and the cache sizes of the Norths. Disabled connectors are left out unless something happened.
+   */
+  takeConnectorPeriodMetrics(periodStart: Instant): { souths: Array<SouthMetricsPeriod>; norths: Array<NorthMetricsPeriod> } {
+    const now = DateTime.now().toMillis();
+    const souths: Array<SouthMetricsPeriod> = this.deletedSouthPeriods.map(deleted => ({ ...deleted, periodStart }));
+    this.deletedSouthPeriods = [];
+    for (const [southId, { south, metrics }] of this.southConnectors.entries()) {
+      const counters = metrics.takePeriodCounters();
+      if (south.connectorConfiguration.enabled || southPeriodHasActivity(counters)) {
+        souths.push({ southId, periodStart, ...counters });
+      }
+    }
+    const norths: Array<NorthMetricsPeriod> = this.deletedNorthPeriods.map(deleted => ({ ...deleted, periodStart }));
+    this.deletedNorthPeriods = [];
+    for (const [northId, { north, metrics }] of this.northConnectors.entries()) {
+      const counters = metrics.takePeriodCounters();
+      if (north.connectorConfiguration.enabled || counters.runCount > 0) {
+        const { cache, error, archive } = metrics.getCacheSizes();
+        const queue = metrics.getCacheQueue();
+        const oldest = queue.oldestCreatedAt ? DateTime.fromISO(queue.oldestCreatedAt) : null;
+        norths.push({
+          northId,
+          periodStart,
+          ...counters,
+          contentsWaiting: queue.contents,
+          oldestContentAge: oldest?.isValid ? Math.max(0, now - oldest.toMillis()) : null,
+          cacheSize: cache,
+          errorSize: error,
+          archiveSize: archive
+        });
+      }
+    }
+    return { souths, norths };
   }
 
   resetSouthMetrics(southId: string): void {
@@ -581,6 +639,11 @@ export default class DataStreamEngine {
   async deleteSouth(southEntity: SouthConnectorEntity<SouthSettings, SouthItemSettings>): Promise<void> {
     const southConnector = this.getSouth(southEntity.id);
     await this.stopSouth(southEntity.id);
+    // What the South did during the current period is still written to the metrics history
+    const counters = southConnector.metrics.takePeriodCounters();
+    if (southPeriodHasActivity(counters)) {
+      this.deletedSouthPeriods.push({ southId: southEntity.id, ...counters });
+    }
     this.updateNorthTransformerBySouth(southEntity.id);
     await deleteSouthCache(southEntity.id, this.baseFolder);
     southConnector.metrics.destroy();

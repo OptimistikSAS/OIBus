@@ -22,6 +22,7 @@ import CryptoRepository from '../repository/crypto/crypto.repository';
 import LogRepository from '../repository/logs/log.repository';
 import EngineMetricsRepository from '../repository/metrics/engine-metrics.repository';
 import HistoryQueryMetricsRepository from '../repository/metrics/history-query-metrics.repository';
+import MetricsHistoryRepository from '../repository/metrics/metrics-history.repository';
 import NorthConnectorMetricsRepository from '../repository/metrics/north-connector-metrics.repository';
 import SouthConnectorMetricsRepository from '../repository/metrics/south-connector-metrics.repository';
 import AuditService from './audit.service';
@@ -51,6 +52,7 @@ export default class RepositoryService {
   private readonly _southCacheRepository: SouthCacheRepository;
   private readonly _northMetricsRepository: NorthConnectorMetricsRepository;
   private readonly _historyQueryMetricsRepository: HistoryQueryMetricsRepository;
+  private readonly _metricsHistoryRepository: MetricsHistoryRepository;
   private readonly _historyQueryRepository: HistoryQueryRepository;
   private readonly _userRepository: UserRepository;
   private readonly _oianalyticsRegistrationRepository: OIAnalyticsRegistrationRepository;
@@ -120,6 +122,7 @@ export default class RepositoryService {
     this._southMetricsRepository = new SouthConnectorMetricsRepository(this.metricsDatabase);
     this._northMetricsRepository = new NorthConnectorMetricsRepository(this.metricsDatabase);
     this._historyQueryMetricsRepository = new HistoryQueryMetricsRepository(this.metricsDatabase);
+    this._metricsHistoryRepository = new MetricsHistoryRepository(this.metricsDatabase);
   }
 
   /**
@@ -183,6 +186,10 @@ export default class RepositoryService {
 
   get historyQueryMetricsRepository(): HistoryQueryMetricsRepository {
     return this._historyQueryMetricsRepository;
+  }
+
+  get metricsHistoryRepository(): MetricsHistoryRepository {
+    return this._metricsHistoryRepository;
   }
 
   get engineRepository(): EngineRepository {

@@ -10,6 +10,7 @@ export interface EngineSettings extends BaseEntity {
   version: string;
   launcherVersion: string;
   auditRetentionDuration: number | null;
+  metricsRetentionDuration: number | null;
   general: {
     name: string;
     description: string | null;
@@ -80,6 +81,7 @@ export type EngineProxyCommand = EngineSettings['proxyServer'];
 
 export interface EngineLoggerCommand {
   auditRetentionDuration: number | null;
+  metricsRetentionDuration: number | null;
   console: { level: LogLevel };
   file: { level: LogLevel; maxFileSize: number; numberOfFiles: number };
   database: { level: LogLevel; maxNumberOfLogs: number };
@@ -90,10 +92,11 @@ export interface EngineLoggerCommand {
 
 export interface EngineSettingsCommand {
   auditRetentionDuration: number | null;
+  metricsRetentionDuration: number | null;
   general: EngineGeneralCommand;
   webServer: EngineWebServerCommand;
   proxyServer: EngineProxyCommand;
-  logger: Omit<EngineLoggerCommand, 'auditRetentionDuration'>;
+  logger: Omit<EngineLoggerCommand, 'auditRetentionDuration' | 'metricsRetentionDuration'>;
 }
 
 export class OIBusError extends Error {

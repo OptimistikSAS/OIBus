@@ -1032,6 +1032,16 @@ describe('CacheService', () => {
     assert.strictEqual(service.getNumberOfElementsInQueue(), 1);
   });
 
+  it('should give the number of contents waiting and the creation time of the oldest one', () => {
+    assert.deepStrictEqual(service.getQueueState(), { contents: 0, oldestCreatedAt: null });
+
+    service['queue'] = [
+      { filename: 'f1.json', metadata: { ...fileList[0].metadata, createdAt: testData.constants.dates.DATE_1 } },
+      { filename: 'f2.json', metadata: { ...fileList[1].metadata, createdAt: testData.constants.dates.DATE_2 } }
+    ];
+    assert.deepStrictEqual(service.getQueueState(), { contents: 2, oldestCreatedAt: testData.constants.dates.DATE_1 });
+  });
+
   it('should get number of elements', () => {
     service['queue'] = [
       { filename: 'f1.json', metadata: { ...fileList[0].metadata, contentType: 'record-list', numberOfElement: 5 } },

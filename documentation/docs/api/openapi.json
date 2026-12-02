@@ -24663,6 +24663,13 @@
 						"description": "Number of days audit log entries are kept before being pruned. `null` (or 0) means audit logs\nare kept forever.",
 						"example": 90
 					},
+					"metricsRetentionDuration": {
+						"type": "number",
+						"format": "double",
+						"nullable": true,
+						"description": "Number of days the metrics history (engine metrics, log counts, connector throughput and cache sizes) is kept\nbefore being pruned. `null` (or 0) means the metrics history is kept forever.",
+						"example": 30
+					},
 					"console": {
 						"properties": {
 							"level": {
@@ -24822,6 +24829,7 @@
 				},
 				"required": [
 					"auditRetentionDuration",
+					"metricsRetentionDuration",
 					"console",
 					"file",
 					"database",
@@ -49550,6 +49558,13 @@
 						"description": "Number of days audit log entries are kept before being pruned. `null` (or 0) means audit logs\nare kept forever.",
 						"example": 90
 					},
+					"metricsRetentionDuration": {
+						"type": "number",
+						"format": "double",
+						"nullable": true,
+						"description": "Number of days the metrics history (engine metrics, log counts, connector throughput and cache sizes) is kept\nbefore being pruned. `null` (or 0) means the metrics history is kept forever.",
+						"example": 30
+					},
 					"general": {
 						"properties": {
 							"description": {
@@ -49868,6 +49883,7 @@
 					"version",
 					"launcherVersion",
 					"auditRetentionDuration",
+					"metricsRetentionDuration",
 					"general",
 					"webServer",
 					"proxyServer",
@@ -49940,6 +49956,13 @@
 						"nullable": true,
 						"description": "Number of days audit log entries are kept before being pruned. `null` (or 0) means audit logs\nare kept forever.",
 						"example": 90
+					},
+					"metricsRetentionDuration": {
+						"type": "number",
+						"format": "double",
+						"nullable": true,
+						"description": "Number of days the metrics history (engine metrics, log counts, connector throughput and cache sizes) is kept\nbefore being pruned. `null` (or 0) means the metrics history is kept forever.",
+						"example": 30
 					}
 				},
 				"required": [
@@ -49947,7 +49970,8 @@
 					"webServer",
 					"proxyServer",
 					"logger",
-					"auditRetentionDuration"
+					"auditRetentionDuration",
+					"metricsRetentionDuration"
 				],
 				"type": "object",
 				"additionalProperties": false

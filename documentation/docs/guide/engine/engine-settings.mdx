@@ -167,6 +167,32 @@ busy instance, which can affect its size and performance over time. Prefer a bou
 unless you have a specific compliance or auditing reason to keep everything.
 :::
 
+### Metrics History Retention {#metrics-history-retention}
+
+OIBus keeps a history of its metrics in its metrics database:
+
+- every minute, for each enabled South connector: the number of values and files retrieved, the number of runs, those
+  which failed as a whole (not the errors on some items only) and the longest one, when it last retrieved data and the newest timestamp of the values retrieved, the
+  connections lost and the time it was connected
+- every minute, for each enabled North connector: the number of contents and values sent, their size, the failed
+  attempts to send a content, the contents archived, the time between the caching of a content and its sending
+  (average and maximum), the connections lost and the time it was connected, the number of contents waiting in its
+  cache and the age of the oldest one, and the size of its cache, error and archive folders
+- every 10 minutes, for OIBus and its machine: the CPU used by OIBus and by the whole machine (average and maximum),
+  the load average (not on Windows), the memory used by OIBus (average and maximum), the free memory and disk space,
+  the size of the databases, the activity and delay of the event loop, the garbage collections, the time since OIBus
+  started (which shows its restarts) and the number of resources it keeps open
+- every 10 minutes, when OIBus is registered: the requests of the registration to OIAnalytics (commands, messages,
+  tokens: not the logs nor the data of the North OIAnalytics connectors) and the failed ones, when OIAnalytics last
+  answered, and the messages and commands waiting
+- every 10 minutes, the number of warnings and errors logged by each connector and by the engine, whatever the level
+  of the loggers
+
+Deleted connectors keep their history until it is pruned.
+
+**Metrics history retention** sets the number of days this history is kept before being automatically pruned. Set it
+to `0` to keep it forever. It defaults to 30 days.
+
 ### Log Levels {#log-levels}
 
 OIBus supports six log levels, from most to least critical:

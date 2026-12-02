@@ -2218,8 +2218,12 @@ export const upgrade: ConfigUpgrade = {
     const engineSettings = (config.engine as JsonObject | undefined)?.settings as JsonObject | undefined;
     if (engineSettings) {
       setMissing(engineSettings, 'auditRetentionDuration', 90);
+      setMissing(engineSettings, 'metricsRetentionDuration', 30);
       if (engineSettings.general) setMissing(engineSettings.general as JsonObject, 'description', null);
-      if (engineSettings.logger) setMissing(engineSettings.logger as JsonObject, 'auditRetentionDuration', 90);
+      if (engineSettings.logger) {
+        setMissing(engineSettings.logger as JsonObject, 'auditRetentionDuration', 90);
+        setMissing(engineSettings.logger as JsonObject, 'metricsRetentionDuration', 30);
+      }
     }
     // Before replaceIsoAndIgnoreTransformers adds a transformer applying to the OIBus API to every North
     replaceIpFiltersByAllowedAddresses(config, engineSettings);

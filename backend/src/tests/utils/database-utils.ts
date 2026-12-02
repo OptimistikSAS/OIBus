@@ -339,6 +339,7 @@ const createEngineSettings = async (database: knex.Knex, engineSettings: EngineS
       proxy_allowed_addresses: JSON.stringify(engineSettings.proxyServer.allowedAddresses),
       oibus_version: engineSettings.version,
       oibus_launcher_version: engineSettings.launcherVersion,
+      metrics_retention_duration: engineSettings.metricsRetentionDuration,
       created_by: engineSettings.createdBy,
       updated_by: engineSettings.updatedBy,
       created_at: engineSettings.createdAt,

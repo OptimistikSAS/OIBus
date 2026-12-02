@@ -291,6 +291,20 @@ describe('SouthConnector', () => {
       await assert.rejects(queued, /disconnected before workflow "workflowId1" could run/);
     });
 
+    it('should report a lost connection, and an expected disconnection when stopping', async () => {
+      const disconnectListener = mock.fn();
+      south.metricsEvent.on('disconnect', disconnectListener);
+
+      await south.disconnect();
+      south['stopping'] = true;
+      await south.disconnect();
+
+      assert.deepStrictEqual(
+        disconnectListener.mock.calls.map(c => c.arguments[0]),
+        [{ expected: false }, { expected: true }]
+      );
+    });
+
     it('should warn once per hour and log trace in between when the previous cron is still running', () => {
       south['runTask'] = mock.fn(async () => undefined);
       const scanMode = testData.scanMode.list[0];
@@ -1477,8 +1491,10 @@ describe('SouthConnector', () => {
       south.directQueryHandler = mock.fn(() => new Promise<void>(resolve => resolvers.push(resolve)));
       const runStartListener = mock.fn();
       const runEndListener = mock.fn();
+      const runCompleteListener = mock.fn();
       south.metricsEvent.on('run-start', runStartListener);
       south.metricsEvent.on('run-end', runEndListener);
+      south.metricsEvent.on('run-complete', runCompleteListener);
       const task = { kind: 'items' as const, scanModeId: testData.scanMode.list[0].id, items: opcuaItems };
 
       const run1 = south['runTask'](task);
@@ -1507,6 +1523,28 @@ describe('SouthConnector', () => {
         runEndListener.mock.calls.map(c => c.arguments[0]),
         [{ lastRunDuration: 500 }, { lastRunDuration: 200 }]
       );
+      // Every run is complete, in the order they end
+      assert.deepStrictEqual(
+        runCompleteListener.mock.calls.map(c => c.arguments[0]),
+        [
+          { runDuration: 500, failed: false },
+          { runDuration: 2500, failed: false },
+          { runDuration: 200, failed: false }
+        ]
+      );
+    });
+
+    it('should report a run whose query failed', async () => {
+      south.directQueryHandler = mock.fn(async () => {
+        throw new Error('direct error');
+      });
+      south.historyQueryHandler = mock.fn(async () => undefined);
+      const runCompleteListener = mock.fn();
+      south.metricsEvent.on('run-complete', runCompleteListener);
+
+      await south['runTask']({ kind: 'items' as const, scanModeId: testData.scanMode.list[0].id, items: opcuaItems });
+
+      assert.deepStrictEqual(runCompleteListener.mock.calls[0].arguments[0], { runDuration: 0, failed: true });
     });
 
     it('should not dispatch queued tasks while stopping', () => {
@@ -1590,6 +1628,42 @@ describe('SouthConnector', () => {
         null,
         null
       ]);
+    });
+
+    it('should report the newest timestamp of the records added', async () => {
+      const addValuesListener = mock.fn();
+      south.metricsEvent.on('add-values', addValuesListener);
+      const values: Array<OIBusRecord> = [
+        { pointId: 'a', timestamp: '2021-01-01T10:00:00.000Z', value: 1 },
+        { pointId: 'b', timestamp: '2021-01-01T12:00:00.000Z', value: 2 },
+        { pointId: 'c', timestamp: '2021-01-01T11:00:00.000Z', value: 3 }
+      ];
+
+      await south.addContent({ type: 'record-list', content: values }, testData.constants.dates.DATE_1, testData.south.list[2].items);
+      await south.addContent(
+        { type: 'record-list', content: [{ col: 1 }, { timestamp: 'not a date' }] },
+        testData.constants.dates.DATE_1,
+        testData.south.list[2].items
+      );
+
+      // With UTC offsets, the timestamps are compared as instants, not as text
+      await south.addContent(
+        {
+          type: 'record-list',
+          content: [
+            { pointId: 'a', timestamp: '2021-01-01T12:00:00.000+02:00', value: 1 },
+            { pointId: 'b', timestamp: '2021-01-01T11:00:00.000Z', value: 2 },
+            { pointId: 'c', timestamp: 'not a date', value: 3 }
+          ]
+        },
+        testData.constants.dates.DATE_1,
+        testData.south.list[2].items
+      );
+
+      assert.deepStrictEqual(
+        addValuesListener.mock.calls.map(c => c.arguments[0].newestValueTimestamp),
+        ['2021-01-01T12:00:00.000Z', null, '2021-01-01T11:00:00.000Z']
+      );
     });
 
     it('should forward the current history query interval bounds when adding values', async () => {
@@ -1702,7 +1776,11 @@ describe('SouthConnector', () => {
       ]);
       // a file held in memory is one opaque payload: counts as 1 value (not its byte length), no time value
       assert.strictEqual(addValuesListener.mock.calls.length, 1);
-      assert.deepStrictEqual(addValuesListener.mock.calls[0].arguments[0], { numberOfValuesRetrieved: 1, lastValueRetrieved: null });
+      assert.deepStrictEqual(addValuesListener.mock.calls[0].arguments[0], {
+        numberOfValuesRetrieved: 1,
+        lastValueRetrieved: null,
+        newestValueTimestamp: null
+      });
     });
 
     it('should manage history query with several intervals when stopping', async () => {
