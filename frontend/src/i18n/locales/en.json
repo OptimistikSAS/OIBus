@@ -475,14 +475,24 @@
       "server-identity-changed": "refuses to connect: the identity of its server changed, review it and trust it",
       "north-errors": "{{ size }} of data in error: retry it or remove it from the cache"
     },
-    "history-query": {
-      "title": "History query",
+    "filters": {
+      "south": "South",
+      "north": "North",
       "name": "Name",
-      "status": "Status"
+      "south-name": "Search a South connector by name",
+      "north-name": "Search a North connector by name",
+      "all-types": "All types",
+      "status": "Status",
+      "all-statuses": "All statuses"
+    },
+    "history-queries": {
+      "title": "Running history queries",
+      "none": "No history query running"
     },
     "data-flow": {
       "title": "Data flow",
-      "sources": "Sources",
+      "souths": "South",
+      "other-sources": "Other sources",
       "norths": "North",
       "items": "{{ count }} items",
       "transformers": "Transformers: {{ names }}",
@@ -494,7 +504,9 @@
       "no-north": "No north takes its data",
       "no-source": "Takes no data",
       "no-south": "No South connector",
+      "no-south-shown": "No South connector matches the filters",
       "no-north-enabled": "No North connector",
+      "no-north-shown": "No North connector matches the filters",
       "source-types": {
         "oibus-api": "OIBus API",
         "oianalytics-setpoint": "OIAnalytics setpoints"

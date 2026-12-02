@@ -30,22 +30,28 @@ The home page shows how the data flows through your OIBus instance, with live me
 - What needs your attention, on top, each with a link to the page where to handle it: the certificates in use expiring
   or expired, the connectors, history queries and registration refusing their server until you review its identity, and
   the North connectors with data in error. Nothing shows when all is fine.
-- The South connectors on the left, with the number of values or files they retrieved, followed by the OIBus API and the
-  OIAnalytics setpoints when a North connector takes their data.
+- The South connectors on the left, with the number of values or files they retrieved. Under them, apart as **Other
+  sources**, the OIBus API when the [content endpoints](../engine/engine-settings.mdx#content-endpoints) are enabled,
+  and the OIAnalytics setpoints when OIBus is [registered](./oianalytics.mdx) and allows the setpoint commands, each
+  only when a North connector takes their data.
 - The North connectors on the right, with the size of the data they sent and of their cache, and the size of their
-  errors when they have some. The disabled connectors come after the enabled ones, marked as disabled, and their links
-  are dashed: no data goes through them.
+  errors when they have some. On each side, the connectors are sorted by name, the disabled ones after the enabled
+  ones, marked as disabled, and their links are dashed: no data goes through them.
 - A link from a source to each North connector taking its data through one of its
   [transformers](../engine/transformers.mdx). A North connector drops the data no transformer applies to, so a South
   connector without a link sends its data nowhere. The label of a link gives the number of enabled items of the South
   connector the North connector takes; hover it to see the transformers. Hover a connector to highlight its links.
-- The engine in the top right corner: the CPU and memory the OIBus process uses, and its uptime.
+- Above each side, a filter on the name, the types and the status of its connectors, kept in the address of the page.
+  The links of a hidden connector are hidden with it. The other sources are not filtered.
+- The engine in the top right corner: the CPU and memory the OIBus process uses, and its uptime. Under it, the
+  [history queries](../history-queries.md) running, with their period and their progress.
 
 On a new OIBus, without any connector, the home page invites you to create your first South and North connectors.
 
 <div style={{ textAlign: 'center' }}>![Home page](@site/static/img/guide/installation/first_access/home-page.png)</div>
 
-Click any connector or the engine to open its page, where you can inspect detailed metrics and cache status.
+Click any connector or the engine to open its page, where you can inspect detailed metrics and cache status. Hover a
+connector to show its button to start or stop it, as in the lists of connectors.
 
 ## Engine {#engine}
 

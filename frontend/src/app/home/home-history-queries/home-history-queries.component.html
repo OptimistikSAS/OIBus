@@ -1,0 +1,42 @@
+<section class="home-history-queries" id="history-queries-card">
+  <a class="home-history-queries-title" routerLink="/history-queries">
+    <span>
+      <span translate="home.history-queries.title"></span>
+      @if (running()?.length) {
+        <span class="badge rounded-pill text-bg-secondary ms-1" id="running-history-query-count">{{ running()?.length }}</span>
+      }
+    </span>
+    <span class="fa-solid fa-chevron-right" aria-hidden="true"></span>
+  </a>
+  @if (running(); as running) {
+    <ul class="home-history-queries-list">
+      @for (historyQuery of running; track historyQuery.id) {
+        <li>
+          <a class="home-history-query" [routerLink]="['/history-queries', historyQuery.id]">
+            <span class="home-history-query-name">
+              <span class="fa-solid fa-spinner fa-spin status-green" aria-hidden="true"></span>
+              {{ historyQuery.name }}
+            </span>
+            <span class="home-history-query-detail">
+              {{ historyQuery.southType | oIBusSouthTypeEnum }}
+              <span class="fa-solid fa-arrow-right mx-1" aria-hidden="true"></span>
+              {{ historyQuery.northType | oIBusNorthTypeEnum }}
+            </span>
+            <span class="home-history-query-detail">
+              {{ historyQuery.startTime | datetime: 'ff' }} – {{ historyQuery.endTime | datetime: 'ff' }}
+            </span>
+            @if (historyQuery.currentItemNumber && historyQuery.numberOfItems) {
+              <span class="home-history-query-detail home-history-query-progress">
+                {{
+                  'history-query.item-progress' | translate: { current: historyQuery.currentItemNumber, total: historyQuery.numberOfItems }
+                }}
+              </span>
+            }
+          </a>
+        </li>
+      } @empty {
+        <li class="home-history-queries-empty" id="no-history-query-running" translate="home.history-queries.none"></li>
+      }
+    </ul>
+  }
+</section>
