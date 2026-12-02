@@ -46,8 +46,8 @@ export default class SouthConnectorMetricsService {
   // What happened since the metrics history last took the counters (see takePeriodCounters)
   private _periodCounters: SouthEventCounters = emptyPeriodCounters();
   private readonly connections = new ConnectionTracker();
-  // When values or files were last retrieved, kept from one period to the next
-  private lastRetrieval: Instant | null = null;
+  // When values or files were last retrieved (epoch ms, formatted only when taken), kept from one period to the next
+  private lastRetrieval: number | null = null;
 
   constructor(
     private readonly southConnector: SouthConnector<SouthSettings, SouthItemSettings>,
@@ -100,7 +100,7 @@ export default class SouthConnectorMetricsService {
     if (data.newestValueTimestamp && (!newest || data.newestValueTimestamp > newest)) {
       this._periodCounters.newestValueTimestamp = data.newestValueTimestamp;
     }
-    this.lastRetrieval = DateTime.now().toUTC().toISO()!;
+    this.lastRetrieval = DateTime.now().toMillis();
     this._metrics.lastValueRetrieved = data.lastValueRetrieved;
     this.updateMetrics();
   };
@@ -108,7 +108,7 @@ export default class SouthConnectorMetricsService {
   private onAddFile = (data: { lastFileRetrieved: string }) => {
     this._metrics.numberOfFilesRetrieved += 1;
     this._periodCounters.filesRetrieved += 1;
-    this.lastRetrieval = DateTime.now().toUTC().toISO()!;
+    this.lastRetrieval = DateTime.now().toMillis();
     this._metrics.lastFileRetrieved = data.lastFileRetrieved;
     this.updateMetrics();
   };
@@ -174,6 +174,7 @@ export default class SouthConnectorMetricsService {
   takePeriodCounters(): SouthPeriodCounters {
     const counters = this._periodCounters;
     this._periodCounters = emptyPeriodCounters();
-    return { ...counters, lastRetrieval: this.lastRetrieval, ...this.connections.take() };
+    const lastRetrieval = this.lastRetrieval === null ? null : new Date(this.lastRetrieval).toISOString();
+    return { ...counters, lastRetrieval, ...this.connections.take() };
   }
 }

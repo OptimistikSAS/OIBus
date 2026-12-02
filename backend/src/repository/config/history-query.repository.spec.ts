@@ -91,6 +91,14 @@ describe('HistoryQueryRepository', () => {
     return recorded().slice(start);
   };
 
+  it('should get the status of every history query', () => {
+    assert.deepStrictEqual(
+      repository.findAllStatuses(),
+      repository.findAllHistoriesLight().map(history => ({ id: history.id, status: history.status }))
+    );
+    assert.strictEqual(repository.findAllStatuses().length, testData.historyQueries.list.length);
+  });
+
   it('should properly get history queries (light)', () => {
     const result = repository.findAllHistoriesLight();
     for (const element of testData.historyQueries.list) {

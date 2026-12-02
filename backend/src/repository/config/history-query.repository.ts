@@ -49,6 +49,14 @@ export default class HistoryQueryRepository {
       .map(result => toHistoryQueryLight(result as Record<string, string | number>));
   }
 
+  /** The status of every history query, without reading anything else (read every minute by the metrics history) */
+  findAllStatuses(): Array<{ id: string; status: HistoryQueryStatus }> {
+    return this.database.prepare(`SELECT id, status FROM ${HISTORY_QUERIES_TABLE};`).all() as Array<{
+      id: string;
+      status: HistoryQueryStatus;
+    }>;
+  }
+
   findAllHistoriesFull(): Array<HistoryQueryEntity<SouthSettings, NorthSettings, SouthItemSettings>> {
     const query =
       `SELECT id, name, description, status, start_time, end_time, ` +
