@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 
 import { AuditLogDTO } from '@oibus/shared/api/audit.model';
-import { MetricsHistoryDTO, SouthMetricsPeriodDTO } from '@oibus/shared/api/metrics-history.model';
+import { HistoryQueryMetricsPeriodDTO, MetricsHistoryDTO, SouthMetricsPeriodDTO } from '@oibus/shared/api/metrics-history.model';
 
 import { provideI18nTesting } from '../../i18n/mock-i18n';
 import testData from '../../test/test-data';
@@ -47,6 +47,7 @@ class MonitoringComponentTester {
   readonly preset = this.root.getByLabelText('Time range');
   readonly refresh = this.root.getByRole('button', { name: 'Refresh' });
   readonly truncatedMarkers = this.root.getByCss('#truncated-markers');
+  readonly noData = this.root.getByCss('#no-data');
 
   section(key: string) {
     return this.root.getByCss(`#${key}-section`);
@@ -152,6 +153,23 @@ describe('MonitoringComponent', () => {
     await expect.element(tester.section('south').getByRole('heading', { level: 6 })).toHaveLength(1);
   });
 
+  test('should tell when a chart shows only the largest history queries', async () => {
+    const manyHistoryQueries: MetricsHistoryDTO<HistoryQueryMetricsPeriodDTO> = {
+      ...testData.metricsHistory.historyQueries,
+      periods: Array.from({ length: 10 }, (_, index) => ({
+        ...testData.metricsHistory.historyQueries.periods[0],
+        historyQueryId: `historyId${index}`,
+        progress: index / 10
+      }))
+    };
+    metricsHistoryService.getHistoryQueryMetrics.mockReturnValue(of(manyHistoryQueries));
+    const tester = new MonitoringComponentTester();
+
+    await expect.element(tester.section('history-queries').getByRole('heading', { name: 'Progress (top 8 of 10)' })).toBeVisible();
+    // the values retrieved add up: the others are a series
+    expect(tester.legendLabels('history-queries', 'Values retrieved')).toContain('Others');
+  });
+
   test('should keep the range chosen in the URL, and read the same range again on refresh', async () => {
     const tester = new MonitoringComponentTester();
     await expect.element(tester.sections).toHaveLength(5);
@@ -181,5 +199,13 @@ describe('MonitoringComponent', () => {
       start: '2025-12-01T00:00:00.000Z',
       end: '2025-12-02T00:00:00.000Z'
     });
+  });
+
+  test('should tell when the history cannot be read', async () => {
+    metricsHistoryService.getEngineMetrics.mockReturnValue(throwError(() => new Error('failed')));
+    const tester = new MonitoringComponentTester();
+
+    await expect.element(tester.noData).toHaveTextContent('No data over this time range');
+    expect(tester.sections.elements()).toHaveLength(0);
   });
 });
