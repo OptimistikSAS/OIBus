@@ -14,6 +14,7 @@ import {
   TransformerTestRequest,
   TransformerTestResponse
 } from '@oibus/shared/api/transformer.model';
+import { TransformerUsage } from '@oibus/shared/domain/transformer.model';
 
 /**
  * Service used to interact with the backend for CRUD operations on Transformers
@@ -33,6 +34,13 @@ export class TransformerService {
    */
   list(): Observable<Array<TransformerDTO>> {
     return this.list$;
+  }
+
+  /**
+   * What uses the transformers: the norths and the history queries
+   */
+  listUsages(): Observable<Array<TransformerUsage>> {
+    return this.http.get<Array<TransformerUsage>>(`/api/transformers/usages`);
   }
 
   /**

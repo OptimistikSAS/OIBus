@@ -660,7 +660,18 @@
           "select-group": "选择一个组...",
           "no-groups": "无可用组",
           "group-selected": "组：{{ groupName }}",
-          "tooltip-overflow": "...（还有 {{ count }} 个）"
+          "tooltip-overflow": "...（还有 {{ count }} 个）",
+          "search": "按名称或描述搜索",
+          "none-matching": "没有与搜索或筛选条件匹配的自定义转换器",
+          "usage": {
+            "transformations": "转换：{{ count }}"
+          },
+          "confirm-deletion-unused": "确定要删除自定义转换器 {{ name }} 吗？",
+          "detail-tooltip": "显示 {{ name }} 的详情",
+          "created-by": "创建者",
+          "updated-by": "更新者",
+          "no-options": "无选项",
+          "copy-code": "将代码复制到剪贴板"
         },
         "south": {
           "tooltips": {
@@ -2438,7 +2449,7 @@
       "list": "扫描模式",
       "title-create": "创建扫描模式",
       "title-edit": "编辑扫描模式",
-      "confirm-deletion": "确定要删除扫描模式 {{ name }} 吗？请提前确认它未被使用。",
+      "confirm-deletion": "确定要删除扫描模式 {{ name }} 吗？",
       "updated": "扫描模式 {{ name }} 已成功更新",
       "created": "扫描模式 {{ name }} 已成功创建",
       "create-new": "创建新扫描模式……",
@@ -2479,7 +2490,6 @@
       "time-start": "开始",
       "time-end": "结束",
       "live-summary": "实时摘要",
-      "window-restricted": "受限的激活时间段",
       "window-never-fires": "此激活时间段将永远不会再次触发",
       "timezone-changed-warning": "此激活时间段是以时区 {{ persisted }} 保存的。现在保存将重新以您当前的时区 {{ current }} 为基准。",
       "summary": {
@@ -2505,7 +2515,29 @@
         "delete": "删除扫描模式",
         "overnight": "结束时间在次日",
         "audit": "查看扫描模式审计历史"
-      }
+      },
+      "search": "按名称、描述或 cron 搜索",
+      "none-matching": "没有与搜索或筛选条件匹配的扫描模式",
+      "filters": {
+        "type": "类型",
+        "window": "激活窗口",
+        "restricted": "受限",
+        "unrestricted": "无"
+      },
+      "next-executions": "下次执行",
+      "no-next-execution": "没有即将进行的执行",
+      "usage": {
+        "items": "数据项：{{ count }}",
+        "groups": "数据项组：{{ count }}",
+        "workflows": "配置工作流：{{ count }}",
+        "cache": "缓存触发"
+      },
+      "delete-used": "被 {{ count }} 个对象使用：删除前请为它们选择其他扫描模式",
+      "updated-by": "更新者",
+      "meaning": "含义",
+      "activation-window": "激活窗口",
+      "always-active": "始终激活",
+      "detail-tooltip": "显示 {{ name }} 的详情"
     },
     "certificate": {
       "list": "证书",
@@ -2632,15 +2664,9 @@
         "format": "格式",
         "status": "状态",
         "validity": "有效性",
-        "usage": "使用情况",
-        "keyType": "密钥类型",
-        "used": "已使用",
-        "unused": "未使用"
+        "keyType": "密钥类型"
       },
       "usages": {
-        "title": "使用者",
-        "count": "被 {{ count }} 个对象使用",
-        "none": "未使用",
         "types": {
           "south": "South",
           "north": "North",
@@ -2799,6 +2825,25 @@
     "network": {
       "title": "网络"
     }
+  },
+  "usages": {
+    "title": "使用者",
+    "none": "未使用",
+    "show": "显示使用 {{ name }} 的对象",
+    "modal-title": "使用 {{ name }} 的对象",
+    "categories": {
+      "south": "South",
+      "north": "North",
+      "history-query": "历史查询",
+      "engine": "引擎"
+    },
+    "filter": {
+      "title": "使用情况",
+      "used": "已使用",
+      "unused": "未使用"
+    },
+    "unavailable": "不可用",
+    "loading": "正在加载使用者"
   },
   "enums": {
     "boolean": {

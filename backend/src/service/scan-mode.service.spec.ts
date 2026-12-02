@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
+import { DateTime } from 'luxon';
+
 import type { SouthItemSettings } from '../../shared/model/connector/south-settings.model';
 
 import type DataStreamEngine from '../engine/data-stream-engine';
@@ -28,7 +30,7 @@ describe('Scan Mode Service', () => {
 
   beforeEach(() => {
     validator = createMock<JoiValidator>();
-    scanModeRepository = createMock<ScanModeRepository>({ findAll: () => [] });
+    scanModeRepository = createMock<ScanModeRepository>({ findAll: () => [], findUsages: () => [] });
     southConnectorRepository = createMock<SouthConnectorRepository>({ findAllSouth: () => [] });
     southCacheRepository = createMock<SouthCacheRepository>();
     dataStreamEngine = createMock<DataStreamEngine>({ logger: new LoggerMock() });
@@ -221,6 +223,53 @@ describe('Scan Mode Service', () => {
     assert.strictEqual(southCacheRepository.deleteItemsBySouth.mock.calls.length, 0);
     assert.strictEqual(oIAnalyticsMessageService.createFullConfigMessageIfNotPending.mock.calls.length, 0);
     assert.strictEqual(dataStreamEngine.deleteScanMode.mock.calls.length, 0);
+  });
+
+  it('delete() should not delete a scan mode in use', () => {
+    scanModeRepository.findById.mock.mockImplementationOnce(() => testData.scanMode.list[0]);
+    scanModeRepository.findUsages.mock.mockImplementationOnce(() => [
+      { scanModeId: testData.scanMode.list[0].id, type: 'south', id: 'south1', name: 'South', purpose: 'items', count: 2 },
+      { scanModeId: testData.scanMode.list[0].id, type: 'south', id: 'south1', name: 'South', purpose: 'groups', count: 1 },
+      { scanModeId: testData.scanMode.list[0].id, type: 'north', id: 'north1', name: 'North', purpose: 'cache', count: 1 }
+    ]);
+
+    assert.throws(() => service.delete(testData.scanMode.list[0].id, 'userTest'), {
+      message: `Scan mode "${testData.scanMode.list[0].name}" is used by south "South", north "North"`
+    });
+    assert.deepStrictEqual(scanModeRepository.findUsages.mock.calls[0].arguments, [testData.scanMode.list[0].id]);
+    assert.strictEqual(scanModeRepository.delete.mock.calls.length, 0);
+    assert.strictEqual(dataStreamEngine.deleteScanMode.mock.calls.length, 0);
+  });
+
+  it('findAllUsages() should list what uses the scan modes', () => {
+    const usages = [{ scanModeId: 'scanModeId', type: 'north' as const, id: 'north1', name: 'North', purpose: 'cache' as const, count: 1 }];
+    scanModeRepository.findAllUsages.mock.mockImplementationOnce(() => usages);
+
+    assert.deepStrictEqual(service.findAllUsages(), usages);
+  });
+
+  it('findAllNextExecutions() should compute the next executions of the scan modes but the subscription one', t => {
+    t.mock.timers.enable({ apis: ['Date'], now: new Date('2021-01-02T00:00:00.500Z') });
+    scanModeRepository.findAll.mock.mockImplementationOnce(() => [
+      { ...testData.scanMode.list[0], id: 'cron', type: 'cron', cron: '0 * * * * *', interval: null, activationWindow: null },
+      {
+        ...testData.scanMode.list[0],
+        id: 'interval',
+        type: 'interval',
+        cron: '',
+        interval: { value: 10, unit: 's' },
+        activationWindow: null
+      },
+      { ...testData.scanMode.list[0], id: 'subscription', type: 'cron', cron: '', interval: null, activationWindow: null }
+    ]);
+    dataStreamEngine.getIntervalOrigin.mock.mockImplementation((id: string) =>
+      id === 'interval' ? DateTime.fromISO('2021-01-01T23:59:55.000Z', { zone: 'utc' }) : null
+    );
+
+    assert.deepStrictEqual(service.findAllNextExecutions(2), [
+      { scanModeId: 'cron', nextExecutions: ['2021-01-02T00:01:00.000Z', '2021-01-02T00:02:00.000Z'] },
+      { scanModeId: 'interval', nextExecutions: ['2021-01-02T00:00:05.000Z', '2021-01-02T00:00:15.000Z'] }
+    ]);
   });
 
   it('verifyCron() should verify cron expression of a scan mode', async t => {

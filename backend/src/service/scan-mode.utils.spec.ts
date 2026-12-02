@@ -12,8 +12,11 @@ import {
   isActivationWindowExpired,
   isWithinActivationWindow,
   MAX_INTERVAL_MS,
-  MIN_INTERVAL_MS
+  MIN_INTERVAL_MS,
+  nextActivationWindowOpening,
+  nextScanModeExecutions
 } from './scan-mode.utils';
+import { nextCronTick } from './utils';
 
 const baseScanMode: ScanMode = {
   id: 'id',
@@ -188,6 +191,95 @@ describe('scan-mode utils', () => {
 
     it('should detect an interval appearing where there was none before', () => {
       assert.strictEqual(hasScheduleChanged(baseScanMode, { ...baseScanMode, interval: { value: 30, unit: 's' } }), true);
+    });
+  });
+
+  describe('nextActivationWindowOpening', () => {
+    const at = (iso: string) => DateTime.fromISO(iso, { zone: 'utc' });
+
+    it('returns the instant itself when the window is open, or when there is no window', () => {
+      assert.deepStrictEqual(nextActivationWindowOpening(baseScanMode, at('2026-01-05T10:00:00Z')), at('2026-01-05T10:00:00Z'));
+    });
+
+    it('returns the start of a date range not opened yet', () => {
+      const scanMode = { ...baseScanMode, activationWindow: { dateRange: { start: '2026-02-01T00:00:00.000Z' } } };
+      assert.deepStrictEqual(nextActivationWindowOpening(scanMode, at('2026-01-05T10:00:00Z'))?.toISO(), '2026-02-01T00:00:00.000Z');
+    });
+
+    it('returns the next opening of a recurring window, on an allowed day', () => {
+      // Monday 2026-01-05, the window opens on Wednesdays from 08:00 to 10:00 in Paris
+      const scanMode = {
+        ...baseScanMode,
+        activationWindow: { recurring: { timezone: 'Europe/Paris', daysOfWeek: [3], timeOfDay: { start: '08:00', end: '10:00' } } }
+      };
+      assert.deepStrictEqual(nextActivationWindowOpening(scanMode, at('2026-01-05T10:00:00Z'))?.toISO(), '2026-01-07T07:00:00.000Z');
+    });
+
+    it('returns the next midnight of an allowed day, without time of day', () => {
+      const scanMode = { ...baseScanMode, activationWindow: { recurring: { timezone: 'UTC', daysOfWeek: [6] } } };
+      assert.deepStrictEqual(nextActivationWindowOpening(scanMode, at('2026-01-05T10:00:00Z'))?.toISO(), '2026-01-10T00:00:00.000Z');
+    });
+
+    it('returns null when the window never opens again', () => {
+      const scanMode = { ...baseScanMode, activationWindow: { dateRange: { end: '2026-01-01T00:00:00.000Z' } } };
+      assert.strictEqual(nextActivationWindowOpening(scanMode, at('2026-01-05T10:00:00Z')), null);
+    });
+  });
+
+  describe('nextScanModeExecutions', () => {
+    const now = DateTime.fromISO('2026-01-05T10:00:00.500Z', { zone: 'utc' });
+    const iso = (executions: Array<DateTime>) => executions.map(execution => execution.toUTC().toISO());
+    const cronTick = (cron: string, after: DateTime) => nextCronTick(cron, after).setZone('utc');
+
+    it('lists the next ticks of a cron scan mode', () => {
+      const scanMode: ScanMode = { ...baseScanMode, cron: '0 */10 * * * *' };
+      assert.deepStrictEqual(iso(nextScanModeExecutions(scanMode, now, 3, null, cronTick)), [
+        '2026-01-05T10:10:00.000Z',
+        '2026-01-05T10:20:00.000Z',
+        '2026-01-05T10:30:00.000Z'
+      ]);
+    });
+
+    it('lists the next ticks of an interval scan mode, from when its timer started', () => {
+      const scanMode: ScanMode = { ...baseScanMode, type: 'interval', cron: '', interval: { value: 30, unit: 's' } };
+      const origin = DateTime.fromISO('2026-01-05T09:00:10.000Z', { zone: 'utc' });
+      assert.deepStrictEqual(iso(nextScanModeExecutions(scanMode, now, 2, origin, cronTick)), [
+        '2026-01-05T10:00:10.000Z',
+        '2026-01-05T10:00:40.000Z'
+      ]);
+      // not scheduled: from now
+      assert.deepStrictEqual(iso(nextScanModeExecutions(scanMode, now, 1, null, cronTick)), ['2026-01-05T10:00:30.500Z']);
+    });
+
+    it('skips the ticks outside the activation window', () => {
+      // every hour, Monday to Friday from 08:00 to 10:00 UTC: after Monday 10:00, the next ones are on Tuesday
+      const scanMode: ScanMode = {
+        ...baseScanMode,
+        cron: '0 0 * * * *',
+        activationWindow: { recurring: { timezone: 'UTC', daysOfWeek: [1, 2, 3, 4, 5], timeOfDay: { start: '08:00', end: '10:00' } } }
+      };
+      assert.deepStrictEqual(iso(nextScanModeExecutions(scanMode, now, 3, null, cronTick)), [
+        '2026-01-06T08:00:00.000Z',
+        '2026-01-06T09:00:00.000Z',
+        '2026-01-07T08:00:00.000Z'
+      ]);
+    });
+
+    it('lists fewer executions when the window closes for good', () => {
+      const scanMode: ScanMode = {
+        ...baseScanMode,
+        cron: '0 */10 * * * *',
+        activationWindow: { dateRange: { end: '2026-01-05T10:15:00.000Z' } }
+      };
+      assert.deepStrictEqual(iso(nextScanModeExecutions(scanMode, now, 3, null, cronTick)), ['2026-01-05T10:10:00.000Z']);
+    });
+
+    it('lists nothing for the subscription scan mode, an invalid interval or an invalid cron', () => {
+      assert.deepStrictEqual(nextScanModeExecutions({ ...baseScanMode, id: 'subscription' }, now, 3, null, cronTick), []);
+      const invalidInterval: ScanMode = { ...baseScanMode, type: 'interval', cron: '', interval: { value: 1, unit: 'ms' } };
+      assert.deepStrictEqual(nextScanModeExecutions(invalidInterval, now, 3, null, cronTick), []);
+      assert.deepStrictEqual(nextScanModeExecutions({ ...baseScanMode, type: 'interval', interval: null }, now, 3, null, cronTick), []);
+      assert.deepStrictEqual(nextScanModeExecutions({ ...baseScanMode, cron: 'invalid' }, now, 3, null, cronTick), []);
     });
   });
 });

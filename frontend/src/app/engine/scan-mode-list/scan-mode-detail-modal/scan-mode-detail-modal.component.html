@@ -1,0 +1,96 @@
+@let shown = scanMode();
+<div class="modal-header">
+  <h4 class="modal-title">{{ shown?.name }}</h4>
+  <button type="button" class="btn-close" [attr.aria-label]="'common.close' | translate" (click)="close()"></button>
+</div>
+@if (shown) {
+  <div class="modal-body">
+    @if (shown.description) {
+      <p>{{ shown.description }}</p>
+    }
+    <dl class="oib-summary">
+      <div class="oib-summary-entry">
+        <dt translate="engine.scan-mode.type"></dt>
+        <dd [translate]="'engine.scan-mode.type-' + shown.type"></dd>
+      </div>
+      <div class="oib-summary-entry">
+        <dt translate="engine.scan-mode.schedule"></dt>
+        <dd>
+          <span class="font-monospace" id="schedule">{{ shown | scanModeSchedule }}</span>
+          @if (cronMeaning()) {
+            <div class="small text-muted" id="cron-meaning">{{ cronMeaning() }}</div>
+          }
+        </dd>
+      </div>
+      <div class="oib-summary-entry oib-summary-wide">
+        <dt translate="engine.scan-mode.activation-window"></dt>
+        <dd id="activation-window">
+          @if (shown.activationWindow) {
+            {{ shown.activationWindow | activationWindowSummary }}
+            @if (isWindowExpired(shown)) {
+              <div class="text-warning small">
+                <span class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></span>
+                <span translate="engine.scan-mode.window-never-fires"></span>
+              </div>
+            }
+          } @else {
+            <span translate="engine.scan-mode.always-active"></span>
+          }
+        </dd>
+      </div>
+      <div class="oib-summary-entry oib-summary-wide">
+        <dt translate="engine.scan-mode.next-executions"></dt>
+        <dd>
+          @let executions = nextExecutions()();
+          @if (executions === null) {
+            <span
+              class="fa-solid fa-spinner fa-spin text-muted"
+              role="status"
+              [attr.aria-label]="'engine.scan-mode.next-executions' | translate"
+            ></span>
+          } @else if (executions.length) {
+            <ul class="list-unstyled mb-0" id="next-executions">
+              @for (execution of executions; track $index) {
+                <li>{{ execution.instant | datetime: executionFormat(shown, execution) }}</li>
+              }
+            </ul>
+          } @else {
+            <span class="oib-summary-empty" translate="engine.scan-mode.no-next-execution"></span>
+          }
+        </dd>
+      </div>
+      <div class="oib-summary-entry oib-summary-wide">
+        <dt translate="usages.title"></dt>
+        <dd id="usages">
+          @let loadedUsages = usages()();
+          <oib-usage-list [usages]="loadedUsages.usages" [unavailable]="loadedUsages.unavailable" (navigate)="close()" />
+        </dd>
+      </div>
+      <div class="oib-summary-entry">
+        <dt translate="engine.scan-mode.created-by"></dt>
+        <dd id="created">
+          {{ shown.createdBy.friendlyName }}
+          @if (shown.createdAt) {
+            <span class="text-muted">· {{ shown.createdAt | datetime: 'medium' }}</span>
+          }
+        </dd>
+      </div>
+      <div class="oib-summary-entry">
+        <dt translate="engine.scan-mode.updated-by"></dt>
+        <dd>
+          {{ shown.updatedBy.friendlyName }}
+          @if (shown.updatedAt) {
+            <span class="text-muted">· {{ shown.updatedAt | datetime: 'medium' }}</span>
+          }
+        </dd>
+      </div>
+    </dl>
+  </div>
+}
+<div class="modal-footer">
+  <button type="button" class="btn btn-cancel" (click)="close()" translate="common.close"></button>
+  <button type="button" class="btn btn-primary" id="edit" (click)="edit()">
+    <span class="fa-solid fa-pencil me-1" aria-hidden="true"></span>
+    <span translate="common.edit"></span>
+  </button>
+</div>

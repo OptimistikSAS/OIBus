@@ -60,7 +60,9 @@ describe('CertificateDetailModalComponent', () => {
     await expect.element(tester.chain.first()).toMatchTextContent('Issued by CN=Root CA, O=Plant, C=FR');
     await expect.element(tester.chain.first()).toMatchTextContent('01:02');
     await expect.element(tester.usages).toHaveLength(2);
-    await expect.element(tester.usages.first()).toMatchTextContent('South, Trust');
+    await expect.element(tester.root.getByTestId('usages-south')).toMatchTextContent('South (1)');
+    await expect.element(tester.usages.first()).toMatchTextContent('OPC UA southTrust');
+    await expect.element(tester.root.getByTestId('usages-engine')).toMatchTextContent('oia.example.comOIAnalytics registrationTrust');
     await expect.element(tester.root.getByRole('link', { name: 'OPC UA south' })).toHaveAttribute('href', '/south/southId');
     await expect.element(tester.created).toMatchTextContent('Admin');
   });
@@ -92,6 +94,16 @@ describe('CertificateDetailModalComponent', () => {
     await tester.root.getByRole('link', { name: 'OPC UA south' }).click();
     await tester.closeButton.click();
 
-    expect(activeModal.close).toHaveBeenCalledTimes(2);
+    expect(activeModal.dismiss).toHaveBeenCalledTimes(2);
+    expect(activeModal.close).not.toHaveBeenCalled();
+  });
+
+  test('should be closed to edit the certificate', async () => {
+    const tester = new CertificateDetailModalComponentTester();
+    tester.componentInstance.prepare(plantCa);
+
+    await tester.root.getByRole('button', { name: 'Edit' }).click();
+
+    expect(activeModal.close).toHaveBeenCalledOnce();
   });
 });

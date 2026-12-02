@@ -1,7 +1,7 @@
-import { Pipe, PipeTransform } from '@angular/core';
-
 import { CertificateDTO } from '@oibus/shared/api/certificate.model';
 import { CertificateUsage, CertificateValidity } from '@oibus/shared/domain/certificate.model';
+
+import { groupUsages, Usage, usageLink } from '../shared/usages/usage';
 
 /**
  * What an entry of the store is, as the store shows it: a certification authority or the certificate of a server trusted,
@@ -28,27 +28,36 @@ export function certificateDisplayKind(
   return certificate.certificationAuthority ? 'trusted-ca' : 'trusted-server';
 }
 
-/** The page of what uses a certificate */
-export function usageLink(usage: CertificateUsage): Array<string> {
-  switch (usage.type) {
-    case 'south':
-      return ['/south', usage.id!];
-    case 'north':
-      return ['/north', usage.id!];
-    case 'history-query':
-      return ['/history-queries', usage.id!];
-    case 'web-server':
-      return ['/engine'];
-    case 'registration':
-      return ['/engine', 'oianalytics'];
-  }
+/**
+ * What uses a certificate, as every page shows usages: a connector or history query using it for several purposes is
+ * listed once, with each purpose; the web server and the registration are parts of the engine
+ */
+export function certificateUsages(certificate: Pick<CertificateDTO, 'id' | 'usages'>): Array<Usage> {
+  const usages = groupUsages(certificate.usages, () => certificate.id, toUsage);
+  return usages.get(certificate.id) ?? [];
 }
 
-/** The page of what uses a certificate, for a `routerLink` (a pure pipe: the same link is not rebuilt at each check) */
-@Pipe({ name: 'usageLink' })
-export class UsageLinkPipe implements PipeTransform {
-  transform(usage: CertificateUsage): Array<string> {
-    return usageLink(usage);
+function toUsage(usage: CertificateUsage): Usage {
+  const purpose = { key: `engine.certificate.purposes.${usage.purpose}` };
+  switch (usage.type) {
+    case 'south':
+    case 'north':
+    case 'history-query':
+      return { category: usage.type, name: usage.name, link: usageLink(usage.type, usage.id!), details: [purpose] };
+    case 'web-server':
+      return {
+        category: 'engine',
+        name: usage.name,
+        link: ['/engine'],
+        details: [{ key: 'engine.certificate.usages.types.web-server' }, purpose]
+      };
+    case 'registration':
+      return {
+        category: 'engine',
+        name: usage.name,
+        link: ['/engine', 'oianalytics'],
+        details: [{ key: 'engine.certificate.usages.types.registration' }, purpose]
+      };
   }
 }
 

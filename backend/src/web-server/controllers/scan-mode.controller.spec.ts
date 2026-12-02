@@ -136,4 +136,26 @@ describe('ScanModeController', () => {
     assert.strictEqual(scanModeService.verifyCron.mock.calls.length, 1);
     assert.deepStrictEqual(result, validatedCronExpression);
   });
+
+  it('should list what uses the scan modes', () => {
+    const usages = [{ scanModeId: 'id', type: 'north' as const, id: 'northId', name: 'North', purpose: 'cache' as const, count: 1 }];
+    scanModeService.findAllUsages.mock.mockImplementation(() => usages);
+
+    assert.deepStrictEqual(controller.findAllUsages(mockRequest as CustomExpressRequest), usages);
+  });
+
+  it('should list the next executions of the scan modes, between 1 and 10 of them', () => {
+    const nextExecutions = [{ scanModeId: 'id', nextExecutions: [] }];
+    scanModeService.findAllNextExecutions.mock.mockImplementation(() => nextExecutions);
+
+    assert.deepStrictEqual(controller.findAllNextExecutions(3, mockRequest as CustomExpressRequest), nextExecutions);
+    controller.findAllNextExecutions(50, mockRequest as CustomExpressRequest);
+    controller.findAllNextExecutions(0, mockRequest as CustomExpressRequest);
+    controller.findAllNextExecutions(undefined, mockRequest as CustomExpressRequest);
+
+    assert.deepStrictEqual(
+      scanModeService.findAllNextExecutions.mock.calls.map(call => call.arguments[0]),
+      [3, 10, 3, 3]
+    );
+  });
 });

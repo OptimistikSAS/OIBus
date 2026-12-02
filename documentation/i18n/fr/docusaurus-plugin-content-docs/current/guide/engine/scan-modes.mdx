@@ -32,6 +32,26 @@ connecteurs South qui poussent les données à leur arrivée plutôt que selon u
 Il n'apparaît pas dans la liste des modes de scan car il ne peut pas être déclenché ou modifié comme les
 autres.
 
+## Liste des modes de scan {#scan-mode-list}
+
+La page des modes de scan liste les modes de scan avec leur planification, leur fenêtre d'activation et leurs **trois
+prochaines exécutions** : les déclenchements de la planification que la fenêtre d'activation laisse passer, rafraîchis
+tant que la page est ouverte. Un mode de scan par intervalle se déclenche un nombre entier de périodes après son démarrage
+par OIBus : ses prochaines exécutions sont donc les vraies.
+
+Les modes de scan peuvent être recherchés par nom, description ou expression cron, filtrés par type, fenêtre
+d'activation (restreinte ou non) et utilisation (utilisé ou inutilisé), et triés par nom ou par date de modification. La
+recherche, les filtres et le mode de scan affiché sont conservés dans l'adresse de la page, pour qu'une vue puisse être
+mise en favori ou partagée.
+
+La colonne **Utilisé par** indique combien de connecteurs South (par leurs items, groupes d'items ou workflows de
+configuration), de connecteurs North et de requêtes d'historique (par le déclenchement de leur cache) utilisent chaque
+mode de scan ; la sélectionner les liste, chacun avec un lien vers sa page. Un mode de scan utilisé ne peut pas être
+supprimé : choisissez d'abord un autre mode de scan là où il est utilisé.
+
+Sélectionner un mode de scan affiche son détail : sa planification et la signification d'une expression cron, sa fenêtre
+d'activation, ses prochaines exécutions et ce qui l'utilise. Le bouton **Modifier** du détail permet de le modifier.
+
 ## Modes de scan personnalisés {#custom-scan-modes}
 
 Vous pouvez créer des **modes de scan personnalisés** pour répondre à vos besoins spécifiques de planification.

@@ -59,6 +59,14 @@ describe('TransformerService', () => {
       response: testData.transformers.customList
     },
     {
+      name: 'list the usages of the transformers',
+      call: s => s.listUsages(),
+      method: 'GET',
+      url: '/api/transformers/usages',
+      body: null,
+      response: [{ transformerId: 'id1', type: 'north', id: 'northId', name: 'North', count: 2 }]
+    },
+    {
       name: 'get a transformer',
       call: s => s.findById('id1'),
       method: 'GET',

@@ -921,6 +921,18 @@ describe('DataStreamEngine', () => {
       assert.ok(engine['intervalByScanModeId'].has(scanMode.id));
     });
 
+    it('should remember when the timer of an interval scan mode started, until it is unscheduled', async () => {
+      const scanMode = intervalScanMode();
+      givenScanModes(scanMode);
+      await engine.start(northList, southList, historyList);
+
+      assert.ok(engine.getIntervalOrigin(scanMode.id));
+      assert.strictEqual(engine.getIntervalOrigin('unknown'), null);
+
+      engine.deleteScanMode(scanMode.id);
+      assert.strictEqual(engine.getIntervalOrigin(scanMode.id), null);
+    });
+
     it('should fan out on each interval tick', async () => {
       givenScanModes(intervalScanMode());
       await engine.start(northList, southList, historyList);

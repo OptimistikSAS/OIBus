@@ -72,6 +72,8 @@ export default class DataStreamEngine {
   // Sibling of cronByScanModeId for `type: 'interval'` scan modes. A scan mode lives in exactly one
   // of the two maps, keyed by id, so it can switch mechanism without leaking a timer.
   private intervalByScanModeId = new Map<string, NodeJS.Timeout>();
+  /** When the timer of each interval scan mode was started: its ticks are a whole number of periods after */
+  private intervalOriginByScanModeId = new Map<string, DateTime>();
   // Enabled, scan-mode-attached workflows, bucketed by scan mode id - the workflow analogue of
   // SouthConnector's own itemGroupsByScanModeId, but kept here rather than per-connector since
   // workflows have no existing coupling to SouthConnector and this is the one place with global
@@ -177,6 +179,7 @@ export default class DataStreamEngine {
       clearInterval(timer);
     }
     this.intervalByScanModeId.clear();
+    this.intervalOriginByScanModeId.clear();
 
     const stopAllSouths = Promise.all(
       Array.from(this.southConnectors.keys()).map(id =>
@@ -244,6 +247,7 @@ export default class DataStreamEngine {
           scanMode.id,
           setInterval(() => this.onScanModeTriggered(scanMode), periodMs)
         );
+        this.intervalOriginByScanModeId.set(scanMode.id, DateTime.utc());
       } else {
         validateCronExpression(scanMode.cron);
         const newCron = new CronJob(scanMode.cron, () => this.onScanModeTriggered(scanMode), null, true);
@@ -265,6 +269,7 @@ export default class DataStreamEngine {
     if (existingInterval) {
       clearInterval(existingInterval);
       this.intervalByScanModeId.delete(scanModeId);
+      this.intervalOriginByScanModeId.delete(scanModeId);
     }
   }
 
@@ -762,6 +767,11 @@ export default class DataStreamEngine {
   /** Called by ScanModeService.delete() — stop and remove the scan mode's shared schedule. */
   deleteScanMode(scanModeId: string): void {
     this.unscheduleScanMode(scanModeId);
+  }
+
+  /** When the timer of an interval scan mode was started, null when it is not scheduled (or is a cron one) */
+  getIntervalOrigin(scanModeId: string): DateTime | null {
+    return this.intervalOriginByScanModeId.get(scanModeId) ?? null;
   }
 
   /**

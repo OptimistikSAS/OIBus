@@ -1,0 +1,21 @@
+@if (unavailable()) {
+  <span class="text-muted usages-unavailable" translate="usages.unavailable"></span>
+} @else if (usages(); as loaded) {
+  @if (loaded.length) {
+    <button
+      type="button"
+      class="btn btn-link p-0 d-flex flex-wrap gap-1 text-start usage-summary"
+      [attr.aria-label]="'usages.show' | translate: { name: name() }"
+      (click)="showUsages()"
+    >
+      @for (entry of counts(); track entry.category) {
+        <span class="badge rounded-pill text-bg-light border">
+          <span [translate]="'usages.categories.' + entry.category"></span>
+          <span class="ms-1">{{ entry.count }}</span>
+        </span>
+      }
+    </button>
+  } @else {
+    <span class="text-muted" translate="usages.none"></span>
+  }
+}

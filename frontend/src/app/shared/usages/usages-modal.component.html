@@ -1,0 +1,10 @@
+<div class="modal-header">
+  <h4 class="modal-title" translate="usages.modal-title" [translateParams]="{ name: name() }"></h4>
+  <button type="button" class="btn-close" [attr.aria-label]="'common.close' | translate" (click)="close()"></button>
+</div>
+<div class="modal-body">
+  <oib-usage-list [usages]="usages()" (navigate)="close()" />
+</div>
+<div class="modal-footer">
+  <button type="button" class="btn btn-cancel" (click)="close()" translate="common.close"></button>
+</div>

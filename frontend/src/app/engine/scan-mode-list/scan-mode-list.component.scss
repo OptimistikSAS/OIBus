@@ -3,4 +3,20 @@
   border: none;
   font-weight: bold;
   color: inherit;
+  padding: 0;
+}
+
+.usage-column {
+  width: 10rem;
+}
+
+.next-executions .list-inline-item:not(:last-child)::after {
+  content: '·';
+  margin-left: 0.5rem;
+}
+
+// the cells of the resizable table do not wrap: the window and the next executions do, to be read whole
+.activation-window,
+.next-executions {
+  white-space: normal;
 }

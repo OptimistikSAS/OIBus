@@ -1,7 +1,10 @@
 <div class="oib-padded-container">
   <div class="oib-page-header">
     <h1>
-      <span translate="engine.certificate.list"></span>
+      <span translate="engine.certificate.list" id="title"></span>
+      @if (allCertificates()?.length) {
+        <span class="mx-1">({{ allCertificates()?.length }})</span>
+      }
       <oib-help [url]="helpUrl" />
     </h1>
     <div class="oib-page-actions">
@@ -13,70 +16,17 @@
   </div>
 
   <section class="oib-panel">
-    <form class="mb-2" id="search-form" [formGroup]="searchForm">
-      <label for="search" class="visually-hidden" translate="engine.certificate.search"></label>
-      <div class="d-flex align-items-center flex-wrap gap-3">
-        <div class="input-group oib-list-search">
-          <span class="input-group-text"><i class="fa-solid fa-search" aria-hidden="true"></i></span>
-          <input
-            type="text"
-            class="form-control"
-            id="search"
-            formControlName="search"
-            [placeholder]="'engine.certificate.search' | translate"
-          />
-        </div>
-        <oib-filter-summary
-          [shown]="filteredCertificates().length"
-          [total]="allCertificates()?.length ?? 0"
-          [filtered]="filtered()"
-          (resetFilters)="resetFilters()"
-        />
-      </div>
-
-      @if (allCertificates()?.length) {
-        <div class="d-flex align-items-center gap-1 flex-wrap py-2">
-          @for (group of filterGroups(); track group.name; let first = $first) {
-            @if (!first) {
-              <div class="vr mx-2"></div>
-            }
-            <span
-              class="filter-label text-muted"
-              [id]="'filter-' + group.name"
-              [translate]="'engine.certificate.filters.' + group.name"
-            ></span>
-            <div class="d-flex gap-1 flex-wrap" role="group" [attr.aria-labelledby]="'filter-' + group.name">
-              @for (chip of group.chips; track chip.value) {
-                <button
-                  type="button"
-                  class="filter-chip d-flex align-items-center px-2 py-1"
-                  [class.active]="group.active.includes(chip.value)"
-                  [class.inactive]="group.active.length > 0 && !group.active.includes(chip.value)"
-                  [attr.aria-pressed]="group.active.includes(chip.value)"
-                  (click)="toggleFilter(group.name, chip.value)"
-                >
-                  @if (chip.translated) {
-                    <span class="filter-chip-label" [translate]="chip.label"></span>
-                  } @else {
-                    <span class="filter-chip-label">{{ chip.label }}</span>
-                  }
-                </button>
-              }
-            </div>
-            @if (group.active.length > 0) {
-              <button
-                type="button"
-                class="btn btn-sm btn-link text-secondary"
-                [attr.aria-label]="('common.clear' | translate) + ' ' + ('engine.certificate.filters.' + group.name | translate)"
-                (click)="clearFilter(group.name)"
-              >
-                <span class="fa-solid fa-times" aria-hidden="true"></span>
-              </button>
-            }
-          }
-        </div>
-      }
-    </form>
+    <oib-list-filters
+      [searchControl]="searchControl"
+      searchPlaceholder="engine.certificate.search"
+      [shown]="filteredCertificates().length"
+      [total]="allCertificates()?.length ?? 0"
+      [filtered]="filtered()"
+      [groups]="filterGroups()"
+      (toggleFilter)="toggleFilter($event.group, $event.value)"
+      (clearFilter)="clearFilter($event)"
+      (resetFilters)="resetFilters()"
+    />
 
     @if (!allCertificates()) {
       <oib-loading-spinner />
@@ -102,7 +52,13 @@
                   <span class="fa-solid {{ getSortIcon('expiry') }}" aria-hidden="true"></span>
                 </button>
               </th>
-              <th class="usage-column" translate="engine.certificate.usages.title"></th>
+              <th class="usage-column" translate="usages.title"></th>
+              <th>
+                <button type="button" class="sort-button" (click)="toggleSort('updatedAt')">
+                  <span translate="engine.certificate.updated-at" class="me-2"></span>
+                  <span class="fa-solid {{ getSortIcon('updatedAt') }}" aria-hidden="true"></span>
+                </button>
+              </th>
               <th class="oib-actions-column-6"></th>
             </tr>
           </thead>
@@ -181,33 +137,15 @@
                   ></span>
                 </td>
                 <td>
-                  @if (certificate.usages.length > 0) {
-                    <button
-                      type="button"
-                      class="btn btn-link p-0"
-                      [ngbPopover]="usagesPopover"
-                      [popoverTitle]="'engine.certificate.usages.title' | translate"
-                      [attr.aria-label]="'engine.certificate.usages.count' | translate: { count: certificate.usages.length }"
-                      container="body"
-                      autoClose="outside"
-                    >
-                      {{ certificate.usages.length }}
-                    </button>
-                    <ng-template #usagesPopover>
-                      <ul class="list-unstyled mb-0 usages-list">
-                        @for (usage of certificate.usages; track $index) {
-                          <li>
-                            <a [routerLink]="usage | usageLink">{{ usage.name }}</a>
-                            <span class="text-muted small ms-1">
-                              (<span [translate]="'engine.certificate.usages.types.' + usage.type"></span>)
-                            </span>
-                          </li>
-                        }
-                      </ul>
-                    </ng-template>
-                  } @else {
-                    <span class="text-muted" translate="engine.certificate.usages.none"></span>
-                  }
+                  <oib-usage-summary [usages]="usages().get(certificate.id) ?? []" [name]="certificate.name" />
+                </td>
+                <td>
+                  <oib-audit-info
+                    [createdAt]="certificate.createdAt"
+                    [createdBy]="certificate.createdBy.friendlyName"
+                    [updatedAt]="certificate.updatedAt"
+                    [updatedBy]="certificate.updatedBy.friendlyName"
+                  />
                 </td>
                 <td class="oib-actions">
                   <button

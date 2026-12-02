@@ -141,3 +141,95 @@ export const hasScheduleChanged = (previous: ScanMode, next: ScanMode): boolean 
   previous.cron !== next.cron ||
   JSON.stringify(previous.interval) !== JSON.stringify(next.interval) ||
   JSON.stringify(previous.activationWindow) !== JSON.stringify(next.activationWindow);
+
+/**
+ * The first instant at or after `fromUtc` when the activation window of a scan mode is open, null when it never opens
+ * again (or not within the next week of its recurring rule). The window opens at the start of its date range, or on a
+ * day it allows at its time of day start (at midnight when it has no time of day).
+ */
+export const nextActivationWindowOpening = (scanMode: ScanMode, fromUtc: DateTime): DateTime | null => {
+  const activationWindow = scanMode.activationWindow;
+  if (isWithinActivationWindow(scanMode, fromUtc)) {
+    return fromUtc;
+  }
+  if (!activationWindow || isActivationWindowExpired(activationWindow, fromUtc)) {
+    return null;
+  }
+  const rangeStart = activationWindow.dateRange?.start ? DateTime.fromISO(activationWindow.dateRange.start, { zone: 'utc' }) : null;
+  const base = rangeStart && rangeStart > fromUtc ? rangeStart : fromUtc;
+  const candidates: Array<DateTime> = [base];
+  const recurring = activationWindow.recurring;
+  if (recurring) {
+    const localBase = base.setZone(recurring.timezone).startOf('day');
+    const [hour, minute] = (recurring.timeOfDay?.start ?? '00:00').split(':').map(Number);
+    // a week and a day: every day of the week once, whatever the day of the base
+    for (let day = 0; day <= 8; day++) {
+      candidates.push(localBase.plus({ days: day }).set({ hour, minute }).toUTC());
+    }
+  }
+  return (
+    candidates
+      .filter(candidate => candidate >= base)
+      .sort((a, b) => a.toMillis() - b.toMillis())
+      .find(candidate => isWithinActivationWindow(scanMode, candidate)) ?? null
+  );
+};
+
+/** How many ticks of a schedule are looked at to find the next executions, the ones skipped by the window included */
+const MAX_TICKS_LOOKED_AT = 100;
+
+/**
+ * The next executions of a scan mode after `nowUtc`: the ticks of its schedule that its activation window lets through.
+ * Fewer than `count` (possibly none) when the window lets fewer through in the ticks looked at, or for an invalid
+ * schedule.
+ * @param intervalOrigin when the timer of an interval scan mode was started (its ticks are a whole number of periods
+ * after), now when it is not scheduled
+ * @param nextCronTick the first tick of a cron expression after an instant
+ */
+export const nextScanModeExecutions = (
+  scanMode: ScanMode,
+  nowUtc: DateTime,
+  count: number,
+  intervalOrigin: DateTime | null,
+  nextCronTick: (cron: string, after: DateTime) => DateTime
+): Array<DateTime> => {
+  if (scanMode.id === 'subscription') {
+    return [];
+  }
+  const periodMs = scanMode.type === 'interval' && scanMode.interval ? intervalToMs(scanMode.interval) : null;
+  if (scanMode.type === 'interval' && (!periodMs || periodMs < MIN_INTERVAL_MS || periodMs > MAX_INTERVAL_MS)) {
+    return [];
+  }
+  const origin = intervalOrigin ?? nowUtc;
+  // the first tick strictly after the given instant
+  const nextTick = (after: DateTime): DateTime => {
+    if (periodMs) {
+      const periods = Math.max(1, Math.floor(after.diff(origin).toMillis() / periodMs) + 1);
+      return origin.plus({ milliseconds: periods * periodMs });
+    }
+    return nextCronTick(scanMode.cron, after);
+  };
+
+  const executions: Array<DateTime> = [];
+  let cursor = nowUtc;
+  try {
+    for (let looked = 0; looked < MAX_TICKS_LOOKED_AT && executions.length < count; looked++) {
+      const tick = nextTick(cursor);
+      if (isWithinActivationWindow(scanMode, tick)) {
+        executions.push(tick);
+        cursor = tick;
+        continue;
+      }
+      // skips the ticks until the window opens again
+      const opening = nextActivationWindowOpening(scanMode, tick);
+      if (!opening) {
+        break;
+      }
+      cursor = opening.minus({ milliseconds: 1 });
+    }
+  } catch {
+    // an invalid cron expression: no execution
+    return [];
+  }
+  return executions;
+};

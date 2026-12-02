@@ -3,7 +3,7 @@ import { Database } from 'better-sqlite3';
 import { Page } from '../../../shared/model/common/types';
 import { OIBusObjectAttribute } from '../../../shared/model/connector/form.model';
 import { InputType, OutputType } from '../../../shared/model/connector/transformer-manifest.model';
-import { TransformerLanguage, TransformerSearchParam } from '../../../shared/model/domain/transformer.model';
+import { TransformerLanguage, TransformerSearchParam, TransformerUsage } from '../../../shared/model/domain/transformer.model';
 
 import { CustomTransformer, StandardTransformer, Transformer } from '../../model/transformer.model';
 import { NotFoundError } from '../../model/types';
@@ -36,6 +36,20 @@ export default class TransformerRepository {
     const query = `SELECT id, type, input_type, output_type, function_name, name, description, custom_manifest, custom_code, language, timeout, created_by, updated_by, created_at, updated_at FROM ${TRANSFORMERS_TABLE};`;
     const result = this.database.prepare(query).all();
     return result.map(element => toTransformer(element as Record<string, string>));
+  }
+
+  /**
+   * What uses the transformers: the norths and history queries transforming their data with them, with the number of
+   * their transformations (one per source of data) using each. The transformers unused are absent.
+   */
+  findAllUsages(): Array<TransformerUsage> {
+    const query =
+      `SELECT nt.transformer_id AS transformerId, 'north' AS type, n.id, n.name, COUNT(*) AS count ` +
+      `FROM north_transformers nt JOIN north_connectors n ON n.id = nt.north_id GROUP BY nt.transformer_id, n.id ` +
+      `UNION ALL SELECT ht.transformer_id, 'history-query', h.id, h.name, COUNT(*) ` +
+      `FROM history_query_transformers ht JOIN history_queries h ON h.id = ht.history_id GROUP BY ht.transformer_id, h.id ` +
+      `ORDER BY type, name COLLATE NOCASE;`;
+    return this.database.prepare(query).all() as Array<TransformerUsage>;
   }
 
   /**

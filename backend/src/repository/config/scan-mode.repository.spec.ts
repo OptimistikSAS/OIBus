@@ -46,6 +46,30 @@ describe('ScanModeRepository with populated database', () => {
     assert.strictEqual(repository.findAll().length, testData.scanMode.list.length);
   });
 
+  it('should list what uses the scan modes', () => {
+    const usages = repository.findAllUsages();
+    assert.deepStrictEqual(
+      usages.filter(usage => usage.scanModeId === 'scanModeId2'),
+      [
+        { scanModeId: 'scanModeId2', type: 'north', id: 'northId2', name: 'North 2', purpose: 'cache', count: 1 },
+        { scanModeId: 'scanModeId2', type: 'south', id: 'southId1', name: 'South 1', purpose: 'items', count: 1 },
+        { scanModeId: 'scanModeId2', type: 'south', id: 'southId3', name: 'South 3', purpose: 'items', count: 1 }
+      ]
+    );
+    assert.deepStrictEqual(
+      repository.findUsages('scanModeId1').map(usage => [usage.type, usage.name, usage.purpose, usage.count]),
+      [
+        ['history-query', 'my first History Query', 'cache', 1],
+        ['history-query', 'My second History Query', 'cache', 1],
+        ['north', 'North 1', 'cache', 1],
+        ['south', 'South 1', 'items', 1],
+        ['south', 'South 2', 'items', 2],
+        ['south', 'South 3', 'items', 2]
+      ]
+    );
+    assert.deepStrictEqual(repository.findUsages('badId'), []);
+  });
+
   it('should properly get a scan mode', () => {
     assert.deepStrictEqual(
       stripAuditFields(repository.findById(testData.scanMode.list[0].id)),

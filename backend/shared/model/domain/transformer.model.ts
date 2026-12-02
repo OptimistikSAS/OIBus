@@ -35,3 +35,49 @@ export interface TransformerSearchParam {
    */
   page: number;
 }
+
+/**
+ * What uses a custom transformer: a north or a history query, to transform the data it sends.
+ */
+export const TRANSFORMER_USAGE_TYPES = ['north', 'history-query'] as const;
+
+/**
+ * What uses a custom transformer (see `TRANSFORMER_USAGE_TYPES`).
+ * @example "north"
+ */
+export type TransformerUsageType = (typeof TRANSFORMER_USAGE_TYPES)[number];
+
+/**
+ * A north or a history query using a transformer.
+ */
+export interface TransformerUsage {
+  /**
+   * The id of the transformer used.
+   * @example "transformerId"
+   */
+  transformerId: string;
+
+  /**
+   * What uses the transformer.
+   * @example "north"
+   */
+  type: TransformerUsageType;
+
+  /**
+   * The id of the north or history query.
+   * @example "northId"
+   */
+  id: string;
+
+  /**
+   * The name of the north or history query.
+   * @example "OIAnalytics"
+   */
+  name: string;
+
+  /**
+   * How many of its transformations use the transformer (one per source of data it is applied to).
+   * @example 2
+   */
+  count: number;
+}

@@ -1442,6 +1442,55 @@
 				],
 				"description": "Type representing an OIBus data type."
 			},
+			"TransformerUsageType": {
+				"type": "string",
+				"enum": [
+					"north",
+					"history-query"
+				],
+				"example": "north",
+				"description": "What uses a custom transformer (see `TRANSFORMER_USAGE_TYPES`)."
+			},
+			"TransformerUsage": {
+				"description": "A north or a history query using a transformer.",
+				"properties": {
+					"transformerId": {
+						"type": "string",
+						"description": "The id of the transformer used.",
+						"example": "transformerId"
+					},
+					"type": {
+						"$ref": "#/components/schemas/TransformerUsageType",
+						"description": "What uses the transformer.",
+						"example": "north"
+					},
+					"id": {
+						"type": "string",
+						"description": "The id of the north or history query.",
+						"example": "northId"
+					},
+					"name": {
+						"type": "string",
+						"description": "The name of the north or history query.",
+						"example": "OIAnalytics"
+					},
+					"count": {
+						"type": "number",
+						"format": "double",
+						"description": "How many of its transformations use the transformer (one per source of data it is applied to).",
+						"example": 2
+					}
+				},
+				"required": [
+					"transformerId",
+					"type",
+					"id",
+					"name",
+					"count"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
 			"CustomTransformerCommandDTO": {
 				"description": "Command Data Transfer Object for creating or updating a custom transformer.",
 				"properties": {
@@ -23314,6 +23363,101 @@
 				"type": "object",
 				"additionalProperties": false
 			},
+			"ScanModeUsageType": {
+				"type": "string",
+				"enum": [
+					"north",
+					"history-query",
+					"south"
+				],
+				"example": "south",
+				"description": "What uses a scan mode (see `SCAN_MODE_USAGE_TYPES`)."
+			},
+			"ScanModeUsagePurpose": {
+				"type": "string",
+				"enum": [
+					"items",
+					"groups",
+					"workflows",
+					"cache"
+				],
+				"example": "items",
+				"description": "What of a south, north or history query uses a scan mode (see `SCAN_MODE_USAGE_PURPOSES`)."
+			},
+			"ScanModeUsage": {
+				"description": "A south, north or history query using a scan mode, for one purpose: a south using a scan mode for its items and for\none of its groups is listed twice.",
+				"properties": {
+					"scanModeId": {
+						"type": "string",
+						"description": "The id of the scan mode used.",
+						"example": "scanModeId"
+					},
+					"type": {
+						"$ref": "#/components/schemas/ScanModeUsageType",
+						"description": "What uses the scan mode.",
+						"example": "south"
+					},
+					"id": {
+						"type": "string",
+						"description": "The id of the south, north or history query.",
+						"example": "southId"
+					},
+					"name": {
+						"type": "string",
+						"description": "The name of the south, north or history query.",
+						"example": "OPC UA server"
+					},
+					"purpose": {
+						"$ref": "#/components/schemas/ScanModeUsagePurpose",
+						"description": "What of it uses the scan mode.",
+						"example": "items"
+					},
+					"count": {
+						"type": "number",
+						"format": "double",
+						"description": "How many of its items, groups or workflows use the scan mode (1 for the cache of a north or history query).",
+						"example": 12
+					}
+				},
+				"required": [
+					"scanModeId",
+					"type",
+					"id",
+					"name",
+					"purpose",
+					"count"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"ScanModeNextExecutionsDTO": {
+				"description": "The next executions of a scan mode: the ticks of its schedule that its activation window lets through.",
+				"properties": {
+					"scanModeId": {
+						"type": "string",
+						"description": "The id of the scan mode.",
+						"example": "scanModeId"
+					},
+					"nextExecutions": {
+						"items": {
+							"$ref": "#/components/schemas/Instant"
+						},
+						"type": "array",
+						"description": "The next executions, the soonest first. Fewer than asked (possibly none) when the schedule or the activation window\nlets fewer through in the near future, or when the schedule is invalid.",
+						"example": [
+							"2024-01-01T00:00:00.000Z",
+							"2024-01-02T00:00:00.000Z",
+							"2024-01-03T00:00:00.000Z"
+						]
+					}
+				},
+				"required": [
+					"scanModeId",
+					"nextExecutions"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
 			"ScanModeCommandDTO": {
 				"description": "Command DTO for creating or updating a scan mode.\nUsed as the request body for scan mode creation/update endpoints.",
 				"properties": {
@@ -44485,9 +44629,9 @@
 			"ScopeType": {
 				"type": "string",
 				"enum": [
-					"south",
 					"north",
 					"history-query",
+					"south",
 					"internal"
 				],
 				"description": "Type representing a scope type."
@@ -51408,9 +51552,9 @@
 			"CertificateUsageType": {
 				"type": "string",
 				"enum": [
-					"south",
 					"north",
 					"history-query",
+					"south",
 					"web-server",
 					"registration"
 				],
@@ -52299,6 +52443,33 @@
 				},
 				"description": "Retrieves a complete list of all available transformers",
 				"summary": "List all transformers",
+				"tags": [
+					"Transformers"
+				],
+				"security": [],
+				"parameters": []
+			}
+		},
+		"/api/transformers/usages": {
+			"get": {
+				"operationId": "FindAllUsages",
+				"responses": {
+					"200": {
+						"description": "The usages, by transformer, north or history query",
+						"content": {
+							"application/json": {
+								"schema": {
+									"items": {
+										"$ref": "#/components/schemas/TransformerUsage"
+									},
+									"type": "array"
+								}
+							}
+						}
+					}
+				},
+				"description": "Retrieves what uses the transformers: the norths and history queries transforming their data with them",
+				"summary": "List the usages of the transformers",
 				"tags": [
 					"Transformers"
 				],
@@ -54555,6 +54726,72 @@
 						}
 					}
 				}
+			}
+		},
+		"/api/scan-modes/usages": {
+			"get": {
+				"operationId": "FindAllUsages",
+				"responses": {
+					"200": {
+						"description": "The usages, by scan mode, south, north or history query and purpose",
+						"content": {
+							"application/json": {
+								"schema": {
+									"items": {
+										"$ref": "#/components/schemas/ScanModeUsage"
+									},
+									"type": "array"
+								}
+							}
+						}
+					}
+				},
+				"description": "Retrieves what uses the scan modes: the items, item groups and configuration workflows of the souths, and the cache\nof the norths and history queries",
+				"summary": "List the usages of the scan modes",
+				"tags": [
+					"Scan Modes"
+				],
+				"security": [],
+				"parameters": []
+			}
+		},
+		"/api/scan-modes/next-executions": {
+			"get": {
+				"operationId": "FindAllNextExecutions",
+				"responses": {
+					"200": {
+						"description": "The next executions of each scan mode",
+						"content": {
+							"application/json": {
+								"schema": {
+									"items": {
+										"$ref": "#/components/schemas/ScanModeNextExecutionsDTO"
+									},
+									"type": "array"
+								}
+							}
+						}
+					}
+				},
+				"description": "Retrieves the next executions of the scan modes: the ticks of their schedule their activation window lets through",
+				"summary": "List the next executions of the scan modes",
+				"tags": [
+					"Scan Modes"
+				],
+				"security": [],
+				"parameters": [
+					{
+						"description": "How many executions to compute for each scan mode (1 to 10)",
+						"in": "query",
+						"name": "count",
+						"required": false,
+						"schema": {
+							"default": 3,
+							"format": "double",
+							"type": "number"
+						}
+					}
+				]
 			}
 		},
 		"/api/scan-modes/{scanModeId}": {
