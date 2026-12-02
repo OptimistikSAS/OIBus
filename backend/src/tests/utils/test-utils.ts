@@ -73,6 +73,7 @@ export function createMockServices(overrides: Partial<CustomExpressRequest['serv
     configurationWorkflowService: createMock(),
     historyQueryService: createMock(),
     logService: createMock(),
+    metricsHistoryReadService: createMock(),
     northService: createMock(),
     oIAnalyticsCommandService: createMock(),
     oIAnalyticsRegistrationService: createMock(),

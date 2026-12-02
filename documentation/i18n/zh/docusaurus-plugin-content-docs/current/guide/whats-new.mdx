@@ -73,6 +73,7 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
   地址可以是 IP 地址或 CIDR 范围（`192.168.1.0/24`），当 Web 服务器设置会将保存它们的用户锁定在外时，这些设置会被拒绝。
 - 引擎有了[**描述**](./engine/engine-settings.mdx#description)。
 - [**审计跟踪**](./engine/audit-trail.mdx)记录谁修改了配置中的哪些内容，并可设置保留期限。
+- OIBus 保存其[**指标历史**](./engine/engine-settings.mdx#metrics-history-retention)，以图表形式显示在[**监控**](./engine/monitoring.mdx)页面以及每个连接器和历史查询的页面上，并在图表上标记配置更改。
 - 可以从文件或从 OIAnalytics [**导出和导入**](./engine/config-export-import.mdx)整个配置，并在导入前预览。
 - [**扫描模式**](./engine/scan-modes.mdx)可以按固定间隔运行，并且只在激活时间窗口内运行。
 - 通过 OIAnalytics，OIBus 还可以导入配置或证书，启动或停止南向或北向连接器，并上传其日志数据库或内存转储。

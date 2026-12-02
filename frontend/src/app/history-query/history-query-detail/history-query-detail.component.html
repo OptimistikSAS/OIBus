@@ -282,6 +282,15 @@
             (inMemoryTransformersWithOptions)="updateInMemoryTransformers($event)"
           />
         </section>
+        <!-- Metrics history -->
+        <section class="oib-panel" oibSectionAnchor="metrics-history">
+          <div class="oib-section-title">
+            <h5 id="metrics-history-title">
+              <span translate="metrics-history.title"></span><oib-section-link fragment="metrics-history" />
+            </h5>
+          </div>
+          <oib-connector-metrics-history owner="history-query" [ownerId]="historyQueryId()" />
+        </section>
         <!-- Logs -->
         <section class="oib-panel" oibSectionAnchor="logs">
           <div class="oib-section-title">

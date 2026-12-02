@@ -20,6 +20,7 @@ import { TransformerService } from '../../services/transformer.service';
 import { AuditHistoryModalComponent } from '../../shared/audit-history-modal/audit-history-modal.component';
 import { AuditInfoComponent } from '../../shared/audit-info/audit-info.component';
 import { BooleanEnumPipe } from '../../shared/boolean-enum.pipe';
+import { ConnectorMetricsHistoryComponent } from '../../shared/chart/connector-metrics-history.component';
 import { OIBusSettingsSummaryComponent } from '../../shared/form/oibus-settings-summary/oibus-settings-summary.component';
 import { SettingSummary, summarizeSettings } from '../../shared/form/oibus-settings-summary/settings-summary';
 import { ModalService } from '../../shared/modal.service';
@@ -47,6 +48,7 @@ import { NorthTransformersComponent } from '../north-transformers/north-transfor
     NorthMetricsComponent,
     ClipboardModule,
     LogsComponent,
+    ConnectorMetricsHistoryComponent,
     OIBusNorthTypeEnumPipe,
     TranslatePipe,
     NgbTooltip,

@@ -4070,6 +4070,84 @@
     "last-day": "Dernier jour",
     "custom": "Personnalisé"
   },
+  "chart": {
+    "no-data": "Aucune donnée sur cette période",
+    "marker": "{{ action }} {{ entityType }} : {{ name }} (par {{ user }}, {{ date }})",
+    "range": {
+      "label": "Période",
+      "last-hour": "Dernière heure",
+      "last-6-hours": "Dernières 6 heures",
+      "last-day": "Dernières 24 heures",
+      "last-7-days": "7 derniers jours",
+      "last-30-days": "30 derniers jours",
+      "custom": "Personnalisée",
+      "start": "Du",
+      "end": "Au",
+      "refresh": "Actualiser"
+    }
+  },
+  "metrics-history": {
+    "title": "Historique des métriques",
+    "charts": {
+      "cpu": "CPU",
+      "memory": "Mémoire du processus",
+      "event-loop-utilization": "Utilisation de la boucle d'événements",
+      "event-loop-delay": "Latence de la boucle d'événements",
+      "disk": "Espace disque libre",
+      "databases": "Taille des bases de données",
+      "errors": "Erreurs",
+      "warnings": "Avertissements",
+      "logs": "Avertissements et erreurs",
+      "values-retrieved": "Valeurs récupérées (par minute)",
+      "files-retrieved": "Fichiers récupérés (par minute)",
+      "runs": "Exécutions",
+      "contents-sent": "Contenus envoyés (par minute)",
+      "cache": "Taille du cache",
+      "backlog": "Contenus en attente d'envoi",
+      "delivery-delay": "Délai d'envoi",
+      "progress": "Progression"
+    },
+    "series": {
+      "process-cpu": "OIBus (part d'un cœur)",
+      "system-cpu": "Machine",
+      "rss": "Mémoire résidente",
+      "heap-total": "Tas alloué",
+      "heap-used": "Tas utilisé",
+      "event-loop-utilization": "Utilisation",
+      "p99": "99e centile",
+      "max": "Maximum",
+      "average": "Moyenne",
+      "disk-free": "Espace libre",
+      "config-database": "Configuration",
+      "cache-database": "Cache",
+      "logs-database": "Logs",
+      "metrics-database": "Métriques",
+      "values": "Valeurs",
+      "files": "Fichiers",
+      "runs": "Exécutions",
+      "run-failures": "Exécutions en échec",
+      "warnings": "Avertissements",
+      "errors": "Erreurs",
+      "contents": "Contenus",
+      "cache": "Cache",
+      "error": "Erreur",
+      "archive": "Archive",
+      "waiting": "En attente",
+      "progress": "Progression",
+      "others": "Autres"
+    }
+  },
+  "monitoring": {
+    "title": "Supervision",
+    "truncated-markers": "Seules les {{ count }} dernières modifications de configuration de la période sont marquées sur les graphiques.",
+    "sections": {
+      "engine": "Moteur",
+      "logs": "Avertissements et erreurs",
+      "south": "South",
+      "north": "North",
+      "history-queries": "Requêtes historiques"
+    }
+  },
   "datepicker": {
     "parse-pattern": "d/M/yyyy",
     "format-pattern": "dd/MM/yyyy",
@@ -4084,6 +4162,7 @@
     "south-list": "South",
     "history-queries": "Historique",
     "logs": "Journaux",
+    "monitoring": "Supervision",
     "about": "À propos",
     "version": "Version : {{ version }}",
     "account": {
