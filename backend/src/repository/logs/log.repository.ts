@@ -1,3 +1,5 @@
+import { setImmediate } from 'node:timers/promises';
+
 import { Database } from 'better-sqlite3';
 import { DateTime } from 'luxon';
 
@@ -8,6 +10,8 @@ import { OIBusLog, PinoLog } from '../../model/logs.model';
 
 export const LOG_TABLE = 'logs';
 const PAGE_SIZE = 50;
+// Logs deleted by statement when removing those of a connector: its logs may be a large part of the database
+const DELETE_CHUNK_SIZE = 10_000;
 
 const LEVEL_FORMAT: Record<string, LogLevel> = {
   '10': 'trace',
@@ -183,8 +187,17 @@ export default class LogRepository {
     return result.changes;
   };
 
-  deleteLogsByScopeId = (scopeType: ScopeType, scopeId: string): void => {
-    this.database.prepare(`DELETE FROM ${LOG_TABLE} WHERE scope_type = ? AND scope_id = ?`).run(scopeType, scopeId);
+  /**
+   * Deletes the logs of a connector or history query, by chunks: called from the main thread, a single statement deleting
+   * hundreds of thousands of logs would block OIBus for seconds.
+   */
+  deleteLogsByScopeId = async (scopeType: ScopeType, scopeId: string): Promise<void> => {
+    const statement = this.database.prepare(
+      `DELETE FROM ${LOG_TABLE} WHERE rowid IN (SELECT rowid FROM ${LOG_TABLE} WHERE scope_type = ? AND scope_id = ? LIMIT ?);`
+    );
+    while (statement.run(scopeType, scopeId, DELETE_CHUNK_SIZE).changes === DELETE_CHUNK_SIZE) {
+      await setImmediate();
+    }
   };
 
   // Note: no vacuum methods here. The v3.8.0 migration enables

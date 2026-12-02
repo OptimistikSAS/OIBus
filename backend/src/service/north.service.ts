@@ -182,7 +182,7 @@ export default class NorthService {
     const northConnector = this.findById(northId);
     await this.engine.deleteNorth(northConnector);
     this.northConnectorRepository.deleteNorth(northId, userId);
-    this.logRepository.deleteLogsByScopeId('north', northConnector.id);
+    await this.logRepository.deleteLogsByScopeId('north', northConnector.id);
     this.northMetricsRepository.removeMetrics(northConnector.id);
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
 

@@ -67,7 +67,8 @@ import UserService from './user.service';
 import { AddressAllowList, getOIBusInfo } from './utils';
 import { assertTlsCredentials } from './utils-certificate';
 const HEALTH_SIGNAL_INTERVAL = 1_800_000; // 30 minutes
-const UPDATE_ENGINE_METRICS_INTERVAL = 1000; // every second
+// The pace the web UI reads them at: sampling faster only costs process.memoryUsage() calls and SQLite writes
+const UPDATE_ENGINE_METRICS_INTERVAL = 5000;
 export const WEB_SERVER_CERTIFICATE_NAME = 'OIBus web server';
 
 export default class OIBusService {
@@ -528,7 +529,7 @@ export default class OIBusService {
     return await this.engine.updateCacheContent(type, id, updateCommand);
   }
 
-  /** Current engine metrics, refreshed every second by `updateEngineMetrics`. */
+  /** Current engine metrics, refreshed every 5 seconds by `updateEngineMetrics`. */
   getEngineMetrics(): EngineMetrics {
     return this.metrics;
   }

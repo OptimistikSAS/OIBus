@@ -114,12 +114,31 @@ describe('Repository with populated database', () => {
       );
     });
 
-    it('should delete logs', () => {
+    it('should delete the logs of a scope by chunks', async () => {
+      const scopeId = 'chunked-scope';
+      database
+        .prepare(
+          `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 25000)
+           INSERT INTO logs (timestamp, level, scope_type, scope_id, message) SELECT '2020-01-01T00:00:00.000Z', 'info', 'north', ?, 'log' FROM n;`
+        )
+        .run(scopeId);
+      const countScope = () =>
+        (database.prepare(`SELECT COUNT(*) AS count FROM logs WHERE scope_id = ?;`).get(scopeId) as { count: number }).count;
+
+      const deletion = repository.deleteLogsByScopeId('north', scopeId);
+      // The first chunk is deleted at once, the next ones after other work
+      assert.strictEqual(countScope(), 15_000);
+      await deletion;
+
+      assert.strictEqual(countScope(), 0);
+    });
+
+    it('should delete logs', async () => {
       const deletedCount = repository.delete(1);
       assert.strictEqual(deletedCount, 1);
       assert.strictEqual(repository.count(), testData.logs.list.length - 1);
 
-      repository.deleteLogsByScopeId('south', testData.logs.list[0].scopeId as string);
+      await repository.deleteLogsByScopeId('south', testData.logs.list[0].scopeId as string);
       assert.strictEqual(repository.count(), testData.logs.list.length - 2);
 
       // No vacuum() / incrementalVacuum() to assert here — the v3.8.0 logs

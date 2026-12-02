@@ -849,10 +849,10 @@ describe('OIBus Service', () => {
 
     // start() persists a freshly reset metricsStart, so the pre-tick call count is 1, not 0
     assert.strictEqual(engineMetricsRepository.updateMetrics.mock.calls.length, 1);
-    mock.timers.tick(1000);
-    mock.timers.tick(1000);
-    mock.timers.tick(1000);
-    mock.timers.tick(1000);
+    mock.timers.tick(5000);
+    mock.timers.tick(5000);
+    mock.timers.tick(5000);
+    mock.timers.tick(5000);
 
     assert.strictEqual(engineMetricsRepository.updateMetrics.mock.calls.length, 5);
     assert.deepStrictEqual(engineMetricsRepository.updateMetrics.mock.calls[4].arguments[1], {
