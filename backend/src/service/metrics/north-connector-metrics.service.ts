@@ -12,25 +12,9 @@ import NorthConnectorMetricsRepository, {
 } from '../../repository/metrics/north-connector-metrics.repository';
 import ConnectionTracker from './connection-tracker';
 import { applyNorthCacheContentSize, applyNorthConnect, applyNorthRunEnd, applyNorthRunStart } from './north-metrics-accumulator';
+import NorthPeriodAccumulator from './north-period-accumulator';
 
 const METRICS_FLUSH_INTERVAL_MS = 1000;
-
-type NorthEventCounters = Omit<NorthPeriodCounters, 'deliveryDelayAverage' | 'disconnections' | 'connectedDuration'> & {
-  deliveryDelayTotal: number;
-};
-
-const emptyPeriodCounters = (): NorthEventCounters => ({
-  runCount: 0,
-  runDurationMax: null,
-  contentsSent: 0,
-  elementsSent: 0,
-  bytesSent: 0,
-  sendFailures: 0,
-  contentsArchived: 0,
-  deliveryDelayTotal: 0,
-  deliveryDelayCount: 0,
-  deliveryDelayMax: null
-});
 
 export default class NorthConnectorMetricsService {
   private metricsFlushTimer: NodeJS.Timeout | null = null;
@@ -49,7 +33,7 @@ export default class NorthConnectorMetricsService {
   };
 
   // What happened since the metrics history last took the counters (see takePeriodCounters)
-  private _periodCounters: NorthEventCounters = emptyPeriodCounters();
+  private readonly sends = new NorthPeriodAccumulator();
   private readonly connections = new ConnectionTracker();
 
   constructor(
@@ -94,25 +78,7 @@ export default class NorthConnectorMetricsService {
 
   private onRunEnd = (data: { lastRunDuration: number; metadata: CacheMetadata; action: 'sent' | 'errored' | 'archived' }) => {
     applyNorthRunEnd(this._metrics, data);
-    const counters = this._periodCounters;
-    counters.runCount += 1;
-    counters.runDurationMax = Math.max(counters.runDurationMax ?? 0, data.lastRunDuration);
-    if (data.action === 'errored') {
-      counters.sendFailures += 1;
-    } else {
-      // Archived content was sent first
-      counters.contentsSent += 1;
-      counters.elementsSent += data.metadata.numberOfElement ?? 0;
-      counters.bytesSent += data.metadata.contentSize;
-      if (data.action === 'archived') counters.contentsArchived += 1;
-      const createdAt = DateTime.fromISO(data.metadata.createdAt);
-      if (createdAt.isValid) {
-        const delay = Math.max(0, DateTime.now().toMillis() - createdAt.toMillis());
-        counters.deliveryDelayTotal += delay;
-        counters.deliveryDelayCount += 1;
-        counters.deliveryDelayMax = Math.max(counters.deliveryDelayMax ?? 0, delay);
-      }
-    }
+    this.sends.runEnd(data);
     this.updateMetrics();
   };
 
@@ -180,13 +146,7 @@ export default class NorthConnectorMetricsService {
    * metrics, these counters are not reset by resetMetrics().
    */
   takePeriodCounters(): NorthPeriodCounters {
-    const { deliveryDelayTotal, ...counters } = this._periodCounters;
-    this._periodCounters = emptyPeriodCounters();
-    return {
-      ...counters,
-      deliveryDelayAverage: counters.deliveryDelayCount > 0 ? deliveryDelayTotal / counters.deliveryDelayCount : null,
-      ...this.connections.take()
-    };
+    return { ...this.sends.take(), ...this.connections.take() };
   }
 
   /** The number of contents waiting in the cache to be sent, and the creation time of the oldest one */

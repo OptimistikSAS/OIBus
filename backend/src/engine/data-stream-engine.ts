@@ -17,10 +17,17 @@ import {
   NorthConnectorMetrics,
   SouthConnectorMetrics
 } from '../../shared/model/domain/engine.model';
+import { HistoryQueryStatus } from '../../shared/model/domain/history-query.model';
 
 import { ConfigurationWorkflowEntity } from '../model/configuration-workflow.model';
 import { HistoryQueryEntity, HistoryQueryEntityLight, HistoryQueryItemEntity } from '../model/histor-query.model';
-import { NorthMetricsPeriod, SouthMetricsPeriod, SouthPeriodCounters } from '../model/metrics-history.model';
+import {
+  HistoryQueryMetricsPeriod,
+  HistoryQueryPeriodCounters,
+  NorthMetricsPeriod,
+  SouthMetricsPeriod,
+  SouthPeriodCounters
+} from '../model/metrics-history.model';
 import { NorthConnectorEntity, NorthConnectorEntityLight } from '../model/north-connector.model';
 import { ScanMode } from '../model/scan-mode.model';
 import { SouthConnectorEntity, SouthConnectorEntityLight, SouthConnectorItemEntity } from '../model/south-connector.model';
@@ -64,6 +71,19 @@ import { buildHistoryQuery, createHistoryQueryOrchestrator, deleteHistoryQueryCa
 const southPeriodHasActivity = (counters: SouthPeriodCounters): boolean =>
   counters.runCount > 0 || counters.valuesRetrieved > 0 || counters.filesRetrieved > 0 || counters.connectedDuration > 0;
 
+/**
+ * Whether a history query is written to the metrics history for a period: when it is started (RUNNING status), even
+ * stuck (its South cannot connect...), or when it ran or sent something during the period
+ */
+const historyQueryPeriodHasActivity = (status: HistoryQueryStatus, counters: HistoryQueryPeriodCounters): boolean =>
+  status === 'RUNNING' || counters.running || counters.valuesRetrieved > 0 || counters.filesRetrieved > 0 || counters.northRunCount > 0;
+
+/** The age (in ms) of the oldest content waiting in a cache, null when none waits */
+const oldestContentAge = (oldestCreatedAt: Instant | null, now: number): number | null => {
+  const oldest = oldestCreatedAt ? DateTime.fromISO(oldestCreatedAt) : null;
+  return oldest?.isValid ? Math.max(0, now - oldest.toMillis()) : null;
+};
+
 export default class DataStreamEngine {
   private northConnectors = new Map<string, { north: NorthConnector<NorthSettings>; metrics: NorthConnectorMetricsService }>();
   private southConnectors = new Map<
@@ -74,6 +94,7 @@ export default class DataStreamEngine {
   // The period counters of the connectors deleted since the metrics history last took them (see takeConnectorPeriodMetrics)
   private deletedSouthPeriods: Array<Omit<SouthMetricsPeriod, 'periodStart'>> = [];
   private deletedNorthPeriods: Array<Omit<NorthMetricsPeriod, 'periodStart'>> = [];
+  private deletedHistoryQueryPeriods: Array<Omit<HistoryQueryMetricsPeriod, 'periodStart'>> = [];
   // One shared cron per scan mode, regardless of whether any connector currently uses it — see
   // start()/onScanModeTriggered() for why this replaced per-connector cron ownership.
   private cronByScanModeId = new Map<string, CronJob>();
@@ -508,10 +529,15 @@ export default class DataStreamEngine {
   }
 
   /**
-   * The metrics history of the period starting at `periodStart`, which just ended: what each connector did since the
-   * previous call, and the cache sizes of the Norths. Disabled connectors are left out unless something happened.
+   * The metrics history of the period starting at `periodStart`, which just ended: what each connector and history query
+   * did since the previous call (the deleted ones included), and the state of the North caches. Disabled connectors are
+   * left out unless something happened, history queries unless they ran or sent something.
    */
-  takeConnectorPeriodMetrics(periodStart: Instant): { souths: Array<SouthMetricsPeriod>; norths: Array<NorthMetricsPeriod> } {
+  takeConnectorPeriodMetrics(periodStart: Instant): {
+    souths: Array<SouthMetricsPeriod>;
+    norths: Array<NorthMetricsPeriod>;
+    historyQueries: Array<HistoryQueryMetricsPeriod>;
+  } {
     const now = DateTime.now().toMillis();
     const souths: Array<SouthMetricsPeriod> = this.deletedSouthPeriods.map(deleted => ({ ...deleted, periodStart }));
     this.deletedSouthPeriods = [];
@@ -528,20 +554,45 @@ export default class DataStreamEngine {
       if (north.connectorConfiguration.enabled || counters.runCount > 0) {
         const { cache, error, archive } = metrics.getCacheSizes();
         const queue = metrics.getCacheQueue();
-        const oldest = queue.oldestCreatedAt ? DateTime.fromISO(queue.oldestCreatedAt) : null;
         norths.push({
           northId,
           periodStart,
           ...counters,
           contentsWaiting: queue.contents,
-          oldestContentAge: oldest?.isValid ? Math.max(0, now - oldest.toMillis()) : null,
+          oldestContentAge: oldestContentAge(queue.oldestCreatedAt, now),
           cacheSize: cache,
           errorSize: error,
           archiveSize: archive
         });
       }
     }
-    return { souths, norths };
+    const historyQueries: Array<HistoryQueryMetricsPeriod> = this.deletedHistoryQueryPeriods.map(deleted => ({ ...deleted, periodStart }));
+    this.deletedHistoryQueryPeriods = [];
+    // The statuses are read from the configuration: the engine copy of a history query is only refreshed when it stops
+    const statuses =
+      this.historyQueries.size > 0
+        ? new Map(this.historyQueryRepository.findAllHistoriesLight().map(history => [history.id, history.status]))
+        : new Map<string, HistoryQueryStatus>();
+    for (const [historyQueryId, { metrics }] of this.historyQueries.entries()) {
+      const counters = metrics.takePeriodCounters();
+      const status = statuses.get(historyQueryId);
+      if (status && historyQueryPeriodHasActivity(status, counters)) {
+        const { cache, error, archive } = metrics.getNorthCacheSizes();
+        const queue = metrics.getNorthCacheQueue();
+        historyQueries.push({
+          historyQueryId,
+          periodStart,
+          status,
+          ...counters,
+          contentsWaiting: queue.contents,
+          oldestContentAge: oldestContentAge(queue.oldestCreatedAt, now),
+          cacheSize: cache,
+          errorSize: error,
+          archiveSize: archive
+        });
+      }
+    }
+    return { souths, norths, historyQueries };
   }
 
   resetSouthMetrics(southId: string): void {
@@ -722,6 +773,20 @@ export default class DataStreamEngine {
   async deleteHistoryQuery(historyEntity: HistoryQueryEntity<SouthSettings, NorthSettings, SouthItemSettings>): Promise<void> {
     const historyQuery = this.getHistoryQuery(historyEntity.id);
     await this.stopHistoryQuery(historyEntity.id);
+    // What the history query did during the current period is still written to the metrics history, with an empty cache
+    const counters = historyQuery.metrics.takePeriodCounters();
+    if (historyQueryPeriodHasActivity(historyEntity.status, counters)) {
+      this.deletedHistoryQueryPeriods.push({
+        historyQueryId: historyEntity.id,
+        status: historyEntity.status,
+        ...counters,
+        contentsWaiting: 0,
+        oldestContentAge: null,
+        cacheSize: 0,
+        errorSize: 0,
+        archiveSize: 0
+      });
+    }
     await deleteHistoryQueryCache(historyEntity.id, this.baseFolder);
     historyQuery.metrics.destroy();
     this.historyQueries.delete(historyEntity.id);

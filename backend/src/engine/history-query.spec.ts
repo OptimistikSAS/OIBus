@@ -383,6 +383,9 @@ describe('HistoryQuery enabled', () => {
     north.metricsEvent.emit('connect', {});
     assert.ok(lastEmitted('north-connect'));
 
+    north.metricsEvent.emit('disconnect', { expected: false });
+    assert.deepStrictEqual(lastEmitted('north-disconnect'), { expected: false });
+
     north.metricsEvent.emit('run-start', {});
     assert.ok(lastEmitted('north-run-start'));
 
@@ -397,6 +400,9 @@ describe('HistoryQuery enabled', () => {
 
     south.metricsEvent.emit('connect', {});
     assert.ok(lastEmitted('south-connect'));
+
+    south.metricsEvent.emit('disconnect', { expected: true });
+    assert.deepStrictEqual(lastEmitted('south-disconnect'), { expected: true });
 
     south.metricsEvent.emit('run-start', {});
     assert.ok(lastEmitted('south-run-start'));
@@ -701,6 +707,11 @@ describe('HistoryQuery enabled', () => {
       numberOfIntervals: 10
     });
     assert.strictEqual((lastEmitted('south-history-query-interval') as { itemIntervalProgress: number }).itemIntervalProgress, 0.3);
+  });
+
+  it('should get the north cache queue', () => {
+    mock.method(north, 'getCacheQueue', () => ({ contents: 2, oldestCreatedAt: testData.constants.dates.DATE_1 }));
+    assert.deepStrictEqual(historyQuery.getNorthCacheQueue(), { contents: 2, oldestCreatedAt: testData.constants.dates.DATE_1 });
   });
 
   it('should get north cache sizes', async () => {

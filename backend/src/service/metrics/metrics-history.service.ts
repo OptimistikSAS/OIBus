@@ -79,9 +79,9 @@ const databaseSize = (filePath: string): number | null => {
 };
 
 /**
- * Keeps the metrics history in metrics.db: every minute what each connector did and the state of the North caches, and
- * every 10 minutes the engine and host metrics, the link with OIAnalytics and the warnings and errors logged by each
- * scope. The periods are aligned on the clock (whole minutes, whole 10 minutes) and written when they end, or when OIBus
+ * Keeps the metrics history in metrics.db: every minute what each connector and history query did and the state of the
+ * North caches, and every 10 minutes the engine and host metrics, the link with OIAnalytics and the warnings and errors
+ * logged by each scope. The periods are aligned on the clock (whole minutes, whole 10 minutes) and written when they end, or when OIBus
  * stops (or exits, on a restart) for the ones in progress: every write is synchronous, so that it can run as the process
  * exits.
  */
@@ -177,9 +177,10 @@ export default class MetricsHistoryService {
 
   private writeConnectorPeriod(periodStart: DateTime): void {
     try {
-      const { souths, norths } = this.engine.takeConnectorPeriodMetrics(toInstant(periodStart));
+      const { souths, norths, historyQueries } = this.engine.takeConnectorPeriodMetrics(toInstant(periodStart));
       this.metricsHistoryRepository.saveSouthMetrics(souths);
       this.metricsHistoryRepository.saveNorthMetrics(norths);
+      this.metricsHistoryRepository.saveHistoryQueryMetrics(historyQueries);
     } catch (error: unknown) {
       this.logger.error(`Could not write the connector metrics history: ${(error as Error).message}`);
     }

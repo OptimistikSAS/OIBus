@@ -4,9 +4,13 @@ import { OIBusRecord } from '../../../shared/model/common/content.model';
 import { CacheMetadata, HistoryQueryItemStatus, HistoryQueryMetrics } from '../../../shared/model/domain/engine.model';
 
 import HistoryQuery from '../../engine/history-query';
+import { CacheSize } from '../../model/engine.model';
+import { HistoryQueryPeriodCounters } from '../../model/metrics-history.model';
 import { Instant } from '../../model/types';
 import HistoryQueryMetricsRepository, { PersistedHistoryQueryMetrics } from '../../repository/metrics/history-query-metrics.repository';
+import ConnectionTracker from './connection-tracker';
 import { applyNorthCacheContentSize, applyNorthConnect, applyNorthRunEnd, applyNorthRunStart } from './north-metrics-accumulator';
+import NorthPeriodAccumulator from './north-period-accumulator';
 
 /**
  * Coalesce DB writes. Same rationale as south/north metrics services:
@@ -14,6 +18,8 @@ import { applyNorthCacheContentSize, applyNorthConnect, applyNorthRunEnd, applyN
  * a single coalesced write per window. In-memory `_metrics` is always current.
  */
 const METRICS_FLUSH_INTERVAL_MS = 1000;
+
+const emptySouthCounters = () => ({ valuesRetrieved: 0, filesRetrieved: 0, newestValueTimestamp: null as Instant | null, running: false });
 
 export default class HistoryQueryMetricsService {
   private metricsFlushTimer: NodeJS.Timeout | null = null;
@@ -50,18 +56,29 @@ export default class HistoryQueryMetricsService {
     }
   };
 
+  // What happened since the metrics history last took the counters (see takePeriodCounters)
+  private southCounters = emptySouthCounters();
+  // Whether the South is querying the time range, from the events of this process only: the running flag of the metrics
+  // is persisted, and stays true after a crash during a run
+  private querying = false;
+  private readonly northSends = new NorthPeriodAccumulator();
+  private readonly southConnections = new ConnectionTracker();
+  private readonly northConnections = new ConnectionTracker();
+
   constructor(
     private readonly historyQuery: HistoryQuery,
     private readonly historyQueryMetricsRepository: HistoryQueryMetricsRepository
   ) {
     this.initMetrics();
     this.historyQuery.metricsEvent.on('north-connect', this.onNorthConnect);
+    this.historyQuery.metricsEvent.on('north-disconnect', this.onNorthDisconnect);
     this.historyQuery.metricsEvent.on('north-run-start', this.onNorthRunStart);
     this.historyQuery.metricsEvent.on('north-run-end', this.onNorthRunEnd);
     this.historyQuery.metricsEvent.on('north-cache-size', this.onNorthCacheSize);
     this.historyQuery.metricsEvent.on('north-cache-content-size', this.onNorthCacheContentSize);
 
     this.historyQuery.metricsEvent.on('south-connect', this.onSouthConnect);
+    this.historyQuery.metricsEvent.on('south-disconnect', this.onSouthDisconnect);
     this.historyQuery.metricsEvent.on('south-run-start', this.onSouthRunStart);
     this.historyQuery.metricsEvent.on('south-run-end', this.onSouthRunEnd);
     this.historyQuery.metricsEvent.on('south-history-query-start', this.onSouthHistoryQueryStart);
@@ -74,7 +91,12 @@ export default class HistoryQueryMetricsService {
 
   private onNorthConnect = (data: { lastConnection: Instant }) => {
     applyNorthConnect(this._metrics.north, data);
+    this.northConnections.connected();
     this.updateMetrics();
+  };
+
+  private onNorthDisconnect = (data: { expected: boolean }) => {
+    this.northConnections.disconnected(data.expected);
   };
 
   private onNorthRunStart = (data: { lastRunStart: Instant }) => {
@@ -84,6 +106,7 @@ export default class HistoryQueryMetricsService {
 
   private onNorthRunEnd = (data: { lastRunDuration: number; metadata: CacheMetadata; action: 'sent' | 'errored' | 'archived' }) => {
     applyNorthRunEnd(this._metrics.north, data);
+    this.northSends.runEnd(data);
     this.updateMetrics();
   };
 
@@ -101,7 +124,12 @@ export default class HistoryQueryMetricsService {
 
   private onSouthConnect = (data: { lastConnection: Instant }) => {
     this._metrics.south.lastConnection = data.lastConnection;
+    this.southConnections.connected();
     this.updateMetrics();
+  };
+
+  private onSouthDisconnect = (data: { expected: boolean }) => {
+    this.southConnections.disconnected(data.expected);
   };
 
   private onSouthRunStart = (data: { lastRunStart: Instant }) => {
@@ -116,6 +144,8 @@ export default class HistoryQueryMetricsService {
 
   private onSouthHistoryQueryStart = (data: { running: boolean }) => {
     this._metrics.historyMetrics.running = data.running;
+    this.querying = data.running;
+    this.southCounters.running ||= data.running;
     this.updateMetrics();
   };
 
@@ -163,17 +193,28 @@ export default class HistoryQueryMetricsService {
 
   private onSouthHistoryQueryStop = (data: { running: boolean }) => {
     this._metrics.historyMetrics.running = data.running;
+    this.querying = data.running;
     this.updateMetrics();
   };
 
-  private onSouthAddValues = (data: { numberOfValuesRetrieved: number; lastValueRetrieved: OIBusRecord | null }) => {
+  private onSouthAddValues = (data: {
+    numberOfValuesRetrieved: number;
+    lastValueRetrieved: OIBusRecord | null;
+    newestValueTimestamp: Instant | null;
+  }) => {
     this._metrics.south.numberOfValuesRetrieved += data.numberOfValuesRetrieved;
+    this.southCounters.valuesRetrieved += data.numberOfValuesRetrieved;
+    const newest = this.southCounters.newestValueTimestamp;
+    if (data.newestValueTimestamp && (!newest || data.newestValueTimestamp > newest)) {
+      this.southCounters.newestValueTimestamp = data.newestValueTimestamp;
+    }
     this._metrics.south.lastValueRetrieved = data.lastValueRetrieved;
     this.updateMetrics();
   };
 
   private onSouthAddFile = (data: { lastFileRetrieved: string }) => {
     this._metrics.south.numberOfFilesRetrieved += 1;
+    this.southCounters.filesRetrieved += 1;
     this._metrics.south.lastFileRetrieved = data.lastFileRetrieved;
     this.updateMetrics();
   };
@@ -222,12 +263,14 @@ export default class HistoryQueryMetricsService {
 
   destroy(): void {
     this.historyQuery.metricsEvent.off('north-connect', this.onNorthConnect);
+    this.historyQuery.metricsEvent.off('north-disconnect', this.onNorthDisconnect);
     this.historyQuery.metricsEvent.off('north-run-start', this.onNorthRunStart);
     this.historyQuery.metricsEvent.off('north-run-end', this.onNorthRunEnd);
     this.historyQuery.metricsEvent.off('north-cache-size', this.onNorthCacheSize);
     this.historyQuery.metricsEvent.off('north-cache-content-size', this.onNorthCacheContentSize);
 
     this.historyQuery.metricsEvent.off('south-connect', this.onSouthConnect);
+    this.historyQuery.metricsEvent.off('south-disconnect', this.onSouthDisconnect);
     this.historyQuery.metricsEvent.off('south-run-start', this.onSouthRunStart);
     this.historyQuery.metricsEvent.off('south-run-end', this.onSouthRunEnd);
     this.historyQuery.metricsEvent.off('south-history-query-start', this.onSouthHistoryQueryStart);
@@ -246,5 +289,37 @@ export default class HistoryQueryMetricsService {
 
   get metrics(): HistoryQueryMetrics {
     return this.snapshot();
+  }
+
+  /**
+   * Returns what happened since the previous call and starts counting again, for the metrics history. Unlike the
+   * metrics, these counters are not reset by resetMetrics().
+   */
+  takePeriodCounters(): HistoryQueryPeriodCounters {
+    const { running, ...south } = this.southCounters;
+    this.southCounters = emptySouthCounters();
+    const { runCount, runDurationMax, ...sends } = this.northSends.take();
+    const history = this._metrics.historyMetrics;
+    return {
+      // Querying at some point of the period: when it ends, or when it started during it
+      running: running || this.querying,
+      progress: history.numberOfIntervals > 0 ? history.intervalProgress : null,
+      ...south,
+      southDisconnections: this.southConnections.take().disconnections,
+      northDisconnections: this.northConnections.take().disconnections,
+      northRunCount: runCount,
+      northRunDurationMax: runDurationMax,
+      ...sends
+    };
+  }
+
+  /** The number of contents waiting in the north cache to be sent, and the creation time of the oldest one */
+  getNorthCacheQueue(): { contents: number; oldestCreatedAt: Instant | null } {
+    return this.historyQuery.getNorthCacheQueue();
+  }
+
+  /** The current size (in bytes) of the north cache, error and archive folders */
+  getNorthCacheSizes(): CacheSize {
+    return this.historyQuery.getNorthCacheSizes();
   }
 }
