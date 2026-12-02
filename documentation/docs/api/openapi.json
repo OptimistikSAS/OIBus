@@ -44634,6 +44634,247 @@
 				"type": "object",
 				"additionalProperties": false
 			},
+			"EngineMetricsPeriodDTO": {
+				"description": "The metrics of the engine and of its host over a bucket. CPU usages are ratios of one core for the process (1 = one\ncore fully used) and of all the cores for the system (0 to 1). Sizes are in bytes, durations in ms.",
+				"properties": {
+					"periodStart": {
+						"$ref": "#/components/schemas/Instant",
+						"example": "2026-01-01T00:00:00.000Z"
+					},
+					"samples": {
+						"type": "number",
+						"format": "double",
+						"description": "Number of samples (one every 10 s while OIBus runs) taken during the bucket"
+					},
+					"cpuAverage": {
+						"type": "number",
+						"format": "double"
+					},
+					"cpuMax": {
+						"type": "number",
+						"format": "double"
+					},
+					"systemCpuAverage": {
+						"type": "number",
+						"format": "double",
+						"nullable": true,
+						"description": "CPU usage of the whole machine, null when it could not be measured"
+					},
+					"systemCpuMax": {
+						"type": "number",
+						"format": "double",
+						"nullable": true
+					},
+					"loadAverage": {
+						"type": "number",
+						"format": "double",
+						"nullable": true,
+						"description": "System load average over 1 minute, null on Windows which has none"
+					},
+					"eventLoopUtilization": {
+						"type": "number",
+						"format": "double",
+						"nullable": true,
+						"description": "Share of the time the event loop was busy (0 to 1), null when nothing was measured"
+					},
+					"eventLoopDelayP99": {
+						"type": "number",
+						"format": "double",
+						"nullable": true,
+						"description": "99th percentile and maximum of the event loop delay"
+					},
+					"eventLoopDelayMax": {
+						"type": "number",
+						"format": "double",
+						"nullable": true
+					},
+					"gcCount": {
+						"type": "number",
+						"format": "double",
+						"description": "Number and total duration of the garbage collections"
+					},
+					"gcDuration": {
+						"type": "number",
+						"format": "double"
+					},
+					"rssAverage": {
+						"type": "number",
+						"format": "double"
+					},
+					"rssMax": {
+						"type": "number",
+						"format": "double"
+					},
+					"heapTotalAverage": {
+						"type": "number",
+						"format": "double"
+					},
+					"heapTotalMax": {
+						"type": "number",
+						"format": "double"
+					},
+					"heapUsedAverage": {
+						"type": "number",
+						"format": "double"
+					},
+					"heapUsedMax": {
+						"type": "number",
+						"format": "double"
+					},
+					"freeMemory": {
+						"type": "number",
+						"format": "double"
+					},
+					"totalMemory": {
+						"type": "number",
+						"format": "double"
+					},
+					"diskFree": {
+						"type": "number",
+						"format": "double",
+						"nullable": true,
+						"description": "Free and total space of the disk holding the data folder, null when it could not be read"
+					},
+					"diskTotal": {
+						"type": "number",
+						"format": "double",
+						"nullable": true
+					},
+					"configDatabaseSize": {
+						"type": "number",
+						"format": "double",
+						"nullable": true,
+						"description": "Size of the databases with their write-ahead logs, null when missing"
+					},
+					"cacheDatabaseSize": {
+						"type": "number",
+						"format": "double",
+						"nullable": true
+					},
+					"logsDatabaseSize": {
+						"type": "number",
+						"format": "double",
+						"nullable": true
+					},
+					"metricsDatabaseSize": {
+						"type": "number",
+						"format": "double",
+						"nullable": true
+					},
+					"uptime": {
+						"type": "number",
+						"format": "double",
+						"description": "Time (in s) since the OIBus process started: it goes back to 0 when OIBus restarts"
+					},
+					"activeResources": {
+						"type": "number",
+						"format": "double",
+						"description": "Number of resources (sockets, timers, file handles...) keeping the process alive"
+					},
+					"oiaLastContact": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/Instant"
+							}
+						],
+						"nullable": true,
+						"description": "The requests of the registration to OIAnalytics, all null when OIBus is not registered"
+					},
+					"oiaRequests": {
+						"type": "number",
+						"format": "double",
+						"nullable": true
+					},
+					"oiaFailedRequests": {
+						"type": "number",
+						"format": "double",
+						"nullable": true
+					},
+					"oiaPendingMessages": {
+						"type": "number",
+						"format": "double",
+						"nullable": true
+					},
+					"oiaPendingCommands": {
+						"type": "number",
+						"format": "double",
+						"nullable": true
+					}
+				},
+				"required": [
+					"periodStart",
+					"samples",
+					"cpuAverage",
+					"cpuMax",
+					"systemCpuAverage",
+					"systemCpuMax",
+					"loadAverage",
+					"eventLoopUtilization",
+					"eventLoopDelayP99",
+					"eventLoopDelayMax",
+					"gcCount",
+					"gcDuration",
+					"rssAverage",
+					"rssMax",
+					"heapTotalAverage",
+					"heapTotalMax",
+					"heapUsedAverage",
+					"heapUsedMax",
+					"freeMemory",
+					"totalMemory",
+					"diskFree",
+					"diskTotal",
+					"configDatabaseSize",
+					"cacheDatabaseSize",
+					"logsDatabaseSize",
+					"metricsDatabaseSize",
+					"uptime",
+					"activeResources",
+					"oiaLastContact",
+					"oiaRequests",
+					"oiaFailedRequests",
+					"oiaPendingMessages",
+					"oiaPendingCommands"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"MetricsHistoryDTO_EngineMetricsPeriodDTO_": {
+				"description": "The metrics history over a time range. The periods recorded by OIBus (1 minute for the connectors and history\nqueries, 10 minutes for the engine and the logs) are grouped into buckets, so that a series never holds more than\nabout 500 points: the counters are added, the maxima kept, the averages weighted, and the gauges are their value at\nthe end of the bucket.",
+				"properties": {
+					"start": {
+						"$ref": "#/components/schemas/Instant",
+						"description": "Start of the first bucket (the start of the range rounded down to a bucket).",
+						"example": "2026-01-01T00:00:00.000Z"
+					},
+					"end": {
+						"$ref": "#/components/schemas/Instant",
+						"description": "End of the range read (excluded).",
+						"example": "2026-01-02T00:00:00.000Z"
+					},
+					"bucketDuration": {
+						"type": "number",
+						"format": "double",
+						"description": "Duration (in ms) of a bucket: what each period of the history covers.",
+						"example": 300000
+					},
+					"periods": {
+						"items": {
+							"$ref": "#/components/schemas/EngineMetricsPeriodDTO"
+						},
+						"type": "array",
+						"description": "The buckets holding a period at least, in chronological order (then by id). A bucket without any period (OIBus\nstopped, connector disabled) is missing."
+					}
+				},
+				"required": [
+					"start",
+					"end",
+					"bucketDuration",
+					"periods"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
 			"ScopeType": {
 				"type": "string",
 				"enum": [
@@ -44643,6 +44884,523 @@
 					"internal"
 				],
 				"description": "Type representing a scope type."
+			},
+			"LogCountsPeriodDTO": {
+				"description": "The warnings and errors (fatal included) logged by a scope over a bucket",
+				"properties": {
+					"periodStart": {
+						"$ref": "#/components/schemas/Instant",
+						"example": "2026-01-01T00:00:00.000Z"
+					},
+					"scopeType": {
+						"$ref": "#/components/schemas/ScopeType",
+						"example": "south"
+					},
+					"scopeId": {
+						"type": "string",
+						"description": "Id of the connector or history query, empty for the internal scopes logging without an id"
+					},
+					"scopeName": {
+						"type": "string",
+						"nullable": true,
+						"example": "My South connector"
+					},
+					"warnCount": {
+						"type": "number",
+						"format": "double"
+					},
+					"errorCount": {
+						"type": "number",
+						"format": "double"
+					}
+				},
+				"required": [
+					"periodStart",
+					"scopeType",
+					"scopeId",
+					"scopeName",
+					"warnCount",
+					"errorCount"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"MetricsHistoryDTO_LogCountsPeriodDTO_": {
+				"description": "The metrics history over a time range. The periods recorded by OIBus (1 minute for the connectors and history\nqueries, 10 minutes for the engine and the logs) are grouped into buckets, so that a series never holds more than\nabout 500 points: the counters are added, the maxima kept, the averages weighted, and the gauges are their value at\nthe end of the bucket.",
+				"properties": {
+					"start": {
+						"$ref": "#/components/schemas/Instant",
+						"description": "Start of the first bucket (the start of the range rounded down to a bucket).",
+						"example": "2026-01-01T00:00:00.000Z"
+					},
+					"end": {
+						"$ref": "#/components/schemas/Instant",
+						"description": "End of the range read (excluded).",
+						"example": "2026-01-02T00:00:00.000Z"
+					},
+					"bucketDuration": {
+						"type": "number",
+						"format": "double",
+						"description": "Duration (in ms) of a bucket: what each period of the history covers.",
+						"example": 300000
+					},
+					"periods": {
+						"items": {
+							"$ref": "#/components/schemas/LogCountsPeriodDTO"
+						},
+						"type": "array",
+						"description": "The buckets holding a period at least, in chronological order (then by id). A bucket without any period (OIBus\nstopped, connector disabled) is missing."
+					}
+				},
+				"required": [
+					"start",
+					"end",
+					"bucketDuration",
+					"periods"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"SouthMetricsPeriodDTO": {
+				"description": "What a South connector did during a bucket. Durations are in ms.",
+				"properties": {
+					"southId": {
+						"type": "string"
+					},
+					"periodStart": {
+						"$ref": "#/components/schemas/Instant",
+						"example": "2026-01-01T00:00:00.000Z"
+					},
+					"valuesRetrieved": {
+						"type": "number",
+						"format": "double"
+					},
+					"filesRetrieved": {
+						"type": "number",
+						"format": "double"
+					},
+					"runCount": {
+						"type": "number",
+						"format": "double"
+					},
+					"runFailures": {
+						"type": "number",
+						"format": "double",
+						"description": "Runs whose query failed as a whole"
+					},
+					"runDurationMax": {
+						"type": "number",
+						"format": "double",
+						"nullable": true,
+						"description": "Longest run that ended during the bucket, null without any"
+					},
+					"lastRetrieval": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/Instant"
+							}
+						],
+						"nullable": true,
+						"description": "When the South last retrieved values or files, null when it never did since OIBus started"
+					},
+					"newestValueTimestamp": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/Instant"
+							}
+						],
+						"nullable": true,
+						"description": "Newest timestamp of the records retrieved during the bucket, null when none carries one"
+					},
+					"disconnections": {
+						"type": "number",
+						"format": "double",
+						"description": "Connections lost during the bucket"
+					},
+					"connectedDuration": {
+						"type": "number",
+						"format": "double",
+						"description": "Time the connector was connected during the bucket"
+					}
+				},
+				"required": [
+					"southId",
+					"periodStart",
+					"valuesRetrieved",
+					"filesRetrieved",
+					"runCount",
+					"runFailures",
+					"runDurationMax",
+					"lastRetrieval",
+					"newestValueTimestamp",
+					"disconnections",
+					"connectedDuration"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"MetricsHistoryDTO_SouthMetricsPeriodDTO_": {
+				"description": "The metrics history over a time range. The periods recorded by OIBus (1 minute for the connectors and history\nqueries, 10 minutes for the engine and the logs) are grouped into buckets, so that a series never holds more than\nabout 500 points: the counters are added, the maxima kept, the averages weighted, and the gauges are their value at\nthe end of the bucket.",
+				"properties": {
+					"start": {
+						"$ref": "#/components/schemas/Instant",
+						"description": "Start of the first bucket (the start of the range rounded down to a bucket).",
+						"example": "2026-01-01T00:00:00.000Z"
+					},
+					"end": {
+						"$ref": "#/components/schemas/Instant",
+						"description": "End of the range read (excluded).",
+						"example": "2026-01-02T00:00:00.000Z"
+					},
+					"bucketDuration": {
+						"type": "number",
+						"format": "double",
+						"description": "Duration (in ms) of a bucket: what each period of the history covers.",
+						"example": 300000
+					},
+					"periods": {
+						"items": {
+							"$ref": "#/components/schemas/SouthMetricsPeriodDTO"
+						},
+						"type": "array",
+						"description": "The buckets holding a period at least, in chronological order (then by id). A bucket without any period (OIBus\nstopped, connector disabled) is missing."
+					}
+				},
+				"required": [
+					"start",
+					"end",
+					"bucketDuration",
+					"periods"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"NorthMetricsPeriodDTO": {
+				"description": "What a North connector did during a bucket, and the state of its cache at its end. Sizes are in bytes, durations in ms.",
+				"properties": {
+					"northId": {
+						"type": "string"
+					},
+					"periodStart": {
+						"$ref": "#/components/schemas/Instant",
+						"example": "2026-01-01T00:00:00.000Z"
+					},
+					"runCount": {
+						"type": "number",
+						"format": "double"
+					},
+					"runDurationMax": {
+						"type": "number",
+						"format": "double",
+						"nullable": true
+					},
+					"contentsSent": {
+						"type": "number",
+						"format": "double"
+					},
+					"elementsSent": {
+						"type": "number",
+						"format": "double"
+					},
+					"bytesSent": {
+						"type": "number",
+						"format": "double"
+					},
+					"sendFailures": {
+						"type": "number",
+						"format": "double",
+						"description": "Failed attempts to send a content"
+					},
+					"contentsArchived": {
+						"type": "number",
+						"format": "double"
+					},
+					"deliveryDelayCount": {
+						"type": "number",
+						"format": "double",
+						"description": "Contents sent whose delivery delay is known"
+					},
+					"deliveryDelayAverage": {
+						"type": "number",
+						"format": "double",
+						"nullable": true,
+						"description": "Average and maximum time between the caching of these contents and their sending"
+					},
+					"deliveryDelayMax": {
+						"type": "number",
+						"format": "double",
+						"nullable": true
+					},
+					"disconnections": {
+						"type": "number",
+						"format": "double"
+					},
+					"connectedDuration": {
+						"type": "number",
+						"format": "double"
+					},
+					"contentsWaiting": {
+						"type": "number",
+						"format": "double",
+						"description": "Contents waiting in the cache to be sent, and age of the oldest one (null when none waits)"
+					},
+					"oldestContentAge": {
+						"type": "number",
+						"format": "double",
+						"nullable": true
+					},
+					"cacheSize": {
+						"type": "number",
+						"format": "double"
+					},
+					"errorSize": {
+						"type": "number",
+						"format": "double"
+					},
+					"archiveSize": {
+						"type": "number",
+						"format": "double"
+					}
+				},
+				"required": [
+					"northId",
+					"periodStart",
+					"runCount",
+					"runDurationMax",
+					"contentsSent",
+					"elementsSent",
+					"bytesSent",
+					"sendFailures",
+					"contentsArchived",
+					"deliveryDelayCount",
+					"deliveryDelayAverage",
+					"deliveryDelayMax",
+					"disconnections",
+					"connectedDuration",
+					"contentsWaiting",
+					"oldestContentAge",
+					"cacheSize",
+					"errorSize",
+					"archiveSize"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"MetricsHistoryDTO_NorthMetricsPeriodDTO_": {
+				"description": "The metrics history over a time range. The periods recorded by OIBus (1 minute for the connectors and history\nqueries, 10 minutes for the engine and the logs) are grouped into buckets, so that a series never holds more than\nabout 500 points: the counters are added, the maxima kept, the averages weighted, and the gauges are their value at\nthe end of the bucket.",
+				"properties": {
+					"start": {
+						"$ref": "#/components/schemas/Instant",
+						"description": "Start of the first bucket (the start of the range rounded down to a bucket).",
+						"example": "2026-01-01T00:00:00.000Z"
+					},
+					"end": {
+						"$ref": "#/components/schemas/Instant",
+						"description": "End of the range read (excluded).",
+						"example": "2026-01-02T00:00:00.000Z"
+					},
+					"bucketDuration": {
+						"type": "number",
+						"format": "double",
+						"description": "Duration (in ms) of a bucket: what each period of the history covers.",
+						"example": 300000
+					},
+					"periods": {
+						"items": {
+							"$ref": "#/components/schemas/NorthMetricsPeriodDTO"
+						},
+						"type": "array",
+						"description": "The buckets holding a period at least, in chronological order (then by id). A bucket without any period (OIBus\nstopped, connector disabled) is missing."
+					}
+				},
+				"required": [
+					"start",
+					"end",
+					"bucketDuration",
+					"periods"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"HistoryQueryMetricsPeriodDTO": {
+				"description": "What a history query did during a bucket: its South retrieving the data of its time range, its North sending it,\nand the state of the North cache at its end. Sizes are in bytes, durations in ms.",
+				"properties": {
+					"historyQueryId": {
+						"type": "string"
+					},
+					"periodStart": {
+						"$ref": "#/components/schemas/Instant",
+						"example": "2026-01-01T00:00:00.000Z"
+					},
+					"status": {
+						"$ref": "#/components/schemas/HistoryQueryStatus",
+						"description": "Status at the end of the bucket"
+					},
+					"running": {
+						"type": "boolean",
+						"description": "Whether the South was querying its time range at some point of the bucket"
+					},
+					"progress": {
+						"type": "number",
+						"format": "double",
+						"nullable": true,
+						"description": "Progress (0 to 1) through the time range at the end of the bucket, null before the first interval"
+					},
+					"valuesRetrieved": {
+						"type": "number",
+						"format": "double"
+					},
+					"filesRetrieved": {
+						"type": "number",
+						"format": "double"
+					},
+					"newestValueTimestamp": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/Instant"
+							}
+						],
+						"nullable": true,
+						"description": "Newest timestamp of the records retrieved: how far in the time range the query is"
+					},
+					"southDisconnections": {
+						"type": "number",
+						"format": "double"
+					},
+					"northDisconnections": {
+						"type": "number",
+						"format": "double"
+					},
+					"northRunCount": {
+						"type": "number",
+						"format": "double"
+					},
+					"northRunDurationMax": {
+						"type": "number",
+						"format": "double",
+						"nullable": true
+					},
+					"contentsSent": {
+						"type": "number",
+						"format": "double"
+					},
+					"elementsSent": {
+						"type": "number",
+						"format": "double"
+					},
+					"bytesSent": {
+						"type": "number",
+						"format": "double"
+					},
+					"sendFailures": {
+						"type": "number",
+						"format": "double"
+					},
+					"contentsArchived": {
+						"type": "number",
+						"format": "double"
+					},
+					"deliveryDelayCount": {
+						"type": "number",
+						"format": "double"
+					},
+					"deliveryDelayAverage": {
+						"type": "number",
+						"format": "double",
+						"nullable": true
+					},
+					"deliveryDelayMax": {
+						"type": "number",
+						"format": "double",
+						"nullable": true
+					},
+					"contentsWaiting": {
+						"type": "number",
+						"format": "double"
+					},
+					"oldestContentAge": {
+						"type": "number",
+						"format": "double",
+						"nullable": true
+					},
+					"cacheSize": {
+						"type": "number",
+						"format": "double"
+					},
+					"errorSize": {
+						"type": "number",
+						"format": "double"
+					},
+					"archiveSize": {
+						"type": "number",
+						"format": "double"
+					}
+				},
+				"required": [
+					"historyQueryId",
+					"periodStart",
+					"status",
+					"running",
+					"progress",
+					"valuesRetrieved",
+					"filesRetrieved",
+					"newestValueTimestamp",
+					"southDisconnections",
+					"northDisconnections",
+					"northRunCount",
+					"northRunDurationMax",
+					"contentsSent",
+					"elementsSent",
+					"bytesSent",
+					"sendFailures",
+					"contentsArchived",
+					"deliveryDelayCount",
+					"deliveryDelayAverage",
+					"deliveryDelayMax",
+					"contentsWaiting",
+					"oldestContentAge",
+					"cacheSize",
+					"errorSize",
+					"archiveSize"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"MetricsHistoryDTO_HistoryQueryMetricsPeriodDTO_": {
+				"description": "The metrics history over a time range. The periods recorded by OIBus (1 minute for the connectors and history\nqueries, 10 minutes for the engine and the logs) are grouped into buckets, so that a series never holds more than\nabout 500 points: the counters are added, the maxima kept, the averages weighted, and the gauges are their value at\nthe end of the bucket.",
+				"properties": {
+					"start": {
+						"$ref": "#/components/schemas/Instant",
+						"description": "Start of the first bucket (the start of the range rounded down to a bucket).",
+						"example": "2026-01-01T00:00:00.000Z"
+					},
+					"end": {
+						"$ref": "#/components/schemas/Instant",
+						"description": "End of the range read (excluded).",
+						"example": "2026-01-02T00:00:00.000Z"
+					},
+					"bucketDuration": {
+						"type": "number",
+						"format": "double",
+						"description": "Duration (in ms) of a bucket: what each period of the history covers.",
+						"example": 300000
+					},
+					"periods": {
+						"items": {
+							"$ref": "#/components/schemas/HistoryQueryMetricsPeriodDTO"
+						},
+						"type": "array",
+						"description": "The buckets holding a period at least, in chronological order (then by id). A bucket without any period (OIBus\nstopped, connector disabled) is missing."
+					}
+				},
+				"required": [
+					"start",
+					"end",
+					"bucketDuration",
+					"periods"
+				],
+				"type": "object",
+				"additionalProperties": false
 			},
 			"LogDTO": {
 				"description": "Data Transfer Object for a log entry.\nRepresents a log with its metadata, severity level, scope, and message content.",
@@ -56024,6 +56782,257 @@
 				}
 			}
 		},
+		"/api/metrics-history/engine": {
+			"get": {
+				"operationId": "GetEngineMetrics",
+				"responses": {
+					"200": {
+						"description": "The engine metrics, by bucket",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/MetricsHistoryDTO_EngineMetricsPeriodDTO_"
+								}
+							}
+						}
+					}
+				},
+				"description": "Retrieves the metrics of the engine and of its host (CPU, memory, event loop, disk, databases, link with\nOIAnalytics) over a time range, recorded every 10 minutes.",
+				"summary": "Get the engine metrics history",
+				"tags": [
+					"Metrics history"
+				],
+				"security": [],
+				"parameters": [
+					{
+						"description": "ISO 8601 start of the time range. Defaults to a day before its end.",
+						"in": "query",
+						"name": "start",
+						"required": false,
+						"schema": {
+							"$ref": "#/components/schemas/Instant"
+						}
+					},
+					{
+						"description": "ISO 8601 end of the time range (excluded). Defaults to now.",
+						"in": "query",
+						"name": "end",
+						"required": false,
+						"schema": {
+							"$ref": "#/components/schemas/Instant"
+						}
+					}
+				]
+			}
+		},
+		"/api/metrics-history/logs": {
+			"get": {
+				"operationId": "GetLogCounts",
+				"responses": {
+					"200": {
+						"description": "The warnings and errors, by bucket and scope",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/MetricsHistoryDTO_LogCountsPeriodDTO_"
+								}
+							}
+						}
+					}
+				},
+				"description": "Retrieves the number of warnings and errors logged by each scope (connector, history query, internal service)\nover a time range, recorded every 10 minutes.",
+				"summary": "Get the history of the warnings and errors logged",
+				"tags": [
+					"Metrics history"
+				],
+				"security": [],
+				"parameters": [
+					{
+						"description": "ISO 8601 start of the time range. Defaults to a day before its end.",
+						"in": "query",
+						"name": "start",
+						"required": false,
+						"schema": {
+							"$ref": "#/components/schemas/Instant"
+						}
+					},
+					{
+						"description": "ISO 8601 end of the time range (excluded). Defaults to now.",
+						"in": "query",
+						"name": "end",
+						"required": false,
+						"schema": {
+							"$ref": "#/components/schemas/Instant"
+						}
+					},
+					{
+						"description": "Comma-separated list of the scope ids to read (e.g. `connector123,connector456`). All by default.",
+						"in": "query",
+						"name": "scopeIds",
+						"required": false,
+						"schema": {
+							"type": "string"
+						}
+					}
+				]
+			}
+		},
+		"/api/metrics-history/south": {
+			"get": {
+				"operationId": "GetSouthMetrics",
+				"responses": {
+					"200": {
+						"description": "The South metrics, by bucket and connector",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/MetricsHistoryDTO_SouthMetricsPeriodDTO_"
+								}
+							}
+						}
+					}
+				},
+				"description": "Retrieves what the South connectors did (values and files retrieved, runs, connection) over a time range,\nrecorded every minute.",
+				"summary": "Get the South connectors metrics history",
+				"tags": [
+					"Metrics history"
+				],
+				"security": [],
+				"parameters": [
+					{
+						"description": "ISO 8601 start of the time range. Defaults to a day before its end.",
+						"in": "query",
+						"name": "start",
+						"required": false,
+						"schema": {
+							"$ref": "#/components/schemas/Instant"
+						}
+					},
+					{
+						"description": "ISO 8601 end of the time range (excluded). Defaults to now.",
+						"in": "query",
+						"name": "end",
+						"required": false,
+						"schema": {
+							"$ref": "#/components/schemas/Instant"
+						}
+					},
+					{
+						"description": "Comma-separated list of the South connector ids to read. All by default.",
+						"in": "query",
+						"name": "ids",
+						"required": false,
+						"schema": {
+							"type": "string"
+						}
+					}
+				]
+			}
+		},
+		"/api/metrics-history/north": {
+			"get": {
+				"operationId": "GetNorthMetrics",
+				"responses": {
+					"200": {
+						"description": "The North metrics, by bucket and connector",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/MetricsHistoryDTO_NorthMetricsPeriodDTO_"
+								}
+							}
+						}
+					}
+				},
+				"description": "Retrieves what the North connectors did (contents sent, delivery delay, connection) and the state of their cache\nover a time range, recorded every minute.",
+				"summary": "Get the North connectors metrics history",
+				"tags": [
+					"Metrics history"
+				],
+				"security": [],
+				"parameters": [
+					{
+						"description": "ISO 8601 start of the time range. Defaults to a day before its end.",
+						"in": "query",
+						"name": "start",
+						"required": false,
+						"schema": {
+							"$ref": "#/components/schemas/Instant"
+						}
+					},
+					{
+						"description": "ISO 8601 end of the time range (excluded). Defaults to now.",
+						"in": "query",
+						"name": "end",
+						"required": false,
+						"schema": {
+							"$ref": "#/components/schemas/Instant"
+						}
+					},
+					{
+						"description": "Comma-separated list of the North connector ids to read. All by default.",
+						"in": "query",
+						"name": "ids",
+						"required": false,
+						"schema": {
+							"type": "string"
+						}
+					}
+				]
+			}
+		},
+		"/api/metrics-history/history-queries": {
+			"get": {
+				"operationId": "GetHistoryQueryMetrics",
+				"responses": {
+					"200": {
+						"description": "The history query metrics, by bucket and history query",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/MetricsHistoryDTO_HistoryQueryMetricsPeriodDTO_"
+								}
+							}
+						}
+					}
+				},
+				"description": "Retrieves the progress of the history queries, what their South retrieved and their North sent, and the state of\ntheir cache over a time range, recorded every minute.",
+				"summary": "Get the history queries metrics history",
+				"tags": [
+					"Metrics history"
+				],
+				"security": [],
+				"parameters": [
+					{
+						"description": "ISO 8601 start of the time range. Defaults to a day before its end.",
+						"in": "query",
+						"name": "start",
+						"required": false,
+						"schema": {
+							"$ref": "#/components/schemas/Instant"
+						}
+					},
+					{
+						"description": "ISO 8601 end of the time range (excluded). Defaults to now.",
+						"in": "query",
+						"name": "end",
+						"required": false,
+						"schema": {
+							"$ref": "#/components/schemas/Instant"
+						}
+					},
+					{
+						"description": "Comma-separated list of the history query ids to read. All by default.",
+						"in": "query",
+						"name": "ids",
+						"required": false,
+						"schema": {
+							"type": "string"
+						}
+					}
+				]
+			}
+		},
 		"/api/logs": {
 			"get": {
 				"operationId": "Search",
@@ -59812,6 +60821,10 @@
 		{
 			"name": "Logs",
 			"description": "Endpoints for searching and retrieving system logs"
+		},
+		{
+			"name": "Metrics history",
+			"description": "Endpoints reading the history of the engine, connectors and history queries metrics, and of the warnings and errors logged"
 		},
 		{
 			"name": "Users",

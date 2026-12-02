@@ -4070,6 +4070,84 @@
     "last-day": "最近一天",
     "custom": "自定义"
   },
+  "chart": {
+    "no-data": "此时间范围内无数据",
+    "marker": "{{ action }}{{ entityType }}：{{ name }}（{{ user }}，{{ date }}）",
+    "range": {
+      "label": "时间范围",
+      "last-hour": "最近 1 小时",
+      "last-6-hours": "最近 6 小时",
+      "last-day": "最近 24 小时",
+      "last-7-days": "最近 7 天",
+      "last-30-days": "最近 30 天",
+      "custom": "自定义",
+      "start": "从",
+      "end": "到",
+      "refresh": "刷新"
+    }
+  },
+  "metrics-history": {
+    "title": "指标历史",
+    "charts": {
+      "cpu": "CPU",
+      "memory": "进程内存",
+      "event-loop-utilization": "事件循环利用率",
+      "event-loop-delay": "事件循环延迟",
+      "disk": "可用磁盘空间",
+      "databases": "数据库大小",
+      "errors": "错误",
+      "warnings": "警告",
+      "logs": "警告和错误",
+      "values-retrieved": "获取的值（每分钟）",
+      "files-retrieved": "获取的文件（每分钟）",
+      "runs": "运行",
+      "contents-sent": "发送的内容（每分钟）",
+      "cache": "缓存大小",
+      "backlog": "等待发送的内容",
+      "delivery-delay": "发送延迟",
+      "progress": "进度"
+    },
+    "series": {
+      "process-cpu": "OIBus（单核占比）",
+      "system-cpu": "机器",
+      "rss": "常驻内存",
+      "heap-total": "已分配堆",
+      "heap-used": "已用堆",
+      "event-loop-utilization": "利用率",
+      "p99": "第 99 百分位",
+      "max": "最大值",
+      "average": "平均值",
+      "disk-free": "可用空间",
+      "config-database": "配置",
+      "cache-database": "缓存",
+      "logs-database": "日志",
+      "metrics-database": "指标",
+      "values": "值",
+      "files": "文件",
+      "runs": "运行",
+      "run-failures": "失败的运行",
+      "warnings": "警告",
+      "errors": "错误",
+      "contents": "内容",
+      "cache": "缓存",
+      "error": "错误",
+      "archive": "归档",
+      "waiting": "等待中",
+      "progress": "进度",
+      "others": "其他"
+    }
+  },
+  "monitoring": {
+    "title": "监控",
+    "truncated-markers": "图表上仅标记了该时间范围内最近的 {{ count }} 次配置更改。",
+    "sections": {
+      "engine": "引擎",
+      "logs": "警告和错误",
+      "south": "South",
+      "north": "North",
+      "history-queries": "历史查询"
+    }
+  },
   "datepicker": {
     "parse-pattern": "d/M/yyyy",
     "format-pattern": "dd/MM/yyyy",
@@ -4084,6 +4162,7 @@
     "south-list": "South",
     "history-queries": "历史查询",
     "logs": "日志",
+    "monitoring": "监控",
     "about": "关于",
     "version": "版本：{{ version }}",
     "account": {

@@ -21,6 +21,14 @@ import {
   HistoryQueryItemCommandDTO,
   HistoryQueryLightDTO
 } from '@oibus/shared/api/history-query.model';
+import {
+  EngineMetricsPeriodDTO,
+  HistoryQueryMetricsPeriodDTO,
+  LogCountsPeriodDTO,
+  MetricsHistoryDTO,
+  NorthMetricsPeriodDTO,
+  SouthMetricsPeriodDTO
+} from '@oibus/shared/api/metrics-history.model';
 import { NorthConnectorCommandDTO, NorthConnectorDTO, NorthConnectorLightDTO } from '@oibus/shared/api/north-connector.model';
 import { ScanModeCommandDTO, ScanModeDTO } from '@oibus/shared/api/scan-mode.model';
 import { ServerIdentityReviewDTO, ServerTrustStateDTO, TrustedServerIdentityDTO } from '@oibus/shared/api/server-identity.model';
@@ -3061,6 +3069,152 @@ const serverIdentityReviews: Array<ServerIdentityReviewDTO> = [
   { type: 'registration', id: null, name: null, side: null, status: 'unknown' }
 ];
 
+const METRICS_START = '2026-01-01T00:00:00.000Z';
+const METRICS_PERIOD_2 = '2026-01-01T00:10:00.000Z';
+const METRICS_END = '2026-01-01T00:20:00.000Z';
+
+const engineMetricsPeriod: EngineMetricsPeriodDTO = {
+  periodStart: METRICS_START,
+  samples: 60,
+  cpuAverage: 0.12,
+  cpuMax: 0.4,
+  systemCpuAverage: 0.3,
+  systemCpuMax: 0.6,
+  loadAverage: 1.2,
+  eventLoopUtilization: 0.05,
+  eventLoopDelayP99: 12,
+  eventLoopDelayMax: 40,
+  gcCount: 20,
+  gcDuration: 35,
+  rssAverage: 150_000_000,
+  rssMax: 160_000_000,
+  heapTotalAverage: 90_000_000,
+  heapTotalMax: 95_000_000,
+  heapUsedAverage: 60_000_000,
+  heapUsedMax: 70_000_000,
+  freeMemory: 4_000_000_000,
+  totalMemory: 16_000_000_000,
+  diskFree: 100_000_000_000,
+  diskTotal: 500_000_000_000,
+  configDatabaseSize: 1_000_000,
+  cacheDatabaseSize: 2_000_000,
+  logsDatabaseSize: 30_000_000,
+  metricsDatabaseSize: 10_000_000,
+  uptime: 3600,
+  activeResources: 25,
+  oiaLastContact: null,
+  oiaRequests: null,
+  oiaFailedRequests: null,
+  oiaPendingMessages: null,
+  oiaPendingCommands: null
+};
+
+const southMetricsPeriod: SouthMetricsPeriodDTO = {
+  southId: 'southId1',
+  periodStart: METRICS_START,
+  valuesRetrieved: 6000,
+  filesRetrieved: 0,
+  runCount: 60,
+  runFailures: 1,
+  runDurationMax: 250,
+  lastRetrieval: '2026-01-01T00:09:50.000Z',
+  newestValueTimestamp: '2026-01-01T00:09:45.000Z',
+  disconnections: 0,
+  connectedDuration: 600_000
+};
+
+const northMetricsPeriod: NorthMetricsPeriodDTO = {
+  northId: 'northId1',
+  periodStart: METRICS_START,
+  runCount: 10,
+  runDurationMax: 120,
+  contentsSent: 20,
+  elementsSent: 6000,
+  bytesSent: 400_000,
+  sendFailures: 0,
+  contentsArchived: 0,
+  deliveryDelayCount: 20,
+  deliveryDelayAverage: 1500,
+  deliveryDelayMax: 3000,
+  disconnections: 0,
+  connectedDuration: 600_000,
+  contentsWaiting: 2,
+  oldestContentAge: 2000,
+  cacheSize: 50_000,
+  errorSize: 0,
+  archiveSize: 0
+};
+
+const historyQueryMetricsPeriod: HistoryQueryMetricsPeriodDTO = {
+  historyQueryId: 'historyId1',
+  periodStart: METRICS_START,
+  status: 'RUNNING',
+  running: true,
+  progress: 0.25,
+  valuesRetrieved: 50_000,
+  filesRetrieved: 0,
+  newestValueTimestamp: '2025-03-01T00:00:00.000Z',
+  southDisconnections: 0,
+  northDisconnections: 0,
+  northRunCount: 10,
+  northRunDurationMax: 300,
+  contentsSent: 10,
+  elementsSent: 50_000,
+  bytesSent: 2_000_000,
+  sendFailures: 0,
+  contentsArchived: 0,
+  deliveryDelayCount: 10,
+  deliveryDelayAverage: 800,
+  deliveryDelayMax: 1200,
+  contentsWaiting: 1,
+  oldestContentAge: 500,
+  cacheSize: 100_000,
+  errorSize: 0,
+  archiveSize: 0
+};
+
+/** Two periods of 10 minutes of the metrics history */
+const metricsHistory = {
+  engine: {
+    start: METRICS_START,
+    end: METRICS_END,
+    bucketDuration: 600_000,
+    periods: [engineMetricsPeriod, { ...engineMetricsPeriod, periodStart: METRICS_PERIOD_2, cpuAverage: 0.2 }]
+  } satisfies MetricsHistoryDTO<EngineMetricsPeriodDTO>,
+  logCounts: {
+    start: METRICS_START,
+    end: METRICS_END,
+    bucketDuration: 600_000,
+    periods: [
+      { periodStart: METRICS_START, scopeType: 'south', scopeId: 'southId1', scopeName: 'South 1', warnCount: 2, errorCount: 1 },
+      { periodStart: METRICS_START, scopeType: 'internal', scopeId: '', scopeName: null, warnCount: 1, errorCount: 0 },
+      { periodStart: METRICS_PERIOD_2, scopeType: 'south', scopeId: 'southId1', scopeName: 'South 1', warnCount: 0, errorCount: 3 }
+    ]
+  } satisfies MetricsHistoryDTO<LogCountsPeriodDTO>,
+  south: {
+    start: METRICS_START,
+    end: METRICS_END,
+    bucketDuration: 600_000,
+    periods: [
+      southMetricsPeriod,
+      { ...southMetricsPeriod, southId: 'southId2', valuesRetrieved: 100, filesRetrieved: 3 },
+      { ...southMetricsPeriod, periodStart: METRICS_PERIOD_2, valuesRetrieved: 3000 }
+    ]
+  } satisfies MetricsHistoryDTO<SouthMetricsPeriodDTO>,
+  north: {
+    start: METRICS_START,
+    end: METRICS_END,
+    bucketDuration: 600_000,
+    periods: [northMetricsPeriod, { ...northMetricsPeriod, periodStart: METRICS_PERIOD_2, contentsWaiting: 0, cacheSize: 0 }]
+  } satisfies MetricsHistoryDTO<NorthMetricsPeriodDTO>,
+  historyQueries: {
+    start: METRICS_START,
+    end: METRICS_END,
+    bucketDuration: 600_000,
+    periods: [historyQueryMetricsPeriod, { ...historyQueryMetricsPeriod, periodStart: METRICS_PERIOD_2, progress: 0.5 }]
+  } satisfies MetricsHistoryDTO<HistoryQueryMetricsPeriodDTO>
+};
+
 const testData = {
   constants: { dates: { DATE_1, DATE_2 } },
   south: {
@@ -3097,6 +3251,7 @@ const testData = {
     registration: { completed: registrationCompleted, command: registrationCommand },
     commands: { oIBusList: oIBusCommandList }
   },
+  metricsHistory,
   serverTrust: {
     identities: {
       sshHostKey: sshHostKeyIdentity,

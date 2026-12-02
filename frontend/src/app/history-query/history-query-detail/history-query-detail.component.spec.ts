@@ -25,6 +25,7 @@ import { ScanModeService } from '../../services/scan-mode.service';
 import { SouthConnectorService } from '../../services/south-connector.service';
 import { TransformerService } from '../../services/transformer.service';
 import { AuditHistoryModalComponent } from '../../shared/audit-history-modal/audit-history-modal.component';
+import { provideMetricsHistoryTesting } from '../../shared/chart/metrics-history-testing';
 import { ConfirmationService } from '../../shared/confirmation.service';
 import { provideCurrentUser } from '../../shared/current-user-testing';
 import { ExportItemModalComponent } from '../../shared/export-item-modal/export-item-modal.component';
@@ -127,6 +128,7 @@ describe('HistoryQueryDetailComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         provideI18nTesting(),
+        provideMetricsHistoryTesting(),
         provideRouter([]),
         provideHttpClientTesting(),
         provideCurrentUser(),

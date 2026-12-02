@@ -8,6 +8,7 @@ import ConfigurationWorkflowService from '../../service/configuration-workflow.s
 import ConfigurationWorkflowRunService from '../../service/configuration-workflow-run.service';
 import HistoryQueryService from '../../service/history-query.service';
 import LogService from '../../service/log.service';
+import MetricsHistoryReadService from '../../service/metrics-history-read.service';
 import NorthService from '../../service/north.service';
 import OIAnalyticsCommandService from '../../service/oia/oianalytics-command.service';
 import OIAnalyticsRegistrationService from '../../service/oia/oianalytics-registration.service';
@@ -27,6 +28,7 @@ export function createInjectServicesMiddleware(
   configurationWorkflowService: ConfigurationWorkflowService,
   historyQueryService: HistoryQueryService,
   logService: LogService,
+  metricsHistoryReadService: MetricsHistoryReadService,
   northService: NorthService,
   oIAnalyticsCommandService: OIAnalyticsCommandService,
   oIAnalyticsRegistrationService: OIAnalyticsRegistrationService,
@@ -46,6 +48,7 @@ export function createInjectServicesMiddleware(
       configurationWorkflowService,
       historyQueryService,
       logService,
+      metricsHistoryReadService,
       northService,
       oIAnalyticsCommandService,
       oIAnalyticsRegistrationService,

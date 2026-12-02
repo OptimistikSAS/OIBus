@@ -91,6 +91,7 @@ describe('routes.ts integration (real RegisterRoutes over HTTP)', () => {
         services.configurationWorkflowService,
         services.historyQueryService,
         services.logService,
+        services.metricsHistoryReadService,
         services.northService,
         services.oIAnalyticsCommandService,
         services.oIAnalyticsRegistrationService,

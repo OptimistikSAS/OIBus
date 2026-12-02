@@ -1,0 +1,62 @@
+@import 'uplot/dist/uPlot.min.css';
+
+.oib-chart {
+  margin-bottom: 1rem;
+
+  .oib-chart-title {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 0.25rem;
+  }
+
+  .oib-chart-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px dashed #dee2e6;
+    border-radius: 0.375rem;
+  }
+
+  .u-legend {
+    font-size: 0.9rem;
+    text-align: left;
+
+    .u-marker {
+      border-radius: 2px;
+    }
+  }
+}
+
+// a configuration change: a dashed line across the plot, wider than drawn to be easier to hover
+.oib-chart-marker {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 9px;
+  margin-left: -4px;
+  cursor: help;
+  z-index: 1;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 4px;
+    border-left: 1px dashed #323e48;
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    border-left: 4.5px solid transparent;
+    border-right: 4.5px solid transparent;
+    border-top: 6px solid #323e48;
+  }
+
+  &:hover::before {
+    border-left-style: solid;
+  }
+}

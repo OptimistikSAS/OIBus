@@ -1,0 +1,58 @@
+---
+sidebar_position: 8
+---
+
+# Monitoring
+
+The **Monitoring** page (in the top menu, next to **Logs**) shows the [metrics history](./engine-settings.mdx#metrics-history-retention)
+kept by OIBus as charts over a time range: how OIBus and its machine behaved, the warnings and errors logged, how much
+data the connectors retrieved and sent, and how far the history queries went. It helps to find when a problem started
+and what changed at that time.
+
+## Time Range {#time-range}
+
+Choose the time range at the top of the page: the last hour, 6 hours, 24 hours (the default), 7 days or 30 days, or a
+**Custom** range between two dates. **Refresh** reads the range again, up to now. The range is kept in the address of
+the page, which can be bookmarked or shared.
+
+On a long range, the periods recorded by OIBus are grouped into larger ones (5 minutes over a day, 2 hours over 30 days),
+so that a chart never shows more than about 500 points: the counts are added up, the averages and maxima computed over
+the larger period, and the sizes are those at its end. A gap in a chart is a time when nothing was recorded: OIBus was
+stopped, or the connector disabled.
+
+Reading a long range of the history of many connectors takes longer: prefer the shorter ranges on a large instance.
+
+## Charts {#charts}
+
+Hover over a chart to read the values under the cursor in its legend. The instants are shown in the timezone of your
+user.
+
+| Section                 | Charts                                                                                                                                                                                          |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Engine**              | CPU used by OIBus (as a share of one core: above 100% when it uses several) and by the whole machine, memory of OIBus, event loop utilization and delay, free disk space, size of the databases |
+| **Warnings and errors** | Number of errors and of warnings logged by each connector, history query and internal service                                                                                                   |
+| **South**               | Values retrieved per minute by each South connector, and files retrieved per minute when any connector retrieves files                                                                          |
+| **North**               | Contents sent per minute, cache size, contents waiting to be sent and average delivery delay of each North connector                                                                            |
+| **History queries**     | Progress through the time range and values retrieved per minute of each history query                                                                                                           |
+
+A chart shows one line per connector or history query, deleted ones being named by their id. Beyond eight, the ones
+with the smallest values are added up into **Others**.
+
+## Configuration Changes {#configuration-changes}
+
+The changes recorded by the [audit trail](./audit-trail.mdx) are marked on the time axis of the charts by a dashed
+line: hover over it to see what changed, who changed it and when. A slowdown or an increase of errors right after a
+change points to its cause. The page marks the 50 latest changes of the time range: narrow the range to see the others.
+
+## On a Connector or History Query Page {#on-a-connector-or-history-query-page}
+
+The page of each South connector, North connector and history query has a **Metrics history** section with the charts
+of that connector over a time range of its own:
+
+- South connector: values retrieved per minute (and files, when it retrieves files), runs and failed runs, warnings
+  and errors
+- North connector: contents sent per minute, size of the cache, error and archive folders, contents waiting to be
+  sent, delivery delay (average and maximum), warnings and errors
+- History query: progress, values retrieved and contents sent per minute, cache size, warnings and errors
+
+The changes of the connector or history query itself are marked on these charts.

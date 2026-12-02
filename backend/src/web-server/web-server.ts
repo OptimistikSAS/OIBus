@@ -26,6 +26,7 @@ import ConfigurationWorkflowService from '../service/configuration-workflow.serv
 import ConfigurationWorkflowRunService from '../service/configuration-workflow-run.service';
 import HistoryQueryService from '../service/history-query.service';
 import LogService from '../service/log.service';
+import MetricsHistoryReadService from '../service/metrics-history-read.service';
 import NorthService from '../service/north.service';
 import OIAnalyticsCommandService from '../service/oia/oianalytics-command.service';
 import OIAnalyticsRegistrationService from '../service/oia/oianalytics-registration.service';
@@ -73,6 +74,7 @@ export default class WebServer {
     private readonly scanModeService: ScanModeService,
     private readonly certificateService: CertificateService,
     private readonly logService: LogService,
+    private readonly metricsHistoryReadService: MetricsHistoryReadService,
     private readonly userService: UserService,
     private readonly oIAnalyticsRegistrationService: OIAnalyticsRegistrationService,
     private readonly oIAnalyticsCommandService: OIAnalyticsCommandService,
@@ -168,6 +170,7 @@ export default class WebServer {
         this.configurationWorkflowService,
         this.historyQueryService,
         this.logService,
+        this.metricsHistoryReadService,
         this.northService,
         this.oIAnalyticsCommandService,
         this.oIAnalyticsRegistrationService,

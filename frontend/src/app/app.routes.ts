@@ -114,6 +114,10 @@ export const ROUTES: Routes = [
         loadComponent: () => import('./logs/logs.component').then(m => m.LogsComponent)
       },
       {
+        path: 'monitoring',
+        loadComponent: () => import('./monitoring/monitoring.component').then(m => m.MonitoringComponent)
+      },
+      {
         path: 'audit',
         loadComponent: () => import('./audit/audit-list.component').then(m => m.AuditListComponent)
       },

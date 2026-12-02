@@ -4,6 +4,7 @@ import {
   EngineMetricsPeriod,
   HistoryQueryMetricsPeriod,
   LogCountsPeriod,
+  MetricsHistorySearchParam,
   NorthMetricsPeriod,
   SouthMetricsPeriod
 } from '../../model/metrics-history.model';
@@ -34,8 +35,12 @@ const HISTORY_TABLES: Array<{ table: string; key: Array<string> }> = [
  * - `{ weightedBy }`: averages weighted by the number of samples or contents of each write
  */
 type Merge = 'key' | 'add' | 'max' | 'replace' | 'known' | { weightedBy: string };
-/** `instant`: an ISO instant of the model, stored as epoch milliseconds (see v4.0.0_2-compact-metrics-history) */
-type Columns<T> = Array<[column: string, field: keyof T, merge: Merge, kind?: 'instant']>;
+/**
+ * `instant`: an ISO instant of the model, stored as epoch milliseconds (see v4.0.0_2-compact-metrics-history)
+ * `boolean`: stored as 0 or 1
+ */
+type Kind = 'instant' | 'boolean';
+type Columns<T> = Array<[column: string, field: keyof T, merge: Merge, kind?: Kind]>;
 
 const ENGINE_COLUMNS: Columns<EngineMetricsPeriod> = [
   ['period_start', 'periodStart', 'key', 'instant'],
@@ -122,7 +127,7 @@ const HISTORY_QUERY_COLUMNS: Columns<HistoryQueryMetricsPeriod> = [
   ['history_query_id', 'historyQueryId', 'key'],
   ['period_start', 'periodStart', 'key', 'instant'],
   ['status', 'status', 'replace'],
-  ['running', 'running', 'max'],
+  ['running', 'running', 'max', 'boolean'],
   ['progress', 'progress', 'known'],
   ['values_retrieved', 'valuesRetrieved', 'add'],
   ['files_retrieved', 'filesRetrieved', 'add'],
@@ -153,9 +158,17 @@ const toMillis = (instant: string): number | null => {
 };
 
 /** The value bound to SQLite: booleans as 0 or 1 (SQLite has none), instants as epoch milliseconds */
-const toSqlite = (value: unknown, kind?: 'instant'): unknown => {
+const toSqlite = (value: unknown, kind?: Kind): unknown => {
   if (typeof value === 'boolean') return +value;
   if (kind === 'instant' && typeof value === 'string') return toMillis(value);
+  return value;
+};
+
+/** The value of the model read from SQLite: instants as ISO strings, booleans from 0 or 1 */
+const fromSqlite = (value: unknown, kind?: Kind): unknown => {
+  if (value === null || value === undefined) return null;
+  if (kind === 'instant') return new Date(value as number).toISOString();
+  if (kind === 'boolean') return value === 1;
   return value;
 };
 
@@ -181,6 +194,51 @@ const upsertQuery = <T>(table: string, columns: Columns<T>): string => {
   return (
     `INSERT INTO ${table} (${columns.map(([column]) => column).join(', ')}, seq) VALUES (${columns.map(() => '?').join(', ')}, ?) ` +
     `ON CONFLICT (${keys.join(', ')}) DO UPDATE SET ${updates.join(', ')}, seq = excluded.seq;`
+  );
+};
+
+/**
+ * How the periods grouped into a bucket are aggregated, from how they are merged (see Merge): the counters are added,
+ * the maxima kept, the averages weighted, and the gauges (`replace`, `known`) are those of the last period of the bucket
+ */
+const aggregateExpression = (column: string, merge: 'add' | 'max' | { weightedBy: string }): string => {
+  if (merge === 'add') return `SUM(${column})`;
+  if (merge === 'max') return `MAX(${column})`;
+  const weight = merge.weightedBy;
+  // The periods without a value do not weigh in the average (* 1.0: not an integer division)
+  return `COALESCE(SUM(${column} * ${weight}) * 1.0 / NULLIF(SUM(CASE WHEN ${column} IS NOT NULL THEN ${weight} END), 0), AVG(${column}))`;
+};
+
+/**
+ * A read of the periods of a time range, grouped into buckets of `bucketDuration` milliseconds aligned on the epoch.
+ * Parameters: the bucket duration, the start and end (epoch milliseconds) of the range, then the ids to read (an `IN`
+ * filter on `idColumn`, when `idCount` is not 0).
+ *
+ * The table is clustered by period first: the range is read in order, each bucket by every id. The gauges of a bucket
+ * are read from its last period, by primary key.
+ */
+const readQuery = <T>(table: string, columns: Columns<T>, idColumn: string, idCount: number): string => {
+  const groupKeys = columns.filter(([column, , merge]) => merge === 'key' && column !== 'period_start').map(([column]) => column);
+  const aggregates = columns.filter(([, , merge]) => merge !== 'key' && merge !== 'replace' && merge !== 'known');
+  const gauges = columns.filter(([, , merge]) => merge === 'replace' || merge === 'known');
+  const selected = columns.map(([column, , merge]) => {
+    if (column === 'period_start') return 'bucket.bucket_start AS period_start';
+    if (merge === 'replace' || merge === 'known') return `last.${column}`;
+    return `bucket.${column}`;
+  });
+  const idFilter = idCount ? ` AND ${idColumn} IN (${Array(idCount).fill('?').join(', ')})` : '';
+  const bucketColumns = [
+    ...groupKeys,
+    'period_start - period_start % ? AS bucket_start',
+    'MAX(period_start) AS last_period',
+    ...aggregates.map(([column, , merge]) => `${aggregateExpression(column, merge as 'add' | 'max' | { weightedBy: string })} AS ${column}`)
+  ];
+  const lastJoin = ['last.period_start = bucket.last_period', ...groupKeys.map(key => `last.${key} = bucket.${key}`)];
+  return (
+    `WITH bucket AS (SELECT ${bucketColumns.join(', ')} FROM ${table} WHERE period_start >= ? AND period_start < ?${idFilter} ` +
+    `GROUP BY ${[...groupKeys, 'bucket_start'].join(', ')}) ` +
+    `SELECT ${selected.join(', ')} FROM bucket${gauges.length ? ` JOIN ${table} last ON ${lastJoin.join(' AND ')}` : ''} ` +
+    `ORDER BY ${['bucket.bucket_start', ...groupKeys.map(key => `bucket.${key}`)].join(', ')};`
   );
 };
 
@@ -243,6 +301,40 @@ export default class MetricsHistoryRepository {
         statement.run(...columns.map(([, field, , kind]) => toSqlite(row[field], kind)), seq);
       }
     })();
+  }
+
+  /** The engine metrics of a time range, grouped into buckets (see MetricsHistorySearchParam) */
+  findEngineMetrics(searchParams: MetricsHistorySearchParam): Array<EngineMetricsPeriod> {
+    return this.find(ENGINE_METRICS_HISTORY_TABLE, ENGINE_COLUMNS, 'period_start', { ...searchParams, ids: [] });
+  }
+
+  /** The warnings and errors of a time range by scope, grouped into buckets, of the scopes whose id is given (all when none is) */
+  findLogCounts(searchParams: MetricsHistorySearchParam): Array<LogCountsPeriod> {
+    return this.find(LOG_COUNTS_HISTORY_TABLE, LOG_COUNTS_COLUMNS, 'scope_id', searchParams);
+  }
+
+  findSouthMetrics(searchParams: MetricsHistorySearchParam): Array<SouthMetricsPeriod> {
+    return this.find(SOUTH_METRICS_HISTORY_TABLE, SOUTH_COLUMNS, 'south_id', searchParams);
+  }
+
+  findNorthMetrics(searchParams: MetricsHistorySearchParam): Array<NorthMetricsPeriod> {
+    return this.find(NORTH_METRICS_HISTORY_TABLE, NORTH_COLUMNS, 'north_id', searchParams);
+  }
+
+  findHistoryQueryMetrics(searchParams: MetricsHistorySearchParam): Array<HistoryQueryMetricsPeriod> {
+    return this.find(HISTORY_QUERY_METRICS_HISTORY_TABLE, HISTORY_QUERY_COLUMNS, 'history_query_id', searchParams);
+  }
+
+  private find<T>(table: string, columns: Columns<T>, idColumn: string, searchParams: MetricsHistorySearchParam): Array<T> {
+    const start = toMillis(searchParams.start);
+    const end = toMillis(searchParams.end);
+    if (start === null || end === null || searchParams.bucketDuration <= 0) return [];
+    const rows = this.database
+      .prepare(readQuery(table, columns, idColumn, searchParams.ids.length))
+      .all(searchParams.bucketDuration, start, end, ...searchParams.ids) as Array<Record<string, unknown>>;
+    return rows.map(
+      row => Object.fromEntries(columns.map(([column, field, , kind]) => [field, fromSqlite(row[column], kind)])) as unknown as T
+    );
   }
 
   /**
