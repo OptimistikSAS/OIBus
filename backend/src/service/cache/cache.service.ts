@@ -6,6 +6,7 @@ import { pipeline } from 'node:stream/promises';
 
 import { DateTime } from 'luxon';
 
+import type { Instant } from '../../../shared/model/common/types';
 import {
   CacheContentUpdateCommand,
   CacheMetadata,
@@ -586,6 +587,11 @@ export default class CacheService {
     const removed = this.queue[idx];
     this.queue.splice(idx, 1);
     this.decrementQueueCounters(removed.metadata);
+  }
+
+  /** The number of contents waiting to be sent, and the creation time of the oldest one (the queue is sorted oldest first) */
+  getQueueState(): { contents: number; oldestCreatedAt: Instant | null } {
+    return { contents: this.queue.length, oldestCreatedAt: this.queue[0]?.metadata.createdAt ?? null };
   }
 
   getNumberOfElementsInQueue(): number {

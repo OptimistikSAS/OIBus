@@ -127,13 +127,14 @@ describe('EngineDetailComponent', () => {
     await expect.element(tester.settingRows.nth(1)).toMatchTextContent('File levelTrace');
     await expect.element(tester.settingRows.nth(2)).toMatchTextContent('Loki levelError');
     await expect.element(tester.settingRows.nth(3)).toMatchTextContent('Audit log retention90 daysView the audit log');
-    await expect.element(tester.settingRows.nth(4)).toMatchTextContent('ProtocolHTTP');
-    await expect.element(tester.settingRows.nth(5)).toMatchTextContent('Port2223');
-    await expect.element(tester.settingRows.nth(6)).toMatchTextContent('Authentication duration7 days');
+    await expect.element(tester.settingRows.nth(4)).toMatchTextContent('Metrics history retention30 days');
+    await expect.element(tester.settingRows.nth(5)).toMatchTextContent('ProtocolHTTP');
+    await expect.element(tester.settingRows.nth(6)).toMatchTextContent('Port2223');
+    await expect.element(tester.settingRows.nth(7)).toMatchTextContent('Authentication duration7 days');
     // no address allowed: the entry is hidden
-    await expect.element(tester.settingRows.nth(7)).toMatchTextContent('Content endpointsDisabled');
-    await expect.element(tester.settingRows.nth(8)).toMatchTextContent('Proxy serverEnabled on port 8888');
-    await expect.element(tester.settingRows).toHaveLength(9);
+    await expect.element(tester.settingRows.nth(8)).toMatchTextContent('Content endpointsDisabled');
+    await expect.element(tester.settingRows.nth(9)).toMatchTextContent('Proxy serverEnabled on port 8888');
+    await expect.element(tester.settingRows).toHaveLength(10);
     // the pages of the resources shared by the connectors, with their number
     await expect
       .element(tester.root.getByCss('#scan-mode-count'))
@@ -294,11 +295,12 @@ describe('EngineDetailComponent', () => {
     await expect.element(tester.root.getByCss('#web-server-protocol')).toMatchTextContent('HTTPS (/etc/oibus.crt)');
   });
 
-  test('should display a disabled proxy server and no audit retention duration', async () => {
+  test('should display a disabled proxy server and no retention durations', async () => {
     engineService.getEngineSettings.mockReturnValue(
       of(
         buildEngineSettings({
           auditRetentionDuration: null,
+          metricsRetentionDuration: null,
           proxyServer: {
             ...engineSettings.proxyServer,
             enabled: false,
@@ -311,9 +313,10 @@ describe('EngineDetailComponent', () => {
     const tester = new EngineDetailComponentTester();
 
     await expect.element(tester.root.getByCss('#audit-retention-duration')).toHaveTextContent('0 days');
-    await expect.element(tester.settingRows.nth(8)).toMatchTextContent('Proxy serverDisabled');
+    await expect.element(tester.root.getByCss('#metrics-retention-duration')).toHaveTextContent('0 days');
+    await expect.element(tester.settingRows.nth(9)).toMatchTextContent('Proxy serverDisabled');
     // the upstream proxy and the addresses allowed on a disabled proxy server are not displayed
-    await expect.element(tester.settingRows).toHaveLength(9);
+    await expect.element(tester.settingRows).toHaveLength(10);
   });
 
   test('should display the upstream proxy the proxy server forwards to', async () => {

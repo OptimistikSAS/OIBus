@@ -161,6 +161,7 @@ export default class ConfigTransferBuilderService {
       ignoreRemoteUpdate: info.ignoreRemoteUpdate,
       settings: {
         auditRetentionDuration: engine.auditRetentionDuration,
+        metricsRetentionDuration: engine.metricsRetentionDuration,
         general: {
           name: engine.general.name,
           description: engine.general.description
@@ -190,6 +191,7 @@ export default class ConfigTransferBuilderService {
         },
         logger: {
           auditRetentionDuration: engine.auditRetentionDuration,
+          metricsRetentionDuration: engine.metricsRetentionDuration,
           console: {
             level: engine.logger.console.level
           },

@@ -2286,6 +2286,7 @@ const engineCommand: EngineSettingsCommandDTO = {
     description: 'updated description'
   },
   auditRetentionDuration: null,
+  metricsRetentionDuration: null,
   webServer: {
     port: 2223,
     authTokenDuration: '7d'
@@ -2304,6 +2305,7 @@ const engineCommand: EngineSettingsCommandDTO = {
   },
   logger: {
     auditRetentionDuration: 90,
+    metricsRetentionDuration: 30,
     console: {
       level: 'silent'
     },
@@ -2361,6 +2363,7 @@ const engineProxyCommand: EngineProxyCommandDTO = {
 
 const engineLoggerCommand: EngineLoggerCommandDTO = {
   auditRetentionDuration: 90,
+  metricsRetentionDuration: 30,
   console: {
     level: 'silent'
   },

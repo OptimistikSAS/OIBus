@@ -2394,6 +2394,8 @@
       "title": "Journalisation et audit",
       "audit-retention-duration": "Durée de conservation des journaux d'audit",
       "audit-retention-duration-hint": "Nombre de jours pendant lesquels les entrées du journal d'audit sont conservées avant d'être supprimées. 0 = conserver indéfiniment.",
+      "metrics-retention-duration": "Durée de conservation de l'historique des métriques",
+      "metrics-retention-duration-hint": "Nombre de jours pendant lesquels l'historique des métriques (moteur, avertissements et erreurs journalisés, connecteurs) est conservé avant d'être supprimé. 0 = conserver indéfiniment.",
       "console": {
         "level": "Niveau console"
       },

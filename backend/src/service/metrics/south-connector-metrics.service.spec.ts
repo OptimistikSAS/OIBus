@@ -115,4 +115,70 @@ describe('SouthConnectorMetricsService', () => {
     assert.ok(offEvents.includes('add-values'));
     assert.ok(offEvents.includes('add-file'));
   });
+
+  it('should count what happened during the period and start again once taken', () => {
+    southMock.metricsEvent.emit('add-values', {
+      numberOfValuesRetrieved: 3,
+      lastValueRetrieved: null,
+      newestValueTimestamp: '2021-01-01T23:00:00.000Z'
+    });
+    southMock.metricsEvent.emit('add-values', { numberOfValuesRetrieved: 4, lastValueRetrieved: null, newestValueTimestamp: null });
+    southMock.metricsEvent.emit('add-values', {
+      numberOfValuesRetrieved: 1,
+      lastValueRetrieved: null,
+      newestValueTimestamp: '2021-01-01T22:00:00.000Z'
+    });
+    southMock.metricsEvent.emit('add-file', { lastFileRetrieved: 'file.csv' });
+    southMock.metricsEvent.emit('run-complete', { runDuration: 300, failed: false });
+    southMock.metricsEvent.emit('run-complete', { runDuration: 100, failed: true });
+    // run-end only follows the most recent run, the history counts every run
+    southMock.metricsEvent.emit('run-end', { lastRunDuration: 100 });
+    service.resetMetrics();
+
+    assert.deepStrictEqual(service.takePeriodCounters(), {
+      valuesRetrieved: 8,
+      filesRetrieved: 1,
+      runCount: 2,
+      runFailures: 1,
+      runDurationMax: 300,
+      newestValueTimestamp: '2021-01-01T23:00:00.000Z',
+      lastRetrieval: testData.constants.dates.FAKE_NOW,
+      disconnections: 0,
+      connectedDuration: 0
+    });
+    // The last retrieval is kept from one period to the next
+    assert.deepStrictEqual(service.takePeriodCounters(), {
+      valuesRetrieved: 0,
+      filesRetrieved: 0,
+      runCount: 0,
+      runFailures: 0,
+      runDurationMax: null,
+      newestValueTimestamp: null,
+      lastRetrieval: testData.constants.dates.FAKE_NOW,
+      disconnections: 0,
+      connectedDuration: 0
+    });
+  });
+
+  it('should follow the connection of the connector during the period', () => {
+    southMock.metricsEvent.emit('connect', { lastConnection: testData.constants.dates.FAKE_NOW });
+    mock.timers.tick(10_000);
+    // A lost connection
+    southMock.metricsEvent.emit('disconnect', { expected: false });
+    mock.timers.tick(5_000);
+    // A failed connection attempt is not a lost connection
+    southMock.metricsEvent.emit('disconnect', { expected: false });
+    southMock.metricsEvent.emit('connect', { lastConnection: testData.constants.dates.FAKE_NOW });
+    mock.timers.tick(20_000);
+
+    assert.partialDeepStrictEqual(service.takePeriodCounters(), { disconnections: 1, connectedDuration: 30_000 });
+
+    mock.timers.tick(15_000);
+    // A stop is not a lost connection
+    southMock.metricsEvent.emit('disconnect', { expected: true });
+    mock.timers.tick(15_000);
+
+    assert.partialDeepStrictEqual(service.takePeriodCounters(), { disconnections: 0, connectedDuration: 15_000 });
+    assert.partialDeepStrictEqual(service.takePeriodCounters(), { disconnections: 0, connectedDuration: 0 });
+  });
 });
