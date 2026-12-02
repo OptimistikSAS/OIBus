@@ -5,6 +5,7 @@ import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 
 import { CertificateDTO } from '@oibus/shared/api/certificate.model';
 
+import { AuditInfoComponent } from '../../shared/audit-info/audit-info.component';
 import { ClipboardCopyDirective } from '../../shared/clipboard-copy-directive';
 import { DatetimePipe } from '../../shared/datetime.pipe';
 import { UsageListComponent } from '../../shared/usages/usage-list.component';
@@ -20,7 +21,16 @@ import { CertificateKeyPipe } from '../certificate-key.pipe';
   templateUrl: './certificate-detail-modal.component.html',
   styleUrl: './certificate-detail-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslateDirective, TranslatePipe, DatetimePipe, CertificateKeyPipe, ClipboardCopyDirective, NgbTooltip, UsageListComponent]
+  imports: [
+    TranslateDirective,
+    TranslatePipe,
+    DatetimePipe,
+    CertificateKeyPipe,
+    ClipboardCopyDirective,
+    NgbTooltip,
+    UsageListComponent,
+    AuditInfoComponent
+  ]
 })
 export class CertificateDetailModalComponent {
   private readonly modal = inject(NgbActiveModal);

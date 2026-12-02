@@ -53,7 +53,7 @@
           <span class="fa-solid fa-chevron-right" aria-hidden="true"></span>
         </span>
         @if (metrics?.engine; as engineMetrics) {
-          <dl class="home-engine-metrics">
+          <dl class="oib-key-metrics home-engine-metrics">
             <div>
               <dt translate="home.engine.cpu"></dt>
               <dd id="engine-cpu">{{ engineMetrics.processCpuUsageInstant | percent: '1.0-1' }}</dd>

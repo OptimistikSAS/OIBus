@@ -668,8 +668,6 @@
           },
           "confirm-deletion-unused": "Êtes-vous sûr de vouloir supprimer le transformateur personnalisé {{ name }} ?",
           "detail-tooltip": "Afficher le détail de {{ name }}",
-          "created-by": "Créé par",
-          "updated-by": "Modifié par",
           "no-options": "Aucune option",
           "copy-code": "Copier le code dans le presse-papiers"
         },
@@ -2443,7 +2441,10 @@
       "external": "Mémoire externe (min / actuel / max)",
       "array-buffer": "Tampon de tableau (min / actuel / max)",
       "reset-metrics": "Réinitialiser les métriques",
-      "since": "depuis {{ date }}"
+      "since": "depuis {{ date }}",
+      "cpu": "CPU",
+      "memory": "RAM",
+      "advanced": "Métriques avancées"
     },
     "scan-mode": {
       "list": "Modes de scan",
@@ -2504,7 +2505,6 @@
         "separator": ", ",
         "day-separator": ", "
       },
-      "created-by": "Créé par",
       "created-at": "Créé le",
       "updated-at": "Mis à jour le",
       "cron-meaning": "Signification du cron :",
@@ -2533,7 +2533,6 @@
         "cache": "Déclenchement du cache"
       },
       "delete-used": "Utilisé par {{ count }} : choisissez-leur un autre mode de scan avant de le supprimer",
-      "updated-by": "Modifié par",
       "meaning": "Signification",
       "activation-window": "Fenêtre d'activation",
       "always-active": "Toujours active",
@@ -2557,7 +2556,6 @@
       "description": "Description",
       "expiry": "Expire",
       "certificate": "Certificat",
-      "created-by": "Créé par",
       "created-at": "Créé le",
       "updated-at": "Mis à jour le",
       "regenerate-certificate": "Régénérer le certificat",
@@ -2622,7 +2620,6 @@
       },
       "search": "Rechercher par nom, sujet, émetteur ou empreinte",
       "none-matching": "Aucun certificat ne correspond à la recherche et aux filtres",
-      "updated-by": "Modifié par",
       "subject-and-issuer": "Sujet / émetteur",
       "subject": "Sujet",
       "issuer": "Émetteur",
@@ -3666,8 +3663,6 @@
       "permissions": {
         "title": "Permissions des commandes OIAnalytics",
         "info": "Ce qu'OIAnalytics est autorisé à faire faire à cet OIBus, regroupé selon ce que cela met en jeu. Importer une configuration complète la remplace entièrement : cela nécessite toutes les permissions de Configuration et Gérer les accès.",
-        "all": "Tout",
-        "none": "Aucun",
         "remote-update-disabled": "La mise à jour à distance est désactivée sur cet OIBus (démarré avec --ignoreRemoteUpdate), la permission Mettre à jour la version ne peut donc pas être accordée.",
         "partial": "Partiellement accordée : une mise à jour d'OIBus a changé les commandes que couvre cette permission, elle est donc affichée retirée. Enregistrer applique ce réglage à toutes ces commandes.",
         "group": {
@@ -4040,7 +4035,8 @@
     "metrics": "Métriques",
     "filtered-count": "{{shown}} sur {{total}}",
     "reset-filters": "Réinitialiser les filtres",
-    "section-link": "Lien vers cette section"
+    "section-link": "Lien vers cette section",
+    "general": "Général"
   },
   "duration-pipe": {
     "long": {

@@ -70,7 +70,8 @@ inbound access to the OIBus machine.
 The permissions tell which commands OIAnalytics is allowed to make this OIBus execute. They are grouped by what they
 put at risk: a command OIBus is not allowed to execute is marked as errored. OIAnalytics can revoke a permission (with
 the **Update registration settings** command), but it can never grant one: a permission revoked remotely can only be
-granted again from OIBus.
+granted again from OIBus. The checkbox next to the name of a group grants or revokes all its permissions at once; it is
+partly checked when only some of them are granted.
 
 | Group              | Permission                  | Commands                                                                                                                                                                                       | Default |
 | ------------------ | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |

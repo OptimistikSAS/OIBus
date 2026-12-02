@@ -39,15 +39,11 @@ class RegisterOibusModalComponentTester {
   readonly operate = this.root.getByRole('switch', { name: 'Operate' });
   readonly configureDataFlow = this.root.getByRole('switch', { name: 'Data flow' });
   readonly diagnostics = this.root.getByRole('switch', { name: 'Diagnostics' });
-  readonly permissions = this.root.getByCss('[formgroupname="commandPermissions"] input[type="checkbox"]');
-  readonly allowAllLifecycle = this.root.getByCss('#allow-all-lifecycle');
-  readonly allowNoneLifecycle = this.root.getByCss('#allow-none-lifecycle');
-  readonly allowAllConfiguration = this.root.getByCss('#allow-all-configuration');
-  readonly allowNoneConfiguration = this.root.getByCss('#allow-none-configuration');
-  readonly allowAllSecurity = this.root.getByCss('#allow-all-security');
-  readonly allowNoneSecurity = this.root.getByCss('#allow-none-security');
-  readonly allowAllData = this.root.getByCss('#allow-all-data');
-  readonly allowNoneData = this.root.getByCss('#allow-none-data');
+  readonly permissions = this.root.getByCss('[formgroupname="commandPermissions"] input[role="switch"]');
+  readonly lifecycleGroup = this.root.getByRole('checkbox', { name: 'Lifecycle', exact: true });
+  readonly configurationGroup = this.root.getByRole('checkbox', { name: 'Configuration', exact: true });
+  readonly securityGroup = this.root.getByRole('checkbox', { name: 'Security', exact: true });
+  readonly dataGroup = this.root.getByRole('checkbox', { name: 'Data and equipment', exact: true });
   readonly remoteUpdateDisabled = this.root.getByCss('#remote-update-disabled');
   readonly testButton = this.root.getByRole('button', { name: 'Test connection' });
   readonly testSuccess = this.root.getByCss('#test-success');
@@ -346,39 +342,37 @@ describe('RegisterOibusModalComponent', () => {
       );
   });
 
-  test('should allow all or none of the permissions of a group', async () => {
+  test('should allow or revoke all the permissions of a group with its checkbox', async () => {
     const tester = new RegisterOibusModalComponentTester();
     tester.fixture.componentInstance.prepare(registration, 'register', false);
-    await expect.element(tester.allowAllLifecycle).toBeDisabled();
-    await expect.element(tester.allowNoneLifecycle).toBeEnabled();
+    await expect.element(tester.lifecycleGroup).toBeChecked();
+    await expect.element(tester.lifecycleGroup).not.toBePartiallyChecked();
 
-    await tester.allowNoneLifecycle.click();
+    await tester.lifecycleGroup.click();
 
-    await expect.element(tester.allowNoneLifecycle).toBeDisabled();
-    await expect.element(tester.allowAllLifecycle).toBeEnabled();
+    await expect.element(tester.lifecycleGroup).not.toBeChecked();
     await expect.element(tester.updateVersion).not.toBeChecked();
     await expect.element(tester.operate).not.toBeChecked();
     // the other groups are left untouched
     await expect.element(tester.configureDataFlow).toBeChecked();
-    await expect.element(tester.allowAllConfiguration).toBeDisabled();
 
+    // only some permissions allowed: the group is mixed, and its checkbox allows all of them
     await tester.operate.click();
-    await expect.element(tester.operate).toBeChecked();
-    await expect.element(tester.allowNoneLifecycle).toBeEnabled();
+    await expect.element(tester.lifecycleGroup).toBePartiallyChecked();
+    await tester.lifecycleGroup.click();
+    await expect.element(tester.lifecycleGroup).toBeChecked();
+    await expect.element(tester.updateVersion).toBeChecked();
 
-    await tester.allowNoneConfiguration.click();
-    await tester.allowNoneSecurity.click();
-    await tester.allowNoneData.click();
-    await tester.allowNoneLifecycle.click();
+    for (const group of [tester.lifecycleGroup, tester.configurationGroup, tester.securityGroup, tester.dataGroup]) {
+      await group.click();
+    }
     for (const checkbox of tester.permissions.elements()) {
       expect(checkbox).not.toBeChecked();
     }
 
-    await tester.allowAllLifecycle.click();
-    await tester.allowAllConfiguration.click();
-    await tester.allowAllSecurity.click();
-    await tester.allowAllData.click();
-    await expect.element(tester.allowAllLifecycle).toBeDisabled();
+    for (const group of [tester.lifecycleGroup, tester.configurationGroup, tester.securityGroup, tester.dataGroup]) {
+      await group.click();
+    }
     for (const checkbox of tester.permissions.elements()) {
       expect(checkbox).toBeChecked();
     }
@@ -391,11 +385,13 @@ describe('RegisterOibusModalComponent', () => {
     await expect.element(tester.remoteUpdateDisabled).toBeInTheDocument();
     await expect.element(tester.updateVersion).toBeDisabled();
     await expect.element(tester.updateVersion).not.toBeChecked();
-    // the locked permission is ignored by the group buttons
-    await expect.element(tester.allowAllLifecycle).toBeDisabled();
+    // the locked permission is ignored by the group checkbox
+    await expect.element(tester.lifecycleGroup).toBeChecked();
 
-    await tester.allowNoneLifecycle.click();
-    await tester.allowAllLifecycle.click();
+    await tester.lifecycleGroup.click();
+    await expect.element(tester.operate).not.toBeChecked();
+    await tester.lifecycleGroup.click();
+    await expect.element(tester.operate).toBeChecked();
     await expect.element(tester.updateVersion).not.toBeChecked();
     await tester.saveButton.click();
 

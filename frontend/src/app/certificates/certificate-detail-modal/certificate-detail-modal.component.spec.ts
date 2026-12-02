@@ -18,7 +18,7 @@ class CertificateDetailModalComponentTester {
   readonly fixture = TestBed.createComponent(CertificateDetailModalComponent);
   readonly componentInstance = this.fixture.componentInstance;
   readonly root = page.elementLocator(this.fixture.nativeElement);
-  readonly title = this.root.getByRole('heading');
+  readonly title = this.root.getByRole('heading', { level: 4 });
   readonly revocation = this.root.getByCss('#revocation');
   readonly subject = this.root.getByCss('#subject');
   readonly issuer = this.root.getByCss('#issuer');
@@ -26,7 +26,7 @@ class CertificateDetailModalComponentTester {
   readonly subjectAltNames = this.root.getByCss('#subject-alt-names li');
   readonly chain = this.root.getByCss('#chain li');
   readonly usages = this.root.getByCss('#usages li');
-  readonly created = this.root.getByCss('#created');
+  readonly auditInfo = this.root.getByCss('#audit-info');
   readonly closeButton = this.root.getByRole('button', { name: 'Close' }).last();
 }
 
@@ -60,11 +60,11 @@ describe('CertificateDetailModalComponent', () => {
     await expect.element(tester.chain.first()).toMatchTextContent('Issued by CN=Root CA, O=Plant, C=FR');
     await expect.element(tester.chain.first()).toMatchTextContent('01:02');
     await expect.element(tester.usages).toHaveLength(2);
-    await expect.element(tester.root.getByTestId('usages-south')).toMatchTextContent('South (1)');
+    await expect.element(tester.root.getByTestId('usages-south')).toMatchTextContent('South1');
     await expect.element(tester.usages.first()).toMatchTextContent('OPC UA southTrust');
     await expect.element(tester.root.getByTestId('usages-engine')).toMatchTextContent('oia.example.comOIAnalytics registrationTrust');
     await expect.element(tester.root.getByRole('link', { name: 'OPC UA south' })).toHaveAttribute('href', '/south/southId');
-    await expect.element(tester.created).toMatchTextContent('Admin');
+    await expect.element(tester.auditInfo).toBeVisible();
   });
 
   test('should show who revoked a certificate, when and why', async () => {

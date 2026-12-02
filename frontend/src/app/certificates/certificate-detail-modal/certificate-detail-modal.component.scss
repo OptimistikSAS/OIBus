@@ -1,6 +1,20 @@
+@import '../../../common';
+
+// the certificate or the host key, in a light frame as the code of a transformer
 .oib-pem {
   max-height: 12rem;
   overflow: auto;
+  padding: 0.75rem 1rem;
+  border: 1px solid $lightGrey;
+  border-radius: 0.5rem;
+  background-color: $veryLightGrey;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+// the chain, from the certificate to its root: each certificate under the previous one
+#chain {
+  li + li {
+    margin-top: 0.5rem;
+  }
 }

@@ -1,23 +1,43 @@
+@import '../../../../common';
+
 .test-error-message {
   overflow-wrap: break-word;
 }
 
-// a group of permissions: its light title, underlined, with the buttons allowing all or none of them on its right
+// a group of permissions: its title, underlined, labels the checkbox allowing or revoking all of them
 .permission-group + .permission-group {
   margin-top: 1rem;
 }
 
 .permission-group-header {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 0.5rem;
+  min-height: 0;
+  padding-left: 0;
   padding-bottom: 0.25rem;
   margin-bottom: 0.5rem;
   border-bottom: 1px solid var(--bs-border-color);
 
-  .oib-group-title {
+  // yellow when all or some of the permissions are allowed, as their switches
+  .form-check-input {
+    float: none;
     margin: 0;
+    cursor: pointer;
+
+    &:checked,
+    &:indeterminate {
+      background-color: $yellow;
+      border-color: $yellow;
+    }
+  }
+
+  // above the labels of the permissions (1rem, medium): larger and bolder
+  label.oib-group-title {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: $darkGrey;
+    cursor: pointer;
   }
 }

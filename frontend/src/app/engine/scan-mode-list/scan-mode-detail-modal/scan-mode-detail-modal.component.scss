@@ -1,0 +1,19 @@
+@import '../../../../common';
+
+// the next executions side by side, as the times of the list
+.next-executions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding: 0.125rem 0.5rem;
+    border: 1px solid $lightGrey;
+    border-radius: 0.5rem;
+    background-color: $veryLightGrey;
+    font-variant-numeric: tabular-nums;
+  }
+}

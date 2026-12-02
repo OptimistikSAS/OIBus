@@ -54,7 +54,7 @@ describe('TransformerDetailModalComponent', () => {
       })
     );
 
-    await expect.element(tester.root.getByRole('heading')).toHaveTextContent(transformer.name);
+    await expect.element(tester.root.getByRole('heading', { level: 4 })).toHaveTextContent(transformer.name);
     await expect.element(tester.root.getByCss('#timeout')).toHaveTextContent('2000 ms');
     await expect.element(tester.root.getByCss('#options')).toMatchTextContent('prefix');
     await expect.element(tester.root.getByCss('#code')).toHaveTextContent('return input;');
