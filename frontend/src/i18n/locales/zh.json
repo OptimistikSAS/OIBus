@@ -2409,14 +2409,14 @@
     },
     "logger": {
       "title": "日志与审计",
-      "audit-retention-duration": "审计日志保留期",
-      "audit-retention-duration-hint": "审计日志条目在被清除前保留的天数。0 表示永久保留。",
+      "audit-retention-duration": "审计追踪保留期",
+      "audit-retention-duration-hint": "审计追踪条目在被清除前保留的天数。0 表示永久保留。",
       "metrics-retention-duration": "指标历史保留期",
       "metrics-retention-duration-hint": "指标历史（引擎、记录的警告和错误、连接器）在被清除前保留的天数。0 表示永久保留。",
       "level": "级别",
       "interval": "发送间隔",
       "retention": "本地保留",
-      "retention-hint": "OIBus 在其数据文件夹中保存并在监控页面上显示的内容：其日志、审计日志和指标历史。",
+      "retention-hint": "OIBus 在其数据文件夹中保存并在监控页面上显示的内容：其日志、审计追踪和指标历史。",
       "console": {
         "title": "控制台",
         "level": "控制台级别",
@@ -2461,7 +2461,7 @@
       },
       "loggers": "日志器",
       "all-silent": "所有日志器均为静默",
-      "view-audit-log": "查看审计日志",
+      "view-audit-log": "查看审计追踪",
       "view-logs": "查看日志",
       "view-metrics": "查看指标历史"
     },
@@ -3387,7 +3387,7 @@
     }
   },
   "audit": {
-    "none": "未找到审计日志",
+    "none": "未找到审计追踪",
     "history-modal": {
       "title": "审计历史",
       "loading": "正在加载审计历史……",
@@ -3403,7 +3403,7 @@
       }
     },
     "tooltips": {
-      "view": "查看审计日志详情",
+      "view": "查看审计追踪详情",
       "entity-id": "ID：{{id}}",
       "deleted-entity": "已删除的实体（ID：{{id}}）"
     },

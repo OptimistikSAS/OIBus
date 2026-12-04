@@ -4,12 +4,12 @@
 </div>
 <div class="modal-body">
   <!--
-    The retention of what OIBus keeps (its logs, audit log and metrics history), then one section per transport. The labels
+    The retention of what OIBus keeps (its logs, audit trail and metrics history), then one section per transport. The labels
     of a transport don't repeat it, which only screen readers announce (e.g. "Loki" before "Sending interval": &ngsp; keeps
     the space Angular would remove).
   -->
   <form id="engine-logger-form" [formGroup]="form" (ngSubmit)="save()">
-    <!-- Local retention: the logs of the Logs page, the audit log and the metrics history -->
+    <!-- Local retention: the logs of the Logs page, the audit trail and the metrics history -->
     <h5 class="oib-section-title" translate="engine.logger.retention"></h5>
     <div class="form-text mb-2" translate="engine.logger.retention-hint"></div>
     <ng-container formGroupName="logParameters">

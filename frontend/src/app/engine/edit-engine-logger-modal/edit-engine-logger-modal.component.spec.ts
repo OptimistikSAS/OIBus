@@ -19,7 +19,7 @@ import { EditEngineLoggerModalComponent } from './edit-engine-logger-modal.compo
 class EditEngineLoggerModalTester {
   readonly fixture = TestBed.createComponent(EditEngineLoggerModalComponent);
   readonly root = page.elementLocator(this.fixture.nativeElement);
-  readonly auditRetentionDuration = this.root.getByLabelText('Audit log retention');
+  readonly auditRetentionDuration = this.root.getByLabelText('Audit trail retention');
   readonly metricsRetentionDuration = this.root.getByLabelText('Metrics history retention');
   readonly consoleLevel = this.root.getByLabelText('Console Level');
   readonly fileLevel = this.root.getByLabelText('File Level');
