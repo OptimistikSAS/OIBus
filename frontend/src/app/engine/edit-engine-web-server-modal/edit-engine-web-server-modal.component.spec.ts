@@ -22,13 +22,7 @@ import { NotificationService } from '../../shared/notification.service';
 import { PortRedirectModalComponent } from '../../shared/port-redirect-modal/port-redirect-modal.component';
 import { EditEngineWebServerModalComponent } from './edit-engine-web-server-modal.component';
 
-const HTTP: EngineSettingsDTO['webServer']['https'] = {
-  enabled: false,
-  certificateSource: 'store',
-  certificateId: null,
-  certificatePath: null,
-  privateKeyPath: null
-};
+const HTTP: EngineSettingsDTO['webServer']['https'] = { enabled: false, certificateId: null };
 
 class EditEngineWebServerModalTester {
   readonly fixture = TestBed.createComponent(EditEngineWebServerModalComponent);
@@ -36,10 +30,7 @@ class EditEngineWebServerModalTester {
   readonly port = this.root.getByLabelText('Port');
   readonly authTokenDuration = this.root.getByLabelText('Authentication duration');
   readonly httpsEnabled = this.root.getByLabelText('Serve HTTPS');
-  readonly certificateSource = this.root.getByLabelText('Certificate source');
   readonly certificate = this.root.getByLabelText('Certificate', { exact: true });
-  readonly certificatePath = this.root.getByLabelText('Certificate file');
-  readonly privateKeyPath = this.root.getByLabelText('Private key file');
   readonly enableContentEndpoint = this.root.getByLabelText('Enable the content endpoints');
   readonly addWebServerAddress = this.root.getByCss('#web-server-add');
   readonly addContentEndpointAddress = this.root.getByCss('#content-endpoint-add');
@@ -97,7 +88,7 @@ describe('EditEngineWebServerModalComponent', () => {
     await expect.element(tester.port).toHaveValue(2223);
     await expect.element(tester.authTokenDuration).toHaveDisplayValue('1 day');
     await expect.element(tester.httpsEnabled).not.toBeChecked();
-    await expect.element(tester.certificateSource).not.toBeInTheDocument();
+    await expect.element(tester.certificate).not.toBeInTheDocument();
   });
 
   test('should initialize the form with the https settings', async () => {
@@ -105,9 +96,7 @@ describe('EditEngineWebServerModalComponent', () => {
     tester.initialize({ ...HTTP, enabled: true, certificateId: testData.certificates.list[1].id });
 
     await expect.element(tester.httpsEnabled).toBeChecked();
-    await expect.element(tester.certificateSource).toHaveDisplayValue('Certificate store');
     await expect.element(tester.certificate).toHaveTextContent(testData.certificates.list[1].name);
-    await expect.element(tester.certificatePath).not.toBeInTheDocument();
   });
 
   test('should default the auth token duration to 7 days on a fresh form', async () => {
@@ -315,39 +304,6 @@ describe('EditEngineWebServerModalComponent', () => {
     expect(redirectComponent.initialize).toHaveBeenCalledWith(2223, 'https');
   });
 
-  test('should enable https with certificate files', async () => {
-    engineService.updateEngineWebServer.mockReturnValue(of({ needsRedirect: true, newPort: 2223, newProtocol: 'https' }));
-    modalService.mockDismissedModal(createMock(PortRedirectModalComponent));
-    const tester = new EditEngineWebServerModalTester();
-    tester.initialize();
-
-    await tester.httpsEnabled.click();
-    await tester.certificateSource.selectOptions('Files');
-    await expect.element(tester.certificate).not.toBeInTheDocument();
-    await tester.certificatePath.fill('/etc/oibus/oibus.crt');
-    await tester.saveButton.click();
-
-    // the private key file is required
-    expect(engineService.updateEngineWebServer).not.toHaveBeenCalled();
-
-    await tester.privateKeyPath.fill('/etc/oibus/oibus.key');
-    await tester.saveButton.click();
-
-    expect(engineService.updateEngineWebServer).toHaveBeenCalledWith({
-      port: 2223,
-      authTokenDuration: '1d',
-      https: {
-        enabled: true,
-        certificateSource: 'file',
-        certificateId: null,
-        certificatePath: '/etc/oibus/oibus.crt',
-        privateKeyPath: '/etc/oibus/oibus.key'
-      },
-      allowedAddresses: [],
-      contentEndpoint: { enabled: false, allowedAddresses: [] }
-    });
-  });
-
   test('should tell when the store has no certificate', async () => {
     certificateService.list.mockReturnValue(of([]));
     const tester = new EditEngineWebServerModalTester();
@@ -359,11 +315,11 @@ describe('EditEngineWebServerModalComponent', () => {
   test('should disable https, keeping its certificate settings', async () => {
     engineService.updateEngineWebServer.mockReturnValue(of({ needsRedirect: true, newPort: 2223, newProtocol: 'http' }));
     modalService.mockDismissedModal(createMock(PortRedirectModalComponent));
-    const https = { ...HTTP, enabled: true, certificateSource: 'file' as const, certificatePath: 'oibus.crt', privateKeyPath: 'oibus.key' };
+    const https = { enabled: true, certificateId: testData.certificates.list[1].id };
     const tester = new EditEngineWebServerModalTester();
     tester.initialize(https);
 
-    await expect.element(tester.certificatePath).toHaveValue('oibus.crt');
+    await expect.element(tester.certificate).toHaveTextContent(testData.certificates.list[1].name);
     await tester.httpsEnabled.click();
     await tester.saveButton.click();
 

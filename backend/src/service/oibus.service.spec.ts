@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import fs from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
@@ -472,20 +471,7 @@ describe('OIBus Service', () => {
 
   describe('web server https', () => {
     const certificate = { ...testData.certificates.list[0], privateKey: 'encrypted key', certificateChain: 'ca chain' };
-    const storeHttps = {
-      enabled: true,
-      certificateSource: 'store' as const,
-      certificateId: certificate.id,
-      certificatePath: null,
-      privateKeyPath: null
-    };
-    const fileHttps = {
-      enabled: true,
-      certificateSource: 'file' as const,
-      certificateId: null,
-      certificatePath: 'oibus.crt',
-      privateKeyPath: '/etc/oibus/oibus.key'
-    };
+    const storeHttps = { enabled: true, certificateId: certificate.id };
 
     const withHttps = (https: EngineSettings['webServer']['https']): EngineSettings => ({
       ...testData.engine.settings,
@@ -529,8 +515,7 @@ describe('OIBus Service', () => {
 
     for (const [label, https] of [
       ['https is disabled', { ...storeHttps, enabled: false, certificateId: null }],
-      ['a certificate is selected', storeHttps],
-      ['the certificate is read from files', fileHttps]
+      ['a certificate is selected', storeHttps]
     ] as const) {
       it(`should not generate a certificate for the web server when ${label}`, async () => {
         engineRepository.get.mock.mockImplementation(() => withHttps(https));
@@ -542,53 +527,29 @@ describe('OIBus Service', () => {
       });
     }
 
-    it('should read the certificate, its chain and its decrypted private key from the store', async () => {
+    it('should read the certificate, its chain and its decrypted private key from the store', () => {
       certificateService.getKeyPair.mock.mockImplementation(() => toKeyPair(certificate));
 
-      const credentials = await service.getWebServerCredentials(storeHttps);
+      const credentials = service.getWebServerCredentials(storeHttps);
 
       assert.deepStrictEqual(credentials, { cert: `${certificate.certificate}\nca chain`, key: 'encrypted key' });
       assert.deepStrictEqual(certificateService.getKeyPair.mock.calls[0].arguments, [certificate.id, 'server-authentication']);
       assert.deepStrictEqual(utilsCertificateExports.assertTlsCredentials.mock.calls[0].arguments, [credentials.cert, credentials.key]);
     });
 
-    it('should reject a certificate of the store that is not found or has no private key', async () => {
-      await assert.rejects(
+    it('should reject a certificate of the store that is not found or has no private key', () => {
+      assert.throws(
         () => service.getWebServerCredentials(storeHttps),
         new OIBusValidationError(`Certificate "${certificate.id}" not found`)
       );
-      await assert.rejects(
+      assert.throws(
         () => service.getWebServerCredentials({ ...storeHttps, certificateId: null }),
         new OIBusValidationError('Certificate "null" not found')
       );
       certificateService.getKeyPair.mock.mockImplementation(() => toKeyPair({ ...certificate, privateKey: '' }));
-      await assert.rejects(
+      assert.throws(
         () => service.getWebServerCredentials(storeHttps),
         new OIBusValidationError(`Certificate "${certificate.name}" has no private key`)
-      );
-    });
-
-    it('should read the certificate and private key from files, relative to the data folder', async () => {
-      const readFile = mock.method(fs, 'readFile', async (filePath: string) => `content of ${filePath}`);
-
-      const credentials = await service.getWebServerCredentials(fileHttps);
-
-      assert.deepStrictEqual(readFile.mock.calls[0].arguments, [path.resolve('oibus.crt'), 'utf8']);
-      assert.deepStrictEqual(readFile.mock.calls[1].arguments, [path.resolve('/etc/oibus/oibus.key'), 'utf8']);
-      assert.deepStrictEqual(credentials, {
-        cert: `content of ${path.resolve('oibus.crt')}`,
-        key: `content of ${path.resolve('/etc/oibus/oibus.key')}`
-      });
-    });
-
-    it('should reject a file that cannot be read', async () => {
-      mock.method(fs, 'readFile', async () => {
-        throw new Error('ENOENT');
-      });
-
-      await assert.rejects(
-        () => service.getWebServerCredentials(fileHttps),
-        new OIBusValidationError('Unable to read the certificate file "oibus.crt": ENOENT')
       );
     });
 
@@ -1203,7 +1164,7 @@ describe('OIBus Service', () => {
           },
           database: {
             level: engineSettings.logger.database.level,
-            maxNumberOfLogs: engineSettings.logger.database.maxNumberOfLogs
+            retention: engineSettings.logger.database.retention
           },
 
           loki: {

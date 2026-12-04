@@ -1,4 +1,5 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Router, Routes } from '@angular/router';
 
 import { authenticationGuard, passwordChangeGuard } from './auth/authentication.guard';
 import { UnsavedChangesGuard } from './shared/unsaved-changes.guard';
@@ -110,17 +111,27 @@ export const ROUTES: Routes = [
         loadComponent: () => import('./certificates/certificate-store.component').then(m => m.CertificateStoreComponent)
       },
       {
-        path: 'logs',
-        loadComponent: () => import('./logs/logs.component').then(m => m.LogsComponent)
-      },
-      {
         path: 'monitoring',
-        loadComponent: () => import('./monitoring/monitoring.component').then(m => m.MonitoringComponent)
+        loadComponent: () => import('./monitoring/monitoring-page/monitoring-page.component').then(m => m.MonitoringPageComponent),
+        children: [
+          { path: '', pathMatch: 'full', redirectTo: 'metrics' },
+          {
+            path: 'metrics',
+            loadComponent: () => import('./monitoring/monitoring.component').then(m => m.MonitoringComponent)
+          },
+          {
+            path: 'logs',
+            loadComponent: () => import('./logs/logs.component').then(m => m.LogsComponent)
+          },
+          {
+            path: 'audit',
+            loadComponent: () => import('./audit/audit-list.component').then(m => m.AuditListComponent)
+          }
+        ]
       },
-      {
-        path: 'audit',
-        loadComponent: () => import('./audit/audit-list.component').then(m => m.AuditListComponent)
-      },
+      // the pages the Monitoring page replaced, their search kept
+      { path: 'logs', redirectTo: ({ queryParams }) => inject(Router).createUrlTree(['/monitoring/logs'], { queryParams }) },
+      { path: 'audit', redirectTo: ({ queryParams }) => inject(Router).createUrlTree(['/monitoring/audit'], { queryParams }) },
       {
         path: 'about',
         loadComponent: () => import('./about/about.component').then(m => m.AboutComponent)

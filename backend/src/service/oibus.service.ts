@@ -1,5 +1,4 @@
 import { EventEmitter } from 'node:events';
-import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
@@ -148,7 +147,7 @@ export default class OIBusService {
    */
   private async createWebServerCertificateIfMissing(): Promise<void> {
     const webServer = this.getEngineSettings().webServer;
-    if (!webServer.https.enabled || webServer.https.certificateSource !== 'store' || webServer.https.certificateId) {
+    if (!webServer.https.enabled || webServer.https.certificateId) {
       return;
     }
     try {
@@ -214,7 +213,7 @@ export default class OIBusService {
       oldEngineSettings
     );
     this.assertRemoteAddressStaysAllowed(engineCommand.webServer, remoteAddress);
-    await this.assertWebServerCanStart(oldEngineSettings.webServer, engineCommand.webServer);
+    this.assertWebServerCanStart(oldEngineSettings.webServer, engineCommand.webServer);
 
     this.engineRepository.update(engineCommand, updatedBy);
     const settings = this.getEngineSettings();
@@ -257,7 +256,7 @@ export default class OIBusService {
     }
     const webServerCommand = toEngineWebServerCommand(command, oldEngineSettings.webServer);
     this.assertRemoteAddressStaysAllowed(webServerCommand, remoteAddress);
-    await this.assertWebServerCanStart(oldEngineSettings.webServer, webServerCommand);
+    this.assertWebServerCanStart(oldEngineSettings.webServer, webServerCommand);
     this.engineRepository.updateWebServer(webServerCommand, updatedBy);
     const result = this.restartWebServerIfChanged(oldEngineSettings.webServer, this.getEngineSettings().webServer);
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
@@ -284,20 +283,13 @@ export default class OIBusService {
     }
   }
 
-  async getWebServerCredentials(https: WebServerHttpsSettings): Promise<{ cert: string; key: string }> {
-    let cert: string;
-    let key: string;
-    if (https.certificateSource === 'store') {
-      const keyPair = this.getStoreKeyPair(https.certificateId);
-      if (!keyPair.privateKey) {
-        throw new OIBusValidationError(`Certificate "${keyPair.name}" has no private key`);
-      }
-      cert = [keyPair.certificate, keyPair.certificateChain].filter(Boolean).join('\n');
-      key = keyPair.privateKey;
-    } else {
-      cert = await readPemFile(https.certificatePath, 'certificate');
-      key = await readPemFile(https.privateKeyPath, 'private key');
+  getWebServerCredentials(https: WebServerHttpsSettings): { cert: string; key: string } {
+    const keyPair = this.getStoreKeyPair(https.certificateId);
+    if (!keyPair.privateKey) {
+      throw new OIBusValidationError(`Certificate "${keyPair.name}" has no private key`);
     }
+    const cert = [keyPair.certificate, keyPair.certificateChain].filter(Boolean).join('\n');
+    const key = keyPair.privateKey;
     assertTlsCredentials(cert, key);
     return { cert, key };
   }
@@ -320,9 +312,9 @@ export default class OIBusService {
    * When the web server is about to restart with HTTPS, checks that its certificate can be loaded: the settings are
    * rejected rather than leaving the web server unable to serve HTTPS (it then falls back to HTTP).
    */
-  private async assertWebServerCanStart(previous: EngineSettings['webServer'], next: EngineSettings['webServer']): Promise<void> {
+  private assertWebServerCanStart(previous: EngineSettings['webServer'], next: EngineSettings['webServer']): void {
     if (next.https.enabled && webServerChanged(previous, next)) {
-      await this.getWebServerCredentials(next.https);
+      this.getWebServerCredentials(next.https);
     }
   }
 
@@ -702,7 +694,7 @@ export const toEngineSettingsDTO = (engineSettings: EngineSettings, getUserInfo:
       },
       database: {
         level: engineSettings.logger.database.level,
-        maxNumberOfLogs: engineSettings.logger.database.maxNumberOfLogs
+        retention: { ...engineSettings.logger.database.retention }
       },
 
       loki: {
@@ -729,14 +721,6 @@ export const toEngineSettingsDTO = (engineSettings: EngineSettings, getUserInfo:
 /** Whether the web server must restart: the authentication token duration is read at each sign in. */
 const webServerChanged = (previous: EngineSettings['webServer'], next: EngineSettings['webServer']): boolean =>
   previous.port !== next.port || JSON.stringify(previous.https) !== JSON.stringify(next.https);
-
-const readPemFile = async (filePath: string | null, description: string): Promise<string> => {
-  try {
-    return await fs.readFile(path.resolve(filePath!), 'utf8');
-  } catch (error: unknown) {
-    throw new OIBusValidationError(`Unable to read the ${description} file "${filePath}": ${(error as Error).message}`);
-  }
-};
 
 /** An empty secret in an API command keeps the current one; a new one is encrypted. */
 const encryptedOrCurrent = (secret: string | null | undefined, current: string | null): string | null =>

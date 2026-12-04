@@ -42,7 +42,6 @@ const auditEntry: AuditLogDTO = {
 class MonitoringComponentTester {
   readonly fixture = TestBed.createComponent(MonitoringComponent);
   readonly root = page.elementLocator(this.fixture.nativeElement);
-  readonly title = this.root.getByRole('heading', { level: 1 });
   readonly sections = this.root.getByRole('heading', { level: 5 });
   readonly preset = this.root.getByLabelText('Time range');
   readonly refresh = this.root.getByRole('button', { name: 'Refresh' });
@@ -110,7 +109,6 @@ describe('MonitoringComponent', () => {
   test('should show the metrics history of the last day by section', async () => {
     const tester = new MonitoringComponentTester();
 
-    await expect.element(tester.title).toHaveTextContent('Monitoring');
     await expect.element(tester.sections).toHaveLength(5);
     expect(tester.sections.elements().map(element => element.textContent)).toEqual([
       'Engine',

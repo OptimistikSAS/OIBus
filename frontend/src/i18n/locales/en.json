@@ -211,7 +211,11 @@
     }
   },
   "monitoring": {
-    "title": "Monitoring",
+    "tabs": {
+      "metrics": "Metrics",
+      "logs": "Logs",
+      "audit": "Audit"
+    },
     "truncated-markers": "Only the {{ count }} latest configuration changes of the time range are marked on the charts.",
     "top-entities": "{{ title }} (top {{ count }} of {{ total }})",
     "sections": {
@@ -497,14 +501,12 @@
     "north-list": "North",
     "south-list": "South",
     "history-queries": "History",
-    "logs": "Logs",
     "monitoring": "Monitoring",
     "about": "About",
     "version": "Version: {{ version }}",
     "account": {
       "logout": "Logout",
       "settings": "Settings",
-      "audit": "Audit",
       "title": "Account"
     },
     "tooltips": {
@@ -881,21 +883,13 @@
       },
       "https": "HTTPS",
       "https-enabled": "Serve HTTPS",
-      "certificate-source": "Certificate source",
-      "certificate-sources": {
-        "store": "Certificate store",
-        "file": "Files"
-      },
       "certificate": "Certificate",
       "no-certificate": "No certificate in the store: create one from the list, or import one in the certificates section of this page.",
-      "certificate-path": "Certificate file",
-      "private-key-path": "Private key file",
       "content-endpoint": "Content endpoints",
       "content-endpoint-enabled": "Enable the content endpoints",
       "content-endpoint-hint": "Lets external systems push files and JSON content to the Norths through the OIBus API (/api/content). When disabled, these calls are rejected and the OIBus API is not offered as a transformer source.",
       "content-endpoint-allowed-addresses": "Allowed on the content endpoints",
       "content-endpoint-allowed-addresses-hint": "The remote addresses allowed to push content, checked instead of the ones of the web server. Local connections are always allowed.",
-      "file-hint": "PEM files (the certificate may be followed by its CA chain, the private key must not be encrypted). A relative path is resolved from the OIBus data folder.",
       "allowed-addresses-hint": "The remote addresses allowed to reach the web interface and the API of OIBus, the content endpoints excepted. Local connections are always allowed. An address is an IP address (192.168.1.10) or a range in CIDR notation (192.168.1.0/24, fd00::/8).",
       "protocol": "Protocol"
     },
@@ -920,35 +914,51 @@
       "audit-retention-duration-hint": "Number of days audit log entries are kept before being pruned. 0 = keep forever.",
       "metrics-retention-duration": "Metrics history retention",
       "metrics-retention-duration-hint": "Number of days the metrics history (engine, logged warnings and errors, connectors) is kept before being pruned. 0 = keep forever.",
+      "level": "Level",
+      "interval": "Sending interval",
+      "retention": "Local retention",
+      "retention-hint": "What OIBus keeps in its data folder and displays on the Monitoring page: its logs, the audit log and the metrics history.",
       "console": {
-        "level": "Console level"
+        "title": "Console",
+        "level": "Console level",
+        "hint": "Logs written to the standard output of the OIBus process."
       },
       "file": {
+        "title": "File",
         "level": "File level",
+        "hint": "Log files written in the logs folder of the data folder (journal.log), rotated when they reach their maximum size.",
         "max-file-size": "Max file size",
         "number-of-files": "Number of files"
       },
       "database": {
-        "title": "Database",
-        "level": "Database level",
-        "max-number-of-logs": "Max number of logs"
+        "level": "OIBus log level",
+        "retention": "Log retention",
+        "retention-hint": "How long the logs are kept, by level: older logs are removed every hour.",
+        "error": "Errors and warnings",
+        "info": "Info",
+        "debug": "Debug",
+        "trace": "Trace"
       },
       "loki": {
+        "title": "Loki",
         "level": "Loki level",
-        "interval": "Loki interval",
-        "address": "Loki url",
-        "username": "Loki username",
-        "password": "Loki password"
+        "hint": "Logs pushed to a Loki server.",
+        "address": "URL",
+        "username": "Username",
+        "password": "Password"
       },
       "oia": {
+        "title": "OIAnalytics",
         "level": "OIAnalytics level",
-        "interval": "OIAnalytics interval"
+        "hint": "Logs sent to OIAnalytics, once OIBus is registered."
       },
       "syslog": {
+        "title": "Syslog",
         "level": "Syslog level",
-        "host": "Syslog host",
-        "port": "Syslog port",
-        "protocol": "Syslog protocol"
+        "hint": "Logs sent to a syslog server.",
+        "host": "Host",
+        "port": "Port",
+        "protocol": "Protocol"
       },
       "loggers": "Loggers",
       "all-silent": "All loggers are silent",
@@ -3782,7 +3792,6 @@
     }
   },
   "audit": {
-    "title": "Audit",
     "none": "No audit log found",
     "history-modal": {
       "title": "Audit history",

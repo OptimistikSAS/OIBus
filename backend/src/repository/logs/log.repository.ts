@@ -188,6 +188,17 @@ export default class LogRepository {
   };
 
   /**
+   * Deletes at most `limit` logs of the given levels logged before a date (an ISO instant), the oldest first. Returns the
+   * number of logs deleted: fewer than `limit` when none is left to delete.
+   */
+  deleteOlderThan = (levels: Array<LogLevel>, before: string, limit: number): number => {
+    const query =
+      `DELETE FROM ${LOG_TABLE} WHERE rowid IN (SELECT rowid FROM ${LOG_TABLE} ` +
+      `WHERE timestamp < ? AND level IN (${levels.map(() => '?')}) ORDER BY timestamp LIMIT ?);`;
+    return this.database.prepare(query).run(before, ...levels, limit).changes;
+  };
+
+  /**
    * Deletes the logs of a connector or history query, by chunks: called from the main thread, a single statement deleting
    * hundreds of thousands of logs would block OIBus for seconds.
    */

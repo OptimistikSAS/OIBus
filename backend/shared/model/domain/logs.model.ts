@@ -21,6 +21,51 @@ export const LOG_LEVELS = ['silent', 'error', 'warn', 'info', 'debug', 'trace'] 
 export type LogLevel = (typeof LOG_LEVELS)[number];
 
 /**
+ * How long the logs stored by OIBus (shown on the Monitoring page) are kept, in days, by level: the most verbose levels are
+ * usually kept the shortest.
+ */
+export interface LogRetention {
+  /**
+   * Days the errors and warnings are kept.
+   * @example 90
+   */
+  error: number;
+
+  /**
+   * Days the info logs are kept.
+   * @example 30
+   */
+  info: number;
+
+  /**
+   * Days the debug logs are kept.
+   * @example 7
+   */
+  debug: number;
+
+  /**
+   * Days the trace logs are kept.
+   * @example 1
+   */
+  trace: number;
+}
+
+/**
+ * The retention of the logs of a new OIBus, or of one upgraded from a version where they were limited by number.
+ */
+export const DEFAULT_LOG_RETENTION: LogRetention = { error: 90, info: 30, debug: 7, trace: 1 };
+
+/**
+ * The levels of the logs each retention applies to.
+ */
+export const LOG_RETENTION_LEVELS: Record<keyof LogRetention, Array<LogLevel>> = {
+  error: ['error', 'warn'],
+  info: ['info'],
+  debug: ['debug'],
+  trace: ['trace']
+};
+
+/**
  * Represents an item associated with log entries.
  * An item is a data point or query within a south connector.
  */
