@@ -4,12 +4,12 @@ sidebar_position: 7
 
 # Piste d'audit
 
-OIBus enregistre une entrée de journal d'audit chaque fois qu'une entité de configuration est créée, modifiée ou
+OIBus enregistre une entrée dans la piste d'audit chaque fois qu'une entité de configuration est créée, modifiée ou
 supprimée, afin que vous puissiez voir qui a changé quoi, et quand.
 
 ## Ce qui est audité {#what-gets-audited}
 
-Chaque entrée du journal d'audit enregistre :
+Chaque entrée de la piste d'audit enregistre :
 
 | Champ                  | Description                                                                                                               |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------- |
@@ -35,8 +35,8 @@ indiquer qu'il a changé.
 
 ### L'onglet Audit {#the-audit-page}
 
-Ouvrez l'onglet **Audit** de la page [Supervision](./monitoring.mdx), ou cliquez sur **Voir le journal d'audit** dans la
-section **Journalisation et audit** de la page du moteur, pour voir chaque entrée du journal d'audit sur l'ensemble de
+Ouvrez l'onglet **Audit** de la page [Supervision](./monitoring.mdx), ou cliquez sur **Voir la piste d'audit** dans la
+section **Journalisation et audit** de la page du moteur, pour voir chaque entrée de la piste d'audit sur l'ensemble de
 l'instance OIBus. Filtrez par **Type d'entité**, **Action**, et une plage de dates
 **Début**/**Fin** (la dernière semaine par défaut), puis cliquez sur l'icône 🔍 de n'importe quelle ligne pour
 ouvrir son historique complet.
@@ -72,6 +72,6 @@ ligne pour voir ce qui a changé, selon l'un des trois modes (basculez entre eux
 
 ## Rétention {#retention}
 
-Les entrées du journal d'audit sont conservées pendant un nombre configurable de jours avant d'être
-automatiquement purgées — voir **Durée de conservation des journaux d'audit** sous
+Les entrées de la piste d'audit sont conservées pendant un nombre configurable de jours avant d'être
+automatiquement purgées — voir **Durée de conservation de la piste d'audit** sous
 [Paramètres de journalisation](./engine-settings.mdx#logging-parameters).

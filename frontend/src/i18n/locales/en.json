@@ -935,14 +935,14 @@
     },
     "logger": {
       "title": "Logging and audit",
-      "audit-retention-duration": "Audit log retention",
-      "audit-retention-duration-hint": "Number of days audit log entries are kept before being pruned. 0 = keep forever.",
+      "audit-retention-duration": "Audit trail retention",
+      "audit-retention-duration-hint": "Number of days audit trail entries are kept before being pruned. 0 = keep forever.",
       "metrics-retention-duration": "Metrics history retention",
       "metrics-retention-duration-hint": "Number of days the metrics history (engine, logged warnings and errors, connectors) is kept before being pruned. 0 = keep forever.",
       "level": "Level",
       "interval": "Sending interval",
       "retention": "Local retention",
-      "retention-hint": "What OIBus keeps in its data folder and displays on the Monitoring page: its logs, the audit log and the metrics history.",
+      "retention-hint": "What OIBus keeps in its data folder and displays on the Monitoring page: its logs, the audit trail and the metrics history.",
       "console": {
         "title": "Console",
         "level": "Console level",
@@ -987,7 +987,7 @@
       },
       "loggers": "Loggers",
       "all-silent": "All loggers are silent",
-      "view-audit-log": "View the audit log",
+      "view-audit-log": "View the audit trail",
       "view-logs": "View the logs",
       "view-metrics": "View the metrics history"
     },
@@ -3822,7 +3822,7 @@
     }
   },
   "audit": {
-    "none": "No audit log found",
+    "none": "No audit trail entry found",
     "history-modal": {
       "title": "Audit history",
       "loading": "Loading audit history…",
@@ -3838,7 +3838,7 @@
       }
     },
     "tooltips": {
-      "view": "View audit log details",
+      "view": "View audit trail entry details",
       "entity-id": "ID: {{id}}",
       "deleted-entity": "Deleted entity (ID: {{id}})"
     },

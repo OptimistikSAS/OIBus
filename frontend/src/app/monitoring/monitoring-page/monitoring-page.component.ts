@@ -7,7 +7,7 @@ import { TranslateDirective } from '@ngx-translate/core';
 const MONITORING_TABS = ['metrics', 'logs', 'audit'] as const;
 
 /**
- * The Monitoring page: what OIBus keeps of its activity (the metrics history, the logs and the audit log), one tab each.
+ * The Monitoring page: what OIBus keeps of its activity (the metrics history, the logs and the audit trail), one tab each.
  */
 @Component({
   selector: 'oib-monitoring-page',
