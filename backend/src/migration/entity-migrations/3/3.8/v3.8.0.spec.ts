@@ -2,6 +2,7 @@ import { describe, it, before, after, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { Knex } from 'knex';
+import { runCustomTransformerRow } from '../../../../tests/utils/custom-transformer-test-utils';
 import { buildSchemaBefore, createMigrationFileCloneHarness } from '../../../../tests/utils/migration-test-utils';
 import { up, down } from './v3.8.0';
 
@@ -459,11 +460,11 @@ describe('Entity migration v3.8.0', () => {
             connector_id: 'so-mqtt',
             scan_mode_id: 'sm1',
             name: 'i2',
-            // differs only by topic and otherFields (both stripped for grouping) -> groups with i1
+            // differs only by topic (stripped for grouping) -> groups with i1
             settings: JSON.stringify({
               topic: 't/2',
               valueType: 'json',
-              jsonPayload: { ...jsonPayload, otherFields: [{ name: 'r', path: 'quality.1' }] }
+              jsonPayload: { ...jsonPayload, otherFields: [{ name: 'q', path: 'quality.0' }] }
             })
           })
         );
@@ -499,13 +500,13 @@ describe('Entity migration v3.8.0', () => {
       const links = await db('north_transformers_items').select('*');
       assert.strictEqual(links.length, 6);
 
-      // group settings stored as options must drop topic and jsonPayload.otherFields
+      // group settings stored as options must drop topic and keep jsonPayload.otherFields
       const jsonInstance = instances.find(i => JSON.parse(i.options).valueType === 'json');
       assert.ok(jsonInstance);
       const options = JSON.parse(jsonInstance.options);
       assert.strictEqual(options.topic, undefined);
       assert.ok(options.jsonPayload);
-      assert.strictEqual(options.jsonPayload.otherFields, undefined);
+      assert.deepEqual(options.jsonPayload.otherFields, [{ name: 'q', path: 'quality.0' }]);
       assert.strictEqual(options.jsonPayload.dataArrayPath, 'data.items');
 
       // south item settings reduced to just the topic
@@ -540,7 +541,7 @@ describe('Entity migration v3.8.0', () => {
           pointIdOrigin: 'oibus',
           valuePath: 'value',
           useArray: false,
-          otherFields: [{ name: 'name', path: 'data.name' }]
+          otherFields: []
         },
         valueType: 'json'
       };
@@ -582,7 +583,7 @@ describe('Entity migration v3.8.0', () => {
         const options = JSON.parse(instance.options);
         const links = await db('north_transformers_items').where('id', instance.id).select('item_id');
         itemsByOrigin.set(options.jsonPayload.timestampOrigin, links.map(link => link.item_id).sort());
-        assert.strictEqual(options.jsonPayload.otherFields, undefined);
+        assert.deepEqual(options.jsonPayload.otherFields, []);
         if (options.jsonPayload.timestampOrigin === 'payload') {
           assert.deepEqual(options.jsonPayload.timestampPayload, { timestampPath: 'ts', timestampType: 'iso-string' });
         } else {
@@ -593,6 +594,97 @@ describe('Entity migration v3.8.0', () => {
         payload: ['p1', 'p2'],
         oibus: ['o1', 'o2', 'o3', 'o4']
       });
+    });
+
+    it('keeps the other fields of MQTT items in the transformer options, and adds them to the values', async () => {
+      const jsonPayload = {
+        useArray: false,
+        valuePath: 'value',
+        pointIdOrigin: 'oibus',
+        timestampOrigin: 'oibus',
+        timestampPayload: null
+      };
+      const withFields = {
+        valueType: 'json',
+        jsonPayload: {
+          ...jsonPayload,
+          otherFields: [
+            { name: 'name', path: 'topic' },
+            { name: 'Name 2', path: 'Name 2' }
+          ]
+        }
+      };
+      const items: Array<[string, object]> = [
+        ['f1', withFields],
+        ['f2', withFields],
+        // differs from f1/f2 only by otherFields -> separate instances
+        ['n1', { valueType: 'json', jsonPayload: { ...jsonPayload, otherFields: null } }],
+        ['o1', { valueType: 'json', jsonPayload: { ...jsonPayload, otherFields: [{ name: 'name', path: 'topic' }] } }]
+      ];
+
+      await seed(async () => {
+        await db('scan_modes').insert(scanModeRow('sm1', 'sm1'));
+        await db('south_connectors').insert(southRow({ id: 'so-mqtt', name: 'so-mqtt', type: 'mqtt' }));
+        for (const [id, settings] of items) {
+          await db('south_items').insert(
+            southItemRow({
+              id,
+              connector_id: 'so-mqtt',
+              scan_mode_id: 'sm1',
+              name: id,
+              settings: JSON.stringify({ topic: `t/${id}`, ...settings })
+            })
+          );
+        }
+        await db('north_connectors').insert(northRow({ id: 'no-1', name: 'no-1', type: 'file-writer' }));
+        await db('subscription').insert({ north_connector_id: 'no-1', south_connector_id: 'so-mqtt' });
+      });
+
+      await up(db);
+
+      const mqttTransformer = await db('transformers').where({ type: 'custom', name: 'mqtt-transformer' }).first();
+      const instances = await db('north_transformers').where('transformer_id', mqttTransformer.id);
+      const optionsByItems = new Map<string, { jsonPayload: { otherFields: Array<{ name: string; path: string }> } }>();
+      for (const instance of instances) {
+        const links = await db('north_transformers_items').where('id', instance.id).select('item_id');
+        optionsByItems.set(
+          links
+            .map(link => link.item_id)
+            .sort()
+            .join(','),
+          JSON.parse(instance.options)
+        );
+      }
+      assert.deepEqual([...optionsByItems.keys()].sort(), ['f1,f2', 'n1', 'o1']);
+      assert.deepEqual(optionsByItems.get('f1,f2')!.jsonPayload.otherFields, withFields.jsonPayload.otherFields);
+      assert.deepEqual(optionsByItems.get('n1')!.jsonPayload.otherFields, []);
+      assert.deepEqual(optionsByItems.get('o1')!.jsonPayload.otherFields, [{ name: 'name', path: 'topic' }]);
+
+      // the other fields can be edited in the transformer options
+      const jsonPayloadAttribute = JSON.parse(mqttTransformer.custom_manifest).attributes.find(
+        (attribute: { key: string }) => attribute.key === 'jsonPayload'
+      );
+      const otherFieldsAttribute = jsonPayloadAttribute.attributes.find((attribute: { key: string }) => attribute.key === 'otherFields');
+      assert.strictEqual(otherFieldsAttribute.type, 'array');
+      assert.deepEqual(
+        otherFieldsAttribute.rootAttribute.attributes.map((attribute: { key: string }) => attribute.key),
+        ['name', 'path']
+      );
+
+      // the transformer adds each other field to the values, as 3.7 did
+      const message = JSON.stringify({ value: 12, topic: 'site/line', 'Name 2': 'second name' });
+      const content = [{ timestamp: '2026-01-01T00:00:00.000Z', message, item: { name: 'f1', topic: 't/f1' } }];
+      assert.deepEqual(await runCustomTransformerRow(mqttTransformer, content, optionsByItems.get('f1,f2')!), [
+        { pointId: 'f1', timestamp: '2026-01-01T00:00:00.000Z', data: { value: 12, name: 'site/line', 'Name 2': 'second name' } }
+      ]);
+      assert.deepEqual(await runCustomTransformerRow(mqttTransformer, content, optionsByItems.get('n1')!), [
+        { pointId: 'f1', timestamp: '2026-01-01T00:00:00.000Z', data: { value: 12 } }
+      ]);
+      // options of an instance created before other fields were supported
+      const { otherFields: _otherFields, ...legacyJsonPayload } = optionsByItems.get('n1')!.jsonPayload;
+      assert.deepEqual(await runCustomTransformerRow(mqttTransformer, content, { valueType: 'json', jsonPayload: legacyJsonPayload }), [
+        { pointId: 'f1', timestamp: '2026-01-01T00:00:00.000Z', data: { value: 12 } }
+      ]);
     });
 
     it('populates item historian fields and groups items for a historian south', async () => {
