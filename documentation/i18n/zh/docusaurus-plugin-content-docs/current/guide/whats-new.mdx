@@ -84,6 +84,7 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
 - [**授予 OIAnalytics 的权限**](./installation/oianalytics.mdx#command-permissions)数量更少，并按其风险分组（数据流、连接数据源、缓存、诊断、设定值……），而不是每个命令一个权限。升级时，只有当某个权限所包含的所有旧权限都已授予时，该权限才会被授予。
 - 界面和文档提供**法语和中文**版本，文档内嵌于 OIBus 中并带有独立的搜索功能，可离线阅读。
 - 界面重新设计：连接器、历史查询和项按步骤创建和编辑，详情页显示设置摘要，表格的列宽可以调整。
+- [**Docker 镜像**](./installation/installation.mdx)体积减半，基于 distroless 基础镜像构建，`docker stop` 会让 OIBus 正常停止，而不是将其强制终止。
 
 ## 修复 {#fixes}
 
@@ -103,6 +104,9 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
 ## 升级之前 {#before-upgrading}
 
 - **备份 OIBus 的数据文件夹**：迁移不可逆。
+- **Docker**：镜像不再包含 shell 和包管理器。在容器中运行的命令（`docker exec ... sh`）将无法使用；添加系统软件包的镜像
+  （`FROM ghcr.io/optimistiksas/oibus` 后 `RUN apt-get install ...`）需改为基于自己的基础镜像构建，并将 OIBus 复制进去
+  （`COPY --from=ghcr.io/optimistiksas/oibus:<tag> /app/OIBus /app/OIBus`）。
 - **检查 North 连接器的转换器**：升级时，North 连接器以前无转换器接收的数据会经由等效的转换器路由，但从此以后，
   没有转换器的数据将被丢弃。
 - **调整自定义转换器**：读取或写入时间值的自定义转换器现在读取或写入扁平记录（`{ pointId, timestamp, value }`，
