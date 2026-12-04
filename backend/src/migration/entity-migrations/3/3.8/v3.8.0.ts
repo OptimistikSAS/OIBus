@@ -362,10 +362,15 @@ async function migrateSubscriptionsToTransformers(knex: Knex): Promise<void> {
     const southConnectors = await trx(SOUTH_CONNECTORS_TABLE).select('id', 'type');
     const oldNorthTransformers = await trx(NORTH_TRANSFORMERS_TABLE).select('*');
     const oldHistoryTransformers = await trx(HISTORY_QUERY_TRANSFORMERS_TABLE).select('*');
+    const northConnectors = await trx(NORTH_CONNECTORS_TABLE).select('id');
     const isoTransformer = await trx(TRANSFORMERS_TABLE).where('function_name', 'iso').first();
+    const ignoreTransformer = await trx(TRANSFORMERS_TABLE).where('function_name', 'ignore').first();
 
     if (!isoTransformer) {
       throw new Error('ISO transformer not found in database.');
+    }
+    if (!ignoreTransformer) {
+      throw new Error('Ignore transformer not found in database.');
     }
 
     // 2. Map History Transformers (Simply generate new IDs for existing rows)
@@ -399,6 +404,36 @@ async function migrateSubscriptionsToTransformers(knex: Knex): Promise<void> {
         source_south_south_id: south.id,
         source_south_group_id: null
       });
+    }
+
+    // 3b. Keep the subscriptions exclusive. Before 3.8, a north with subscriptions received only the
+    // souths it was subscribed to, and a north without any received every south. Since 3.8, every
+    // north receives every south, and only an ignore transformer drops a south's data: add one for
+    // each existing south a subscribed north was not subscribed to. Subscriptions to deleted souths
+    // never counted (they were read joined on the souths): a north with only those received every south.
+    const subscribedSouthsByNorth = new Map<string, Set<string>>();
+    for (const sub of subscriptions) {
+      if (!southConnectors.some(south => south.id === sub.south_connector_id)) continue; // Ignore orphaned subscriptions
+      if (!subscribedSouthsByNorth.has(sub.north_connector_id)) {
+        subscribedSouthsByNorth.set(sub.north_connector_id, new Set());
+      }
+      subscribedSouthsByNorth.get(sub.north_connector_id)!.add(sub.south_connector_id);
+    }
+    for (const [northId, subscribedSouths] of subscribedSouthsByNorth) {
+      if (!northConnectors.some(north => north.id === northId)) continue; // Ignore orphaned subscriptions
+      for (const south of southConnectors) {
+        if (subscribedSouths.has(south.id)) continue;
+        newNorthTransformers.push({
+          id: generateRandomId(6),
+          north_id: northId,
+          transformer_id: ignoreTransformer.id,
+          options: null,
+          source_type: 'south',
+          source_api_data_source_id: null,
+          source_south_south_id: south.id,
+          source_south_group_id: null
+        });
+      }
     }
 
     // 4. Drop the old tables (This instantly removes old schemas, data, and constraints safely)
