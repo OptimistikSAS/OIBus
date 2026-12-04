@@ -2380,7 +2380,32 @@
       "forward-proxy-username": "用户名",
       "forward-proxy-password": "密码",
       "allowed-addresses-hint": "允许使用代理服务器的远程地址。始终允许本地连接。地址可以是 IP 地址（192.168.1.10）或 CIDR 表示法的地址范围（192.168.1.0/24、fd00::/8）。",
-      "forward-proxy": "上游代理"
+      "forward-proxy": "上游代理",
+      "connection": "连接",
+      "https": "HTTPS",
+      "https-enabled": "提供 HTTPS",
+      "https-hint": "客户端随后通过 TLS（https:// 代理 URL）访问代理服务器，代理服务器出示证书存储中的此证书。",
+      "certificate": "证书",
+      "protocol": "协议",
+      "certificate-validation": {
+        "title": "上游代理证书验证",
+        "standard": "标准",
+        "trusted": "受信任的证书"
+      },
+      "trusted-certificate-id": "受信任的证书",
+      "trusted-certificate-hint": "证书存储中的证书颁发机构，用于验证上游代理的证书及其主机名；或上游代理本身的证书。",
+      "test-upstream": "测试上游代理",
+      "test-upstream-hint": "仅连接到上游代理：不会向其发送任何内容，包括其凭据。",
+      "test-upstream-success": "上游代理可以访问",
+      "test-upstream-error": "测试上游代理时出错",
+      "server-trust": {
+        "title": "上游代理的身份",
+        "status-message": {
+          "unknown": "上游代理的证书无法通过验证：在信任其身份之前，OIBus 拒绝向其转发请求。",
+          "changed": "上游代理的证书无法通过受信任证书的验证：它可能已续订，或者有其他服务器冒充上游代理。在信任此身份之前，OIBus 拒绝向其转发请求。"
+        },
+        "trusted-in-form": "已信任上游代理的身份：保存设置时，其证书将添加到证书存储并被选中。"
+      }
     },
     "logger": {
       "title": "日志与审计",
@@ -2436,7 +2461,9 @@
       },
       "loggers": "日志器",
       "all-silent": "所有日志器均为静默",
-      "view-audit-log": "查看审计日志"
+      "view-audit-log": "查看审计日志",
+      "view-logs": "查看日志",
+      "view-metrics": "查看指标历史"
     },
     "monitoring": {
       "title": "指标",
@@ -2679,6 +2706,8 @@
           "north": "North",
           "history-query": "历史查询",
           "web-server": "Web 服务器",
+          "proxy-server": "代理服务器",
+          "forward-proxy": "上游代理",
           "registration": "OIAnalytics 注册"
         }
       },
@@ -2695,6 +2724,7 @@
         "reason": "原因（可选）",
         "button": "吊销",
         "web-server": "Web 服务器正使用此证书提供 HTTPS：吊销前请在那里选择其他证书",
+        "proxy-server": "代理服务器正使用此证书提供 HTTPS：吊销前请在那里选择其他证书",
         "registration": "OIAnalytics 注册正使用此证书验证 OIAnalytics：吊销前请在那里选择其他证书"
       },
       "reinstate": {

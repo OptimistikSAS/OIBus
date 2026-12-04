@@ -181,9 +181,12 @@ export default class ConfigTransferBuilderService {
           port: engine.proxyServer.port,
           username: engine.proxyServer.username,
           password: null,
+          https: { ...engine.proxyServer.https },
           forward: {
             enabled: engine.proxyServer.forward.enabled,
             url: engine.proxyServer.forward.url,
+            certificateValidation: engine.proxyServer.forward.certificateValidation,
+            trustedCertificateId: engine.proxyServer.forward.trustedCertificateId,
             username: engine.proxyServer.forward.username,
             password: null
           },

@@ -111,9 +111,14 @@ export interface EngineSettingsDTO extends BaseEntity {
 
     /**
      * The port for the proxy, if enabled.
-     * @example null
+     * @example 9000
      */
     port: number | null;
+
+    /**
+     * HTTPS settings: whether the proxy server serves HTTPS, with a certificate of the store, instead of HTTP.
+     */
+    https: WebServerHttpsSettings;
 
     /**
      * Upstream forward proxy settings.
@@ -130,6 +135,20 @@ export interface EngineSettingsDTO extends BaseEntity {
        * @example null
        */
       url: string | null;
+
+      /**
+       * How the certificate of an `https://` upstream proxy is validated: `standard` (the public certification authorities),
+       * or `trusted` (against `trustedCertificateId`).
+       * @example "standard"
+       */
+      certificateValidation: ServerCertificateValidation;
+
+      /**
+       * The id of the trusted certificate of the store the certificate of the upstream proxy is validated against (a
+       * certification authority, or the certificate of the proxy itself), with the `trusted` validation.
+       * @example null
+       */
+      trustedCertificateId: string | null;
 
       /**
        * The username for upstream proxy authentication.
@@ -612,9 +631,15 @@ export interface EngineProxyCommandDTO {
 
   /**
    * The port for the proxy, if enabled.
-   * @example null
+   * @example 9000
    */
   port?: number | null;
+
+  /**
+   * HTTPS settings: whether the proxy server serves HTTPS, with a certificate of the store, instead of HTTP. When omitted
+   * (callers predating this setting), the current ones are kept.
+   */
+  https?: WebServerHttpsSettings;
 
   /**
    * The username for proxy server authentication.
@@ -643,6 +668,26 @@ export interface EngineProxyCommandDTO {
      * @example null
      */
     url?: string | null;
+
+    /**
+     * How the certificate of an `https://` upstream proxy is validated: `standard` (the public certification authorities), or
+     * `trusted` (against `trustedCertificateId`). When omitted (callers predating this setting), the current one is kept.
+     * @example "standard"
+     */
+    certificateValidation?: ServerCertificateValidation;
+
+    /**
+     * The id of the trusted certificate of the store the certificate of the upstream proxy is validated against, with the
+     * `trusted` validation. When omitted (callers predating this setting), the current one is kept.
+     * @example null
+     */
+    trustedCertificateId?: string | null;
+
+    /**
+     * The identity of the upstream proxy trusted in the form, after a connection test: its certificate is added to the
+     * certificate store as a trusted certificate, and selected (`trustedCertificateId`). Nothing is trusted when omitted.
+     */
+    serverTrust?: ServerTrustCommandDTO;
 
     /**
      * The username for upstream proxy authentication.

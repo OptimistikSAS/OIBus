@@ -50,12 +50,19 @@ describe('CertificateRepository', () => {
     setSettings('history_queries', 'south_settings', testData.historyQueries.list[1].id, { trustedHostKeyId: certificateId });
     database.prepare(`UPDATE engines SET https_certificate_id = ?;`).run(certificateId);
     database
+      .prepare(
+        `UPDATE engines SET proxy_enabled = 1, proxy_https_enabled = 1, proxy_https_certificate_id = ?, forward_proxy_enabled = 1, ` +
+          `forward_proxy_url = 'https://upstream', forward_proxy_certificate_validation = 'trusted', forward_proxy_trusted_certificate_id = ?;`
+      )
+      .run(certificateId, certificateId);
+    database
       .prepare(`UPDATE registrations SET host = 'https://oia', certificate_validation = 'trusted', trusted_certificate_id = ?;`)
       .run(certificateId);
     const registrationHost = (database.prepare('SELECT host FROM registrations;').get() as { host: string }).host;
 
     // ordered by type, then name
     assert.deepStrictEqual(repository.findUsages(certificateId), [
+      { type: 'forward-proxy', id: null, name: testData.engine.settings.general.name, purpose: 'trust' },
       // the names in binary order
       { type: 'history-query', id: testData.historyQueries.list[1].id, name: testData.historyQueries.list[1].name, purpose: 'trust' },
       {
@@ -65,6 +72,7 @@ describe('CertificateRepository', () => {
         purpose: 'client-authentication'
       },
       { type: 'north', id: testData.north.list[0].id, name: testData.north.list[0].name, purpose: 'trust' },
+      { type: 'proxy-server', id: null, name: testData.engine.settings.general.name, purpose: 'server-authentication' },
       { type: 'registration', id: null, name: registrationHost, purpose: 'trust' },
       { type: 'south', id: testData.south.list[0].id, name: testData.south.list[0].name, purpose: 'client-authentication' },
       { type: 'south', id: testData.south.list[1].id, name: testData.south.list[1].name, purpose: 'client-authentication' },
@@ -79,7 +87,19 @@ describe('CertificateRepository', () => {
     database.prepare(`UPDATE registrations SET host = 'http://oia';`).run();
     assert.ok(!repository.findUsages(certificateId).some(usage => usage.type === 'registration'));
 
+    // without TLS, the forward proxy validates no certificate; a proxy server disabled uses none
+    database.prepare(`UPDATE engines SET forward_proxy_url = 'http://upstream';`).run();
+    assert.ok(!repository.findUsages(certificateId).some(usage => usage.type === 'forward-proxy'));
+    database.prepare(`UPDATE engines SET proxy_enabled = 0, forward_proxy_url = 'https://upstream';`).run();
+    assert.ok(!repository.findUsages(certificateId).some(usage => usage.type === 'proxy-server' || usage.type === 'forward-proxy'));
+
     database.prepare(`UPDATE engines SET https_certificate_id = NULL;`).run();
+    database
+      .prepare(
+        `UPDATE engines SET proxy_https_enabled = 0, proxy_https_certificate_id = NULL, forward_proxy_enabled = 0, forward_proxy_url = NULL, ` +
+          `forward_proxy_certificate_validation = 'standard', forward_proxy_trusted_certificate_id = NULL;`
+      )
+      .run();
     database.prepare(`UPDATE registrations SET host = 'https://oia', certificate_validation = 'standard';`).run();
     assert.ok(!repository.findUsages(certificateId).some(usage => usage.type === 'web-server' || usage.type === 'registration'));
   });

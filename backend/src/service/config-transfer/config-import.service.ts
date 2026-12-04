@@ -546,9 +546,9 @@ export default class ConfigImportService {
    * ones, and returns the new web server port and protocol when either changed (null otherwise), since
    * the UI must then be reached with them once OIBus restarts after the import.
    *
-   * HTTPS is never enabled by an import: the imported certificates have no private key, and certificate
-   * files may not exist on this machine. Restarting with a certificate it can't load, the web server
-   * would fall back to HTTP anyway; the HTTPS settings are kept for the user to enable them again.
+   * HTTPS is never enabled by an import, on the web server nor on the proxy server: the imported certificates have no
+   * private key, and certificate files may not exist on this machine. Restarting with a certificate it can't load, the web
+   * server would fall back to HTTP anyway; the HTTPS settings are kept for the user to enable them again.
    *
    * Passwords are secrets, so they are never exported. Each local one (Loki, proxy server, forward
    * proxy) is kept as long as the imported settings still target the same endpoint and user, and
@@ -585,6 +585,14 @@ export default class ConfigImportService {
     }
 
     const forward = proxy.forward ?? { enabled: false, url: null, username: null, password: null };
+    const proxyHttps = proxy.https ?? local.proxyServer.https;
+    if (proxy.enabled && proxyHttps.enabled) {
+      warnings.push(
+        'HTTPS was not enabled on the proxy server by the import (imported certificates have no private key): ' +
+          'enable it again in the engine proxy server settings once its certificate is available.'
+      );
+    }
+    proxy.https = { ...proxyHttps, enabled: false };
     const sameForward = same(forward.url, local.proxyServer.forward.url) && same(forward.username, local.proxyServer.forward.username);
     const forwardProxyPassword = sameForward ? local.proxyServer.forward.password : null;
     if (!sameForward && forward.enabled && forward.username) {

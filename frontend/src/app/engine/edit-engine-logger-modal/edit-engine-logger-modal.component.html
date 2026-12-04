@@ -28,8 +28,8 @@
         </div>
         <!-- the retention of the levels OIBus keeps logs of -->
         @if (!isLevelSilent('database')) {
-          <fieldset class="form-group" formGroupName="retention">
-            <legend class="form-label fs-6" translate="engine.logger.database.retention"></legend>
+          <fieldset class="form-group log-retention" formGroupName="retention">
+            <legend class="form-label" translate="engine.logger.database.retention"></legend>
             <div class="row">
               @for (retention of logRetentions; track retention) {
                 @if (isLogRetentionUsed(retention)) {

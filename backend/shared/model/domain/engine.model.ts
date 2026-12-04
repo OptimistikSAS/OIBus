@@ -24,18 +24,18 @@ export const WEB_SERVER_PROTOCOLS = ['http', 'https'] as const;
 export type WebServerProtocol = (typeof WEB_SERVER_PROTOCOLS)[number];
 
 /**
- * HTTPS settings of the web server.
+ * HTTPS settings of a server of OIBus: its web server, or its proxy server.
  */
 export interface WebServerHttpsSettings {
   /**
-   * Whether the web server serves HTTPS instead of HTTP.
+   * Whether the server serves HTTPS instead of HTTP.
    * @example true
    */
   enabled: boolean;
 
   /**
-   * The id of the certificate of the OIBus certificate store presented by the web server (with its private key and CA
-   * chain). Required when HTTPS is enabled.
+   * The id of the certificate of the OIBus certificate store presented by the server (with its private key and CA chain).
+   * Required when HTTPS is enabled.
    * @example "certificateId"
    */
   certificateId: string | null;

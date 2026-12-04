@@ -203,13 +203,19 @@
             @if (logRetention().length > 0) {
               <div class="oib-summary-entry oib-summary-wide">
                 <dt translate="engine.logger.database.retention"></dt>
-                <dd id="log-retention">
-                  @for (entry of logRetention(); track entry.retention) {
-                    <span class="text-nowrap"
-                      >{{ 'engine.logger.database.' + entry.retention | translate }}: {{ entry.days }}
-                      {{ 'common.unit.days' | translate }}</span
-                    >{{ $last ? '' : ', ' }}
-                  }
+                <dd class="d-flex align-items-center flex-wrap gap-2">
+                  <span id="log-retention">
+                    @for (entry of logRetention(); track entry.retention) {
+                      <span class="text-nowrap"
+                        >{{ 'engine.logger.database.' + entry.retention | translate }}: {{ entry.days }}
+                        {{ 'common.unit.days' | translate }}</span
+                      >{{ $last ? '' : ', ' }}
+                    }
+                  </span>
+                  <a class="small" id="logs-link" routerLink="/monitoring/logs">
+                    <span translate="engine.logger.view-logs"></span>
+                    <span class="fa-solid fa-arrow-right ms-1" aria-hidden="true"></span>
+                  </a>
                 </dd>
               </div>
             }
@@ -225,7 +231,15 @@
             </div>
             <div class="oib-summary-entry oib-summary-wide">
               <dt translate="engine.logger.metrics-retention-duration"></dt>
-              <dd id="metrics-retention-duration">{{ settings.metricsRetentionDuration || 0 }} {{ 'common.unit.days' | translate }}</dd>
+              <dd class="d-flex align-items-center flex-wrap gap-2">
+                <span id="metrics-retention-duration"
+                  >{{ settings.metricsRetentionDuration || 0 }} {{ 'common.unit.days' | translate }}</span
+                >
+                <a class="small" id="metrics-link" routerLink="/monitoring/metrics">
+                  <span translate="engine.logger.view-metrics"></span>
+                  <span class="fa-solid fa-arrow-right ms-1" aria-hidden="true"></span>
+                </a>
+              </dd>
             </div>
           </dl>
         </section>
@@ -360,6 +374,19 @@
                   }
                 </div>
                 @if (settings.proxyServer.enabled) {
+                  <div class="oib-summary-entry">
+                    <dt translate="engine.proxy-settings.protocol"></dt>
+                    @if (settings.proxyServer.https.enabled) {
+                      <dd id="proxy-protocol">
+                        HTTPS
+                        @if (proxyHttpsCertificate(); as certificate) {
+                          <span class="text-muted">({{ certificate }})</span>
+                        }
+                      </dd>
+                    } @else {
+                      <dd id="proxy-protocol">HTTP</dd>
+                    }
+                  </div>
                   @if (settings.proxyServer.forward.enabled) {
                     <div class="oib-summary-entry">
                       <dt translate="engine.proxy-settings.forward-proxy"></dt>

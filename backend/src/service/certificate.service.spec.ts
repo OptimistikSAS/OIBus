@@ -934,7 +934,7 @@ describe('Certificate Service', () => {
       assert.deepStrictEqual(listener.mock.calls[0].arguments, [[], true]);
     });
 
-    it('should not revoke a certificate twice, nor the one of the web server or of the registration', async () => {
+    it('should not revoke a certificate twice, nor the one of the web server, of the proxy server or of the registration', async () => {
       certificateRepository.findById.mock.mockImplementation(() => ({ ...testData.certificates.list[0], status: 'revoked' }));
       await assert.rejects(service.revoke(testData.certificates.list[0].id, null, 'userTest'), {
         message: `Certificate "${testData.certificates.list[0].name}" is already revoked`
@@ -948,6 +948,13 @@ describe('Certificate Service', () => {
         message: `Certificate "${testData.certificates.list[0].name}" serves HTTPS: select another certificate for the web server before revoking it`
       });
 
+      certificateRepository.findUsages.mock.mockImplementation(() => [
+        { type: 'proxy-server', id: null, name: 'OIBus', purpose: 'server-authentication' }
+      ]);
+      await assert.rejects(service.revoke(testData.certificates.list[0].id, null, 'userTest'), {
+        message: `Certificate "${testData.certificates.list[0].name}" serves HTTPS: select another certificate for the proxy server before revoking it`
+      });
+
       // OIBus would no longer reach OIAnalytics, which could then not reinstate it
       certificateRepository.findUsages.mock.mockImplementation(() => [
         { type: 'registration', id: null, name: 'https://oia', purpose: 'trust' }
@@ -958,6 +965,19 @@ describe('Certificate Service', () => {
           'select another certificate for the registration before revoking it'
       });
       assert.strictEqual(certificateRepository.revoke.mock.callCount(), 0);
+    });
+    it('should name the forward proxy in what can no longer use a certificate revoked', async () => {
+      certificateRepository.findById.mock.mockImplementation(() => testData.certificates.list[0]);
+      certificateRepository.findUsages.mock.mockImplementation(() => [
+        { type: 'forward-proxy', id: null, name: 'OIBus', purpose: 'trust' }
+      ]);
+
+      await service.revoke(testData.certificates.list[0].id, null, 'userTest');
+
+      assert.strictEqual(
+        logger.warn.mock.calls[0].arguments[0],
+        `Certificate "${testData.certificates.list[0].name}" (${testData.certificates.list[0].id}) revoked by userTest: the forward proxy can no longer use it`
+      );
     });
   });
 

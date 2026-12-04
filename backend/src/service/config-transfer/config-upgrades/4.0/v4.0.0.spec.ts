@@ -207,7 +207,32 @@ describe('4.0.0 config upgrade', () => {
       allowedAddresses: expected,
       contentEndpoint: { enabled: true, allowedAddresses: expected }
     });
-    assert.deepStrictEqual(settings.proxyServer, { enabled: false, allowedAddresses: expected });
+    assert.deepStrictEqual(settings.proxyServer, {
+      enabled: false,
+      https: { enabled: false, certificateId: null },
+      allowedAddresses: expected
+    });
+  });
+
+  it('adds the HTTPS settings of the proxy server and the validation of the upstream proxy, keeping the ones set', () => {
+    const upgraded = upgrade.apply({
+      engine: {
+        settings: {
+          proxyServer: { enabled: true, forward: { enabled: true, url: 'https://upstream' }, allowedAddresses: [] }
+        }
+      }
+    });
+    assert.deepStrictEqual(((upgraded.engine as JsonObject).settings as JsonObject).proxyServer, {
+      enabled: true,
+      https: { enabled: false, certificateId: null },
+      forward: { enabled: true, url: 'https://upstream', certificateValidation: 'standard', trustedCertificateId: null },
+      allowedAddresses: []
+    });
+
+    const https = { enabled: true, certificateId: 'certificate-id' };
+    const forward = { enabled: true, url: 'https://upstream', certificateValidation: 'trusted', trustedCertificateId: 'trusted-id' };
+    const kept = upgrade.apply({ engine: { settings: { proxyServer: { https, forward, allowedAddresses: [] } } } });
+    assert.deepStrictEqual(((kept.engine as JsonObject).settings as JsonObject).proxyServer, { https, forward, allowedAddresses: [] });
   });
 
   it('keeps the allowed addresses of a configuration exported by a 4.0.0 pre-release', () => {

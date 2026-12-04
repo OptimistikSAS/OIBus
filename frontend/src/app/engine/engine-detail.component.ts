@@ -15,7 +15,7 @@ import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { catchError, combineLatest, firstValueFrom, map, Observable, of, switchMap } from 'rxjs';
 
 import { AuditEntityType } from '@oibus/shared/domain/audit.model';
-import { AuthTokenDuration } from '@oibus/shared/domain/engine.model';
+import { AuthTokenDuration, WebServerHttpsSettings } from '@oibus/shared/domain/engine.model';
 import { ConfigImportResponseDTO } from '@oibus/shared/oia/config-transfer.model';
 
 import { CERTIFICATE_DISPLAY_KINDS, certificateDisplayKind, needsRenewal } from '../certificates/certificate-display';
@@ -112,13 +112,9 @@ export class EngineDetailComponent {
   /** The number of certificates in use which expire soon or have expired */
   readonly certificatesToRenew = computed(() => this.certificates().filter(needsRenewal).length);
   /** The name of the certificate of the store the web server serves HTTPS with */
-  readonly httpsCertificate = computed(() => {
-    const https = this.engineSettings()?.webServer.https;
-    if (!https?.enabled) {
-      return null;
-    }
-    return this.certificates().find(certificate => certificate.id === https.certificateId)?.name ?? https.certificateId;
-  });
+  readonly httpsCertificate = computed(() => this.certificateName(this.engineSettings()?.webServer.https));
+  /** The name of the certificate of the store the proxy server serves HTTPS with */
+  readonly proxyHttpsCertificate = computed(() => this.certificateName(this.engineSettings()?.proxyServer.https));
   /** The number of scan modes, the subscription scan mode left out (as on their page) */
   readonly scanModeCount = toSignal(
     orFallback(this.scanModeService.list().pipe(map(scanModes => scanModes.filter(scanMode => scanMode.id !== 'subscription').length)), 0),
@@ -162,6 +158,14 @@ export class EngineDetailComponent {
     { initialValue: false }
   );
 
+  /** The name of the certificate of the store HTTPS is served with, null without HTTPS */
+  private certificateName(https: WebServerHttpsSettings | undefined): string | null {
+    if (!https?.enabled) {
+      return null;
+    }
+    return this.certificates().find(certificate => certificate.id === https.certificateId)?.name ?? https.certificateId;
+  }
+
   openGeneralModal() {
     const modal = this.modalService.open(EditEngineGeneralModalComponent);
     modal.componentInstance.initialize(this.engineSettings()!);
@@ -181,13 +185,13 @@ export class EngineDetailComponent {
   }
 
   openWebServerModal() {
-    const modal = this.modalService.open(EditEngineWebServerModalComponent);
+    const modal = this.modalService.open(EditEngineWebServerModalComponent, { size: 'lg' });
     modal.componentInstance.initialize(this.engineSettings()!);
     modal.result.subscribe(() => this.engineSettingsResource.reload());
   }
 
   openProxyModal() {
-    const modal = this.modalService.open(EditEngineProxyModalComponent);
+    const modal = this.modalService.open(EditEngineProxyModalComponent, { size: 'lg' });
     modal.componentInstance.initialize(this.engineSettings()!);
     modal.result.subscribe(() => this.engineSettingsResource.reload());
   }

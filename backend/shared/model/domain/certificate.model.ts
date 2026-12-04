@@ -82,10 +82,19 @@ export type CertificateValidity = (typeof CERTIFICATE_VALIDITIES)[number];
 export const CERTIFICATE_EXPIRING_DAYS = 30;
 
 /**
- * What uses a certificate of the store: a connector, a history query, the web server (HTTPS) or the registration of OIBus
- * with OIAnalytics (validating the certificate of OIAnalytics)
+ * What uses a certificate of the store: a connector, a history query, the web server or the proxy server (HTTPS), the
+ * forward proxy (validating the certificate of an `https://` upstream proxy) or the registration of OIBus with OIAnalytics
+ * (validating the certificate of OIAnalytics)
  */
-export const CERTIFICATE_USAGE_TYPES = ['south', 'north', 'history-query', 'web-server', 'registration'] as const;
+export const CERTIFICATE_USAGE_TYPES = [
+  'south',
+  'north',
+  'history-query',
+  'web-server',
+  'proxy-server',
+  'forward-proxy',
+  'registration'
+] as const;
 
 /**
  * What uses a certificate of the store (see `CERTIFICATE_USAGE_TYPES`).

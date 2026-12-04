@@ -423,10 +423,47 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
     assert.strictEqual(result.newProtocol, null);
   });
 
+  it('imports the https settings of the proxy server disabled, and the validation of the upstream proxy as is', async () => {
+    const envelope = cloneEnvelope();
+    const importedHttps = { enabled: true, certificateId: envelope.config.certificates[0].oIBusInternalId };
+    const forward = {
+      enabled: true,
+      url: 'https://upstream:8443',
+      certificateValidation: 'trusted' as const,
+      trustedCertificateId: envelope.config.certificates[0].oIBusInternalId,
+      username: null,
+      password: null
+    };
+    envelope.config.engine.settings.proxyServer = { enabled: true, port: 9000, https: importedHttps, forward };
+
+    const result = await service.importConfiguration(envelope, importerId());
+
+    const proxy = engineRepository.get()!.proxyServer;
+    assert.deepStrictEqual(proxy.https, { ...importedHttps, enabled: false });
+    assert.strictEqual(proxy.forward.certificateValidation, 'trusted');
+    assert.strictEqual(proxy.forward.trustedCertificateId, forward.trustedCertificateId);
+    assert.ok(result.warnings.some(warning => warning.startsWith('HTTPS was not enabled on the proxy server by the import')));
+  });
+
   it('keeps the local proxy passwords when the imported proxy settings target the same users and forward proxy', async () => {
-    const forward = { enabled: true, url: 'http://forward:3128', username: 'forward-user', password: 'encrypted-forward' };
+    const forward = {
+      enabled: true,
+      url: 'http://forward:3128',
+      certificateValidation: 'standard' as const,
+      trustedCertificateId: null,
+      username: 'forward-user',
+      password: 'encrypted-forward'
+    };
     engineRepository.updateProxy(
-      { enabled: true, port: 9000, username: 'proxy-user', password: 'hashed-proxy-password', forward, allowedAddresses: [] },
+      {
+        enabled: true,
+        port: 9000,
+        username: 'proxy-user',
+        password: 'hashed-proxy-password',
+        https: { enabled: false, certificateId: null },
+        forward,
+        allowedAddresses: []
+      },
       importerId()
     );
     const envelope = cloneEnvelope();
@@ -454,7 +491,15 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
         port: 9000,
         username: 'proxy-user',
         password: 'hashed-proxy-password',
-        forward: { enabled: true, url: 'http://forward:3128', username: 'forward-user', password: 'encrypted-forward' },
+        https: { enabled: false, certificateId: null },
+        forward: {
+          enabled: true,
+          url: 'http://forward:3128',
+          certificateValidation: 'standard',
+          trustedCertificateId: null,
+          username: 'forward-user',
+          password: 'encrypted-forward'
+        },
         allowedAddresses: []
       },
       importerId()

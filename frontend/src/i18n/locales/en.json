@@ -906,7 +906,32 @@
       "forward-proxy-username": "Username",
       "forward-proxy-password": "Password",
       "allowed-addresses-hint": "The remote addresses allowed to use the proxy server. Local connections are always allowed. An address is an IP address (192.168.1.10) or a range in CIDR notation (192.168.1.0/24, fd00::/8).",
-      "forward-proxy": "Upstream proxy"
+      "forward-proxy": "Upstream proxy",
+      "connection": "Connection",
+      "https": "HTTPS",
+      "https-enabled": "Serve HTTPS",
+      "https-hint": "Clients then reach the proxy server with TLS (an https:// proxy URL), which presents this certificate of the store.",
+      "certificate": "Certificate",
+      "protocol": "Protocol",
+      "certificate-validation": {
+        "title": "Upstream proxy certificate validation",
+        "standard": "Standard",
+        "trusted": "Trusted certificate"
+      },
+      "trusted-certificate-id": "Trusted certificate",
+      "trusted-certificate-hint": "A certification authority of the certificate store, against which the certificate of the upstream proxy and its host name are validated, or the certificate of the upstream proxy itself.",
+      "test-upstream": "Test the upstream proxy",
+      "test-upstream-hint": "Connects to the upstream proxy only: nothing is sent to it, its credentials included.",
+      "test-upstream-success": "The upstream proxy is reachable",
+      "test-upstream-error": "Error when testing the upstream proxy",
+      "server-trust": {
+        "title": "Identity of the upstream proxy",
+        "status-message": {
+          "unknown": "The certificate of the upstream proxy does not validate: OIBus refuses to forward requests to it until its identity is trusted.",
+          "changed": "The certificate of the upstream proxy does not validate against the trusted certificate: it may have been renewed, or another server may impersonate the upstream proxy. OIBus refuses to forward requests to it until this identity is trusted."
+        },
+        "trusted-in-form": "Identity of the upstream proxy trusted: its certificate is added to the certificate store and selected when the settings are saved."
+      }
     },
     "logger": {
       "title": "Logging and audit",
@@ -962,7 +987,9 @@
       },
       "loggers": "Loggers",
       "all-silent": "All loggers are silent",
-      "view-audit-log": "View the audit log"
+      "view-audit-log": "View the audit log",
+      "view-logs": "View the logs",
+      "view-metrics": "View the metrics history"
     },
     "monitoring": {
       "title": "Metrics",
@@ -1205,6 +1232,8 @@
           "north": "North",
           "history-query": "History query",
           "web-server": "Web server",
+          "proxy-server": "Proxy server",
+          "forward-proxy": "Upstream proxy",
           "registration": "OIAnalytics registration"
         }
       },
@@ -1221,6 +1250,7 @@
         "reason": "Reason (optional)",
         "button": "Revoke",
         "web-server": "The web server serves HTTPS with this certificate: select another one there before revoking it",
+        "proxy-server": "The proxy server serves HTTPS with this certificate: select another one there before revoking it",
         "registration": "The registration with OIAnalytics validates OIAnalytics with this certificate: select another one there before revoking it"
       },
       "reinstate": {

@@ -68,6 +68,10 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
 
 - The web server can serve [**HTTPS**](./engine/engine-settings.mdx#https), with a certificate of the certificate
   store.
+- The proxy server can serve [**HTTPS**](./engine/engine-settings.mdx#proxy-server-https) too, and validates the
+  certificate of an [**upstream proxy**](./engine/engine-settings.mdx#forward-to-an-upstream-proxy) reached over HTTPS
+  with the standard validation or against a trusted certificate of the certificate store, which a test of the upstream
+  proxy can add.
 - The [**certificate store**](./engine/certificates.md) has a page of its own, with filters, the details and the usages of
   each certificate. Its certificates have [**purposes**](./engine/certificates.md#purposes) (trust a server or a
   certification authority, OIBus as a server, OIBus as a client) deciding where they can be selected, it holds the

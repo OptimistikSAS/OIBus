@@ -198,6 +198,9 @@ export class CertificateStoreComponent {
     if (certificate.usages.some(usage => usage.type === 'web-server')) {
       return 'engine.certificate.revoke.web-server';
     }
+    if (certificate.usages.some(usage => usage.type === 'proxy-server')) {
+      return 'engine.certificate.revoke.proxy-server';
+    }
     if (certificate.usages.some(usage => usage.type === 'registration')) {
       return 'engine.certificate.revoke.registration';
     }
