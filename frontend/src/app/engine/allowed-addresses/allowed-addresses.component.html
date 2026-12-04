@@ -1,53 +1,43 @@
 @let rows = this.rows();
 @if (rows.length === 0) {
-  <p class="text-muted mb-2" translate="engine.allowed-addresses.none" [attr.data-testid]="idPrefix() + '-none'"></p>
+  <p class="form-text mb-2" translate="engine.allowed-addresses.none" [attr.data-testid]="idPrefix() + '-none'"></p>
 } @else {
-  <table class="table table-sm mb-2 oib-table allowed-addresses">
-    <thead class="light">
-      <tr>
-        <th translate="engine.allowed-addresses.address"></th>
-        <th translate="engine.allowed-addresses.description"></th>
-        <th class="oib-actions-column-1"></th>
-      </tr>
-    </thead>
-    <tbody [formArrayName]="arrayName()">
-      @for (row of rows; track row) {
-        <tr [formGroupName]="$index">
-          <td>
-            <input
-              formControlName="address"
-              class="form-control form-control-sm"
-              [id]="idPrefix() + '-address-' + $index"
-              [attr.aria-label]="'engine.allowed-addresses.address' | translate"
-              placeholder="192.168.1.0/24"
-            />
-            <val-errors controlName="address" />
-          </td>
-          <td>
-            <input
-              formControlName="description"
-              class="form-control form-control-sm"
-              [id]="idPrefix() + '-description-' + $index"
-              [attr.aria-label]="'engine.allowed-addresses.description' | translate"
-            />
-          </td>
-          <td class="oib-actions">
-            <button
-              type="button"
-              class="btn btn-link"
-              (click)="remove($index)"
-              [attr.aria-label]="'engine.allowed-addresses.remove' | translate"
-            >
-              <span class="fa-solid fa-trash-can" aria-hidden="true"></span>
-            </button>
-          </td>
-        </tr>
-      }
-    </tbody>
-  </table>
+  <div class="allowed-addresses" [formArrayName]="arrayName()">
+    <div class="form-label" aria-hidden="true" translate="engine.allowed-addresses.address"></div>
+    <div class="form-label" aria-hidden="true" translate="engine.allowed-addresses.description"></div>
+    <div></div>
+    @for (row of rows; track row) {
+      <ng-container [formGroupName]="$index">
+        <div>
+          <input
+            formControlName="address"
+            class="form-control"
+            [id]="idPrefix() + '-address-' + $index"
+            [attr.aria-label]="'engine.allowed-addresses.address' | translate"
+            placeholder="192.168.1.0/24"
+          />
+          <val-errors controlName="address" />
+        </div>
+        <input
+          formControlName="description"
+          class="form-control"
+          [id]="idPrefix() + '-description-' + $index"
+          [attr.aria-label]="'engine.allowed-addresses.description' | translate"
+        />
+        <button
+          type="button"
+          class="btn btn-link remove-address"
+          (click)="remove($index)"
+          [attr.aria-label]="'engine.allowed-addresses.remove' | translate"
+        >
+          <span class="fa-solid fa-trash-can" aria-hidden="true"></span>
+        </button>
+      </ng-container>
+    }
+  </div>
   <val-errors [controlName]="arrayName()" />
 }
-<button type="button" class="btn btn-subtle btn-sm" [id]="idPrefix() + '-add'" (click)="add()">
+<button type="button" class="btn btn-subtle btn-sm mt-1" [id]="idPrefix() + '-add'" (click)="add()">
   <span class="fa-solid fa-plus me-1" aria-hidden="true"></span>
   <span translate="engine.allowed-addresses.add"></span>
 </button>

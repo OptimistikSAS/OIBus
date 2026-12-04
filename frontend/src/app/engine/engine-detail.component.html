@@ -200,11 +200,24 @@
                 <dd class="oib-summary-empty" id="no-logger" translate="engine.logger.all-silent"></dd>
               </div>
             }
+            @if (logRetention().length > 0) {
+              <div class="oib-summary-entry oib-summary-wide">
+                <dt translate="engine.logger.database.retention"></dt>
+                <dd id="log-retention">
+                  @for (entry of logRetention(); track entry.retention) {
+                    <span class="text-nowrap"
+                      >{{ 'engine.logger.database.' + entry.retention | translate }}: {{ entry.days }}
+                      {{ 'common.unit.days' | translate }}</span
+                    >{{ $last ? '' : ', ' }}
+                  }
+                </dd>
+              </div>
+            }
             <div class="oib-summary-entry oib-summary-wide">
               <dt translate="engine.logger.audit-retention-duration"></dt>
               <dd class="d-flex align-items-center flex-wrap gap-2">
                 <span id="audit-retention-duration">{{ settings.auditRetentionDuration || 0 }} {{ 'common.unit.days' | translate }}</span>
-                <a class="small" id="audit-log-link" routerLink="/audit">
+                <a class="small" id="audit-log-link" routerLink="/monitoring/audit">
                   <span translate="engine.logger.view-audit-log"></span>
                   <span class="fa-solid fa-arrow-right ms-1" aria-hidden="true"></span>
                 </a>

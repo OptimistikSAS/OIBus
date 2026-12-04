@@ -3,11 +3,7 @@ import { DateTime } from 'luxon';
 
 import { INPUT_TYPES, OUTPUT_TYPES } from '../../../../shared/model/connector/transformer-manifest.model';
 import { CERTIFICATE_KEY_TYPES, CERTIFICATE_PURPOSES, EC_KEY_SIZES } from '../../../../shared/model/domain/certificate.model';
-import {
-  AUTH_TOKEN_DURATIONS,
-  getAllowedAddressFamily,
-  WEB_SERVER_CERTIFICATE_SOURCES
-} from '../../../../shared/model/domain/engine.model';
+import { AUTH_TOKEN_DURATIONS, getAllowedAddressFamily } from '../../../../shared/model/domain/engine.model';
 import { INTERVAL_UNITS, SCAN_MODE_TYPES, ScanModeInterval } from '../../../../shared/model/domain/scan-mode.model';
 import { SERVER_CERTIFICATE_VALIDATIONS } from '../../../../shared/model/domain/server-identity.model';
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../../../../shared/model/domain/user.model';
@@ -114,6 +110,8 @@ const certificatePrivateKeyExportSchema: Joi.ObjectSchema = Joi.object({
   passphrase: Joi.string().min(8).max(1024).required()
 });
 
+const logRetentionDays = Joi.number().integer().required().min(1).max(3650);
+
 const engineLoggerSchema = Joi.object({
   auditRetentionDuration: Joi.number().integer().min(0).allow(null),
   metricsRetentionDuration: Joi.number().integer().min(0).allow(null),
@@ -127,7 +125,13 @@ const engineLoggerSchema = Joi.object({
   }),
   database: Joi.object({
     level: Joi.string().required().allow('silent', 'error', 'warning', 'info', 'debug', 'trace'),
-    maxNumberOfLogs: Joi.number().integer().required().min(100_000)
+    // days, by level: at least a day, the logs being only bounded by their retention
+    retention: Joi.object({
+      error: logRetentionDays,
+      info: logRetentionDays,
+      debug: logRetentionDays,
+      trace: logRetentionDays
+    }).required()
   }),
   loki: Joi.object({
     level: Joi.string().required().allow('silent', 'error', 'warning', 'info', 'debug', 'trace'),
@@ -153,27 +157,10 @@ const engineGeneralSchema: Joi.ObjectSchema = Joi.object({
   description: Joi.string().required().allow(null, '')
 });
 
-// The certificate (from the store or from files) is only required when HTTPS is enabled
+// The certificate of the store is only required when HTTPS is enabled
 const engineWebServerHttpsSchema: Joi.ObjectSchema = Joi.object({
   enabled: Joi.boolean().required(),
-  certificateSource: Joi.string()
-    .required()
-    .valid(...WEB_SERVER_CERTIFICATE_SOURCES),
-  certificateId: Joi.when('enabled', {
-    is: true,
-    then: Joi.when('certificateSource', { is: 'store', then: Joi.string().required(), otherwise: Joi.string().allow(null, '') }),
-    otherwise: Joi.string().allow(null, '')
-  }),
-  certificatePath: Joi.when('enabled', {
-    is: true,
-    then: Joi.when('certificateSource', { is: 'file', then: Joi.string().required(), otherwise: Joi.string().allow(null, '') }),
-    otherwise: Joi.string().allow(null, '')
-  }),
-  privateKeyPath: Joi.when('enabled', {
-    is: true,
-    then: Joi.when('certificateSource', { is: 'file', then: Joi.string().required(), otherwise: Joi.string().allow(null, '') }),
-    otherwise: Joi.string().allow(null, '')
-  })
+  certificateId: Joi.when('enabled', { is: true, then: Joi.string().required(), otherwise: Joi.string().allow(null, '') })
 });
 
 const allowedAddressesSchema: Joi.ArraySchema = Joi.array()

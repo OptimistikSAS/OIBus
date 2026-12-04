@@ -294,6 +294,20 @@ describe('4.0.0 config upgrade', () => {
     assert.strictEqual(description({ name: 'OIBus', description: 'Kept' }), 'Kept');
   });
 
+  it('keeps the stored logs for a number of days by level instead of a number of logs, keeping an existing retention', () => {
+    const database = (databaseSettings: JsonObject) =>
+      (
+        ((upgrade.apply({ engine: { settings: { logger: { database: databaseSettings } } } }).engine as JsonObject).settings as JsonObject)
+          .logger as JsonObject
+      ).database;
+    assert.deepStrictEqual(database({ level: 'info', maxNumberOfLogs: 100_000 }), {
+      level: 'info',
+      retention: { error: 90, info: 30, debug: 7, trace: 1 }
+    });
+    const retention = { error: 10, info: 5, debug: 2, trace: 1 };
+    assert.deepStrictEqual(database({ level: 'warn', retention }), { level: 'warn', retention });
+  });
+
   it('adds an empty description to the south and history query items, keeping the existing ones', () => {
     const config: JsonObject = {
       southConnectors: [{ type: 'mqtt', settings: { items: [{ name: 'item1' }, { name: 'item2', description: 'Kept' }] } }],

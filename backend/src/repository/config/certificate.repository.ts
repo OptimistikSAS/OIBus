@@ -68,7 +68,7 @@ export default class CertificateRepository {
       `UNION ${referring('history-query', 'history_queries', 'south_settings')} ` +
       `UNION ${referring('history-query', 'history_queries', 'north_settings')} ` +
       `UNION SELECT 'web-server' AS type, NULL AS id, name, 'server-authentication' AS purpose, https_certificate_id AS certificate_id FROM engines ` +
-      `WHERE https_certificate_source = 'store' AND https_certificate_id IS NOT NULL ` +
+      `WHERE https_certificate_id IS NOT NULL ` +
       `UNION SELECT 'registration' AS type, NULL AS id, host AS name, 'trust' AS purpose, trusted_certificate_id AS certificate_id FROM registrations ` +
       // without TLS (an http:// host), the registration validates no certificate
       `WHERE certificate_validation = 'trusted' AND trusted_certificate_id IS NOT NULL AND host LIKE 'https://%' ` +

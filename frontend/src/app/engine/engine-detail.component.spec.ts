@@ -161,6 +161,21 @@ describe('EngineDetailComponent', () => {
     await expect.element(tester.root.getByCss('#no-logger')).toHaveTextContent('All loggers are silent');
   });
 
+  test('should display the OIBus log level first, with the retention of the levels it keeps', async () => {
+    engineService.getEngineSettings.mockReturnValue(
+      of(
+        buildEngineSettings({
+          logger: { ...engineSettings.logger, database: { level: 'info', retention: { error: 90, info: 30, debug: 7, trace: 1 } } }
+        })
+      )
+    );
+    const tester = new EngineDetailComponentTester();
+
+    await expect.element(tester.settingRows.nth(1)).toMatchTextContent('OIBus log levelInfo');
+    await expect.element(tester.settingRows.nth(2)).toMatchTextContent('File levelTrace');
+    await expect.element(tester.root.getByCss('#log-retention')).toMatchTextContent('Errors and warnings: 90 days, Info: 30 days');
+  });
+
   test('should display the engine description', async () => {
     engineService.getEngineSettings.mockReturnValue(of(buildEngineSettings({ general: { name: 'OIBus Test', description: 'Plant A' } })));
     const tester = new EngineDetailComponentTester();
@@ -245,7 +260,7 @@ describe('EngineDetailComponent', () => {
   test('should link to the audit log, the scan modes and the custom transformers', async () => {
     const tester = new EngineDetailComponentTester();
 
-    await expect.element(tester.root.getByCss('#audit-log-link')).toHaveAttribute('href', '/audit');
+    await expect.element(tester.root.getByCss('#audit-log-link')).toHaveAttribute('href', '/monitoring/audit');
     await expect.element(tester.root.getByCss('#scan-modes-link')).toHaveAttribute('href', '/scan-modes');
     await expect.element(tester.root.getByCss('#transformers-link')).toHaveAttribute('href', '/transformers');
   });
@@ -257,13 +272,7 @@ describe('EngineDetailComponent', () => {
         buildEngineSettings({
           webServer: {
             ...engineSettings.webServer,
-            https: {
-              enabled: true,
-              certificateSource: 'store',
-              certificateId: testData.certificates.list[0].id,
-              certificatePath: null,
-              privateKeyPath: null
-            }
+            https: { enabled: true, certificateId: testData.certificates.list[0].id }
           }
         })
       )
@@ -271,28 +280,6 @@ describe('EngineDetailComponent', () => {
     const tester = new EngineDetailComponentTester();
 
     await expect.element(tester.root.getByCss('#web-server-protocol')).toMatchTextContent(`HTTPS (${testData.certificates.list[0].name})`);
-  });
-
-  test('should display the certificate file the web server serves https with', async () => {
-    engineService.getEngineSettings.mockReturnValue(
-      of(
-        buildEngineSettings({
-          webServer: {
-            ...engineSettings.webServer,
-            https: {
-              enabled: true,
-              certificateSource: 'file',
-              certificateId: null,
-              certificatePath: '/etc/oibus.crt',
-              privateKeyPath: 'key'
-            }
-          }
-        })
-      )
-    );
-    const tester = new EngineDetailComponentTester();
-
-    await expect.element(tester.root.getByCss('#web-server-protocol')).toMatchTextContent('HTTPS (/etc/oibus.crt)');
   });
 
   test('should display a disabled proxy server and no retention durations', async () => {

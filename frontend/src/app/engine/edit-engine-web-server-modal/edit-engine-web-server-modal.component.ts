@@ -8,7 +8,7 @@ import { map } from 'rxjs';
 
 import { CertificateDTO } from '@oibus/shared/api/certificate.model';
 import { EngineSettingsDTO } from '@oibus/shared/api/engine.model';
-import { AuthTokenDuration, WebServerCertificateSource } from '@oibus/shared/domain/engine.model';
+import { AuthTokenDuration } from '@oibus/shared/domain/engine.model';
 
 import { CertificateCreator } from '../../certificates/certificate-creator.service';
 import { CertificateService } from '../../services/certificate.service';
@@ -64,11 +64,6 @@ export class EditEngineWebServerModalComponent {
     { value: '30d', labelKey: 'engine.web-server-settings.auth-token-duration-options.30d' }
   ];
 
-  readonly certificateSourceOptions: Array<{ value: WebServerCertificateSource; labelKey: string }> = [
-    { value: 'store', labelKey: 'engine.web-server-settings.certificate-sources.store' },
-    { value: 'file', labelKey: 'engine.web-server-settings.certificate-sources.file' }
-  ];
-
   // HTTPS presents a certificate with its private key, meant for authenticating OIBus as a server
   readonly certificates = toSignal(this.certificateService.list().pipe(map(certificates => certificates.filter(isServerCertificate))), {
     initialValue: []
@@ -78,20 +73,14 @@ export class EditEngineWebServerModalComponent {
     port: [null as number | null, Validators.required],
     authTokenDuration: ['7d' as AuthTokenDuration, Validators.required],
     httpsEnabled: [false as boolean],
-    certificateSource: ['store' as WebServerCertificateSource],
     certificateId: [null as string | null, Validators.required],
-    certificatePath: [null as string | null, Validators.required],
-    privateKeyPath: [null as string | null, Validators.required],
     allowedAddresses: allowedAddressesForm(this.fb),
     contentEndpointEnabled: [false as boolean],
     contentEndpointAllowedAddresses: allowedAddressesForm(this.fb)
   });
 
-  /** Signals of the controls showing the https fields, for the template (the form is also patched by `initialize()`) */
+  /** Signals of the controls showing fields, for the template (the form is also patched by `initialize()`) */
   readonly httpsEnabled = toSignal(this.form.controls.httpsEnabled.valueChanges, { initialValue: this.form.controls.httpsEnabled.value });
-  readonly certificateSource = toSignal(this.form.controls.certificateSource.valueChanges, {
-    initialValue: this.form.controls.certificateSource.value
-  });
   readonly contentEndpointEnabled = toSignal(this.form.controls.contentEndpointEnabled.valueChanges, {
     initialValue: this.form.controls.contentEndpointEnabled.value
   });
@@ -101,7 +90,6 @@ export class EditEngineWebServerModalComponent {
   constructor() {
     this.updateHttpsControls();
     this.form.controls.httpsEnabled.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.updateHttpsControls());
-    this.form.controls.certificateSource.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.updateHttpsControls());
     this.updateContentEndpointControls();
     this.form.controls.contentEndpointEnabled.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.updateContentEndpointControls());
   }
@@ -112,10 +100,7 @@ export class EditEngineWebServerModalComponent {
       port: settings.webServer.port,
       authTokenDuration: settings.webServer.authTokenDuration,
       httpsEnabled: https.enabled,
-      certificateSource: https.certificateSource,
       certificateId: https.certificateId,
-      certificatePath: https.certificatePath,
-      privateKeyPath: https.privateKeyPath,
       contentEndpointEnabled: settings.webServer.contentEndpoint.enabled
     });
     setAllowedAddresses(this.fb, this.form.controls.allowedAddresses, settings.webServer.allowedAddresses);
@@ -124,26 +109,13 @@ export class EditEngineWebServerModalComponent {
     this.updateContentEndpointControls();
   }
 
-  /** Only the certificate fields of the selected source are validated, and only when https is enabled */
+  /** The certificate is kept, but only validated when https is enabled */
   private updateHttpsControls() {
-    const { httpsEnabled, certificateSource, certificateId, certificatePath, privateKeyPath } = this.form.controls;
-    const fromStore = httpsEnabled.value && certificateSource.value === 'store';
-    const fromFile = httpsEnabled.value && certificateSource.value === 'file';
+    const { httpsEnabled, certificateId } = this.form.controls;
     if (httpsEnabled.value) {
-      certificateSource.enable({ emitEvent: false });
+      certificateId.enable();
     } else {
-      certificateSource.disable({ emitEvent: false });
-    }
-    for (const [control, enabled] of [
-      [certificateId, fromStore],
-      [certificatePath, fromFile],
-      [privateKeyPath, fromFile]
-    ] as const) {
-      if (enabled) {
-        control.enable();
-      } else {
-        control.disable();
-      }
+      certificateId.disable();
     }
   }
 
@@ -161,27 +133,12 @@ export class EditEngineWebServerModalComponent {
     if (!this.form.valid) {
       return;
     }
-    const {
-      port,
-      authTokenDuration,
-      httpsEnabled,
-      certificateSource,
-      certificateId,
-      certificatePath,
-      privateKeyPath,
-      contentEndpointEnabled
-    } = this.form.getRawValue();
+    const { port, authTokenDuration, httpsEnabled, certificateId, contentEndpointEnabled } = this.form.getRawValue();
     this.engineService
       .updateEngineWebServer({
         port: port!,
         authTokenDuration,
-        https: {
-          enabled: httpsEnabled,
-          certificateSource,
-          certificateId: certificateId || null,
-          certificatePath: certificatePath || null,
-          privateKeyPath: privateKeyPath || null
-        },
+        https: { enabled: httpsEnabled, certificateId: certificateId || null },
         allowedAddresses: toAllowedAddresses(this.form.controls.allowedAddresses),
         contentEndpoint: {
           enabled: contentEndpointEnabled,

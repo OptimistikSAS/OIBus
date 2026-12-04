@@ -598,8 +598,8 @@ export default class ConfigImportService {
     const https = imported.webServer.https ?? local.webServer.https;
     if (https.enabled) {
       warnings.push(
-        'HTTPS was not enabled by the import (imported certificates have no private key, and certificate files may not exist on ' +
-          'this machine); enable it again in the engine web server settings once its certificate is available.'
+        'HTTPS was not enabled by the import (imported certificates have no private key): ' +
+          'enable it again in the engine web server settings once its certificate is available.'
       );
     }
     imported.webServer.https = { ...https, enabled: false };

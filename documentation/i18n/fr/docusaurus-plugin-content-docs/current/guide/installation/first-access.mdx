@@ -70,8 +70,9 @@ La page du moteur est le centre de contrôle des paramètres globaux d'OIBus. De
   Le menu **⋯** de la section regroupe les actions sur l'ensemble d'OIBus :
   [export et import de la configuration](../engine/config-export-import.mdx), vidage mémoire et redémarrage
 - Les [paramètres de journalisation](../engine/engine-settings.mdx#logging-parameters) : les journaux qui ne sont pas
-  silencieux, la rétention du journal d'audit, avec un lien vers la [page Audit](../engine/audit-trail.mdx#the-audit-page),
-  et la [rétention de l'historique des métriques](../engine/engine-settings.mdx#metrics-history-retention)
+  silencieux, la [rétention des logs](../engine/engine-settings.mdx#oibus-logs) par niveau, la rétention du journal
+  d'audit, avec un lien vers l'[onglet Audit](../engine/audit-trail.mdx#the-audit-page), et la
+  [rétention de l'historique des métriques](../engine/engine-settings.mdx#metrics-history-retention)
 - Le réseau : le [serveur web](../engine/engine-settings.mdx#web-server) (protocole, port, durée d'authentification,
   [adresses autorisées](../engine/allowed-addresses.mdx), points d'accès de contenu) et le
   [serveur proxy](../engine/engine-settings.mdx#proxy-server)
@@ -170,9 +171,14 @@ Consultez le [guide des requêtes d'historique](../history-queries.md) pour plus
 plage de temps et les contrôles d'exécution.
 :::
 
-## Journaux {#logs}
+## Supervision {#monitoring}
 
-La page des journaux affiche les journaux d'exécution d'OIBus et se rafraîchit automatiquement toutes les 10 secondes.
+La page **Supervision** a trois onglets : l'[historique des métriques](../engine/monitoring.mdx#metrics), les journaux
+et la [piste d'audit](../engine/audit-trail.mdx#the-audit-page).
+
+### Journaux {#logs}
+
+L'onglet **Journaux** affiche les journaux d'exécution d'OIBus et se rafraîchit automatiquement toutes les 10 secondes.
 
 <div style={{ textAlign: 'center' }}>![Journaux](@site/static/img/guide/installation/first_access/logs.png)</div>
 
@@ -188,8 +194,9 @@ Utilisez les filtres pour affiner ce que vous voyez :
 | **Groupe**         | Restreint les journaux à un groupe d'éléments South spécifique.                                                            |
 | **Message**        | Recherche par texte libre dans le contenu du message du journal.                                                           |
 
-La verbosité des journaux est configurée par destination (console, fichier, base de données, Loki, Syslog, OIAnalytics)
-dans [Paramètres du moteur → Paramètres de journalisation](../engine/engine-settings.mdx#logging-parameters).
+Le niveau et la rétention des logs conservés, ainsi que ceux des autres destinations (OIAnalytics, fichier, Loki,
+Syslog, console), se règlent dans
+[Paramètres du moteur → Paramètres de journalisation](../engine/engine-settings.mdx#logging-parameters).
 
 ## À propos {#about}
 

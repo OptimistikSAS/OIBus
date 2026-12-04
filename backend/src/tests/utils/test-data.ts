@@ -1547,10 +1547,7 @@ const engineSettings: EngineSettings = {
     authTokenDuration: '7d',
     https: {
       enabled: false,
-      certificateSource: 'store',
-      certificateId: null,
-      certificatePath: null,
-      privateKeyPath: null
+      certificateId: null
     },
     allowedAddresses: [{ address: '192.168.1.0/24', description: 'Plant network' }],
     contentEndpoint: {
@@ -1582,7 +1579,7 @@ const engineSettings: EngineSettings = {
     },
     database: {
       level: 'info',
-      maxNumberOfLogs: 100_000
+      retention: { error: 90, info: 30, debug: 7, trace: 1 }
     },
     loki: {
       level: 'info',
@@ -1616,10 +1613,7 @@ const engineWebServerCommand: EngineWebServerCommandDTO = {
   authTokenDuration: '1d',
   https: {
     enabled: false,
-    certificateSource: 'file',
-    certificateId: null,
-    certificatePath: 'oibus.crt',
-    privateKeyPath: 'oibus.key'
+    certificateId: null
   },
   allowedAddresses: [{ address: '192.168.1.0/24', description: 'Plant network' }],
   contentEndpoint: {
@@ -1653,7 +1647,7 @@ const engineLoggerCommand: EngineLoggerCommandDTO = {
   },
   database: {
     level: 'info',
-    maxNumberOfLogs: 100_000
+    retention: { error: 90, info: 30, debug: 7, trace: 1 }
   },
   loki: {
     level: 'silent',

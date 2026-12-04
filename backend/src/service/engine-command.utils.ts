@@ -36,10 +36,7 @@ export const toEngineWebServerCommand = (command: EngineWebServerCommandDTO, cur
   https: command.https
     ? {
         enabled: command.https.enabled,
-        certificateSource: command.https.certificateSource,
-        certificateId: command.https.certificateId || null,
-        certificatePath: command.https.certificatePath || null,
-        privateKeyPath: command.https.privateKeyPath || null
+        certificateId: command.https.certificateId || null
       }
     : current.https,
   allowedAddresses: command.allowedAddresses ? toAllowedAddresses(command.allowedAddresses) : current.allowedAddresses,
@@ -77,7 +74,7 @@ export const toEngineLoggerCommand = (
   metricsRetentionDuration: command.metricsRetentionDuration,
   console: { level: command.console.level },
   file: { level: command.file.level, maxFileSize: command.file.maxFileSize, numberOfFiles: command.file.numberOfFiles },
-  database: { level: command.database.level, maxNumberOfLogs: command.database.maxNumberOfLogs },
+  database: { level: command.database.level, retention: { ...command.database.retention } },
   loki: {
     level: command.loki.level,
     interval: command.loki.interval,

@@ -67,7 +67,7 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
 ## Engine and Administration {#engine-and-administration}
 
 - The web server can serve [**HTTPS**](./engine/engine-settings.mdx#https), with a certificate of the certificate
-  store or PEM files.
+  store.
 - The [**certificate store**](./engine/certificates.md) has a page of its own, with filters, the details and the usages of
   each certificate. Its certificates have [**purposes**](./engine/certificates.md#purposes) (trust a server or a
   certification authority, OIBus as a server, OIBus as a client) deciding where they can be selected, it holds the
@@ -100,7 +100,11 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   duration.
 - OIBus keeps a [**history of its metrics**](./engine/engine-settings.mdx#metrics-history-retention), shown as charts on
   the [**Monitoring**](./engine/monitoring.mdx) page and on each connector and history query page, with the
-  configuration changes marked on them.
+  configuration changes marked on them. The Monitoring page also has the logs and the audit trail, in tabs: the Logs
+  page and the Audit item of the account menu are gone.
+- The [**logs kept by OIBus**](./engine/engine-settings.mdx#oibus-logs) are removed after a number of days set by
+  level (errors and warnings, info, debug, trace) instead of beyond a number of logs. On upgrade, they are kept 90 days
+  for errors and warnings, 30 days for info, 7 days for debug and 1 day for trace.
 - The whole configuration can be [**exported and imported**](./engine/config-export-import.mdx), from a file or from
   OIAnalytics, with a preview before importing.
 - [**Scan modes**](./engine/scan-modes.mdx) can run on a fixed interval, and only within an activation window.

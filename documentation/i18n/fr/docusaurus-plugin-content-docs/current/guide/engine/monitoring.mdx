@@ -4,12 +4,25 @@ sidebar_position: 8
 
 # Supervision
 
-La page **Supervision** (dans le menu du haut, à côté de **Logs**) affiche l'[historique des métriques](./engine-settings.mdx#metrics-history-retention)
-conservé par OIBus sous forme de graphiques sur une période : comment OIBus et sa machine se sont comportés, les
-avertissements et erreurs journalisés, la quantité de données récupérées et envoyées par les connecteurs, et
-l'avancement des requêtes historiques. Elle aide à trouver quand un problème a commencé et ce qui a changé à ce moment.
+La page **Supervision** (dans le menu du haut) affiche ce qu'OIBus conserve de son activité, en trois onglets :
 
-## Période {#time-range}
+- **Métriques** : l'[historique des métriques](./engine-settings.mdx#metrics-history-retention) sous forme de graphiques
+  sur une période
+- **Journaux** : les [logs conservés par OIBus](./engine-settings.mdx#oibus-logs), recherchés par date, niveau,
+  connecteur, élément ou message (voir [Premier accès](../installation/first-access.mdx#logs))
+- **Audit** : la [piste d'audit](./audit-trail.mdx#the-audit-page) des modifications de configuration
+
+L'adresse de chaque onglet (`/monitoring/metrics`, `/monitoring/logs`, `/monitoring/audit`) conserve sa recherche, et
+peut être mise en favori ou partagée.
+
+## Métriques {#metrics}
+
+L'onglet **Métriques** affiche l'historique des métriques sous forme de graphiques sur une période : comment OIBus et
+sa machine se sont comportés, les avertissements et erreurs journalisés, la quantité de données récupérées et envoyées
+par les connecteurs, et l'avancement des requêtes historiques. Il aide à trouver quand un problème a commencé et ce qui
+a changé à ce moment.
+
+### Période {#time-range}
 
 Choisissez la période en haut de la page : la dernière heure, les 6 ou 24 dernières heures (par défaut), les 7 ou 30
 derniers jours, ou une période **Personnalisée** entre deux dates. **Actualiser** relit la période, jusqu'à maintenant.
@@ -25,7 +38,7 @@ horaire, mais une période de 2 heures peut commencer à 01:00, et un jour à mi
 La lecture d'une longue période de l'historique de nombreux connecteurs prend plus de temps : préférez les périodes
 courtes sur une instance importante.
 
-## Graphiques {#charts}
+### Graphiques {#charts}
 
 Survolez un graphique pour lire dans sa légende les valeurs sous le curseur. Les instants sont affichés dans le fuseau
 horaire de votre utilisateur.
@@ -42,7 +55,7 @@ Un graphique affiche une courbe par connecteur ou requête historique, ceux qui 
 identifiant. Au-delà de huit, ceux dont les valeurs sont les plus faibles sont additionnés dans **Autres** ; quand les valeurs ne s'additionnent pas (progression, délai de livraison), seuls
 les huit plus grands sont affichés, le titre indiquant leur nombre total.
 
-## Modifications de configuration {#configuration-changes}
+### Modifications de configuration {#configuration-changes}
 
 Les modifications enregistrées par la [piste d'audit](./audit-trail.mdx) sont marquées sur l'axe du temps des
 graphiques par une ligne pointillée : survolez-la pour voir ce qui a changé, qui l'a changé et quand. Un ralentissement

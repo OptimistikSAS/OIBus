@@ -55,10 +55,10 @@ describe('Logger', () => {
   // Private state of the service, set directly by the proxy and stop tests
   const internals = () => service as unknown as { _rawLogger: ILogger | null; _transport: typeof transport };
 
-  // Settings with only the console and file transports (no database, loki nor syslog)
+  // Settings logging only to the console and the file (no loki nor syslog, and the stored logs silent)
   const consoleAndFileSettings = (): EngineSettings => {
     const settings: EngineSettings = JSON.parse(JSON.stringify(testData.engine.settings));
-    settings.logger.database.maxNumberOfLogs = 0;
+    settings.logger.database.level = 'silent';
     settings.logger.loki.address = '';
     settings.logger.syslog.host = '';
     return settings;
@@ -106,7 +106,7 @@ describe('Logger', () => {
         target: path.join(__dirname, 'sqlite-transport.js'),
         options: {
           filename: path.resolve('folder', 'logs.db'),
-          maxNumberOfLogs: engineSettings.logger.database.maxNumberOfLogs
+          retention: engineSettings.logger.database.retention
         },
         level: engineSettings.logger.database.level
       },
@@ -162,7 +162,7 @@ describe('Logger', () => {
     assert.deepStrictEqual(consoleErrorMock.mock.calls[0].arguments, [new Error('decrypt-error')]);
   });
 
-  it('should be properly initialized without loki password, without oia token and without sqliteLog', async () => {
+  it('should be properly initialized without loki password nor oia token', async () => {
     mock.method(console, 'error', mock.fn());
 
     const specificRegistration: OIAnalyticsRegistration = JSON.parse(JSON.stringify(testData.oIAnalytics.registration.completed));
@@ -170,7 +170,6 @@ describe('Logger', () => {
     specificRegistration.token = '';
     const specificSettings: EngineSettings = JSON.parse(JSON.stringify(testData.engine.settings));
     specificSettings.logger.loki.password = '';
-    specificSettings.logger.database.maxNumberOfLogs = 0;
 
     const expectedTargets = [
       { target: 'pino-pretty', options: { colorize: true, singleLine: true }, level: specificSettings.logger.console.level },
@@ -181,6 +180,11 @@ describe('Logger', () => {
           size: engineSettings.logger.file.maxFileSize
         },
         level: specificSettings.logger.file.level
+      },
+      {
+        target: path.join(__dirname, 'sqlite-transport.js'),
+        options: { filename: path.resolve('folder', 'logs.db'), retention: specificSettings.logger.database.retention },
+        level: specificSettings.logger.database.level
       },
       {
         target: path.join(__dirname, 'oianalytics-transport.js'),
@@ -227,7 +231,7 @@ describe('Logger', () => {
     assertPinoCreatedWithLevel('info');
   });
 
-  it('should be properly initialized without lokiLog, nor oianalytics nor sqliteLog', async () => {
+  it('should be properly initialized without lokiLog nor oianalytics, the stored logs silent but still pruned', async () => {
     mock.method(console, 'error', mock.fn());
 
     // Only the registration status keeps the OIAnalytics logs out: their level is not silent
@@ -244,6 +248,11 @@ describe('Logger', () => {
           size: engineSettings.logger.file.maxFileSize
         },
         level: specificSettings.logger.file.level
+      },
+      {
+        target: path.join(__dirname, 'sqlite-transport.js'),
+        options: { filename: path.resolve('folder', 'logs.db'), retention: specificSettings.logger.database.retention },
+        level: 'silent'
       }
     ];
 

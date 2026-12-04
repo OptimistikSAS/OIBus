@@ -663,7 +663,7 @@ export function collectPresentedCertificateIds(value: unknown, ids: Set<string>)
 function addCertificatePurposes(config: JsonObject): void {
   const https = (((config.engine as JsonObject | undefined)?.settings as JsonObject | undefined)?.webServer as JsonObject | undefined)
     ?.https as JsonObject | undefined;
-  const webServerCertificateId = https?.certificateSource === 'store' ? https.certificateId : null;
+  const webServerCertificateId = https?.certificateId ?? null;
   const connectorCertificateIds = new Set<string>();
   forEachSouth(config, null, south => collectPresentedCertificateIds((south.settings as JsonObject).settings, connectorCertificateIds));
   forEachNorth(config, null, north => collectPresentedCertificateIds((north.settings as JsonObject).settings, connectorCertificateIds));
@@ -2223,6 +2223,12 @@ export const upgrade: ConfigUpgrade = {
       if (engineSettings.logger) {
         setMissing(engineSettings.logger as JsonObject, 'auditRetentionDuration', 90);
         setMissing(engineSettings.logger as JsonObject, 'metricsRetentionDuration', 30);
+        // The stored logs were limited by number, they are now kept for a number of days by level
+        const database = (engineSettings.logger as JsonObject).database as JsonObject | undefined;
+        if (database) {
+          delete database.maxNumberOfLogs;
+          setMissing(database, 'retention', { error: 90, info: 30, debug: 7, trace: 1 });
+        }
       }
     }
     // Before replaceIsoAndIgnoreTransformers adds a transformer applying to the OIBus API to every North

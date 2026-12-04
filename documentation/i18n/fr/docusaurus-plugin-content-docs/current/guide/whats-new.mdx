@@ -70,7 +70,7 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
 ## Moteur et administration {#engine-and-administration}
 
 - Le serveur web peut servir en [**HTTPS**](./engine/engine-settings.mdx#https), avec un certificat du magasin de
-  certificats ou des fichiers PEM.
+  certificats.
 - Le [**magasin de certificats**](./engine/certificates.md) a sa propre page, avec des filtres, le détail et les
   utilisations de chaque certificat. Ses certificats ont des [**usages**](./engine/certificates.md#purposes) (approuver
   un serveur ou une autorité de certification, OIBus en tant que serveur, OIBus en tant que client) qui déterminent où ils
@@ -104,7 +104,12 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   de rétention.
 - OIBus conserve un [**historique de ses métriques**](./engine/engine-settings.mdx#metrics-history-retention), affiché
   sous forme de graphiques sur la page [**Supervision**](./engine/monitoring.mdx) et sur la page de chaque connecteur et
-  requête historique, avec les modifications de configuration marquées dessus.
+  requête historique, avec les modifications de configuration marquées dessus. La page Supervision regroupe aussi les
+  journaux et la piste d'audit, en onglets : la page Journaux et l'entrée Audit du menu du compte disparaissent.
+- Les [**logs conservés par OIBus**](./engine/engine-settings.mdx#oibus-logs) sont supprimés après un nombre de jours
+  défini par niveau (erreurs et avertissements, info, debug, trace) au lieu d'au-delà d'un nombre de logs. À la mise à
+  jour, ils sont conservés 90 jours pour les erreurs et avertissements, 30 jours pour info, 7 jours pour debug et 1 jour
+  pour trace.
 - Toute la configuration peut être [**exportée et importée**](./engine/config-export-import.mdx), depuis un fichier ou
   depuis OIAnalytics, avec un aperçu avant l'import.
 - Les [**modes d'acquisition**](./engine/scan-modes.mdx) peuvent s'exécuter à intervalle fixe, et seulement dans une

@@ -3,10 +3,57 @@
   <button type="button" class="btn-close" [attr.aria-label]="'common.close' | translate" (click)="cancel()"></button>
 </div>
 <div class="modal-body">
+  <!--
+    The retention of what OIBus keeps (its logs, audit log and metrics history), then one section per transport. The labels
+    of a transport don't repeat it, which only screen readers announce (e.g. "Loki" before "Sending interval": &ngsp; keeps
+    the space Angular would remove).
+  -->
   <form id="engine-logger-form" [formGroup]="form" (ngSubmit)="save()">
-    <!-- Audit trail and metrics history settings -->
+    <!-- Local retention: the logs of the Logs page, the audit log and the metrics history -->
+    <h5 class="oib-section-title" translate="engine.logger.retention"></h5>
+    <div class="form-text mb-2" translate="engine.logger.retention-hint"></div>
+    <ng-container formGroupName="logParameters">
+      <ng-container formGroupName="database">
+        <div class="row">
+          <div class="col-6">
+            <div class="form-group">
+              <label class="form-label" for="database-level" translate="engine.logger.database.level"></label>
+              <select formControlName="level" class="form-select" id="database-level">
+                @for (level of logLevels; track level) {
+                  <option [ngValue]="level" [translate]="'enums.log-levels.' + level"></option>
+                }
+              </select>
+            </div>
+          </div>
+        </div>
+        <!-- the retention of the levels OIBus keeps logs of -->
+        @if (!isLevelSilent('database')) {
+          <fieldset class="form-group" formGroupName="retention">
+            <legend class="form-label fs-6" translate="engine.logger.database.retention"></legend>
+            <div class="row">
+              @for (retention of logRetentions; track retention) {
+                @if (isLogRetentionUsed(retention)) {
+                  <div class="col-3">
+                    <label class="form-label" [for]="'log-retention-' + retention">
+                      <span class="visually-hidden">{{ 'engine.logger.database.retention' | translate }}&ngsp;</span>
+                      <span [translate]="'engine.logger.database.' + retention"></span>
+                    </label>
+                    <div class="input-group">
+                      <input type="number" [formControlName]="retention" [id]="'log-retention-' + retention" class="form-control" />
+                      <span class="input-group-text" translate="common.unit.days"></span>
+                    </div>
+                    <val-errors [controlName]="retention" />
+                  </div>
+                }
+              }
+            </div>
+            <div class="form-text" translate="engine.logger.database.retention-hint"></div>
+          </fieldset>
+        }
+      </ng-container>
+    </ng-container>
     <div class="row">
-      <div class="col-4">
+      <div class="col-6">
         <div class="form-group">
           <label class="form-label" for="audit-retention-duration" translate="engine.logger.audit-retention-duration"></label>
           <div class="input-group">
@@ -17,7 +64,7 @@
           <div class="form-text" translate="engine.logger.audit-retention-duration-hint"></div>
         </div>
       </div>
-      <div class="col-4">
+      <div class="col-6">
         <div class="form-group">
           <label class="form-label" for="metrics-retention-duration" translate="engine.logger.metrics-retention-duration"></label>
           <div class="input-group">
@@ -31,13 +78,18 @@
     </div>
 
     <div formGroupName="logParameters">
-      <!-- OIAnalytics settings -->
+      <!-- OIAnalytics -->
       <ng-container formGroupName="oia">
+        <h5 class="oib-section-title" translate="engine.logger.oia.title"></h5>
+        <div class="form-text mb-2" translate="engine.logger.oia.hint"></div>
         <div class="row">
           <div class="col-4">
             <div class="form-group">
-              <label class="form-label" for="oia-level" translate="engine.logger.oia.level"></label>
-              <select formControlName="level" class="form-select mb-2 mr-sm-2" id="oia-level">
+              <label class="form-label" for="oia-level">
+                <span class="visually-hidden">{{ 'engine.logger.oia.title' | translate }}&ngsp;</span>
+                <span translate="engine.logger.level"></span>
+              </label>
+              <select formControlName="level" class="form-select" id="oia-level">
                 @for (level of logLevels; track level) {
                   <option [ngValue]="level" [translate]="'enums.log-levels.' + level"></option>
                 }
@@ -47,7 +99,10 @@
           @if (!isLevelSilent('oia')) {
             <div class="col-4">
               <div class="form-group">
-                <label class="form-label" for="oia-interval" translate="engine.logger.oia.interval"></label>
+                <label class="form-label" for="oia-interval">
+                  <span class="visually-hidden">{{ 'engine.logger.oia.title' | translate }}&ngsp;</span>
+                  <span translate="engine.logger.interval"></span>
+                </label>
                 <div class="input-group">
                   <input type="number" formControlName="interval" id="oia-interval" class="form-control" />
                   <span class="input-group-text" translate="common.unit.s"></span>
@@ -59,69 +114,58 @@
         </div>
       </ng-container>
 
-      <!-- Database settings -->
-      <div class="row" formGroupName="database">
-        <div class="col-4">
-          <div class="form-group">
-            <label class="form-label" for="database-level" translate="engine.logger.database.level"></label>
-            <select formControlName="level" class="form-select mb-2 mr-sm-2" id="database-level">
-              @for (level of logLevels; track level) {
-                <option [ngValue]="level" [translate]="'enums.log-levels.' + level"></option>
-              }
-            </select>
-          </div>
-        </div>
-        @if (!isLevelSilent('database')) {
-          <div class="col-4">
-            <div class="form-group">
-              <label class="form-label" for="database-max-number-of-logs" translate="engine.logger.database.max-number-of-logs"></label>
-              <input type="number" formControlName="maxNumberOfLogs" id="database-max-number-of-logs" class="form-control" />
-              <val-errors controlName="maxNumberOfLogs" />
-            </div>
-          </div>
-        }
-      </div>
-
-      <!-- File settings -->
-      <div class="row" formGroupName="file">
-        <div class="col-4">
-          <div class="form-group">
-            <label class="form-label" for="file-level" translate="engine.logger.file.level"></label>
-            <select formControlName="level" class="form-select mb-2 mr-sm-2" id="file-level">
-              @for (level of logLevels; track level) {
-                <option [ngValue]="level" [translate]="'enums.log-levels.' + level"></option>
-              }
-            </select>
-          </div>
-        </div>
-        @if (!isLevelSilent('file')) {
-          <div class="col-4">
-            <div class="form-group">
-              <label class="form-label" for="file-max-file-size" translate="engine.logger.file.max-file-size"></label>
-              <div class="input-group">
-                <input type="number" formControlName="maxFileSize" id="file-max-file-size" class="form-control" />
-                <span class="input-group-text" translate="common.unit.MB"></span>
-              </div>
-              <val-errors controlName="maxFileSize" />
-            </div>
-          </div>
-          <div class="col-4">
-            <div class="form-group">
-              <label class="form-label" for="file-number-of-files" translate="engine.logger.file.number-of-files"></label>
-              <input type="number" formControlName="numberOfFiles" id="file-number-of-files" class="form-control" />
-              <val-errors controlName="numberOfFiles" />
-            </div>
-          </div>
-        }
-      </div>
-
-      <!-- Loki settings -->
-      <ng-container formGroupName="loki">
+      <!-- File -->
+      <ng-container formGroupName="file">
+        <h5 class="oib-section-title" translate="engine.logger.file.title"></h5>
+        <div class="form-text mb-2" translate="engine.logger.file.hint"></div>
         <div class="row">
           <div class="col-4">
             <div class="form-group">
-              <label class="form-label" for="loki-level" translate="engine.logger.loki.level"></label>
-              <select formControlName="level" class="form-select mb-2 mr-sm-2" id="loki-level">
+              <label class="form-label" for="file-level">
+                <span class="visually-hidden">{{ 'engine.logger.file.title' | translate }}&ngsp;</span>
+                <span translate="engine.logger.level"></span>
+              </label>
+              <select formControlName="level" class="form-select" id="file-level">
+                @for (level of logLevels; track level) {
+                  <option [ngValue]="level" [translate]="'enums.log-levels.' + level"></option>
+                }
+              </select>
+            </div>
+          </div>
+          @if (!isLevelSilent('file')) {
+            <div class="col-4">
+              <div class="form-group">
+                <label class="form-label" for="file-max-file-size" translate="engine.logger.file.max-file-size"></label>
+                <div class="input-group">
+                  <input type="number" formControlName="maxFileSize" id="file-max-file-size" class="form-control" />
+                  <span class="input-group-text" translate="common.unit.MB"></span>
+                </div>
+                <val-errors controlName="maxFileSize" />
+              </div>
+            </div>
+            <div class="col-4">
+              <div class="form-group">
+                <label class="form-label" for="file-number-of-files" translate="engine.logger.file.number-of-files"></label>
+                <input type="number" formControlName="numberOfFiles" id="file-number-of-files" class="form-control" />
+                <val-errors controlName="numberOfFiles" />
+              </div>
+            </div>
+          }
+        </div>
+      </ng-container>
+
+      <!-- Loki -->
+      <ng-container formGroupName="loki">
+        <h5 class="oib-section-title" translate="engine.logger.loki.title"></h5>
+        <div class="form-text mb-2" translate="engine.logger.loki.hint"></div>
+        <div class="row">
+          <div class="col-4">
+            <div class="form-group">
+              <label class="form-label" for="loki-level">
+                <span class="visually-hidden">{{ 'engine.logger.loki.title' | translate }}&ngsp;</span>
+                <span translate="engine.logger.level"></span>
+              </label>
+              <select formControlName="level" class="form-select" id="loki-level">
                 @for (level of logLevels; track level) {
                   <option [ngValue]="level" [translate]="'enums.log-levels.' + level"></option>
                 }
@@ -131,7 +175,10 @@
           @if (!isLevelSilent('loki')) {
             <div class="col-4">
               <div class="form-group">
-                <label class="form-label" for="loki-interval" translate="engine.logger.loki.interval"></label>
+                <label class="form-label" for="loki-interval">
+                  <span class="visually-hidden">{{ 'engine.logger.loki.title' | translate }}&ngsp;</span>
+                  <span translate="engine.logger.interval"></span>
+                </label>
                 <div class="input-group">
                   <input type="number" formControlName="interval" id="loki-interval" class="form-control" />
                   <span class="input-group-text" translate="common.unit.s"></span>
@@ -143,9 +190,12 @@
         </div>
         @if (!isLevelSilent('loki')) {
           <div class="row">
-            <div class="col-6">
+            <div class="col-8">
               <div class="form-group">
-                <label class="form-label" for="loki-address" translate="engine.logger.loki.address"></label>
+                <label class="form-label" for="loki-address">
+                  <span class="visually-hidden">{{ 'engine.logger.loki.title' | translate }}&ngsp;</span>
+                  <span translate="engine.logger.loki.address"></span>
+                </label>
                 <input formControlName="address" id="loki-address" class="form-control" />
                 <val-errors controlName="address" />
               </div>
@@ -154,14 +204,20 @@
           <div class="row">
             <div class="col-4">
               <div class="form-group">
-                <label class="form-label" for="loki-username" translate="engine.logger.loki.username"></label>
+                <label class="form-label" for="loki-username">
+                  <span class="visually-hidden">{{ 'engine.logger.loki.title' | translate }}&ngsp;</span>
+                  <span translate="engine.logger.loki.username"></span>
+                </label>
                 <input formControlName="username" id="loki-username" class="form-control" />
                 <val-errors controlName="username" />
               </div>
             </div>
             <div class="col-4">
               <div class="form-group">
-                <label class="form-label" for="loki-password" translate="engine.logger.loki.password"></label>
+                <label class="form-label" for="loki-password">
+                  <span class="visually-hidden">{{ 'engine.logger.loki.title' | translate }}&ngsp;</span>
+                  <span translate="engine.logger.loki.password"></span>
+                </label>
                 <input type="password" formControlName="password" id="loki-password" class="form-control" />
                 <val-errors controlName="password" />
               </div>
@@ -170,13 +226,18 @@
         }
       </ng-container>
 
-      <!-- Syslog settings -->
+      <!-- Syslog -->
       <ng-container formGroupName="syslog">
+        <h5 class="oib-section-title" translate="engine.logger.syslog.title"></h5>
+        <div class="form-text mb-2" translate="engine.logger.syslog.hint"></div>
         <div class="row">
           <div class="col-4">
             <div class="form-group">
-              <label class="form-label" for="syslog-level" translate="engine.logger.syslog.level"></label>
-              <select formControlName="level" class="form-select mb-2 mr-sm-2" id="syslog-level">
+              <label class="form-label" for="syslog-level">
+                <span class="visually-hidden">{{ 'engine.logger.syslog.title' | translate }}&ngsp;</span>
+                <span translate="engine.logger.level"></span>
+              </label>
+              <select formControlName="level" class="form-select" id="syslog-level">
                 @for (level of logLevels; track level) {
                   <option [ngValue]="level" [translate]="'enums.log-levels.' + level"></option>
                 }
@@ -188,20 +249,29 @@
           <div class="row">
             <div class="col-6">
               <div class="form-group">
-                <label class="form-label" for="syslog-host" translate="engine.logger.syslog.host"></label>
+                <label class="form-label" for="syslog-host">
+                  <span class="visually-hidden">{{ 'engine.logger.syslog.title' | translate }}&ngsp;</span>
+                  <span translate="engine.logger.syslog.host"></span>
+                </label>
                 <input formControlName="host" id="syslog-host" class="form-control" />
               </div>
             </div>
             <div class="col-3">
               <div class="form-group">
-                <label class="form-label" for="syslog-port" translate="engine.logger.syslog.port"></label>
+                <label class="form-label" for="syslog-port">
+                  <span class="visually-hidden">{{ 'engine.logger.syslog.title' | translate }}&ngsp;</span>
+                  <span translate="engine.logger.syslog.port"></span>
+                </label>
                 <input type="number" formControlName="port" id="syslog-port" class="form-control" />
                 <val-errors controlName="port" />
               </div>
             </div>
             <div class="col-3">
               <div class="form-group">
-                <label class="form-label" for="syslog-protocol" translate="engine.logger.syslog.protocol"></label>
+                <label class="form-label" for="syslog-protocol">
+                  <span class="visually-hidden">{{ 'engine.logger.syslog.title' | translate }}&ngsp;</span>
+                  <span translate="engine.logger.syslog.protocol"></span>
+                </label>
                 <select formControlName="protocol" class="form-select" id="syslog-protocol">
                   <option value="udp4">UDP</option>
                   <option value="tcp">TCP</option>
@@ -212,19 +282,26 @@
         }
       </ng-container>
 
-      <!-- Console settings -->
-      <div class="row" formGroupName="console">
-        <div class="col-4">
-          <div class="form-group">
-            <label class="form-label" for="console-level" translate="engine.logger.console.level"></label>
-            <select formControlName="level" class="form-select mb-2 mr-sm-2" id="console-level">
-              @for (level of logLevels; track level) {
-                <option [ngValue]="level" [translate]="'enums.log-levels.' + level"></option>
-              }
-            </select>
+      <!-- Console -->
+      <ng-container formGroupName="console">
+        <h5 class="oib-section-title" translate="engine.logger.console.title"></h5>
+        <div class="form-text mb-2" translate="engine.logger.console.hint"></div>
+        <div class="row">
+          <div class="col-4">
+            <div class="form-group">
+              <label class="form-label" for="console-level">
+                <span class="visually-hidden">{{ 'engine.logger.console.title' | translate }}&ngsp;</span>
+                <span translate="engine.logger.level"></span>
+              </label>
+              <select formControlName="level" class="form-select" id="console-level">
+                @for (level of logLevels; track level) {
+                  <option [ngValue]="level" [translate]="'enums.log-levels.' + level"></option>
+                }
+              </select>
+            </div>
           </div>
         </div>
-      </div>
+      </ng-container>
     </div>
   </form>
 </div>

@@ -202,7 +202,7 @@ export default class ConfigTransferBuilderService {
           },
           database: {
             level: engine.logger.database.level,
-            maxNumberOfLogs: engine.logger.database.maxNumberOfLogs
+            retention: { ...engine.logger.database.retention }
           },
           loki: {
             level: engine.logger.loki.level,

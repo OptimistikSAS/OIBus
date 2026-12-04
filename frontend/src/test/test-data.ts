@@ -2324,7 +2324,7 @@ const engineCommand: EngineSettingsCommandDTO = {
     },
     database: {
       level: 'info',
-      maxNumberOfLogs: 100000
+      retention: { error: 90, info: 30, debug: 7, trace: 1 }
     },
     loki: {
       level: 'silent',
@@ -2382,7 +2382,7 @@ const engineLoggerCommand: EngineLoggerCommandDTO = {
   },
   database: {
     level: 'info',
-    maxNumberOfLogs: 100000
+    retention: { error: 90, info: 30, debug: 7, trace: 1 }
   },
   loki: {
     level: 'silent',

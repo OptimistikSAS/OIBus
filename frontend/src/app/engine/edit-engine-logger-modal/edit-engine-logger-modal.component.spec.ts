@@ -21,13 +21,12 @@ class EditEngineLoggerModalTester {
   readonly root = page.elementLocator(this.fixture.nativeElement);
   readonly auditRetentionDuration = this.root.getByLabelText('Audit log retention');
   readonly metricsRetentionDuration = this.root.getByLabelText('Metrics history retention');
-  readonly consoleLevel = this.root.getByLabelText('Console level');
-  readonly fileLevel = this.root.getByLabelText('File level');
-  readonly databaseLevel = this.root.getByLabelText('Database level');
-  readonly maxNumberOfLogs = this.root.getByLabelText('Max number of logs');
-  readonly lokiLevel = this.root.getByLabelText('Loki level');
-  readonly oiaLevel = this.root.getByLabelText('OIAnalytics level');
-  readonly syslogLevel = this.root.getByLabelText('Syslog level');
+  readonly consoleLevel = this.root.getByLabelText('Console Level');
+  readonly fileLevel = this.root.getByLabelText('File Level');
+  readonly databaseLevel = this.root.getByLabelText('OIBus log level');
+  readonly lokiLevel = this.root.getByLabelText('Loki Level');
+  readonly oiaLevel = this.root.getByLabelText('OIAnalytics Level');
+  readonly syslogLevel = this.root.getByLabelText('Syslog Level');
   readonly saveButton = this.root.getByRole('button', { name: 'Save' });
   readonly cancelButton = this.root.getByRole('button', { name: 'Cancel' });
 
@@ -42,7 +41,7 @@ const expectedCommand: EngineLoggerCommandDTO = {
   metricsRetentionDuration: 30,
   console: { level: 'silent' },
   file: { level: 'trace', maxFileSize: 50, numberOfFiles: 5 },
-  database: { level: 'silent', maxNumberOfLogs: 100_000 },
+  database: { level: 'silent', retention: { error: 90, info: 30, debug: 7, trace: 1 } },
   loki: { level: 'error', interval: 60, address: 'http://loki:3100', username: 'loki-user', password: 'loki-password' },
   oia: { level: 'silent', interval: 10 },
   syslog: { level: 'silent', host: '', port: 514, protocol: 'udp4' }
@@ -83,7 +82,18 @@ describe('EditEngineLoggerModalComponent', () => {
     await expect.element(tester.oiaLevel).toHaveDisplayValue('Silent');
     await expect.element(tester.syslogLevel).toHaveDisplayValue('Silent');
     await expect.element(tester.root.getByLabelText('Max file size')).toHaveValue(50);
-    await expect.element(tester.root.getByLabelText('Loki url')).toHaveValue('http://loki:3100');
+    await expect.element(tester.root.getByLabelText('Loki URL')).toHaveValue('http://loki:3100');
+  });
+
+  test('should show the local retention first, then a section per transport', async () => {
+    const tester = new EditEngineLoggerModalTester();
+
+    await expect.element(tester.root.getByRole('heading', { name: 'Console' })).toBeInTheDocument();
+    const titles = tester.root
+      .getByRole('heading', { level: 5 })
+      .elements()
+      .map(title => title.textContent?.trim());
+    expect(titles).toEqual(['Local retention', 'OIAnalytics', 'File', 'Loki', 'Syslog', 'Console']);
   });
 
   test('should initialize the retention durations to 0 when not set', async () => {
@@ -95,11 +105,11 @@ describe('EditEngineLoggerModalComponent', () => {
   });
 
   test.each([
-    ['OIAnalytics level', ['OIAnalytics interval']],
-    ['Database level', ['Max number of logs']],
-    ['File level', ['Max file size', 'Number of files']],
-    ['Loki level', ['Loki interval', 'Loki url', 'Loki username', 'Loki password']],
-    ['Syslog level', ['Syslog host', 'Syslog port', 'Syslog protocol']]
+    ['OIAnalytics Level', ['OIAnalytics Sending interval']],
+    ['OIBus log level', ['Log retention Errors and warnings', 'Log retention Info']],
+    ['File Level', ['Max file size', 'Number of files']],
+    ['Loki Level', ['Loki Sending interval', 'Loki URL', 'Loki Username', 'Loki Password']],
+    ['Syslog Level', ['Syslog Host', 'Syslog Port', 'Syslog Protocol']]
   ])('should only display the settings of %s when it is not silent', async (levelLabel, settingLabels) => {
     const tester = new EditEngineLoggerModalTester();
     const level = tester.root.getByLabelText(levelLabel);
@@ -113,6 +123,55 @@ describe('EditEngineLoggerModalComponent', () => {
     for (const label of settingLabels) {
       await expect.element(tester.root.getByLabelText(label)).toBeInTheDocument();
     }
+  });
+
+  test.each([
+    ['Error', ['error']],
+    ['Warning', ['error']],
+    ['Info', ['error', 'info']],
+    ['Debug', ['error', 'info', 'debug']],
+    ['Trace', ['error', 'info', 'debug', 'trace']]
+  ])('should only display the log retention of the levels kept at the %s level', async (level, retentions) => {
+    const tester = new EditEngineLoggerModalTester();
+
+    await tester.databaseLevel.selectOptions(level);
+
+    await expect.element(tester.root.getByLabelText('Log retention Errors and warnings')).toBeInTheDocument();
+    const inputs = tester.root.getByRole('group', { name: 'Log retention' }).getByRole('spinbutton').elements();
+    expect(inputs.map(input => input.id)).toEqual(retentions.map(retention => `log-retention-${retention}`));
+  });
+
+  test('should save the log retention of each level', async () => {
+    const tester = new EditEngineLoggerModalTester();
+
+    await tester.databaseLevel.selectOptions('Debug');
+    await tester.root.getByLabelText('Log retention Errors and warnings').fill('365');
+    await tester.root.getByLabelText('Log retention Debug').fill('3');
+    await tester.saveButton.click();
+
+    expect(engineService.updateEngineLogger).toHaveBeenCalledWith({
+      ...expectedCommand,
+      database: { level: 'debug', retention: { error: 365, info: 30, debug: 3, trace: 1 } }
+    });
+  });
+
+  test('should restore the default retention of a level no longer kept when it is invalid', async () => {
+    const tester = new EditEngineLoggerModalTester();
+
+    await tester.databaseLevel.selectOptions('Trace');
+    await tester.root.getByLabelText('Log retention Trace').fill('0');
+    await tester.saveButton.click();
+
+    await expect.element(tester.root.getByText('This field must be at least 1')).toBeInTheDocument();
+    expect(engineService.updateEngineLogger).not.toHaveBeenCalled();
+
+    await tester.databaseLevel.selectOptions('Info');
+    await tester.saveButton.click();
+
+    expect(engineService.updateEngineLogger).toHaveBeenCalledWith({
+      ...expectedCommand,
+      database: { level: 'info', retention: { error: 90, info: 30, debug: 7, trace: 1 } }
+    });
   });
 
   test('should save the logger settings and close the modal', async () => {
@@ -132,10 +191,10 @@ describe('EditEngineLoggerModalComponent', () => {
     await tester.metricsRetentionDuration.fill('7');
     await tester.consoleLevel.selectOptions('Debug');
     await tester.oiaLevel.selectOptions('Warning');
-    await tester.root.getByLabelText('OIAnalytics interval').fill('20');
+    await tester.root.getByLabelText('OIAnalytics Sending interval').fill('20');
     await tester.syslogLevel.selectOptions('Info');
-    await tester.root.getByLabelText('Syslog host').fill('syslog.example.com');
-    await tester.root.getByLabelText('Syslog protocol').selectOptions('TCP');
+    await tester.root.getByLabelText('Syslog Host').fill('syslog.example.com');
+    await tester.root.getByLabelText('Syslog Protocol').selectOptions('TCP');
     await tester.saveButton.click();
 
     expect(engineService.updateEngineLogger).toHaveBeenCalledWith({
@@ -171,19 +230,19 @@ describe('EditEngineLoggerModalComponent', () => {
   test('should only validate the settings of a non silent output', async () => {
     const tester = new EditEngineLoggerModalTester();
 
-    await tester.databaseLevel.selectOptions('Info');
-    await tester.maxNumberOfLogs.fill('10');
+    await tester.fileLevel.selectOptions('Info');
+    await tester.root.getByLabelText('Max file size').fill('100');
     await tester.saveButton.click();
 
-    await expect.element(tester.root.getByText('This field must be at least 100,000')).toBeInTheDocument();
+    await expect.element(tester.root.getByText('This field must be at most 50')).toBeInTheDocument();
     expect(engineService.updateEngineLogger).not.toHaveBeenCalled();
 
-    await tester.databaseLevel.selectOptions('Silent');
+    await tester.fileLevel.selectOptions('Silent');
     await tester.saveButton.click();
 
     expect(engineService.updateEngineLogger).toHaveBeenCalledWith({
       ...expectedCommand,
-      database: { level: 'silent', maxNumberOfLogs: 10 }
+      file: { level: 'silent', maxFileSize: 100, numberOfFiles: 5 }
     });
   });
 

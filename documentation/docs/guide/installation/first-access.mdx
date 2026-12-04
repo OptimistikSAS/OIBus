@@ -64,7 +64,8 @@ The engine page is the control centre for OIBus-wide settings. From here you can
   **⋯** menu of the section holds the actions on the whole OIBus:
   [export and import of the configuration](../engine/config-export-import.mdx), memory dump and restart
 - [Logging parameters](../engine/engine-settings.mdx#logging-parameters): the loggers which are not silent, the
-  audit log retention, with a link to the [audit page](../engine/audit-trail.mdx#the-audit-page), and the
+  [retention of the logs](../engine/engine-settings.mdx#oibus-logs) by level, the audit log retention, with a link to
+  the [Audit tab](../engine/audit-trail.mdx#the-audit-page), and the
   [metrics history retention](../engine/engine-settings.mdx#metrics-history-retention)
 - Network: the [web server](../engine/engine-settings.mdx#web-server) (protocol, port, authentication duration,
   [allowed addresses](../engine/allowed-addresses.mdx), content endpoints) and the
@@ -164,9 +165,14 @@ Refer to the [History Queries guide](../history-queries.md) for details on time 
 execution controls.
 :::
 
-## Logs {#logs}
+## Monitoring {#monitoring}
 
-The log page displays OIBus runtime logs and refreshes automatically every 10 seconds.
+The **Monitoring** page has three tabs: the [metrics history](../engine/monitoring.mdx#metrics), the logs and the
+[audit trail](../engine/audit-trail.mdx#the-audit-page).
+
+### Logs {#logs}
+
+The **Logs** tab displays OIBus runtime logs and refreshes automatically every 10 seconds.
 
 <div style={{ textAlign: 'center' }}>![Logs](@site/static/img/guide/installation/first_access/logs.png)</div>
 
@@ -182,8 +188,8 @@ Use the filters to narrow down what you see:
 | **Group**      | Restrict logs to a specific South item group.                                                 |
 | **Message**    | Search by free text within log message content.                                               |
 
-Log verbosity is configured per destination (console, file, database, Loki, Syslog, OIAnalytics) in
-[Engine Settings → Logging Parameters](../engine/engine-settings.mdx#logging-parameters).
+The level and the retention of the logs kept, and those of the other destinations (OIAnalytics, file, Loki, Syslog,
+console), are set in [Engine Settings → Logging Parameters](../engine/engine-settings.mdx#logging-parameters).
 
 ## About {#about}
 

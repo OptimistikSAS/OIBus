@@ -156,7 +156,8 @@ export const STEPS: Array<(knex: Knex) => Promise<void>> = [
   addTrustedCertificates,
   useTrustedCertificates,
   addCertificatePurposesAndRevocation,
-  addMetricsRetention
+  addMetricsRetention,
+  replaceMaxNumberOfLogsByLogRetention
 ];
 
 export async function up(knex: Knex): Promise<void> {
@@ -213,13 +214,7 @@ export async function down(knex: Knex): Promise<void> {
   });
   await dropColumns(knex, ENGINES_TABLE, ['allowed_addresses', 'content_endpoint_allowed_addresses', 'proxy_allowed_addresses']);
   await dropColumns(knex, ENGINES_TABLE, ['enable_content_endpoint']);
-  await dropColumns(knex, ENGINES_TABLE, [
-    'https_enabled',
-    'https_certificate_source',
-    'https_certificate_id',
-    'https_certificate_path',
-    'https_private_key_path'
-  ]);
+  await dropColumns(knex, ENGINES_TABLE, ['https_enabled', 'https_certificate_id']);
   await knex.schema.alterTable(REGISTRATIONS_TABLE, table => {
     for (const column of [...KEPT_PERMISSION_COLUMNS, ...FORMER_PERMISSION_COLUMNS]) {
       table.boolean(column);
@@ -274,6 +269,10 @@ export async function down(knex: Knex): Promise<void> {
   await dropColumns(knex, SOUTH_ITEMS_TABLE, ['created_by_workflow_id', 'disabled_reason']);
   await knex.schema.dropTableIfExists(CONFIGURATION_WORKFLOWS_TABLE);
 
+  await knex.schema.alterTable(ENGINES_TABLE, table => {
+    table.integer('log_database_max_number_of_logs').notNullable().defaultTo(100_000);
+  });
+  await dropColumns(knex, ENGINES_TABLE, LOG_RETENTION_COLUMNS);
   await dropColumns(knex, ENGINES_TABLE, ['metrics_retention_duration']);
   await knex.schema.dropTableIfExists(AUDIT_LOGS_TABLE);
   await dropColumns(knex, ENGINES_TABLE, ['audit_retention_duration']);
@@ -651,6 +650,29 @@ export async function addMetricsRetention(knex: Knex): Promise<void> {
     table.integer('metrics_retention_duration').nullable();
   });
   await knex(ENGINES_TABLE).update({ metrics_retention_duration: 30 });
+}
+
+/** The days the logs of each level are kept: errors and warnings, info, debug and trace */
+const LOG_RETENTION_COLUMNS = [
+  'log_database_error_retention',
+  'log_database_info_retention',
+  'log_database_debug_retention',
+  'log_database_trace_retention'
+];
+
+/**
+ * The logs stored by OIBus were limited by number (`log_database_max_number_of_logs`): they are now kept for a number of
+ * days by level, the most verbose ones the shortest (90 days for the errors and warnings, 30 for info, 7 for debug, 1 for
+ * trace).
+ */
+export async function replaceMaxNumberOfLogsByLogRetention(knex: Knex): Promise<void> {
+  await knex.schema.alterTable(ENGINES_TABLE, table => {
+    table.integer('log_database_error_retention').notNullable().defaultTo(90);
+    table.integer('log_database_info_retention').notNullable().defaultTo(30);
+    table.integer('log_database_debug_retention').notNullable().defaultTo(7);
+    table.integer('log_database_trace_retention').notNullable().defaultTo(1);
+  });
+  await dropColumns(knex, ENGINES_TABLE, ['log_database_max_number_of_logs']);
 }
 
 /**
@@ -1080,16 +1102,13 @@ async function updateResampling(
 }
 
 /**
- * Add the HTTPS settings of the web server to engines: whether it serves HTTPS, and where it reads the certificate and
- * private key from (a certificate of the store, or PEM files). Existing installs keep serving HTTP.
+ * Add the HTTPS settings of the web server to engines: whether it serves HTTPS, and the certificate of the store it
+ * presents. Existing installs keep serving HTTP.
  */
 export async function addHttpsSettings(knex: Knex): Promise<void> {
   await knex.schema.alterTable(ENGINES_TABLE, t => {
     t.boolean('https_enabled').notNullable().defaultTo(false);
-    t.string('https_certificate_source').notNullable().defaultTo('store');
     t.string('https_certificate_id');
-    t.string('https_certificate_path');
-    t.string('https_private_key_path');
   });
 }
 
@@ -2645,12 +2664,9 @@ export async function addCertificatePurposesAndRevocation(knex: Knex): Promise<v
   });
 
   const webServerCertificateIds = new Set(
-    (
-      await knex(ENGINES_TABLE)
-        .where('https_certificate_source', 'store')
-        .whereNotNull('https_certificate_id')
-        .select('https_certificate_id')
-    ).map(row => row.https_certificate_id as string)
+    (await knex(ENGINES_TABLE).whereNotNull('https_certificate_id').select('https_certificate_id')).map(
+      row => row.https_certificate_id as string
+    )
   );
   // the certificates the connectors and history queries present, by the `certificateId` keys of their settings
   const clientCertificateIds = new Set<string>();

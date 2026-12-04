@@ -13,7 +13,7 @@ import {
   WebServerHttpsSettings,
   WebServerProtocol
 } from '../domain/engine.model';
-import { LogLevel } from '../domain/logs.model';
+import { LogLevel, LogRetention } from '../domain/logs.model';
 import { ServerCertificateValidation } from '../domain/server-identity.model';
 import { DataSourceType } from '../domain/transformer.model';
 import { ServerTrustCommandDTO } from './server-identity.model';
@@ -208,10 +208,9 @@ export interface EngineSettingsDTO extends BaseEntity {
       level: LogLevel;
 
       /**
-       * The maximum number of logs to keep in the database.
-       * @example 10000
+       * How long the logs are kept, in days, by level.
        */
-      maxNumberOfLogs: number;
+      retention: LogRetention;
     };
 
     /**
@@ -730,10 +729,9 @@ export interface EngineLoggerCommandDTO {
     level: LogLevel;
 
     /**
-     * The maximum number of logs to keep in the database.
-     * @example 10000
+     * How long the logs are kept, in days, by level.
      */
-    maxNumberOfLogs: number;
+    retention: LogRetention;
   };
 
   /**
