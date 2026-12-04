@@ -25,13 +25,13 @@ jobs:
       release_name: ${{ steps.release_info.outputs.release_name }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.tag || github.ref }}
 
       - name: Get release info
         id: release_info
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         with:
           script: |
             if (!context.payload.release) {
@@ -61,7 +61,7 @@ jobs:
           cdxgen . -o oibus-sbom.json --recurse
 
       - name: Upload SBOM artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: oibus-sbom
           path: oibus-sbom.json
@@ -92,12 +92,12 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.tag || github.ref }}
 
       - name: Download SBOM
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: oibus-sbom
           path: .
@@ -135,7 +135,7 @@ jobs:
       - name: Cache Google Cloud KMS Provider
         if: ${{ matrix.config['platform'] == 'win-x64' }}
         id: cache-kms
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: kmscng.zip
           # key includes version; if you change the version later, the cache invalidates automatically
@@ -174,7 +174,7 @@ jobs:
       - name: Authenticate to Google Cloud
         if: ${{ runner.os == 'Windows' || runner.os == 'Linux' }}
         id: auth
-        uses: google-github-actions/auth@v3
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:
           credentials_json: ${{ secrets.GCP_SERVICE_ACCOUNT_JSON }}
 
@@ -232,7 +232,7 @@ jobs:
       # signing key as the Windows ones, shipped in the archive with the matching certificate
       - name: Set up gcloud
         if: ${{ runner.os == 'Linux' }}
-        uses: google-github-actions/setup-gcloud@v3
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
 
       - name: Sign OIBus binaries (Linux)
         if: ${{ runner.os == 'Linux' }}
@@ -267,7 +267,7 @@ jobs:
       - name: Cache Inno Setup
         if: ${{ matrix.config['platform'] == 'win-x64' }}
         id: cache-inno
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: C:\is.exe
           key: inno-setup-6.7.4
@@ -334,7 +334,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.tag || github.ref }}
 
@@ -361,17 +361,17 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
       - name: Docker login to ghcr.io
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ghcr.io
           username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: "{{defaultContext}}:build/docker"
           platforms: linux/amd64,linux/arm64
@@ -390,7 +390,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.tag || github.ref }}
 
@@ -409,7 +409,7 @@ jobs:
           npm run build
 
       - name: Deploy documentation
-        uses: peaceiris/actions-gh-pages@v4
+        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./documentation/build
@@ -424,7 +424,7 @@ jobs:
     timeout-minutes: 1
     steps:
       - name: Slack notification
-        uses: kpritam/slack-job-status-action@v1
+        uses: kpritam/slack-job-status-action@54eea0dd141dd572d7fbbe96416e9c5d8ba57976 # v1
         with:
           job-status: ${{ needs.docker.result }}
           slack-bot-token: ${{ secrets.SLACK_BOT_TOKEN }}
