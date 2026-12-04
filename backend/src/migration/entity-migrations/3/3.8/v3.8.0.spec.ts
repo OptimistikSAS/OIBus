@@ -331,6 +331,70 @@ describe('Entity migration v3.8.0', () => {
       assert.ok(hqt.id, 'a new uuid id should be assigned');
     });
 
+    it('adds ignore transformers so that a north with subscriptions keeps receiving only its subscribed souths', async () => {
+      await seed(async () => {
+        await db('scan_modes').insert(scanModeRow('sm1', 'sm1'));
+        await db('south_connectors').insert(southRow({ id: 'so-a', name: 'so-a', type: 'opcua' }));
+        await db('south_connectors').insert(southRow({ id: 'so-b', name: 'so-b', type: 'folder-scanner' }));
+        await db('south_connectors').insert(southRow({ id: 'so-mqtt', name: 'so-mqtt', type: 'mqtt' }));
+        await db('south_items').insert(
+          southItemRow({
+            id: 'it-mqtt',
+            connector_id: 'so-mqtt',
+            scan_mode_id: 'sm1',
+            name: 'it-mqtt',
+            settings: JSON.stringify({ topic: 't', valueType: 'number' })
+          })
+        );
+        await db('north_connectors').insert(northRow({ id: 'no-subscribed', name: 'no-subscribed', type: 'file-writer' }));
+        await db('north_connectors').insert(northRow({ id: 'no-all', name: 'no-all', type: 'file-writer' }));
+        await db('north_connectors').insert(northRow({ id: 'no-deleted-only', name: 'no-deleted-only', type: 'file-writer' }));
+        // no-subscribed only received so-a; no-all has no subscription and received every south
+        await db('subscription').insert({ north_connector_id: 'no-subscribed', south_connector_id: 'so-a' });
+        // no-subscribed also has a subscription to a deleted south: it does not change what it received
+        await db('subscription').insert({ north_connector_id: 'no-subscribed', south_connector_id: 'ghost-south' });
+        // no-deleted-only is only subscribed to a deleted south: 3.7 did not count it, so it received every south
+        await db('subscription').insert({ north_connector_id: 'no-deleted-only', south_connector_id: 'ghost-south' });
+        // orphaned subscription -> north does not exist -> no ignore row
+        await db('subscription').insert({ north_connector_id: 'ghost-north', south_connector_id: 'so-a' });
+      });
+
+      await up(db);
+
+      const iso = await db('transformers').where('function_name', 'iso').first();
+      const ignore = await db('transformers').where('function_name', 'ignore').first();
+      const mqttTransformer = await db('transformers').where({ type: 'custom', name: 'mqtt-transformer' }).first();
+      const rowsOf = async (northId: string) =>
+        (await db('north_transformers').where('north_id', northId).orderBy('source_south_south_id')).map(row => ({
+          south: row.source_south_south_id,
+          transformer: row.transformer_id,
+          sourceType: row.source_type,
+          options: row.options
+        }));
+
+      // subscribed south keeps its row, every other south gets an ignore row (south-level: no item)
+      assert.deepEqual(await rowsOf('no-subscribed'), [
+        { south: 'so-a', transformer: iso.id, sourceType: 'south', options: null },
+        { south: 'so-b', transformer: ignore.id, sourceType: 'south', options: null },
+        { south: 'so-mqtt', transformer: ignore.id, sourceType: 'south', options: null }
+      ]);
+      const ignoreRowIds = (await db('north_transformers').where('transformer_id', ignore.id)).map(row => row.id);
+      assert.strictEqual((await db('north_transformers_items').whereIn('id', ignoreRowIds)).length, 0);
+
+      // no subscription: no ignore row, and the mqtt south still reaches it through the custom transformer
+      const allRows = await rowsOf('no-all');
+      assert.ok(allRows.every(row => row.transformer !== ignore.id));
+      assert.deepEqual(
+        allRows.map(row => [row.south, row.transformer]),
+        [['so-mqtt', mqttTransformer.id]]
+      );
+
+      // only subscribed to a deleted south: no ignore row, it keeps receiving every south
+      assert.ok((await rowsOf('no-deleted-only')).every(row => row.transformer !== ignore.id));
+
+      assert.ok((await rowsOf('ghost-north')).every(row => row.transformer !== ignore.id));
+    });
+
     it('rewrites file-connector item settings (recursive/maxFiles/maxSize)', async () => {
       await seed(async () => {
         await db('scan_modes').insert(scanModeRow('sm1', 'sm1'));
