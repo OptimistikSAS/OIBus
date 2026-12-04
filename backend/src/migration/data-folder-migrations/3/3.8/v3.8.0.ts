@@ -90,59 +90,165 @@ async function refactorNorthContent(folder: string): Promise<void> {
   console.info(`Refactoring folder "${folder}"`);
   let migrated = 0;
   let errored = 0;
-  let orphansRemoved = 0;
   try {
     const metadataFiles = await fs.readdir(path.join(folder, METADATA_FOLDER));
     const newContentFiles = new Set<string>();
+    // Metadata files that cannot be read: their content file, if any, is handled with the unreferenced content below
+    const unreadableMetadataFiles = new Set<string>();
     for (const metadataFile of metadataFiles) {
       // A metadata file without ".json" extension is the output of a previous
       // (interrupted) run that already migrated this entry. Preserve it so
-      // the orphan-cleanup pass below does not delete its content file.
+      // the unreferenced content pass below does not touch its content file.
       if (!metadataFile.endsWith('.json')) {
         newContentFiles.add(metadataFile);
         continue;
       }
       const filenameWithoutExtension = path.parse(metadataFile).name;
+      let metadata: CacheMetadata;
       try {
-        const metadata: CacheMetadata = JSON.parse(
-          await fs.readFile(path.join(folder, METADATA_FOLDER, metadataFile), { encoding: 'utf8' })
-        );
+        metadata = JSON.parse(await fs.readFile(path.join(folder, METADATA_FOLDER, metadataFile), { encoding: 'utf8' }));
+        if (typeof metadata?.contentFile !== 'string') {
+          throw new Error('no content file referenced');
+        }
+      } catch (error: unknown) {
+        errored++;
+        console.error(`Could not read metadata file "${metadataFile}": ${(error as Error).message}`);
+        unreadableMetadataFiles.add(metadataFile);
+        continue;
+      }
+      try {
         await fs.rename(
           path.join(folder, CONTENT_FOLDER, metadata.contentFile),
           path.join(folder, CONTENT_FOLDER, filenameWithoutExtension)
         );
+      } catch (error: unknown) {
+        // Its content is gone (or stays under its original name, handled with the unreferenced content below)
+        errored++;
+        console.error(`Error while migrating file "${metadataFile}": ${(error as Error).message}`);
+        await fs.rm(path.join(folder, METADATA_FOLDER, metadataFile)).catch(e => console.error(e));
+        continue;
+      }
+      try {
         await fs.rename(path.join(folder, METADATA_FOLDER, metadataFile), path.join(folder, METADATA_FOLDER, filenameWithoutExtension));
         newContentFiles.add(filenameWithoutExtension);
         migrated++;
       } catch (error: unknown) {
+        // Put the content back under its original name: it is handled with the unreferenced content below
         errored++;
         console.error(`Error while migrating file "${metadataFile}": ${(error as Error).message}`);
-        // Roll back any partial rename and discard the broken metadata.
-        // The "remove unlinked content files" pass below will catch any content orphan.
-        if (await filesExists(path.join(folder, CONTENT_FOLDER, filenameWithoutExtension))) {
-          await fs.rm(path.join(folder, CONTENT_FOLDER, filenameWithoutExtension)).catch(e => console.error(e));
-        }
-        if (await filesExists(path.join(folder, METADATA_FOLDER, metadataFile))) {
-          await fs.rm(path.join(folder, METADATA_FOLDER, metadataFile)).catch(e => console.error(e));
-        }
-        if (await filesExists(path.join(folder, METADATA_FOLDER, filenameWithoutExtension))) {
-          await fs.rm(path.join(folder, METADATA_FOLDER, filenameWithoutExtension)).catch(e => console.error(e));
-        }
+        await fs
+          .rename(path.join(folder, CONTENT_FOLDER, filenameWithoutExtension), path.join(folder, CONTENT_FOLDER, metadata.contentFile))
+          .catch(e => console.error(e));
+        await fs.rm(path.join(folder, METADATA_FOLDER, metadataFile)).catch(e => console.error(e));
       }
     }
+
+    // OIBus 3.6 could crash between the writes of a content file and of its metadata, leaving content without metadata.
+    // Never delete what can still be sent: rebuild the metadata of time values, remove only what cannot be recovered
+    const result = { rebuilt: 0, rebuiltValues: 0, emptyRemoved: 0, unrecognizedRemoved: 0 };
     const contentFiles = await fs.readdir(path.join(folder, CONTENT_FOLDER));
     for (const contentFile of contentFiles) {
-      if (!newContentFiles.has(contentFile)) {
-        await fs.rm(path.join(folder, CONTENT_FOLDER, contentFile)).catch(e => console.error(e));
-        orphansRemoved++;
+      if (newContentFiles.has(contentFile)) continue;
+      try {
+        const outcome = await recoverUnreferencedContent(folder, contentFile, newContentFiles);
+        if (outcome.type === 'rebuilt') {
+          result.rebuilt++;
+          result.rebuiltValues += outcome.numberOfElement;
+        } else if (outcome.type === 'empty-removed') {
+          result.emptyRemoved++;
+        } else {
+          result.unrecognizedRemoved++;
+        }
+      } catch (error: unknown) {
+        console.error(`Error while recovering content file "${contentFile}": ${(error as Error).message}`);
       }
     }
+
+    // What these metadata files described has just been recovered or removed: they are of no further use
+    for (const metadataFile of unreadableMetadataFiles) {
+      if (newContentFiles.has(metadataFile)) continue;
+      await fs.rm(path.join(folder, METADATA_FOLDER, metadataFile), { force: true }).catch(e => console.error(e));
+    }
+
     console.info(
-      `Folder "${folder}" migration done: ${migrated} migrated, ${errored} errored, ${orphansRemoved} orphan content files removed`
+      `Folder "${folder}" migration done: ${migrated} migrated, ${errored} errored, ` +
+        `${result.rebuilt} metadata rebuilt (${result.rebuiltValues} values), ${result.emptyRemoved} empty content files removed, ` +
+        `${result.unrecognizedRemoved} unrecognized content files removed`
     );
   } catch (error: unknown) {
     console.error(`Error while migrating folder ${folder}: ${(error as Error).message}`);
   }
+}
+
+type RecoveryOutcome = { type: 'rebuilt'; numberOfElement: number } | { type: 'empty-removed' } | { type: 'unrecognized-removed' };
+
+/**
+ * Handle a content file that no readable metadata references:
+ * - empty: it was created but never written, nothing to recover: remove it;
+ * - a JSON array of time values: write its metadata in the migrated format, so that it is sent;
+ * - anything else: it cannot be sent, remove it.
+ */
+async function recoverUnreferencedContent(folder: string, contentFile: string, newContentFiles: Set<string>): Promise<RecoveryOutcome> {
+  const contentPath = path.join(folder, CONTENT_FOLDER, contentFile);
+  const fileStat = await fs.stat(contentPath);
+
+  if (fileStat.isFile() && fileStat.size === 0) {
+    await fs.rm(contentPath);
+    return { type: 'empty-removed' };
+  }
+
+  const values = fileStat.isFile() && contentFile.endsWith('.json') ? await readTimeValues(contentPath) : null;
+  if (!values) {
+    await fs.rm(contentPath);
+    console.warn(`Content file "${contentFile}" has no metadata and is not recognized: removed`);
+    return { type: 'unrecognized-removed' };
+  }
+
+  // The queue is ordered by creation date: the latest value timestamp is close to when the content was cached
+  let latestTimestamp = Number.NaN;
+  for (const value of values) {
+    const timestamp = Date.parse(value.timestamp);
+    if (!Number.isNaN(timestamp) && (Number.isNaN(latestTimestamp) || timestamp > latestTimestamp)) {
+      latestTimestamp = timestamp;
+    }
+  }
+  const metadata: CacheMetadata = {
+    contentFile,
+    contentSize: fileStat.size,
+    numberOfElement: values.length,
+    createdAt: new Date(Number.isNaN(latestTimestamp) ? fileStat.mtimeMs : latestTimestamp).toISOString(),
+    contentType: 'time-values'
+  };
+
+  const filename = await findAvailableFilename(folder, path.parse(contentFile).name);
+  // Metadata first: if interrupted, a re-run recovers the content again, and the cache drops the metadata left without content
+  await fs.writeFile(path.join(folder, METADATA_FOLDER, filename), JSON.stringify(metadata), { encoding: 'utf8' });
+  await fs.rename(contentPath, path.join(folder, CONTENT_FOLDER, filename));
+  newContentFiles.add(filename);
+  return { type: 'rebuilt', numberOfElement: values.length };
+}
+
+async function readTimeValues(filePath: string): Promise<Array<{ timestamp: string }> | null> {
+  let content: unknown;
+  try {
+    content = JSON.parse(await fs.readFile(filePath, { encoding: 'utf8' }));
+  } catch {
+    return null;
+  }
+  const isTimeValue = (value: unknown): value is { pointId: string; timestamp: string } =>
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as Record<string, unknown>).pointId === 'string' &&
+    typeof (value as Record<string, unknown>).timestamp === 'string';
+  return Array.isArray(content) && content.every(isTimeValue) ? content : null;
+}
+
+async function findAvailableFilename(folder: string, base: string): Promise<string> {
+  let filename = base;
+  for (let i = 1; await filesExists(path.join(folder, CONTENT_FOLDER, filename)); i++) {
+    filename = `${base}-${i}`;
+  }
+  return filename;
 }
 
 async function removeLegacySouthFolders(
