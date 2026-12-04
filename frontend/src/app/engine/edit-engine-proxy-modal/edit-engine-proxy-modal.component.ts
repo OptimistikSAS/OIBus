@@ -210,10 +210,10 @@ export class EditEngineProxyModalComponent {
 
   /** Tests the connection to the upstream proxy, showing the identity it presents when its certificate does not validate */
   testUpstreamProxy() {
+    // without trusted certificate selected yet, the test shows the certificate of the upstream proxy, to trust it
     const { forwardProxyUrl } = this.form.controls;
-    if (forwardProxyUrl.invalid || this.form.controls.forwardProxyTrustedCertificateId.invalid) {
+    if (forwardProxyUrl.invalid) {
       forwardProxyUrl.markAsTouched();
-      this.form.controls.forwardProxyTrustedCertificateId.markAsTouched();
       return;
     }
     this.testSuccess.set(false);
@@ -254,21 +254,25 @@ export class EditEngineProxyModalComponent {
     const formValue = this.form.getRawValue();
     const controls = this.form.controls;
     const forwardActive = formValue.proxyEnabled && formValue.forwardProxyEnabled;
-    // without TLS, no certificate of the upstream proxy is validated
+    // the settings not in use (HTTPS of a disabled proxy server, validation of an upstream proxy without TLS) are left out:
+    // the saved ones are kept, for the user to enable them again
     const certificateValidation = controls.forwardProxyCertificateValidation.enabled
-      ? formValue.forwardProxyCertificateValidation
-      : 'standard';
+      ? {
+          certificateValidation: formValue.forwardProxyCertificateValidation,
+          trustedCertificateId:
+            formValue.forwardProxyCertificateValidation === 'trusted' ? formValue.forwardProxyTrustedCertificateId : null
+        }
+      : {};
     return {
       enabled: formValue.proxyEnabled,
       port: formValue.proxyEnabled ? formValue.proxyPort : null,
       username: formValue.proxyEnabled ? formValue.proxyUsername || null : null,
       password: formValue.proxyEnabled ? formValue.proxyPassword || null : null,
-      https: { enabled: formValue.proxyEnabled && formValue.httpsEnabled, certificateId: formValue.certificateId || null },
+      ...(formValue.proxyEnabled ? { https: { enabled: formValue.httpsEnabled, certificateId: formValue.certificateId || null } } : {}),
       forward: {
         enabled: forwardActive,
         url: forwardActive ? formValue.forwardProxyUrl! : undefined,
-        certificateValidation,
-        trustedCertificateId: certificateValidation === 'trusted' ? formValue.forwardProxyTrustedCertificateId : null,
+        ...certificateValidation,
         username: forwardActive ? formValue.forwardProxyUsername || null : null,
         password: forwardActive ? formValue.forwardProxyPassword || null : null,
         ...(forwardActive && this.trustedIdentity() ? { serverTrust: { identity: this.trustedIdentity()! } } : {})

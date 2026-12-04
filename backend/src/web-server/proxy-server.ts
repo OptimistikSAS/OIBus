@@ -395,8 +395,10 @@ export default class ProxyServer {
       });
       return upstreamSocket;
     } catch (error: unknown) {
-      this._logger.error(`Proxy server error: ${(error as Error).message}`);
-      return null;
+      // e.g. the certificate the upstream proxy is validated against was revoked: the client is answered, not left waiting
+      this.logUpstreamError(error as Error);
+      clientSocket.write(`HTTP/${req.httpVersion} 502 Bad Gateway\r\n\r\n`);
+      clientSocket.end();
     }
   }
 
