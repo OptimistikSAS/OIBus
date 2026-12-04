@@ -21,12 +21,12 @@ runs:
   steps:
     # pnpm version comes from the packageManager field
     - name: Install pnpm
-      uses: pnpm/action-setup@v6
+      uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       with:
         package_json_file: backend/package.json
 
     - name: Use Node.js
-      uses: actions/setup-node@v7
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version-file: backend/package.json
 
@@ -54,28 +54,28 @@ runs:
     # invalidates automatically when @yao-pkg/pkg-fetch is upgraded.
 
     - name: Cache pkg-fetch binaries
-      uses: actions/cache@v6
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.pkg-cache
         key: pkg-cache-${{ inputs.platform_arch }}-${{ inputs.cache_version }}-${{ hashFiles('launcher/pnpm-lock.yaml', 'backend/pnpm-lock.yaml') }}
 
     - name: Cache backend dependencies
       id: cache-backend
-      uses: actions/cache@v6
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: backend/node_modules
         key: backend-deps-${{ inputs.platform_arch }}-${{ inputs.cache_version }}-${{ hashFiles('backend/pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
 
     - name: Cache frontend dependencies
       id: cache-frontend
-      uses: actions/cache@v6
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: frontend/node_modules
         key: frontend-deps-${{ inputs.platform_arch }}-${{ inputs.cache_version }}-${{ hashFiles('frontend/pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
 
     - name: Cache launcher dependencies
       id: cache-launcher
-      uses: actions/cache@v6
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: launcher/node_modules
         key: launcher-deps-${{ inputs.platform_arch }}-${{ inputs.cache_version }}-${{ hashFiles('launcher/pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
