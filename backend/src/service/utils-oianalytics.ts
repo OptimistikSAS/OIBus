@@ -26,7 +26,7 @@ import type CertificateService from './certificate.service';
 import { encryptionService } from './encryption.service';
 import { toReqProxyOptions, toTlsProbeProxy } from './proxy.utils';
 import { getErrorMessage } from './utils';
-import { isCertificateError, TlsProbeProxy, TlsProbeTarget, TlsTrustSettings, TrustStore } from './utils-tls';
+import { isCertificateError, TlsProbeTarget, TlsTrustSettings, TrustStore } from './utils-tls';
 
 export interface OIATimeValues {
   type: string;
@@ -134,29 +134,15 @@ export const getHeaders = (useOIAnalyticsRegistration: boolean, registrationSett
 /**
  * The proxy of the requests to OIAnalytics: the one of the registration of OIBus, or the one of the specific settings of a
  * connector (see `toReqProxyOptions`), `undefined` without
- * @throws Error if no proxy url is specified in settings
+ * @throws Error when the proxy is used without URL, or not an `http://` or `https://` one
  */
 export const getProxyOptions = (
   useOIAnalyticsRegistration: boolean,
   registrationSettings: OIAnalyticsRegistration,
   specificSettings: SouthOIAnalyticsSettingsSpecificSettings | NorthOIAnalyticsSettingsSpecificSettings | undefined | null,
   trustStore: TrustStore | null
-): ReqProxyOptions | undefined => {
-  if (!useOIAnalyticsRegistration) {
-    return toReqProxyOptions(specificSettings!.proxy, trustStore!);
-  }
-  if (!registrationSettings.useProxy) {
-    return undefined;
-  }
-  if (!registrationSettings.proxyUrl) {
-    throw new Error('Proxy URL not specified using registered OIAnalytics module');
-  }
-  const options: ReqProxyOptions = { url: registrationSettings.proxyUrl };
-  if (registrationSettings.proxyUsername) {
-    options.auth = { type: 'url', username: registrationSettings.proxyUsername, password: registrationSettings.proxyPassword };
-  }
-  return options;
-};
+): ReqProxyOptions | undefined =>
+  toReqProxyOptions(useOIAnalyticsRegistration ? registrationSettings.proxy : specificSettings!.proxy, trustStore!);
 
 /**
  * How the certificate of OIAnalytics is validated: as the registration of OIBus validates it, or as the specific settings
@@ -186,19 +172,7 @@ export const getOIAnalyticsProbeTarget = (
   if (!usesTls(host)) {
     return null;
   }
-  let proxy: TlsProbeProxy | null;
-  if (!useOIAnalyticsRegistration) {
-    proxy = toTlsProbeProxy(specificSettings!.proxy, trustStore!);
-  } else {
-    proxy =
-      registrationSettings.useProxy && registrationSettings.proxyUrl
-        ? {
-            url: registrationSettings.proxyUrl,
-            username: registrationSettings.proxyUsername,
-            password: registrationSettings.proxyPassword ? encryptionService.decryptText(registrationSettings.proxyPassword) : null
-          }
-        : null;
-  }
+  const proxy = toTlsProbeProxy(useOIAnalyticsRegistration ? registrationSettings.proxy : specificSettings!.proxy, trustStore!);
   return { url: host, defaultPort: 443, proxy, timeoutMs };
 };
 
@@ -219,7 +193,9 @@ export const buildHttpOptions = async (
   registrationSettings: OIAnalyticsRegistration,
   specificSettings: SouthOIAnalyticsSettingsSpecificSettings | NorthOIAnalyticsSettingsSpecificSettings | undefined | null,
   timeout: number,
-  certificateService: CertificateService | null,
+  // the certificate service for a connector (its client certificate, the trusted certificate of its proxy...), the trust
+  // store of the registration otherwise (the trusted certificate of its proxy)
+  certificateService: CertificateService | TrustStore | null,
   acceptNotRegistered = false
 ): Promise<ReqOptions> => {
   if (!acceptNotRegistered && useOIAnalyticsRegistration && registrationSettings.status !== 'REGISTERED') {
@@ -227,7 +203,12 @@ export const buildHttpOptions = async (
   }
 
   const headers = getHeaders(useOIAnalyticsRegistration, registrationSettings);
-  const auth = await getAuthorizationOptions(useOIAnalyticsRegistration, registrationSettings, specificSettings, certificateService!);
+  const auth = await getAuthorizationOptions(
+    useOIAnalyticsRegistration,
+    registrationSettings,
+    specificSettings,
+    certificateService as CertificateService
+  );
   const proxy = getProxyOptions(useOIAnalyticsRegistration, registrationSettings, specificSettings, certificateService);
   return {
     method,
@@ -314,8 +295,8 @@ export const testOIAnalyticsConnection = async (
   // sends the request, validating the certificate of OIAnalytics
   request: (url: URL, options: ReqOptions) => Promise<ReqResponse>,
   acceptNotRegistered: boolean,
-  // the certificates of the store the specific settings select (the trusted certificate of their proxy...)
-  certificateService: CertificateService | null
+  // the certificates of the store the settings select (the trusted certificate of their proxy...), see `buildHttpOptions`
+  certificateService: CertificateService | TrustStore | null
 ): Promise<void> => {
   const httpOptions = await buildHttpOptions(
     'GET',

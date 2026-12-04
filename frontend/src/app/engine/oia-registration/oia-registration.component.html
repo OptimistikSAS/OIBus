@@ -145,11 +145,18 @@
               }
               <div class="oib-summary-entry">
                 <dt translate="oia-module.registration.proxy"></dt>
-                @if (reg.useProxy) {
+                @if (reg.proxy.enabled) {
                   <dd id="summary-proxy">
-                    {{ reg.proxyUrl }}
-                    @if (reg.proxyUsername) {
-                      <div class="oib-summary-note">{{ reg.proxyUsername }}</div>
+                    {{ reg.proxy.url }}
+                    @if (reg.proxy.username) {
+                      <div class="oib-summary-note">{{ reg.proxy.username }}</div>
+                    }
+                    <!-- Validation of the certificate of the proxy, with TLS only -->
+                    @if (proxyUsesTls()) {
+                      <div class="oib-summary-note" id="summary-proxy-certificate-validation">
+                        {{ 'configuration.oibus.manifest.proxy.certificate-validation.title' | translate }}:
+                        {{ 'configuration.oibus.manifest.proxy.certificate-validation.' + reg.proxy.certificateValidation | translate }}
+                      </div>
                     }
                   </dd>
                 } @else {

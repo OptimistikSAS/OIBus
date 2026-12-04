@@ -224,9 +224,7 @@ describe('OIARegistrationComponent', () => {
       engineService.getRegistrationSettings.mockReturnValue(
         of({
           ...registered,
-          useProxy: true,
-          proxyUrl: 'http://proxy:3128',
-          proxyUsername: 'proxy-user',
+          proxy: { ...registered.proxy, enabled: true, url: 'http://proxy:3128', username: 'proxy-user' },
           commandPermissions: { ...registered.commandPermissions, configureCustomCode: false, diagnostics: false, setpoint: false },
           partialCommandPermissions: []
         })
@@ -234,11 +232,33 @@ describe('OIARegistrationComponent', () => {
       const tester = new OIARegistrationComponentTester();
 
       await expect.element(tester.settings.getByCss('#summary-proxy')).toHaveTextContent('http://proxy:3128 proxy-user');
+      // the proxy is reached over HTTP: no certificate is validated
+      await expect.element(tester.settings.getByCss('#summary-proxy-certificate-validation')).not.toBeInTheDocument();
       await expect.element(tester.settings.getByCss('#summary-api-gateway')).toHaveTextContent('Disabled');
       await expect.element(tester.settings.getByCss('#summary-permissions-configuration')).toHaveTextContent('Engine settingsData flow');
       await expect.element(tester.settings.getByCss('#summary-permissions-data')).toHaveTextContent('Connect to data sourcesManage cache');
       // OIAnalytics is reached over HTTP: no certificate is validated
       await expect.element(tester.settings.getByCss('#summary-certificate-validation')).not.toBeInTheDocument();
+    });
+
+    test('should sum up how the certificate of an https:// proxy is validated', async () => {
+      engineService.getRegistrationSettings.mockReturnValue(
+        of({
+          ...registered,
+          proxy: {
+            ...registered.proxy,
+            enabled: true,
+            url: 'https://proxy:3128',
+            certificateValidation: 'trusted',
+            trustedCertificateId: 'ca'
+          }
+        })
+      );
+      const tester = new OIARegistrationComponentTester();
+
+      await expect
+        .element(tester.settings.getByCss('#summary-proxy-certificate-validation'))
+        .toHaveTextContent('Proxy certificate validation: Trusted certificate');
     });
 
     test('should not show Update version as granted while remote update is disabled', async () => {

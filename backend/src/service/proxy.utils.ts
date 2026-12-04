@@ -1,7 +1,7 @@
 import { HttpProxyAgent } from 'http-proxy-agent';
 import { HttpsProxyAgent } from 'https-proxy-agent';
 
-import { getApplicableProxyKeys, isValidProxyUrl, ProxySettings } from '../../shared/model/connector/proxy.model';
+import { DEFAULT_PROXY_SETTINGS, getApplicableProxyKeys, isValidProxyUrl, ProxySettings } from '../../shared/model/connector/proxy.model';
 
 import { encryptionService } from './encryption.service';
 import type { ReqProxyOptions } from './http-request.utils';
@@ -20,6 +20,23 @@ const getProxyUrl = (proxy: ProxySettings): string => {
     throw new Error(`Proxy URL "${proxy.url}" must start with http:// or https://`);
   }
   return proxy.url;
+};
+
+/**
+ * The settings of a proxy stored as such, every one of them: the ones that do not apply (see `getApplicableProxyKeys`), left
+ * out or not, and the empty ones get their default value (see `DEFAULT_PROXY_SETTINGS`)
+ */
+export const toStoredProxySettings = (proxy: ProxySettings | null | undefined): Required<ProxySettings> => {
+  const applicable = getApplicableProxyKeys(proxy);
+  const stored: Required<ProxySettings> = { ...DEFAULT_PROXY_SETTINGS };
+  for (const key of applicable) {
+    // an empty value (a field left empty) is none
+    const value = proxy?.[key];
+    if (value !== undefined && value !== null && value !== '') {
+      Object.assign(stored, { [key]: value });
+    }
+  }
+  return stored;
 };
 
 /**

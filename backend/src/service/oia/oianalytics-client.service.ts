@@ -17,6 +17,7 @@ import { OIBusCommand } from '../../model/oianalytics-command.model';
 import { OIAnalyticsRegistration } from '../../model/oianalytics-registration.model';
 import { encryptionService } from '../encryption.service';
 import { HTTPRequest, ReqOptions, ReqResponse } from '../http-request.utils';
+import { toStoredProxySettings } from '../proxy.utils';
 import { generateRandomId } from '../utils';
 import {
   buildHttpOptions,
@@ -101,7 +102,7 @@ export const formServerIdentity = (command: RegistrationSettingsCommandDTO): Ser
 export const toFormRegistration = (command: RegistrationSettingsCommandDTO): OIAnalyticsRegistration => {
   const { commandPermissions: _commandPermissions, ...settings } = command;
   const allowedCommands: Array<OIBusCommandType> = [];
-  return { ...settings, allowedCommands } as OIAnalyticsRegistration;
+  return { ...settings, proxy: toStoredProxySettings(command.proxy), allowedCommands } as OIAnalyticsRegistration;
 };
 
 export default class OIAnalyticsClient {
@@ -216,11 +217,11 @@ export default class OIAnalyticsClient {
       null,
       (url, options) => this.request(registration, url, options, formServerIdentity(command), false),
       acceptNotRegistered,
-      null
+      this.store
     );
   }
   async updateCommandStatus(registrationSettings: OIAnalyticsRegistration, payload: string): Promise<void> {
-    const httpOptions = await buildHttpOptions('PUT', true, registrationSettings, null, OIANALYTICS_TIMEOUT, null);
+    const httpOptions = await buildHttpOptions('PUT', true, registrationSettings, null, OIANALYTICS_TIMEOUT, this.store);
     const url = getUrl(COMMAND_STATUS_OIANALYTICS_ENDPOINT, registrationSettings.host, {
       useApiGateway: registrationSettings.useApiGateway,
       apiGatewayBaseEndpoint: registrationSettings.apiGatewayBaseEndpoint
@@ -244,7 +245,7 @@ export default class OIAnalyticsClient {
       useApiGateway: registrationSettings.useApiGateway,
       apiGatewayBaseEndpoint: registrationSettings.apiGatewayBaseEndpoint
     });
-    const httpOptions = await buildHttpOptions('GET', true, registrationSettings, null, OIANALYTICS_TIMEOUT, null);
+    const httpOptions = await buildHttpOptions('GET', true, registrationSettings, null, OIANALYTICS_TIMEOUT, this.store);
     httpOptions.query = { ids: commands.map(command => command.id) };
 
     const response = await this.request(registrationSettings, url, httpOptions);
@@ -259,7 +260,7 @@ export default class OIAnalyticsClient {
       useApiGateway: registrationSettings.useApiGateway,
       apiGatewayBaseEndpoint: registrationSettings.apiGatewayBaseEndpoint
     });
-    const httpOptions = await buildHttpOptions('GET', true, registrationSettings, null, OIANALYTICS_TIMEOUT, null);
+    const httpOptions = await buildHttpOptions('GET', true, registrationSettings, null, OIANALYTICS_TIMEOUT, this.store);
 
     const response = await this.request(registrationSettings, url, httpOptions);
     if (!response.ok) {
@@ -379,7 +380,7 @@ export default class OIAnalyticsClient {
       useApiGateway: registrationSettings.useApiGateway,
       apiGatewayBaseEndpoint: registrationSettings.apiGatewayBaseEndpoint
     });
-    const httpOptions = await buildHttpOptions('POST', true, registrationSettings, null, OIANALYTICS_TIMEOUT, null);
+    const httpOptions = await buildHttpOptions('POST', true, registrationSettings, null, OIANALYTICS_TIMEOUT, this.store);
 
     const response = await this.request(registrationSettings, url, httpOptions);
     if (!response.ok) {
@@ -393,7 +394,7 @@ export default class OIAnalyticsClient {
       useApiGateway: registrationSettings.useApiGateway,
       apiGatewayBaseEndpoint: registrationSettings.apiGatewayBaseEndpoint
     });
-    const httpOptions = await buildHttpOptions('PUT', true, registrationSettings, null, OIANALYTICS_TIMEOUT, null);
+    const httpOptions = await buildHttpOptions('PUT', true, registrationSettings, null, OIANALYTICS_TIMEOUT, this.store);
     (httpOptions.headers! as Record<string, string>)['Content-Type'] = 'application/json';
     httpOptions.body = payload;
 
@@ -410,7 +411,7 @@ export default class OIAnalyticsClient {
       useApiGateway: registrationSettings.useApiGateway,
       apiGatewayBaseEndpoint: registrationSettings.apiGatewayBaseEndpoint
     });
-    const httpOptions = await buildHttpOptions('PUT', true, registrationSettings, null, OIANALYTICS_TIMEOUT, null);
+    const httpOptions = await buildHttpOptions('PUT', true, registrationSettings, null, OIANALYTICS_TIMEOUT, this.store);
     (httpOptions.headers! as Record<string, string>)['Content-Type'] = 'application/json';
     httpOptions.body = payload;
 
@@ -427,7 +428,7 @@ export default class OIAnalyticsClient {
       useApiGateway: registrationSettings.useApiGateway,
       apiGatewayBaseEndpoint: registrationSettings.apiGatewayBaseEndpoint
     });
-    const httpOptions = await buildHttpOptions('PUT', true, registrationSettings, null, OIANALYTICS_TIMEOUT, null);
+    const httpOptions = await buildHttpOptions('PUT', true, registrationSettings, null, OIANALYTICS_TIMEOUT, this.store);
     (httpOptions.headers! as Record<string, string>)['Content-Type'] = 'application/json';
     httpOptions.body = payload;
 
@@ -444,7 +445,7 @@ export default class OIAnalyticsClient {
       useApiGateway: registrationSettings.useApiGateway,
       apiGatewayBaseEndpoint: registrationSettings.apiGatewayBaseEndpoint
     });
-    const httpOptions = await buildHttpOptions('DELETE', true, registrationSettings, null, OIANALYTICS_TIMEOUT, null);
+    const httpOptions = await buildHttpOptions('DELETE', true, registrationSettings, null, OIANALYTICS_TIMEOUT, this.store);
     httpOptions.query = { historyId };
 
     const response = await this.request(registrationSettings, url, httpOptions);
@@ -460,7 +461,7 @@ export default class OIAnalyticsClient {
       useApiGateway: registrationSettings.useApiGateway,
       apiGatewayBaseEndpoint: registrationSettings.apiGatewayBaseEndpoint
     });
-    const httpOptions = await buildHttpOptions('GET', true, registrationSettings, null, OIANALYTICS_DOWNLOAD_TIMEOUT, null);
+    const httpOptions = await buildHttpOptions('GET', true, registrationSettings, null, OIANALYTICS_DOWNLOAD_TIMEOUT, this.store);
     httpOptions.query = { assetId };
 
     const response = await this.request(registrationSettings, url, httpOptions);
@@ -478,7 +479,7 @@ export default class OIAnalyticsClient {
       useApiGateway: registrationSettings.useApiGateway,
       apiGatewayBaseEndpoint: registrationSettings.apiGatewayBaseEndpoint
     });
-    const httpOptions = await buildHttpOptions('GET', true, registrationSettings, null, OIANALYTICS_DOWNLOAD_TIMEOUT, null);
+    const httpOptions = await buildHttpOptions('GET', true, registrationSettings, null, OIANALYTICS_DOWNLOAD_TIMEOUT, this.store);
     httpOptions.query = { fileId };
 
     const response = await this.request(registrationSettings, url, httpOptions);
@@ -501,7 +502,7 @@ export default class OIAnalyticsClient {
       useApiGateway: registrationSettings.useApiGateway,
       apiGatewayBaseEndpoint: registrationSettings.apiGatewayBaseEndpoint
     });
-    const httpOptions = await buildHttpOptions('POST', true, registrationSettings, null, OIANALYTICS_DOWNLOAD_TIMEOUT, null);
+    const httpOptions = await buildHttpOptions('POST', true, registrationSettings, null, OIANALYTICS_DOWNLOAD_TIMEOUT, this.store);
     const boundary = `OIBusBoundary${Date.now()}`;
     httpOptions.body = Readable.from(multipartStream(boundary, filename, createReadStream(filePath)));
     httpOptions.headers = { ...httpOptions.headers, 'content-type': `multipart/form-data; boundary=${boundary}` };
@@ -526,7 +527,7 @@ export default class OIAnalyticsClient {
       useApiGateway: registrationSettings.useApiGateway,
       apiGatewayBaseEndpoint: registrationSettings.apiGatewayBaseEndpoint
     });
-    const httpOptions = await buildHttpOptions('GET', true, registrationSettings, null, OIANALYTICS_TIMEOUT, null);
+    const httpOptions = await buildHttpOptions('GET', true, registrationSettings, null, OIANALYTICS_TIMEOUT, this.store);
 
     const response = await this.request(registrationSettings, url, httpOptions);
     if (!response.ok) {
@@ -548,7 +549,7 @@ export default class OIAnalyticsClient {
       useApiGateway: registrationSettings.useApiGateway,
       apiGatewayBaseEndpoint: registrationSettings.apiGatewayBaseEndpoint
     });
-    const httpOptions = await buildHttpOptions('PUT', true, registrationSettings, null, OIANALYTICS_TIMEOUT, null);
+    const httpOptions = await buildHttpOptions('PUT', true, registrationSettings, null, OIANALYTICS_TIMEOUT, this.store);
     (httpOptions.headers! as Record<string, string>)['Content-Type'] = 'application/json';
     httpOptions.body = JSON.stringify(completion);
 
@@ -574,7 +575,7 @@ export default class OIAnalyticsClient {
       useApiGateway: registrationSettings.useApiGateway,
       apiGatewayBaseEndpoint: registrationSettings.apiGatewayBaseEndpoint
     });
-    const httpOptions = await buildHttpOptions('POST', true, registrationSettings, null, OIANALYTICS_DOWNLOAD_TIMEOUT, null);
+    const httpOptions = await buildHttpOptions('POST', true, registrationSettings, null, OIANALYTICS_DOWNLOAD_TIMEOUT, this.store);
     const boundary = `OIBusBoundary${Date.now()}`;
     httpOptions.body = Readable.from(multipartStream(boundary, filename, createReadStream(filePath), 'application/json'));
     httpOptions.headers = { ...httpOptions.headers, 'content-type': `multipart/form-data; boundary=${boundary}` };
@@ -594,7 +595,7 @@ export default class OIAnalyticsClient {
       useApiGateway: registrationSettings.useApiGateway,
       apiGatewayBaseEndpoint: registrationSettings.apiGatewayBaseEndpoint
     });
-    const httpOptions = await buildHttpOptions('DELETE', true, registrationSettings, null, OIANALYTICS_TIMEOUT, null);
+    const httpOptions = await buildHttpOptions('DELETE', true, registrationSettings, null, OIANALYTICS_TIMEOUT, this.store);
 
     const response = await this.request(registrationSettings, url, httpOptions);
     if (!response.ok) {

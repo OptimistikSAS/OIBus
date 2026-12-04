@@ -9,7 +9,7 @@ import { map, merge } from 'rxjs';
 
 import { CertificateDTO } from '@oibus/shared/api/certificate.model';
 import { EngineProxyCommandDTO, EngineSettingsDTO } from '@oibus/shared/api/engine.model';
-import { usesTls } from '@oibus/shared/domain/engine.model';
+import { isHttpsProxyUrl, PROXY_URL_PATTERN } from '@oibus/shared/connector/proxy.model';
 import {
   PresentedServerIdentity,
   SERVER_CERTIFICATE_VALIDATIONS,
@@ -96,7 +96,8 @@ export class EditEngineProxyModalComponent {
     proxyUsername: [null as string | null],
     proxyPassword: [null as string | null],
     forwardProxyEnabled: [false as boolean],
-    forwardProxyUrl: [null as string | null, Validators.required],
+    // an http:// or https:// URL, as the URL of the proxy of the connectors
+    forwardProxyUrl: [null as string | null, [Validators.required, Validators.pattern(PROXY_URL_PATTERN)]],
     forwardProxyCertificateValidation: ['standard' as ServerCertificateValidation, Validators.required],
     forwardProxyTrustedCertificateId: [{ value: null as string | null, disabled: true }, Validators.required],
     forwardProxyUsername: [null as string | null],
@@ -114,7 +115,7 @@ export class EditEngineProxyModalComponent {
     initialValue: this.form.controls.forwardProxyCertificateValidation.value
   });
   /** Whether OIBus reaches the upstream proxy with TLS: its certificate is only validated then (not with an `http://` URL) */
-  readonly upstreamUsesTls = toSignal(this.form.controls.forwardProxyUrl.valueChanges.pipe(map(url => usesTls(url ?? ''))), {
+  readonly upstreamUsesTls = toSignal(this.form.controls.forwardProxyUrl.valueChanges.pipe(map(url => isHttpsProxyUrl(url))), {
     initialValue: false
   });
   /** OIBus started with the ignoreIpFilters option does not check the allowed addresses */
@@ -191,7 +192,7 @@ export class EditEngineProxyModalComponent {
     const controls = this.form.controls;
     const enabled = controls.proxyEnabled.value;
     const forward = enabled && controls.forwardProxyEnabled.value;
-    const tls = forward && usesTls(controls.forwardProxyUrl.value ?? '');
+    const tls = forward && isHttpsProxyUrl(controls.forwardProxyUrl.value);
     const toggle = (control: { enable(opts: object): void; disable(opts: object): void }, on: boolean) =>
       on ? control.enable({ emitEvent: false }) : control.disable({ emitEvent: false });
     toggle(controls.proxyPort, enabled);

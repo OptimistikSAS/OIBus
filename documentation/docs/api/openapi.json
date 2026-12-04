@@ -23785,22 +23785,9 @@
 						"description": "The URL to check registration status.",
 						"example": "https://instant.oianalytics.com/check"
 					},
-					"useProxy": {
-						"type": "boolean",
-						"description": "Whether to use a proxy for registration.",
-						"example": false
-					},
-					"proxyUrl": {
-						"type": "string",
-						"nullable": true,
-						"description": "The proxy URL for registration.",
-						"example": null
-					},
-					"proxyUsername": {
-						"type": "string",
-						"nullable": true,
-						"description": "The username for proxy authentication.",
-						"example": null
+					"proxy": {
+						"$ref": "#/components/schemas/ProxySettings",
+						"description": "The proxy the requests to OIAnalytics go through, its password left empty."
 					},
 					"useApiGateway": {
 						"type": "boolean",
@@ -23871,9 +23858,7 @@
 					"status",
 					"activationDate",
 					"checkUrl",
-					"useProxy",
-					"proxyUrl",
-					"proxyUsername",
+					"proxy",
 					"useApiGateway",
 					"apiGatewayHeaderKey",
 					"apiGatewayBaseEndpoint",
@@ -23896,28 +23881,9 @@
 						"description": "The host URL for registration.",
 						"example": "https://instance.oianalytics.com"
 					},
-					"useProxy": {
-						"type": "boolean",
-						"description": "Whether to use a proxy for registration.",
-						"example": false
-					},
-					"proxyUrl": {
-						"type": "string",
-						"nullable": true,
-						"description": "The proxy URL for registration.",
-						"example": null
-					},
-					"proxyUsername": {
-						"type": "string",
-						"nullable": true,
-						"description": "The username for proxy authentication.",
-						"example": null
-					},
-					"proxyPassword": {
-						"type": "string",
-						"nullable": true,
-						"description": "The password for proxy authentication.",
-						"example": null
+					"proxy": {
+						"$ref": "#/components/schemas/ProxySettings",
+						"description": "The proxy the requests to OIAnalytics go through: the settings that do not apply (see `getApplicableProxyKeys`) may be\nleft out, and the password left empty keeps the saved one."
 					},
 					"useApiGateway": {
 						"type": "boolean",
@@ -23981,10 +23947,7 @@
 				},
 				"required": [
 					"host",
-					"useProxy",
-					"proxyUrl",
-					"proxyUsername",
-					"proxyPassword",
+					"proxy",
 					"useApiGateway",
 					"apiGatewayHeaderKey",
 					"apiGatewayHeaderValue",

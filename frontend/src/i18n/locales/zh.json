@@ -2704,7 +2704,7 @@
         "button": "吊销",
         "web-server": "Web 服务器正使用此证书提供 HTTPS：吊销前请在那里选择其他证书",
         "proxy-server": "代理服务器正使用此证书提供 HTTPS：吊销前请在那里选择其他证书",
-        "registration": "OIAnalytics 注册正使用此证书验证 OIAnalytics：吊销前请在那里选择其他证书"
+        "registration": "OIAnalytics 注册正使用此证书验证 OIAnalytics 或其代理：吊销前请在那里选择其他证书"
       },
       "reinstate": {
         "title": "恢复证书",
@@ -3657,10 +3657,6 @@
       },
       "trusted-certificate-id": "受信任的证书",
       "trusted-certificate-hint": "证书存储中的证书颁发机构（用于验证 OIAnalytics 的证书及其主机名），或 OIAnalytics 本身的证书。",
-      "use-proxy": "使用代理",
-      "proxy-url": "代理 URL",
-      "proxy-username": "代理用户名",
-      "proxy-password": "代理密码",
       "use-api-gateway": "使用 API 网关",
       "api-gateway-header-key": "标头键",
       "api-gateway-header-value": "密钥标头值",

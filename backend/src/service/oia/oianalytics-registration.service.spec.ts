@@ -19,6 +19,7 @@ import { createTestCertificate } from '../../tests/utils/certificate-utils';
 import testData from '../../tests/utils/test-data';
 import { createMock, flushPromises, Mocked, mockModule, reloadModule, seq } from '../../tests/utils/test-utils';
 import JoiValidator from '../../web-server/controllers/validators/joi.validator';
+import { toStoredProxySettings } from '../proxy.utils';
 import { getErrorMessage } from '../utils';
 import { toAllowedCommands, toCommandPermissions } from './command-permissions.utils';
 import type OIAnalyticsClient from './oianalytics-client.service';
@@ -35,12 +36,12 @@ const nodeRequire = createRequire(import.meta.url);
 /** The registration settings of the form, as the requests to OIAnalytics use them: without the permissions */
 const toFormRegistration = (command: RegistrationSettingsCommandDTO) => {
   const { commandPermissions: _commandPermissions, ...settings } = command;
-  return { ...settings, allowedCommands: [] };
+  return { ...settings, proxy: toStoredProxySettings(settings.proxy), allowedCommands: [] };
 };
 
 const toEditCommand = (command: RegistrationSettingsCommandDTO): OIAnalyticsRegistrationEditCommand => {
   const { commandPermissions, serverTrust: _serverTrust, ...settings } = command;
-  return { ...settings, allowedCommands: toAllowedCommands(commandPermissions) };
+  return { ...settings, proxy: toStoredProxySettings(settings.proxy), allowedCommands: toAllowedCommands(commandPermissions) };
 };
 
 // Mocked module exports — mutated in-place between tests
@@ -238,10 +239,7 @@ describe('OIAnalytics Registration Service', () => {
       host: 'http://localhost:4200/',
       certificateValidation: 'standard',
       trustedCertificateId: null,
-      useProxy: true,
-      proxyUrl: 'http://localhost:3128',
-      proxyUsername: 'user',
-      proxyPassword: 'pass',
+      proxy: { enabled: true, url: 'http://localhost:3128', username: 'user', password: 'pass' },
       useApiGateway: true,
       apiGatewayHeaderKey: 'headerKey',
       apiGatewayHeaderValue: 'headerValue',
@@ -303,10 +301,7 @@ describe('OIAnalytics Registration Service', () => {
 
     const command: RegistrationSettingsCommandDTO = {
       ...testData.oIAnalytics.registration.command,
-      useProxy: false,
-      proxyUrl: null,
-      proxyUsername: null,
-      proxyPassword: null,
+      proxy: { enabled: false, url: null, username: null, password: null },
       useApiGateway: false,
       apiGatewayHeaderKey: null,
       apiGatewayHeaderValue: null,
@@ -322,10 +317,7 @@ describe('OIAnalytics Registration Service', () => {
       host: 'http://localhost:4200/',
       certificateValidation: 'standard',
       trustedCertificateId: null,
-      useProxy: true,
-      proxyUrl: 'http://localhost:3128',
-      proxyUsername: 'user',
-      proxyPassword: 'pass',
+      proxy: { enabled: true, url: 'http://localhost:3128', username: 'user', password: 'pass' },
       useApiGateway: true,
       apiGatewayHeaderKey: 'headerKey',
       apiGatewayHeaderValue: 'headerValue',
@@ -793,7 +785,7 @@ describe('OIAnalytics Registration Service', () => {
       // the secrets left empty in the form are the saved ones
       const tested = {
         ...command,
-        proxyPassword: testData.oIAnalytics.registration.pending.proxyPassword,
+        proxy: { ...command.proxy, password: testData.oIAnalytics.registration.pending.proxy.password },
         apiGatewayHeaderValue: testData.oIAnalytics.registration.pending.apiGatewayHeaderValue
       };
       assert.deepStrictEqual(oIAnalyticsClient.retrieveServerIdentity.mock.calls[0].arguments, [toFormRegistration(tested), identity]);
@@ -804,10 +796,14 @@ describe('OIAnalytics Registration Service', () => {
       oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => testData.oIAnalytics.registration.completed);
       mockEncryptionService.encryptionService.encryptText.mock.mockImplementation(text => `encrypted ${text}`);
 
-      await service.testConnection({ ...testData.oIAnalytics.registration.command, proxyPassword: 'pass', apiGatewayHeaderValue: 'key' });
+      await service.testConnection({
+        ...testData.oIAnalytics.registration.command,
+        proxy: { enabled: true, url: 'http://proxy:3128', password: 'pass' },
+        apiGatewayHeaderValue: 'key'
+      });
 
       const [tested] = oIAnalyticsClient.testConnection.mock.calls[0].arguments;
-      assert.strictEqual(tested.proxyPassword, 'encrypted pass');
+      assert.strictEqual(tested.proxy.password, 'encrypted pass');
       assert.strictEqual(tested.apiGatewayHeaderValue, 'encrypted key');
     });
 
@@ -1005,10 +1001,7 @@ describe('OIAnalytics Registration Service', () => {
     assert.deepStrictEqual(oIAnalyticsRegistrationRepository.update.mock.calls[0].arguments, [
       {
         host: registration.host,
-        useProxy: registration.useProxy,
-        proxyUrl: registration.proxyUrl,
-        proxyUsername: registration.proxyUsername,
-        proxyPassword: registration.proxyPassword,
+        proxy: registration.proxy,
         useApiGateway: registration.useApiGateway,
         apiGatewayHeaderKey: registration.apiGatewayHeaderKey,
         apiGatewayHeaderValue: registration.apiGatewayHeaderValue,
@@ -1100,9 +1093,7 @@ describe('OIAnalytics Registration Service', () => {
       activationDate: registration.activationDate,
       activationExpirationDate: registration.activationExpirationDate,
       checkUrl: registration.checkUrl,
-      useProxy: registration.useProxy,
-      proxyUrl: registration.proxyUrl,
-      proxyUsername: registration.proxyUsername,
+      proxy: { ...registration.proxy, password: '' },
       useApiGateway: registration.useApiGateway,
       apiGatewayHeaderKey: registration.apiGatewayHeaderKey,
       apiGatewayBaseEndpoint: registration.apiGatewayBaseEndpoint,

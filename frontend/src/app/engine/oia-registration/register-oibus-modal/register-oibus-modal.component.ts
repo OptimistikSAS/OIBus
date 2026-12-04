@@ -9,6 +9,8 @@ import { map, merge } from 'rxjs';
 
 import { CertificateDTO } from '@oibus/shared/api/certificate.model';
 import { RegistrationSettingsCommandDTO, RegistrationSettingsDTO } from '@oibus/shared/api/engine.model';
+import { OIBusObjectAttribute } from '@oibus/shared/connector/form.model';
+import { ProxySettings } from '@oibus/shared/connector/proxy.model';
 import { CommandPermission, usesTls } from '@oibus/shared/domain/engine.model';
 import {
   PresentedServerIdentity,
@@ -21,7 +23,9 @@ import { CertificateCreator } from '../../../certificates/certificate-creator.se
 import { CertificateService } from '../../../services/certificate.service';
 import { EngineService } from '../../../services/engine.service';
 import { extractErrorMessage } from '../../../shared/extract-error-message';
+import { createProxyGroup } from '../../../shared/form/dynamic-form.builder';
 import { OI_FORM_VALIDATION_DIRECTIVES } from '../../../shared/form/form-validation-directives';
+import { OIBusObjectFormControlComponent } from '../../../shared/form/oibus-object-form-control/oibus-object-form-control.component';
 import { SelectOrCreateComponent } from '../../../shared/form/select-or-create/select-or-create.component';
 import { trackControl } from '../../../shared/form/tracked-control';
 import { NotificationService } from '../../../shared/notification.service';
@@ -44,6 +48,28 @@ export const COMMAND_PERMISSION_GROUPS: ReadonlyArray<CommandPermissionGroup> = 
   { key: 'data', permissions: ['connectToDataSources', 'manageCache', 'diagnostics', 'setpoint'] }
 ];
 
+/**
+ * The settings of the connection to OIAnalytics shown as the settings of the connectors: its proxy, as their `proxy`
+ * attribute (the URL, the credentials, and how the certificate of an `https://` proxy is validated)
+ */
+export const REGISTRATION_PROXY_SETTINGS: OIBusObjectAttribute = {
+  type: 'object',
+  key: 'proxySettings',
+  translationKey: 'oia-module.registration.proxy',
+  validators: [],
+  enablingConditions: [],
+  displayProperties: { visible: true, wrapInBox: false },
+  attributes: [
+    {
+      type: 'proxy',
+      key: 'proxy',
+      translationKey: 'oia-module.registration.proxy',
+      validators: [],
+      displayProperties: { visible: true, wrapInBox: true }
+    }
+  ]
+};
+
 /** Whether the certificate of OIAnalytics can be validated against a certificate: an active X.509 certificate trusted */
 function isTrustedCertificate(certificate: CertificateDTO): boolean {
   return certificate.status === 'active' && certificate.format === 'x509' && certificate.purposes.includes('trust');
@@ -61,7 +87,8 @@ function isTrustedCertificate(certificate: CertificateDTO): boolean {
     OI_FORM_VALIDATION_DIRECTIVES,
     SaveButtonComponent,
     SelectOrCreateComponent,
-    ServerIdentityComponent
+    ServerIdentityComponent,
+    OIBusObjectFormControlComponent
   ]
 })
 export class RegisterOibusModalComponent {
@@ -73,13 +100,11 @@ export class RegisterOibusModalComponent {
   /** Imports a certificate trusted to validate the certificate of OIAnalytics */
   readonly trustedCertificateCreator = inject(CertificateCreator).creatorFor({ purpose: 'trust' }, isTrustedCertificate);
   readonly certificateValidations = SERVER_CERTIFICATE_VALIDATIONS;
+  readonly proxySettingsAttribute = REGISTRATION_PROXY_SETTINGS;
+  // the certificates of the store, the proxy offering the ones it can select (see `OibusCertificateFormControlComponent`)
+  readonly certificates = toSignal(this.certificateService.list(), { initialValue: [] });
   // the certificate of OIAnalytics is validated against a certificate OIBus trusts, which has no private key
-  readonly trustedCertificates = toSignal(
-    this.certificateService.list().pipe(map(certificates => certificates.filter(isTrustedCertificate))),
-    {
-      initialValue: []
-    }
-  );
+  readonly trustedCertificates = computed(() => this.certificates().filter(isTrustedCertificate));
   readonly state = new ObservableState();
   readonly testState = new ObservableState();
   readonly testLoading = signal(false);
@@ -101,10 +126,8 @@ export class RegisterOibusModalComponent {
 
   readonly form = this.fb.group({
     host: ['', Validators.required],
-    useProxy: [false as boolean, Validators.required],
-    proxyUrl: '',
-    proxyUsername: '',
-    proxyPassword: '',
+    // the proxy, as the connectors show it (see `REGISTRATION_PROXY_SETTINGS`)
+    proxySettings: this.fb.group({ proxy: createProxyGroup(this.fb) }),
     useApiGateway: [false as boolean, Validators.required],
     apiGatewayHeaderKey: '',
     apiGatewayHeaderValue: '',
@@ -132,7 +155,6 @@ export class RegisterOibusModalComponent {
   private host = '';
   // the permissions are changed by code (prepare, enable/disable all), outside of the template events
   // patched by prepare(), possibly after the first rendering
-  readonly useProxy = trackControl(() => this.form.controls.useProxy);
   readonly useApiGateway = trackControl(() => this.form.controls.useApiGateway);
   readonly certificateValidation = toSignal(this.form.controls.certificateValidation.valueChanges, {
     initialValue: this.form.controls.certificateValidation.value
@@ -191,10 +213,8 @@ export class RegisterOibusModalComponent {
     this.mode = mode;
     this.form.patchValue({
       host: registration.host,
-      useProxy: registration.useProxy,
-      proxyUrl: registration.proxyUrl || '',
-      proxyUsername: registration.proxyUsername || '',
-      proxyPassword: '',
+      // the password is not sent: left empty, the saved one is kept
+      proxySettings: { proxy: { ...registration.proxy, password: null } },
       useApiGateway: registration.useApiGateway,
       apiGatewayHeaderKey: registration.apiGatewayHeaderKey || '',
       apiGatewayHeaderValue: '',
@@ -301,10 +321,8 @@ export class RegisterOibusModalComponent {
       host: this.mode === 'edit' ? this.host : formValue.host,
       certificateValidation,
       trustedCertificateId: certificateValidation === 'trusted' ? formValue.trustedCertificateId : null,
-      useProxy: formValue.useProxy,
-      proxyUrl: formValue.proxyUrl,
-      proxyUsername: formValue.proxyUsername,
-      proxyPassword: formValue.proxyPassword,
+      // the settings of the proxy that do not apply are disabled, left out
+      proxy: this.form.controls.proxySettings.controls.proxy.value as ProxySettings,
       useApiGateway: formValue.useApiGateway,
       apiGatewayHeaderKey: formValue.apiGatewayHeaderKey,
       apiGatewayHeaderValue: formValue.apiGatewayHeaderValue,

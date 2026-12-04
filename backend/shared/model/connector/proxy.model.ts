@@ -58,7 +58,7 @@ export interface ProxySettings {
 }
 
 /** The settings of a proxy not used */
-export const DEFAULT_PROXY_SETTINGS: ProxySettings = Object.freeze({
+export const DEFAULT_PROXY_SETTINGS: Readonly<Required<ProxySettings>> = Object.freeze({
   enabled: false,
   url: null,
   username: null,

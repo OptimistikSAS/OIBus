@@ -418,7 +418,9 @@ describe('ProxyServer', () => {
 
       await proxyServer['handleHttpRequest'](buildRequest('GET', 'http://example.com/'), mockRes);
 
-      assert.deepStrictEqual(logger.error.mock.calls[0].arguments, ['Proxy server error: Invalid URL']);
+      assert.deepStrictEqual(logger.error.mock.calls[0].arguments, [
+        'Proxy server error: Upstream proxy URL "not-a-valid-url" must start with http:// or https://'
+      ]);
       assert.deepStrictEqual(mockRes.writeHead.mock.calls[0].arguments, [500]);
       assert.strictEqual(mockRes.end.mock.calls.length, 1);
     });
@@ -491,7 +493,9 @@ describe('ProxyServer', () => {
 
       await proxyServer['handleHttpsRequest'](buildRequest('CONNECT', 'example.com:443'), clientSocket, Buffer.from(''));
 
-      assert.deepStrictEqual(logger.error.mock.calls[0].arguments, ['Upstream proxy error: Invalid URL']);
+      assert.deepStrictEqual(logger.error.mock.calls[0].arguments, [
+        'Upstream proxy error: Upstream proxy URL "not-a-valid-url" must start with http:// or https://'
+      ]);
       assert.deepStrictEqual(clientSocket.write.mock.calls[0].arguments[0], 'HTTP/1.1 502 Bad Gateway\r\n\r\n');
       assert.strictEqual(clientSocket.end.mock.calls.length, 1);
     });
@@ -642,6 +646,14 @@ describe('ProxyServer', () => {
 
       assert.deepStrictEqual(createConnection.mock.calls[0].arguments[0], { host: 'upstream-proxy', port: 3128 });
       assert.strictEqual(socket.end.mock.calls.length, 1);
+    });
+
+    it('should refuse an upstream proxy URL which is not an http:// or https:// one', async () => {
+      await assert.rejects(
+        testUpstreamProxyConnection('socks5://upstream-proxy:1080', {}),
+        new Error('Upstream proxy URL "socks5://upstream-proxy:1080" must start with http:// or https://')
+      );
+      await assert.rejects(testUpstreamProxyConnection('', {}), new Error('Upstream proxy URL not specified'));
     });
 
     it('should fail when the connection fails', async () => {

@@ -104,6 +104,38 @@ describe('CertificateRepository', () => {
     assert.ok(!repository.findUsages(certificateId).some(usage => usage.type === 'web-server' || usage.type === 'registration'));
   });
 
+  it('should find the registration using a certificate to validate its https:// proxy', () => {
+    const certificateId = testData.certificates.list[0].id;
+    const setProxy = (url: string, enabled = 1, validation = 'trusted') =>
+      database
+        .prepare(
+          `UPDATE registrations SET use_proxy = ?, proxy_url = ?, proxy_certificate_validation = ?, proxy_trusted_certificate_id = ?;`
+        )
+        .run(enabled, url, validation, certificateId);
+    const registrationHost = (database.prepare('SELECT host FROM registrations;').get() as { host: string }).host;
+    // the previous tests leave other usages
+    const registrationUsages = () => repository.findUsages(certificateId).filter(usage => usage.type === 'registration');
+
+    setProxy('https://proxy:3128');
+    assert.deepStrictEqual(registrationUsages(), [{ type: 'registration', id: null, name: registrationHost, purpose: 'trust' }]);
+    // listed once when the registration also validates OIAnalytics against it
+    database
+      .prepare(`UPDATE registrations SET host = ?, certificate_validation = 'trusted', trusted_certificate_id = ?;`)
+      .run(registrationHost.replace(/^http:/, 'https:'), certificateId);
+    assert.strictEqual(registrationUsages().length, 1);
+    database
+      .prepare(`UPDATE registrations SET host = ?, certificate_validation = 'standard', trusted_certificate_id = NULL;`)
+      .run(registrationHost);
+
+    // without TLS, an unused proxy, or the standard validation, the proxy validates no certificate
+    setProxy('http://proxy:3128');
+    assert.deepStrictEqual(registrationUsages(), []);
+    setProxy('https://proxy:3128', 0);
+    assert.deepStrictEqual(registrationUsages(), []);
+    setProxy('https://proxy:3128', 1, 'standard');
+    assert.deepStrictEqual(registrationUsages(), []);
+  });
+
   it('should rely on manifests naming every certificate field certificateId (trustedCertificateId or trustedHostKeyId when trusted), and giving none to the items', () => {
     const certificateKeys = (attribute: OIBusAttribute): Array<string> => {
       switch (attribute.type) {
