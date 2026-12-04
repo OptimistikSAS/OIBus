@@ -1,0 +1,145 @@
+name: Docker image
+
+# Lints, builds and smoke-tests the image on pull requests that change it (from the release the Dockerfile
+# points to), and publishes it when called by the release build.
+on:
+  pull_request:
+    types: [ opened, synchronize, ready_for_review ]
+    paths: [ 'build/docker/**', '.github/workflows/docker.yml' ]
+  workflow_call:
+    inputs:
+      version:
+        description: 'Release tag to build the image from (e.g. v3.9.8)'
+        required: true
+        type: string
+      prerelease:
+        description: "'true' to publish under the beta tag instead of latest"
+        required: true
+        type: string
+      ref:
+        description: 'Git ref holding the Dockerfile to build'
+        required: true
+        type: string
+
+concurrency:
+  # New commit on a pull request cancels its running check; a release build is never cancelled
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/optimistiksas/oibus
+  # The pull request check builds the release the Dockerfile points to
+  BUILD_ARGS: ${{ inputs.version && format('VERSION={0}', inputs.version) || '' }}
+
+jobs:
+  image:
+    name: Build, test and publish the image
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      # Fails on any Dockerfile lint warning (rules skipped in the Dockerfile itself excepted)
+      - name: Lint Dockerfile
+        run: docker buildx build --check build/docker
+
+      - name: Build image for the smoke test
+        uses: docker/build-push-action@v7
+        with:
+          context: build/docker
+          platforms: linux/amd64
+          load: true
+          build-args: ${{ env.BUILD_ARGS }}
+          tags: oibus:smoke-test
+
+      # Starts OIBus, waits for its web interface, then checks that `docker stop` lets it stop gracefully
+      # (exit code 0) instead of killing it at the end of the timeout (exit code 137)
+      - name: Smoke test
+        run: |
+          docker run -d --name oibus -p 2223:2223 oibus:smoke-test
+          for i in $(seq 1 60); do
+            if curl -ksf -o /dev/null https://localhost:2223/ || curl -sf -o /dev/null http://localhost:2223/; then
+              echo "OIBus answered after ${i}s"
+              break
+            fi
+            if [ "$i" = 60 ] || [ "$(docker inspect oibus --format '{{.State.Running}}')" != 'true' ]; then
+              docker logs oibus
+              echo '::error::OIBus did not answer on port 2223'
+              exit 1
+            fi
+            sleep 1
+          done
+          docker stop --timeout 30 oibus
+          docker logs oibus
+          code=$(docker inspect oibus --format '{{.State.ExitCode}}')
+          if [ "$code" != 0 ]; then
+            echo "::error::OIBus exited with code $code on docker stop instead of stopping gracefully"
+            exit 1
+          fi
+
+      - name: Image metadata
+        if: ${{ github.event_name != 'pull_request' }}
+        id: meta
+        uses: docker/metadata-action@v6
+        env:
+          # Labels on each platform image, annotations on the multi-arch index too (ghcr.io shows those)
+          DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest,index
+        with:
+          # Revision and creation date come from the checked out ref, which may be a tag given by hand
+          context: git
+          images: ${{ env.IMAGE }}
+          flavor: latest=false
+          tags: |
+            type=raw,value=${{ inputs.version }}
+            type=raw,value=latest,enable=${{ inputs.prerelease == 'false' }}
+            type=raw,value=beta,enable=${{ inputs.prerelease == 'true' }}
+          labels: |
+            org.opencontainers.image.title=OIBus
+            org.opencontainers.image.description=Industrial data collection and forwarding agent
+            org.opencontainers.image.vendor=Optimistik SAS
+            org.opencontainers.image.version=${{ inputs.version }}
+            org.opencontainers.image.documentation=https://oibus.optimistik.com/
+          annotations: |
+            org.opencontainers.image.title=OIBus
+            org.opencontainers.image.description=Industrial data collection and forwarding agent
+            org.opencontainers.image.vendor=Optimistik SAS
+            org.opencontainers.image.version=${{ inputs.version }}
+            org.opencontainers.image.documentation=https://oibus.optimistik.com/
+
+      - name: Docker login to ghcr.io
+        if: ${{ github.event_name != 'pull_request' }}
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # The amd64 image comes from the builder's cache of the smoke test build; the arm64 one needs no
+      # emulation, since the Dockerfile only runs commands in a stage on the platform of the runner
+      - name: Build and push
+        if: ${{ github.event_name != 'pull_request' }}
+        uses: docker/build-push-action@v7
+        with:
+          context: build/docker
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: ${{ env.BUILD_ARGS }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
+          # Record of how and from what (base image digests included) the image was built, and list of the
+          # packages it contains, both attached to the image in the registry
+          provenance: mode=max
+          sbom: true
