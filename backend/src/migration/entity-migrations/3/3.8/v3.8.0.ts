@@ -1063,15 +1063,17 @@ async function retrieveItemsWithSameSettings(
   const groups = new Map<string, { southId: string; itemIds: Set<string>; settings: OldSouthMQTTItemSettings }>();
   for (const item of items) {
     const parsedSettings = JSON.parse(item.settings);
-    // Removed whatever their value (empty topic, null otherFields), so they never split a group
+    // Removed whatever its value (even empty), so it never splits a group
     delete parsedSettings.topic;
     if (parsedSettings.jsonPayload) {
-      delete parsedSettings.jsonPayload.otherFields;
+      // Kept in the options: the transformer adds each of them to the values, as 3.7 did. null and []
+      // both mean no other field, so they are normalized to not split a group
+      parsedSettings.jsonPayload.otherFields = parsedSettings.jsonPayload.otherFields ?? [];
     }
 
     // 3. Generate a deterministic key for comparison: keys are sorted at every level so that
     // {a:1, b:2} and {b:2, a:1} match, while every nested value (jsonPayload paths, timestamp
-    // origin, ...) still counts
+    // origin, other fields...) still counts
     const stableKey = toCanonicalJson(parsedSettings);
 
     if (!groups.has(stableKey)) {
@@ -1110,6 +1112,49 @@ function toCanonicalJson(value: unknown): string {
     return current;
   };
   return JSON.stringify(sortKeys(value));
+}
+
+/**
+ * The 3.7 MQTT item `jsonPayload.otherFields`: each { name, path } adds data[name] = value at path
+ */
+function createOtherFieldsAttribute(): object {
+  const createStringAttribute = (key: string, translationKey: string) => ({
+    type: 'string',
+    key,
+    translationKey,
+    defaultValue: null,
+    validators: [
+      {
+        type: 'REQUIRED',
+        arguments: []
+      }
+    ],
+    displayProperties: {
+      row: 0,
+      columns: 4,
+      displayInViewMode: true
+    }
+  });
+  return {
+    type: 'array',
+    key: 'otherFields',
+    translationKey: 'Other fields',
+    paginate: false,
+    numberOfElementPerPage: 0,
+    validators: [],
+    rootAttribute: {
+      type: 'object',
+      key: 'otherField',
+      translationKey: 'Other field',
+      displayProperties: {
+        visible: true,
+        wrapInBox: false
+      },
+      enablingConditions: [],
+      validators: [],
+      attributes: [createStringAttribute('name', 'Name'), createStringAttribute('path', 'Path')]
+    }
+  };
 }
 
 function createCustomTransformer(): CustomTransformer {
@@ -1216,6 +1261,13 @@ const extractDataPoint = (
   const values: Record<string, any> = {
     value: jpGet(data, config.valuePath)
   };
+
+  // 4. Extract Other Fields (stored next to the value, under their own name)
+  for (const field of config.otherFields || []) {
+    if (field && field.name) {
+      values[field.name] = jpGet(data, field.path);
+    }
+  }
 
   return { pointId, timestamp, data: values };
 };
@@ -1522,7 +1574,8 @@ const jpGet = (obj: any, path: string) => {
                   }
                 }
               ]
-            }
+            },
+            createOtherFieldsAttribute()
           ]
         }
       ],
