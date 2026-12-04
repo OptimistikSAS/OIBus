@@ -73,7 +73,7 @@ const dataProviders: Array<DataProvider> = [
         },
         database: {
           level: null,
-          maxNumberOfLogs: null
+          retention: null
         },
         loki: {
           level: null,
@@ -90,7 +90,7 @@ const dataProviders: Array<DataProvider> = [
     },
     isValid: false,
     errorMessage:
-      '"general.name" must be a string. "webServer.port" must be a number. "webServer.authTokenDuration" must be one of [1h, 6h, 1d, 3d, 7d, 14d, 30d]. "webServer.authTokenDuration" must be a string. "proxyServer.enabled" must be a boolean. "proxyServer.forward.enabled" must be a boolean. "logger.console.level" must be a string. "logger.file.level" must be a string. "logger.file.maxFileSize" must be a number. "logger.file.numberOfFiles" must be a number. "logger.database.level" must be a string. "logger.database.maxNumberOfLogs" must be a number. "logger.loki.level" must be a string. "logger.loki.interval" must be a number. "logger.oia.level" must be a string. "logger.oia.interval" must be a number'
+      '"general.name" must be a string. "webServer.port" must be a number. "webServer.authTokenDuration" must be one of [1h, 6h, 1d, 3d, 7d, 14d, 30d]. "webServer.authTokenDuration" must be a string. "proxyServer.enabled" must be a boolean. "proxyServer.forward.enabled" must be a boolean. "logger.console.level" must be a string. "logger.file.level" must be a string. "logger.file.maxFileSize" must be a number. "logger.file.numberOfFiles" must be a number. "logger.database.level" must be a string. "logger.database.retention" must be of type object. "logger.loki.level" must be a string. "logger.loki.interval" must be a number. "logger.oia.level" must be a string. "logger.oia.interval" must be a number'
   },
   {
     dto: {
@@ -114,7 +114,7 @@ const dataProviders: Array<DataProvider> = [
         },
         database: {
           level: '',
-          maxNumberOfLogs: ''
+          retention: ''
         },
         loki: {
           level: '',
@@ -131,7 +131,7 @@ const dataProviders: Array<DataProvider> = [
     },
     isValid: false,
     errorMessage:
-      '"general.name" is not allowed to be empty. "webServer.port" must be a number. "webServer.authTokenDuration" must be one of [1h, 6h, 1d, 3d, 7d, 14d, 30d]. "webServer.authTokenDuration" is not allowed to be empty. "proxyServer.enabled" must be a boolean. "proxyServer.port" must be a number. "proxyServer.forward.enabled" must be a boolean. "logger.console.level" is not allowed to be empty. "logger.file.level" is not allowed to be empty. "logger.file.maxFileSize" must be a number. "logger.file.numberOfFiles" must be a number. "logger.database.level" is not allowed to be empty. "logger.database.maxNumberOfLogs" must be a number. "logger.loki.level" is not allowed to be empty. "logger.loki.interval" must be a number. "logger.oia.level" is not allowed to be empty. "logger.oia.interval" must be a number'
+      '"general.name" is not allowed to be empty. "webServer.port" must be a number. "webServer.authTokenDuration" must be one of [1h, 6h, 1d, 3d, 7d, 14d, 30d]. "webServer.authTokenDuration" is not allowed to be empty. "proxyServer.enabled" must be a boolean. "proxyServer.port" must be a number. "proxyServer.forward.enabled" must be a boolean. "logger.console.level" is not allowed to be empty. "logger.file.level" is not allowed to be empty. "logger.file.maxFileSize" must be a number. "logger.file.numberOfFiles" must be a number. "logger.database.level" is not allowed to be empty. "logger.database.retention" must be of type object. "logger.loki.level" is not allowed to be empty. "logger.loki.interval" must be a number. "logger.oia.level" is not allowed to be empty. "logger.oia.interval" must be a number'
   },
   {
     dto: {
@@ -155,7 +155,7 @@ const dataProviders: Array<DataProvider> = [
         },
         database: {
           level: 'info',
-          maxNumberOfLogs: 100_000
+          retention: { error: 90, info: 30, debug: 7, trace: 1 }
         },
         loki: {
           level: 'silent',
@@ -338,7 +338,7 @@ describe('Engine web server validator', () => {
     );
   });
 
-  const https = { enabled: true, certificateSource: 'store', certificateId: null, certificatePath: null, privateKeyPath: null };
+  const https = { enabled: true, certificateId: null };
 
   it('should accept disabled https without certificate', async () => {
     await assert.doesNotReject(
@@ -346,7 +346,7 @@ describe('Engine web server validator', () => {
     );
   });
 
-  it('should require the certificate of the store when https is enabled with it', async () => {
+  it('should require the certificate of the store when https is enabled', async () => {
     await assert.doesNotReject(
       validator.validate(engineWebServerSchema, { port: 2223, authTokenDuration: '7d', https: { ...https, certificateId: 'id' } })
     );
@@ -355,25 +355,14 @@ describe('Engine web server validator', () => {
     });
   });
 
-  it('should require the certificate and private key files when https is enabled with them', async () => {
-    const fileHttps = { ...https, certificateSource: 'file' };
-    await assert.doesNotReject(
+  it('should reject certificate and private key files, the certificate being read from the store only', async () => {
+    await assert.rejects(
       validator.validate(engineWebServerSchema, {
         port: 2223,
         authTokenDuration: '7d',
-        https: { ...fileHttps, certificatePath: 'oibus.crt', privateKeyPath: 'oibus.key' }
-      })
-    );
-    await assert.rejects(
-      validator.validate(engineWebServerSchema, { port: 2223, authTokenDuration: '7d', https: { ...fileHttps, certificatePath: '' } }),
-      { message: '"https.certificatePath" is not allowed to be empty. "https.privateKeyPath" must be a string' }
-    );
-  });
-
-  it('should reject an unknown certificate source', async () => {
-    await assert.rejects(
-      validator.validate(engineWebServerSchema, { port: 2223, authTokenDuration: '7d', https: { ...https, certificateSource: 'vault' } }),
-      { message: '"https.certificateSource" must be one of [store, file]' }
+        https: { ...https, certificateId: 'id', certificatePath: 'oibus.crt' }
+      }),
+      { message: '"https.certificatePath" is not allowed' }
     );
   });
 });
@@ -452,7 +441,7 @@ describe('Engine logger validator', () => {
   const validLogParameters = {
     console: { level: 'silent' },
     file: { level: 'info', maxFileSize: 50, numberOfFiles: 5 },
-    database: { level: 'info', maxNumberOfLogs: 100_000 },
+    database: { level: 'info', retention: { error: 90, info: 30, debug: 7, trace: 1 } },
     loki: { level: 'silent', interval: 60, address: '', username: '', password: '' },
     oia: { level: 'silent', interval: 10 }
   };
@@ -487,10 +476,22 @@ describe('Engine logger validator', () => {
     );
   });
 
-  it('should reject database maxNumberOfLogs below minimum', async () => {
+  it('should keep the logs of each level at least a day, and at most ten years', async () => {
+    const retention = { error: 90, info: 30, debug: 7, trace: 1 };
     await assert.rejects(
-      validator.validate(engineLoggerSchema, { ...validLogParameters, database: { level: 'info', maxNumberOfLogs: 1000 } }),
-      { message: '"database.maxNumberOfLogs" must be greater than or equal to 100000' }
+      validator.validate(engineLoggerSchema, { ...validLogParameters, database: { level: 'info', retention: { ...retention, trace: 0 } } }),
+      { message: '"database.retention.trace" must be greater than or equal to 1' }
+    );
+    await assert.rejects(
+      validator.validate(engineLoggerSchema, {
+        ...validLogParameters,
+        database: { level: 'info', retention: { ...retention, error: 3651 } }
+      }),
+      { message: '"database.retention.error" must be less than or equal to 3650' }
+    );
+    await assert.rejects(
+      validator.validate(engineLoggerSchema, { ...validLogParameters, database: { level: 'info', maxNumberOfLogs: 100_000 } }),
+      { message: '"database.retention" is required. "database.maxNumberOfLogs" is not allowed' }
     );
   });
 });

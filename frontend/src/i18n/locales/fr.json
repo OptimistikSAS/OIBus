@@ -2357,21 +2357,13 @@
       },
       "https": "HTTPS",
       "https-enabled": "Servir en HTTPS",
-      "certificate-source": "Source du certificat",
-      "certificate-sources": {
-        "store": "Magasin de certificats",
-        "file": "Fichiers"
-      },
       "certificate": "Certificat",
       "no-certificate": "Aucun certificat dans le magasin : créez-en un depuis la liste, ou importez-en un dans la section certificats de cette page.",
-      "certificate-path": "Fichier du certificat",
-      "private-key-path": "Fichier de la clé privée",
       "content-endpoint": "Points d'accès de contenu",
       "content-endpoint-enabled": "Activer les points d'accès de contenu",
       "content-endpoint-hint": "Permet à des systèmes externes d'envoyer des fichiers et du contenu JSON aux Norths via l'API OIBus (/api/content). Désactivés, ces appels sont rejetés et l'API OIBus n'est pas proposée comme source des transformateurs.",
       "content-endpoint-allowed-addresses": "Autorisées sur les points d'accès de contenu",
       "content-endpoint-allowed-addresses-hint": "Les adresses distantes autorisées à envoyer du contenu, vérifiées à la place de celles du serveur web. Les connexions locales sont toujours autorisées.",
-      "file-hint": "Fichiers PEM (le certificat peut être suivi de sa chaîne de certification, la clé privée ne doit pas être chiffrée). Un chemin relatif est résolu depuis le dossier de données d'OIBus.",
       "allowed-addresses-hint": "Les adresses distantes autorisées à accéder à l'interface web et à l'API d'OIBus, hors points d'accès de contenu. Les connexions locales sont toujours autorisées. Une adresse est une adresse IP (192.168.1.10) ou une plage en notation CIDR (192.168.1.0/24, fd00::/8).",
       "protocol": "Protocole"
     },
@@ -2396,35 +2388,51 @@
       "audit-retention-duration-hint": "Nombre de jours pendant lesquels les entrées du journal d'audit sont conservées avant d'être supprimées. 0 = conserver indéfiniment.",
       "metrics-retention-duration": "Durée de conservation de l'historique des métriques",
       "metrics-retention-duration-hint": "Nombre de jours pendant lesquels l'historique des métriques (moteur, avertissements et erreurs journalisés, connecteurs) est conservé avant d'être supprimé. 0 = conserver indéfiniment.",
+      "level": "Niveau",
+      "interval": "Intervalle d'envoi",
+      "retention": "Conservation locale",
+      "retention-hint": "Ce qu'OIBus conserve dans son dossier de données et affiche sur la page Supervision : ses logs, le journal d'audit et l'historique des métriques.",
       "console": {
-        "level": "Niveau console"
+        "title": "Console",
+        "level": "Niveau console",
+        "hint": "Logs écrits sur la sortie standard du processus OIBus."
       },
       "file": {
+        "title": "Fichier",
         "level": "Niveau fichier",
+        "hint": "Fichiers de logs écrits dans le dossier logs du dossier de données (journal.log), renouvelés quand ils atteignent leur taille maximale.",
         "max-file-size": "Taille maximale du fichier",
         "number-of-files": "Nombre de fichiers"
       },
       "database": {
-        "title": "Base de données",
-        "level": "Niveau base de données",
-        "max-number-of-logs": "Nombre maximal de logs"
+        "level": "Niveau des logs OIBus",
+        "retention": "Rétention des logs",
+        "retention-hint": "Durée de conservation des logs, par niveau : les logs plus anciens sont supprimés toutes les heures.",
+        "error": "Erreurs et avertissements",
+        "info": "Info",
+        "debug": "Debug",
+        "trace": "Trace"
       },
       "loki": {
+        "title": "Loki",
         "level": "Niveau Loki",
-        "interval": "Intervalle Loki",
-        "address": "URL Loki",
-        "username": "Nom d'utilisateur Loki",
-        "password": "Mot de passe Loki"
+        "hint": "Logs envoyés à un serveur Loki.",
+        "address": "URL",
+        "username": "Nom d'utilisateur",
+        "password": "Mot de passe"
       },
       "oia": {
+        "title": "OIAnalytics",
         "level": "Niveau OIAnalytics",
-        "interval": "Intervalle OIAnalytics"
+        "hint": "Logs envoyés à OIAnalytics, une fois OIBus enregistré."
       },
       "syslog": {
+        "title": "Syslog",
         "level": "Niveau Syslog",
-        "host": "Hôte Syslog",
-        "port": "Port Syslog",
-        "protocol": "Protocole Syslog"
+        "hint": "Logs envoyés à un serveur syslog.",
+        "host": "Hôte",
+        "port": "Port",
+        "protocol": "Protocole"
       },
       "loggers": "Journaux",
       "all-silent": "Tous les journaux sont silencieux",
@@ -3349,7 +3357,6 @@
     }
   },
   "audit": {
-    "title": "Audit",
     "none": "Aucun journal d'audit trouvé",
     "history-modal": {
       "title": "Historique d'audit",
@@ -4138,7 +4145,11 @@
     }
   },
   "monitoring": {
-    "title": "Supervision",
+    "tabs": {
+      "metrics": "Métriques",
+      "logs": "Journaux",
+      "audit": "Audit"
+    },
     "truncated-markers": "Seules les {{ count }} dernières modifications de configuration de la période sont marquées sur les graphiques.",
     "top-entities": "{{ title }} ({{ count }} premiers sur {{ total }})",
     "sections": {
@@ -4162,14 +4173,12 @@
     "north-list": "North",
     "south-list": "South",
     "history-queries": "Historique",
-    "logs": "Journaux",
     "monitoring": "Supervision",
     "about": "À propos",
     "version": "Version : {{ version }}",
     "account": {
       "logout": "Déconnexion",
       "settings": "Paramètres",
-      "audit": "Audit",
       "title": "Compte"
     },
     "tooltips": {

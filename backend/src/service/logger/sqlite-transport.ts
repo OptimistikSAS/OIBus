@@ -3,18 +3,25 @@ import { setImmediate } from 'node:timers/promises';
 import Database from 'better-sqlite3';
 import build from 'pino-abstract-transport';
 
+import { LOG_RETENTION_LEVELS, LogRetention } from '../../../shared/model/domain/logs.model';
+
 import { PinoLog } from '../../model/logs.model';
 import LogRepository from '../../repository/logs/log.repository';
 
-const DEFAULT_MAX_NUMBER_OF_LOGS = 2_000_000;
+// The logs are kept for their retention, but never more than this number: a burst of logs (e.g. trace logs kept a day)
+// must not fill the disk
+export const MAX_NUMBER_OF_LOGS = 2_000_000;
 const BATCH_TEMPO = 700; // Store logs in the database every x ms
-// Logs deleted by statement when rotating: a single statement deleting a fifth of a large database (400,000 logs with
-// the default maximum) holds the write lock for seconds, failing the deletions of the main thread (busy timeout)
+// Logs deleted by statement when rotating or pruning: a single statement deleting a fifth of a large database (400,000
+// logs with the maximum) holds the write lock for seconds, failing the deletions of the main thread (busy timeout)
 const ROTATION_CHUNK_SIZE = 10_000;
+// The expired logs are removed when the transport starts (OIBus starts, or its logging settings change), then every hour
+const PRUNE_INTERVAL = 3_600_000;
+const DAY = 86_400_000;
 
 interface SqliteOptions {
   filename: string;
-  maxNumberOfLogs: number;
+  retention: LogRetention;
 }
 
 /**
@@ -26,8 +33,9 @@ class SqliteTransport {
   private batchLogs: Array<PinoLog> = [];
   private numberOfLogs = 0;
   private rotating = false;
+  private pruning = false;
   private closed = false;
-  private readonly maxNumberOfLogs;
+  private pruneTimeout: NodeJS.Timeout | null = null;
   private readonly logsDatabase;
 
   constructor(private readonly options: SqliteOptions) {
@@ -43,11 +51,10 @@ class SqliteTransport {
     this.logsDatabase.pragma('synchronous = NORMAL');
     this.repository = new LogRepository(this.logsDatabase);
 
-    this.maxNumberOfLogs = this.options.maxNumberOfLogs || DEFAULT_MAX_NUMBER_OF_LOGS;
     try {
       this.numberOfLogs = this.repository.count();
       console.info(`${this.numberOfLogs} logs in database`);
-      if (this.numberOfLogs >= this.maxNumberOfLogs) {
+      if (this.numberOfLogs >= MAX_NUMBER_OF_LOGS) {
         void this.deleteOldLogsIfDatabaseTooLarge();
       }
       // No vacuum logic here — the v3.8.0 migration switches the DB to
@@ -58,6 +65,7 @@ class SqliteTransport {
       console.error(`Error while preparing logs database: ${(error as Error).message}`);
     }
     this.storeLogsInterval = setTimeout(this.writeLogs.bind(this), BATCH_TEMPO);
+    this.pruneTimeout = setTimeout(this.pruneExpiredLogs, 0);
   }
 
   writeLogs = (ending = false): void => {
@@ -71,7 +79,7 @@ class SqliteTransport {
         this.batchLogs = [];
         this.repository.saveAll(logsToStore);
         this.numberOfLogs += logsToStore.length;
-        if (this.numberOfLogs >= this.maxNumberOfLogs) {
+        if (this.numberOfLogs >= MAX_NUMBER_OF_LOGS) {
           void this.deleteOldLogsIfDatabaseTooLarge();
         }
       }
@@ -88,6 +96,35 @@ class SqliteTransport {
   };
 
   /**
+   * Removes the logs older than the retention of their level, by chunks (see `deleteOldLogsIfDatabaseTooLarge`), then
+   * schedules the next pruning.
+   */
+  pruneExpiredLogs = async (): Promise<void> => {
+    this.pruneTimeout = null;
+    if (this.pruning || this.closed) return;
+    this.pruning = true;
+    try {
+      const now = Date.now();
+      for (const [key, levels] of Object.entries(LOG_RETENTION_LEVELS) as Array<[keyof LogRetention, typeof LOG_RETENTION_LEVELS.error]>) {
+        const before = new Date(now - this.options.retention[key] * DAY).toISOString();
+        let deleted: number;
+        do {
+          deleted = this.repository.deleteOlderThan(levels, before, ROTATION_CHUNK_SIZE);
+          this.numberOfLogs -= deleted;
+          await setImmediate();
+        } while (deleted === ROTATION_CHUNK_SIZE && !this.closed);
+      }
+    } catch (error: unknown) {
+      console.error(`Error while removing expired logs: ${(error as Error).message}`);
+    } finally {
+      this.pruning = false;
+      if (!this.closed) {
+        this.pruneTimeout = setTimeout(this.pruneExpiredLogs, PRUNE_INTERVAL);
+      }
+    }
+  };
+
+  /**
    * Removes the excess of logs and one fifth of the max allowed size, by chunks: each chunk is its own transaction, so
    * the other connections (searches and deletions of the main thread) get the database in between, and new logs are
    * stored meanwhile.
@@ -96,7 +133,7 @@ class SqliteTransport {
     if (this.rotating) return;
     this.rotating = true;
     try {
-      let numberOfRecordToDelete = Math.ceil(this.numberOfLogs - this.maxNumberOfLogs + this.maxNumberOfLogs / 5);
+      let numberOfRecordToDelete = Math.ceil(this.numberOfLogs - MAX_NUMBER_OF_LOGS + MAX_NUMBER_OF_LOGS / 5);
       console.info(`Removing ${numberOfRecordToDelete} rows from logs table`);
       while (numberOfRecordToDelete > 0 && !this.closed) {
         const deleted = this.repository.delete(Math.min(numberOfRecordToDelete, ROTATION_CHUNK_SIZE));
@@ -118,6 +155,10 @@ class SqliteTransport {
   end = () => {
     this.writeLogs(true);
     this.closed = true;
+    if (this.pruneTimeout) {
+      clearTimeout(this.pruneTimeout);
+      this.pruneTimeout = null;
+    }
     this.logsDatabase.close();
   };
 }

@@ -6,16 +6,18 @@ import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 
 import { EngineSettingsDTO } from '@oibus/shared/api/engine.model';
-import { LOG_LEVELS, LogLevel } from '@oibus/shared/domain/logs.model';
+import { DEFAULT_LOG_RETENTION, LOG_LEVELS, LogLevel, LogRetention } from '@oibus/shared/domain/logs.model';
 
 import { EngineService } from '../../services/engine.service';
 import { OI_FORM_VALIDATION_DIRECTIVES } from '../../shared/form/form-validation-directives';
+import { isLogRetentionUsed, LOG_RETENTIONS } from '../../shared/log-retention';
 import { NotificationService } from '../../shared/notification.service';
 
 type LoggerOutput = 'console' | 'file' | 'database' | 'loki' | 'oia' | 'syslog';
 /** The outputs that have settings besides their level */
-const LEVEL_DEPENDENT_OUTPUTS = ['oia', 'database', 'file', 'loki'] as const;
+const LEVEL_DEPENDENT_OUTPUTS = ['oia', 'file', 'loki'] as const;
 type LevelDependentOutput = (typeof LEVEL_DEPENDENT_OUTPUTS)[number];
+const LOG_RETENTION_VALIDATORS = [Validators.required, Validators.min(1), Validators.max(3650)];
 
 @Component({
   selector: 'oib-edit-engine-logger-modal',
@@ -31,6 +33,7 @@ export class EditEngineLoggerModalComponent {
   private readonly fb = inject(NonNullableFormBuilder);
 
   readonly logLevels = LOG_LEVELS;
+  readonly logRetentions = LOG_RETENTIONS;
 
   readonly form = this.fb.group({
     auditRetentionDuration: [0 as number | null, [Validators.required, Validators.min(0)]],
@@ -46,7 +49,12 @@ export class EditEngineLoggerModalComponent {
       }),
       database: this.fb.group({
         level: ['info' as LogLevel, Validators.required],
-        maxNumberOfLogs: [null as number | null, [Validators.required, Validators.min(100_000)]]
+        retention: this.fb.group({
+          error: [DEFAULT_LOG_RETENTION.error as number | null, LOG_RETENTION_VALIDATORS],
+          info: [DEFAULT_LOG_RETENTION.info as number | null, LOG_RETENTION_VALIDATORS],
+          debug: [DEFAULT_LOG_RETENTION.debug as number | null, LOG_RETENTION_VALIDATORS],
+          trace: [DEFAULT_LOG_RETENTION.trace as number | null, LOG_RETENTION_VALIDATORS]
+        })
       }),
       loki: this.fb.group({
         level: ['silent' as LogLevel, Validators.required],
@@ -86,12 +94,6 @@ export class EditEngineLoggerModalComponent {
     oia: [
       { control: this.form.controls.logParameters.controls.oia.controls.interval, validators: [Validators.required, Validators.min(10)] }
     ],
-    database: [
-      {
-        control: this.form.controls.logParameters.controls.database.controls.maxNumberOfLogs,
-        validators: [Validators.required, Validators.min(100_000)]
-      }
-    ],
     file: [
       {
         control: this.form.controls.logParameters.controls.file.controls.maxFileSize,
@@ -114,6 +116,9 @@ export class EditEngineLoggerModalComponent {
         .pipe(takeUntilDestroyed())
         .subscribe(level => this.applyLevel(output, level));
     }
+    this.form.controls.logParameters.controls.database.controls.level.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(level => this.applyLogRetentionLevel(level));
   }
 
   private levelSignal(output: LoggerOutput): Signal<LogLevel> {
@@ -125,6 +130,11 @@ export class EditEngineLoggerModalComponent {
     return this.levels[output]() === 'silent';
   }
 
+  /** Whether OIBus keeps logs the retention applies to at the selected level */
+  isLogRetentionUsed(retention: keyof LogRetention): boolean {
+    return isLogRetentionUsed(retention, this.levels.database());
+  }
+
   initialize(settings: EngineSettingsDTO) {
     this.form.patchValue({
       auditRetentionDuration: settings.auditRetentionDuration ?? 0,
@@ -133,6 +143,28 @@ export class EditEngineLoggerModalComponent {
     });
     for (const output of LEVEL_DEPENDENT_OUTPUTS) {
       this.applyLevel(output, this.form.controls.logParameters.controls[output].controls.level.value);
+    }
+    this.applyLogRetentionLevel(this.form.controls.logParameters.controls.database.controls.level.value);
+  }
+
+  /**
+   * Only validates the retention of the levels OIBus keeps logs of. The others keep their value, or get their default one
+   * back when it is invalid, since the engine always validates them.
+   */
+  private applyLogRetentionLevel(level: LogLevel) {
+    for (const retention of LOG_RETENTIONS) {
+      const control = this.form.controls.logParameters.controls.database.controls.retention.controls[retention];
+      if (isLogRetentionUsed(retention, level)) {
+        control.setValidators(LOG_RETENTION_VALIDATORS);
+        control.enable();
+      } else {
+        if (Validators.compose(LOG_RETENTION_VALIDATORS)!(control)) {
+          control.setValue(DEFAULT_LOG_RETENTION[retention]);
+        }
+        control.clearValidators();
+        control.disable();
+      }
+      control.updateValueAndValidity();
     }
   }
 
@@ -169,7 +201,12 @@ export class EditEngineLoggerModalComponent {
         },
         database: {
           level: formValue.logParameters.database.level,
-          maxNumberOfLogs: formValue.logParameters.database.maxNumberOfLogs!
+          retention: {
+            error: formValue.logParameters.database.retention.error!,
+            info: formValue.logParameters.database.retention.info!,
+            debug: formValue.logParameters.database.retention.debug!,
+            trace: formValue.logParameters.database.retention.trace!
+          }
         },
         loki: {
           level: formValue.logParameters.loki.level,

@@ -24,17 +24,6 @@ export const WEB_SERVER_PROTOCOLS = ['http', 'https'] as const;
 export type WebServerProtocol = (typeof WEB_SERVER_PROTOCOLS)[number];
 
 /**
- * List of places the web server can read its HTTPS certificate and private key from: a certificate of the OIBus
- * certificate store, or PEM files on the OIBus machine.
- */
-export const WEB_SERVER_CERTIFICATE_SOURCES = ['store', 'file'] as const;
-/**
- * Type representing where the web server reads its HTTPS certificate from.
- * @example "store"
- */
-export type WebServerCertificateSource = (typeof WEB_SERVER_CERTIFICATE_SOURCES)[number];
-
-/**
  * HTTPS settings of the web server.
  */
 export interface WebServerHttpsSettings {
@@ -45,30 +34,11 @@ export interface WebServerHttpsSettings {
   enabled: boolean;
 
   /**
-   * Where the certificate and its private key are read from.
-   * @example "store"
-   */
-  certificateSource: WebServerCertificateSource;
-
-  /**
-   * The id of the certificate of the OIBus certificate store, when the source is 'store'.
+   * The id of the certificate of the OIBus certificate store presented by the web server (with its private key and CA
+   * chain). Required when HTTPS is enabled.
    * @example "certificateId"
    */
   certificateId: string | null;
-
-  /**
-   * The path of the PEM certificate file (optionally followed by its CA chain), when the source is 'file'. A relative path
-   * is resolved from the OIBus data folder.
-   * @example "/etc/oibus/oibus.crt"
-   */
-  certificatePath: string | null;
-
-  /**
-   * The path of the PEM private key file (not encrypted), when the source is 'file'. A relative path is resolved from the
-   * OIBus data folder.
-   * @example "/etc/oibus/oibus.key"
-   */
-  privateKeyPath: string | null;
 }
 
 /**

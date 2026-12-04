@@ -24286,15 +24286,6 @@
 				"example": "7d",
 				"description": "Type representing an allowed authentication token duration."
 			},
-			"WebServerCertificateSource": {
-				"type": "string",
-				"enum": [
-					"file",
-					"store"
-				],
-				"example": "store",
-				"description": "Type representing where the web server reads its HTTPS certificate from."
-			},
 			"WebServerHttpsSettings": {
 				"description": "HTTPS settings of the web server.",
 				"properties": {
@@ -24303,36 +24294,16 @@
 						"description": "Whether the web server serves HTTPS instead of HTTP.",
 						"example": true
 					},
-					"certificateSource": {
-						"$ref": "#/components/schemas/WebServerCertificateSource",
-						"description": "Where the certificate and its private key are read from.",
-						"example": "store"
-					},
 					"certificateId": {
 						"type": "string",
 						"nullable": true,
-						"description": "The id of the certificate of the OIBus certificate store, when the source is 'store'.",
+						"description": "The id of the certificate of the OIBus certificate store presented by the web server (with its private key and CA\nchain). Required when HTTPS is enabled.",
 						"example": "certificateId"
-					},
-					"certificatePath": {
-						"type": "string",
-						"nullable": true,
-						"description": "The path of the PEM certificate file (optionally followed by its CA chain), when the source is 'file'. A relative path\nis resolved from the OIBus data folder.",
-						"example": "/etc/oibus/oibus.crt"
-					},
-					"privateKeyPath": {
-						"type": "string",
-						"nullable": true,
-						"description": "The path of the PEM private key file (not encrypted), when the source is 'file'. A relative path is resolved from the\nOIBus data folder.",
-						"example": "/etc/oibus/oibus.key"
 					}
 				},
 				"required": [
 					"enabled",
-					"certificateSource",
-					"certificateId",
-					"certificatePath",
-					"privateKeyPath"
+					"certificateId"
 				],
 				"type": "object",
 				"additionalProperties": false
@@ -24653,6 +24624,43 @@
 				],
 				"description": "Type representing a log level."
 			},
+			"LogRetention": {
+				"description": "How long the logs stored by OIBus (shown on the Monitoring page) are kept, in days, by level: the most verbose levels are\nusually kept the shortest.",
+				"properties": {
+					"error": {
+						"type": "number",
+						"format": "double",
+						"description": "Days the errors and warnings are kept.",
+						"example": 90
+					},
+					"info": {
+						"type": "number",
+						"format": "double",
+						"description": "Days the info logs are kept.",
+						"example": 30
+					},
+					"debug": {
+						"type": "number",
+						"format": "double",
+						"description": "Days the debug logs are kept.",
+						"example": 7
+					},
+					"trace": {
+						"type": "number",
+						"format": "double",
+						"description": "Days the trace logs are kept.",
+						"example": 1
+					}
+				},
+				"required": [
+					"error",
+					"info",
+					"debug",
+					"trace"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
 			"EngineLoggerCommandDTO": {
 				"description": "Engine logger command Data Transfer Object.\nUsed as the request body for updating only the logging parameters.\nThe log category objects are top-level (no wrapper key).",
 				"properties": {
@@ -24714,11 +24722,9 @@
 					},
 					"database": {
 						"properties": {
-							"maxNumberOfLogs": {
-								"type": "number",
-								"format": "double",
-								"description": "The maximum number of logs to keep in the database.",
-								"example": 10000
+							"retention": {
+								"$ref": "#/components/schemas/LogRetention",
+								"description": "How long the logs are kept, in days, by level."
 							},
 							"level": {
 								"$ref": "#/components/schemas/LogLevel",
@@ -24727,7 +24733,7 @@
 							}
 						},
 						"required": [
-							"maxNumberOfLogs",
+							"retention",
 							"level"
 						],
 						"type": "object",
@@ -50561,11 +50567,9 @@
 							},
 							"database": {
 								"properties": {
-									"maxNumberOfLogs": {
-										"type": "number",
-										"format": "double",
-										"description": "The maximum number of logs to keep in the database.",
-										"example": 10000
+									"retention": {
+										"$ref": "#/components/schemas/LogRetention",
+										"description": "How long the logs are kept, in days, by level."
 									},
 									"level": {
 										"$ref": "#/components/schemas/LogLevel",
@@ -50573,7 +50577,7 @@
 									}
 								},
 								"required": [
-									"maxNumberOfLogs",
+									"retention",
 									"level"
 								],
 								"type": "object",

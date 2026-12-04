@@ -48,7 +48,7 @@ const routes: Routes = [
   'engine/scan-modes',
   'engine/transformers',
   'certificates',
-  'logs',
+  'monitoring/logs',
   'about',
   'user-settings'
 ].map(path => ({ path, component: EmptyRouteComponent }));
@@ -138,7 +138,7 @@ describe('BreadcrumbComponent', () => {
     { url: '/engine/scan-modes', expected: ['Engine', 'Scan modes'] },
     { url: '/engine/transformers', expected: ['Engine', 'Custom Transformers'] },
     { url: '/certificates', expected: ['Engine', 'Certificates'] },
-    { url: '/logs', expected: ['Logs'] },
+    { url: '/monitoring/logs', expected: ['Monitoring'] },
     { url: '/about', expected: ['About'] },
     { url: '/user-settings', expected: ['Settings'] }
   ])('should show the breadcrumb of $url', async ({ url, expected }) => {

@@ -1,7 +1,7 @@
 import { Database } from 'better-sqlite3';
 
-import { AllowedAddress, AuthTokenDuration, WebServerCertificateSource } from '../../../shared/model/domain/engine.model';
-import { LogLevel } from '../../../shared/model/domain/logs.model';
+import { AllowedAddress, AuthTokenDuration } from '../../../shared/model/domain/engine.model';
+import { DEFAULT_LOG_RETENTION, LogLevel, LogRetention } from '../../../shared/model/domain/logs.model';
 
 import { version } from '../../../package.json';
 import { AuditEntityType } from '../../model/audit.model';
@@ -17,6 +17,14 @@ import AuditService, { redactAuditSnapshots } from '../../service/audit.service'
 import { generateRandomId } from '../../service/utils';
 
 const ENGINES_TABLE = 'engines';
+
+/** The values of the log_database_*_retention columns, in their order in the queries */
+const retentionValues = (retention: LogRetention): [number, number, number, number] => [
+  retention.error,
+  retention.info,
+  retention.debug,
+  retention.trace
+];
 
 type EngineAuditSection = Extract<AuditEntityType, 'engine_general' | 'engine_web_server' | 'engine_proxy_server' | 'engine_logging'>;
 const ALL_ENGINE_SECTIONS: Array<EngineAuditSection> = ['engine_general', 'engine_web_server', 'engine_proxy_server', 'engine_logging'];
@@ -72,10 +80,7 @@ const DEFAULT_ENGINE_SETTINGS: Omit<
     // A new OIBus serves HTTPS, with a self-signed certificate of the store generated at its first start
     https: {
       enabled: true,
-      certificateSource: 'store',
-      certificateId: null,
-      certificatePath: null,
-      privateKeyPath: null
+      certificateId: null
     },
     allowedAddresses: [],
     contentEndpoint: {
@@ -107,7 +112,7 @@ const DEFAULT_ENGINE_SETTINGS: Omit<
     },
     database: {
       level: 'info',
-      maxNumberOfLogs: 100_000
+      retention: { ...DEFAULT_LOG_RETENTION }
     },
     loki: {
       level: 'silent',
@@ -157,12 +162,12 @@ export default class EngineRepository {
 
   get(): EngineSettings | null {
     const query =
-      'SELECT id, name, description, port, auth_token_duration, https_enabled, https_certificate_source, https_certificate_id, https_certificate_path, ' +
-      'https_private_key_path, allowed_addresses, enable_content_endpoint, content_endpoint_allowed_addresses, audit_retention_duration, metrics_retention_duration, oibus_version, ' +
+      'SELECT id, name, description, port, auth_token_duration, https_enabled, https_certificate_id, ' +
+      'allowed_addresses, enable_content_endpoint, content_endpoint_allowed_addresses, audit_retention_duration, metrics_retention_duration, oibus_version, ' +
       'oibus_launcher_version, proxy_enabled, proxy_port, ' +
       'forward_proxy_enabled, forward_proxy_url, forward_proxy_username, forward_proxy_password, proxy_username, proxy_password, proxy_allowed_addresses, ' +
       'log_console_level, log_file_level, log_file_max_file_size, log_file_number_of_files, ' +
-      'log_database_level, log_database_max_number_of_logs, ' +
+      'log_database_level, log_database_error_retention, log_database_info_retention, log_database_debug_retention, log_database_trace_retention, ' +
       'log_loki_level, log_loki_interval, log_loki_address, log_loki_username, log_loki_password, ' +
       'log_oia_level, log_oia_interval, ' +
       'log_syslog_level, log_syslog_host, log_syslog_port, log_syslog_protocol, ' +
@@ -179,8 +184,8 @@ export default class EngineRepository {
   update(command: EngineSettingsCommand, updatedBy: string): void {
     const before = this.get();
     const query =
-      `UPDATE ${ENGINES_TABLE} SET name = ?, description = ?, port = ?, auth_token_duration = ?, https_enabled = ?, https_certificate_source = ?, ` +
-      'https_certificate_id = ?, https_certificate_path = ?, https_private_key_path = ?, allowed_addresses = ?, enable_content_endpoint = ?, ' +
+      `UPDATE ${ENGINES_TABLE} SET name = ?, description = ?, port = ?, auth_token_duration = ?, https_enabled = ?, ` +
+      'https_certificate_id = ?, allowed_addresses = ?, enable_content_endpoint = ?, ' +
       'content_endpoint_allowed_addresses = ?, audit_retention_duration = ?, metrics_retention_duration = ?, proxy_enabled = ?, proxy_port = ?, ' +
       'forward_proxy_enabled = ?, forward_proxy_url = ?, forward_proxy_username = ?, forward_proxy_password = ?, proxy_username = ?, proxy_password = ?, ' +
       'proxy_allowed_addresses = ?, ' +
@@ -189,7 +194,7 @@ export default class EngineRepository {
       'log_file_max_file_size = ?, ' +
       'log_file_number_of_files = ?, ' +
       'log_database_level = ?, ' +
-      'log_database_max_number_of_logs = ?, ' +
+      'log_database_error_retention = ?, log_database_info_retention = ?, log_database_debug_retention = ?, log_database_trace_retention = ?, ' +
       'log_loki_level = ?, ' +
       'log_loki_interval = ?, ' +
       'log_loki_address = ?, ' +
@@ -212,10 +217,7 @@ export default class EngineRepository {
         command.webServer.port,
         command.webServer.authTokenDuration,
         +command.webServer.https.enabled,
-        command.webServer.https.certificateSource,
         command.webServer.https.certificateId,
-        command.webServer.https.certificatePath,
-        command.webServer.https.privateKeyPath,
         JSON.stringify(command.webServer.allowedAddresses),
         +command.webServer.contentEndpoint.enabled,
         JSON.stringify(command.webServer.contentEndpoint.allowedAddresses),
@@ -235,7 +237,7 @@ export default class EngineRepository {
         command.logger.file.maxFileSize,
         command.logger.file.numberOfFiles,
         command.logger.database.level,
-        command.logger.database.maxNumberOfLogs,
+        ...retentionValues(command.logger.database.retention),
         command.logger.loki.level,
         command.logger.loki.interval,
         command.logger.loki.address,
@@ -264,8 +266,8 @@ export default class EngineRepository {
   updateWebServer(command: EngineWebServerCommand, updatedBy: string): void {
     const before = this.get();
     const query =
-      `UPDATE ${ENGINES_TABLE} SET port = ?, auth_token_duration = ?, https_enabled = ?, https_certificate_source = ?, https_certificate_id = ?, ` +
-      `https_certificate_path = ?, https_private_key_path = ?, allowed_addresses = ?, enable_content_endpoint = ?, content_endpoint_allowed_addresses = ?, ` +
+      `UPDATE ${ENGINES_TABLE} SET port = ?, auth_token_duration = ?, https_enabled = ?, https_certificate_id = ?, ` +
+      `allowed_addresses = ?, enable_content_endpoint = ?, content_endpoint_allowed_addresses = ?, ` +
       `updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') ` +
       `WHERE rowid=(SELECT MIN(rowid) FROM ${ENGINES_TABLE});`;
     this.database
@@ -274,10 +276,7 @@ export default class EngineRepository {
         command.port,
         command.authTokenDuration,
         +command.https.enabled,
-        command.https.certificateSource,
         command.https.certificateId,
-        command.https.certificatePath,
-        command.https.privateKeyPath,
         JSON.stringify(command.allowedAddresses),
         +command.contentEndpoint.enabled,
         JSON.stringify(command.contentEndpoint.allowedAddresses),
@@ -322,7 +321,7 @@ export default class EngineRepository {
       'log_file_max_file_size = ?, ' +
       'log_file_number_of_files = ?, ' +
       'log_database_level = ?, ' +
-      'log_database_max_number_of_logs = ?, ' +
+      'log_database_error_retention = ?, log_database_info_retention = ?, log_database_debug_retention = ?, log_database_trace_retention = ?, ' +
       'log_syslog_level = ?, ' +
       'log_syslog_host = ?, ' +
       'log_syslog_port = ?, ' +
@@ -346,7 +345,7 @@ export default class EngineRepository {
         command.file.maxFileSize,
         command.file.numberOfFiles,
         command.database.level,
-        command.database.maxNumberOfLogs,
+        ...retentionValues(command.database.retention),
         command.syslog.level,
         command.syslog.host,
         command.syslog.port,
@@ -377,12 +376,12 @@ export default class EngineRepository {
     }
 
     const query =
-      `INSERT INTO ${ENGINES_TABLE} (id, name, description, oibus_version, oibus_launcher_version, port, auth_token_duration, https_enabled, https_certificate_source, ` +
-      'https_certificate_id, https_certificate_path, https_private_key_path, allowed_addresses, enable_content_endpoint, content_endpoint_allowed_addresses, ' +
+      `INSERT INTO ${ENGINES_TABLE} (id, name, description, oibus_version, oibus_launcher_version, port, auth_token_duration, https_enabled, ` +
+      'https_certificate_id, allowed_addresses, enable_content_endpoint, content_endpoint_allowed_addresses, ' +
       'audit_retention_duration, metrics_retention_duration, proxy_enabled, proxy_port, ' +
       'forward_proxy_enabled, forward_proxy_url, forward_proxy_username, forward_proxy_password, proxy_username, proxy_password, proxy_allowed_addresses, ' +
       'log_console_level, log_file_level, log_file_max_file_size, log_file_number_of_files, log_database_level, ' +
-      'log_database_max_number_of_logs, log_loki_level, log_loki_interval, log_loki_address, ' +
+      'log_database_error_retention, log_database_info_retention, log_database_debug_retention, log_database_trace_retention, log_loki_level, log_loki_interval, log_loki_address, ' +
       'log_loki_username, log_loki_password, log_oia_level, log_oia_interval, ' +
       'log_syslog_level, log_syslog_host, log_syslog_port, log_syslog_protocol, ' +
       `created_by, updated_by, created_at, updated_at) ` +
@@ -398,10 +397,7 @@ export default class EngineRepository {
         command.webServer.port,
         command.webServer.authTokenDuration,
         +command.webServer.https.enabled,
-        command.webServer.https.certificateSource,
         command.webServer.https.certificateId,
-        command.webServer.https.certificatePath,
-        command.webServer.https.privateKeyPath,
         JSON.stringify(command.webServer.allowedAddresses),
         +command.webServer.contentEndpoint.enabled,
         JSON.stringify(command.webServer.contentEndpoint.allowedAddresses),
@@ -421,7 +417,7 @@ export default class EngineRepository {
         command.logger.file.maxFileSize,
         command.logger.file.numberOfFiles,
         command.logger.database.level,
-        command.logger.database.maxNumberOfLogs,
+        ...retentionValues(command.logger.database.retention),
         command.logger.loki.level,
         command.logger.loki.interval,
         command.logger.loki.address,
@@ -480,10 +476,7 @@ export default class EngineRepository {
         authTokenDuration: result.auth_token_duration as AuthTokenDuration,
         https: {
           enabled: Boolean(result.https_enabled),
-          certificateSource: result.https_certificate_source as WebServerCertificateSource,
-          certificateId: (result.https_certificate_id as string) || null,
-          certificatePath: (result.https_certificate_path as string) || null,
-          privateKeyPath: (result.https_private_key_path as string) || null
+          certificateId: (result.https_certificate_id as string) || null
         },
         allowedAddresses: JSON.parse(result.allowed_addresses as string) as Array<AllowedAddress>,
         contentEndpoint: {
@@ -519,7 +512,12 @@ export default class EngineRepository {
         },
         database: {
           level: result.log_database_level as LogLevel,
-          maxNumberOfLogs: result.log_database_max_number_of_logs as number
+          retention: {
+            error: result.log_database_error_retention as number,
+            info: result.log_database_info_retention as number,
+            debug: result.log_database_debug_retention as number,
+            trace: result.log_database_trace_retention as number
+          }
         },
         loki: {
           level: result.log_loki_level as LogLevel,

@@ -11,7 +11,7 @@ const loggerCommand: EngineLoggerCommandDTO = {
   metricsRetentionDuration: 15,
   console: { level: 'info' },
   file: { level: 'debug', maxFileSize: 10, numberOfFiles: 5 },
-  database: { level: 'warn', maxNumberOfLogs: 100_000 },
+  database: { level: 'warn', retention: { error: 90, info: 30, debug: 7, trace: 1 } },
   loki: { level: 'error', interval: 60, address: 'http://loki:3100', username: 'oibus', password: 'plain-text' },
   oia: { level: 'silent', interval: 10 },
   syslog: { level: 'trace', host: 'syslog-host', port: 514, protocol: 'udp4' }
@@ -27,7 +27,7 @@ describe('engine-command utils', () => {
           {
             port: 2223,
             authTokenDuration: '7d',
-            https: { enabled: true, certificateSource: 'store', certificateId: 'certificateId', certificatePath: '', privateKeyPath: '' },
+            https: { enabled: true, certificateId: 'certificateId' },
             allowedAddresses: [{ address: ' 10.0.0.0/8 ', description: ' Plant ' }],
             contentEndpoint: { enabled: false, allowedAddresses: [{ address: '10.0.0.12', description: 'MES' }] }
           },
@@ -36,7 +36,7 @@ describe('engine-command utils', () => {
         {
           port: 2223,
           authTokenDuration: '7d',
-          https: { enabled: true, certificateSource: 'store', certificateId: 'certificateId', certificatePath: null, privateKeyPath: null },
+          https: { enabled: true, certificateId: 'certificateId' },
           allowedAddresses: [{ address: '10.0.0.0/8', description: 'Plant' }],
           contentEndpoint: { enabled: false, allowedAddresses: [{ address: '10.0.0.12', description: 'MES' }] }
         }

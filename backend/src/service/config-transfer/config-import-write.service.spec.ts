@@ -397,18 +397,12 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
     engineRepository.updateWebServer(
       {
         ...local.webServer,
-        https: { enabled: true, certificateSource: 'file', certificateId: null, certificatePath: 'local.crt', privateKeyPath: 'local.key' }
+        https: { enabled: true, certificateId: 'local-certificate' }
       },
       'test'
     );
     const envelope = cloneEnvelope();
-    const importedHttps = {
-      enabled: true,
-      certificateSource: 'store' as const,
-      certificateId: envelope.config.certificates[0].oIBusInternalId,
-      certificatePath: null,
-      privateKeyPath: null
-    };
+    const importedHttps = { enabled: true, certificateId: envelope.config.certificates[0].oIBusInternalId };
     envelope.config.engine.settings.webServer = { port: local.webServer.port, authTokenDuration: '7d', https: importedHttps };
 
     const result = await service.importConfiguration(envelope, importerId());
