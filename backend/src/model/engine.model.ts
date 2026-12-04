@@ -1,6 +1,7 @@
 import { SouthItemSettings } from '../../shared/model/connector/south-settings.model';
 import { AllowedAddress, AuthTokenDuration, ContentEndpointSettings, WebServerHttpsSettings } from '../../shared/model/domain/engine.model';
 import { LogLevel, LogRetention } from '../../shared/model/domain/logs.model';
+import { ServerCertificateValidation } from '../../shared/model/domain/server-identity.model';
 
 import { HistoryQueryItemEntity } from './histor-query.model';
 import { SouthConnectorItemEntity } from './south-connector.model';
@@ -27,9 +28,12 @@ export interface EngineSettings extends BaseEntity {
     port: number | null;
     username: string | null;
     password: string | null;
+    https: WebServerHttpsSettings;
     forward: {
       enabled: boolean;
       url: string | null;
+      certificateValidation: ServerCertificateValidation;
+      trustedCertificateId: string | null;
       username: string | null;
       password: string | null;
     };

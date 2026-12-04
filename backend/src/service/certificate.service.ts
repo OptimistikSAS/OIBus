@@ -356,9 +356,8 @@ export default class CertificateService {
    * Revokes a certificate: it stays in the store, but is never presented nor trusted any more, and cannot be imported or
    * trusted again (until it is reinstated). What uses it is restarted, and refuses to connect until another certificate is
    * selected or it is reinstated; what checks the identity of its server reconnects, refusing a server presenting it.
-   * Neither the web server nor the registration with OIAnalytics can lose their certificate this
-   * way (OIBus would no longer serve HTTPS, or reach OIAnalytics, which could then not reinstate it): select another one there
-   * first.
+   * Neither the web server, the proxy server nor the registration with OIAnalytics can lose their certificate this way (OIBus
+   * would no longer serve HTTPS, or reach OIAnalytics, which could then not reinstate it): select another one there first.
    */
   async revoke(certificateId: string, reason: string | null, revokedBy: string): Promise<void> {
     await this.validator.validate(certificateRevokeSchema, { reason });
@@ -370,6 +369,11 @@ export default class CertificateService {
     if (usages.some(usage => usage.type === 'web-server')) {
       throw new OIBusValidationError(
         `Certificate "${certificate.name}" serves HTTPS: select another certificate for the web server before revoking it`
+      );
+    }
+    if (usages.some(usage => usage.type === 'proxy-server')) {
+      throw new OIBusValidationError(
+        `Certificate "${certificate.name}" serves HTTPS: select another certificate for the proxy server before revoking it`
       );
     }
     if (usages.some(usage => usage.type === 'registration')) {
@@ -595,6 +599,8 @@ const USAGE_LABELS: Record<CertificateUsage['type'], string> = {
   north: 'the North connector',
   'history-query': 'the history query',
   'web-server': 'the web server (HTTPS)',
+  'proxy-server': 'the proxy server (HTTPS)',
+  'forward-proxy': 'the forward proxy',
   registration: 'the registration with OIAnalytics'
 };
 
@@ -607,7 +613,7 @@ const PURPOSE_LABELS: Record<CertificatePurpose, string> = {
 const ACTIVE = { status: 'active', revokedAt: null, revokedBy: null, revocationReason: null } as const;
 
 const describeUsage = (usage: CertificateUsage): string =>
-  usage.type === 'web-server' || usage.type === 'registration' ? USAGE_LABELS[usage.type] : `${USAGE_LABELS[usage.type]} "${usage.name}"`;
+  ['south', 'north', 'history-query'].includes(usage.type) ? `${USAGE_LABELS[usage.type]} "${usage.name}"` : USAGE_LABELS[usage.type];
 
 /** How an entry of the store is named in the errors */
 const describeKind = (format: Certificate['format']): string => (format === 'ssh' ? 'host key' : 'certificate');

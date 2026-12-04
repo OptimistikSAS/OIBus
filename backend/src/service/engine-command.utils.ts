@@ -14,8 +14,6 @@ import { EngineLoggerCommand, EngineProxyCommand, EngineSettingsCommand, EngineW
  * the value to store.
  */
 
-const DISABLED_FORWARD: EngineProxyCommand['forward'] = { enabled: false, url: null, username: null, password: null };
-
 export interface EngineSecrets {
   proxyPassword: string | null;
   forwardProxyPassword: string | null;
@@ -45,7 +43,11 @@ export const toEngineWebServerCommand = (command: EngineWebServerCommandDTO, cur
     : current.contentEndpoint
 });
 
-/** The allowed addresses are optional in the API command (callers predating them don't send them): the current ones are then kept */
+/**
+ * The HTTPS settings, the allowed addresses and the certificate validation of the forward proxy are optional in the API
+ * command (callers predating them don't send them): the current ones are then kept. The identity trusted in the form
+ * (`forward.serverTrust`) is not persisted: the caller adds it to the store first, and selects it.
+ */
 export const toEngineProxyCommand = (
   command: EngineProxyCommandDTO,
   secrets: Pick<EngineSecrets, 'proxyPassword' | 'forwardProxyPassword'>,
@@ -55,14 +57,29 @@ export const toEngineProxyCommand = (
   port: command.port ?? null,
   username: command.username ?? null,
   password: secrets.proxyPassword,
+  https: command.https ? { enabled: command.https.enabled, certificateId: command.https.certificateId || null } : current.https,
   forward: command.forward
     ? {
         enabled: command.forward.enabled,
         url: command.forward.url ?? null,
+        certificateValidation: command.forward.certificateValidation ?? current.forward.certificateValidation,
+        trustedCertificateId:
+          (command.forward.certificateValidation === undefined
+            ? current.forward.trustedCertificateId
+            : command.forward.certificateValidation === 'trusted'
+              ? command.forward.trustedCertificateId
+              : null) || null,
         username: command.forward.username ?? null,
         password: secrets.forwardProxyPassword
       }
-    : DISABLED_FORWARD,
+    : {
+        enabled: false,
+        url: null,
+        certificateValidation: current.forward.certificateValidation,
+        trustedCertificateId: current.forward.trustedCertificateId,
+        username: null,
+        password: null
+      },
   allowedAddresses: command.allowedAddresses ? toAllowedAddresses(command.allowedAddresses) : current.allowedAddresses
 });
 

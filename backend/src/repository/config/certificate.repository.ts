@@ -47,7 +47,8 @@ export default class CertificateRepository {
    * What uses a certificate: the settings of the connectors and history queries refer to it by a `certificateId` key (or
    * `trustedCertificateId` for a trusted certificate, `trustedHostKeyId` for the host key of an SSH server), at any depth (as
    * their manifests name every certificate field), and
-   * the web server by its HTTPS certificate, and the registration by the certificate it validates OIAnalytics against.
+   * the web server and the proxy server by their HTTPS certificate, the forward proxy by the certificate it validates an
+   * `https://` upstream proxy against, and the registration by the certificate it validates OIAnalytics against.
    * A connector authenticating with a certificate and trusting the same one is listed once by purpose.
    */
   findUsages(certificateId: string): Array<CertificateUsage> {
@@ -69,6 +70,12 @@ export default class CertificateRepository {
       `UNION ${referring('history-query', 'history_queries', 'north_settings')} ` +
       `UNION SELECT 'web-server' AS type, NULL AS id, name, 'server-authentication' AS purpose, https_certificate_id AS certificate_id FROM engines ` +
       `WHERE https_certificate_id IS NOT NULL ` +
+      `UNION SELECT 'proxy-server' AS type, NULL AS id, name, 'server-authentication' AS purpose, proxy_https_certificate_id AS certificate_id ` +
+      `FROM engines WHERE proxy_enabled = 1 AND proxy_https_enabled = 1 AND proxy_https_certificate_id IS NOT NULL ` +
+      // without TLS (an http:// upstream proxy), the forward proxy validates no certificate
+      `UNION SELECT 'forward-proxy' AS type, NULL AS id, name, 'trust' AS purpose, forward_proxy_trusted_certificate_id AS certificate_id ` +
+      `FROM engines WHERE proxy_enabled = 1 AND forward_proxy_enabled = 1 AND forward_proxy_certificate_validation = 'trusted' ` +
+      `AND forward_proxy_trusted_certificate_id IS NOT NULL AND forward_proxy_url LIKE 'https://%' ` +
       `UNION SELECT 'registration' AS type, NULL AS id, host AS name, 'trust' AS purpose, trusted_certificate_id AS certificate_id FROM registrations ` +
       // without TLS (an http:// host), the registration validates no certificate
       `WHERE certificate_validation = 'trusted' AND trusted_certificate_id IS NOT NULL AND host LIKE 'https://%' ` +

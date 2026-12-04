@@ -71,6 +71,10 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
 
 - Le serveur web peut servir en [**HTTPS**](./engine/engine-settings.mdx#https), avec un certificat du magasin de
   certificats.
+- Le serveur proxy peut aussi servir en [**HTTPS**](./engine/engine-settings.mdx#proxy-server-https), et valide le
+  certificat d'un [**proxy en amont**](./engine/engine-settings.mdx#forward-to-an-upstream-proxy) joint en HTTPS avec la
+  validation standard ou avec un certificat de confiance du magasin de certificats, qu'un test du proxy en amont peut
+  ajouter.
 - Le [**magasin de certificats**](./engine/certificates.md) a sa propre page, avec des filtres, le détail et les
   utilisations de chaque certificat. Ses certificats ont des [**usages**](./engine/certificates.md#purposes) (approuver
   un serveur ou une autorité de certification, OIBus en tant que serveur, OIBus en tant que client) qui déterminent où ils

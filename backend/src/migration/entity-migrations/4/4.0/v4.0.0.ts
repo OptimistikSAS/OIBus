@@ -214,7 +214,14 @@ export async function down(knex: Knex): Promise<void> {
   });
   await dropColumns(knex, ENGINES_TABLE, ['allowed_addresses', 'content_endpoint_allowed_addresses', 'proxy_allowed_addresses']);
   await dropColumns(knex, ENGINES_TABLE, ['enable_content_endpoint']);
-  await dropColumns(knex, ENGINES_TABLE, ['https_enabled', 'https_certificate_id']);
+  await dropColumns(knex, ENGINES_TABLE, [
+    'https_enabled',
+    'https_certificate_id',
+    'proxy_https_enabled',
+    'proxy_https_certificate_id',
+    'forward_proxy_certificate_validation',
+    'forward_proxy_trusted_certificate_id'
+  ]);
   await knex.schema.alterTable(REGISTRATIONS_TABLE, table => {
     for (const column of [...KEPT_PERMISSION_COLUMNS, ...FORMER_PERMISSION_COLUMNS]) {
       table.boolean(column);
@@ -1102,13 +1109,18 @@ async function updateResampling(
 }
 
 /**
- * Add the HTTPS settings of the web server to engines: whether it serves HTTPS, and the certificate of the store it
- * presents. Existing installs keep serving HTTP.
+ * Add the HTTPS settings of the web server and of the proxy server to engines: whether each serves HTTPS, and the
+ * certificate of the store it presents. Existing installs keep serving HTTP. The forward proxy gains the validation of the
+ * certificate of an `https://` upstream proxy: the standard one, or against a trusted certificate of the store.
  */
 export async function addHttpsSettings(knex: Knex): Promise<void> {
   await knex.schema.alterTable(ENGINES_TABLE, t => {
     t.boolean('https_enabled').notNullable().defaultTo(false);
     t.string('https_certificate_id');
+    t.boolean('proxy_https_enabled').notNullable().defaultTo(false);
+    t.string('proxy_https_certificate_id');
+    t.string('forward_proxy_certificate_validation').notNullable().defaultTo('standard');
+    t.string('forward_proxy_trusted_certificate_id');
   });
 }
 

@@ -128,7 +128,8 @@ export function buildEngineSettings(overrides: Partial<EngineSettingsDTO> = {}):
       port: 8888,
       username: null,
       password: null,
-      forward: { enabled: false, url: null, username: null, password: null },
+      https: { enabled: false, certificateId: null },
+      forward: { enabled: false, url: null, certificateValidation: 'standard', trustedCertificateId: null, username: null, password: null },
       allowedAddresses: []
     },
     logger: {

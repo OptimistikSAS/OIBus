@@ -1,17 +1,94 @@
 import http from 'node:http';
+import https from 'node:https';
 import net from 'node:net';
 import * as stream from 'node:stream';
+import tls from 'node:tls';
 
 import argon2 from 'argon2';
 import httpProxy from 'http-proxy';
+
+import { usesTls, WebServerHttpsSettings } from '../../shared/model/domain/engine.model';
+import { ServerIdentity } from '../../shared/model/domain/server-identity.model';
 
 import { EngineSettings } from '../model/engine.model';
 import { encryptionService } from '../service/encryption.service';
 import { loggerService } from '../service/logger/logger.service';
 import { AddressAllowList } from '../service/utils';
+import { isCertificateError, TlsProbeTarget, TlsServerTrust, TlsTrust, TrustStore } from '../service/utils-tls';
+
+/** How long connecting to the upstream proxy may take, when testing it */
+const UPSTREAM_PROXY_TEST_TIMEOUT = 10_000;
+
+type ForwardSettings = EngineSettings['proxyServer']['forward'];
+
+/** The name a TLS client sends the server (SNI): none for an IP address */
+const toServerName = (hostname: string): string | undefined => (net.isIP(hostname) ? undefined : hostname);
+
+/** Where the certificate of an `https://` upstream proxy is read (see `probeTlsServer`), `null` for an `http://` one */
+export const toUpstreamProxyProbeTarget = (url: string | null): TlsProbeTarget | null =>
+  url && usesTls(url) ? { url, defaultPort: 443, proxy: null, timeoutMs: UPSTREAM_PROXY_TEST_TIMEOUT } : null;
 
 /**
- * Class Server - Provides the web client and establish socket connections.
+ * The validation of the certificate of an `https://` upstream proxy, from the forward proxy settings, and from the identity
+ * trusted in their form when testing them (not saved yet)
+ */
+export const toUpstreamProxyTrust = (
+  forward: Pick<ForwardSettings, 'url' | 'certificateValidation' | 'trustedCertificateId'>,
+  store: TrustStore,
+  formIdentity: ServerIdentity | null = null
+): TlsServerTrust =>
+  new TlsServerTrust(
+    () => ({ certificateValidation: forward.certificateValidation, trustedCertificateId: forward.trustedCertificateId }),
+    () => formIdentity,
+    store,
+    () => toUpstreamProxyProbeTarget(forward.url),
+    // the forward proxy keeps nothing pending: the user tests it in its settings to review the identity of the upstream proxy
+    () => undefined
+  );
+
+/**
+ * Opens a connection to the upstream proxy: with TLS for an `https://` proxy, validating its certificate with the options
+ * `getTrust` gives
+ */
+export const connectToUpstreamProxy = (proxyUrl: URL, getTrust: () => TlsTrust, onConnect: () => void): net.Socket => {
+  if (proxyUrl.protocol === 'https:') {
+    return tls.connect(
+      {
+        host: proxyUrl.hostname,
+        port: Number(proxyUrl.port || 443),
+        servername: toServerName(proxyUrl.hostname),
+        ...getTrust()
+      },
+      onConnect
+    );
+  }
+  return net.createConnection({ host: proxyUrl.hostname, port: Number(proxyUrl.port || 80) }, onConnect);
+};
+
+/**
+ * Tests the connection to the upstream proxy: it is reached, and with TLS, its certificate validates. Nothing is sent to it,
+ * its credentials included.
+ */
+export const testUpstreamProxyConnection = (url: string, trust: TlsTrust): Promise<void> =>
+  new Promise((resolve, reject) => {
+    const socket = connectToUpstreamProxy(
+      new URL(url),
+      () => trust,
+      () => {
+        socket.end();
+        resolve();
+      }
+    );
+    socket.setTimeout(UPSTREAM_PROXY_TEST_TIMEOUT, () => {
+      socket.destroy();
+      reject(new Error(`Connection to the upstream proxy ${url} timed out after ${UPSTREAM_PROXY_TEST_TIMEOUT} ms`));
+    });
+    socket.on('error', reject);
+  });
+
+/**
+ * The proxy server of OIBus, serving HTTP, or HTTPS with a certificate of the store. It forwards the requests to their
+ * target, or to an upstream proxy, reached with TLS when its URL is `https://`.
  */
 export default class ProxyServer {
   private readonly _logger = loggerService.createChildLogger('internal');
@@ -20,14 +97,22 @@ export default class ProxyServer {
   private allowList = new AddressAllowList([]);
   private settings: EngineSettings['proxyServer'] | null = null;
 
-  constructor(private readonly ignoreIpFilters: boolean) {}
+  /**
+   * @param getCredentials the certificate (followed by its CA chain) and private key of the store to serve HTTPS with
+   * @param trustStore where the certificate an `https://` upstream proxy is validated against is read
+   */
+  constructor(
+    private readonly ignoreIpFilters: boolean,
+    private readonly getCredentials: (https: WebServerHttpsSettings) => { cert: string; key: string },
+    private readonly trustStore: TrustStore
+  ) {}
 
   start(settings: EngineSettings['proxyServer']): void {
     this.settings = settings;
     this.allowList = new AddressAllowList(settings.allowedAddresses.map(allowed => allowed.address));
     if (this.settings.enabled) {
       this.initHttpProxy();
-      this.initWebServer(this.settings.port!);
+      this.initWebServer(this.settings.port!, this.settings.https);
     }
   }
 
@@ -48,9 +133,22 @@ export default class ProxyServer {
   /**
    * Initialize webserver
    */
-  private initWebServer(port: number) {
-    this.webServer = http.createServer().listen(port, () => {
-      this._logger.info(`Start proxy server on port ${port}.`);
+  private initWebServer(port: number, httpsSettings: WebServerHttpsSettings) {
+    let server: http.Server;
+    if (httpsSettings.enabled) {
+      try {
+        server = https.createServer(this.getCredentials(httpsSettings));
+      } catch (error: unknown) {
+        // a client set up for HTTPS could not use a proxy server falling back to HTTP
+        this._logger.error(`Proxy server not started: cannot serve HTTPS with its certificate: ${(error as Error).message}`);
+        return;
+      }
+    } else {
+      server = http.createServer();
+    }
+    const protocol = httpsSettings.enabled ? 'HTTPS' : 'HTTP';
+    this.webServer = server.listen(port, () => {
+      this._logger.info(`Start proxy server on port ${port} (${protocol}).`);
     });
 
     this.webServer.on(
@@ -105,19 +203,22 @@ export default class ProxyServer {
         ).toString('base64');
         headers['Proxy-Authorization'] = `Basic ${cred}`;
       }
-      const options: http.RequestOptions = {
+      const secure = proxyUrl.protocol === 'https:';
+      const options: https.RequestOptions = {
         host: proxyUrl.hostname,
-        port: Number(proxyUrl.port || 80),
+        port: Number(proxyUrl.port || (secure ? 443 : 80)),
         method: req.method,
         path: req.url,
-        headers
+        headers,
+        ...(secure ? { ...this.upstreamTls(), servername: toServerName(proxyUrl.hostname) } : {})
       };
-      const upstreamReq = http.request(options, upstreamRes => {
+      const onResponse = (upstreamRes: http.IncomingMessage) => {
         res.writeHead(upstreamRes.statusCode!, upstreamRes.headers);
         upstreamRes.pipe(res);
-      });
+      };
+      const upstreamReq = secure ? https.request(options, onResponse) : http.request(options, onResponse);
       upstreamReq.on('error', error => {
-        this._logger.error(`Upstream proxy error: ${error.message}`);
+        this.logUpstreamError(error);
         res.writeHead(502);
         res.end();
       });
@@ -183,16 +284,20 @@ export default class ProxyServer {
       const proxyUrl = new URL(this.settings!.forward.url!);
       this._logger.trace(`Forward ${req.method} request to ${req.url} via upstream proxy ${this.settings!.forward.url!}`);
 
-      const upstreamSocket = net.createConnection({ host: proxyUrl.hostname, port: Number(proxyUrl.port || 80) }, () => {
-        let authHeader = '';
-        if (this.settings?.forward?.username) {
-          const cred = Buffer.from(
-            `${this.settings!.forward!.username}:${encryptionService.decryptText(this.settings!.forward.password)}`
-          ).toString('base64');
-          authHeader = `Proxy-Authorization: Basic ${cred}\r\n`;
+      const upstreamSocket = connectToUpstreamProxy(
+        proxyUrl,
+        () => this.upstreamTls(),
+        () => {
+          let authHeader = '';
+          if (this.settings?.forward?.username) {
+            const cred = Buffer.from(
+              `${this.settings!.forward!.username}:${encryptionService.decryptText(this.settings!.forward.password)}`
+            ).toString('base64');
+            authHeader = `Proxy-Authorization: Basic ${cred}\r\n`;
+          }
+          upstreamSocket.write(`CONNECT ${req.url} HTTP/1.1\r\nHost: ${req.url}\r\n${authHeader}\r\n`);
         }
-        upstreamSocket.write(`CONNECT ${req.url} HTTP/1.1\r\nHost: ${req.url}\r\n${authHeader}\r\n`);
-      });
+      );
 
       let headerBuffer = '';
       const onData = (chunk: Buffer) => {
@@ -215,7 +320,7 @@ export default class ProxyServer {
 
       upstreamSocket.on('error', error => {
         upstreamSocket.removeListener('data', onData);
-        this._logger.error(`Upstream proxy socket error: ${error.message}`);
+        this.logUpstreamError(error);
         clientSocket.write(`HTTP/${req.httpVersion} 502 Bad Gateway\r\n\r\n`);
         clientSocket.end();
       });
@@ -226,6 +331,23 @@ export default class ProxyServer {
     } catch (error: unknown) {
       this._logger.error(`Proxy server error: ${(error as Error).message}`);
     }
+  }
+
+  /** The TLS options validating the certificate of an `https://` upstream proxy, read from the store at each connection */
+  private upstreamTls(): TlsTrust {
+    return toUpstreamProxyTrust(this.settings!.forward, this.trustStore).tls();
+  }
+
+  /** Logs why the upstream proxy could not be reached, telling how to trust its certificate when it does not validate */
+  private logUpstreamError(error: Error) {
+    if (isCertificateError(error)) {
+      this._logger.error(
+        `The certificate of the upstream proxy ${this.settings!.forward.url} does not validate (${error.message}): test the forward ` +
+          'proxy in the proxy server settings to review its certificate and trust it'
+      );
+      return;
+    }
+    this._logger.error(`Upstream proxy error: ${error.message}`);
   }
 
   private async isClientAuthenticated(req: http.IncomingMessage): Promise<boolean> {
