@@ -126,7 +126,7 @@ describe('EngineDetailComponent', () => {
     // the silent loggers are not displayed
     await expect.element(tester.settingRows.nth(1)).toMatchTextContent('File levelTrace');
     await expect.element(tester.settingRows.nth(2)).toMatchTextContent('Loki levelError');
-    await expect.element(tester.settingRows.nth(3)).toMatchTextContent('Audit log retention90 daysView the audit log');
+    await expect.element(tester.settingRows.nth(3)).toMatchTextContent('Audit trail retention90 daysView the audit trail');
     await expect.element(tester.settingRows.nth(4)).toMatchTextContent('Metrics history retention30 daysView the metrics history');
     await expect.element(tester.settingRows.nth(5)).toMatchTextContent('ProtocolHTTP');
     await expect.element(tester.settingRows.nth(6)).toMatchTextContent('Port2223');
@@ -259,7 +259,7 @@ describe('EngineDetailComponent', () => {
     await expect.element(tester.root.getByCss('#certificates-to-renew')).not.toBeInTheDocument();
   });
 
-  test('should link to the audit log, the metrics history, the scan modes and the custom transformers', async () => {
+  test('should link to the audit trail, the metrics history, the scan modes and the custom transformers', async () => {
     const tester = new EngineDetailComponentTester();
 
     await expect.element(tester.root.getByCss('#audit-log-link')).toHaveAttribute('href', '/monitoring/audit');

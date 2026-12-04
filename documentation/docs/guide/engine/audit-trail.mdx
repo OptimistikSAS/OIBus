@@ -4,12 +4,12 @@ sidebar_position: 7
 
 # Audit Trail
 
-OIBus records an audit log entry every time a configuration entity is created, updated, or deleted, so you
+OIBus records an audit trail entry every time a configuration entity is created, updated, or deleted, so you
 can see who changed what, and when.
 
 ## What Gets Audited {#what-gets-audited}
 
-Each audit log entry records:
+Each audit trail entry records:
 
 | Field                | Description                                                                                                            |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------- |
@@ -35,8 +35,8 @@ changed.
 
 ### The Audit Tab {#the-audit-page}
 
-Open the **Audit** tab of the [Monitoring](./monitoring.mdx) page, or click **View the audit log** in the **Logging and
-audit** section of the Engine page, to see every audit log entry across the whole OIBus instance. Filter by **Entity type**, **Action**, and a **Start**/**End** date range (the last week by
+Open the **Audit** tab of the [Monitoring](./monitoring.mdx) page, or click **View the audit trail** in the **Logging and
+audit** section of the Engine page, to see every audit trail entry across the whole OIBus instance. Filter by **Entity type**, **Action**, and a **Start**/**End** date range (the last week by
 default), then click the 🔍 icon on any row to open its full history.
 
 The **Entity** column shows the entity name. When the entity still exists, the name links to the page where it
@@ -67,5 +67,5 @@ changed, in one of three modes (switch between them with the dropdown at the top
 
 ## Retention {#retention}
 
-Audit log entries are kept for a configurable number of days before being automatically pruned — see
-**Audit log retention** under [Logging Parameters](./engine-settings.mdx#logging-parameters).
+Audit trail entries are kept for a configurable number of days before being automatically pruned — see
+**Audit trail retention** under [Logging Parameters](./engine-settings.mdx#logging-parameters).

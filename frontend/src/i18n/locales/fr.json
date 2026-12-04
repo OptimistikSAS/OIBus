@@ -2409,14 +2409,14 @@
     },
     "logger": {
       "title": "Journalisation et audit",
-      "audit-retention-duration": "Durée de conservation des journaux d'audit",
-      "audit-retention-duration-hint": "Nombre de jours pendant lesquels les entrées du journal d'audit sont conservées avant d'être supprimées. 0 = conserver indéfiniment.",
+      "audit-retention-duration": "Durée de conservation de la piste d'audit",
+      "audit-retention-duration-hint": "Nombre de jours pendant lesquels les entrées de la piste d'audit sont conservées avant d'être supprimées. 0 = conserver indéfiniment.",
       "metrics-retention-duration": "Durée de conservation de l'historique des métriques",
       "metrics-retention-duration-hint": "Nombre de jours pendant lesquels l'historique des métriques (moteur, avertissements et erreurs journalisés, connecteurs) est conservé avant d'être supprimé. 0 = conserver indéfiniment.",
       "level": "Niveau",
       "interval": "Intervalle d'envoi",
       "retention": "Conservation locale",
-      "retention-hint": "Ce qu'OIBus conserve dans son dossier de données et affiche sur la page Supervision : ses logs, le journal d'audit et l'historique des métriques.",
+      "retention-hint": "Ce qu'OIBus conserve dans son dossier de données et affiche sur la page Supervision : ses logs, la piste d'audit et l'historique des métriques.",
       "console": {
         "title": "Console",
         "level": "Niveau console",
@@ -2461,7 +2461,7 @@
       },
       "loggers": "Journaux",
       "all-silent": "Tous les journaux sont silencieux",
-      "view-audit-log": "Voir le journal d'audit",
+      "view-audit-log": "Voir la piste d'audit",
       "view-logs": "Voir les journaux",
       "view-metrics": "Voir l'historique des métriques"
     },
@@ -3387,7 +3387,7 @@
     }
   },
   "audit": {
-    "none": "Aucun journal d'audit trouvé",
+    "none": "Aucune entrée de la piste d'audit trouvée",
     "history-modal": {
       "title": "Historique d'audit",
       "loading": "Chargement de l'historique d'audit…",
@@ -3403,7 +3403,7 @@
       }
     },
     "tooltips": {
-      "view": "Voir les détails du journal d'audit",
+      "view": "Voir les détails de l'entrée de la piste d'audit",
       "entity-id": "ID : {{id}}",
       "deleted-entity": "Entité supprimée (ID : {{id}})"
     },

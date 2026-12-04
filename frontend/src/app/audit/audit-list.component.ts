@@ -84,7 +84,7 @@ const AUDIT_ACTION_ICONS: Record<AuditAction, string> = {
 };
 
 /**
- * Standalone, server-paginated page listing every recorded audit log entry, with filters on
+ * Standalone, server-paginated page listing every audit trail entry, with filters on
  * entity type, action and a date range. Clicking a row opens the full history for that entity
  * in the shared `AuditHistoryModalComponent`.
  */

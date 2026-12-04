@@ -235,14 +235,14 @@ verbeux étant en général conservés le moins longtemps :
 Seule la rétention des niveaux conservés est affichée. Les logs plus anciens sont supprimés toutes les heures. Quelle
 que soit leur rétention, OIBus conserve au plus 2 000 000 logs : au-delà, les plus anciens sont supprimés.
 
-### Rétention du journal d'audit {#audit-log-retention}
+### Rétention de la piste d'audit {#audit-trail-retention}
 
-**Durée de conservation des journaux d'audit** définit le nombre de jours pendant lesquels les entrées de la
+**Durée de conservation de la piste d'audit** définit le nombre de jours pendant lesquels les entrées de la
 [piste d'audit](./audit-trail.mdx) sont conservées avant d'être automatiquement purgées. Réglez-le sur `0` pour
-conserver les entrées du journal d'audit indéfiniment.
+conserver les entrées de la piste d'audit indéfiniment.
 
 :::warning
-Conserver les entrées du journal d'audit indéfiniment (`0`) permet à la base de données de configuration de
+Conserver les entrées de la piste d'audit indéfiniment (`0`) permet à la base de données de configuration de
 croître sans limite sur une instance très sollicitée, ce qui peut affecter sa taille et ses performances au fil du
 temps. Préférez une durée de rétention bornée, sauf si vous avez une raison spécifique de conformité ou d'audit de
 tout conserver.

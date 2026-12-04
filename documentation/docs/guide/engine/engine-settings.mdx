@@ -181,7 +181,7 @@ If you use a [North OIAnalytics](../north-connectors/oianalytics.md) with [OIAna
 
 ## Logging Parameters {#logging-parameters}
 
-The logging parameters set what OIBus keeps in its data folder (its logs, the audit log and the metrics history, shown
+The logging parameters set what OIBus keeps in its data folder (its logs, the audit trail and the metrics history, shown
 on the [Monitoring](./monitoring.mdx) page) and where else its logs are sent.
 
 ### OIBus Logs {#oibus-logs}
@@ -203,13 +203,13 @@ shortest:
 Only the retention of the levels kept is shown. The older logs are removed every hour. Whatever their retention, OIBus
 keeps at most 2,000,000 logs: beyond, the oldest are removed.
 
-### Audit Log Retention {#audit-log-retention}
+### Audit Trail Retention {#audit-trail-retention}
 
-**Audit log retention** sets the number of days [audit trail](./audit-trail.mdx) entries are kept before
-being automatically pruned. Set it to `0` to keep audit log entries forever.
+**Audit trail retention** sets the number of days [audit trail](./audit-trail.mdx) entries are kept before
+being automatically pruned. Set it to `0` to keep audit trail entries forever.
 
 :::warning
-Keeping audit log entries forever (`0`) lets the configuration database grow without bound on a
+Keeping audit trail entries forever (`0`) lets the configuration database grow without bound on a
 busy instance, which can affect its size and performance over time. Prefer a bounded retention period
 unless you have a specific compliance or auditing reason to keep everything.
 :::

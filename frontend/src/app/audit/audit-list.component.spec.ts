@@ -21,14 +21,14 @@ import { auditEntityLink, auditEntityLinkParams, AuditListComponent } from './au
 
 class AuditListComponentTester {
   readonly root = page.elementLocator(document.body);
-  readonly emptyContainer = this.root.getByText('No audit log found');
+  readonly emptyContainer = this.root.getByText('No audit trail entry found');
   readonly rows = this.root.getByCss('tbody tr');
   readonly entityTypeSelect = this.root.getByLabelText('Entity type');
   readonly actionSelect = this.root.getByLabelText('Action', { exact: true });
   readonly start = this.root.getByCss('oib-datetimepicker#start');
   readonly end = this.root.getByCss('oib-datetimepicker#end');
   readonly searchButton = this.root.getByRole('button', { name: 'Search' });
-  readonly viewDetailsButtons = this.root.getByRole('button', { name: 'View audit log details' });
+  readonly viewDetailsButtons = this.root.getByRole('button', { name: 'View audit trail entry details' });
   readonly nextPage = this.root.getByRole('link', { name: '2', exact: true });
 
   constructor(readonly harness: RouterTestingHarness) {}
@@ -104,7 +104,7 @@ describe('AuditListComponent', () => {
     vi.useRealTimers();
   });
 
-  test('should display a message when there is no audit log', async () => {
+  test('should display a message when the audit trail is empty', async () => {
     tester = await navigate('/audit?start=2023-01-01T00:00:00.000Z');
 
     await expect.element(tester.emptyContainer).toBeVisible();
