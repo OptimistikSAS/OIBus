@@ -859,7 +859,7 @@ export default class CacheService {
   }
 
   private async readCacheMetadataFiles(folder: DataFolderType): Promise<Array<{ filename: string; metadata: CacheMetadata }>> {
-    const filenames = await fs.readdir(path.join(this.getFolder(folder), METADATA_FOLDER));
+    const filenames = (await fs.readdir(path.join(this.getFolder(folder), METADATA_FOLDER))).filter(filename => !isTemporaryFile(filename));
     const metadataList = await parallelMap(filenames, STARTUP_SCAN_CONCURRENCY, filename => this.readCacheMetadataFile(folder, filename));
     return filenames.flatMap((filename, index) => {
       const metadata = metadataList[index];
