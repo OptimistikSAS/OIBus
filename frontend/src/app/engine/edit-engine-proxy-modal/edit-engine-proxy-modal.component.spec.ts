@@ -51,12 +51,10 @@ const forwardingProxy: EngineSettingsDTO['proxyServer'] = {
   allowedAddresses: [{ address: '192.168.2.0/24', description: 'Devices' }]
 };
 
-/** The forward proxy of a command, disabled */
+/** The forward proxy of a command, disabled: the validation of the certificate of the upstream proxy is left out, to keep the saved one */
 const disabledForwardCommand: EngineProxyCommandDTO['forward'] = {
   enabled: false,
   url: undefined,
-  certificateValidation: 'standard',
-  trustedCertificateId: null,
   username: null,
   password: null
 };
@@ -146,7 +144,6 @@ describe('EditEngineProxyModalComponent', () => {
       port: null,
       username: null,
       password: null,
-      https: { enabled: false, certificateId: null },
       forward: disabledForwardCommand,
       allowedAddresses: []
     });
@@ -251,8 +248,6 @@ describe('EditEngineProxyModalComponent', () => {
       forward: {
         enabled: true,
         url: 'http://upstream:3128',
-        certificateValidation: 'standard',
-        trustedCertificateId: null,
         username: 'forward-user',
         password: 'forward-password'
       },
@@ -296,6 +291,40 @@ describe('EditEngineProxyModalComponent', () => {
       forward: expect.objectContaining({ enabled: true, url: 'http://upstream:3128' })
     });
     expect(activeModal.close).not.toHaveBeenCalled();
+  });
+
+  test('should test an https upstream proxy before a trusted certificate is selected, to show its certificate', async () => {
+    const tester = new EditEngineProxyModalTester({
+      ...forwardingProxy,
+      forward: { ...forwardingProxy.forward, url: 'https://upstream:8443', certificateValidation: 'trusted', trustedCertificateId: null }
+    });
+
+    await tester.testButton.click();
+
+    expect(engineService.testUpstreamProxy).toHaveBeenCalledWith({
+      enabled: true,
+      forward: expect.objectContaining({ url: 'https://upstream:8443', certificateValidation: 'trusted', trustedCertificateId: null })
+    });
+  });
+
+  test('should keep the saved HTTPS and validation of the upstream proxy while they are not in use', async () => {
+    const tester = new EditEngineProxyModalTester({
+      ...forwardingProxy,
+      https: { enabled: true, certificateId: serverCertificate.id },
+      forward: { ...forwardingProxy.forward, url: 'https://upstream:8443', certificateValidation: 'trusted', trustedCertificateId: 'ca' }
+    });
+
+    // an http:// upstream proxy validates no certificate: the saved validation is kept
+    await tester.forwardUrl.fill('http://upstream:3128');
+    await tester.saveButton.click();
+    const forward = engineService.updateEngineProxy.mock.calls[0][0].forward!;
+    expect(forward.certificateValidation).toBeUndefined();
+    expect(forward.trustedCertificateId).toBeUndefined();
+
+    // the HTTPS of a disabled proxy server is kept too
+    await tester.proxyEnabled.click();
+    await tester.saveButton.click();
+    expect(engineService.updateEngineProxy.mock.calls[1][0].https).toBeUndefined();
   });
 
   test('should test the upstream proxy while the HTTPS of the proxy server has no certificate yet', async () => {
@@ -412,7 +441,6 @@ describe('EditEngineProxyModalComponent', () => {
       port: null,
       username: null,
       password: null,
-      https: { enabled: false, certificateId: null },
       forward: disabledForwardCommand,
       allowedAddresses: forwardingProxy.allowedAddresses
     });
