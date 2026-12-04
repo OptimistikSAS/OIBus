@@ -25,13 +25,13 @@ jobs:
       release_name: ${{ steps.release_info.outputs.release_name }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.tag || github.ref }}
 
       - name: Get release info
         id: release_info
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             if (!context.payload.release) {
@@ -61,7 +61,7 @@ jobs:
           cdxgen . -o oibus-sbom.json --recurse
 
       - name: Upload SBOM artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: oibus-sbom
           path: oibus-sbom.json
@@ -80,17 +80,17 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.tag || github.ref }}
 
       - name: Install pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: documentation/package.json
 
       - name: Use Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: documentation/package.json
 
@@ -102,7 +102,7 @@ jobs:
           pnpm run build:embedded
 
       - name: Upload embedded documentation artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: embedded-documentation
           path: backend/dist/documentation
@@ -125,12 +125,12 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.tag || github.ref }}
 
       - name: Download SBOM
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: oibus-sbom
           path: .
@@ -162,7 +162,7 @@ jobs:
         run: pnpm run build:${{ matrix.config['platform'] }}
 
       - name: Download embedded documentation
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: embedded-documentation
           path: backend/dist/documentation
@@ -174,7 +174,7 @@ jobs:
       - name: Cache Google Cloud KMS Provider
         if: ${{ matrix.config['platform'] == 'win-x64' }}
         id: cache-kms
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: kmscng.zip
           # key includes version; if you change the version later, the cache invalidates automatically
@@ -213,7 +213,7 @@ jobs:
       - name: Authenticate to Google Cloud
         if: ${{ runner.os == 'Windows' || runner.os == 'Linux' }}
         id: auth
-        uses: google-github-actions/auth@v3
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           credentials_json: ${{ secrets.GCP_SERVICE_ACCOUNT_JSON }}
 
@@ -271,7 +271,7 @@ jobs:
       # signing key as the Windows ones, shipped in the archive with the matching certificate
       - name: Set up gcloud
         if: ${{ runner.os == 'Linux' }}
-        uses: google-github-actions/setup-gcloud@v3
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
 
       - name: Sign OIBus binaries (Linux)
         if: ${{ runner.os == 'Linux' }}
@@ -306,7 +306,7 @@ jobs:
       - name: Cache Inno Setup
         if: ${{ matrix.config['platform'] == 'win-x64' }}
         id: cache-inno
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: C:\is.exe
           key: inno-setup-6.7.4
@@ -373,7 +373,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.tag || github.ref }}
 
@@ -413,17 +413,17 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.tag || github.ref }}
 
       - name: Install pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: documentation/package.json
 
       - name: Use Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: documentation/package.json
 
@@ -437,7 +437,7 @@ jobs:
           pnpm run build
 
       - name: Deploy documentation
-        uses: peaceiris/actions-gh-pages@v4
+        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./documentation/build
@@ -452,7 +452,7 @@ jobs:
     timeout-minutes: 1
     steps:
       - name: Slack notification
-        uses: kpritam/slack-job-status-action@v1
+        uses: kpritam/slack-job-status-action@54eea0dd141dd572d7fbbe96416e9c5d8ba57976 # v1
         with:
           job-status: ${{ needs.docker.result }}
           slack-bot-token: ${{ secrets.SLACK_BOT_TOKEN }}

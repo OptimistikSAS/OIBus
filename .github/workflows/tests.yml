@@ -21,7 +21,7 @@ jobs:
     steps:
       - name: Detect changed paths
         id: filter
-        uses: dorny/paths-filter@v4
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
           filters: |
             backend:
@@ -53,21 +53,21 @@ jobs:
     timeout-minutes: 25
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: backend/package.json
 
       - name: Use Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: backend/package.json
 
       - name: Cache backend dependencies
         id: cache-backend
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: backend/node_modules
           key: backend-deps-${{ matrix.platform }}-${{ secrets.GH_ACTIONS_CACHE_KEY }}-${{ hashFiles('backend/pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
@@ -79,7 +79,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Cache backend ESLint results
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: backend/.eslintcache
           key: eslint-backend-${{ secrets.GH_ACTIONS_CACHE_KEY }}-${{ hashFiles('backend/eslint.config.mjs', 'backend/pnpm-lock.yaml') }}
@@ -113,21 +113,21 @@ jobs:
     timeout-minutes: 25
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: frontend/package.json
 
       - name: Use Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: backend/package.json
 
       - name: Cache frontend dependencies
         id: cache-frontend
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: frontend/node_modules
           key: frontend-deps-${{ secrets.GH_ACTIONS_CACHE_KEY }}-${{ hashFiles('frontend/pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
@@ -139,14 +139,14 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Cache Playwright browser
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-chromium-${{ secrets.GH_ACTIONS_CACHE_KEY }}-${{ hashFiles('frontend/pnpm-lock.yaml') }}
           restore-keys: playwright-chromium-${{ secrets.GH_ACTIONS_CACHE_KEY }}-
 
       - name: Cache frontend ESLint results
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: frontend/.eslintcache
           key: eslint-frontend-${{ secrets.GH_ACTIONS_CACHE_KEY }}-${{ hashFiles('frontend/eslint.config.js', 'frontend/pnpm-lock.yaml') }}
@@ -187,21 +187,21 @@ jobs:
     timeout-minutes: 25
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: launcher/package.json
 
       - name: Use Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: backend/package.json
 
       - name: Cache launcher dependencies
         id: cache-launcher
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: launcher/node_modules
           key: launcher-deps-${{ matrix.platform }}-${{ secrets.GH_ACTIONS_CACHE_KEY }}-${{ hashFiles('launcher/pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
@@ -213,7 +213,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Cache launcher ESLint results
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: launcher/.eslintcache
           key: eslint-launcher-${{ secrets.GH_ACTIONS_CACHE_KEY }}-${{ hashFiles('launcher/eslint.config.mjs', 'launcher/pnpm-lock.yaml') }}

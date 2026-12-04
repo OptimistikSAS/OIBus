@@ -1,9 +1,13 @@
 {
   "extends": [
     "config:base",
-    ":semanticCommitTypeAll(chore)"
+    ":semanticCommitTypeAll(chore)",
+    // Actions are pinned to a commit SHA (version in a comment): a moved or hijacked tag cannot change the
+    // code running with the secrets of the workflows. Renovate pins new ones and updates SHA and comment together.
+    "helpers:pinGitHubActionDigests"
   ],
-  "baseBranches": ["main"],
+  // Releases are built from stable: only the image digests are updated there (see the end of packageRules)
+  "baseBranches": ["main", "stable"],
   "labels": ["dependencies"],
 
   // Wait 5 days after a release before opening a PR.
@@ -149,6 +153,26 @@
       "schedule": ["before 3am on Monday"]
     },
 
+    // ── Docker image ──────────────────────────────────────────────────────
+    // The images of the OIBus Dockerfile (base images and Dockerfile frontend) are
+    // pinned by digest. A digest changes whenever an image is rebuilt with security
+    // fixes, under the same tag: these updates come weekly in one PR, without the
+    // release age wait (registries give no date for a digest).
+    {
+      "matchManagers": ["dockerfile"],
+      "matchFileNames": ["build/docker/Dockerfile"],
+      "pinDigests": true
+    },
+    {
+      "matchManagers": ["dockerfile"],
+      "matchFileNames": ["build/docker/Dockerfile"],
+      "matchUpdateTypes": ["digest", "pinDigest"],
+      "groupName": "Docker image digests",
+      "groupSlug": "docker-image-digests",
+      "minimumReleaseAge": null,
+      "schedule": ["before 3am on Monday"]
+    },
+
     // ── Major updates ──────────────────────────────────────────────────────
     // Open individual PRs for majors so each breaking change gets its own
     // review. No automatic schedule — they arrive whenever published.
@@ -172,6 +196,22 @@
       "groupSlug": "oibus-packages",
       "minimumReleaseAge": null,
       "schedule": ["at any time"]
+    },
+
+    // ── Stable branch ─────────────────────────────────────────────────────
+    // Releases are built from stable, which main only reaches at a minor or
+    // major release: without its own updates, a patch release would publish
+    // an image on stale base images. Nothing else is updated on stable.
+    {
+      "matchBaseBranches": ["stable"],
+      "enabled": false
+    },
+    {
+      "matchBaseBranches": ["stable"],
+      "matchManagers": ["dockerfile"],
+      "matchFileNames": ["build/docker/Dockerfile"],
+      "matchUpdateTypes": ["digest"],
+      "enabled": true
     }
   ]
 }
