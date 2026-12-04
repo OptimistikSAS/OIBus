@@ -121,6 +121,8 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   OIBus, with its own search, to be read offline.
 - Reworked interface: the connectors, history queries and items are created and edited in steps, the detail pages
   show the settings summary, and the columns of the tables can be resized.
+- The [**Docker image**](./installation/installation.mdx) is half the size, built on a distroless base, and `docker stop`
+  lets OIBus stop gracefully instead of killing it.
 
 ## Fixes {#fixes}
 
@@ -145,6 +147,10 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
 ## Before Upgrading {#before-upgrading}
 
 - **Back up the data folder** of OIBus: the migrations are not reversible.
+- **Docker**: the image no longer contains a shell nor a package manager. Commands run in the container
+  (`docker exec ... sh`) no longer work, and an image adding system packages (`FROM ghcr.io/optimistiksas/oibus` then
+  `RUN apt-get install ...`) must instead start from its own base and copy OIBus into it
+  (`COPY --from=ghcr.io/optimistiksas/oibus:<tag> /app/OIBus /app/OIBus`).
 - **Check the transformers of your North connectors**: the data a North connector received without transformer is
   routed through an equivalent transformer on upgrade, but from now on, data without a transformer is dropped.
 - **Adapt your custom transformers**: those reading or writing time values now read or write flat records
