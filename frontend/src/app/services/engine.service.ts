@@ -18,7 +18,7 @@ import {
   RegistrationSettingsCommandDTO,
   RegistrationSettingsDTO
 } from '@oibus/shared/api/engine.model';
-import { ServerIdentityReviewDTO, ServerTrustStateDTO } from '@oibus/shared/api/server-identity.model';
+import { ServerIdentityReviewDTO, ServerTrustCommandDTO, ServerTrustStateDTO } from '@oibus/shared/api/server-identity.model';
 import { EngineMetrics, OIBusConnectionTestResult } from '@oibus/shared/domain/engine.model';
 
 import { ignoreErrorUnlessStatusIs } from '../shared/error-interceptor.service';
@@ -57,7 +57,17 @@ export class EngineService {
   }
 
   updateEngineProxy(command: EngineProxyCommandDTO): Observable<void> {
-    return this.http.put<void>(`/api/engine/proxy`, command);
+    return this.http
+      .put<void>(`/api/engine/proxy`, command)
+      .pipe(tap(() => this.refreshCertificatesWhenTrusting(command.forward?.serverTrust)));
+  }
+
+  /**
+   * Tests the connection to the upstream proxy of the proxy settings (not saved yet): the result carries the identity it
+   * presents when its certificate does not validate
+   */
+  testUpstreamProxy(command: EngineProxyCommandDTO): Observable<OIBusConnectionTestResult> {
+    return this.http.post<OIBusConnectionTestResult>(`/api/engine/proxy/test-upstream`, command, { params: { withServerIdentity: true } });
   }
 
   updateEngineLogger(command: EngineLoggerCommandDTO): Observable<void> {
@@ -128,14 +138,18 @@ export class EngineService {
    * Register OIAnalytics (generate 6 characters code)
    */
   register(command: RegistrationSettingsCommandDTO): Observable<void> {
-    return this.http.post<void>(`/api/oianalytics/register`, command).pipe(tap(() => this.refreshCertificatesWhenTrusting(command)));
+    return this.http
+      .post<void>(`/api/oianalytics/register`, command)
+      .pipe(tap(() => this.refreshCertificatesWhenTrusting(command.serverTrust)));
   }
 
   /**
    * Edit registration permissions and intervals
    */
   editRegistrationSettings(command: RegistrationSettingsCommandDTO): Observable<void> {
-    return this.http.put<void>(`/api/oianalytics/registration`, command).pipe(tap(() => this.refreshCertificatesWhenTrusting(command)));
+    return this.http
+      .put<void>(`/api/oianalytics/registration`, command)
+      .pipe(tap(() => this.refreshCertificatesWhenTrusting(command.serverTrust)));
   }
 
   /**
@@ -162,9 +176,12 @@ export class EngineService {
       .pipe(tap(() => this.certificateService.refreshList()));
   }
 
-  /** The certificate of the identity of OIAnalytics trusted in the form is added to the store with the registration */
-  private refreshCertificatesWhenTrusting(command: RegistrationSettingsCommandDTO) {
-    if (command.serverTrust?.identity) {
+  /**
+   * The certificate of an identity trusted in the form (of OIAnalytics, or of the upstream proxy) is added to the store with
+   * the settings
+   */
+  private refreshCertificatesWhenTrusting(serverTrust: ServerTrustCommandDTO | undefined) {
+    if (serverTrust?.identity) {
       this.certificateService.refreshList();
     }
   }

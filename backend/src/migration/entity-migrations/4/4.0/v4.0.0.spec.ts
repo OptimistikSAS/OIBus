@@ -85,7 +85,14 @@ const caching = {
   caching_archive_enabled: false,
   caching_archive_retention_duration: 0
 };
-const HTTPS_COLUMNS = ['https_enabled', 'https_certificate_id'];
+const HTTPS_COLUMNS = [
+  'https_enabled',
+  'https_certificate_id',
+  'proxy_https_enabled',
+  'proxy_https_certificate_id',
+  'forward_proxy_certificate_validation',
+  'forward_proxy_trusted_certificate_id'
+];
 
 const oldOptions = {
   pointIdColumn: 'reference',
@@ -2495,7 +2502,7 @@ describe('Entity migration v4.0.0: addHttpsSettings', () => {
   });
   afterEach(() => harness.afterEach());
 
-  it('should add the https columns to engines, keeping existing installs on HTTP', async () => {
+  it('should add the https columns to engines, keeping existing installs on HTTP and the standard validation of the forward proxy', async () => {
     await addHttpsSettings(db);
 
     const cols = await columnNames(db, 'engines');
@@ -2505,6 +2512,10 @@ describe('Entity migration v4.0.0: addHttpsSettings', () => {
     const row = await db('engines').where('id', 'test-engine-id').first();
     assert.strictEqual(row.https_enabled, 0);
     assert.strictEqual(row.https_certificate_id, null);
+    assert.strictEqual(row.proxy_https_enabled, 0);
+    assert.strictEqual(row.proxy_https_certificate_id, null);
+    assert.strictEqual(row.forward_proxy_certificate_validation, 'standard');
+    assert.strictEqual(row.forward_proxy_trusted_certificate_id, null);
   });
 
   it('should drop the https columns on down', async () => {

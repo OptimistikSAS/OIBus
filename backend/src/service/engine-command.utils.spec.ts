@@ -55,7 +55,15 @@ describe('engine-command utils', () => {
   });
 
   describe('toEngineProxyCommand', () => {
-    const current = testData.engine.settings.proxyServer;
+    const current = {
+      ...testData.engine.settings.proxyServer,
+      https: { enabled: true, certificateId: 'current-certificate-id' },
+      forward: {
+        ...testData.engine.settings.proxyServer.forward,
+        certificateValidation: 'trusted' as const,
+        trustedCertificateId: 'current-trusted-id'
+      }
+    };
 
     it('should store the given secrets, never the ones of the API command', () => {
       const command: EngineProxyCommandDTO = {
@@ -63,7 +71,16 @@ describe('engine-command utils', () => {
         port: 9000,
         username: 'user',
         password: 'plain-text',
-        forward: { enabled: true, url: 'http://forward', username: 'forward-user', password: 'plain-text' },
+        https: { enabled: true, certificateId: '' },
+        forward: {
+          enabled: true,
+          url: 'https://forward',
+          certificateValidation: 'trusted',
+          trustedCertificateId: 'trusted-id',
+          serverTrust: { identity: { type: 'x509', fingerprint: 'AB:CD', details: { keyType: 'rsa' } } },
+          username: 'forward-user',
+          password: 'plain-text'
+        },
         allowedAddresses: [{ address: '192.168.3.0/24', description: 'Line 3' }]
       };
       assert.deepStrictEqual(toEngineProxyCommand(command, { proxyPassword: 'hashed', forwardProxyPassword: 'encrypted' }, current), {
@@ -71,12 +88,30 @@ describe('engine-command utils', () => {
         port: 9000,
         username: 'user',
         password: 'hashed',
-        forward: { enabled: true, url: 'http://forward', username: 'forward-user', password: 'encrypted' },
+        https: { enabled: true, certificateId: null },
+        forward: {
+          enabled: true,
+          url: 'https://forward',
+          certificateValidation: 'trusted',
+          trustedCertificateId: 'trusted-id',
+          username: 'forward-user',
+          password: 'encrypted'
+        },
         allowedAddresses: [{ address: '192.168.3.0/24', description: 'Line 3' }]
       });
     });
 
-    it('should turn omitted values into nulls, and keep the current allowed addresses', () => {
+    it('should select no trusted certificate with the standard validation', () => {
+      const command: EngineProxyCommandDTO = {
+        enabled: true,
+        forward: { enabled: true, url: 'https://forward', certificateValidation: 'standard', trustedCertificateId: 'trusted-id' }
+      };
+      const result = toEngineProxyCommand(command, { proxyPassword: null, forwardProxyPassword: null }, current);
+      assert.strictEqual(result.forward.certificateValidation, 'standard');
+      assert.strictEqual(result.forward.trustedCertificateId, null);
+    });
+
+    it('should turn omitted values into nulls, and keep the current https, validation and allowed addresses', () => {
       assert.deepStrictEqual(
         toEngineProxyCommand({ enabled: true, forward: { enabled: false } }, { proxyPassword: null, forwardProxyPassword: null }, current),
         {
@@ -84,7 +119,15 @@ describe('engine-command utils', () => {
           port: null,
           username: null,
           password: null,
-          forward: { enabled: false, url: null, username: null, password: null },
+          https: current.https,
+          forward: {
+            enabled: false,
+            url: null,
+            certificateValidation: 'trusted',
+            trustedCertificateId: 'current-trusted-id',
+            username: null,
+            password: null
+          },
           allowedAddresses: current.allowedAddresses
         }
       );
@@ -98,7 +141,15 @@ describe('engine-command utils', () => {
           port: 8081,
           username: null,
           password: null,
-          forward: { enabled: false, url: null, username: null, password: null },
+          https: current.https,
+          forward: {
+            enabled: false,
+            url: null,
+            certificateValidation: 'trusted',
+            trustedCertificateId: 'current-trusted-id',
+            username: null,
+            password: null
+          },
           allowedAddresses: current.allowedAddresses
         }
       );

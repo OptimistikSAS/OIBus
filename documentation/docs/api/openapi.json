@@ -24287,17 +24287,17 @@
 				"description": "Type representing an allowed authentication token duration."
 			},
 			"WebServerHttpsSettings": {
-				"description": "HTTPS settings of the web server.",
+				"description": "HTTPS settings of a server of OIBus: its web server, or its proxy server.",
 				"properties": {
 					"enabled": {
 						"type": "boolean",
-						"description": "Whether the web server serves HTTPS instead of HTTP.",
+						"description": "Whether the server serves HTTPS instead of HTTP.",
 						"example": true
 					},
 					"certificateId": {
 						"type": "string",
 						"nullable": true,
-						"description": "The id of the certificate of the OIBus certificate store presented by the web server (with its private key and CA\nchain). Required when HTTPS is enabled.",
+						"description": "The id of the certificate of the OIBus certificate store presented by the server (with its private key and CA chain).\nRequired when HTTPS is enabled.",
 						"example": "certificateId"
 					}
 				},
@@ -24477,7 +24477,11 @@
 						"format": "double",
 						"nullable": true,
 						"description": "The port for the proxy, if enabled.",
-						"example": null
+						"example": 9000
+					},
+					"https": {
+						"$ref": "#/components/schemas/WebServerHttpsSettings",
+						"description": "HTTPS settings: whether the proxy server serves HTTPS, with a certificate of the store, instead of HTTP. When omitted\n(callers predating this setting), the current ones are kept."
 					},
 					"username": {
 						"type": "string",
@@ -24504,6 +24508,21 @@
 								"nullable": true,
 								"description": "The username for upstream proxy authentication.",
 								"example": null
+							},
+							"serverTrust": {
+								"$ref": "#/components/schemas/ServerTrustCommandDTO",
+								"description": "The identity of the upstream proxy trusted in the form, after a connection test: its certificate is added to the\ncertificate store as a trusted certificate, and selected (`trustedCertificateId`). Nothing is trusted when omitted."
+							},
+							"trustedCertificateId": {
+								"type": "string",
+								"nullable": true,
+								"description": "The id of the trusted certificate of the store the certificate of the upstream proxy is validated against, with the\n`trusted` validation. When omitted (callers predating this setting), the current one is kept.",
+								"example": null
+							},
+							"certificateValidation": {
+								"$ref": "#/components/schemas/ServerCertificateValidation",
+								"description": "How the certificate of an `https://` upstream proxy is validated: `standard` (the public certification authorities), or\n`trusted` (against `trustedCertificateId`). When omitted (callers predating this setting), the current one is kept.",
+								"example": "standard"
 							},
 							"url": {
 								"type": "string",
@@ -50424,6 +50443,17 @@
 										"description": "The username for upstream proxy authentication.",
 										"example": null
 									},
+									"trustedCertificateId": {
+										"type": "string",
+										"nullable": true,
+										"description": "The id of the trusted certificate of the store the certificate of the upstream proxy is validated against (a\ncertification authority, or the certificate of the proxy itself), with the `trusted` validation.",
+										"example": null
+									},
+									"certificateValidation": {
+										"$ref": "#/components/schemas/ServerCertificateValidation",
+										"description": "How the certificate of an `https://` upstream proxy is validated: `standard` (the public certification authorities),\nor `trusted` (against `trustedCertificateId`).",
+										"example": "standard"
+									},
 									"url": {
 										"type": "string",
 										"nullable": true,
@@ -50439,18 +50469,24 @@
 								"required": [
 									"password",
 									"username",
+									"trustedCertificateId",
+									"certificateValidation",
 									"url",
 									"enabled"
 								],
 								"type": "object",
 								"description": "Upstream forward proxy settings."
 							},
+							"https": {
+								"$ref": "#/components/schemas/WebServerHttpsSettings",
+								"description": "HTTPS settings: whether the proxy server serves HTTPS, with a certificate of the store, instead of HTTP."
+							},
 							"port": {
 								"type": "number",
 								"format": "double",
 								"nullable": true,
 								"description": "The port for the proxy, if enabled.",
-								"example": null
+								"example": 9000
 							},
 							"enabled": {
 								"type": "boolean",
@@ -50463,6 +50499,7 @@
 							"password",
 							"username",
 							"forward",
+							"https",
 							"port",
 							"enabled"
 						],
@@ -52342,6 +52379,8 @@
 					"history-query",
 					"south",
 					"web-server",
+					"proxy-server",
+					"forward-proxy",
 					"registration"
 				],
 				"example": "south",
@@ -59371,6 +59410,50 @@
 				],
 				"security": [],
 				"parameters": [],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/EngineProxyCommandDTO"
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/engine/proxy/test-upstream": {
+			"post": {
+				"operationId": "TestUpstreamProxy",
+				"responses": {
+					"200": {
+						"description": "Ok",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/OIBusConnectionTestResult"
+								}
+							}
+						}
+					}
+				},
+				"description": "Tests the connection to the upstream proxy of the forward proxy settings (not saved yet). With an `https://` upstream\nproxy, the result carries the identity it presents when its certificate does not validate, and the connection is only\ntested further when it does. Nothing is sent to the upstream proxy, its credentials included.",
+				"summary": "Test the connection to the upstream proxy",
+				"tags": [
+					"Engine"
+				],
+				"security": [],
+				"parameters": [
+					{
+						"description": "Whether to return the identity of the upstream proxy when its certificate does not validate,\nfor the user to review it, instead of failing",
+						"in": "query",
+						"name": "withServerIdentity",
+						"required": false,
+						"schema": {
+							"type": "boolean"
+						}
+					}
+				],
 				"requestBody": {
 					"required": true,
 					"content": {

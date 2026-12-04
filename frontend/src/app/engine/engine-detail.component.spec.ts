@@ -127,14 +127,15 @@ describe('EngineDetailComponent', () => {
     await expect.element(tester.settingRows.nth(1)).toMatchTextContent('File levelTrace');
     await expect.element(tester.settingRows.nth(2)).toMatchTextContent('Loki levelError');
     await expect.element(tester.settingRows.nth(3)).toMatchTextContent('Audit log retention90 daysView the audit log');
-    await expect.element(tester.settingRows.nth(4)).toMatchTextContent('Metrics history retention30 days');
+    await expect.element(tester.settingRows.nth(4)).toMatchTextContent('Metrics history retention30 daysView the metrics history');
     await expect.element(tester.settingRows.nth(5)).toMatchTextContent('ProtocolHTTP');
     await expect.element(tester.settingRows.nth(6)).toMatchTextContent('Port2223');
     await expect.element(tester.settingRows.nth(7)).toMatchTextContent('Authentication duration7 days');
     // no address allowed: the entry is hidden
     await expect.element(tester.settingRows.nth(8)).toMatchTextContent('Content endpointsDisabled');
     await expect.element(tester.settingRows.nth(9)).toMatchTextContent('Proxy serverEnabled on port 8888');
-    await expect.element(tester.settingRows).toHaveLength(10);
+    await expect.element(tester.settingRows.nth(10)).toMatchTextContent('ProtocolHTTP');
+    await expect.element(tester.settingRows).toHaveLength(11);
     // the pages of the resources shared by the connectors, with their number
     await expect
       .element(tester.root.getByCss('#scan-mode-count'))
@@ -174,6 +175,7 @@ describe('EngineDetailComponent', () => {
     await expect.element(tester.settingRows.nth(1)).toMatchTextContent('OIBus log levelInfo');
     await expect.element(tester.settingRows.nth(2)).toMatchTextContent('File levelTrace');
     await expect.element(tester.root.getByCss('#log-retention')).toMatchTextContent('Errors and warnings: 90 days, Info: 30 days');
+    await expect.element(tester.root.getByCss('#logs-link')).toHaveAttribute('href', '/monitoring/logs');
   });
 
   test('should display the engine description', async () => {
@@ -257,10 +259,11 @@ describe('EngineDetailComponent', () => {
     await expect.element(tester.root.getByCss('#certificates-to-renew')).not.toBeInTheDocument();
   });
 
-  test('should link to the audit log, the scan modes and the custom transformers', async () => {
+  test('should link to the audit log, the metrics history, the scan modes and the custom transformers', async () => {
     const tester = new EngineDetailComponentTester();
 
     await expect.element(tester.root.getByCss('#audit-log-link')).toHaveAttribute('href', '/monitoring/audit');
+    await expect.element(tester.root.getByCss('#metrics-link')).toHaveAttribute('href', '/monitoring/metrics');
     await expect.element(tester.root.getByCss('#scan-modes-link')).toHaveAttribute('href', '/scan-modes');
     await expect.element(tester.root.getByCss('#transformers-link')).toHaveAttribute('href', '/transformers');
   });
@@ -291,7 +294,7 @@ describe('EngineDetailComponent', () => {
           proxyServer: {
             ...engineSettings.proxyServer,
             enabled: false,
-            forward: { enabled: true, url: 'http://upstream:3128', username: null, password: null },
+            forward: { ...engineSettings.proxyServer.forward, enabled: true, url: 'http://upstream:3128' },
             allowedAddresses: [{ address: '192.168.2.0/24', description: 'Devices' }]
           }
         })
@@ -306,13 +309,27 @@ describe('EngineDetailComponent', () => {
     await expect.element(tester.settingRows).toHaveLength(10);
   });
 
+  test('should display the certificate the proxy server serves HTTPS with', async () => {
+    certificateService.list.mockReturnValue(of(testData.certificates.list));
+    engineService.getEngineSettings.mockReturnValue(
+      of(
+        buildEngineSettings({
+          proxyServer: { ...engineSettings.proxyServer, https: { enabled: true, certificateId: testData.certificates.list[0].id } }
+        })
+      )
+    );
+    const tester = new EngineDetailComponentTester();
+
+    await expect.element(tester.root.getByCss('#proxy-protocol')).toMatchTextContent(`HTTPS (${testData.certificates.list[0].name})`);
+  });
+
   test('should display the upstream proxy the proxy server forwards to', async () => {
     engineService.getEngineSettings.mockReturnValue(
       of(
         buildEngineSettings({
           proxyServer: {
             ...engineSettings.proxyServer,
-            forward: { enabled: true, url: 'http://upstream:3128', username: null, password: null }
+            forward: { ...engineSettings.proxyServer.forward, enabled: true, url: 'http://upstream:3128' }
           }
         })
       )

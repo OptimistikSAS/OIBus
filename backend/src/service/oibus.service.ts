@@ -31,6 +31,8 @@ import {
   DataFolderType,
   EngineMetrics,
   FileCacheContent,
+  OIBusConnectionTestResult,
+  usesTls,
   WebServerHttpsSettings
 } from '../../shared/model/domain/engine.model';
 import { PresentedServerIdentity } from '../../shared/model/domain/server-identity.model';
@@ -52,7 +54,7 @@ import {
   engineSchema,
   engineWebServerSchema
 } from '../web-server/controllers/validators/oibus-validation-schema';
-import ProxyServer from '../web-server/proxy-server';
+import ProxyServer, { testUpstreamProxyConnection, toUpstreamProxyTrust } from '../web-server/proxy-server';
 import type CertificateService from './certificate.service';
 import { encryptionService } from './encryption.service';
 import { toEngineLoggerCommand, toEngineProxyCommand, toEngineSettingsCommand, toEngineWebServerCommand } from './engine-command.utils';
@@ -60,7 +62,9 @@ import HistoryQueryService from './history-query.service';
 import { loggerService } from './logger/logger.service';
 import NorthService from './north.service';
 import type OIAnalyticsMessageService from './oia/oianalytics-message.service';
+import type { TrustCertificate } from './oia/oianalytics-registration.service';
 import OIAnalyticsRegistrationService from './oia/oianalytics-registration.service';
+import { StoreTrustSettings, testConnectionWithServerIdentity, trustFormIdentityInStore } from './server-trust.utils';
 import SouthService from './south.service';
 import UserService from './user.service';
 import { AddressAllowList, getOIBusInfo } from './utils';
@@ -69,6 +73,17 @@ const HEALTH_SIGNAL_INTERVAL = 1_800_000; // 30 minutes
 // The pace the web UI reads them at: sampling faster only costs process.memoryUsage() calls and SQLite writes
 const UPDATE_ENGINE_METRICS_INTERVAL = 5000;
 export const WEB_SERVER_CERTIFICATE_NAME = 'OIBus web server';
+/** The name of the certificate of an upstream proxy trusted in the proxy server settings, in the certificate store */
+export const UPSTREAM_PROXY_CERTIFICATE_NAME = 'Upstream proxy';
+
+/**
+ * Where the forward proxy settings select the certificate of the store the certificate of the upstream proxy is validated
+ * against: `null` without TLS (an `http://` upstream proxy), where no certificate is validated
+ */
+const toUpstreamProxyTrustSettings = (forward: NonNullable<EngineProxyCommandDTO['forward']>): StoreTrustSettings | null =>
+  forward.enabled && forward.url && usesTls(forward.url)
+    ? { values: forward as unknown as Record<string, unknown>, entryKey: 'trustedCertificateId', withValidation: true }
+    : null;
 
 export default class OIBusService {
   private healthSignalInterval: NodeJS.Timeout | null = null;
@@ -105,7 +120,7 @@ export default class OIBusService {
   ) {
     this.metrics = this.engineMetricsRepository.getMetrics(this.getEngineSettings().id)!;
     this.logger = loggerService.createChildLogger('internal');
-    this.proxyServer = new ProxyServer(this.ignoreIpFilters);
+    this.proxyServer = new ProxyServer(this.ignoreIpFilters, https => this.getWebServerCredentials(https), this.certificateService);
 
     this.oIAnalyticsRegistrationService.registrationEvent.on('updated', async () => {
       const engineSettings = this.getEngineSettings();
@@ -214,6 +229,7 @@ export default class OIBusService {
     );
     this.assertRemoteAddressStaysAllowed(engineCommand.webServer, remoteAddress);
     this.assertWebServerCanStart(oldEngineSettings.webServer, engineCommand.webServer);
+    this.assertProxyServerCanStart(engineCommand.proxyServer);
 
     this.engineRepository.update(engineCommand, updatedBy);
     const settings = this.getEngineSettings();
@@ -342,27 +358,99 @@ export default class OIBusService {
     };
   }
 
-  async updateEngineProxy(command: EngineProxyCommandDTO, updatedBy: string): Promise<void> {
+  /**
+   * @param trustCertificate adds the certificate of the upstream proxy trusted in the form (`forward.serverTrust`) to the
+   * certificate store: the forward proxy then validates the certificate of the upstream proxy against it
+   */
+  async updateEngineProxy(
+    command: EngineProxyCommandDTO,
+    updatedBy: string,
+    trustCertificate: TrustCertificate | null = null
+  ): Promise<void> {
     await this.validator.validate(engineProxySchema, command);
     const oldEngineSettings = this.getEngineSettings();
     if (command.enabled && command.port === oldEngineSettings.webServer.port) {
       throw new Error('Web server port and proxy port can not be the same');
     }
-    this.engineRepository.updateProxy(
-      toEngineProxyCommand(
-        command,
-        {
-          proxyPassword: await hashedOrCurrent(command.password, oldEngineSettings.proxyServer.password),
-          forwardProxyPassword: encryptedOrCurrent(command.forward?.password, oldEngineSettings.proxyServer.forward.password)
-        },
-        oldEngineSettings.proxyServer
-      ),
-      updatedBy
+    if (trustCertificate && command.forward) {
+      trustFormIdentityInStore(toUpstreamProxyTrustSettings(command.forward), command.forward.serverTrust, trustCertificate);
+    }
+    const proxyCommand = toEngineProxyCommand(
+      command,
+      {
+        proxyPassword: await hashedOrCurrent(command.password, oldEngineSettings.proxyServer.password),
+        forwardProxyPassword: encryptedOrCurrent(command.forward?.password, oldEngineSettings.proxyServer.forward.password)
+      },
+      oldEngineSettings.proxyServer
     );
+    this.assertProxyServerCanStart(proxyCommand);
+    this.engineRepository.updateProxy(proxyCommand, updatedBy);
     const settings = this.getEngineSettings();
     this.proxyServer.stop();
     this.proxyServer.start(settings.proxyServer);
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
+  }
+
+  /**
+   * Tests the connection to the upstream proxy of the forward proxy settings (not saved yet): with an `https://` upstream
+   * proxy, the identity it presents is compared with the trusted one first (see `testConnectionWithServerIdentity`). Only the
+   * connection is tested: nothing is sent to the upstream proxy, its credentials included.
+   */
+  async testUpstreamProxy(command: EngineProxyCommandDTO, withServerIdentity = false): Promise<OIBusConnectionTestResult> {
+    await this.validator.validate(engineProxySchema, command);
+    const forward = command.forward;
+    if (!forward?.enabled || !forward.url) {
+      throw new OIBusValidationError('The forward proxy is not enabled');
+    }
+    const current = this.getEngineSettings().proxyServer.forward;
+    const certificateValidation = forward.certificateValidation ?? current.certificateValidation;
+    const trust = toUpstreamProxyTrust(
+      {
+        url: forward.url,
+        certificateValidation,
+        trustedCertificateId: certificateValidation === 'trusted' ? (forward.trustedCertificateId ?? current.trustedCertificateId) : null
+      },
+      this.certificateService,
+      forward.serverTrust?.identity ?? null
+    );
+    return await testConnectionWithServerIdentity(
+      {
+        retrieveServerIdentity: () => trust.retrieveServerIdentity(),
+        getServerIdentityTrustStatus: identity => trust.status(identity),
+        testConnection: async () => {
+          await testUpstreamProxyConnection(forward.url!, trust.tls());
+          return { items: [] };
+        }
+      },
+      withServerIdentity
+    );
+  }
+
+  /**
+   * Checks that the proxy server can start with these settings: its certificate when it serves HTTPS, and the certificate it
+   * validates an `https://` upstream proxy against
+   */
+  private assertProxyServerCanStart(proxyServer: EngineSettings['proxyServer']): void {
+    if (!proxyServer.enabled) {
+      return;
+    }
+    if (proxyServer.https.enabled) {
+      this.getWebServerCredentials(proxyServer.https);
+    }
+    const forward = proxyServer.forward;
+    if (forward.enabled && forward.url && usesTls(forward.url) && forward.certificateValidation === 'trusted') {
+      if (!forward.trustedCertificateId) {
+        throw new OIBusValidationError('Select the certificate the upstream proxy is validated against');
+      }
+      try {
+        this.certificateService.getTrustedCertificate(forward.trustedCertificateId);
+      } catch (error: unknown) {
+        if (error instanceof NotFoundError) {
+          throw new OIBusValidationError(`Certificate "${forward.trustedCertificateId}" not found`);
+        }
+        throw error;
+      }
+    }
   }
 
   async updateEngineLogger(command: EngineLoggerCommandDTO, updatedBy: string): Promise<void> {
@@ -673,9 +761,12 @@ export const toEngineSettingsDTO = (engineSettings: EngineSettings, getUserInfo:
     proxyServer: {
       enabled: engineSettings.proxyServer.enabled,
       port: engineSettings.proxyServer.port,
+      https: { ...engineSettings.proxyServer.https },
       forward: {
         enabled: engineSettings.proxyServer.forward.enabled,
         url: engineSettings.proxyServer.forward.url,
+        certificateValidation: engineSettings.proxyServer.forward.certificateValidation,
+        trustedCertificateId: engineSettings.proxyServer.forward.trustedCertificateId,
         username: engineSettings.proxyServer.forward.username,
         password: ''
       },

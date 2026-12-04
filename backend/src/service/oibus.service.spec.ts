@@ -44,6 +44,7 @@ import type ServerIdentityVerifier from './server-identity-verifier';
 import type SouthService from './south.service';
 import type UserService from './user.service';
 import type * as Utils from './utils';
+import type { TlsServerTrust, TlsTrust } from './utils-tls';
 
 const nodeRequire = createRequire(import.meta.url);
 
@@ -52,10 +53,18 @@ class MockProxyServer {
   static lastInstance: MockProxyServer;
   start = mock.fn(async (_settings: unknown) => undefined);
   stop = mock.fn(async () => undefined);
-  constructor() {
+  readonly args: Array<unknown>;
+  constructor(...args: Array<unknown>) {
+    this.args = args;
     MockProxyServer.lastInstance = this;
   }
 }
+const proxyServerExports = {
+  __esModule: true,
+  default: MockProxyServer,
+  toUpstreamProxyTrust: mock.fn<(...args: Array<unknown>) => Mocked<TlsServerTrust>>(),
+  testUpstreamProxyConnection: mock.fn(async (_url: string, _trust: TlsTrust) => undefined)
+};
 
 // Mocked module exports: the same objects for the whole file, their functions are replaced before each test
 const realUtils: typeof Utils = nodeRequire('./utils');
@@ -81,7 +90,7 @@ let toEngineSettingsDTO: typeof toEngineSettingsDTOType;
 before(() => {
   mockModule(nodeRequire, './utils', utilsExports);
   mockModule(nodeRequire, './utils-certificate', utilsCertificateExports);
-  mockModule(nodeRequire, '../web-server/proxy-server', { __esModule: true, default: MockProxyServer });
+  mockModule(nodeRequire, '../web-server/proxy-server', proxyServerExports);
   mockModule(nodeRequire, './encryption.service', encryptionExports);
   mockModule(nodeRequire, './logger/logger.service', loggerExports);
   mockModule(nodeRequire, 'argon2', {
@@ -686,6 +695,184 @@ describe('OIBus Service', () => {
     assert.strictEqual(command.password, null);
   });
 
+  it('should build the proxy server serving HTTPS with the certificates of the store', () => {
+    const [ignoreIpFilters, getCredentials, trustStore] = MockProxyServer.lastInstance.args as [
+      boolean,
+      (https: { enabled: boolean; certificateId: string | null }) => unknown,
+      unknown
+    ];
+    assert.strictEqual(ignoreIpFilters, false);
+    assert.strictEqual(trustStore, certificateService);
+    assert.throws(
+      () => getCredentials({ enabled: true, certificateId: 'missing' }),
+      new OIBusValidationError('Certificate "missing" not found')
+    );
+  });
+
+  describe('proxy server TLS', () => {
+    const httpsForward = {
+      enabled: true,
+      url: 'https://upstream-proxy:8443',
+      certificateValidation: 'standard' as const,
+      trustedCertificateId: null,
+      username: null,
+      password: null
+    };
+    const presented: ServerIdentity = { type: 'x509', fingerprint: 'AB:CD', details: { keyType: 'rsa', certificate: 'PEM' } };
+    let upstreamTrust: Mocked<TlsServerTrust>;
+
+    beforeEach(() => {
+      upstreamTrust = createMock<TlsServerTrust>({
+        retrieveServerIdentity: async () => presented,
+        status: () => 'trusted',
+        tls: () => ({ ca: ['PEM'] })
+      });
+      proxyServerExports.toUpstreamProxyTrust = mock.fn(() => upstreamTrust);
+      proxyServerExports.testUpstreamProxyConnection = mock.fn(async () => undefined);
+      certificateService.getTrustedCertificate.mock.mockImplementation(() => testData.certificates.list[0]);
+    });
+
+    it('should trust the certificate of an https upstream proxy trusted in the form, and select it', async () => {
+      const trustCertificate = mock.fn(() => ({ id: 'trusted-certificate-id' }));
+
+      await service.updateEngineProxy(
+        { enabled: true, port: 9000, forward: { ...httpsForward, serverTrust: { identity: presented } } },
+        testData.users.list[0].id,
+        trustCertificate
+      );
+
+      assert.deepStrictEqual(trustCertificate.mock.calls[0].arguments, [presented]);
+      const persisted = engineRepository.updateProxy.mock.calls[0].arguments[0];
+      assert.strictEqual(persisted.forward.certificateValidation, 'trusted');
+      assert.strictEqual(persisted.forward.trustedCertificateId, 'trusted-certificate-id');
+      assert.deepStrictEqual(certificateService.getTrustedCertificate.mock.calls[0].arguments, ['trusted-certificate-id']);
+    });
+
+    it('should trust no certificate for an http upstream proxy', async () => {
+      const trustCertificate = mock.fn(() => ({ id: 'trusted-certificate-id' }));
+
+      await service.updateEngineProxy(
+        {
+          enabled: true,
+          port: 9000,
+          forward: { ...httpsForward, url: 'http://upstream-proxy:3128', serverTrust: { identity: presented } }
+        },
+        testData.users.list[0].id,
+        trustCertificate
+      );
+
+      assert.strictEqual(trustCertificate.mock.calls.length, 0);
+      assert.strictEqual(engineRepository.updateProxy.mock.calls[0].arguments[0].forward.certificateValidation, 'standard');
+    });
+
+    it('should reject a proxy server serving HTTPS with a certificate it cannot load', async () => {
+      await assert.rejects(
+        service.updateEngineProxy(
+          { enabled: true, port: 9000, https: { enabled: true, certificateId: 'missing' }, forward: httpsForward },
+          testData.users.list[0].id
+        ),
+        new OIBusValidationError('Certificate "missing" not found')
+      );
+      assert.strictEqual(engineRepository.updateProxy.mock.calls.length, 0);
+    });
+
+    it('should reject an https upstream proxy validated against a certificate not selected or not found', async () => {
+      await assert.rejects(
+        service.updateEngineProxy(
+          { enabled: true, port: 9000, forward: { ...httpsForward, certificateValidation: 'trusted', trustedCertificateId: null } },
+          testData.users.list[0].id
+        ),
+        new OIBusValidationError('Select the certificate the upstream proxy is validated against')
+      );
+      certificateService.getTrustedCertificate.mock.mockImplementation(() => {
+        throw new NotFoundError('Certificate "missing" not found');
+      });
+      await assert.rejects(
+        service.updateEngineProxy(
+          { enabled: true, port: 9000, forward: { ...httpsForward, certificateValidation: 'trusted', trustedCertificateId: 'missing' } },
+          testData.users.list[0].id
+        ),
+        new OIBusValidationError('Certificate "missing" not found')
+      );
+      certificateService.getTrustedCertificate.mock.mockImplementation(() => {
+        throw new OIBusValidationError('Certificate "revoked" is revoked');
+      });
+      await assert.rejects(
+        service.updateEngineProxy(
+          { enabled: true, port: 9000, forward: { ...httpsForward, certificateValidation: 'trusted', trustedCertificateId: 'revoked' } },
+          testData.users.list[0].id
+        ),
+        new OIBusValidationError('Certificate "revoked" is revoked')
+      );
+      assert.strictEqual(engineRepository.updateProxy.mock.calls.length, 0);
+    });
+
+    it('should not test a forward proxy which is not enabled', async () => {
+      await assert.rejects(
+        service.testUpstreamProxy({ enabled: true, port: 9000, forward: { ...httpsForward, enabled: false } }),
+        new OIBusValidationError('The forward proxy is not enabled')
+      );
+    });
+
+    it('should test the connection to a trusted upstream proxy', async () => {
+      const result = await service.testUpstreamProxy(
+        {
+          enabled: true,
+          port: 9000,
+          forward: { ...httpsForward, certificateValidation: 'trusted', trustedCertificateId: 'certificate-id' }
+        },
+        true
+      );
+
+      assert.deepStrictEqual(result, { items: [], serverIdentity: { identity: presented, status: 'trusted' } });
+      assert.deepStrictEqual(proxyServerExports.toUpstreamProxyTrust.mock.calls[0].arguments, [
+        { url: 'https://upstream-proxy:8443', certificateValidation: 'trusted', trustedCertificateId: 'certificate-id' },
+        certificateService,
+        null
+      ]);
+      assert.deepStrictEqual(proxyServerExports.testUpstreamProxyConnection.mock.calls[0].arguments, [
+        'https://upstream-proxy:8443',
+        { ca: ['PEM'] }
+      ]);
+    });
+
+    it('should give the identity of an upstream proxy not trusted, without testing it further', async () => {
+      upstreamTrust.status.mock.mockImplementation(() => 'unknown');
+
+      const result = await service.testUpstreamProxy(
+        { enabled: true, port: 9000, forward: { ...httpsForward, serverTrust: { identity: presented } } },
+        true
+      );
+
+      assert.deepStrictEqual(result, { items: [], serverIdentity: { identity: presented, status: 'unknown' } });
+      // the identity trusted in the form is the one tested, the saved validation applies otherwise
+      assert.deepStrictEqual(proxyServerExports.toUpstreamProxyTrust.mock.calls[0].arguments, [
+        { url: 'https://upstream-proxy:8443', certificateValidation: 'standard', trustedCertificateId: null },
+        certificateService,
+        presented
+      ]);
+      assert.strictEqual(proxyServerExports.testUpstreamProxyConnection.mock.calls.length, 0);
+    });
+
+    it('should keep the saved validation of the upstream proxy when the command does not tell it', async () => {
+      engineRepository.get.mock.mockImplementation(() => ({
+        ...testData.engine.settings,
+        proxyServer: {
+          ...testData.engine.settings.proxyServer,
+          forward: { ...httpsForward, certificateValidation: 'trusted', trustedCertificateId: 'saved-certificate-id' }
+        }
+      }));
+
+      await service.testUpstreamProxy({ enabled: true, port: 9000, forward: { enabled: true, url: 'https://upstream-proxy:8443' } });
+
+      assert.deepStrictEqual(proxyServerExports.toUpstreamProxyTrust.mock.calls[0].arguments[0], {
+        url: 'https://upstream-proxy:8443',
+        certificateValidation: 'trusted',
+        trustedCertificateId: 'saved-certificate-id'
+      });
+    });
+  });
+
   it('should start proxy server when proxy is enabled', async () => {
     const settingsWithProxy = {
       ...testData.engine.settings,
@@ -1143,9 +1330,12 @@ describe('OIBus Service', () => {
         proxyServer: {
           enabled: engineSettings.proxyServer.enabled,
           port: engineSettings.proxyServer.port,
+          https: engineSettings.proxyServer.https,
           forward: {
             enabled: engineSettings.proxyServer.forward.enabled,
             url: engineSettings.proxyServer.forward.url,
+            certificateValidation: engineSettings.proxyServer.forward.certificateValidation,
+            trustedCertificateId: engineSettings.proxyServer.forward.trustedCertificateId,
             username: engineSettings.proxyServer.forward.username,
             password: ''
           },

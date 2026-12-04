@@ -52,7 +52,8 @@ const engineSettings: EngineSettingsDTO = {
   proxyServer: {
     enabled: true,
     port: 9000,
-    forward: { enabled: false, url: null, username: null, password: null },
+    https: { enabled: false, certificateId: null },
+    forward: { enabled: false, url: null, certificateValidation: 'standard', trustedCertificateId: null, username: null, password: null },
     username: null,
     password: null,
     allowedAddresses: []
@@ -111,6 +112,21 @@ describe('EngineService', () => {
     expect(refreshList).toHaveBeenCalledTimes(3);
   });
 
+  test('should load the certificates again once the upstream proxy is trusted, adding its certificate to the store', async () => {
+    const refreshList = vi.spyOn(TestBed.inject(CertificateService), 'refreshList').mockImplementation(() => undefined);
+    const proxyCommand = testData.engine.proxyCommand;
+
+    await expectHttp(http, service.updateEngineProxy(proxyCommand), { method: 'PUT', url: '/api/engine/proxy' }, { response: null });
+    expect(refreshList).not.toHaveBeenCalled();
+
+    const trusting = {
+      ...proxyCommand,
+      forward: { ...proxyCommand.forward!, serverTrust: { identity: testData.serverTrust.identities.x509 } }
+    };
+    await expectHttp(http, service.updateEngineProxy(trusting), { method: 'PUT', url: '/api/engine/proxy' }, { response: null });
+    expect(refreshList).toHaveBeenCalledTimes(1);
+  });
+
   test.each<HttpCase>([
     {
       name: 'get the engine settings',
@@ -151,6 +167,14 @@ describe('EngineService', () => {
       url: '/api/engine/proxy',
       body: testData.engine.proxyCommand,
       response: null
+    },
+    {
+      name: 'test the connection to the upstream proxy',
+      call: s => s.testUpstreamProxy(testData.engine.proxyCommand),
+      method: 'POST',
+      url: '/api/engine/proxy/test-upstream?withServerIdentity=true',
+      body: testData.engine.proxyCommand,
+      response: { items: [] }
     },
     {
       name: 'update the engine logger settings',

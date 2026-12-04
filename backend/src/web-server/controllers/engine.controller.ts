@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Put, Request, Route, SuccessResponse, Tags } from 'tsoa';
+import { Body, Controller, Get, Post, Put, Query, Request, Route, SuccessResponse, Tags } from 'tsoa';
 
 import {
   DataFlowLinkDTO,
@@ -14,10 +14,15 @@ import {
   OIBusInfo
 } from '../../../shared/model/api/engine.model';
 import { ServerIdentityReviewDTO } from '../../../shared/model/api/server-identity.model';
-import { EngineMetrics } from '../../../shared/model/domain/engine.model';
+import { EngineMetrics, OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
+import { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
 
-import { toEngineSettingsDTO } from '../../service/oibus.service';
+import { OIBusTestingError, OIBusValidationError } from '../../model/types';
+import { toEngineSettingsDTO, UPSTREAM_PROXY_CERTIFICATE_NAME } from '../../service/oibus.service';
 import { CustomExpressRequest } from '../express';
+
+/** Adds the certificate a server presents to the certificate store, as trusted, with this name */
+type TrustServerIdentity = (identity: ServerIdentity, name: string) => { id: string };
 
 @Route('/api')
 @Tags('Engine')
@@ -90,7 +95,34 @@ export class EngineController extends Controller {
   @Put('/engine/proxy')
   @SuccessResponse(200, 'Engine proxy settings updated successfully')
   async updateEngineProxy(@Body() command: EngineProxyCommandDTO, @Request() request: CustomExpressRequest): Promise<void> {
-    return await request.services.oIBusService.updateEngineProxy(command, request.user.id);
+    // the certificate of the upstream proxy trusted in the form is removed from the store when the update fails
+    await request.services.certificateService.saveTrustingServerCertificates(request.user.id, (trustServerIdentity: TrustServerIdentity) =>
+      request.services.oIBusService.updateEngineProxy(command, request.user.id, identity =>
+        trustServerIdentity(identity, UPSTREAM_PROXY_CERTIFICATE_NAME)
+      )
+    );
+  }
+
+  /**
+   * Tests the connection to the upstream proxy of the forward proxy settings (not saved yet). With an `https://` upstream
+   * proxy, the result carries the identity it presents when its certificate does not validate, and the connection is only
+   * tested further when it does. Nothing is sent to the upstream proxy, its credentials included.
+   * @summary Test the connection to the upstream proxy
+   * @param {EngineProxyCommandDTO} command.body.required - Proxy settings to test
+   * @param withServerIdentity Whether to return the identity of the upstream proxy when its certificate does not validate,
+   * for the user to review it, instead of failing
+   */
+  @Post('/engine/proxy/test-upstream')
+  async testUpstreamProxy(
+    @Body() command: EngineProxyCommandDTO,
+    @Request() request: CustomExpressRequest,
+    @Query() withServerIdentity?: boolean
+  ): Promise<OIBusConnectionTestResult> {
+    try {
+      return await request.services.oIBusService.testUpstreamProxy(command, withServerIdentity ?? false);
+    } catch (error: unknown) {
+      throw error instanceof OIBusValidationError ? error : new OIBusTestingError((error as Error).message);
+    }
   }
 
   /**

@@ -90,7 +90,8 @@ En configurant **OIBus1** comme serveur proxy, **OIBus2** peut envoyer des donn�
 #### Sur OIBus1 (serveur proxy) {#on-oibus1-proxy-server}
 
 1. Activez l'option **serveur proxy**.
-2. Définissez le **port d'écoute** (par exemple, `2224`).
+2. Définissez le **port d'écoute** (`9000` par défaut, par exemple `2224`), et servez éventuellement en
+   [HTTPS](#proxy-server-https).
 3. Facultativement, définissez un **Nom d'utilisateur** et un **Mot de passe** pour exiger que les clients s'authentifient avant
    d'utiliser le proxy (voir [Authentification](#authentication) ci-dessous).
 4. Assurez-vous que le pare-feu autorise les connexions entrantes sur ce port.
@@ -100,7 +101,8 @@ En configurant **OIBus1** comme serveur proxy, **OIBus2** peut envoyer des donn�
 
 1. Configurez le **connecteur North** ou les **paramètres d'enregistrement OIAnalytics** pour utiliser le serveur
    proxy.
-2. Indiquez l'adresse et le port du serveur proxy d'**OIBus1** (par exemple, `http://oibus1.fr:2224`).
+2. Indiquez l'adresse et le port du serveur proxy d'**OIBus1** (par exemple, `http://oibus1.fr:2224`, ou
+   `https://oibus1.fr:2224` s'il sert en HTTPS).
 3. Si le serveur proxy d'**OIBus1** nécessite une authentification, indiquez le même **Nom d'utilisateur** et **Mot de passe**
    dans les paramètres proxy du connecteur North ou de l'enregistrement.
 
@@ -117,6 +119,23 @@ profondeur : les adresses autorisées limitent quels hôtes peuvent atteindre le
 peut l'utiliser parmi ces hôtes.
 :::
 
+### HTTPS {#proxy-server-https}
+
+Le serveur proxy sert en HTTP par défaut. Activez **Servir en HTTPS** pour chiffrer la connexion entre les clients et le
+serveur proxy, y compris les identifiants de l'[Authentification](#authentication), et sélectionnez le **Certificat** du
+[magasin de certificats](./certificates.md) qu'il présente : généré par OIBus (auto-signé) ou importé avec sa clé privée
+et sa chaîne d'autorités de certification. Seul un certificat actif destiné à l'authentification serveur peut être
+sélectionné, et un nouveau certificat peut être généré ou importé depuis la liste.
+
+Les clients utilisent alors une URL de proxy `https://`, et valident le certificat du serveur proxy comme celui de tout
+serveur : faites confiance au certificat auto-signé, ou à l'autorité de certification qui l'a émis, dans leurs
+paramètres.
+
+À l'enregistrement, OIBus vérifie que le certificat et sa clé privée peuvent être chargés et correspondent, et rejette
+les paramètres sinon. Un certificat utilisé par le serveur proxy ne peut pas être révoqué. Si le certificat ne peut plus
+être chargé au démarrage du serveur proxy, celui-ci ne démarre pas, plutôt que de servir en HTTP, et journalise une
+erreur.
+
 ### Transférer vers un proxy en amont {#forward-to-an-upstream-proxy}
 
 Si **OIBus1** lui-même n'a pas d'accès direct à Internet (par exemple, il doit passer par un proxy d'entreprise), il
@@ -132,6 +151,20 @@ fournissez :
 
 - **URL** : l'adresse du proxy en amont (par exemple, `http://corporate-proxy.company.com:8080`).
 - **Nom d'utilisateur** / **Mot de passe** : les identifiants pour le proxy en amont, s'il nécessite une authentification.
+
+Lorsque l'URL du proxy en amont commence par `https://`, OIBus valide son certificat selon la
+**Validation du certificat du proxy amont** :
+
+- **Standard** : le certificat doit être émis par une autorité de certification reconnue par le système d'exploitation.
+- **Certificat de confiance** : le certificat doit être émis par le **Certificat de confiance** du
+  [magasin de certificats](./certificates.md) sélectionné (une autorité de certification), ou être ce certificat
+  lui-même.
+
+**Tester le proxy amont** se connecte au proxy en amont, sans envoyer de requête ni les identifiants. Lorsque son
+certificat n'est pas reconnu, le test l'affiche : après l'avoir comparé au certificat du proxy en amont, **faites-lui
+confiance** pour l'ajouter au magasin de certificats à l'enregistrement, et le sélectionner comme certificat de
+confiance. Une requête qui échoue à cause du certificat du proxy en amont est journalisée avec une indication de lancer
+ce test.
 
 Ceci est indépendant des paramètres d'[Authentification](#authentication) ci-dessus : les identifiants en amont sont
 utilisés par **OIBus1** pour atteindre le proxy en amont, tandis que le nom d'utilisateur/mot de passe propre au

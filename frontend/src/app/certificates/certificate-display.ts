@@ -51,6 +51,14 @@ function toUsage(usage: CertificateUsage): Usage {
         link: ['/engine'],
         details: [{ key: 'engine.certificate.usages.types.web-server' }, purpose]
       };
+    case 'proxy-server':
+    case 'forward-proxy':
+      return {
+        category: 'engine',
+        name: usage.name,
+        link: ['/engine'],
+        details: [{ key: `engine.certificate.usages.types.${usage.type}` }, purpose]
+      };
     case 'registration':
       return {
         category: 'engine',

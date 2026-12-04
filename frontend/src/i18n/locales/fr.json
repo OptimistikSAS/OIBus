@@ -2380,7 +2380,32 @@
       "forward-proxy-username": "Nom d'utilisateur",
       "forward-proxy-password": "Mot de passe",
       "allowed-addresses-hint": "Les adresses distantes autorisées à utiliser le serveur proxy. Les connexions locales sont toujours autorisées. Une adresse est une adresse IP (192.168.1.10) ou une plage en notation CIDR (192.168.1.0/24, fd00::/8).",
-      "forward-proxy": "Proxy amont"
+      "forward-proxy": "Proxy amont",
+      "connection": "Connexion",
+      "https": "HTTPS",
+      "https-enabled": "Servir en HTTPS",
+      "https-hint": "Les clients joignent alors le serveur proxy en TLS (une URL de proxy https://), qui présente ce certificat du magasin.",
+      "certificate": "Certificat",
+      "protocol": "Protocole",
+      "certificate-validation": {
+        "title": "Validation du certificat du proxy amont",
+        "standard": "Standard",
+        "trusted": "Certificat de confiance"
+      },
+      "trusted-certificate-id": "Certificat de confiance",
+      "trusted-certificate-hint": "Une autorité de certification du magasin de certificats, avec laquelle le certificat du proxy amont et son nom d'hôte sont validés, ou le certificat du proxy amont lui-même.",
+      "test-upstream": "Tester le proxy amont",
+      "test-upstream-hint": "Se connecte uniquement au proxy amont : rien ne lui est envoyé, pas même ses identifiants.",
+      "test-upstream-success": "Le proxy amont est joignable",
+      "test-upstream-error": "Erreur lors du test du proxy amont",
+      "server-trust": {
+        "title": "Identité du proxy amont",
+        "status-message": {
+          "unknown": "Le certificat du proxy amont n'est pas valide : OIBus refuse de lui transférer les requêtes tant que son identité n'est pas approuvée.",
+          "changed": "Le certificat du proxy amont n'est pas valide avec le certificat de confiance : il a pu être renouvelé, ou un autre serveur peut se faire passer pour le proxy amont. OIBus refuse de lui transférer les requêtes tant que cette identité n'est pas approuvée."
+        },
+        "trusted-in-form": "Identité du proxy amont approuvée : son certificat est ajouté au magasin de certificats et sélectionné à l'enregistrement des paramètres."
+      }
     },
     "logger": {
       "title": "Journalisation et audit",
@@ -2436,7 +2461,9 @@
       },
       "loggers": "Journaux",
       "all-silent": "Tous les journaux sont silencieux",
-      "view-audit-log": "Voir le journal d'audit"
+      "view-audit-log": "Voir le journal d'audit",
+      "view-logs": "Voir les journaux",
+      "view-metrics": "Voir l'historique des métriques"
     },
     "monitoring": {
       "title": "Métriques",
@@ -2679,6 +2706,8 @@
           "north": "North",
           "history-query": "Requête d'historique",
           "web-server": "Serveur web",
+          "proxy-server": "Serveur proxy",
+          "forward-proxy": "Proxy amont",
           "registration": "Enregistrement OIAnalytics"
         }
       },
@@ -2695,6 +2724,7 @@
         "reason": "Raison (facultative)",
         "button": "Révoquer",
         "web-server": "Le serveur web sert HTTPS avec ce certificat : sélectionnez-y un autre certificat avant de le révoquer",
+        "proxy-server": "Le serveur proxy sert HTTPS avec ce certificat : sélectionnez-y un autre certificat avant de le révoquer",
         "registration": "L'enregistrement auprès d'OIAnalytics valide OIAnalytics avec ce certificat : sélectionnez-y un autre certificat avant de le révoquer"
       },
       "reinstate": {

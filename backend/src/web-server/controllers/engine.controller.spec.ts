@@ -10,7 +10,10 @@ import {
   EngineSettingsUpdateResultDTO,
   EngineWebServerCommandDTO
 } from '../../../shared/model/api/engine.model';
+import { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
 
+import { OIBusTestingError, OIBusValidationError } from '../../model/types';
+import type CertificateService from '../../service/certificate.service';
 import type OIBusService from '../../service/oibus.service';
 import type UserService from '../../service/user.service';
 import testData from '../../tests/utils/test-data';
@@ -20,30 +23,43 @@ import type { EngineController as EngineControllerShape } from './engine.control
 
 const nodeRequire = createRequire(import.meta.url);
 
-let mockOIBusServiceModule: Record<string, ReturnType<typeof mock.fn>>;
+let mockOIBusServiceModule: { toEngineSettingsDTO: ReturnType<typeof mock.fn>; UPSTREAM_PROXY_CERTIFICATE_NAME: string };
 let EngineController: typeof EngineControllerShape;
 
 before(() => {
   fixTsoaModuleResolution(nodeRequire);
-  mockOIBusServiceModule = { toEngineSettingsDTO: mock.fn((settings: unknown) => settings) };
+  mockOIBusServiceModule = {
+    toEngineSettingsDTO: mock.fn((settings: unknown) => settings),
+    UPSTREAM_PROXY_CERTIFICATE_NAME: 'Upstream proxy'
+  };
   mockModule(nodeRequire, '../../service/oibus.service', mockOIBusServiceModule);
   const mod = reloadModule<{ EngineController: typeof EngineControllerShape }>(nodeRequire, './engine.controller');
   EngineController = mod.EngineController;
 });
 
+const identity: ServerIdentity = { type: 'x509', fingerprint: 'AB:CD', details: { keyType: 'rsa' } };
+const trustedCertificate = testData.certificates.list[0];
+
 describe('EngineController', () => {
   let controller: EngineControllerShape;
   let oIBusService: Mocked<OIBusService>;
   let userService: Mocked<UserService>;
+  let certificateService: Mocked<CertificateService>;
   let mockRequest: Partial<CustomExpressRequest>;
 
   beforeEach(() => {
     oIBusService = createMock<OIBusService>();
     userService = createMock<UserService>();
+    certificateService = createMock<CertificateService>({
+      trustServerIdentity: () => trustedCertificate,
+      // saves with a trust adding the certificates as `trustServerIdentity` does
+      saveTrustingServerCertificates: async (trustedBy, trustAndSave) =>
+        trustAndSave((identity, name) => certificateService.trustServerIdentity(identity, name, trustedBy))
+    });
     mockRequest = {
       user: { id: testData.users.list[0].id, login: testData.users.list[0].login },
       ip: '192.168.1.12',
-      services: createMockServices({ oIBusService, userService })
+      services: createMockServices({ oIBusService, userService, certificateService })
     } as Partial<CustomExpressRequest>;
     mockOIBusServiceModule.toEngineSettingsDTO = mock.fn((settings: unknown) => settings);
     controller = new EngineController();
@@ -175,7 +191,40 @@ describe('EngineController', () => {
     await controller.updateEngineProxy(command, mockRequest as CustomExpressRequest);
 
     assert.strictEqual(oIBusService.updateEngineProxy.mock.calls.length, 1);
-    assert.deepStrictEqual(oIBusService.updateEngineProxy.mock.calls[0].arguments, [command, testData.users.list[0].id]);
+    assert.deepStrictEqual(oIBusService.updateEngineProxy.mock.calls[0].arguments.slice(0, 2), [command, testData.users.list[0].id]);
+    // the certificate of the upstream proxy trusted in the form is added to the store, by the user of the request
+    const trustCertificate = oIBusService.updateEngineProxy.mock.calls[0].arguments[2]!;
+    assert.strictEqual(trustCertificate(identity), trustedCertificate);
+    assert.deepStrictEqual(certificateService.trustServerIdentity.mock.calls[0].arguments, [
+      identity,
+      'Upstream proxy',
+      testData.users.list[0].id
+    ]);
+  });
+
+  it('should test the connection to the upstream proxy', async () => {
+    const command: EngineProxyCommandDTO = testData.engine.proxyCommand;
+    oIBusService.testUpstreamProxy.mock.mockImplementation(async () => ({ items: [] }));
+
+    assert.deepStrictEqual(await controller.testUpstreamProxy(command, mockRequest as CustomExpressRequest), { items: [] });
+    await controller.testUpstreamProxy(command, mockRequest as CustomExpressRequest, true);
+
+    assert.deepStrictEqual(oIBusService.testUpstreamProxy.mock.calls[0].arguments, [command, false]);
+    assert.deepStrictEqual(oIBusService.testUpstreamProxy.mock.calls[1].arguments, [command, true]);
+  });
+
+  it('should report the failed test of the upstream proxy as a testing error, keeping validation errors', async () => {
+    const command: EngineProxyCommandDTO = testData.engine.proxyCommand;
+    oIBusService.testUpstreamProxy.mock.mockImplementationOnce(async () => {
+      throw new Error('ECONNREFUSED');
+    });
+    await assert.rejects(controller.testUpstreamProxy(command, mockRequest as CustomExpressRequest), new OIBusTestingError('ECONNREFUSED'));
+
+    const validationError = new OIBusValidationError('The forward proxy is not enabled');
+    oIBusService.testUpstreamProxy.mock.mockImplementationOnce(async () => {
+      throw validationError;
+    });
+    await assert.rejects(controller.testUpstreamProxy(command, mockRequest as CustomExpressRequest), validationError);
   });
 
   it('should update engine logger settings', async () => {

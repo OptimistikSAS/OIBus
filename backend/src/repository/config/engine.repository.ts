@@ -2,6 +2,7 @@ import { Database } from 'better-sqlite3';
 
 import { AllowedAddress, AuthTokenDuration } from '../../../shared/model/domain/engine.model';
 import { DEFAULT_LOG_RETENTION, LogLevel, LogRetention } from '../../../shared/model/domain/logs.model';
+import { ServerCertificateValidation } from '../../../shared/model/domain/server-identity.model';
 
 import { version } from '../../../package.json';
 import { AuditEntityType } from '../../model/audit.model';
@@ -91,9 +92,15 @@ const DEFAULT_ENGINE_SETTINGS: Omit<
   proxyServer: {
     enabled: false,
     port: 9000,
+    https: {
+      enabled: false,
+      certificateId: null
+    },
     forward: {
       enabled: false,
       url: null,
+      certificateValidation: 'standard',
+      trustedCertificateId: null,
       username: null,
       password: null
     },
@@ -164,8 +171,9 @@ export default class EngineRepository {
     const query =
       'SELECT id, name, description, port, auth_token_duration, https_enabled, https_certificate_id, ' +
       'allowed_addresses, enable_content_endpoint, content_endpoint_allowed_addresses, audit_retention_duration, metrics_retention_duration, oibus_version, ' +
-      'oibus_launcher_version, proxy_enabled, proxy_port, ' +
-      'forward_proxy_enabled, forward_proxy_url, forward_proxy_username, forward_proxy_password, proxy_username, proxy_password, proxy_allowed_addresses, ' +
+      'oibus_launcher_version, proxy_enabled, proxy_port, proxy_https_enabled, proxy_https_certificate_id, ' +
+      'forward_proxy_enabled, forward_proxy_url, forward_proxy_certificate_validation, forward_proxy_trusted_certificate_id, ' +
+      'forward_proxy_username, forward_proxy_password, proxy_username, proxy_password, proxy_allowed_addresses, ' +
       'log_console_level, log_file_level, log_file_max_file_size, log_file_number_of_files, ' +
       'log_database_level, log_database_error_retention, log_database_info_retention, log_database_debug_retention, log_database_trace_retention, ' +
       'log_loki_level, log_loki_interval, log_loki_address, log_loki_username, log_loki_password, ' +
@@ -187,7 +195,8 @@ export default class EngineRepository {
       `UPDATE ${ENGINES_TABLE} SET name = ?, description = ?, port = ?, auth_token_duration = ?, https_enabled = ?, ` +
       'https_certificate_id = ?, allowed_addresses = ?, enable_content_endpoint = ?, ' +
       'content_endpoint_allowed_addresses = ?, audit_retention_duration = ?, metrics_retention_duration = ?, proxy_enabled = ?, proxy_port = ?, ' +
-      'forward_proxy_enabled = ?, forward_proxy_url = ?, forward_proxy_username = ?, forward_proxy_password = ?, proxy_username = ?, proxy_password = ?, ' +
+      'proxy_https_enabled = ?, proxy_https_certificate_id = ?, forward_proxy_enabled = ?, forward_proxy_url = ?, ' +
+      'forward_proxy_certificate_validation = ?, forward_proxy_trusted_certificate_id = ?, forward_proxy_username = ?, forward_proxy_password = ?, proxy_username = ?, proxy_password = ?, ' +
       'proxy_allowed_addresses = ?, ' +
       'log_console_level = ?, ' +
       'log_file_level = ?, ' +
@@ -225,8 +234,12 @@ export default class EngineRepository {
         command.metricsRetentionDuration,
         +command.proxyServer.enabled,
         command.proxyServer.port,
+        +command.proxyServer.https.enabled,
+        command.proxyServer.https.certificateId,
         +command.proxyServer.forward.enabled,
         command.proxyServer.forward.url,
+        command.proxyServer.forward.certificateValidation,
+        command.proxyServer.forward.trustedCertificateId,
         command.proxyServer.forward.username,
         command.proxyServer.forward.password,
         command.proxyServer.username,
@@ -288,8 +301,9 @@ export default class EngineRepository {
   updateProxy(command: EngineProxyCommand, updatedBy: string): void {
     const before = this.get();
     const query =
-      `UPDATE ${ENGINES_TABLE} SET proxy_enabled = ?, proxy_port = ?, ` +
-      `forward_proxy_enabled = ?, forward_proxy_url = ?, forward_proxy_username = ?, forward_proxy_password = ?, ` +
+      `UPDATE ${ENGINES_TABLE} SET proxy_enabled = ?, proxy_port = ?, proxy_https_enabled = ?, proxy_https_certificate_id = ?, ` +
+      `forward_proxy_enabled = ?, forward_proxy_url = ?, forward_proxy_certificate_validation = ?, forward_proxy_trusted_certificate_id = ?, ` +
+      `forward_proxy_username = ?, forward_proxy_password = ?, ` +
       `proxy_username = ?, proxy_password = ?, proxy_allowed_addresses = ?, ` +
       `updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') ` +
       `WHERE rowid=(SELECT MIN(rowid) FROM ${ENGINES_TABLE});`;
@@ -298,8 +312,12 @@ export default class EngineRepository {
       .run(
         +command.enabled,
         command.port,
+        +command.https.enabled,
+        command.https.certificateId,
         +command.forward.enabled,
         command.forward.url,
+        command.forward.certificateValidation,
+        command.forward.trustedCertificateId,
         command.forward.username,
         command.forward.password,
         command.username,
@@ -378,14 +396,15 @@ export default class EngineRepository {
     const query =
       `INSERT INTO ${ENGINES_TABLE} (id, name, description, oibus_version, oibus_launcher_version, port, auth_token_duration, https_enabled, ` +
       'https_certificate_id, allowed_addresses, enable_content_endpoint, content_endpoint_allowed_addresses, ' +
-      'audit_retention_duration, metrics_retention_duration, proxy_enabled, proxy_port, ' +
-      'forward_proxy_enabled, forward_proxy_url, forward_proxy_username, forward_proxy_password, proxy_username, proxy_password, proxy_allowed_addresses, ' +
+      'audit_retention_duration, metrics_retention_duration, proxy_enabled, proxy_port, proxy_https_enabled, proxy_https_certificate_id, ' +
+      'forward_proxy_enabled, forward_proxy_url, forward_proxy_certificate_validation, forward_proxy_trusted_certificate_id, ' +
+      'forward_proxy_username, forward_proxy_password, proxy_username, proxy_password, proxy_allowed_addresses, ' +
       'log_console_level, log_file_level, log_file_max_file_size, log_file_number_of_files, log_database_level, ' +
       'log_database_error_retention, log_database_info_retention, log_database_debug_retention, log_database_trace_retention, log_loki_level, log_loki_interval, log_loki_address, ' +
       'log_loki_username, log_loki_password, log_oia_level, log_oia_interval, ' +
       'log_syslog_level, log_syslog_host, log_syslog_port, log_syslog_protocol, ' +
       `created_by, updated_by, created_at, updated_at) ` +
-      `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
+      `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
     this.database
       .prepare(query)
       .run(
@@ -405,8 +424,12 @@ export default class EngineRepository {
         command.metricsRetentionDuration,
         +command.proxyServer.enabled,
         command.proxyServer.port,
+        +command.proxyServer.https.enabled,
+        command.proxyServer.https.certificateId,
         +command.proxyServer.forward.enabled,
         command.proxyServer.forward.url,
+        command.proxyServer.forward.certificateValidation,
+        command.proxyServer.forward.trustedCertificateId,
         command.proxyServer.forward.username,
         command.proxyServer.forward.password,
         command.proxyServer.username,
@@ -487,9 +510,15 @@ export default class EngineRepository {
       proxyServer: {
         enabled: Boolean(result.proxy_enabled),
         port: result.proxy_port as number,
+        https: {
+          enabled: Boolean(result.proxy_https_enabled),
+          certificateId: (result.proxy_https_certificate_id as string) || null
+        },
         forward: {
           enabled: Boolean(result.forward_proxy_enabled),
           url: (result.forward_proxy_url as string) || null,
+          certificateValidation: result.forward_proxy_certificate_validation as ServerCertificateValidation,
+          trustedCertificateId: (result.forward_proxy_trusted_certificate_id as string) || null,
           username: (result.forward_proxy_username as string) || null,
           password: (result.forward_proxy_password as string) || null
         },
