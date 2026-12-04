@@ -408,7 +408,13 @@ export default class OIBusService {
       {
         url: forward.url,
         certificateValidation,
-        trustedCertificateId: certificateValidation === 'trusted' ? (forward.trustedCertificateId ?? current.trustedCertificateId) : null
+        trustedCertificateId:
+          certificateValidation !== 'trusted'
+            ? null
+            : // callers predating the field don't send it: the current certificate is then kept
+              forward.trustedCertificateId === undefined
+              ? current.trustedCertificateId
+              : forward.trustedCertificateId || null
       },
       this.certificateService,
       forward.serverTrust?.identity ?? null

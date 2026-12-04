@@ -871,6 +871,27 @@ describe('OIBus Service', () => {
         trustedCertificateId: 'saved-certificate-id'
       });
     });
+
+    it('should validate against no certificate when the command trusts one but selects none', async () => {
+      engineRepository.get.mock.mockImplementation(() => ({
+        ...testData.engine.settings,
+        proxyServer: {
+          ...testData.engine.settings.proxyServer,
+          forward: { ...httpsForward, certificateValidation: 'trusted', trustedCertificateId: 'saved-certificate-id' }
+        }
+      }));
+
+      await service.testUpstreamProxy({
+        enabled: true,
+        forward: { enabled: true, url: 'https://upstream-proxy:8443', certificateValidation: 'trusted', trustedCertificateId: null }
+      });
+
+      assert.deepStrictEqual(proxyServerExports.toUpstreamProxyTrust.mock.calls[0].arguments[0], {
+        url: 'https://upstream-proxy:8443',
+        certificateValidation: 'trusted',
+        trustedCertificateId: null
+      });
+    });
   });
 
   it('should start proxy server when proxy is enabled', async () => {

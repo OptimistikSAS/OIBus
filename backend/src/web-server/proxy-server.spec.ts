@@ -485,12 +485,41 @@ describe('ProxyServer', () => {
       assert.ok(upstreamSocket.removeListener.mock.calls.length > 0);
     });
 
-    it('should handle malformed upstream proxy URL for https CONNECT forwarding', async () => {
+    it('should answer the client when the upstream proxy URL is malformed for https CONNECT forwarding', async () => {
       proxyServer['settings'] = withForward('not-a-valid-url');
+      const clientSocket = buildSocket();
 
-      await proxyServer['handleHttpsRequest'](buildRequest('CONNECT', 'example.com:443'), buildSocket(), Buffer.from(''));
+      await proxyServer['handleHttpsRequest'](buildRequest('CONNECT', 'example.com:443'), clientSocket, Buffer.from(''));
 
-      assert.deepStrictEqual(logger.error.mock.calls[0].arguments, ['Proxy server error: Invalid URL']);
+      assert.deepStrictEqual(logger.error.mock.calls[0].arguments, ['Upstream proxy error: Invalid URL']);
+      assert.deepStrictEqual(clientSocket.write.mock.calls[0].arguments[0], 'HTTP/1.1 502 Bad Gateway\r\n\r\n');
+      assert.strictEqual(clientSocket.end.mock.calls.length, 1);
+    });
+
+    it('should answer the client when the certificate the https upstream proxy is validated against cannot be read', async () => {
+      proxyServer['settings'] = {
+        ...baseProxySettings,
+        forward: {
+          enabled: true,
+          url: 'https://upstream-proxy:8443',
+          certificateValidation: 'trusted',
+          trustedCertificateId: 'revoked-certificate',
+          username: null,
+          password: null
+        }
+      };
+      trustStore.getTrustedCertificate = mock.fn(() => {
+        throw new Error('Certificate "Upstream proxy" is revoked');
+      });
+      const tlsConnect = mock.method(tls, 'connect', () => buildSocket());
+      const clientSocket = buildSocket();
+
+      await proxyServer['handleHttpsRequest'](buildRequest('CONNECT', 'example.com:443'), clientSocket, Buffer.from(''));
+
+      assert.strictEqual(tlsConnect.mock.calls.length, 0);
+      assert.deepStrictEqual(logger.error.mock.calls[0].arguments, ['Upstream proxy error: Certificate "Upstream proxy" is revoked']);
+      assert.deepStrictEqual(clientSocket.write.mock.calls[0].arguments[0], 'HTTP/1.1 502 Bad Gateway\r\n\r\n');
+      assert.strictEqual(clientSocket.end.mock.calls.length, 1);
     });
 
     it('should default upstream https proxy port to 80 when not specified and add credentials', async () => {
