@@ -128,6 +128,8 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   OIBus, avec sa propre recherche, pour être consultée hors ligne.
 - Interface revue : les connecteurs, requêtes d'historique et éléments se créent et se modifient par étapes, les pages
   de détail montrent le résumé des paramètres, et les colonnes des tableaux peuvent être redimensionnées.
+- L'[**image Docker**](./installation/installation.mdx) est deux fois plus légère, construite sur une base distroless, et
+  `docker stop` laisse OIBus s'arrêter proprement au lieu de le tuer.
 
 ## Corrections {#fixes}
 
@@ -154,6 +156,10 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
 ## Avant la mise à niveau {#before-upgrading}
 
 - **Sauvegardez le dossier de données** d'OIBus : les migrations ne sont pas réversibles.
+- **Docker** : l'image ne contient plus de shell ni de gestionnaire de paquets. Les commandes lancées dans le conteneur
+  (`docker exec ... sh`) ne fonctionnent plus, et une image ajoutant des paquets système (`FROM ghcr.io/optimistiksas/oibus`
+  puis `RUN apt-get install ...`) doit désormais partir de sa propre base et y copier OIBus
+  (`COPY --from=ghcr.io/optimistiksas/oibus:<tag> /app/OIBus /app/OIBus`).
 - **Vérifiez les transformateurs de vos connecteurs North** : les données qu'un connecteur North recevait sans
   transformateur passent par un transformateur équivalent lors de la mise à niveau, mais désormais, les données sans
   transformateur sont abandonnées.
