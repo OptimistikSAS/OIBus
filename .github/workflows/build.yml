@@ -451,9 +451,16 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 1
     steps:
+      # The Docker job is the last one of the release: it is skipped when a build failed, which reports a failure
       - name: Slack notification
-        uses: kpritam/slack-job-status-action@54eea0dd141dd572d7fbbe96416e9c5d8ba57976 # v1
+        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
         with:
-          job-status: ${{ needs.docker.result }}
-          slack-bot-token: ${{ secrets.SLACK_BOT_TOKEN }}
-          channel: oibus-ci
+          method: chat.postMessage
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          errors: true
+          payload: |
+            channel: oibus-ci
+            attachments:
+              - title: "${{ needs.docker.result == 'success' && 'SUCCESS' || needs.docker.result == 'cancelled' && 'CANCELLED' || 'FAILURE' }} [ ${{ github.event.repository.name }} ] : [ ${{ github.workflow }} ] : [ ${{ github.ref_name }} ]"
+                text: "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+                color: "${{ needs.docker.result == 'success' && '#00FF00' || needs.docker.result == 'cancelled' && '#EE6F47' || '#FF0000' }}"
