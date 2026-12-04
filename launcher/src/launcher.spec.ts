@@ -262,6 +262,21 @@ describe('Launcher', () => {
       assert.deepStrictEqual(mockChild.killMock.mock.calls[0].arguments, ['SIGINT']);
     });
 
+    it('cancels the started timer so that nothing keeps the launcher running', async () => {
+      const launcher = createAndTrackLauncher(workDir, updateDir, backupDir, configDir, false, []);
+      const oibusPath = path.resolve(workDir, 'oibus');
+      fs.mkdirSync(workDir, { recursive: true });
+      fs.writeFileSync(oibusPath, 'binary');
+      mock.method(cp, 'spawn', () => new MockChildProcess());
+      const handleOibusStartedMock = mock.method(launcher, 'handleOibusStarted', () => Promise.resolve());
+
+      await launcher.start();
+      launcher.stop();
+      mock.timers.tick(30000);
+
+      assert.strictEqual(handleOibusStartedMock.mock.calls.length, 0);
+    });
+
     it('handles stop when no child exists', () => {
       const launcher = createAndTrackLauncher(workDir, updateDir, backupDir, configDir, false, []);
       assert.doesNotThrow(() => launcher.stop());
