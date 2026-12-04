@@ -6,7 +6,7 @@
     // code running with the secrets of the workflows. Renovate pins new ones and updates SHA and comment together.
     "helpers:pinGitHubActionDigests"
   ],
-  // Releases are built from stable: only the image digests are updated there (see the end of packageRules)
+  // Releases are built from stable: it gets the non-breaking updates only (see the end of packageRules)
   "baseBranches": ["main", "stable"],
   "labels": ["dependencies"],
 
@@ -199,19 +199,21 @@
     },
 
     // ── Stable branch ─────────────────────────────────────────────────────
-    // Releases are built from stable, which main only reaches at a minor or
-    // major release: without its own updates, a patch release would publish
-    // an image on stale base images. Nothing else is updated on stable.
+    // Patch releases are built from stable, which main only reaches at a
+    // minor or major release: it gets the same updates as main (same groups,
+    // schedule and release age, in PRs against stable) but the breaking ones.
+    // Declared last, so that no rule above enables them again.
     {
       "matchBaseBranches": ["stable"],
+      "matchUpdateTypes": ["major"],
       "enabled": false
     },
+    // Before 1.0, a minor update can break the API (e.g. @oibus/* packages)
     {
       "matchBaseBranches": ["stable"],
-      "matchManagers": ["dockerfile"],
-      "matchFileNames": ["build/docker/Dockerfile"],
-      "matchUpdateTypes": ["digest"],
-      "enabled": true
+      "matchCurrentVersion": "<1.0.0",
+      "matchUpdateTypes": ["minor"],
+      "enabled": false
     }
   ]
 }
