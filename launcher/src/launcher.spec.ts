@@ -277,6 +277,31 @@ describe('Launcher', () => {
       assert.strictEqual(handleOibusStartedMock.mock.calls.length, 0);
     });
 
+    it('cancels the started timer of a previous start when OIBus restarted within its delay', async () => {
+      const launcher = createAndTrackLauncher(workDir, updateDir, backupDir, configDir, false, []);
+      const oibusPath = path.resolve(workDir, 'oibus');
+      fs.mkdirSync(workDir, { recursive: true });
+      fs.writeFileSync(oibusPath, 'binary');
+      const mockChildren: Array<MockChildProcess> = [];
+      mock.method(cp, 'spawn', () => {
+        const child = new MockChildProcess();
+        mockChildren.push(child);
+        return child;
+      });
+      const handleOibusStartedMock = mock.method(launcher, 'handleOibusStarted', () => Promise.resolve());
+
+      await launcher.start();
+      mock.timers.tick(10000);
+      // OIBus exits by itself (a restart asked from the interface): the launcher starts it again
+      const closeListener = mockChildren[0].rawListeners('close').at(-1) as (code: number | null) => Promise<void>;
+      await closeListener(0);
+      assert.strictEqual(mockChildren.length, 2);
+      launcher.stop();
+      mock.timers.tick(30000);
+
+      assert.strictEqual(handleOibusStartedMock.mock.calls.length, 0);
+    });
+
     it('handles stop when no child exists', () => {
       const launcher = createAndTrackLauncher(workDir, updateDir, backupDir, configDir, false, []);
       assert.doesNotThrow(() => launcher.stop());

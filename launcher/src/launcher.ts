@@ -107,10 +107,7 @@ export default class Launcher {
     this.stopping = true;
     // A pending timer would keep the launcher running up to its delay once OIBus has stopped (past the stop timeout
     // of Docker or of a service manager, which then kill it). The backups it removes are removed on the next start.
-    if (this.startedTimeout) {
-      clearTimeout(this.startedTimeout);
-      this.startedTimeout = null;
-    }
+    this.clearStartedTimeout();
     if (this.child) {
       this.child.kill('SIGINT');
       this.child = null;
