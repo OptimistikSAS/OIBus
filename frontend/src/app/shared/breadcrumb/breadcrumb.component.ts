@@ -305,11 +305,11 @@ export class BreadcrumbComponent {
         }
       );
     }
-    // Handle logs route
-    else if (url.startsWith('/logs')) {
+    // Handle the Monitoring page and its tabs
+    else if (url.startsWith('/monitoring')) {
       breadcrumbs.push({
-        label: 'nav.logs',
-        route: '/logs',
+        label: 'nav.monitoring',
+        route: '/monitoring',
         translateKey: true
       });
     }

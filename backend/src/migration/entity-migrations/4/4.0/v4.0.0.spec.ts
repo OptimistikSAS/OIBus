@@ -56,6 +56,7 @@ import {
   replaceFileTransformer,
   replaceIpFiltersByAllowedAddresses,
   replaceIsoAndIgnoreTransformers,
+  replaceMaxNumberOfLogsByLogRetention,
   replaceRawResampling,
   replaceTimeValuesByRecordLists,
   reworkRegistrationPermissions,
@@ -84,13 +85,7 @@ const caching = {
   caching_archive_enabled: false,
   caching_archive_retention_duration: 0
 };
-const HTTPS_COLUMNS = [
-  'https_enabled',
-  'https_certificate_source',
-  'https_certificate_id',
-  'https_certificate_path',
-  'https_private_key_path'
-];
+const HTTPS_COLUMNS = ['https_enabled', 'https_certificate_id'];
 
 const oldOptions = {
   pointIdColumn: 'reference',
@@ -2509,10 +2504,7 @@ describe('Entity migration v4.0.0: addHttpsSettings', () => {
     }
     const row = await db('engines').where('id', 'test-engine-id').first();
     assert.strictEqual(row.https_enabled, 0);
-    assert.strictEqual(row.https_certificate_source, 'store');
     assert.strictEqual(row.https_certificate_id, null);
-    assert.strictEqual(row.https_certificate_path, null);
-    assert.strictEqual(row.https_private_key_path, null);
   });
 
   it('should drop the https columns on down', async () => {
@@ -6255,7 +6247,6 @@ describe('Entity migration v4.0.0: addCertificatePurposesAndRevocation', () => {
       proxy_port: 9000,
       oibus_version: '3.9.0',
       https_enabled: 1,
-      https_certificate_source: 'store',
       https_certificate_id: 'client-eku-web-server'
     });
     await db('south_connectors').insert({
@@ -6356,5 +6347,63 @@ describe('Entity migration v4.0.0: addMetricsRetention', () => {
 
     assert.ok(!(await columnNames(db, 'engines')).includes('metrics_retention_duration'));
     assert.strictEqual((await db('engines').select('id')).length, 1);
+  });
+});
+
+describe('Entity migration v4.0.0: replaceMaxNumberOfLogsByLogRetention', () => {
+  const harness = createMigrationSchemaHarness({
+    buildSchema: db => buildSchemaBeforeStep(replaceMaxNumberOfLogsByLogRetention, db)
+  });
+  let db: Knex;
+
+  before(() => harness.before());
+  after(() => harness.after());
+
+  beforeEach(async () => {
+    await harness.beforeEach();
+    db = harness.getDb();
+    await db('engines').insert({
+      id: 'test-engine-id',
+      name: 'Test Engine',
+      port: 2223,
+      auth_token_duration: '7d',
+      log_console_level: 'silent',
+      log_file_level: 'silent',
+      log_file_max_file_size: 50,
+      log_file_number_of_files: 5,
+      log_database_level: 'silent',
+      log_database_max_number_of_logs: 100000,
+      log_loki_level: 'silent',
+      log_loki_interval: 60,
+      log_oia_level: 'silent',
+      log_oia_interval: 10,
+      proxy_enabled: 0,
+      proxy_port: 9000,
+      oibus_version: '3.9.0',
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z'
+    });
+  });
+  afterEach(() => harness.afterEach());
+
+  it('should keep the logs for a number of days by level instead of a number of logs', async () => {
+    await replaceMaxNumberOfLogsByLogRetention(db);
+
+    const engine = await db('engines').where('id', 'test-engine-id').first();
+    assert.strictEqual(engine.log_database_error_retention, 90);
+    assert.strictEqual(engine.log_database_info_retention, 30);
+    assert.strictEqual(engine.log_database_debug_retention, 7);
+    assert.strictEqual(engine.log_database_trace_retention, 1);
+    assert.ok(!('log_database_max_number_of_logs' in engine));
+  });
+
+  it('should restore the maximum number of logs on down', async () => {
+    await runStepsFrom(replaceMaxNumberOfLogsByLogRetention, db);
+    await down(db);
+
+    const columns = await columnNames(db, 'engines');
+    assert.ok(columns.includes('log_database_max_number_of_logs'));
+    assert.ok(!columns.includes('log_database_error_retention'));
+    assert.strictEqual((await db('engines').first('log_database_max_number_of_logs')).log_database_max_number_of_logs, 100000);
   });
 });

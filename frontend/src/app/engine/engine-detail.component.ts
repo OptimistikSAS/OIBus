@@ -27,6 +27,7 @@ import { TransformerService } from '../services/transformer.service';
 import { AuditHistoryModalComponent } from '../shared/audit-history-modal/audit-history-modal.component';
 import { ConfirmationService } from '../shared/confirmation.service';
 import { LogLevelsEnumPipe } from '../shared/log-levels-enum.pipe';
+import { isLogRetentionUsed, LOG_RETENTIONS } from '../shared/log-retention';
 import { ModalService } from '../shared/modal.service';
 import { NotificationService } from '../shared/notification.service';
 import { pollMetrics } from '../shared/polling';
@@ -46,7 +47,7 @@ function orFallback<T>(values: Observable<T>, fallback: T): Observable<T> {
 }
 
 /** The loggers of the engine, in the order they are displayed */
-const LOGGERS = ['console', 'file', 'database', 'loki', 'syslog', 'oia'] as const;
+const LOGGERS = ['database', 'oia', 'file', 'loki', 'syslog', 'console'] as const;
 
 @Component({
   selector: 'oib-engine-detail',
@@ -110,14 +111,11 @@ export class EngineDetailComponent {
   readonly revokedCertificates = computed(() => this.certificates().length - this.activeCertificates().length);
   /** The number of certificates in use which expire soon or have expired */
   readonly certificatesToRenew = computed(() => this.certificates().filter(needsRenewal).length);
-  /** What the web server serves HTTPS with: the name of its certificate of the store or the path of its certificate file */
+  /** The name of the certificate of the store the web server serves HTTPS with */
   readonly httpsCertificate = computed(() => {
     const https = this.engineSettings()?.webServer.https;
     if (!https?.enabled) {
       return null;
-    }
-    if (https.certificateSource === 'file') {
-      return https.certificatePath;
     }
     return this.certificates().find(certificate => certificate.id === https.certificateId)?.name ?? https.certificateId;
   });
@@ -141,6 +139,17 @@ export class EngineDetailComponent {
       return [];
     }
     return LOGGERS.map(key => ({ key, level: logger[key].level })).filter(({ level }) => level !== 'silent');
+  });
+  /** The retention of the levels OIBus keeps logs of */
+  readonly logRetention = computed(() => {
+    const database = this.engineSettings()?.logger.database;
+    if (!database) {
+      return [];
+    }
+    return LOG_RETENTIONS.filter(retention => isLogRetentionUsed(retention, database.level)).map(retention => ({
+      retention,
+      days: database.retention[retention]
+    }));
   });
   readonly restarting = new ObservableState();
   readonly exporting = new ObservableState();

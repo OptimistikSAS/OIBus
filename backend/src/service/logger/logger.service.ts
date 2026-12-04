@@ -183,16 +183,14 @@ class LoggerService {
       level: engineSettings.logger.file.level
     });
 
-    if (engineSettings.logger.database.maxNumberOfLogs > 0) {
-      targets.push({
-        target: path.join(__dirname, './sqlite-transport.js'),
-        options: {
-          filename: path.resolve(this._folder, LOG_DB_NAME),
-          maxNumberOfLogs: engineSettings.logger.database.maxNumberOfLogs
-        },
-        level: engineSettings.logger.database.level
-      });
-    }
+    targets.push({
+      target: path.join(__dirname, './sqlite-transport.js'),
+      options: {
+        filename: path.resolve(this._folder, LOG_DB_NAME),
+        retention: engineSettings.logger.database.retention
+      },
+      level: engineSettings.logger.database.level
+    });
 
     if (registration && registration.status === 'REGISTERED' && engineSettings.logger.oia.level !== 'silent') {
       targets.push({

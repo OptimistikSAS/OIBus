@@ -1,6 +1,6 @@
 import { SouthItemSettings } from '../../shared/model/connector/south-settings.model';
 import { AllowedAddress, AuthTokenDuration, ContentEndpointSettings, WebServerHttpsSettings } from '../../shared/model/domain/engine.model';
-import { LogLevel } from '../../shared/model/domain/logs.model';
+import { LogLevel, LogRetention } from '../../shared/model/domain/logs.model';
 
 import { HistoryQueryItemEntity } from './histor-query.model';
 import { SouthConnectorItemEntity } from './south-connector.model';
@@ -46,7 +46,7 @@ export interface EngineSettings extends BaseEntity {
     };
     database: {
       level: LogLevel;
-      maxNumberOfLogs: number;
+      retention: LogRetention;
     };
     loki: {
       level: LogLevel;
@@ -84,7 +84,7 @@ export interface EngineLoggerCommand {
   metricsRetentionDuration: number | null;
   console: { level: LogLevel };
   file: { level: LogLevel; maxFileSize: number; numberOfFiles: number };
-  database: { level: LogLevel; maxNumberOfLogs: number };
+  database: { level: LogLevel; retention: LogRetention };
   loki: { level: LogLevel; interval: number; address: string | null; username: string | null; password: string | null };
   oia: { level: LogLevel; interval: number };
   syslog: { level: LogLevel; host: string | null; port: number; protocol: 'udp4' | 'tcp' };

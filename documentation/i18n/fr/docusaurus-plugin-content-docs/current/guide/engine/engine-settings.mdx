@@ -32,21 +32,17 @@ l'utilisateur ne doive se reconnecter. Les valeurs disponibles sont **1 heure**,
 
 Un nouvel OIBus sert l'interface web et l'API en HTTPS, avec un certificat auto-signé qu'il génère dans le
 [magasin de certificats](./certificates.md) à son premier démarrage (nommé **OIBus web server**). Un OIBus mis à jour
-depuis une version antérieure à 4.0 continue de servir en HTTP. **Servir en HTTPS** choisit le protocole, avec l'un de
-ces certificats :
-
-- **Magasin de certificats** : un certificat du [magasin de certificats](./certificates.md), généré par OIBus
-  (auto-signé) ou importé avec sa clé privée.
-- **Fichiers** : un fichier de certificat et un fichier de clé privée sur la machine d'OIBus, au format PEM. Le fichier
-  de certificat peut être suivi de sa chaîne de certification, et la clé privée ne doit pas être chiffrée. Un chemin
-  relatif est résolu depuis le dossier de données d'OIBus.
+depuis une version antérieure à 4.0 continue de servir en HTTP. **Servir en HTTPS** choisit le protocole, et
+**Certificat** le certificat du [magasin de certificats](./certificates.md) présenté aux navigateurs : généré par OIBus
+(auto-signé) ou importé avec sa clé privée et sa chaîne de certification. Seul un certificat actif destiné à
+l'authentification serveur peut être choisi, et un nouveau peut être généré ou importé depuis la liste.
 
 À l'enregistrement, OIBus vérifie que le certificat et sa clé privée peuvent être chargés et correspondent, et rejette
 les paramètres sinon. Le serveur web redémarre ensuite et la page redirige vers la nouvelle adresse `https://`. Un
 navigateur avertit d'un certificat auto-signé tant qu'il n'est pas approuvé.
 
 :::note
-Si le certificat ne peut plus être chargé au démarrage du serveur web (son fichier a été supprimé, ou sa clé privée
+Si le certificat ne peut plus être chargé au démarrage du serveur web (il a été supprimé, ou sa clé privée
 manque), OIBus sert en HTTP et journalise une erreur, afin que l'interface web reste accessible pour corriger les
 paramètres. Un certificat du magasin régénéré ou réimporté pendant son utilisation n'est appliqué qu'au redémarrage du
 serveur web.
@@ -183,6 +179,29 @@ Si vous utilisez un [North OIAnalytics](../north-connectors/oianalytics.md) avec
 
 ## Paramètres de journalisation {#logging-parameters}
 
+Les paramètres de journalisation définissent ce qu'OIBus conserve dans son dossier de données (ses logs, le journal
+d'audit et l'historique des métriques, affichés sur la page [Supervision](./monitoring.mdx)) et où ses logs sont aussi
+envoyés.
+
+### Logs d'OIBus {#oibus-logs}
+
+OIBus conserve ses logs dans une base de données SQLite locale, affichés dans l'onglet **Journaux** de la page
+[Supervision](./monitoring.mdx) et sur la page de chaque connecteur et requête historique. **Niveau des logs OIBus**
+définit le [niveau](#log-levels) le moins critique conservé : **Silencieux** n'en conserve aucun.
+
+**Rétention des logs** définit le nombre de jours pendant lesquels les logs sont conservés, par niveau, les plus
+verbeux étant en général conservés le moins longtemps :
+
+| Logs                      | Rétention par défaut |
+| ------------------------- | -------------------- |
+| Erreurs et avertissements | 90 jours             |
+| Info                      | 30 jours             |
+| Debug                     | 7 jours              |
+| Trace                     | 1 jour               |
+
+Seule la rétention des niveaux conservés est affichée. Les logs plus anciens sont supprimés toutes les heures. Quelle
+que soit leur rétention, OIBus conserve au plus 2 000 000 logs : au-delà, les plus anciens sont supprimés.
+
 ### Rétention du journal d'audit {#audit-log-retention}
 
 **Durée de conservation des journaux d'audit** définit le nombre de jours pendant lesquels les entrées de la
@@ -257,12 +276,6 @@ OIAnalytics. Ces paramètres sont ignorés si OIBus n'est pas enregistré.
 Les journaux sont envoyés par lots de 500, ou à l'intervalle défini quand il en vient moins. Tant qu'OIAnalytics est
 injoignable ou lent, OIBus garde jusqu'à 10 000 journaux à envoyer : au-delà, les plus anciens sont abandonnés, et leur
 nombre est écrit dans la console.
-
-#### Base de données {#database}
-
-Enregistre les journaux dans une **base de données SQLite** locale. Consultez-les dans l'onglet **Journaux** d'OIBus.
-Définissez un **Nombre maximal de logs** pour empêcher la base de données de grossir excessivement. Les anciens
-journaux sont automatiquement purgés.
 
 #### Fichier {#file}
 

@@ -267,7 +267,7 @@ describe('OIAnalyticsCommandRepository', () => {
       commandContent: {
         console: { level: 'info' },
         file: { level: 'info', maxFileSize: 50, numberOfFiles: 5 },
-        database: { level: 'info', maxNumberOfLogs: 10000 },
+        database: { level: 'info', retention: { error: 90, info: 30, debug: 7, trace: 1 } },
         loki: { level: 'info', interval: 60, address: '', username: '', password: '' },
         oia: { level: 'info', interval: 60 }
       } as never

@@ -2357,21 +2357,13 @@
       },
       "https": "HTTPS",
       "https-enabled": "启用 HTTPS",
-      "certificate-source": "证书来源",
-      "certificate-sources": {
-        "store": "证书存储",
-        "file": "文件"
-      },
       "certificate": "证书",
       "no-certificate": "证书存储中没有证书：请从列表中创建一个证书，或在本页的证书部分导入一个证书。",
-      "certificate-path": "证书文件",
-      "private-key-path": "私钥文件",
       "content-endpoint": "内容端点",
       "content-endpoint-enabled": "启用内容端点",
       "content-endpoint-hint": "允许外部系统通过 OIBus API（/api/content）向 North 推送文件和 JSON 内容。禁用后，这些调用将被拒绝，OIBus API 也不会作为转换器来源提供。",
       "content-endpoint-allowed-addresses": "内容端点允许的地址",
       "content-endpoint-allowed-addresses-hint": "允许推送内容的远程地址，将代替 Web 服务器的允许地址进行检查。始终允许本地连接。",
-      "file-hint": "PEM 文件（证书后可附带其 CA 链，私钥不能加密）。相对路径从 OIBus 数据文件夹解析。",
       "allowed-addresses-hint": "允许访问 OIBus Web 界面和 API（内容端点除外）的远程地址。始终允许本地连接。地址可以是 IP 地址（192.168.1.10）或 CIDR 表示法的地址范围（192.168.1.0/24、fd00::/8）。",
       "protocol": "协议"
     },
@@ -2396,35 +2388,51 @@
       "audit-retention-duration-hint": "审计日志条目在被清除前保留的天数。0 表示永久保留。",
       "metrics-retention-duration": "指标历史保留期",
       "metrics-retention-duration-hint": "指标历史（引擎、记录的警告和错误、连接器）在被清除前保留的天数。0 表示永久保留。",
+      "level": "级别",
+      "interval": "发送间隔",
+      "retention": "本地保留",
+      "retention-hint": "OIBus 在其数据文件夹中保存并在监控页面上显示的内容：其日志、审计日志和指标历史。",
       "console": {
-        "level": "控制台级别"
+        "title": "控制台",
+        "level": "控制台级别",
+        "hint": "写入 OIBus 进程标准输出的日志。"
       },
       "file": {
+        "title": "文件",
         "level": "文件级别",
+        "hint": "写入数据文件夹的 logs 文件夹中的日志文件（journal.log），达到最大大小时轮换。",
         "max-file-size": "最大文件大小",
         "number-of-files": "文件数量"
       },
       "database": {
-        "title": "数据库",
-        "level": "数据库级别",
-        "max-number-of-logs": "最大日志数量"
+        "level": "OIBus 日志级别",
+        "retention": "日志保留",
+        "retention-hint": "日志按级别保留的时长：更早的日志每小时删除一次。",
+        "error": "错误和警告",
+        "info": "信息",
+        "debug": "调试",
+        "trace": "跟踪"
       },
       "loki": {
+        "title": "Loki",
         "level": "Loki 级别",
-        "interval": "Loki 间隔",
-        "address": "Loki 地址",
-        "username": "Loki 用户名",
-        "password": "Loki 密码"
+        "hint": "推送到 Loki 服务器的日志。",
+        "address": "URL",
+        "username": "用户名",
+        "password": "密码"
       },
       "oia": {
+        "title": "OIAnalytics",
         "level": "OIAnalytics 级别",
-        "interval": "OIAnalytics 间隔"
+        "hint": "OIBus 注册后发送到 OIAnalytics 的日志。"
       },
       "syslog": {
+        "title": "Syslog",
         "level": "Syslog 级别",
-        "host": "Syslog 主机",
-        "port": "Syslog 端口",
-        "protocol": "Syslog 协议"
+        "hint": "发送到 syslog 服务器的日志。",
+        "host": "主机",
+        "port": "端口",
+        "protocol": "协议"
       },
       "loggers": "日志器",
       "all-silent": "所有日志器均为静默",
@@ -3349,7 +3357,6 @@
     }
   },
   "audit": {
-    "title": "审计",
     "none": "未找到审计日志",
     "history-modal": {
       "title": "审计历史",
@@ -4138,7 +4145,11 @@
     }
   },
   "monitoring": {
-    "title": "监控",
+    "tabs": {
+      "metrics": "指标",
+      "logs": "日志",
+      "audit": "审计"
+    },
     "truncated-markers": "图表上仅标记了该时间范围内最近的 {{ count }} 次配置更改。",
     "top-entities": "{{ title }}（前 {{ count }} 个，共 {{ total }} 个）",
     "sections": {
@@ -4162,14 +4173,12 @@
     "north-list": "North",
     "south-list": "South",
     "history-queries": "历史查询",
-    "logs": "日志",
     "monitoring": "监控",
     "about": "关于",
     "version": "版本：{{ version }}",
     "account": {
       "logout": "注销",
       "settings": "设置",
-      "audit": "审计",
       "title": "账户"
     },
     "tooltips": {

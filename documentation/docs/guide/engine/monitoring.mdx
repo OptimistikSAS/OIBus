@@ -4,12 +4,23 @@ sidebar_position: 8
 
 # Monitoring
 
-The **Monitoring** page (in the top menu, next to **Logs**) shows the [metrics history](./engine-settings.mdx#metrics-history-retention)
-kept by OIBus as charts over a time range: how OIBus and its machine behaved, the warnings and errors logged, how much
-data the connectors retrieved and sent, and how far the history queries went. It helps to find when a problem started
-and what changed at that time.
+The **Monitoring** page (in the top menu) shows what OIBus keeps of its activity, in three tabs:
 
-## Time Range {#time-range}
+- **Metrics**: the [metrics history](./engine-settings.mdx#metrics-history-retention) as charts over a time range
+- **Logs**: the [logs kept by OIBus](./engine-settings.mdx#oibus-logs), searched by date, level, connector, item or
+  message (see [First access](../installation/first-access.mdx#logs))
+- **Audit**: the [audit trail](./audit-trail.mdx#the-audit-page) of the configuration changes
+
+The address of each tab (`/monitoring/metrics`, `/monitoring/logs`, `/monitoring/audit`) keeps its search, and can be
+bookmarked or shared.
+
+## Metrics {#metrics}
+
+The **Metrics** tab charts the metrics history over a time range: how OIBus and its machine behaved, the warnings and
+errors logged, how much data the connectors retrieved and sent, and how far the history queries went. It helps to find
+when a problem started and what changed at that time.
+
+### Time Range {#time-range}
 
 Choose the time range at the top of the page: the last hour, 6 hours, 24 hours (the default), 7 days or 30 days, or a
 **Custom** range between two dates. **Refresh** reads the range again, up to now. The range is kept in the address of
@@ -23,7 +34,7 @@ are shown in your timezone, a 2-hour period may start at 01:00, and a day at mid
 
 Reading a long range of the history of many connectors takes longer: prefer the shorter ranges on a large instance.
 
-## Charts {#charts}
+### Charts {#charts}
 
 Hover over a chart to read the values under the cursor in its legend. The instants are shown in the timezone of your
 user.
@@ -40,7 +51,7 @@ A chart shows one line per connector or history query, deleted ones being named 
 with the smallest values are added up into **Others**; where values cannot be added up (progress, delivery delay),
 only the eight largest are shown, the title telling how many there are.
 
-## Configuration Changes {#configuration-changes}
+### Configuration Changes {#configuration-changes}
 
 The changes recorded by the [audit trail](./audit-trail.mdx) are marked on the time axis of the charts by a dashed
 line: hover over it to see what changed, who changed it and when. A slowdown or an increase of errors right after a

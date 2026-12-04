@@ -133,6 +133,26 @@ describe('Repository with populated database', () => {
       assert.strictEqual(countScope(), 0);
     });
 
+    it('should delete the logs of some levels logged before a date, the oldest first and at most a given number', () => {
+      const scopeId = 'expiring-scope';
+      const insert = database.prepare(`INSERT INTO logs (timestamp, level, scope_type, scope_id, message) VALUES (?, ?, 'north', ?, ?);`);
+      insert.run('2020-01-01T00:00:00.000Z', 'warn', scopeId, 'old warning');
+      insert.run('2020-01-02T00:00:00.000Z', 'error', scopeId, 'old error');
+      insert.run('2020-01-03T00:00:00.000Z', 'info', scopeId, 'old info');
+      insert.run('2020-02-01T00:00:00.000Z', 'error', scopeId, 'recent error');
+      const messages = () =>
+        (
+          database.prepare(`SELECT message FROM logs WHERE scope_id = ? ORDER BY timestamp;`).all(scopeId) as Array<{ message: string }>
+        ).map(row => row.message);
+
+      assert.strictEqual(repository.deleteOlderThan(['error', 'warn'], '2020-01-15T00:00:00.000Z', 1), 1);
+      assert.deepStrictEqual(messages(), ['old error', 'old info', 'recent error']);
+      assert.strictEqual(repository.deleteOlderThan(['error', 'warn'], '2020-01-15T00:00:00.000Z', 10), 1);
+      assert.deepStrictEqual(messages(), ['old info', 'recent error']);
+
+      database.prepare(`DELETE FROM logs WHERE scope_id = ?;`).run(scopeId);
+    });
+
     it('should delete logs', async () => {
       const deletedCount = repository.delete(1);
       assert.strictEqual(deletedCount, 1);

@@ -1,0 +1,18 @@
+<div class="oib-padded-container">
+  <div class="oib-page-header">
+    <h1 id="title" translate="nav.monitoring"></h1>
+  </div>
+  <nav class="nav nav-tabs mb-3" id="monitoring-tabs">
+    @for (tab of tabs; track tab) {
+      <a
+        class="nav-link"
+        [id]="tab + '-tab'"
+        [routerLink]="tab"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        [translate]="'monitoring.tabs.' + tab"
+      ></a>
+    }
+  </nav>
+  <router-outlet />
+</div>

@@ -69,13 +69,7 @@ const documentationMarker = '<!doctype html><html><body>documentation placeholde
 let createdDocumentationMarker = false;
 const realSetTimeout = setTimeout;
 
-const HTTPS_SETTINGS: WebServerHttpsSettings = {
-  enabled: true,
-  certificateSource: 'file',
-  certificateId: null,
-  certificatePath: 'oibus.crt',
-  privateKeyPath: 'oibus.key'
-};
+const HTTPS_SETTINGS: WebServerHttpsSettings = { enabled: true, certificateId: 'certificateId' };
 
 async function buildSelfSignedCredentials(): Promise<{ cert: string; key: string }> {
   const { certificate, privateKey } = await createTestCertificate('localhost');
@@ -220,8 +214,8 @@ describe('WebServer', () => {
     await assert.doesNotReject(() => webServer.stop());
   });
 
-  it('start() should be a no-op if app is null (before init)', async () => {
-    await assert.doesNotReject(() => webServer.start());
+  it('start() should be a no-op if app is null (before init)', () => {
+    assert.doesNotThrow(() => webServer.start());
   });
 
   it('should return 401 for unauthenticated API calls', async () => {
@@ -268,7 +262,7 @@ describe('WebServer', () => {
   it('should serve HTTPS with the certificate of its settings', async () => {
     const localPort = TEST_PORT + 22;
     const credentials = await buildSelfSignedCredentials();
-    oIBusService.getWebServerCredentials.mock.mockImplementation(async () => credentials);
+    oIBusService.getWebServerCredentials.mock.mockImplementation(() => credentials);
     const localServer = buildWebServer(localPort, HTTPS_SETTINGS);
     try {
       await localServer.init();
@@ -284,7 +278,7 @@ describe('WebServer', () => {
 
   it('should fall back to HTTP when the HTTPS certificate cannot be loaded', async () => {
     const localPort = TEST_PORT + 23;
-    oIBusService.getWebServerCredentials.mock.mockImplementation(async () => {
+    oIBusService.getWebServerCredentials.mock.mockImplementation(() => {
       throw new OIBusValidationError('Certificate "certificateId" not found');
     });
     const localServer = buildWebServer(localPort, HTTPS_SETTINGS);

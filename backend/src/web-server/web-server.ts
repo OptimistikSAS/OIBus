@@ -107,7 +107,7 @@ export default class WebServer {
     return this._settings;
   }
 
-  async init(): Promise<void> {
+  init(): void {
     this.oIBusService.loggerEvent.on('updated', (logger: ILogger) => {
       this._logger = logger;
     });
@@ -116,7 +116,7 @@ export default class WebServer {
       this._settings = settings;
       this.allowLists = toAllowLists(settings);
       await this.stop();
-      await this.start();
+      this.start();
     });
 
     // The allowed addresses and the content endpoint settings apply to the next requests, without restarting the web server
@@ -319,7 +319,7 @@ export default class WebServer {
     this.app.use(this.handleBodyParserErrors.bind(this));
     this.app.use(this.setupErrorHandling());
 
-    await this.start();
+    this.start();
   }
 
   private setupRequestLogging(): express.RequestHandler {
@@ -404,10 +404,10 @@ export default class WebServer {
     };
   }
 
-  async start(): Promise<void> {
+  start(): void {
     if (!this.app) return;
 
-    const credentials = await this.getHttpsCredentials();
+    const credentials = this.getHttpsCredentials();
     const protocol = credentials ? 'HTTPS' : 'HTTP';
     const server = credentials ? Https.createServer(credentials, this.app) : Http.createServer(this.app);
     server.once('error', (error: Error) => {
@@ -421,13 +421,13 @@ export default class WebServer {
 
   /**
    * The certificate and private key to serve HTTPS with, or null to serve HTTP. When HTTPS is enabled but its certificate
-   * can't be loaded anymore (e.g. its file was removed since the settings were saved), the web server falls back to HTTP:
+   * can't be loaded anymore (e.g. it was deleted from the store since the settings were saved), the web server falls back to HTTP:
    * the UI must stay reachable to fix the settings.
    */
-  private async getHttpsCredentials(): Promise<{ cert: string; key: string } | null> {
+  private getHttpsCredentials(): { cert: string; key: string } | null {
     if (!this._settings.https.enabled) return null;
     try {
-      return await this.oIBusService.getWebServerCredentials(this._settings.https);
+      return this.oIBusService.getWebServerCredentials(this._settings.https);
     } catch (error: unknown) {
       this.logger.error(`Could not load the HTTPS certificate, the web server falls back to HTTP: ${(error as Error).message}`);
       return null;

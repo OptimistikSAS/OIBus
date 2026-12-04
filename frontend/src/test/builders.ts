@@ -119,7 +119,7 @@ export function buildEngineSettings(overrides: Partial<EngineSettingsDTO> = {}):
     webServer: {
       port: 2223,
       authTokenDuration: '7d',
-      https: { enabled: false, certificateSource: 'store', certificateId: null, certificatePath: null, privateKeyPath: null },
+      https: { enabled: false, certificateId: null },
       allowedAddresses: [],
       contentEndpoint: { enabled: false, allowedAddresses: [] }
     },
@@ -134,7 +134,7 @@ export function buildEngineSettings(overrides: Partial<EngineSettingsDTO> = {}):
     logger: {
       console: { level: 'silent' },
       file: { level: 'trace', maxFileSize: 50, numberOfFiles: 5 },
-      database: { level: 'silent', maxNumberOfLogs: 100_000 },
+      database: { level: 'silent', retention: { error: 90, info: 30, debug: 7, trace: 1 } },
       loki: { level: 'error', interval: 60, address: 'http://loki:3100', username: 'loki-user', password: 'loki-password' },
       oia: { level: 'silent', interval: 10 },
       syslog: { level: 'silent', host: '', port: 514, protocol: 'udp4' }

@@ -21,47 +21,25 @@
     </div>
     <h5 class="oib-section-title" translate="engine.web-server-settings.https"></h5>
     <div class="form-group">
-      <div class="form-check form-switch padded">
+      <div class="form-check form-switch">
         <input formControlName="httpsEnabled" id="https-enabled" type="checkbox" class="form-check-input" />
         <label class="form-check-label" for="https-enabled" translate="engine.web-server-settings.https-enabled"></label>
       </div>
     </div>
     @if (httpsEnabled()) {
       <div class="form-group">
-        <label class="form-label" for="certificate-source" translate="engine.web-server-settings.certificate-source"></label>
-        <select class="form-select" id="certificate-source" formControlName="certificateSource">
-          @for (option of certificateSourceOptions; track option.value) {
-            <option [ngValue]="option.value" [translate]="option.labelKey"></option>
-          }
-        </select>
+        <label class="form-label" for="certificate-id" translate="engine.web-server-settings.certificate"></label>
+        <oib-select-or-create
+          formControlName="certificateId"
+          inputId="certificate-id"
+          [options]="certificates()"
+          [creator]="certificateCreator"
+        />
+        <val-errors controlName="certificateId" />
+        @if (certificates().length === 0) {
+          <div class="form-text" translate="engine.web-server-settings.no-certificate"></div>
+        }
       </div>
-      @if (certificateSource() === 'store') {
-        <div class="form-group">
-          <label class="form-label" for="certificate-id" translate="engine.web-server-settings.certificate"></label>
-          <oib-select-or-create
-            formControlName="certificateId"
-            inputId="certificate-id"
-            [options]="certificates()"
-            [creator]="certificateCreator"
-          />
-          <val-errors controlName="certificateId" />
-          @if (certificates().length === 0) {
-            <div class="form-text" translate="engine.web-server-settings.no-certificate"></div>
-          }
-        </div>
-      } @else {
-        <div class="form-group">
-          <label class="form-label" for="certificate-path" translate="engine.web-server-settings.certificate-path"></label>
-          <input formControlName="certificatePath" id="certificate-path" class="form-control" />
-          <val-errors controlName="certificatePath" />
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="private-key-path" translate="engine.web-server-settings.private-key-path"></label>
-          <input formControlName="privateKeyPath" id="private-key-path" class="form-control" />
-          <val-errors controlName="privateKeyPath" />
-          <div class="form-text" translate="engine.web-server-settings.file-hint"></div>
-        </div>
-      }
     }
     <h5 class="oib-section-title" translate="engine.allowed-addresses.title"></h5>
     @if (ignoreAllowedAddresses()) {
@@ -72,7 +50,7 @@
 
     <h5 class="oib-section-title" translate="engine.web-server-settings.content-endpoint"></h5>
     <div class="form-group">
-      <div class="form-check form-switch padded">
+      <div class="form-check form-switch">
         <input formControlName="contentEndpointEnabled" id="enable-content-endpoint" type="checkbox" class="form-check-input" />
         <label
           class="form-check-label"

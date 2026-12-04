@@ -60,7 +60,7 @@ const engineSettings: EngineSettingsDTO = {
   logger: {
     console: { level: 'silent' },
     file: { level: 'info', maxFileSize: 50, numberOfFiles: 5 },
-    database: { level: 'info', maxNumberOfLogs: 100000 },
+    database: { level: 'info', retention: { error: 90, info: 30, debug: 7, trace: 1 } },
     loki: { level: 'silent', interval: 60, address: '', username: '', password: '' },
     oia: { level: 'silent', interval: 10 },
     syslog: { level: 'silent', host: '', port: 514, protocol: 'udp4' }

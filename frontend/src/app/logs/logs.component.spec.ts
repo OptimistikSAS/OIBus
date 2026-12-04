@@ -21,7 +21,6 @@ import { LogsComponent } from './logs.component';
 class LogsComponentTester {
   readonly fixture = TestBed.createComponent(LogsComponent);
   readonly root = page.elementLocator(this.fixture.nativeElement);
-  readonly title = this.root.getByRole('heading', { level: 1 });
   readonly searchAreaToggle = this.root.getByCss('.accordion-button');
   readonly form = this.root.getByCss('form');
   readonly searchButton = this.form.getByRole('button', { name: 'Search', exact: true });
@@ -148,7 +147,6 @@ describe('LogsComponent', () => {
       logService.search.mockReturnValue(of(emptyPage<LogDTO>()));
       const tester = await createTester();
 
-      await expect.element(tester.title).toHaveTextContent('Logs');
       await expect.element(tester.emptyMessage).toBeInTheDocument();
       await expect.element(tester.rows).not.toBeInTheDocument();
     });
@@ -519,7 +517,6 @@ describe('LogsComponent', () => {
 
       await expect.element(tester.rows).toHaveLength(3);
       expect(logService.search).toHaveBeenCalledExactlyOnceWith({ ...URL_CRITERIA, scopeTypes: ['north'], scopeIds: ['north1'] });
-      await expect.element(tester.title).not.toBeInTheDocument();
       // no scope column
       await expect.element(tester.headers).toHaveLength(5);
       await expect.element(tester.cells(0)).toHaveLength(5);

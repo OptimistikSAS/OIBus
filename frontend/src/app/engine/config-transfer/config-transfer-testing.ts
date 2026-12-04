@@ -78,7 +78,7 @@ export const configImportPreview: ConfigImportPreviewDTO = {
           metricsRetentionDuration: 30,
           console: { level: 'info' },
           file: { level: 'debug', maxFileSize: 50, numberOfFiles: 5 },
-          database: { level: 'info', maxNumberOfLogs: 100_000 },
+          database: { level: 'info', retention: { error: 90, info: 30, debug: 7, trace: 1 } },
           loki: { level: 'silent', interval: 60, address: 'http://loki:3100', username: 'oibus', password: '' },
           oia: { level: 'silent', interval: 10 },
           syslog: { level: 'warn', host: 'syslog.example.com', port: 514, protocol: 'udp4' }
