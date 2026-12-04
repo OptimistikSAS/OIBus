@@ -225,6 +225,37 @@ describe('OIBusSettingsSummaryComponent', () => {
     expect(keys({ mode: 'ha', minAge: 1000 })).toEqual([mode]);
   });
 
+  test('should summarize the settings of a proxy that apply', () => {
+    const attribute: OIBusObjectAttribute = {
+      ...settingsAttribute,
+      enablingConditions: [],
+      attributes: [
+        {
+          type: 'proxy',
+          key: 'proxy',
+          translationKey: 'configuration.oibus.manifest.proxy.title',
+          validators: [],
+          displayProperties: { visible: true, wrapInBox: true }
+        }
+      ]
+    };
+    const proxy = { enabled: true, url: 'http://proxy:3128', username: 'user', password: '', certificateValidation: 'trusted' };
+    const summary = (value: Record<string, unknown>, applyEnablingConditions: boolean) =>
+      summarizeSettings(attribute, value, { translateService: TestBed.inject(TranslateService), applyEnablingConditions });
+    const keys = (setting: SettingSummary) => (setting.kind === 'group' ? setting.settings.map(child => child.labelKey) : []);
+
+    const [group] = summary({ proxy }, true);
+    expect(group.labelKey).toBe('configuration.oibus.manifest.proxy.title');
+    expect(keys(group)).toEqual([
+      'configuration.oibus.manifest.proxy.enabled',
+      'configuration.oibus.manifest.proxy.url',
+      'configuration.oibus.manifest.proxy.username',
+      'configuration.oibus.manifest.proxy.password'
+    ]);
+    expect(keys(summary({ proxy }, false)[0])).toContain('configuration.oibus.manifest.proxy.certificate-validation.title');
+    expect(summary({ proxy: null }, true)).toEqual([]);
+  });
+
   test('should flag the settings with an error', async () => {
     const tester = new OIBusSettingsSummaryComponentTester();
 

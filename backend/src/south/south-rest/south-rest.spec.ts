@@ -43,7 +43,7 @@ const createConfiguration = (): SouthConnectorEntity<SouthRestSettings, SouthRes
     test: { endpoint: '/health', method: 'GET', successCode: 200 },
     timeout: 15,
     proxy: {
-      useProxy: false
+      enabled: false
     }
   },
   groups: [],
@@ -715,25 +715,25 @@ describe('SouthRestAPI connector', () => {
 
   it('should not get proxy if proxy url is not specified', () => {
     configure(settings => {
-      settings.proxy.useProxy = true;
+      settings.proxy.enabled = true;
     });
     assert.throws(() => south['getProxyOptions'](), new Error('Proxy URL not specified'));
   });
 
   it('should get proxy', () => {
     configure(settings => {
-      settings.proxy.useProxy = true;
-      settings.proxy.proxyUrl = 'http://localhost:8080/';
+      settings.proxy.enabled = true;
+      settings.proxy.url = 'http://localhost:8080/';
     });
     assert.deepStrictEqual(south['getProxyOptions'](), { url: 'http://localhost:8080/' });
   });
 
   it('should get proxy with auth', () => {
     configure(settings => {
-      settings.proxy.useProxy = true;
-      settings.proxy.proxyUrl = 'http://localhost:8080/';
-      settings.proxy.proxyUsername = 'username';
-      settings.proxy.proxyPassword = 'password';
+      settings.proxy.enabled = true;
+      settings.proxy.url = 'http://localhost:8080/';
+      settings.proxy.username = 'username';
+      settings.proxy.password = 'password';
     });
     assert.deepStrictEqual(south['getProxyOptions'](), {
       url: 'http://localhost:8080/',

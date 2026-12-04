@@ -166,7 +166,7 @@ const models: TsoaRoute.Models = {
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "OIBusAttributeType": {
         "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["string"]},{"dataType":"enum","enums":["number"]},{"dataType":"enum","enums":["boolean"]},{"dataType":"enum","enums":["object"]},{"dataType":"enum","enums":["instant"]},{"dataType":"enum","enums":["string-select"]},{"dataType":"enum","enums":["secret"]},{"dataType":"enum","enums":["code"]},{"dataType":"enum","enums":["scan-mode"]},{"dataType":"enum","enums":["transformer-array"]},{"dataType":"enum","enums":["certificate"]},{"dataType":"enum","enums":["timezone"]},{"dataType":"enum","enums":["field-process"]},{"dataType":"enum","enums":["array"]}],"validators":{}},
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["string"]},{"dataType":"enum","enums":["number"]},{"dataType":"enum","enums":["boolean"]},{"dataType":"enum","enums":["object"]},{"dataType":"enum","enums":["instant"]},{"dataType":"enum","enums":["string-select"]},{"dataType":"enum","enums":["secret"]},{"dataType":"enum","enums":["code"]},{"dataType":"enum","enums":["scan-mode"]},{"dataType":"enum","enums":["transformer-array"]},{"dataType":"enum","enums":["certificate"]},{"dataType":"enum","enums":["timezone"]},{"dataType":"enum","enums":["field-process"]},{"dataType":"enum","enums":["proxy"]},{"dataType":"enum","enums":["array"]}],"validators":{}},
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "OIBusAttributeValidatorType": {
@@ -329,6 +329,27 @@ const models: TsoaRoute.Models = {
         "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusObjectDisplayProperties": {
+        "dataType": "refObject",
+        "properties": {
+            "visible": {"dataType":"boolean","required":true},
+            "wrapInBox": {"dataType":"boolean","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusProxyAttribute": {
+        "dataType": "refObject",
+        "properties": {
+            "type": {"dataType":"enum","enums":["proxy"],"required":true},
+            "key": {"dataType":"string","required":true},
+            "translationKey": {"dataType":"string","required":true},
+            "validators": {"dataType":"array","array":{"dataType":"refObject","ref":"OIBusAttributeValidator"},"required":true},
+            "displayProperties": {"ref":"OIBusObjectDisplayProperties","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "OIBusArrayAttribute": {
         "dataType": "refObject",
         "properties": {
@@ -345,7 +366,7 @@ const models: TsoaRoute.Models = {
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "OIBusAttribute": {
         "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"ref":"OIBusObjectAttribute"},{"ref":"OIBusStringAttribute"},{"ref":"OIBusCodeAttribute"},{"ref":"OIBusStringSelectAttribute"},{"ref":"OIBusSecretAttribute"},{"ref":"OIBusNumberAttribute"},{"ref":"OIBusBooleanAttribute"},{"ref":"OIBusInstantAttribute"},{"ref":"OIBusScanModeAttribute"},{"ref":"OIBusCertificateAttribute"},{"ref":"OIBusTimezoneAttribute"},{"ref":"OIBusFieldProcessAttribute"},{"ref":"OIBusArrayAttribute"}],"validators":{}},
+        "type": {"dataType":"union","subSchemas":[{"ref":"OIBusObjectAttribute"},{"ref":"OIBusStringAttribute"},{"ref":"OIBusCodeAttribute"},{"ref":"OIBusStringSelectAttribute"},{"ref":"OIBusSecretAttribute"},{"ref":"OIBusNumberAttribute"},{"ref":"OIBusBooleanAttribute"},{"ref":"OIBusInstantAttribute"},{"ref":"OIBusScanModeAttribute"},{"ref":"OIBusCertificateAttribute"},{"ref":"OIBusTimezoneAttribute"},{"ref":"OIBusFieldProcessAttribute"},{"ref":"OIBusProxyAttribute"},{"ref":"OIBusArrayAttribute"}],"validators":{}},
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "OIBusEnablingCondition": {
@@ -355,15 +376,6 @@ const models: TsoaRoute.Models = {
             "referralPathFromRoot": {"dataType":"string","required":true},
             "values": {"dataType":"array","array":{"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"double"},{"dataType":"boolean"},{"dataType":"enum","enums":[null]}]},"required":true},
             "operator": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["EQUALS"]},{"dataType":"enum","enums":["CONTAINS"]},{"dataType":"enum","enums":["NOT_EQUAL"]}]},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusObjectDisplayProperties": {
-        "dataType": "refObject",
-        "properties": {
-            "visible": {"dataType":"boolean","required":true},
-            "wrapInBox": {"dataType":"boolean","required":true},
         },
         "additionalProperties": false,
     },
@@ -2550,6 +2562,24 @@ const models: TsoaRoute.Models = {
         "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["basic"]},{"dataType":"enum","enums":["aad-client-secret"]},{"dataType":"enum","enums":["aad-certificate"]}],"validators":{}},
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "ProxyCertificateValidation": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["standard"]},{"dataType":"enum","enums":["trusted"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "ProxySettings": {
+        "dataType": "refObject",
+        "properties": {
+            "enabled": {"dataType":"boolean","required":true},
+            "url": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
+            "username": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
+            "password": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
+            "certificateValidation": {"ref":"ProxyCertificateValidation"},
+            "trustedCertificateId": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "SouthOIAnalyticsSettingsSpecificSettings": {
         "dataType": "refObject",
         "properties": {
@@ -2564,10 +2594,7 @@ const models: TsoaRoute.Models = {
             "clientSecret": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
             "certificateId": {"dataType":"string"},
             "scope": {"dataType":"string"},
-            "useProxy": {"dataType":"boolean","required":true},
-            "proxyUrl": {"dataType":"string"},
-            "proxyUsername": {"dataType":"string"},
-            "proxyPassword": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
+            "proxy": {"ref":"ProxySettings","required":true},
         },
         "additionalProperties": false,
     },
@@ -3642,17 +3669,6 @@ const models: TsoaRoute.Models = {
         "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "SouthRestSettingsProxy": {
-        "dataType": "refObject",
-        "properties": {
-            "useProxy": {"dataType":"boolean","required":true},
-            "proxyUrl": {"dataType":"string"},
-            "proxyUsername": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
-            "proxyPassword": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "SouthRestSettingsTestMethod": {
         "dataType": "refAlias",
         "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["GET"]},{"dataType":"enum","enums":["POST"]},{"dataType":"enum","enums":["PUT"]}],"validators":{}},
@@ -3677,7 +3693,7 @@ const models: TsoaRoute.Models = {
             "trustedCertificateId": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
             "timeout": {"dataType":"double","required":true},
             "authentication": {"ref":"SouthRestSettingsAuthentication","required":true},
-            "proxy": {"ref":"SouthRestSettingsProxy","required":true},
+            "proxy": {"ref":"ProxySettings","required":true},
             "test": {"ref":"SouthRestSettingsTest","required":true},
         },
         "additionalProperties": false,
@@ -7050,10 +7066,7 @@ const models: TsoaRoute.Models = {
             "folder": {"dataType":"string","required":true},
             "accessKey": {"dataType":"string","required":true},
             "secretKey": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "useProxy": {"dataType":"boolean","required":true},
-            "proxyUrl": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
-            "proxyUsername": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
-            "proxyPassword": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
+            "proxy": {"ref":"ProxySettings","required":true},
         },
         "additionalProperties": false,
     },
@@ -7143,10 +7156,7 @@ const models: TsoaRoute.Models = {
             "tenantId": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
             "clientId": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
             "clientSecret": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
-            "useProxy": {"dataType":"boolean","required":true},
-            "proxyUrl": {"dataType":"string"},
-            "proxyUsername": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
-            "proxyPassword": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
+            "proxy": {"ref":"ProxySettings","required":true},
         },
         "additionalProperties": false,
     },
@@ -7189,10 +7199,7 @@ const models: TsoaRoute.Models = {
             "certificateId": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
             "dataFormat": {"ref":"NorthAzureDataExplorerSettingsDataFormat","required":true},
             "ingestionMappingName": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "useProxy": {"dataType":"boolean","required":true},
-            "proxyUrl": {"dataType":"string"},
-            "proxyUsername": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
-            "proxyPassword": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
+            "proxy": {"ref":"ProxySettings","required":true},
         },
         "additionalProperties": false,
     },
@@ -7383,10 +7390,7 @@ const models: TsoaRoute.Models = {
             "clientSecret": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
             "certificateId": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
             "scope": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
-            "useProxy": {"dataType":"boolean","required":true},
-            "proxyUrl": {"dataType":"string"},
-            "proxyUsername": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
-            "proxyPassword": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
+            "proxy": {"ref":"ProxySettings","required":true},
         },
         "additionalProperties": false,
     },
@@ -7514,17 +7518,6 @@ const models: TsoaRoute.Models = {
         "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "NorthRESTSettingsProxy": {
-        "dataType": "refObject",
-        "properties": {
-            "useProxy": {"dataType":"boolean","required":true},
-            "proxyUrl": {"dataType":"string"},
-            "proxyUsername": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
-            "proxyPassword": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "NorthRESTSettingsQueryParams": {
         "dataType": "refObject",
         "properties": {
@@ -7571,7 +7564,7 @@ const models: TsoaRoute.Models = {
             "sendAs": {"ref":"NorthRESTSettingsSendAs","required":true},
             "successCode": {"dataType":"double","required":true},
             "authentication": {"ref":"NorthRESTSettingsAuthentication","required":true},
-            "proxy": {"ref":"NorthRESTSettingsProxy","required":true},
+            "proxy": {"ref":"ProxySettings","required":true},
             "queryParams": {"dataType":"array","array":{"dataType":"refObject","ref":"NorthRESTSettingsQueryParams"},"required":true},
             "headers": {"dataType":"array","array":{"dataType":"refObject","ref":"NorthRESTSettingsHeaders"},"required":true},
             "test": {"ref":"NorthRESTSettingsTest","required":true},

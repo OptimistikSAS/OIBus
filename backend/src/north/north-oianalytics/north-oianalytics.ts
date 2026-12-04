@@ -88,7 +88,8 @@ export default class NorthOIAnalytics extends NorthConnector<NorthOIAnalyticsSet
             false,
             this.oIAnalyticsRegistrationRepository.get()!,
             this.connector.settings.specificSettings,
-            this.connector.settings.timeout * 1000
+            this.connector.settings.timeout * 1000,
+            this.certificateService
           ),
     (presented, status) => this.serverIdentityVerifier.refuse(presented, status)
   );
@@ -131,7 +132,8 @@ export default class NorthOIAnalytics extends NorthConnector<NorthOIAnalyticsSet
       registrationSettings,
       this.connector.settings.specificSettings,
       (url, options) => this.request(url, options),
-      false
+      false,
+      this.certificateService
     );
     return { items: [] };
   }

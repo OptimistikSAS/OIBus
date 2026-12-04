@@ -93,7 +93,7 @@ describe('NorthOIAnalytics', () => {
         authentication: 'basic',
         accessKey: 'user',
         secretKey: 'pass',
-        useProxy: false
+        proxy: { enabled: false }
       }
     });
     certificateService = createMock<CertificateService>();
@@ -121,12 +121,14 @@ describe('NorthOIAnalytics', () => {
     await north.testConnection();
 
     assert.strictEqual(utilsOIAnalyticsMocks.testOIAnalyticsConnection.mock.calls.length, 1);
-    const [useOiaModule, registration, specificSettings, request, acceptNotRegistered] =
+    const [useOiaModule, registration, specificSettings, request, acceptNotRegistered, trustStore] =
       utilsOIAnalyticsMocks.testOIAnalyticsConnection.mock.calls[0].arguments;
     assert.deepStrictEqual(
       [useOiaModule, registration, specificSettings, acceptNotRegistered],
       [configuration.settings.useOiaModule, testData.oIAnalytics.registration.completed, configuration.settings.specificSettings, false]
     );
+    // the certificates of the store the specific settings select
+    assert.strictEqual(trustStore, certificateService);
     // the request validates the certificate of OIAnalytics
     await (request as (url: URL, options: HttpRequestUtils.ReqOptions) => Promise<HttpRequestUtils.ReqResponse>)(
       new URL('http://localhost:4200/status'),

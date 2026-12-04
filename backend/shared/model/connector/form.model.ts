@@ -15,6 +15,7 @@ export const OIBUS_ATTRIBUTE_TYPES = [
   'certificate', // Certificate upload/selection field
   'timezone', // Timezone selection field
   'field-process', // Operations processing the values of a field (upper case, substring, date time conversion...)
+  'proxy', // The proxy the requests go through (URL, credentials, validation of the certificate of an https:// proxy)
   'array', // Array of objects
   'object' // Group of related attributes
 ] as const;
@@ -486,6 +487,22 @@ export interface OIBusFieldProcessAttribute extends BaseOIBusDisplayableAttribut
 }
 
 /**
+ * The proxy the requests of a connector go through: a `ProxySettings` (see `proxy.model.ts`), with whether it is used, its
+ * URL, its credentials, and how the certificate of an `https://` proxy is validated. Shown as a group of its own.
+ */
+export interface OIBusProxyAttribute extends BaseOIBusAttribute {
+  /**
+   * The type of this attribute (always "proxy").
+   */
+  type: 'proxy';
+
+  /**
+   * Display properties of the group.
+   */
+  displayProperties: OIBusObjectDisplayProperties;
+}
+
+/**
  * Union type representing all possible OIBus form attributes.
  * Includes both displayable attributes and array/object containers.
  */
@@ -502,6 +519,7 @@ export type OIBusAttribute =
   | OIBusCertificateAttribute
   | OIBusTimezoneAttribute
   | OIBusFieldProcessAttribute
+  | OIBusProxyAttribute
   | OIBusArrayAttribute;
 
 /**

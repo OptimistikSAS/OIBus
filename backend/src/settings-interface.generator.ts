@@ -18,6 +18,7 @@ const TRANSFORMER_SETTINGS_DESTINATION_PATH = 'shared/model/connector/transforme
 const SCAN_MODE_IMPORT = 'import { ScanModeDTO } from "../api/scan-mode.model";';
 const TIMEZONE_IMPORT = "import { Timezone } from '../common/types';\n";
 const FIELD_OPERATION_IMPORT = "import { FieldOperation } from './field-process.model';\n";
+const PROXY_SETTINGS_IMPORT = "import { ProxySettings } from './proxy.model';\n";
 
 type ConnectorType = 'South' | 'North';
 
@@ -271,6 +272,10 @@ export function generateInterface(
         // Empty for no operation: never null nor left out
         typesToGenerate.imports.add(FIELD_OPERATION_IMPORT);
         attributes.push({ key: setting.key, type: 'Array<FieldOperation>', nullable: false, undefinable: false });
+        break;
+      case 'proxy':
+        typesToGenerate.imports.add(PROXY_SETTINGS_IMPORT);
+        attributes.push({ key: setting.key, type: 'ProxySettings', ...checkIfNullableOrUndefined(setting, settings.enablingConditions) });
         break;
       case 'array':
         attributes.push({

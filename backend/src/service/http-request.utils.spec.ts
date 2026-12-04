@@ -396,6 +396,25 @@ describe('HTTPRequest Service', () => {
       ]);
     });
 
+    it('should validate the certificate of an https:// proxy with the TLS options of the proxy', async () => {
+      const proxyTls = { ca: ['proxy certificate'] };
+      const tls = { ca: ['trusted certificate'] };
+
+      await HTTPRequest(testUrl, { proxy: { url: 'https://proxy:3128', tls: proxyTls }, tls });
+
+      assert.deepStrictEqual((undiciModule.ProxyAgent as ReturnType<typeof mock.fn>).mock.calls[0].arguments, [
+        { uri: 'https://proxy:3128', requestTls: tls, proxyTls }
+      ]);
+    });
+
+    it('should keep an agent by the TLS options of the proxy', async () => {
+      await HTTPRequest(testUrl, { proxy: { url: 'https://proxy:3128', tls: { ca: ['first certificate'] } } });
+      await HTTPRequest(testUrl, { proxy: { url: 'https://proxy:3128', tls: { ca: ['first certificate'] } } });
+      await HTTPRequest(testUrl, { proxy: { url: 'https://proxy:3128', tls: { ca: ['second certificate'] } } });
+
+      assert.strictEqual((undiciModule.ProxyAgent as ReturnType<typeof mock.fn>).mock.calls.length, 2);
+    });
+
     it('should configure ProxyAgent with Basic auth', async () => {
       const options: ReqOptions = {
         proxy: {

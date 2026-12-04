@@ -12,23 +12,7 @@ const manifest: NorthConnectorManifest = {
       visible: true,
       wrapInBox: false
     },
-    enablingConditions: [
-      {
-        referralPathFromRoot: 'useProxy',
-        targetPathFromRoot: 'proxyUrl',
-        values: [true]
-      },
-      {
-        referralPathFromRoot: 'useProxy',
-        targetPathFromRoot: 'proxyUsername',
-        values: [true]
-      },
-      {
-        referralPathFromRoot: 'useProxy',
-        targetPathFromRoot: 'proxyPassword',
-        values: [true]
-      }
-    ],
+    enablingConditions: [],
     validators: [],
     attributes: [
       {
@@ -111,10 +95,9 @@ const manifest: NorthConnectorManifest = {
         }
       },
       {
-        type: 'boolean',
-        key: 'useProxy',
-        translationKey: 'configuration.oibus.manifest.north.aws-s3.use-proxy',
-        defaultValue: false,
+        type: 'proxy',
+        key: 'proxy',
+        translationKey: 'configuration.oibus.manifest.proxy.title',
         validators: [
           {
             type: 'REQUIRED',
@@ -122,44 +105,8 @@ const manifest: NorthConnectorManifest = {
           }
         ],
         displayProperties: {
-          row: 2,
-          columns: 3,
-          displayInViewMode: true
-        }
-      },
-      {
-        type: 'string',
-        key: 'proxyUrl',
-        translationKey: 'configuration.oibus.manifest.north.aws-s3.proxy-url',
-        defaultValue: null,
-        validators: [],
-        displayProperties: {
-          row: 2,
-          columns: 3,
-          displayInViewMode: true
-        }
-      },
-      {
-        type: 'string',
-        key: 'proxyUsername',
-        translationKey: 'configuration.oibus.manifest.north.aws-s3.proxy-username',
-        defaultValue: null,
-        validators: [],
-        displayProperties: {
-          row: 2,
-          columns: 3,
-          displayInViewMode: true
-        }
-      },
-      {
-        type: 'secret',
-        key: 'proxyPassword',
-        translationKey: 'configuration.oibus.manifest.north.aws-s3.proxy-password',
-        validators: [],
-        displayProperties: {
-          row: 2,
-          columns: 3,
-          displayInViewMode: true
+          visible: true,
+          wrapInBox: true
         }
       }
     ]

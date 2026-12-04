@@ -24,6 +24,7 @@ import {
   toNewSqlItemSettings,
   toNoneResamplingItemSettings,
   toOIAnalyticsItemFileOptions,
+  toProxySettings,
   toRecordListTransformerOptions,
   upgrade,
   usesRemoteAgent,
@@ -1159,6 +1160,71 @@ describe('4.0.0 config upgrade', () => {
       assert.strictEqual(toCertificateValidation('console', 'north', { acceptUnauthorized: true }), null);
       assert.strictEqual(toCertificateValidation('rest', 'south', { host: 'https://h', certificateValidation: 'standard' }), null);
       assert.strictEqual(toCertificateValidation('rest', 'south', null), null);
+    });
+  });
+
+  describe('proxy settings of the connectors', () => {
+    const proxy = (settings: Record<string, unknown>) => ({
+      enabled: false,
+      url: null,
+      username: null,
+      password: null,
+      certificateValidation: 'standard',
+      trustedCertificateId: null,
+      ...settings
+    });
+
+    it('groups the proxy settings of the connectors at the root of their settings', () => {
+      assert.deepStrictEqual(
+        toProxySettings('aws-s3', 'north', {
+          bucket: 'b',
+          useProxy: true,
+          proxyUrl: 'https://proxy:3128',
+          proxyUsername: 'user',
+          proxyPassword: 'encrypted'
+        }),
+        { bucket: 'b', proxy: proxy({ enabled: true, url: 'https://proxy:3128', username: 'user', password: 'encrypted' }) }
+      );
+      assert.deepStrictEqual(toProxySettings('azure-data-explorer', 'north', { clusterUrl: 'u', useProxy: false }), {
+        clusterUrl: 'u',
+        proxy: proxy({})
+      });
+    });
+
+    it('keeps a URL without scheme as the http:// one it was used as', () => {
+      assert.deepStrictEqual(toProxySettings('azure-blob', 'north', { useProxy: true, proxyUrl: 'proxy:3128' }), {
+        proxy: proxy({ enabled: true, url: 'http://proxy:3128' })
+      });
+    });
+
+    it('replaces the proxy group of the REST connectors', () => {
+      assert.deepStrictEqual(
+        toProxySettings('rest', 'south', { host: 'https://h', proxy: { useProxy: true, proxyUrl: 'http://proxy', proxyUsername: null } }),
+        { host: 'https://h', proxy: proxy({ enabled: true, url: 'http://proxy' }) }
+      );
+      assert.deepStrictEqual(toProxySettings('rest', 'north', { host: 'https://h', proxy: { useProxy: false } }), {
+        host: 'https://h',
+        proxy: proxy({})
+      });
+    });
+
+    it('groups the proxy settings in the specific settings of the OIAnalytics connectors', () => {
+      assert.deepStrictEqual(
+        toProxySettings('oianalytics', 'north', {
+          useOiaModule: false,
+          specificSettings: { host: 'https://h', useProxy: true, proxyUrl: 'http://proxy' }
+        }),
+        { useOiaModule: false, specificSettings: { host: 'https://h', proxy: proxy({ enabled: true, url: 'http://proxy' }) } }
+      );
+      assert.strictEqual(toProxySettings('oianalytics', 'south', { useOiaModule: true, specificSettings: null }), null);
+    });
+
+    it('leaves the other connectors, and the settings already converted', () => {
+      assert.strictEqual(toProxySettings('console', 'north', { useProxy: true }), null);
+      assert.strictEqual(toProxySettings('aws-s3', 'south', { useProxy: true }), null);
+      assert.strictEqual(toProxySettings('aws-s3', 'north', { proxy: proxy({}) }), null);
+      assert.strictEqual(toProxySettings('rest', 'south', { proxy: proxy({}) }), null);
+      assert.strictEqual(toProxySettings('rest', 'south', null), null);
     });
   });
 

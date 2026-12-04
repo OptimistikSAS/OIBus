@@ -42,6 +42,7 @@ import {
   OldSqlItemSettings,
   POINT_SOUTH_TYPES,
   PREFIXING_NORTH_TYPES,
+  PROXY_SETTINGS_HOLDERS,
   RAW_RESAMPLING_SOUTH_TYPES,
   RECORD_LIST_TO_CSV_FUNCTION_NAME,
   RECORD_LIST_TO_OIANALYTICS_FUNCTION_NAME,
@@ -65,6 +66,7 @@ import {
   toOIAnalyticsItemFileOptions,
   toOPCUANorthSettings,
   toOPCUASouthSettings,
+  toProxySettings,
   toRecordListTransformerOptions,
   toSetpointTransformerOptions,
   usesRemoteAgent,
@@ -156,6 +158,7 @@ export const STEPS: Array<(knex: Knex) => Promise<void>> = [
   addTrustedCertificates,
   useTrustedCertificates,
   addCertificatePurposesAndRevocation,
+  groupProxySettings,
   addMetricsRetention,
   replaceMaxNumberOfLogsByLogRetention
 ];
@@ -2704,5 +2707,28 @@ export async function addCertificatePurposesAndRevocation(knex: Knex): Promise<v
     await knex(CERTIFICATES_TABLE)
       .where('id', certificate.id)
       .update({ purposes: JSON.stringify(purposes) });
+  }
+}
+
+/**
+ * The proxy settings of the connectors become a `proxy` group (see `toProxySettings` in the config upgrade), for the
+ * connectors and the history queries. Runs after the secrets were encrypted again, at their former place.
+ */
+export async function groupProxySettings(knex: Knex): Promise<void> {
+  for (const [table, typeColumn, side, settingsColumn] of [
+    [SOUTH_CONNECTORS_TABLE, 'type', 'south', 'settings'],
+    [NORTH_CONNECTORS_TABLE, 'type', 'north', 'settings'],
+    [HISTORY_QUERIES_TABLE, 'south_type', 'south', 'south_settings'],
+    [HISTORY_QUERIES_TABLE, 'north_type', 'north', 'north_settings']
+  ] as const) {
+    const types = Object.keys(PROXY_SETTINGS_HOLDERS[side]);
+    for (const row of await knex(table).select('id', typeColumn, settingsColumn).whereIn(typeColumn, types)) {
+      const converted = toProxySettings(row[typeColumn], side, JSON.parse(row[settingsColumn]));
+      if (converted) {
+        await knex(table)
+          .where('id', row.id)
+          .update({ [settingsColumn]: JSON.stringify(converted) });
+      }
+    }
   }
 }

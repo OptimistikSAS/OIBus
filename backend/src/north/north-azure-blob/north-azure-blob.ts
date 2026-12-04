@@ -1,16 +1,22 @@
 import { ReadStream } from 'node:fs';
 
-import type { ProxySettings } from '@azure/core-rest-pipeline/dist/browser';
+import type { PipelineOptions } from '@azure/core-rest-pipeline';
 import { ClientSecretCredential, DefaultAzureCredential } from '@azure/identity';
-import { BlobServiceClient, StorageSharedKeyCredential } from '@azure/storage-blob';
-import { DataLakeServiceClient, StorageSharedKeyCredential as DataLakeStorageSharedKeyCredential } from '@azure/storage-file-datalake';
+import { BlobServiceClient, StoragePipelineOptions, StorageSharedKeyCredential } from '@azure/storage-blob';
+import {
+  DataLakeServiceClient,
+  StoragePipelineOptions as DataLakePipelineOptions,
+  StorageSharedKeyCredential as DataLakeStorageSharedKeyCredential
+} from '@azure/storage-file-datalake';
 
 import { NorthAzureBlobSettings } from '../../../shared/model/connector/north-settings.model';
 import { CacheMetadata, OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
 
 import { NorthConnectorEntity } from '../../model/north-connector.model';
 import type CacheService from '../../service/cache/cache.service';
+import type CertificateService from '../../service/certificate.service';
 import { encryptionService } from '../../service/encryption.service';
+import { createProxyAgent } from '../../service/proxy.utils';
 import NorthConnector from '../north-connector';
 
 const TEST_FILE = 'oibus-azure-test.txt';
@@ -19,7 +25,11 @@ export default class NorthAzureBlob extends NorthConnector<NorthAzureBlobSetting
   private blobClient: BlobServiceClient | null = null;
   private dataLakeClient: DataLakeServiceClient | null = null;
 
-  constructor(connector: NorthConnectorEntity<NorthAzureBlobSettings>, cacheService: CacheService) {
+  constructor(
+    connector: NorthConnectorEntity<NorthAzureBlobSettings>,
+    cacheService: CacheService,
+    private readonly certificateService: CertificateService
+  ) {
     super(connector, cacheService);
   }
 
@@ -69,43 +79,10 @@ export default class NorthAzureBlob extends NorthConnector<NorthAzureBlobSetting
     };
   }
 
-  parseProxyUrl(url: string): { proxyHost: string; proxyPort: number } {
-    const splitUrl = url.split(':');
-    if (splitUrl.length === 1) {
-      return { proxyHost: splitUrl[0], proxyPort: 80 };
-    } else if (splitUrl.length === 2) {
-      if (splitUrl[0].startsWith('https')) {
-        // case https://1.2.3.4
-        return { proxyHost: url, proxyPort: 443 };
-      } else if (splitUrl[0].startsWith('http')) {
-        // case http://1.2.3.4
-        return { proxyHost: url, proxyPort: 80 };
-      } else {
-        // case 1.2.3.4:3198
-        return { proxyHost: `http://${splitUrl[0]}`, proxyPort: parseInt(splitUrl[1]) };
-      }
-    } else if (splitUrl.length === 3) {
-      // case http://1.2.3.4:8080
-      return { proxyHost: `${splitUrl[0]}:${splitUrl[1]}`, proxyPort: parseInt(splitUrl[2]) };
-    } else {
-      throw new Error(`Bad proxy url ${url}`);
-    }
-  }
-
   prepareConnection(settings: NorthAzureBlobSettings): void {
     this.logger.info(
       `Connecting to ${settings.useADLS ? 'Azure Data Lake Storage' : 'Azure Blob Storage'} for the account ${settings.account} and the container ${settings.container} using ${settings.authentication} authentication`
     );
-    let proxyOptions: ProxySettings | undefined = undefined;
-    if (settings.useProxy) {
-      const { proxyHost, proxyPort } = this.parseProxyUrl(settings.proxyUrl!);
-      proxyOptions = {
-        host: proxyHost,
-        port: proxyPort,
-        username: settings.proxyUsername || undefined,
-        password: encryptionService.decryptText(settings.proxyPassword) || undefined
-      };
-    }
     const url = settings.useADLS
       ? settings.useCustomUrl
         ? `${settings.customUrl}`
@@ -113,27 +90,30 @@ export default class NorthAzureBlob extends NorthConnector<NorthAzureBlobSetting
       : settings.useCustomUrl
         ? `${settings.customUrl}`
         : `https://${settings.account}.blob.core.windows.net`;
+    // The storage clients hand their options to the pipeline of @azure/core-rest-pipeline, which sends every request with
+    // its `agent` (its proxy policy then leaves the request as it is): the agent connects to the proxy as its settings tell,
+    // and forwards the requests to an http:// storage (a custom URL) as the proxy policy did, rather than tunnelling them
+    const proxyAgent = createProxyAgent(settings.proxy, this.certificateService, /^http:\/\//i.test(url) ? 'http' : 'https');
+    const proxyOptions: StoragePipelineOptions & DataLakePipelineOptions & Pick<PipelineOptions, 'agent'> = proxyAgent
+      ? { agent: proxyAgent }
+      : {};
     switch (settings.authentication) {
       case 'sas-token':
         const decryptedToken = encryptionService.decryptText(settings.sasToken!);
         if (settings.useADLS) {
-          this.dataLakeClient = new DataLakeServiceClient(`${url}?${decryptedToken}`, undefined, { proxyOptions });
+          this.dataLakeClient = new DataLakeServiceClient(`${url}?${decryptedToken}`, undefined, proxyOptions);
         } else {
-          this.blobClient = new BlobServiceClient(`${url}?${decryptedToken}`, undefined, { proxyOptions });
+          this.blobClient = new BlobServiceClient(`${url}?${decryptedToken}`, undefined, proxyOptions);
         }
         break;
       case 'access-key':
         const decryptedAccessKey = encryptionService.decryptText(settings.accessKey!);
         if (settings.useADLS) {
           const dataLakeSharedKeyCredential = new DataLakeStorageSharedKeyCredential(settings.account!, decryptedAccessKey);
-          this.dataLakeClient = new DataLakeServiceClient(url, dataLakeSharedKeyCredential, {
-            proxyOptions
-          });
+          this.dataLakeClient = new DataLakeServiceClient(url, dataLakeSharedKeyCredential, proxyOptions);
         } else {
           const blobSharedKeyCredential = new StorageSharedKeyCredential(settings.account!, decryptedAccessKey);
-          this.blobClient = new BlobServiceClient(url, blobSharedKeyCredential, {
-            proxyOptions
-          });
+          this.blobClient = new BlobServiceClient(url, blobSharedKeyCredential, proxyOptions);
         }
         break;
       case 'aad':
@@ -143,17 +123,17 @@ export default class NorthAzureBlob extends NorthConnector<NorthAzureBlobSetting
           encryptionService.decryptText(settings.clientSecret!)
         );
         if (settings.useADLS) {
-          this.dataLakeClient = new DataLakeServiceClient(url, clientSecretCredential, { proxyOptions });
+          this.dataLakeClient = new DataLakeServiceClient(url, clientSecretCredential, proxyOptions);
         } else {
-          this.blobClient = new BlobServiceClient(url, clientSecretCredential, { proxyOptions });
+          this.blobClient = new BlobServiceClient(url, clientSecretCredential, proxyOptions);
         }
         break;
       case 'external':
         const externalAzureCredential = new DefaultAzureCredential();
         if (settings.useADLS) {
-          this.dataLakeClient = new DataLakeServiceClient(url, externalAzureCredential, { proxyOptions });
+          this.dataLakeClient = new DataLakeServiceClient(url, externalAzureCredential, proxyOptions);
         } else {
-          this.blobClient = new BlobServiceClient(url, externalAzureCredential, { proxyOptions });
+          this.blobClient = new BlobServiceClient(url, externalAzureCredential, proxyOptions);
         }
         break;
     }
