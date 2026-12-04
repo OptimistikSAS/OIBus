@@ -546,27 +546,8 @@ async function migrateSouthMQTTItems(
         // Create a new North Transformer Instance for this group
         const northTransformerInstanceId = generateRandomId(6);
 
-        const migratedSettings: OldSouthMQTTItemSettings = JSON.parse(JSON.stringify(group.settings));
-        if (migratedSettings.jsonPayload) {
-          const jp = migratedSettings.jsonPayload;
-
-          if (jp.dataArrayPath) jp.dataArrayPath = convertObjectPathToJsonPath(jp.dataArrayPath);
-          if (jp.valuePath) jp.valuePath = convertObjectPathToJsonPath(jp.valuePath)!;
-          if (jp.pointIdPath) jp.pointIdPath = convertObjectPathToJsonPath(jp.pointIdPath);
-
-          if (jp.timestampPayload?.timestampPath) {
-            jp.timestampPayload.timestampPath = convertObjectPathToJsonPath(jp.timestampPayload.timestampPath)!;
-          }
-
-          if (Array.isArray(jp.otherFields)) {
-            jp.otherFields = jp.otherFields.map(f => ({
-              ...f,
-              path: convertObjectPathToJsonPath(f.path)!
-            }));
-          }
-        }
-
-        // A. Insert into north_transformers
+        // A. Insert into north_transformers. The paths are kept as they were: the custom transformer
+        // accepts both legacy dot paths and JSONPath expressions.
         await knex(NORTH_TRANSFORMERS_TABLE).insert({
           id: northTransformerInstanceId,
           north_id: northId,
@@ -1047,16 +1028,16 @@ async function retrieveItemsWithSameSettings(
   const groups = new Map<string, { southId: string; itemIds: Set<string>; settings: OldSouthMQTTItemSettings }>();
   for (const item of items) {
     const parsedSettings = JSON.parse(item.settings);
-    if (parsedSettings.topic) {
-      delete parsedSettings.topic;
-    }
-    if (parsedSettings.jsonPayload && parsedSettings.jsonPayload.otherFields) {
+    // Removed whatever their value (empty topic, null otherFields), so they never split a group
+    delete parsedSettings.topic;
+    if (parsedSettings.jsonPayload) {
       delete parsedSettings.jsonPayload.otherFields;
     }
 
-    // 3. Generate a deterministic key for comparison
-    // We sort the object keys to ensure {a:1, b:2} produces the same key as {b:2, a:1}
-    const stableKey = JSON.stringify(parsedSettings, Object.keys(parsedSettings).sort());
+    // 3. Generate a deterministic key for comparison: keys are sorted at every level so that
+    // {a:1, b:2} and {b:2, a:1} match, while every nested value (jsonPayload paths, timestamp
+    // origin, ...) still counts
+    const stableKey = toCanonicalJson(parsedSettings);
 
     if (!groups.has(stableKey)) {
       // Initialize the group if this setting configuration is seen for the first time
@@ -1073,6 +1054,27 @@ async function retrieveItemsWithSameSettings(
 
   // 5. Convert Map values to Array
   return Array.from(groups.values());
+}
+
+/**
+ * Serializes a JSON value with its object keys sorted at every nesting level, so two values that
+ * differ only by key order give the same string. (A replacer array given to JSON.stringify would not
+ * do: it is an allowlist applied at every level, so it drops the nested keys it does not list.)
+ */
+function toCanonicalJson(value: unknown): string {
+  const sortKeys = (current: unknown): unknown => {
+    if (Array.isArray(current)) return current.map(sortKeys);
+    if (current !== null && typeof current === 'object') {
+      const record = current as Record<string, unknown>;
+      return Object.fromEntries(
+        Object.keys(record)
+          .sort()
+          .map(key => [key, sortKeys(record[key])])
+      );
+    }
+    return current;
+  };
+  return JSON.stringify(sortKeys(value));
 }
 
 function createCustomTransformer(): CustomTransformer {
@@ -1503,24 +1505,4 @@ const jpGet = (obj: any, path: string) => {
       }
     }
   };
-}
-
-// Helper to migrate legacy object-path syntax to standard JSONPath syntax
-function convertObjectPathToJsonPath(path?: string | null): string | undefined {
-  if (!path) return undefined;
-  if (path.startsWith('$')) return path; // Already a JSONPath string
-
-  const parts = path.split('.');
-  let jsonPath = '$';
-
-  for (const part of parts) {
-    // If the part is entirely numerical, convert to array bracket notation (e.g. .0. -> [0])
-    if (/^\d+$/.test(part)) {
-      jsonPath += `[${part}]`;
-    } else {
-      jsonPath += `.${part}`;
-    }
-  }
-
-  return jsonPath;
 }

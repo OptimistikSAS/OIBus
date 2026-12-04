@@ -451,6 +451,86 @@ describe('Entity migration v3.8.0', () => {
       assert.deepEqual(JSON.parse(i3.settings), { topic: 't/3' });
     });
 
+    it('keeps MQTT items whose JSON payload settings differ only by a nested field in separate transformer instances', async () => {
+      const fromPayload = {
+        valueType: 'json',
+        jsonPayload: {
+          useArray: false,
+          valuePath: 'value',
+          pointIdOrigin: 'oibus',
+          timestampOrigin: 'payload',
+          timestampPayload: { timestampPath: 'ts', timestampType: 'iso-string' },
+          otherFields: []
+        }
+      };
+      // otherFields null instead of [] in the other items: still the same group
+      const fromOIBus = {
+        valueType: 'json',
+        jsonPayload: { ...fromPayload.jsonPayload, timestampOrigin: 'oibus', timestampPayload: null, otherFields: null }
+      };
+      // Same settings as fromOIBus, keys in another order at both levels: must land in the same group
+      const fromOIBusReordered = {
+        jsonPayload: {
+          timestampPayload: null,
+          timestampOrigin: 'oibus',
+          pointIdOrigin: 'oibus',
+          valuePath: 'value',
+          useArray: false,
+          otherFields: [{ name: 'name', path: 'data.name' }]
+        },
+        valueType: 'json'
+      };
+      const items: Array<[string, object]> = [
+        ['p1', fromPayload],
+        ['o1', fromOIBus],
+        ['p2', fromPayload],
+        ['o2', fromOIBus],
+        ['o3', fromOIBus],
+        ['o4', fromOIBusReordered]
+      ];
+
+      await seed(async () => {
+        await db('scan_modes').insert(scanModeRow('sm1', 'sm1'));
+        await db('south_connectors').insert(southRow({ id: 'so-mqtt', name: 'so-mqtt', type: 'mqtt' }));
+        for (const [id, settings] of items) {
+          await db('south_items').insert(
+            southItemRow({
+              id,
+              connector_id: 'so-mqtt',
+              scan_mode_id: 'sm1',
+              name: id,
+              settings: JSON.stringify({ topic: `t/${id}`, ...settings })
+            })
+          );
+        }
+        await db('north_connectors').insert(northRow({ id: 'no-1', name: 'no-1', type: 'file-writer' }));
+        await db('subscription').insert({ north_connector_id: 'no-1', south_connector_id: 'so-mqtt' });
+      });
+
+      await up(db);
+
+      const mqttTransformer = await db('transformers').where({ type: 'custom', name: 'mqtt-transformer' }).first();
+      const instances = await db('north_transformers').where('transformer_id', mqttTransformer.id);
+      assert.strictEqual(instances.length, 2);
+
+      const itemsByOrigin = new Map<string, Array<string>>();
+      for (const instance of instances) {
+        const options = JSON.parse(instance.options);
+        const links = await db('north_transformers_items').where('id', instance.id).select('item_id');
+        itemsByOrigin.set(options.jsonPayload.timestampOrigin, links.map(link => link.item_id).sort());
+        assert.strictEqual(options.jsonPayload.otherFields, undefined);
+        if (options.jsonPayload.timestampOrigin === 'payload') {
+          assert.deepEqual(options.jsonPayload.timestampPayload, { timestampPath: 'ts', timestampType: 'iso-string' });
+        } else {
+          assert.strictEqual(options.jsonPayload.timestampPayload, null);
+        }
+      }
+      assert.deepEqual(Object.fromEntries(itemsByOrigin), {
+        payload: ['p1', 'p2'],
+        oibus: ['o1', 'o2', 'o3', 'o4']
+      });
+    });
+
     it('populates item historian fields and groups items for a historian south', async () => {
       await seed(async () => {
         await db('scan_modes').insert(scanModeRow('sm1', 'sm1'));
