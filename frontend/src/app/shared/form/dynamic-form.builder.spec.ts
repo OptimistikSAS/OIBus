@@ -9,6 +9,7 @@ import {
   OIBusControlAttribute,
   OIBusEnablingCondition,
   OIBusObjectAttribute,
+  OIBusProxyAttribute,
   OIBusStringAttribute
 } from '@oibus/shared/connector/form.model';
 
@@ -16,6 +17,7 @@ import {
   addAttributeToForm,
   addEnablingConditions,
   applyPlatformConditions,
+  applyProxyApplicability,
   checkCondition,
   createControl,
   createMqttValidator,
@@ -175,6 +177,96 @@ describe('dynamic-form.builder', () => {
     });
   });
 
+  describe('proxy', () => {
+    const proxyAttribute: OIBusProxyAttribute = {
+      type: 'proxy',
+      key: 'proxy',
+      translationKey: 'configuration.oibus.manifest.proxy.title',
+      validators: [{ type: 'REQUIRED', arguments: [] }],
+      displayProperties: { visible: true, wrapInBox: true }
+    };
+    const proxyGroup = () => {
+      const form = new FormGroup<Record<string, AbstractControl>>({});
+      expect(addAttributeToForm(fb, form, proxyAttribute)).toBe(true);
+      return form.controls['proxy'] as FormGroup;
+    };
+
+    test('should keep the settings of a proxy not used out of its value', () => {
+      const proxy = proxyGroup();
+
+      expect(proxy.getRawValue()).toEqual({
+        enabled: false,
+        url: null,
+        username: null,
+        password: null,
+        certificateValidation: 'standard',
+        trustedCertificateId: null
+      });
+      expect(proxy.value).toEqual({ enabled: false });
+      expect(proxy.valid).toBe(true);
+    });
+
+    test('should enable the settings of the proxy as they apply', () => {
+      const proxy = proxyGroup();
+
+      proxy.patchValue({ enabled: true });
+      expect(proxy.value).toEqual({ enabled: true, url: null, username: null, password: null });
+      expect(proxy.valid).toBe(false);
+
+      proxy.patchValue({ url: 'https://proxy:3128' });
+      expect(proxy.value).toEqual({
+        enabled: true,
+        url: 'https://proxy:3128',
+        username: null,
+        password: null,
+        certificateValidation: 'standard'
+      });
+      expect(proxy.valid).toBe(true);
+
+      proxy.patchValue({ certificateValidation: 'trusted' });
+      expect(proxy.controls['trustedCertificateId'].enabled).toBe(true);
+      expect(proxy.valid).toBe(false);
+      proxy.patchValue({ trustedCertificateId: 'proxy-ca' });
+      expect(proxy.valid).toBe(true);
+
+      proxy.patchValue({ url: 'http://proxy:3128' });
+      expect(proxy.value).toEqual({ enabled: true, url: 'http://proxy:3128', username: null, password: null });
+
+      proxy.patchValue({ enabled: false });
+      expect(proxy.value).toEqual({ enabled: false });
+    });
+
+    test('should refuse a URL which is not http:// or https://', () => {
+      const proxy = proxyGroup();
+
+      proxy.patchValue({ enabled: true, url: 'proxy:3128' });
+
+      expect(proxy.controls['url'].errors).toEqual({ pattern: expect.anything() });
+    });
+
+    test('should leave a proxy disabled as a whole until it is enabled again', () => {
+      const proxy = proxyGroup();
+      proxy.patchValue({ enabled: true, url: 'https://proxy:3128' });
+
+      proxy.disable();
+      proxy.patchValue({ certificateValidation: 'trusted' });
+      expect(proxy.disabled).toBe(true);
+
+      proxy.enable();
+      expect(proxy.controls['trustedCertificateId'].enabled).toBe(true);
+      expect(proxy.controls['certificateValidation'].enabled).toBe(true);
+    });
+
+    test('should not change a group disabled', () => {
+      const group = new FormGroup({ enabled: new FormControl(true), url: new FormControl<string | null>(null) });
+      group.disable();
+
+      applyProxyApplicability(group);
+
+      expect(group.disabled).toBe(true);
+    });
+  });
+
   describe('getArrayValidators', () => {
     test('should create a validator per unique and single true field', () => {
       const control = new FormControl<Array<Record<string, unknown>>>(
@@ -245,8 +337,9 @@ describe('dynamic-form.builder', () => {
     test.each([
       controlAttributes.find(({ attribute }) => attribute.type === 'code')!.attribute,
       objectAttribute('object', []),
-      arrayAttribute('array', [])
-    ])('should not display a $type attribute', attribute => {
+      arrayAttribute('array', []),
+      { type: 'proxy', key: 'proxy', translationKey: '', validators: [], displayProperties: { visible: true, wrapInBox: true } }
+    ] satisfies Array<OIBusAttribute>)('should not display a $type attribute', attribute => {
       expect(isDisplayableAttribute(attribute)).toBe(false);
     });
   });

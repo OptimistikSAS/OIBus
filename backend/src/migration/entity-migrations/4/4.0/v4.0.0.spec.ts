@@ -40,6 +40,7 @@ import {
   encryptSecretsWithAesGcm,
   flagDefaultPasswords,
   groupOIAnalyticsOptions,
+  groupProxySettings,
   mergeSetpointsIntoRecordLists,
   moveCompressionToNorths,
   moveFilenamePrefixAndSuffixToTransformers,
@@ -6306,6 +6307,103 @@ describe('Entity migration v4.0.0: addCertificatePurposesAndRevocation', () => {
     for (const column of ['format', 'purposes', 'status', 'revoked_at', 'revoked_by', 'revocation_reason']) {
       assert.ok(!columns.includes(column), column);
     }
+  });
+});
+
+describe('Entity migration v4.0.0: groupProxySettings', () => {
+  const harness = createMigrationSchemaHarness({
+    buildSchema: db => buildSchemaBeforeStep(groupProxySettings, db)
+  });
+  let db: Knex;
+  const settingsOf = async (table: string, id: string, column = 'settings') =>
+    JSON.parse((await db(table).where('id', id).first(column))[column]);
+  const proxy = (settings: Record<string, unknown>) => ({
+    enabled: false,
+    url: null,
+    username: null,
+    password: null,
+    certificateValidation: 'standard',
+    trustedCertificateId: null,
+    ...settings
+  });
+
+  before(() => harness.before());
+  after(() => harness.after());
+
+  beforeEach(async () => {
+    await harness.beforeEach();
+    db = harness.getDb();
+    await db('scan_modes').insert({ id: 'sm1', name: 'Every minute', description: '', cron: '0 * * * * *' });
+  });
+  afterEach(() => harness.afterEach());
+
+  it('should group the proxy settings of the connectors', async () => {
+    await db('south_connectors').insert([
+      {
+        id: 'rest',
+        name: 'REST',
+        type: 'rest',
+        enabled: true,
+        settings: JSON.stringify({ host: 'https://h', proxy: { useProxy: true, proxyUrl: 'http://proxy', proxyUsername: 'user' } })
+      },
+      { id: 'mqtt', name: 'MQTT', type: 'mqtt', enabled: true, settings: JSON.stringify({ url: 'mqtt://b', useProxy: true }) }
+    ]);
+    await db('north_connectors').insert([
+      {
+        ...caching,
+        id: 's3',
+        name: 'S3',
+        type: 'aws-s3',
+        enabled: true,
+        settings: JSON.stringify({ bucket: 'b', useProxy: true, proxyUrl: 'https://proxy', proxyPassword: 'encrypted' })
+      },
+      {
+        ...caching,
+        id: 'oianalytics',
+        name: 'OIAnalytics',
+        type: 'oianalytics',
+        enabled: true,
+        settings: JSON.stringify({ useOiaModule: false, specificSettings: { host: 'https://h', useProxy: false } })
+      }
+    ]);
+
+    await groupProxySettings(db);
+
+    assert.deepStrictEqual(await settingsOf('south_connectors', 'rest'), {
+      host: 'https://h',
+      proxy: proxy({ enabled: true, url: 'http://proxy', username: 'user' })
+    });
+    assert.deepStrictEqual(await settingsOf('south_connectors', 'mqtt'), { url: 'mqtt://b', useProxy: true });
+    assert.deepStrictEqual(await settingsOf('north_connectors', 's3'), {
+      bucket: 'b',
+      proxy: proxy({ enabled: true, url: 'https://proxy', password: 'encrypted' })
+    });
+    assert.deepStrictEqual(await settingsOf('north_connectors', 'oianalytics'), {
+      useOiaModule: false,
+      specificSettings: { host: 'https://h', proxy: proxy({}) }
+    });
+  });
+
+  it('should group the proxy settings of the history queries', async () => {
+    await db('history_queries').insert({
+      ...caching,
+      id: 'hq',
+      name: 'HQ',
+      start_time: NOW,
+      end_time: NOW,
+      south_type: 'rest',
+      north_type: 'azure-blob',
+      south_settings: JSON.stringify({ host: 'https://h', proxy: { useProxy: false } }),
+      north_settings: JSON.stringify({ container: 'c', useProxy: true, proxyUrl: 'proxy:3128' })
+    });
+
+    await groupProxySettings(db);
+
+    assert.deepStrictEqual(await settingsOf('history_queries', 'hq', 'south_settings'), { host: 'https://h', proxy: proxy({}) });
+    assert.deepStrictEqual(await settingsOf('history_queries', 'hq', 'north_settings'), {
+      container: 'c',
+      proxy: proxy({ enabled: true, url: 'http://proxy:3128' })
+    });
   });
 });
 

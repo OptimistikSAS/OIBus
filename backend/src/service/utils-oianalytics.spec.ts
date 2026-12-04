@@ -8,6 +8,7 @@ import { AZURE_CERTIFICATE_KEY_TYPES } from '../model/certificate.model';
 import { OIAnalyticsRegistration } from '../model/oianalytics-registration.model';
 import { NotFoundError } from '../model/types';
 import { createMockResponse } from '../tests/__mocks__/undici.mock';
+import { createTestCertificate } from '../tests/utils/certificate-utils';
 import testData from '../tests/utils/test-data';
 import { createMock, type Mocked, mockModule, reloadModule } from '../tests/utils/test-utils';
 import type CertificateService from './certificate.service';
@@ -187,42 +188,41 @@ describe('utils-oianalytics', () => {
   describe('getProxyOptions', () => {
     it('should return undefined proxy if useProxy is false (registration)', () => {
       const reg = { useProxy: false } as OIAnalyticsRegistration;
-      const result = getProxyOptions(true, reg, null);
+      const result = getProxyOptions(true, reg, null, certificateService);
       assert.strictEqual(result, undefined);
     });
 
-    it('should return undefined proxy if useProxy is false (specific)', () => {
-      const spec = { useProxy: false } as NorthOIAnalyticsSettingsSpecificSettings;
-      const result = getProxyOptions(false, {} as OIAnalyticsRegistration, spec);
+    it('should return undefined proxy if the proxy is not used (specific)', () => {
+      const spec = { proxy: { enabled: false } } as NorthOIAnalyticsSettingsSpecificSettings;
+      const result = getProxyOptions(false, {} as OIAnalyticsRegistration, spec, certificateService);
       assert.strictEqual(result, undefined);
     });
 
     it('should throw error if proxyUrl is missing (registration)', () => {
       const reg = { useProxy: true } as OIAnalyticsRegistration;
-      assert.throws(() => getProxyOptions(true, reg, null), { message: 'Proxy URL not specified using registered OIAnalytics module' });
+      assert.throws(() => getProxyOptions(true, reg, null, certificateService), {
+        message: 'Proxy URL not specified using registered OIAnalytics module'
+      });
     });
 
     it('should throw error if proxyUrl is missing (specific)', () => {
-      const spec = { useProxy: true } as NorthOIAnalyticsSettingsSpecificSettings;
-      assert.throws(() => getProxyOptions(false, {} as OIAnalyticsRegistration, spec), {
-        message: 'Proxy URL not specified using specific settings'
+      const spec = { proxy: { enabled: true } } as NorthOIAnalyticsSettingsSpecificSettings;
+      assert.throws(() => getProxyOptions(false, {} as OIAnalyticsRegistration, spec, certificateService), {
+        message: 'Proxy URL not specified'
       });
     });
 
     it('should return proxy options without auth', () => {
-      const spec = { useProxy: true, proxyUrl: 'http://proxy.com' } as NorthOIAnalyticsSettingsSpecificSettings;
-      const result = getProxyOptions(false, {} as OIAnalyticsRegistration, spec);
+      const spec = { proxy: { enabled: true, url: 'http://proxy.com' } } as NorthOIAnalyticsSettingsSpecificSettings;
+      const result = getProxyOptions(false, {} as OIAnalyticsRegistration, spec, certificateService);
       assert.deepStrictEqual(result, { url: 'http://proxy.com' });
     });
 
     it('should return proxy options with auth', () => {
       const spec = {
-        useProxy: true,
-        proxyUrl: 'http://proxy.com',
-        proxyUsername: 'user',
-        proxyPassword: 'pwd'
+        proxy: { enabled: true, url: 'http://proxy.com', username: 'user', password: 'pwd' }
       } as NorthOIAnalyticsSettingsSpecificSettings;
-      const result = getProxyOptions(false, {} as OIAnalyticsRegistration, spec);
+      const result = getProxyOptions(false, {} as OIAnalyticsRegistration, spec, certificateService);
       assert.deepStrictEqual(result, {
         url: 'http://proxy.com',
         auth: { type: 'url', username: 'user', password: 'pwd' }
@@ -276,12 +276,12 @@ describe('utils-oianalytics', () => {
   describe('getOIAnalyticsProbeTarget', () => {
     it('should read nothing from an http host', () => {
       const reg = { host: 'http://oia' } as OIAnalyticsRegistration;
-      assert.strictEqual(getOIAnalyticsProbeTarget(true, reg, null, 1000), null);
+      assert.strictEqual(getOIAnalyticsProbeTarget(true, reg, null, 1000, certificateService), null);
     });
 
     it('should read the certificate of the registration host, directly', () => {
       const reg = { host: 'https://oia', useProxy: false } as OIAnalyticsRegistration;
-      assert.deepStrictEqual(getOIAnalyticsProbeTarget(true, reg, null, 1000), {
+      assert.deepStrictEqual(getOIAnalyticsProbeTarget(true, reg, null, 1000, certificateService), {
         url: 'https://oia',
         defaultPort: 443,
         proxy: null,
@@ -292,15 +292,12 @@ describe('utils-oianalytics', () => {
     it('should read the certificate of the specific host, through its proxy', () => {
       const spec = {
         host: 'https://spec',
-        useProxy: true,
-        proxyUrl: 'http://proxy',
-        proxyUsername: 'user',
-        proxyPassword: 'pwd'
+        proxy: { enabled: true, url: 'http://proxy', username: 'user', password: 'pwd' }
       } as NorthOIAnalyticsSettingsSpecificSettings;
-      assert.deepStrictEqual(getOIAnalyticsProbeTarget(false, {} as OIAnalyticsRegistration, spec, 2000), {
+      assert.deepStrictEqual(getOIAnalyticsProbeTarget(false, {} as OIAnalyticsRegistration, spec, 2000, certificateService), {
         url: 'https://spec',
         defaultPort: 443,
-        proxy: { url: 'http://proxy', username: 'user', password: 'decrypted-pwd' },
+        proxy: { url: 'http://proxy', username: 'user', password: 'decrypted-pwd', tls: null },
         timeoutMs: 2000
       });
     });
@@ -398,7 +395,7 @@ describe('utils-oianalytics', () => {
     });
 
     it('should succeed when API returns 200', async () => {
-      await assert.doesNotReject(testOIAnalyticsConnection(true, mockRegistration, null, HTTPRequest, false));
+      await assert.doesNotReject(testOIAnalyticsConnection(true, mockRegistration, null, HTTPRequest, false, null));
 
       assert.strictEqual(requestMock.mock.calls.length, 1);
       assert.ok(String(requestMock.mock.calls[0].arguments[0]).includes('/api/oianalytics/oibus/status'));
@@ -406,11 +403,24 @@ describe('utils-oianalytics', () => {
     });
 
     it('should use specific settings host when useOIAnalyticsRegistration is false', async () => {
-      await assert.doesNotReject(testOIAnalyticsConnection(false, mockRegistration, mockSpecificSettings, HTTPRequest, false));
+      await assert.doesNotReject(testOIAnalyticsConnection(false, mockRegistration, mockSpecificSettings, HTTPRequest, false, null));
 
       assert.strictEqual(requestMock.mock.calls.length, 1);
       assert.ok(String(requestMock.mock.calls[0].arguments[0]).includes('/api/oianalytics/oibus/status'));
       assert.ok(String(requestMock.mock.calls[0].arguments[0]).includes('spec-host'));
+    });
+
+    it('should validate the certificate of the https:// proxy of the specific settings against the store', async () => {
+      const proxyCa = (await createTestCertificate('Proxy CA', { ca: true })).certificate;
+      certificateService.getTrustedCertificate.mock.mockImplementation(() => ({ ...testData.certificates.list[0], certificate: proxyCa }));
+      const settings = {
+        host: 'https://spec-host',
+        proxy: { enabled: true, url: 'https://proxy:3128', certificateValidation: 'trusted', trustedCertificateId: 'proxy-ca' }
+      } as NorthOIAnalyticsSettingsSpecificSettings;
+
+      await assert.doesNotReject(testOIAnalyticsConnection(false, mockRegistration, settings, HTTPRequest, false, certificateService));
+
+      assert.deepStrictEqual(certificateService.getTrustedCertificate.mock.calls[0].arguments, ['proxy-ca']);
     });
 
     it('should throw error when fetch fails (Network Error)', async () => {
@@ -419,7 +429,7 @@ describe('utils-oianalytics', () => {
         throw error;
       });
 
-      await assert.rejects(testOIAnalyticsConnection(true, mockRegistration, null, HTTPRequest, false), {
+      await assert.rejects(testOIAnalyticsConnection(true, mockRegistration, null, HTTPRequest, false, null), {
         message: `Fetch error: ${error.message}`
       });
     });
@@ -428,7 +438,7 @@ describe('utils-oianalytics', () => {
       requestMock.mock.mockImplementation(async () => createMockResponse(500, 'Internal Server Error'));
 
       await assert.rejects(
-        testOIAnalyticsConnection(true, mockRegistration, null, HTTPRequest, false),
+        testOIAnalyticsConnection(true, mockRegistration, null, HTTPRequest, false, null),
         /HTTP request failed with status code 500/
       );
     });
@@ -438,7 +448,7 @@ describe('utils-oianalytics', () => {
         requestMock.mock.mockImplementation(async () => createMockResponse(401, 'Unauthorized'));
 
         await assert.rejects(
-          testOIAnalyticsConnection(true, mockRegistration, null, HTTPRequest, false),
+          testOIAnalyticsConnection(true, mockRegistration, null, HTTPRequest, false, null),
           /HTTP request failed with status code 401/
         );
       });
@@ -446,14 +456,14 @@ describe('utils-oianalytics', () => {
       it('should SUCCEED on 401 if accept401AsSuccess is true', async () => {
         requestMock.mock.mockImplementation(async () => createMockResponse(401, 'Unauthorized'));
 
-        await assert.doesNotReject(testOIAnalyticsConnection(true, mockRegistration, null, HTTPRequest, true));
+        await assert.doesNotReject(testOIAnalyticsConnection(true, mockRegistration, null, HTTPRequest, true, null));
       });
 
       it('should still throw on other errors (e.g. 403) even if accept401AsSuccess is true', async () => {
         requestMock.mock.mockImplementation(async () => createMockResponse(403, 'Forbidden'));
 
         await assert.rejects(
-          testOIAnalyticsConnection(true, mockRegistration, null, HTTPRequest, true),
+          testOIAnalyticsConnection(true, mockRegistration, null, HTTPRequest, true, null),
           /HTTP request failed with status code 403/
         );
       });
@@ -466,7 +476,7 @@ describe('utils-oianalytics', () => {
         apiGatewayBaseEndpoint: '/gateway'
       } as OIAnalyticsRegistration;
 
-      await assert.doesNotReject(testOIAnalyticsConnection(true, gatewayRegistration, null, HTTPRequest, false));
+      await assert.doesNotReject(testOIAnalyticsConnection(true, gatewayRegistration, null, HTTPRequest, false, null));
 
       assert.strictEqual(requestMock.mock.calls.length, 1);
       assert.ok(String(requestMock.mock.calls[0].arguments[0]).includes('/gateway/api/oianalytics/oibus/status'));

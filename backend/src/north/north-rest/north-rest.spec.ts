@@ -50,7 +50,7 @@ const buildConfiguration = (settings: Partial<NorthRESTSettings> = {}) =>
     headers: [],
     queryParams: [],
     successCode: 200,
-    proxy: { useProxy: false },
+    proxy: { enabled: false },
     sendAs: 'file',
     test: {
       testEndpoint: '/health',
@@ -286,17 +286,17 @@ describe('NorthREST', () => {
   });
 
   it('should not get proxy if proxy url is not specified', () => {
-    north.connectorConfiguration.settings.proxy.useProxy = true;
-    north.connectorConfiguration.settings.proxy.proxyUrl = '';
+    north.connectorConfiguration.settings.proxy.enabled = true;
+    north.connectorConfiguration.settings.proxy.url = '';
 
     assert.throws(() => north['getProxyOptions'](), /Proxy URL not specified/);
   });
 
   it('should get proxy configuration', () => {
-    north.connectorConfiguration.settings.proxy.useProxy = true;
-    north.connectorConfiguration.settings.proxy.proxyUrl = 'http://proxy:8080';
-    north.connectorConfiguration.settings.proxy.proxyUsername = 'user';
-    north.connectorConfiguration.settings.proxy.proxyPassword = 'pass';
+    north.connectorConfiguration.settings.proxy.enabled = true;
+    north.connectorConfiguration.settings.proxy.url = 'http://proxy:8080';
+    north.connectorConfiguration.settings.proxy.username = 'user';
+    north.connectorConfiguration.settings.proxy.password = 'pass';
 
     const result = north['getProxyOptions']();
     assert.deepStrictEqual(result, {
@@ -306,8 +306,8 @@ describe('NorthREST', () => {
   });
 
   it('should get proxy configuration without username', () => {
-    north.connectorConfiguration.settings.proxy.useProxy = true;
-    north.connectorConfiguration.settings.proxy.proxyUrl = 'http://proxy:8080';
+    north.connectorConfiguration.settings.proxy.enabled = true;
+    north.connectorConfiguration.settings.proxy.url = 'http://proxy:8080';
 
     const result = north['getProxyOptions']();
     assert.deepStrictEqual(result, { url: 'http://proxy:8080' });

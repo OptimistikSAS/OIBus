@@ -24,8 +24,9 @@ import { AZURE_CERTIFICATE_KEY_TYPES } from '../model/certificate.model';
 import { Instant } from '../model/types';
 import type CertificateService from './certificate.service';
 import { encryptionService } from './encryption.service';
+import { toReqProxyOptions, toTlsProbeProxy } from './proxy.utils';
 import { getErrorMessage } from './utils';
-import { isCertificateError, TlsProbeTarget, TlsTrustSettings } from './utils-tls';
+import { isCertificateError, TlsProbeProxy, TlsProbeTarget, TlsTrustSettings, TrustStore } from './utils-tls';
 
 export interface OIATimeValues {
   type: string;
@@ -131,62 +132,29 @@ export const getHeaders = (useOIAnalyticsRegistration: boolean, registrationSett
 };
 
 /**
- * Get proxy options if proxy is enabled
+ * The proxy of the requests to OIAnalytics: the one of the registration of OIBus, or the one of the specific settings of a
+ * connector (see `toReqProxyOptions`), `undefined` without
  * @throws Error if no proxy url is specified in settings
  */
 export const getProxyOptions = (
   useOIAnalyticsRegistration: boolean,
   registrationSettings: OIAnalyticsRegistration,
-  specificSettings: SouthOIAnalyticsSettingsSpecificSettings | NorthOIAnalyticsSettingsSpecificSettings | undefined | null
+  specificSettings: SouthOIAnalyticsSettingsSpecificSettings | NorthOIAnalyticsSettingsSpecificSettings | undefined | null,
+  trustStore: TrustStore | null
 ): ReqProxyOptions | undefined => {
-  let settings: {
-    useProxy: boolean;
-    proxyUrl?: string | null;
-    proxyUsername?: string | null;
-    proxyPassword?: string | null;
-  };
-  let scope: string;
-
-  // OIAnalytics module
-  if (useOIAnalyticsRegistration) {
-    settings = {
-      useProxy: registrationSettings.useProxy,
-      proxyUrl: registrationSettings.proxyUrl,
-      proxyUsername: registrationSettings.proxyUsername,
-      proxyPassword: registrationSettings.proxyPassword
-    };
-    scope = 'registered OIAnalytics module';
+  if (!useOIAnalyticsRegistration) {
+    return toReqProxyOptions(specificSettings!.proxy, trustStore!);
   }
-  // Specific settings
-  else {
-    settings = {
-      useProxy: specificSettings!.useProxy,
-      proxyUrl: specificSettings!.proxyUrl,
-      proxyUsername: specificSettings!.proxyUsername,
-      proxyPassword: specificSettings!.proxyPassword
-    };
-    scope = 'specific settings';
-  }
-
-  if (!settings.useProxy) {
+  if (!registrationSettings.useProxy) {
     return undefined;
   }
-  if (!settings.proxyUrl) {
-    throw new Error(`Proxy URL not specified using ${scope}`);
+  if (!registrationSettings.proxyUrl) {
+    throw new Error('Proxy URL not specified using registered OIAnalytics module');
   }
-
-  const options: ReqProxyOptions = {
-    url: settings.proxyUrl
-  };
-
-  if (settings.proxyUsername) {
-    options.auth = {
-      type: 'url',
-      username: settings.proxyUsername,
-      password: settings.proxyPassword
-    };
+  const options: ReqProxyOptions = { url: registrationSettings.proxyUrl };
+  if (registrationSettings.proxyUsername) {
+    options.auth = { type: 'url', username: registrationSettings.proxyUsername, password: registrationSettings.proxyPassword };
   }
-
   return options;
 };
 
@@ -211,26 +179,27 @@ export const getOIAnalyticsProbeTarget = (
   useOIAnalyticsRegistration: boolean,
   registrationSettings: OIAnalyticsRegistration,
   specificSettings: SouthOIAnalyticsSettingsSpecificSettings | NorthOIAnalyticsSettingsSpecificSettings | undefined | null,
-  timeoutMs: number
+  timeoutMs: number,
+  trustStore: TrustStore | null
 ): TlsProbeTarget | null => {
   const host = getHost(useOIAnalyticsRegistration, registrationSettings, specificSettings);
   if (!usesTls(host)) {
     return null;
   }
-  const settings = useOIAnalyticsRegistration ? registrationSettings : specificSettings!;
-  return {
-    url: host,
-    defaultPort: 443,
-    proxy:
-      settings.useProxy && settings.proxyUrl
+  let proxy: TlsProbeProxy | null;
+  if (!useOIAnalyticsRegistration) {
+    proxy = toTlsProbeProxy(specificSettings!.proxy, trustStore!);
+  } else {
+    proxy =
+      registrationSettings.useProxy && registrationSettings.proxyUrl
         ? {
-            url: settings.proxyUrl,
-            username: settings.proxyUsername,
-            password: settings.proxyPassword ? encryptionService.decryptText(settings.proxyPassword) : null
+            url: registrationSettings.proxyUrl,
+            username: registrationSettings.proxyUsername,
+            password: registrationSettings.proxyPassword ? encryptionService.decryptText(registrationSettings.proxyPassword) : null
           }
-        : null,
-    timeoutMs
-  };
+        : null;
+  }
+  return { url: host, defaultPort: 443, proxy, timeoutMs };
 };
 
 /**
@@ -259,7 +228,7 @@ export const buildHttpOptions = async (
 
   const headers = getHeaders(useOIAnalyticsRegistration, registrationSettings);
   const auth = await getAuthorizationOptions(useOIAnalyticsRegistration, registrationSettings, specificSettings, certificateService!);
-  const proxy = getProxyOptions(useOIAnalyticsRegistration, registrationSettings, specificSettings);
+  const proxy = getProxyOptions(useOIAnalyticsRegistration, registrationSettings, specificSettings, certificateService);
   return {
     method,
     headers,
@@ -344,7 +313,9 @@ export const testOIAnalyticsConnection = async (
   specificSettings: SouthOIAnalyticsSettingsSpecificSettings | NorthOIAnalyticsSettingsSpecificSettings | undefined | null,
   // sends the request, validating the certificate of OIAnalytics
   request: (url: URL, options: ReqOptions) => Promise<ReqResponse>,
-  acceptNotRegistered: boolean
+  acceptNotRegistered: boolean,
+  // the certificates of the store the specific settings select (the trusted certificate of their proxy...)
+  certificateService: CertificateService | null
 ): Promise<void> => {
   const httpOptions = await buildHttpOptions(
     'GET',
@@ -352,7 +323,7 @@ export const testOIAnalyticsConnection = async (
     registrationSettings,
     specificSettings,
     30000,
-    null,
+    certificateService,
     acceptNotRegistered
   );
 

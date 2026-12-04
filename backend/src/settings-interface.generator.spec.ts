@@ -306,6 +306,13 @@ describe('settings-interface.generator', () => {
       assert.equal(result.attributes[0]!.type, 'string');
     });
 
+    it('handles proxy type (adds import)', () => {
+      const desc = emptyDesc();
+      const result = generateInterface('MyInterface', makeObjectAttr('root', [makeSimpleAttr('proxy', 'proxy')]), desc);
+      assert.equal(result.attributes[0]!.type, 'ProxySettings');
+      assert.ok([...desc.imports].some(i => i.includes('ProxySettings')));
+    });
+
     it('handles timezone type (adds import)', () => {
       const desc = emptyDesc();
       generateInterface('MyInterface', makeObjectAttr('root', [makeSimpleAttr('timezone', 'tz')]), desc);

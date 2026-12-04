@@ -323,95 +323,19 @@ const manifest: NorthConnectorManifest = {
         ]
       },
       {
-        type: 'object',
+        type: 'proxy',
         key: 'proxy',
-        translationKey: 'configuration.oibus.manifest.north.rest.proxy.title',
-        displayProperties: {
-          visible: true,
-          wrapInBox: true
-        },
-        enablingConditions: [
-          {
-            referralPathFromRoot: 'useProxy',
-            targetPathFromRoot: 'proxyUrl',
-            values: [true]
-          },
-          {
-            referralPathFromRoot: 'useProxy',
-            targetPathFromRoot: 'proxyUsername',
-            values: [true]
-          },
-          {
-            referralPathFromRoot: 'useProxy',
-            targetPathFromRoot: 'proxyPassword',
-            values: [true]
-          }
-        ],
+        translationKey: 'configuration.oibus.manifest.proxy.title',
         validators: [
           {
             type: 'REQUIRED',
             arguments: []
           }
         ],
-        attributes: [
-          {
-            type: 'boolean',
-            key: 'useProxy',
-            translationKey: 'configuration.oibus.manifest.north.rest.proxy.use-proxy',
-            defaultValue: false,
-            validators: [
-              {
-                type: 'REQUIRED',
-                arguments: []
-              }
-            ],
-            displayProperties: {
-              row: 0,
-              columns: 3,
-              displayInViewMode: true
-            }
-          },
-          {
-            type: 'string',
-            key: 'proxyUrl',
-            translationKey: 'configuration.oibus.manifest.north.rest.proxy.url',
-            defaultValue: null,
-            validators: [
-              {
-                type: 'REQUIRED',
-                arguments: []
-              }
-            ],
-            displayProperties: {
-              row: 0,
-              columns: 3,
-              displayInViewMode: true
-            }
-          },
-          {
-            type: 'string',
-            key: 'proxyUsername',
-            translationKey: 'configuration.oibus.manifest.north.rest.proxy.username',
-            defaultValue: null,
-            validators: [],
-            displayProperties: {
-              row: 0,
-              columns: 3,
-              displayInViewMode: true
-            }
-          },
-          {
-            type: 'secret',
-            key: 'proxyPassword',
-            translationKey: 'configuration.oibus.manifest.north.rest.proxy.password',
-            validators: [],
-            displayProperties: {
-              row: 0,
-              columns: 3,
-              displayInViewMode: true
-            }
-          }
-        ]
+        displayProperties: {
+          visible: true,
+          wrapInBox: true
+        }
       },
       {
         type: 'array',

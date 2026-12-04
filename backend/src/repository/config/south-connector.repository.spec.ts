@@ -530,7 +530,7 @@ describe('SouthConnectorRepository', () => {
         certificateValidation: 'standard',
         trustedCertificateId: null,
         authentication: 'basic',
-        useProxy: false
+        proxy: { enabled: false }
       }
     };
     const south = newSouth('south trusting a certificate in its specific settings', { type: 'oianalytics', settings, groups: [] });

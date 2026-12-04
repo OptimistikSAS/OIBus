@@ -327,4 +327,44 @@ describe('OIBusObjectFormControlComponent', () => {
     expect(tester.settings.value.object).toEqual({ nestedEnabled: true });
     await expect.element(tester.root.getByText('Item', { exact: true })).toBeInTheDocument();
   });
+
+  test('should display the settings of a proxy as they apply', async () => {
+    const tester = new TestHostComponentTester({
+      ...objectAttribute,
+      enablingConditions: [],
+      attributes: [
+        {
+          type: 'proxy',
+          key: 'proxy',
+          translationKey: 'configuration.oibus.manifest.proxy.title',
+          validators: [{ type: 'REQUIRED', arguments: [] }],
+          displayProperties: { visible: true, wrapInBox: true }
+        }
+      ]
+    });
+    const url = tester.root.getByLabelText('Proxy URL');
+    const certificateValidation = tester.root.getByLabelText('Proxy certificate validation');
+
+    await expect.element(tester.root.getByText('Proxy', { exact: true })).toBeInTheDocument();
+    await expect.element(url).not.toBeInTheDocument();
+
+    await tester.root.getByLabelText('Use a proxy').click();
+    await url.fill('http://proxy:3128');
+    await expect.element(tester.root.getByLabelText('Username')).toBeVisible();
+    await expect.element(certificateValidation).not.toBeInTheDocument();
+
+    await url.fill('https://proxy:3128');
+    await certificateValidation.selectOptions('trusted');
+    await expect.element(tester.root.getByLabelText('Trusted certificate', { exact: true })).toBeVisible();
+    expect(tester.settings.value).toEqual({
+      proxy: {
+        enabled: true,
+        url: 'https://proxy:3128',
+        username: null,
+        password: null,
+        certificateValidation: 'trusted',
+        trustedCertificateId: null
+      }
+    });
+  });
 });

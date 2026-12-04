@@ -1237,7 +1237,7 @@ describe('South Service', () => {
             trustedCertificateId: null,
             timeout: 30,
             authentication: { type: 'none' },
-            proxy: { useProxy: false },
+            proxy: { enabled: false },
             test: { endpoint: '/', method: 'GET', successCode: 200 }
           },
           items: [],

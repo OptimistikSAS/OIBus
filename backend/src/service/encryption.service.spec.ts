@@ -279,6 +279,49 @@ describe('Encryption Service', () => {
     });
   });
 
+  describe('proxy password', () => {
+    const proxyManifest: OIBusObjectAttribute = {
+      ...manifest,
+      attributes: [
+        { type: 'proxy', key: 'proxy', translationKey: '', validators: [], displayProperties: { visible: true, wrapInBox: true } }
+      ]
+    };
+    const proxy = { enabled: true, url: 'http://proxy:3128', username: 'user', password: 'password' };
+
+    it('should encrypt the password of a proxy, or keep the one encrypted when left empty', () => {
+      mock.method(encryptionService, 'encryptText', () => 'encrypted secret');
+
+      assert.deepStrictEqual(encryptionService.encryptConnectorSecrets({ proxy }, null, proxyManifest), {
+        proxy: { ...proxy, password: 'encrypted secret' }
+      });
+      assert.deepStrictEqual(
+        encryptionService.encryptConnectorSecrets(
+          { proxy: { ...proxy, password: '' } },
+          { proxy: { ...proxy, password: 'previous encrypted secret' } },
+          proxyManifest
+        ),
+        { proxy: { ...proxy, password: 'previous encrypted secret' } }
+      );
+    });
+
+    it('should decrypt and filter out the password of a proxy', () => {
+      mock.method(encryptionService, 'decryptText', () => 'decrypted secret');
+      privateDecryptMock.mock.mockImplementation(() => Buffer.from('decrypted secret'));
+
+      assert.deepStrictEqual(encryptionService.decryptConnectorSecrets({ proxy }, proxyManifest), {
+        proxy: { ...proxy, password: 'decrypted secret' }
+      });
+      assert.deepStrictEqual(encryptionService.filterSecrets({ proxy }, proxyManifest), { proxy: { ...proxy, password: '' } });
+      assert.deepStrictEqual(encryptionService.decryptSecretsWithPrivateKey({ proxy }, proxyManifest, ['private key']), {
+        proxy: { ...proxy, password: 'decrypted secret' }
+      });
+    });
+
+    it('should leave a proxy not set as it is', () => {
+      assert.deepStrictEqual(encryptionService.filterSecrets({ proxy: null }, proxyManifest), { proxy: null });
+    });
+  });
+
   it('should properly decrypt connector secrets with private key', async () => {
     privateDecryptMock.mock.mockImplementation(() => Buffer.from('encrypted secret'));
 
