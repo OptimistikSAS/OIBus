@@ -135,6 +135,21 @@ describe('CacheService', () => {
     mock.timers.reset();
   });
 
+  /** Await a promise whose code waits on the mocked setTimeout (rename retries), moving the clock until it settles. */
+  const runWithTimers = async <T>(promise: Promise<T>): Promise<T> => {
+    let settled = false;
+    const tracked = promise.finally(() => {
+      settled = true;
+    });
+    // Also settled when rejected: the caller asserts on the rejection
+    tracked.catch(() => undefined);
+    while (!settled) {
+      await new Promise(resolve => setImmediate(resolve));
+      mock.timers.tick(100);
+    }
+    return tracked;
+  };
+
   it('should be properly initialized with files in cache', async () => {
     const emitEventMock = mock.method(service.cacheSizeEventEmitter, 'emit', mock.fn());
     const files: Record<string, Record<string, CacheMetadata | null>> = {
@@ -416,6 +431,43 @@ describe('CacheService', () => {
     );
     // The orphans are not part of the cache
     assert.strictEqual(service['queue'].length, 1);
+    assert.deepStrictEqual(service.getCacheContentSizes(), { cache: 100, error: 0, archive: 0 });
+  });
+
+  it('should remove at startup the temporary files of interrupted writes, without taking them for entries', async () => {
+    const now = Date.now();
+    const cacheFiles: Record<string, Array<string>> = {
+      [CONTENT_FOLDER]: ['file1', 'file2.tmp', 'recent.tmp'],
+      [METADATA_FOLDER]: ['file1', 'file3.tmp']
+    };
+    readdirMock.mock.mockImplementation(async (folder: string) =>
+      path.dirname(folder) === service.cacheFolder ? cacheFiles[path.basename(folder)] : []
+    );
+    readFileMock.mock.mockImplementation(async () => JSON.stringify(fileList[0].metadata));
+    statMock.mock.mockImplementation(async (filePath: string) => ({
+      // A write may still be running on a recent one
+      mtimeMs: path.basename(filePath) === 'recent.tmp' ? now - 1_000 : now - 3_600_000,
+      size: 100
+    }));
+    rmMock.mock.mockImplementation(async () => undefined);
+
+    await service.start();
+
+    assert.deepStrictEqual(
+      rmMock.mock.calls.map(c => c.arguments[0]),
+      [path.join(service.cacheFolder, CONTENT_FOLDER, 'file2.tmp'), path.join(service.cacheFolder, METADATA_FOLDER, 'file3.tmp')]
+    );
+    assert.deepStrictEqual(
+      logger.warn.mock.calls.map(c => c.arguments[0]),
+      [
+        `1 temporary file(s) of interrupted writes removed from "${path.join(service.cacheFolder, CONTENT_FOLDER)}"`,
+        `1 temporary file(s) of interrupted writes removed from "${path.join(service.cacheFolder, METADATA_FOLDER)}"`
+      ]
+    );
+    assert.deepStrictEqual(
+      service['queue'].map(element => element.filename),
+      ['file1']
+    );
     assert.deepStrictEqual(service.getCacheContentSizes(), { cache: 100, error: 0, archive: 0 });
   });
 
@@ -828,11 +880,85 @@ describe('CacheService', () => {
 
     assert.deepStrictEqual(
       rmMock.mock.calls.map(c => c.arguments[0]),
-      [path.join(service.cacheFolder, METADATA_FOLDER, 'random'), path.join(service.cacheFolder, CONTENT_FOLDER, 'random')]
+      [
+        path.join(service.cacheFolder, METADATA_FOLDER, 'random.tmp'),
+        path.join(service.cacheFolder, METADATA_FOLDER, 'random'),
+        path.join(service.cacheFolder, CONTENT_FOLDER, 'random')
+      ]
     );
+    assert.strictEqual(renameMock.mock.calls.length, 0, 'an incomplete metadata file never replaces its target');
     assert.strictEqual(service.cacheIsEmpty(), true);
     assert.deepStrictEqual(service.getCacheContentSizes(), { cache: 0, error: 0, archive: 0 });
     assert.strictEqual(emitEventMock.mock.calls.length, 0);
+  });
+
+  it('should write the metadata aside then rename it over its target', async () => {
+    utilsExports.generateRandomId.mock.mockImplementation(() => 'random');
+    writeFileMock.mock.mockImplementation(async () => undefined);
+
+    await service.addCacheContent(Buffer.from('some content'), { contentType: 'file' });
+
+    const metadataPath = path.join(service.cacheFolder, METADATA_FOLDER, 'random');
+    assert.deepStrictEqual(
+      writeFileMock.mock.calls.map(c => c.arguments[0]),
+      [path.join(service.cacheFolder, CONTENT_FOLDER, 'random'), `${metadataPath}.tmp`]
+    );
+    assert.deepStrictEqual(
+      renameMock.mock.calls.map(c => c.arguments),
+      [[`${metadataPath}.tmp`, metadataPath]]
+    );
+    assert.strictEqual(service['queue'].length, 1);
+  });
+
+  it('should retry renaming a temporary file locked for a moment', async () => {
+    utilsExports.generateRandomId.mock.mockImplementation(() => 'random');
+    writeFileMock.mock.mockImplementation(async () => undefined);
+    renameMock.mock.mockImplementation(
+      seq(
+        async () => {
+          throw Object.assign(new Error('EPERM'), { code: 'EPERM' });
+        },
+        async () => {
+          throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' });
+        },
+        async () => undefined
+      )
+    );
+
+    await runWithTimers(service.addCacheContent(Buffer.from('some content'), { contentType: 'file' }));
+
+    assert.strictEqual(renameMock.mock.calls.length, 3);
+    assert.strictEqual(rmMock.mock.calls.length, 0);
+    assert.strictEqual(service['queue'].length, 1);
+  });
+
+  it('should give up renaming a temporary file still locked after the retries, and remove it', async () => {
+    utilsExports.generateRandomId.mock.mockImplementation(() => 'random');
+    writeFileMock.mock.mockImplementation(async () => undefined);
+    renameMock.mock.mockImplementation(async () => {
+      throw Object.assign(new Error('EPERM'), { code: 'EPERM' });
+    });
+
+    await assert.rejects(runWithTimers(service.addCacheContent(Buffer.from('some content'), { contentType: 'file' })), {
+      message: 'EPERM'
+    });
+
+    // First attempt and its 5 retries
+    assert.strictEqual(renameMock.mock.calls.length, 6);
+    assert.strictEqual(rmMock.mock.calls[0].arguments[0], path.join(service.cacheFolder, METADATA_FOLDER, 'random.tmp'));
+    assert.strictEqual(service.cacheIsEmpty(), true);
+  });
+
+  it('should not retry a rename failing for another reason than a lock', async () => {
+    utilsExports.generateRandomId.mock.mockImplementation(() => 'random');
+    writeFileMock.mock.mockImplementation(async () => undefined);
+    renameMock.mock.mockImplementation(async () => {
+      throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+    });
+
+    await assert.rejects(service.addCacheContent(Buffer.from('some content'), { contentType: 'file' }), { message: 'ENOENT' });
+
+    assert.strictEqual(renameMock.mock.calls.length, 1);
   });
 
   it('should remove the partial content when the source stream fails', async () => {
@@ -926,7 +1052,7 @@ describe('CacheService', () => {
       }
     });
 
-    await service['deleteCacheEntry']('cache', 'file', 0);
+    await runWithTimers(service['deleteCacheEntry']('cache', 'file', 0));
 
     assert.ok(logger.warn.mock.calls.some(c => String(c.arguments[0]).startsWith('Could not save the removals to retry into')));
     assert.ok(rmMock.mock.calls.some(c => c.arguments[0] === path.join(service.cacheFolder, 'pending-removals.json.tmp')));
@@ -1251,7 +1377,20 @@ describe('CacheService', () => {
       const writtenSize = await service['overwriteCacheFile'](fileData, newContent);
 
       assert.strictEqual(writtenSize, newSize);
-      assert.ok(writeFileMock.mock.calls.some(c => String(c.arguments[0]).includes(path.join('content', 'test.json'))));
+      const contentPath = path.join(service.cacheFolder, CONTENT_FOLDER, 'test.json');
+      const metadataPath = path.join(service.cacheFolder, METADATA_FOLDER, 'test.json');
+      // Never rewritten in place: a crash in the middle of the write would lose the values the file already held
+      assert.deepStrictEqual(
+        writeFileMock.mock.calls.map(c => c.arguments[0]),
+        [`${contentPath}.tmp`, `${metadataPath}.tmp`]
+      );
+      assert.deepStrictEqual(
+        renameMock.mock.calls.map(c => c.arguments),
+        [
+          [`${contentPath}.tmp`, contentPath],
+          [`${metadataPath}.tmp`, metadataPath]
+        ]
+      );
 
       assert.ok(
         writeFileMock.mock.calls.some(
@@ -1281,6 +1420,26 @@ describe('CacheService', () => {
 
       assert.strictEqual(writeFileMock.mock.calls.length, 2);
       assert.deepStrictEqual(service['queue'], [{ filename: 'another_file.json', metadata: fileData.metadata }]);
+    });
+
+    it('should keep the file untouched when its new content cannot be written', async () => {
+      const fileData = {
+        filename: 'test.json',
+        metadata: { contentSize: 100, numberOfElement: 1, createdAt: '', contentType: 'file', contentFile: 'orig' }
+      };
+      service['queue'] = [fileData];
+      writeFileMock.mock.mockImplementation(async () => {
+        throw new Error('ENOSPC');
+      });
+
+      await assert.rejects(service['overwriteCacheFile'](fileData, [{ id: 'new' }]), { message: 'ENOSPC' });
+
+      assert.strictEqual(renameMock.mock.calls.length, 0);
+      assert.deepStrictEqual(
+        rmMock.mock.calls.map(c => c.arguments[0]),
+        [path.join(service.cacheFolder, CONTENT_FOLDER, 'test.json.tmp')]
+      );
+      assert.strictEqual(fileData.metadata.contentSize, 100);
     });
 
     it('should handled missing queue element', async () => {
