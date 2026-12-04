@@ -449,7 +449,8 @@ jobs:
     needs: [ snyk, docker, deploy-documentation ]
     if: ${{ always() }}
     runs-on: ubuntu-26.04
-    timeout-minutes: 1
+    # Leaves time for the retries of the Slack action (5 retries over about 5 minutes)
+    timeout-minutes: 7
     steps:
       # The Docker job is the last one of the release: it is skipped when a build failed, which reports a failure
       - name: Slack notification

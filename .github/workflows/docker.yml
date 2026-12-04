@@ -37,6 +37,8 @@ env:
 jobs:
   image:
     name: Build, test and publish the image
+    # A release-please pull request points the Dockerfile to the release it prepares, not published yet
+    if: ${{ github.event_name != 'pull_request' || !startsWith(github.head_ref, 'release-please--') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
@@ -67,7 +69,19 @@ jobs:
       # Starts OIBus, waits for its web interface, then checks that `docker stop` lets it stop gracefully
       # (exit code 0) instead of killing it at the end of the timeout (exit code 137)
       - name: Smoke test
+        env:
+          VERSION: ${{ inputs.version }}
         run: |
+          # Without input, the release the Dockerfile points to
+          [ -n "$VERSION" ] || VERSION=$(sed -n 's/^ARG VERSION="\([^"]*\)".*/\1/p' build/docker/Dockerfile)
+          # The default timeout of `docker stop`, the one users get. Up to 3.9, a launcher stopped within 30 s of its
+          # start waits for the end of these 30 s before exiting: it gets 30 s
+          case "$VERSION" in
+            v3.*) stop_timeout=30 ;;
+            *) stop_timeout=10 ;;
+          esac
+          echo "Smoke testing OIBus $VERSION, stopped with a timeout of ${stop_timeout}s"
+
           docker run -d --name oibus -p 2223:2223 oibus:smoke-test
           for i in $(seq 1 60); do
             if curl -ksf -o /dev/null https://localhost:2223/ || curl -sf -o /dev/null http://localhost:2223/; then
@@ -81,9 +95,7 @@ jobs:
             fi
             sleep 1
           done
-          # Up to 3.9, a launcher stopped within 30 s of its start waits for the end of these 30 s before exiting:
-          # the default timeout of 10 s can be used once the Dockerfile points to a 4.0 release
-          docker stop --timeout 30 oibus
+          docker stop --timeout "$stop_timeout" oibus
           docker logs oibus
           code=$(docker inspect oibus --format '{{.State.ExitCode}}')
           if [ "$code" != 0 ]; then
