@@ -37,6 +37,12 @@ const SEARCH_READ_CHUNK_SIZE = 1_000;
 const DATA_FOLDERS: ReadonlyArray<DataFolderType> = ['cache', 'error', 'archive'];
 // Removals to retry, saved in the cache folder (next to its metadata and content folders) to survive a restart
 const PENDING_REMOVALS_FILE = 'pending-removals.json';
+// Files are written aside under this suffix, then renamed over their target: a crash never leaves a truncated file
+const TEMPORARY_FILE_SUFFIX = '.tmp';
+// Errors of a rename failing because a file is briefly locked, typically by an antivirus scanning it on Windows
+const RENAME_RETRYABLE_CODES = new Set(['EACCES', 'EBUSY', 'EPERM']);
+
+const isTemporaryFile = (filename: string): boolean => filename.endsWith(TEMPORARY_FILE_SUFFIX);
 
 /** Creation time in ms, to sort the queue without parsing dates in the comparator. Unparsable dates sort first. */
 const createdAtMillis = (metadata: CacheMetadata): number => {
@@ -274,8 +280,6 @@ export default class CacheService {
   }
 
   private async writePendingRemovals(): Promise<void> {
-    // Written aside then renamed, so that a crash never leaves a truncated file
-    const temporaryPath = `${this.pendingRemovalsPath}.tmp`;
     try {
       if (!this.hasPendingRemovals()) {
         await fs.rm(this.pendingRemovalsPath, RM_OPTIONS);
@@ -285,12 +289,44 @@ export default class CacheService {
       for (const folder of DATA_FOLDERS) {
         saved[folder] = Array.from(this.pendingRemovals[folder].entries());
       }
-      await fs.writeFile(temporaryPath, JSON.stringify(saved), { encoding: 'utf-8', flag: 'w' });
-      await fs.rename(temporaryPath, this.pendingRemovalsPath);
+      await this.writeFileAtomically(this.pendingRemovalsPath, JSON.stringify(saved));
     } catch (error: unknown) {
       this.logger.warn(`Could not save the removals to retry into "${this.pendingRemovalsPath}": ${(error as Error).message}`);
-      // Not left behind when the rename failed (file locked...): nothing else would remove it
-      await fs.rm(temporaryPath, RM_OPTIONS).catch(() => undefined);
+    }
+  }
+
+  /**
+   * Write a file aside, then rename it over its target. A crash in the middle of the write (process killed, logger
+   * stalled...) leaves the previous file or no file at all, never a truncated or empty one: an empty metadata file kept its
+   * content from ever being sent, and a truncated content file rewritten by a compaction lost the values it held.
+   */
+  private async writeFileAtomically(filePath: string, data: string): Promise<void> {
+    const temporaryPath = `${filePath}${TEMPORARY_FILE_SUFFIX}`;
+    try {
+      await fs.writeFile(temporaryPath, data, { encoding: 'utf-8', flag: 'w' });
+      await this.renameWithRetry(temporaryPath, filePath);
+    } catch (error: unknown) {
+      // Not left behind when the write or the rename failed: only the startup scan would remove it
+      try {
+        await fs.rm(temporaryPath, RM_OPTIONS);
+      } catch {
+        // Removed by the startup scan otherwise
+      }
+      throw error;
+    }
+  }
+
+  private async renameWithRetry(originPath: string, destinationPath: string): Promise<void> {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await fs.rename(originPath, destinationPath);
+        return;
+      } catch (error: unknown) {
+        if (attempt >= RM_OPTIONS.maxRetries || !RENAME_RETRYABLE_CODES.has((error as NodeJS.ErrnoException).code ?? '')) {
+          throw error;
+        }
+        await new Promise(resolve => setTimeout(resolve, RM_OPTIONS.retryDelay));
+      }
     }
   }
 
@@ -360,8 +396,8 @@ export default class CacheService {
     const metadataFolder = path.join(folder, METADATA_FOLDER);
     const contentFolder = path.join(folder, CONTENT_FOLDER);
     // List the content before the metadata, so that content added in between is never taken for an orphan
-    const contentFilenames = await fs.readdir(contentFolder);
-    const metadataFilenames = await fs.readdir(metadataFolder);
+    const contentFilenames = await this.withoutTemporaryFiles(contentFolder, await fs.readdir(contentFolder));
+    const metadataFilenames = await this.withoutTemporaryFiles(metadataFolder, await fs.readdir(metadataFolder));
     await this.removeOrphanContent(contentFolder, contentFilenames, metadataFilenames, label);
     const filenames = await this.removeOrphanMetadata(metadataFolder, contentFolder, contentFilenames, metadataFilenames, label);
     if (filenames.length === 0) {
@@ -437,6 +473,41 @@ export default class CacheService {
       this.logger.warn(`${removedFiles} metadata file(s) without content removed from ${label} folder`);
     }
     return missingContent.size > 0 ? metadataFilenames.filter(filename => !missingContent.has(filename)) : metadataFilenames;
+  }
+
+  /**
+   * Return the filenames that are not temporary files, and remove the temporary files left behind by a write interrupted
+   * before its rename (crash...). Taken for cache entries, they were orphans: the one of a write still running was removed
+   * under its feet. Recent ones are kept for the same reason.
+   */
+  private async withoutTemporaryFiles(folder: string, filenames: Array<string>): Promise<Array<string>> {
+    const temporaryFilenames = filenames.filter(isTemporaryFile);
+    if (temporaryFilenames.length === 0) {
+      return filenames;
+    }
+
+    const maxModificationTime = Date.now() - ORPHAN_CONTENT_MIN_AGE_MS;
+    let removedFiles = 0;
+    await parallelMap(temporaryFilenames, STARTUP_SCAN_CONCURRENCY, async filename => {
+      const filePath = path.join(folder, filename);
+      try {
+        const fileStat = await fs.stat(filePath);
+        if (fileStat.mtimeMs > maxModificationTime) {
+          return;
+        }
+        await fs.rm(filePath, RM_OPTIONS);
+        removedFiles++;
+      } catch (error: unknown) {
+        // Already renamed or removed in between: nothing left to do
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+          this.logger.warn(`Could not remove temporary file "${filePath}": ${(error as Error).message}`);
+        }
+      }
+    });
+    if (removedFiles > 0) {
+      this.logger.warn(`${removedFiles} temporary file(s) of interrupted writes removed from "${folder}"`);
+    }
+    return filenames.filter(filename => !isTemporaryFile(filename));
   }
 
   /**
@@ -754,8 +825,8 @@ export default class CacheService {
     searchParams: CacheSearchParam
   ): Promise<Array<{ filename: string; metadata: CacheMetadata }>> {
     const maxResults = searchParams.maxNumberOfFilesReturned || Infinity;
-    const filenames = (await fs.readdir(path.join(this.getFolder(folder), METADATA_FOLDER))).filter(filename =>
-      this.matchesFilename(filename, searchParams)
+    const filenames = (await fs.readdir(path.join(this.getFolder(folder), METADATA_FOLDER))).filter(
+      filename => !isTemporaryFile(filename) && this.matchesFilename(filename, searchParams)
     );
 
     const results: Array<{ filename: string; metadata: CacheMetadata }> = [];
@@ -865,10 +936,9 @@ export default class CacheService {
         numberOfElement: details.numberOfElement || 0,
         contentType: details.contentType
       };
-      await fs.writeFile(path.join(this.cacheFolder, METADATA_FOLDER, filename), JSON.stringify(metadata), {
-        encoding: 'utf-8',
-        flag: 'w'
-      });
+      // The metadata is what makes the entry exist: written last, and atomically, so that a crash leaves either a complete
+      // entry or a content file without metadata (removed by the startup scan), never an entry that cannot be read
+      await this.writeFileAtomically(path.join(this.cacheFolder, METADATA_FOLDER, filename), JSON.stringify(metadata));
     } catch (error: unknown) {
       // Do not leave a partial content file behind: without its metadata, nothing would ever send or remove it
       await this.deleteCacheEntry('cache', filename, 0);
@@ -944,9 +1014,12 @@ export default class CacheService {
       }
       const removedFromCache = new Set<string>();
       for (const folder of DATA_FOLDERS) {
+        // Temporary files are not entries: removing the one of a write still running made that write fail
+        const metadataFolder = path.join(this.getFolder(folder), METADATA_FOLDER);
+        const contentFolder = path.join(this.getFolder(folder), CONTENT_FOLDER);
         const filenames = new Set([
-          ...(await fs.readdir(path.join(this.getFolder(folder), METADATA_FOLDER))),
-          ...(await fs.readdir(path.join(this.getFolder(folder), CONTENT_FOLDER)))
+          ...(await this.withoutTemporaryFiles(metadataFolder, await fs.readdir(metadataFolder))),
+          ...(await this.withoutTemporaryFiles(contentFolder, await fs.readdir(contentFolder)))
         ]);
         for (const filename of filenames) {
           // Retried when it cannot be removed (file locked...): it used to stay on disk and to be sent after the reset
@@ -1138,8 +1211,9 @@ export default class CacheService {
     const contentPath = path.join(this.cacheFolder, CONTENT_FOLDER, fileData.filename);
     const metadataPath = path.join(this.cacheFolder, METADATA_FOLDER, fileData.filename);
 
-    // 1. Write Content
-    await fs.writeFile(contentPath, JSON.stringify(newContent), { encoding: 'utf-8', flag: 'w' });
+    // 1. Write Content. Atomically: the file already holds values, a crash during an in-place rewrite truncated it and lost
+    // them all
+    await this.writeFileAtomically(contentPath, JSON.stringify(newContent));
 
     // 2. Get new size
     const fileStat = await fs.stat(contentPath);
@@ -1152,7 +1226,7 @@ export default class CacheService {
       // Keep original createdAt and contentType
     };
 
-    await fs.writeFile(metadataPath, JSON.stringify(newMetadata), { encoding: 'utf-8', flag: 'w' });
+    await this.writeFileAtomically(metadataPath, JSON.stringify(newMetadata));
 
     // 4. Update in-memory queue
     const queueElement = this.queue.find(el => el.filename === fileData.filename);
