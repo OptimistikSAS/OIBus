@@ -95,6 +95,8 @@ export default class Launcher {
       return;
     }
 
+    // A restart within the delay of the previous start would otherwise leave its timer running, out of reach of stop()
+    this.clearStartedTimeout();
     this.startedTimeout = setTimeout(this.handleOibusStarted.bind(this), STARTED_DELAY);
   }
 
@@ -103,13 +105,17 @@ export default class Launcher {
     this.stopping = true;
     // A pending timer would keep the launcher running up to its delay once OIBus has stopped (past the stop timeout
     // of Docker or of a service manager, which then kill it). The backups it removes are removed on the next start.
-    if (this.startedTimeout) {
-      clearTimeout(this.startedTimeout);
-      this.startedTimeout = null;
-    }
+    this.clearStartedTimeout();
     if (this.child) {
       this.child.kill('SIGINT');
       this.child = null;
+    }
+  }
+
+  private clearStartedTimeout(): void {
+    if (this.startedTimeout) {
+      clearTimeout(this.startedTimeout);
+      this.startedTimeout = null;
     }
   }
 
@@ -195,10 +201,7 @@ export default class Launcher {
   }
 
   async handleOibusStarted(): Promise<void> {
-    if (this.startedTimeout) {
-      clearTimeout(this.startedTimeout);
-      this.startedTimeout = null;
-    }
+    this.clearStartedTimeout();
 
     this.updated = false;
     await fs.rm(path.resolve(this.backupDir, 'data-folder'), { recursive: true, force: true });
