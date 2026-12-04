@@ -1,4 +1,5 @@
 import { BaseEntity, Instant } from '../common/types';
+import { ProxySettings } from '../connector/proxy.model';
 import {
   AllowedAddress,
   AuthTokenDuration,
@@ -354,22 +355,9 @@ export interface RegistrationSettingsDTO extends BaseEntity {
   checkUrl: string | null;
 
   /**
-   * Whether to use a proxy for registration.
-   * @example false
+   * The proxy the requests to OIAnalytics go through, its password left empty.
    */
-  useProxy: boolean;
-
-  /**
-   * The proxy URL for registration.
-   * @example null
-   */
-  proxyUrl: string | null;
-
-  /**
-   * The username for proxy authentication.
-   * @example null
-   */
-  proxyUsername: string | null;
+  proxy: ProxySettings;
 
   /**
    * Whether to use an API Gateway
@@ -446,28 +434,10 @@ export interface RegistrationSettingsCommandDTO {
   host: string;
 
   /**
-   * Whether to use a proxy for registration.
-   * @example false
+   * The proxy the requests to OIAnalytics go through: the settings that do not apply (see `getApplicableProxyKeys`) may be
+   * left out, and the password left empty keeps the saved one.
    */
-  useProxy: boolean;
-
-  /**
-   * The proxy URL for registration.
-   * @example null
-   */
-  proxyUrl: string | null;
-
-  /**
-   * The username for proxy authentication.
-   * @example null
-   */
-  proxyUsername: string | null;
-
-  /**
-   * The password for proxy authentication.
-   * @example null
-   */
-  proxyPassword: string | null;
+  proxy: ProxySettings;
 
   /**
    * Whether to use an API Gateway

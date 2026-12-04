@@ -810,7 +810,7 @@ describe('Joi validator', () => {
 
     it('should require the URL of a proxy used', async () => {
       await assert.rejects(validate({ enabled: true }), /"proxy.url" is required when the proxy is used/);
-      await assert.rejects(validate({ enabled: true, url: 'proxy:3128' }), /fails to match the required pattern/);
+      await assert.rejects(validate({ enabled: true, url: 'proxy:3128' }), /must be an http:\/\/ or https:\/\/ URL/);
       await assert.doesNotReject(validate({ enabled: true, url: 'http://proxy:3128', username: 'user', password: '' }));
     });
 

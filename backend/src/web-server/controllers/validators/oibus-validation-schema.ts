@@ -1,6 +1,12 @@
 import Joi from 'joi';
 import { DateTime } from 'luxon';
 
+import {
+  getApplicableProxyKeys,
+  PROXY_CERTIFICATE_VALIDATIONS,
+  PROXY_URL_PATTERN,
+  ProxySettings
+} from '../../../../shared/model/connector/proxy.model';
 import { INPUT_TYPES, OUTPUT_TYPES } from '../../../../shared/model/connector/transformer-manifest.model';
 import { CERTIFICATE_KEY_TYPES, CERTIFICATE_PURPOSES, EC_KEY_SIZES } from '../../../../shared/model/domain/certificate.model';
 import { AUTH_TOKEN_DURATIONS, getAllowedAddressFamily } from '../../../../shared/model/domain/engine.model';
@@ -190,6 +196,13 @@ const engineWebServerSchema: Joi.ObjectSchema = Joi.object({
   }).optional()
 });
 
+/** The URL of a proxy: an `http://` or `https://` one (see `PROXY_URL_PATTERN`) */
+const proxyUrlSchema = (): Joi.StringSchema =>
+  Joi.string()
+    .pattern(new RegExp(PROXY_URL_PATTERN))
+    .allow(null, '')
+    .messages({ 'string.pattern.base': '{{#label}} must be an http:// or https:// URL' });
+
 const engineProxySchema: Joi.ObjectSchema = Joi.object({
   enabled: Joi.boolean().required(),
   port: Joi.number().port().optional().allow(null),
@@ -198,7 +211,8 @@ const engineProxySchema: Joi.ObjectSchema = Joi.object({
   https: engineWebServerHttpsSchema.optional(),
   forward: Joi.object({
     enabled: Joi.boolean().required(),
-    url: Joi.string().uri().optional().allow(null, ''),
+    // an http:// or https:// URL, as the proxies of the connectors and of the registration
+    url: proxyUrlSchema(),
     certificateValidation: Joi.string()
       .optional()
       .valid(...SERVER_CERTIFICATE_VALIDATIONS),
@@ -206,7 +220,11 @@ const engineProxySchema: Joi.ObjectSchema = Joi.object({
     serverTrust: Joi.object().optional(),
     username: Joi.string().optional().allow(null, ''),
     password: Joi.string().optional().allow(null, '')
-  }).optional(),
+  })
+    .custom((forward: { enabled: boolean; url?: string | null }, helpers: Joi.CustomHelpers) =>
+      forward.enabled && !forward.url ? helpers.message({ custom: '"forward.url" is required to forward to an upstream proxy' }) : forward
+    )
+    .optional(),
   allowedAddresses: allowedAddressesSchema.optional()
 });
 
@@ -232,6 +250,35 @@ const commandPermissionsSchema: Joi.ObjectSchema = Joi.object({
   setpoint: Joi.boolean().required()
 });
 
+/**
+ * The settings of a proxy (see `ProxySettings`), under this key: the URL is required once the proxy is used, how its
+ * certificate is validated with an `https://` URL, and the trusted certificate with the `trusted` validation. The settings
+ * that do not apply may be left out.
+ */
+export const toProxySettingsSchema = (key: string): Joi.ObjectSchema =>
+  Joi.object({
+    enabled: Joi.boolean().falsy(0).truthy(1).required(),
+    url: proxyUrlSchema(),
+    username: Joi.string().allow(null, ''),
+    password: Joi.string().allow(null, ''),
+    certificateValidation: Joi.string().valid(...PROXY_CERTIFICATE_VALIDATIONS),
+    trustedCertificateId: Joi.string().allow(null, '')
+  }).custom((proxy: ProxySettings, helpers: Joi.CustomHelpers) => {
+    const applicable = getApplicableProxyKeys(proxy);
+    if (applicable.has('url') && !proxy.url) {
+      return helpers.message({ custom: `"${key}.url" is required when the proxy is used` });
+    }
+    if (applicable.has('certificateValidation') && !proxy.certificateValidation) {
+      return helpers.message({ custom: `"${key}.certificateValidation" is required with an https:// proxy` });
+    }
+    if (applicable.has('trustedCertificateId') && !proxy.trustedCertificateId) {
+      return helpers.message({
+        custom: `"${key}.trustedCertificateId" is required to validate the certificate of the proxy against a trusted certificate`
+      });
+    }
+    return proxy;
+  }, 'proxy settings');
+
 const registrationSchema: Joi.ObjectSchema = Joi.object({
   host: Joi.string().required(),
   certificateValidation: Joi.string()
@@ -239,10 +286,7 @@ const registrationSchema: Joi.ObjectSchema = Joi.object({
     .valid(...SERVER_CERTIFICATE_VALIDATIONS),
   trustedCertificateId: Joi.string().optional().allow(null),
   serverTrust: Joi.object().optional(),
-  useProxy: Joi.boolean().required(),
-  proxyUrl: Joi.string().optional().allow('', null),
-  proxyUsername: Joi.string().optional().allow('', null),
-  proxyPassword: Joi.string().optional().allow('', null),
+  proxy: toProxySettingsSchema('proxy').required(),
   useApiGateway: Joi.boolean().required(),
   apiGatewayHeaderKey: Joi.string().optional().allow('', null),
   apiGatewayHeaderValue: Joi.string().optional().allow('', null),

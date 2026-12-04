@@ -9,6 +9,7 @@ import { catchError, distinctUntilChanged, EMPTY, exhaustMap, map, merge, of, st
 
 import { RegistrationSettingsDTO } from '@oibus/shared/api/engine.model';
 import { Page } from '@oibus/shared/common/types';
+import { isHttpsProxyUrl } from '@oibus/shared/connector/proxy.model';
 import { RegistrationStatus, usesTls } from '@oibus/shared/domain/engine.model';
 import { PresentedServerIdentity } from '@oibus/shared/domain/server-identity.model';
 import {
@@ -94,6 +95,8 @@ export class OIARegistrationComponent {
   readonly registration = signal<RegistrationSettingsDTO | null>(null);
   /** Whether OIBus reaches OIAnalytics with TLS: the validation of its certificate only applies then */
   readonly usesTls = computed(() => usesTls(this.registration()?.host ?? ''));
+  /** Whether OIBus connects to the proxy of the registration with TLS: its certificate is only validated then */
+  readonly proxyUsesTls = computed(() => isHttpsProxyUrl(this.registration()?.proxy.url));
   /**
    * The permissions granted to OIAnalytics, by group: not Update version while remote update is disabled (OIBus started
    * with --ignoreRemoteUpdate), whatever the registration says

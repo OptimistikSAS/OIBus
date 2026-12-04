@@ -67,6 +67,7 @@ import {
   toOPCUANorthSettings,
   toOPCUASouthSettings,
   toProxySettings,
+  toProxyUrl,
   toRecordListTransformerOptions,
   toSetpointTransformerOptions,
   usesRemoteAgent,
@@ -159,6 +160,7 @@ export const STEPS: Array<(knex: Knex) => Promise<void>> = [
   useTrustedCertificates,
   addCertificatePurposesAndRevocation,
   groupProxySettings,
+  addRegistrationProxyTrust,
   addMetricsRetention,
   replaceMaxNumberOfLogsByLogRetention
 ];
@@ -185,6 +187,7 @@ export async function down(knex: Knex): Promise<void> {
     table.boolean('accept_unauthorized').defaultTo(false);
   });
   await knex(REGISTRATIONS_TABLE).where('certificate_validation', 'trusted').update({ accept_unauthorized: 1 });
+  await dropColumns(knex, REGISTRATIONS_TABLE, ['proxy_certificate_validation', 'proxy_trusted_certificate_id']);
   await dropColumns(knex, REGISTRATIONS_TABLE, ['certificate_validation', 'trusted_certificate_id']);
   await dropColumns(knex, USERS_TABLE, ['must_change_password']);
   await dropColumns(knex, REGISTRATIONS_TABLE, [
@@ -2707,6 +2710,25 @@ export async function addCertificatePurposesAndRevocation(knex: Knex): Promise<v
     await knex(CERTIFICATES_TABLE)
       .where('id', certificate.id)
       .update({ purposes: JSON.stringify(purposes) });
+  }
+}
+
+/**
+ * The proxy of the registration takes the settings of the proxies of the connectors (see `ProxySettings`): how the
+ * certificate of an `https://` proxy is validated, with the standard validation as until now, and the trusted certificate
+ * of the `trusted` validation, none. Its URL is converted as theirs (see `toProxyUrl`): a URL without scheme becomes the
+ * `http://` one it was used as, a URL with another scheme is kept, refused with a telling error.
+ */
+export async function addRegistrationProxyTrust(knex: Knex): Promise<void> {
+  await knex.schema.alterTable(REGISTRATIONS_TABLE, table => {
+    table.string('proxy_certificate_validation').notNullable().defaultTo('standard');
+    table.string('proxy_trusted_certificate_id').nullable();
+  });
+  for (const registration of await knex(REGISTRATIONS_TABLE).select('id', 'proxy_url').whereNotNull('proxy_url')) {
+    const url = toProxyUrl(registration.proxy_url);
+    if (url !== registration.proxy_url) {
+      await knex(REGISTRATIONS_TABLE).where('id', registration.id).update({ proxy_url: url });
+    }
   }
 }
 

@@ -379,7 +379,7 @@ export default class CertificateService {
     }
     if (usages.some(usage => usage.type === 'registration')) {
       throw new OIBusValidationError(
-        `Certificate "${certificate.name}" validates OIAnalytics for the registration: select another certificate for the registration ` +
+        `Certificate "${certificate.name}" validates OIAnalytics or its proxy for the registration: select another certificate for the registration ` +
           'before revoking it'
       );
     }

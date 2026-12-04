@@ -961,7 +961,7 @@ describe('Certificate Service', () => {
       ]);
       await assert.rejects(service.revoke(testData.certificates.list[0].id, null, 'userTest'), {
         message:
-          `Certificate "${testData.certificates.list[0].name}" validates OIAnalytics for the registration: ` +
+          `Certificate "${testData.certificates.list[0].name}" validates OIAnalytics or its proxy for the registration: ` +
           'select another certificate for the registration before revoking it'
       });
       assert.strictEqual(certificateRepository.revoke.mock.callCount(), 0);

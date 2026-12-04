@@ -29,14 +29,7 @@ export function addAttributeToForm(fb: NonNullableFormBuilder, formGroup: FormGr
       }
       return true;
     case 'proxy':
-      {
-        const subGroup = fb.group<Record<string, AbstractControl>>({});
-        toProxyObjectAttribute(attribute).attributes.forEach(attribute => {
-          addAttributeToForm(fb, subGroup, attribute);
-        });
-        applyProxyApplicability(subGroup);
-        formGroup.addControl(attribute.key, subGroup);
-      }
+      formGroup.addControl(attribute.key, createProxyGroup(fb));
       return true;
     case 'array':
       formGroup.addControl(attribute.key, fb.control([], getArrayValidators(attribute.rootAttribute.attributes)));
@@ -56,6 +49,28 @@ export function addAttributeToForm(fb: NonNullableFormBuilder, formGroup: FormGr
       return true;
   }
 }
+
+/**
+ * The group of the settings of a proxy (see `ProxySettings`), as the object of its attributes (see `toProxyObjectAttribute`):
+ * only the settings that apply are enabled (see `applyProxyApplicability`)
+ */
+export function createProxyGroup(fb: NonNullableFormBuilder): FormGroup<Record<string, AbstractControl>> {
+  const group = fb.group<Record<string, AbstractControl>>({});
+  PROXY_OBJECT_ATTRIBUTE.attributes.forEach(attribute => {
+    addAttributeToForm(fb, group, attribute);
+  });
+  applyProxyApplicability(group);
+  return group;
+}
+
+/** The attributes of the settings of a proxy, whatever its key: the controls of its group do not depend on it */
+const PROXY_OBJECT_ATTRIBUTE = toProxyObjectAttribute({
+  type: 'proxy',
+  key: 'proxy',
+  translationKey: 'configuration.oibus.manifest.proxy.title',
+  validators: [],
+  displayProperties: { visible: true, wrapInBox: true }
+});
 
 export function createControl(fb: NonNullableFormBuilder, attribute: OIBusControlAttribute): FormControl {
   switch (attribute.type) {
