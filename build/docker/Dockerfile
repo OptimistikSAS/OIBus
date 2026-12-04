@@ -1,12 +1,14 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 # check=skip=SecretsUsedInArgOrEnv
 # (the ADMIN_* variables below are empty defaults, not secrets baked into the image)
+# The images are pinned by digest (of their multi-arch index), so that a tag moved in a registry cannot change what is
+# built; Renovate updates the digests
 
 # ── Fetch stage ──────────────────────────────────────────────────────────────────────────────────────
 # Downloads and unpacks the release archive of the target architecture. It runs on the platform of the
 # machine doing the build (no emulation when building arm64 on amd64), and only the unpacked files reach
 # the final image: curl, unzip and the archive itself stay behind.
-FROM --platform=$BUILDPLATFORM debian:trixie-slim AS fetch
+FROM --platform=$BUILDPLATFORM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS fetch
 
 ARG TARGETARCH
 # TARGETARCH is either amd64 or arm64
@@ -26,7 +28,7 @@ RUN curl -fsSL --retry 5 -o oibus.zip "https://github.com/OptimistikSAS/OIBus/re
 # ── Runtime image ────────────────────────────────────────────────────────────────────────────────────
 # OIBus binaries embed Node.js and load native modules linked against glibc and libstdc++: the distroless
 # "cc" image ships just those (plus CA certificates and time zones), with no shell or package manager.
-FROM gcr.io/distroless/cc-debian13
+FROM gcr.io/distroless/cc-debian13@sha256:e8343d4a7da8bb210df0c3ea29de38bbadbba6c773bed0cd8bde506fca3a5c44
 
 WORKDIR /app/OIBus
 COPY --link --from=fetch /fetch/OIBus ./
