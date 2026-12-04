@@ -4,20 +4,16 @@
 </div>
 <div class="modal-body">
   <form id="engine-proxy-form" [formGroup]="form" (ngSubmit)="save()">
-    <!-- Row 1: toggle (always visible) -->
-    <div class="row">
-      <div class="col-auto">
-        <div class="form-group">
-          <div class="form-check form-switch padded">
-            <input formControlName="proxyEnabled" id="proxy-enabled" type="checkbox" class="form-check-input" />
-            <label class="form-check-label" for="proxy-enabled" translate="engine.proxy-settings.proxy-enabled"></label>
-          </div>
-        </div>
+    <div class="form-group">
+      <div class="form-check form-switch">
+        <input formControlName="proxyEnabled" id="proxy-enabled" type="checkbox" class="form-check-input" />
+        <label class="form-check-label" for="proxy-enabled" translate="engine.proxy-settings.proxy-enabled"></label>
       </div>
     </div>
     @if (proxyEnabled()) {
-      <!-- Row 2: port + server auth -->
-      <div class="row mt-2">
+      <!-- How clients reach the proxy server -->
+      <h5 class="oib-section-title" translate="engine.proxy-settings.connection"></h5>
+      <div class="row">
         <div class="col-2">
           <div class="form-group">
             <label class="form-label" for="proxy-port" translate="engine.proxy-settings.proxy-port"></label>
@@ -40,19 +36,41 @@
           </div>
         </div>
       </div>
-      <!-- Row 3: forward proxy toggle -->
-      <div class="row mt-2">
-        <div class="col-auto">
-          <div class="form-group">
-            <div class="form-check form-switch padded">
-              <input formControlName="forwardProxyEnabled" id="forward-proxy-enabled" type="checkbox" class="form-check-input" />
-              <label class="form-check-label" for="forward-proxy-enabled" translate="engine.proxy-settings.forward-proxy-enabled"></label>
-            </div>
-          </div>
+
+      <h5 class="oib-section-title" translate="engine.proxy-settings.https"></h5>
+      <div class="form-group">
+        <div class="form-check form-switch">
+          <input formControlName="httpsEnabled" id="proxy-https-enabled" type="checkbox" class="form-check-input" />
+          <label class="form-check-label" for="proxy-https-enabled" translate="engine.proxy-settings.https-enabled"></label>
+        </div>
+        <div class="form-text" translate="engine.proxy-settings.https-hint"></div>
+      </div>
+      @if (httpsEnabled()) {
+        <div class="form-group">
+          <label class="form-label" for="proxy-certificate-id" translate="engine.proxy-settings.certificate"></label>
+          <oib-select-or-create
+            formControlName="certificateId"
+            inputId="proxy-certificate-id"
+            [options]="serverCertificates()"
+            [creator]="serverCertificateCreator"
+          />
+          <val-errors controlName="certificateId" />
+          @if (serverCertificates().length === 0) {
+            <div class="form-text" translate="engine.web-server-settings.no-certificate"></div>
+          }
+        </div>
+      }
+
+      <!-- The upstream proxy the requests are forwarded to -->
+      <h5 class="oib-section-title" translate="engine.proxy-settings.forward-proxy"></h5>
+      <div class="form-group">
+        <div class="form-check form-switch">
+          <input formControlName="forwardProxyEnabled" id="forward-proxy-enabled" type="checkbox" class="form-check-input" />
+          <label class="form-check-label" for="forward-proxy-enabled" translate="engine.proxy-settings.forward-proxy-enabled"></label>
         </div>
       </div>
       @if (forwardProxyEnabled()) {
-        <div class="row mt-2">
+        <div class="row">
           <div class="col-6">
             <div class="form-group">
               <label class="form-label" for="forward-proxy-url" translate="engine.proxy-settings.forward-proxy-url"></label>
@@ -75,7 +93,94 @@
             </div>
           </div>
         </div>
+        <!-- Validation of the certificate of the upstream proxy, with TLS only -->
+        @if (upstreamUsesTls()) {
+          <div class="row">
+            <div class="col-6">
+              <div class="form-group">
+                <label
+                  class="form-label"
+                  for="forward-proxy-certificate-validation"
+                  translate="engine.proxy-settings.certificate-validation.title"
+                ></label>
+                <select class="form-select" id="forward-proxy-certificate-validation" formControlName="forwardProxyCertificateValidation">
+                  @for (validation of certificateValidations; track validation) {
+                    <option [ngValue]="validation" [translate]="'engine.proxy-settings.certificate-validation.' + validation"></option>
+                  }
+                </select>
+              </div>
+            </div>
+            @if (forwardProxyCertificateValidation() === 'trusted') {
+              <div class="col-6">
+                <div class="form-group">
+                  <label
+                    class="form-label"
+                    for="forward-proxy-trusted-certificate-id"
+                    translate="engine.proxy-settings.trusted-certificate-id"
+                  ></label>
+                  <oib-select-or-create
+                    formControlName="forwardProxyTrustedCertificateId"
+                    inputId="forward-proxy-trusted-certificate-id"
+                    [options]="trustedCertificates()"
+                    [creator]="trustedCertificateCreator"
+                  />
+                  <val-errors controlName="forwardProxyTrustedCertificateId" />
+                </div>
+              </div>
+            }
+          </div>
+          @if (forwardProxyCertificateValidation() === 'trusted') {
+            <div class="form-text mb-2" translate="engine.proxy-settings.trusted-certificate-hint"></div>
+          }
+        }
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <button
+            [oib-save-button]="testState"
+            type="button"
+            class="btn btn-secondary"
+            (click)="testUpstreamProxy()"
+            translationKey="engine.proxy-settings.test-upstream"
+            iconClass=""
+            id="test-upstream-proxy-button"
+          ></button>
+          <span class="form-text mt-0" translate="engine.proxy-settings.test-upstream-hint"></span>
+        </div>
+        @if (testError()) {
+          <div class="alert alert-danger" id="test-upstream-error">
+            <div translate="engine.proxy-settings.test-upstream-error"></div>
+            <hr />
+            <div class="test-error-message">{{ testError() }}</div>
+          </div>
+        }
+        @if (testSuccess()) {
+          <div class="alert alert-info" id="test-upstream-success" translate="engine.proxy-settings.test-upstream-success"></div>
+        }
+        @if (testServerIdentity(); as presented) {
+          <div
+            class="alert"
+            id="upstream-not-trusted"
+            [class.alert-warning]="presented.status === 'unknown'"
+            [class.alert-danger]="presented.status === 'changed'"
+          >
+            <div [translate]="'engine.proxy-settings.server-trust.status-message.' + presented.status"></div>
+            <div class="mt-1" translate="server-trust.test-connection.not-tested"></div>
+          </div>
+          <h6 translate="engine.proxy-settings.server-trust.title"></h6>
+          <oib-server-identity [identity]="presented.identity" />
+          <p class="mt-3" translate="server-trust.modal.compare" [translateParams]="{ type: presented.identity.type }"></p>
+          <button
+            type="button"
+            class="btn btn-primary mb-2"
+            id="trust-upstream-identity"
+            (click)="trustServerIdentity(presented.identity)"
+            translate="server-trust.test-connection.trust"
+          ></button>
+        }
+        @if (trustedIdentity() && !testServerIdentity()) {
+          <p class="text-body-secondary" id="upstream-trusted-in-form" translate="engine.proxy-settings.server-trust.trusted-in-form"></p>
+        }
       }
+
       <h5 class="oib-section-title" translate="engine.allowed-addresses.title"></h5>
       @if (ignoreAllowedAddresses()) {
         <div class="alert alert-info" role="alert" translate="engine.allowed-addresses.ignored"></div>

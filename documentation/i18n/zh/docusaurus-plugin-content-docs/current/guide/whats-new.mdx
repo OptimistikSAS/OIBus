@@ -56,6 +56,9 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
 ## 引擎与管理 {#engine-and-administration}
 
 - Web 服务器可以使用证书库中的证书提供 [**HTTPS**](./engine/engine-settings.mdx#https) 服务。
+- 代理服务器同样可以提供 [**HTTPS**](./engine/engine-settings.mdx#proxy-server-https) 服务，并使用标准验证或证书存储中的
+  受信任证书来验证通过 HTTPS 访问的[**上游代理**](./engine/engine-settings.mdx#forward-to-an-upstream-proxy)的证书，
+  该证书可通过测试上游代理来添加。
 - [**证书存储**](./engine/certificates.md)有了独立的页面，提供筛选器以及每个证书的详细信息和使用情况。其证书具有
   [**用途**](./engine/certificates.md#purposes)（信任服务器或证书颁发机构、OIBus 作为服务器、OIBus 作为客户端），决定了它们可以
   在何处被选择；存储中保存 [**SFTP 服务器的主机密钥**](./engine/certificates.md#adding-an-ssh-host-key)；证书可以被

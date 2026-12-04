@@ -2220,6 +2220,15 @@ export const upgrade: ConfigUpgrade = {
       setMissing(engineSettings, 'auditRetentionDuration', 90);
       setMissing(engineSettings, 'metricsRetentionDuration', 30);
       if (engineSettings.general) setMissing(engineSettings.general as JsonObject, 'description', null);
+      // The proxy server can serve HTTPS, and the forward proxy validate the certificate of an https:// upstream proxy
+      const proxyServer = engineSettings.proxyServer as JsonObject | undefined;
+      if (proxyServer) {
+        setMissing(proxyServer, 'https', { enabled: false, certificateId: null });
+        if (proxyServer.forward) {
+          setMissing(proxyServer.forward as JsonObject, 'certificateValidation', 'standard');
+          setMissing(proxyServer.forward as JsonObject, 'trustedCertificateId', null);
+        }
+      }
       if (engineSettings.logger) {
         setMissing(engineSettings.logger as JsonObject, 'auditRetentionDuration', 90);
         setMissing(engineSettings.logger as JsonObject, 'metricsRetentionDuration', 30);

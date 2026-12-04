@@ -108,9 +108,12 @@ describe('EngineRepository with populated database', () => {
         proxyServer: {
           enabled: command.proxyServer.enabled,
           port: command.proxyServer.port,
+          https: testData.engine.settings.proxyServer.https,
           forward: {
             enabled: command.proxyServer.forward!.enabled,
             url: command.proxyServer.forward!.url,
+            certificateValidation: testData.engine.settings.proxyServer.forward.certificateValidation,
+            trustedCertificateId: testData.engine.settings.proxyServer.forward.trustedCertificateId,
             username: command.proxyServer.forward!.username,
             password: command.proxyServer.forward!.password
           },
@@ -224,10 +227,25 @@ describe('EngineRepository with populated database', () => {
     });
 
     it('should update proxy settings with proxy disabled', () => {
-      const disabledForward = { enabled: false, url: null, username: null, password: null };
+      const disabledForward = {
+        enabled: false,
+        url: null,
+        certificateValidation: 'standard' as const,
+        trustedCertificateId: null,
+        username: null,
+        password: null
+      };
       const before = repository.get();
       repository.updateProxy(
-        { enabled: false, port: null, username: null, password: null, forward: disabledForward, allowedAddresses: [] },
+        {
+          enabled: false,
+          port: null,
+          username: null,
+          password: null,
+          https: { enabled: false, certificateId: null },
+          forward: disabledForward,
+          allowedAddresses: []
+        },
         testData.users.list[0].id
       );
       const result = repository.get()!;
@@ -248,14 +266,28 @@ describe('EngineRepository with populated database', () => {
     });
 
     it('should update proxy settings with proxy enabled', () => {
-      const disabledForward = { enabled: false, url: null, username: null, password: null };
+      const disabledForward = {
+        enabled: false,
+        url: null,
+        certificateValidation: 'standard' as const,
+        trustedCertificateId: null,
+        username: null,
+        password: null
+      };
       repository.updateProxy(
         {
           enabled: true,
           port: 8080,
           username: null,
           password: null,
-          forward: disabledForward,
+          https: { enabled: true, certificateId: 'certificate-id' },
+          forward: {
+            ...disabledForward,
+            enabled: true,
+            url: 'https://upstream:8443',
+            certificateValidation: 'trusted',
+            trustedCertificateId: 'trusted-certificate-id'
+          },
           allowedAddresses: [{ address: '10.0.0.0/8', description: 'Plant' }]
         },
         testData.users.list[0].id
@@ -263,6 +295,14 @@ describe('EngineRepository with populated database', () => {
       const result = repository.get()!;
       assert.strictEqual(result.proxyServer.enabled, true);
       assert.strictEqual(result.proxyServer.port, 8080);
+      assert.deepStrictEqual(result.proxyServer.https, { enabled: true, certificateId: 'certificate-id' });
+      assert.deepStrictEqual(result.proxyServer.forward, {
+        ...disabledForward,
+        enabled: true,
+        url: 'https://upstream:8443',
+        certificateValidation: 'trusted',
+        trustedCertificateId: 'trusted-certificate-id'
+      });
       assert.deepStrictEqual(result.proxyServer.allowedAddresses, [{ address: '10.0.0.0/8', description: 'Plant' }]);
     });
 

@@ -157,7 +157,7 @@ const engineGeneralSchema: Joi.ObjectSchema = Joi.object({
   description: Joi.string().required().allow(null, '')
 });
 
-// The certificate of the store is only required when HTTPS is enabled
+// The certificate of the store is only required when HTTPS is enabled (web server and proxy server)
 const engineWebServerHttpsSchema: Joi.ObjectSchema = Joi.object({
   enabled: Joi.boolean().required(),
   certificateId: Joi.when('enabled', { is: true, then: Joi.string().required(), otherwise: Joi.string().allow(null, '') })
@@ -195,9 +195,15 @@ const engineProxySchema: Joi.ObjectSchema = Joi.object({
   port: Joi.number().port().optional().allow(null),
   username: Joi.string().optional().allow(null, ''),
   password: Joi.string().optional().allow(null, ''),
+  https: engineWebServerHttpsSchema.optional(),
   forward: Joi.object({
     enabled: Joi.boolean().required(),
     url: Joi.string().uri().optional().allow(null, ''),
+    certificateValidation: Joi.string()
+      .optional()
+      .valid(...SERVER_CERTIFICATE_VALIDATIONS),
+    trustedCertificateId: Joi.string().optional().allow(null, ''),
+    serverTrust: Joi.object().optional(),
     username: Joi.string().optional().allow(null, ''),
     password: Joi.string().optional().allow(null, '')
   }).optional(),

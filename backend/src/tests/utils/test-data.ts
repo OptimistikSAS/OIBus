@@ -1558,9 +1558,15 @@ const engineSettings: EngineSettings = {
   proxyServer: {
     enabled: true,
     port: 9000,
+    https: {
+      enabled: false,
+      certificateId: null
+    },
     forward: {
       enabled: true,
       url: 'http://forward-proxy:3128',
+      certificateValidation: 'standard',
+      trustedCertificateId: null,
       username: 'proxy-user',
       password: 'encrypted-proxy-password'
     },

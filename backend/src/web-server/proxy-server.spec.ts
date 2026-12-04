@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import https from 'node:https';
 import { createRequire } from 'node:module';
 import net from 'node:net';
+import tls from 'node:tls';
 import { afterEach, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import type httpProxy from 'http-proxy';
 
+import type { WebServerHttpsSettings } from '../../shared/model/domain/engine.model';
+
 import type { EngineSettings } from '../model/engine.model';
+import type { TrustStore } from '../service/utils-tls';
 import PinoLogger from '../tests/__mocks__/service/logger/logger.mock';
 import { createMock, flushPromises, Mocked, mockModule, reloadModule } from '../tests/utils/test-utils';
 import type ProxyServerClass from './proxy-server';
@@ -25,19 +30,24 @@ mockModule(nodeRequire, 'http-proxy', httpProxyExports);
 mockModule(nodeRequire, '../service/logger/logger.service', { loggerService: { createChildLogger: () => logger }, default: class {} });
 mockModule(nodeRequire, 'argon2', argon2Exports);
 mockModule(nodeRequire, '../service/encryption.service', encryptionExports);
-const { default: ProxyServer } = reloadModule<{ default: typeof ProxyServerClass }>(nodeRequire, './proxy-server');
+const {
+  default: ProxyServer,
+  testUpstreamProxyConnection,
+  toUpstreamProxyProbeTarget
+} = reloadModule<typeof import('./proxy-server')>(nodeRequire, './proxy-server');
 
 const baseProxySettings: EngineSettings['proxyServer'] = {
   enabled: true,
   port: 9000,
-  forward: { enabled: false, url: null, username: null, password: null },
+  https: { enabled: false, certificateId: null },
+  forward: { enabled: false, url: null, certificateValidation: 'standard', trustedCertificateId: null, username: null, password: null },
   username: null,
   password: null,
   allowedAddresses: []
 };
 const withForward = (url: string, username: string | null = null, password: string | null = null): EngineSettings['proxyServer'] => ({
   ...baseProxySettings,
-  forward: { enabled: true, url, username, password }
+  forward: { enabled: true, url, certificateValidation: 'standard', trustedCertificateId: null, username, password }
 });
 const withAuth: EngineSettings['proxyServer'] = { ...baseProxySettings, username: 'admin', password: 'secret' };
 const basicAuth = (credentials: string) => ({ 'proxy-authorization': `Basic ${Buffer.from(credentials).toString('base64')}` });
@@ -73,8 +83,14 @@ describe('ProxyServer', () => {
   let webServer: Mocked<http.Server>;
   let listen: Mock<(port: number, callback: () => void) => http.Server>;
   let createServer: Mock<() => unknown>;
+  let getCredentials: Mock<(https: WebServerHttpsSettings) => { cert: string; key: string }>;
+  let trustStore: Mocked<TrustStore>;
 
   beforeEach(() => {
+    getCredentials = mock.fn(() => ({ cert: 'cert', key: 'key' }));
+    trustStore = createMock<TrustStore>({
+      getRevocationList: () => ({ findRevoked: () => null })
+    });
     logger = new PinoLogger();
     httpProxyExports.default.createProxyServer = mock.fn(() => createMock<httpProxy>());
     argon2Exports.default.verify = mock.fn(async (hash: string, plain: string) => hash === plain);
@@ -86,7 +102,7 @@ describe('ProxyServer', () => {
     });
     createServer = mock.method(http, 'createServer', () => ({ listen }));
 
-    proxyServer = new ProxyServer(false);
+    proxyServer = new ProxyServer(false, getCredentials, trustStore);
     proxyServer['settings'] = { ...baseProxySettings };
   });
 
@@ -113,7 +129,7 @@ describe('ProxyServer', () => {
     assert.strictEqual(listen.mock.calls.length, 1);
     assert.deepStrictEqual(listen.mock.calls[0].arguments[0], 9000);
     assert.strictEqual(logger.info.mock.calls.length, 1);
-    assert.deepStrictEqual(logger.info.mock.calls[0].arguments, ['Start proxy server on port 9000.']);
+    assert.deepStrictEqual(logger.info.mock.calls[0].arguments, ['Start proxy server on port 9000 (HTTP).']);
   });
 
   it('should not initialize HTTP proxy and webserver when disabled', () => {
@@ -121,6 +137,34 @@ describe('ProxyServer', () => {
 
     assert.strictEqual(httpProxyExports.default.createProxyServer.mock.calls.length, 0);
     assert.strictEqual(createServer.mock.calls.length, 0);
+  });
+
+  it('should serve HTTPS with the certificate of the store when HTTPS is enabled', () => {
+    const createHttpsServer = mock.method(https, 'createServer', () => ({ listen }));
+    const httpsSettings = { enabled: true, certificateId: 'certificate-id' };
+
+    proxyServer.start({ ...baseProxySettings, https: httpsSettings });
+
+    assert.deepStrictEqual(getCredentials.mock.calls[0].arguments, [httpsSettings]);
+    assert.deepStrictEqual(createHttpsServer.mock.calls[0].arguments, [{ cert: 'cert', key: 'key' }]);
+    assert.strictEqual(createServer.mock.calls.length, 0);
+    assert.deepStrictEqual(logger.info.mock.calls[0].arguments, ['Start proxy server on port 9000 (HTTPS).']);
+  });
+
+  it('should not start when its certificate cannot serve HTTPS', () => {
+    const createHttpsServer = mock.method(https, 'createServer', () => ({ listen }));
+    getCredentials.mock.mockImplementation(() => {
+      throw new Error('Certificate "certificate-id" not found');
+    });
+
+    proxyServer.start({ ...baseProxySettings, https: { enabled: true, certificateId: 'certificate-id' } });
+
+    assert.strictEqual(createHttpsServer.mock.calls.length, 0);
+    assert.strictEqual(listen.mock.calls.length, 0);
+    assert.strictEqual(proxyServer['webServer'], null);
+    assert.deepStrictEqual(logger.error.mock.calls[0].arguments, [
+      'Proxy server not started: cannot serve HTTPS with its certificate: Certificate "certificate-id" not found'
+    ]);
   });
 
   it('should store settings on start', () => {
@@ -279,7 +323,7 @@ describe('ProxyServer', () => {
   });
 
   it('should allow bad ip if ignoreIpFilter is set to true', async () => {
-    proxyServer = new ProxyServer(true);
+    proxyServer = new ProxyServer(true, getCredentials, trustStore);
     proxyServer['settings'] = { ...baseProxySettings };
     const clientSocket = buildSocket();
     const targetSocket = buildSocket();
@@ -299,7 +343,7 @@ describe('ProxyServer', () => {
   });
 
   it('should catch error on connection error', async () => {
-    proxyServer = new ProxyServer(true);
+    proxyServer = new ProxyServer(true, getCredentials, trustStore);
     proxyServer['settings'] = { ...baseProxySettings };
     const createConnection = mock.method(net, 'createConnection', () => {
       throw new Error('connection error');
@@ -435,7 +479,7 @@ describe('ProxyServer', () => {
       await proxyServer['handleHttpsRequest'](buildRequest('CONNECT', 'example.com:443'), clientSocket, Buffer.from(''));
       listener(upstreamSocket, 'error')(new Error('upstream socket failed'));
 
-      assert.deepStrictEqual(logger.error.mock.calls[0].arguments, ['Upstream proxy socket error: upstream socket failed']);
+      assert.deepStrictEqual(logger.error.mock.calls[0].arguments, ['Upstream proxy error: upstream socket failed']);
       assert.deepStrictEqual(clientSocket.write.mock.calls[0].arguments[0], 'HTTP/1.1 502 Bad Gateway\r\n\r\n');
       assert.strictEqual(clientSocket.end.mock.calls.length, 1);
       assert.ok(upstreamSocket.removeListener.mock.calls.length > 0);
@@ -496,6 +540,100 @@ describe('ProxyServer', () => {
 
       assert.deepStrictEqual(logger.error.mock.calls[0].arguments, ['Proxy server error on client socket: client socket failed']);
       assert.strictEqual(upstreamSocket.end.mock.calls.length, 1);
+    });
+  });
+
+  describe('with an https upstream proxy', () => {
+    it('should forward http requests over TLS, validating its certificate', async () => {
+      const upstreamRequest = createMock<http.ClientRequest>();
+      const request = mock.method(https, 'request', (_options: https.RequestOptions) => upstreamRequest);
+      proxyServer['settings'] = withForward('https://upstream-proxy');
+
+      await proxyServer['handleHttpRequest'](buildRequest('GET', 'http://example.com/'), createMock<http.ServerResponse>());
+
+      const options = request.mock.calls[0].arguments[0] as https.RequestOptions;
+      assert.strictEqual(options.host, 'upstream-proxy');
+      assert.strictEqual(options.port, 443);
+      assert.strictEqual(options.servername, 'upstream-proxy');
+      assert.strictEqual(typeof options.checkServerIdentity, 'function');
+    });
+
+    it('should open the CONNECT tunnel over TLS, without server name for an IP address', async () => {
+      proxyServer['settings'] = withForward('https://10.0.0.1:8443');
+      const upstreamSocket = buildSocket();
+      const connect = mock.method(tls, 'connect', (_options: tls.ConnectionOptions, _listener: () => void) => upstreamSocket);
+
+      await proxyServer['handleHttpsRequest'](buildRequest('CONNECT', 'example.com:443'), buildSocket(), Buffer.from(''));
+      (connect.mock.calls[0].arguments[1] as () => void)();
+
+      const options = connect.mock.calls[0].arguments[0] as tls.ConnectionOptions;
+      assert.strictEqual(options.host, '10.0.0.1');
+      assert.strictEqual(options.port, 8443);
+      assert.strictEqual(options.servername, undefined);
+      assert.deepStrictEqual(
+        upstreamSocket.write.mock.calls[0].arguments[0],
+        'CONNECT example.com:443 HTTP/1.1\r\nHost: example.com:443\r\n\r\n'
+      );
+    });
+
+    it('should tell how to trust the certificate of the upstream proxy when it does not validate', async () => {
+      proxyServer['settings'] = withForward('https://upstream-proxy');
+      const upstreamSocket = buildSocket();
+      mock.method(tls, 'connect', () => upstreamSocket);
+
+      await proxyServer['handleHttpsRequest'](buildRequest('CONNECT', 'example.com:443'), buildSocket(), Buffer.from(''));
+      listener(upstreamSocket, 'error')(Object.assign(new Error('self-signed certificate'), { code: 'DEPTH_ZERO_SELF_SIGNED_CERT' }));
+
+      assert.deepStrictEqual(logger.error.mock.calls[0].arguments, [
+        'The certificate of the upstream proxy https://upstream-proxy does not validate (self-signed certificate): test the forward ' +
+          'proxy in the proxy server settings to review its certificate and trust it'
+      ]);
+    });
+  });
+
+  describe('upstream proxy test', () => {
+    it('should read the certificate of an https upstream proxy only', () => {
+      assert.deepStrictEqual(toUpstreamProxyProbeTarget('https://upstream-proxy:8443'), {
+        url: 'https://upstream-proxy:8443',
+        defaultPort: 443,
+        proxy: null,
+        timeoutMs: 10_000
+      });
+      assert.strictEqual(toUpstreamProxyProbeTarget('http://upstream-proxy:3128'), null);
+      assert.strictEqual(toUpstreamProxyProbeTarget(null), null);
+    });
+
+    it('should succeed once connected to the upstream proxy', async () => {
+      const socket = buildSocket();
+      const { createConnection, connected } = mockCreateConnection(socket);
+
+      const result = testUpstreamProxyConnection('http://upstream-proxy:3128', {});
+      connected();
+      await result;
+
+      assert.deepStrictEqual(createConnection.mock.calls[0].arguments[0], { host: 'upstream-proxy', port: 3128 });
+      assert.strictEqual(socket.end.mock.calls.length, 1);
+    });
+
+    it('should fail when the connection fails', async () => {
+      const socket = buildSocket();
+      mockCreateConnection(socket);
+
+      const result = testUpstreamProxyConnection('http://upstream-proxy:3128', {});
+      listener(socket, 'error')(new Error('ECONNREFUSED'));
+
+      await assert.rejects(result, new Error('ECONNREFUSED'));
+    });
+
+    it('should fail when the connection times out', async () => {
+      const socket = buildSocket();
+      mockCreateConnection(socket);
+
+      const result = testUpstreamProxyConnection('http://upstream-proxy:3128', {});
+      (socket.setTimeout.mock.calls[0].arguments[1] as () => void)();
+
+      await assert.rejects(result, new Error('Connection to the upstream proxy http://upstream-proxy:3128 timed out after 10000 ms'));
+      assert.strictEqual(socket.destroy.mock.calls.length, 1);
     });
   });
 
