@@ -880,7 +880,11 @@ describe('CacheService', () => {
 
     assert.deepStrictEqual(
       rmMock.mock.calls.map(c => c.arguments[0]),
-      [path.join(service.cacheFolder, METADATA_FOLDER, 'random'), path.join(service.cacheFolder, CONTENT_FOLDER, 'random')]
+      [
+        path.join(service.cacheFolder, METADATA_FOLDER, 'random.tmp'),
+        path.join(service.cacheFolder, METADATA_FOLDER, 'random'),
+        path.join(service.cacheFolder, CONTENT_FOLDER, 'random')
+      ]
     );
     assert.strictEqual(renameMock.mock.calls.length, 0, 'an incomplete metadata file never replaces its target');
     assert.strictEqual(service.cacheIsEmpty(), true);
@@ -889,7 +893,7 @@ describe('CacheService', () => {
   });
 
   it('should write the metadata aside then rename it over its target', async () => {
-    generateRandomIdMock.mock.mockImplementation(() => 'random');
+    utilsExports.generateRandomId.mock.mockImplementation(() => 'random');
     writeFileMock.mock.mockImplementation(async () => undefined);
 
     await service.addCacheContent(Buffer.from('some content'), { contentType: 'file' });
@@ -907,7 +911,7 @@ describe('CacheService', () => {
   });
 
   it('should retry renaming a temporary file locked for a moment', async () => {
-    generateRandomIdMock.mock.mockImplementation(() => 'random');
+    utilsExports.generateRandomId.mock.mockImplementation(() => 'random');
     writeFileMock.mock.mockImplementation(async () => undefined);
     renameMock.mock.mockImplementation(
       seq(
@@ -929,7 +933,7 @@ describe('CacheService', () => {
   });
 
   it('should give up renaming a temporary file still locked after the retries, and remove it', async () => {
-    generateRandomIdMock.mock.mockImplementation(() => 'random');
+    utilsExports.generateRandomId.mock.mockImplementation(() => 'random');
     writeFileMock.mock.mockImplementation(async () => undefined);
     renameMock.mock.mockImplementation(async () => {
       throw Object.assign(new Error('EPERM'), { code: 'EPERM' });
@@ -946,7 +950,7 @@ describe('CacheService', () => {
   });
 
   it('should not retry a rename failing for another reason than a lock', async () => {
-    generateRandomIdMock.mock.mockImplementation(() => 'random');
+    utilsExports.generateRandomId.mock.mockImplementation(() => 'random');
     writeFileMock.mock.mockImplementation(async () => undefined);
     renameMock.mock.mockImplementation(async () => {
       throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
@@ -1048,7 +1052,7 @@ describe('CacheService', () => {
       }
     });
 
-    await service['deleteCacheEntry']('cache', 'file', 0);
+    await runWithTimers(service['deleteCacheEntry']('cache', 'file', 0));
 
     assert.ok(logger.warn.mock.calls.some(c => String(c.arguments[0]).startsWith('Could not save the removals to retry into')));
     assert.ok(rmMock.mock.calls.some(c => c.arguments[0] === path.join(service.cacheFolder, 'pending-removals.json.tmp')));
