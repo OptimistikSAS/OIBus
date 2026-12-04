@@ -3,6 +3,7 @@ import { after, before, beforeEach, describe, it } from 'node:test';
 
 import { Database } from 'better-sqlite3';
 
+import { DEFAULT_PROXY_SETTINGS, ProxySettings } from '../../../shared/model/connector/proxy.model';
 import { OIBUS_COMMAND_TYPES } from '../../../shared/model/oia/command.model';
 
 import { OIAnalyticsRegistration, OIAnalyticsRegistrationEditCommand } from '../../model/oianalytics-registration.model';
@@ -157,18 +158,19 @@ describe('OianalyticsRegistrationRepository with populated database', () => {
   it('should update registration', () => {
     const specificCommand: OIAnalyticsRegistrationEditCommand = {
       ...testData.oIAnalytics.registration.editCommand,
-      useProxy: true,
-      proxyUrl: 'http://localhost:9000',
-      proxyUsername: 'oibus',
-      proxyPassword: 'pass'
+      proxy: {
+        enabled: true,
+        url: 'https://localhost:9000',
+        username: 'oibus',
+        password: 'pass',
+        certificateValidation: 'trusted',
+        trustedCertificateId: 'proxyCertificateId'
+      }
     };
     repository.update(specificCommand, testData.users.list[0].id);
 
     const result = repository.get()!;
-    assert.strictEqual(result.useProxy, specificCommand.useProxy);
-    assert.strictEqual(result.proxyUrl, specificCommand.proxyUrl);
-    assert.strictEqual(result.proxyUsername, specificCommand.proxyUsername);
-    assert.strictEqual(result.proxyPassword, specificCommand.proxyPassword);
+    assert.deepStrictEqual(result.proxy, specificCommand.proxy);
 
     const { previousState, newState } = onlyRegistrationUpdate(result.id);
     assert.strictEqual(previousState.publicCipherKey, '');
@@ -179,16 +181,14 @@ describe('OianalyticsRegistrationRepository with populated database', () => {
     // only a change of the proxy password is recorded
     assert.strictEqual(previousState.token, '');
     assert.strictEqual(previousState.refreshToken, '');
-    assert.strictEqual(previousState.proxyPassword, '');
+    assert.strictEqual((previousState.proxy as ProxySettings).password, '');
     assert.strictEqual(previousState.apiGatewayHeaderValue, '');
     assert.strictEqual(newState.token, '');
     assert.strictEqual(newState.refreshToken, '');
-    assert.strictEqual(newState.proxyPassword, '<changed>');
+    assert.strictEqual((newState.proxy as ProxySettings).password, '<changed>');
     assert.strictEqual(newState.apiGatewayHeaderValue, '');
     // Unrelated fields pass through unchanged
-    assert.strictEqual(newState.useProxy, specificCommand.useProxy);
-    assert.strictEqual(newState.proxyUrl, specificCommand.proxyUrl);
-    assert.strictEqual(newState.proxyUsername, specificCommand.proxyUsername);
+    assert.deepStrictEqual(newState.proxy, { ...specificCommand.proxy, password: '<changed>' });
   });
 
   it('should rotate keys, keeping the current private key as the previous one, without auditing it', () => {
@@ -271,7 +271,7 @@ describe('OianalyticsRegistrationRepository with empty database', () => {
     assert.strictEqual(result.status, 'NOT_REGISTERED');
     assert.strictEqual(result.certificateValidation, 'standard');
     assert.strictEqual(result.trustedCertificateId, null);
-    assert.strictEqual(result.useProxy, false);
+    assert.deepStrictEqual(result.proxy, DEFAULT_PROXY_SETTINGS);
     assert.strictEqual(result.commandRefreshInterval, 60);
     assert.strictEqual(result.commandRetryInterval, 5);
     assert.strictEqual(result.messageRetryInterval, 5);

@@ -48,7 +48,8 @@ export default class CertificateRepository {
    * `trustedCertificateId` for a trusted certificate, `trustedHostKeyId` for the host key of an SSH server), at any depth (as
    * their manifests name every certificate field), and
    * the web server and the proxy server by their HTTPS certificate, the forward proxy by the certificate it validates an
-   * `https://` upstream proxy against, and the registration by the certificate it validates OIAnalytics against.
+   * `https://` upstream proxy against, and the registration by the certificates it validates OIAnalytics and its `https://`
+   * proxy against.
    * A connector authenticating with a certificate and trusting the same one is listed once by purpose.
    */
   findUsages(certificateId: string): Array<CertificateUsage> {
@@ -79,6 +80,10 @@ export default class CertificateRepository {
       `UNION SELECT 'registration' AS type, NULL AS id, host AS name, 'trust' AS purpose, trusted_certificate_id AS certificate_id FROM registrations ` +
       // without TLS (an http:// host), the registration validates no certificate
       `WHERE certificate_validation = 'trusted' AND trusted_certificate_id IS NOT NULL AND host LIKE 'https://%' ` +
+      // nor through an http:// proxy (UNION counts the registration once when it trusts the same certificate for both)
+      `UNION SELECT 'registration' AS type, NULL AS id, host AS name, 'trust' AS purpose, proxy_trusted_certificate_id AS certificate_id ` +
+      `FROM registrations WHERE use_proxy = 1 AND proxy_certificate_validation = 'trusted' AND proxy_trusted_certificate_id IS NOT NULL ` +
+      `AND proxy_url LIKE 'https://%' ` +
       `ORDER BY type, name;`;
     const usages = new Map<string, Array<CertificateUsage>>();
     for (const row of this.database.prepare(query).all() as Array<CertificateUsage & { certificate_id: string }>) {

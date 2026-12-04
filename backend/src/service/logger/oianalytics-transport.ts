@@ -11,8 +11,7 @@ import { encryptionService } from '../encryption.service';
 import { HTTPRequest } from '../http-request.utils';
 import { toRevocationList } from '../utils-certificate';
 import { buildHttpOptions, getUrl } from '../utils-oianalytics';
-import type { RevocationSource } from '../utils-server-identity';
-import { getTrustedCertificate, resolveTlsTrust } from '../utils-tls';
+import { getTrustedCertificate, resolveTlsTrust, type TrustStore } from '../utils-tls';
 
 interface OIAnalyticsLog {
   message: string;
@@ -76,9 +75,19 @@ class OianalyticsTransport {
   private readonly selectToken: Database.Statement<[], { token: string | null }>;
   private readonly selectCertificate: Database.Statement<[string], { certificate: string; status: string }>;
   private readonly selectRevoked: Database.Statement<[], { name: string; format: 'x509' | 'ssh'; certificate: string; publicKey: string }>;
-  // the certificates revoked in the store, read at each check: the HTTP agent of the first request keeps it (see
-  // `HTTPRequest`), a certificate revoked since being refused too
-  private readonly revocationSource: RevocationSource = {
+  // the trusted certificates of the store, refused once revoked, and the certificates revoked, read at each check: the HTTP
+  // agent of the first request keeps it (see `HTTPRequest`), a certificate revoked since being refused too
+  private readonly trustStore: TrustStore = {
+    getTrustedCertificate: certificateId => {
+      const row = this.selectCertificate.get(certificateId);
+      if (!row) {
+        throw new Error(`Certificate "${certificateId}" not found`);
+      }
+      if (row.status === 'revoked') {
+        throw new Error(`Certificate "${certificateId}" was revoked`);
+      }
+      return row;
+    },
     getRevocationList: () => toRevocationList(this.selectRevoked.all())
   };
 
@@ -136,25 +145,17 @@ class OianalyticsTransport {
     const dataBuffer = JSON.stringify(logs);
 
     const registrationSettings = this.currentRegistrationSettings();
-    const httpOptions = await buildHttpOptions('POST', true, registrationSettings, null, timeout, null);
-    httpOptions.body = dataBuffer;
-    (httpOptions.headers! as Record<string, string>)['Content-Type'] = 'application/json';
 
     try {
+      // the proxy validates the certificate of an https:// proxy against the trusted certificates of the store
+      const httpOptions = await buildHttpOptions('POST', true, registrationSettings, null, timeout, this.trustStore);
+      httpOptions.body = dataBuffer;
+      (httpOptions.headers! as Record<string, string>)['Content-Type'] = 'application/json';
       // the certificate of OIAnalytics is validated as the registration validates it, the certificates revoked in the store
       // being refused whatever the validation
       httpOptions.tls = resolveTlsTrust(
-        getTrustedCertificate(registrationSettings, null, certificateId => {
-          const row = this.selectCertificate.get(certificateId);
-          if (!row) {
-            throw new Error(`Certificate "${certificateId}" not found`);
-          }
-          if (row.status === 'revoked') {
-            throw new Error(`Certificate "${certificateId}" was revoked`);
-          }
-          return row;
-        }),
-        this.revocationSource
+        getTrustedCertificate(registrationSettings, null, certificateId => this.trustStore.getTrustedCertificate(certificateId)),
+        this.trustStore
       );
       const response = await HTTPRequest(url, httpOptions);
       if (response.statusCode !== 200 && response.statusCode !== 201 && response.statusCode !== 204) {

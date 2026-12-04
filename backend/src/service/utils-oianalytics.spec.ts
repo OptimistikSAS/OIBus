@@ -186,8 +186,8 @@ describe('utils-oianalytics', () => {
   });
 
   describe('getProxyOptions', () => {
-    it('should return undefined proxy if useProxy is false (registration)', () => {
-      const reg = { useProxy: false } as OIAnalyticsRegistration;
+    it('should return undefined proxy if the proxy is not used (registration)', () => {
+      const reg = { proxy: { enabled: false } } as OIAnalyticsRegistration;
       const result = getProxyOptions(true, reg, null, certificateService);
       assert.strictEqual(result, undefined);
     });
@@ -199,10 +199,37 @@ describe('utils-oianalytics', () => {
     });
 
     it('should throw error if proxyUrl is missing (registration)', () => {
-      const reg = { useProxy: true } as OIAnalyticsRegistration;
+      const reg = { proxy: { enabled: true, url: null } } as OIAnalyticsRegistration;
+      assert.throws(() => getProxyOptions(true, reg, null, certificateService), { message: 'Proxy URL not specified' });
+    });
+
+    it('should refuse a proxy URL which is not an http:// or https:// one (registration)', () => {
+      const reg = { proxy: { enabled: true, url: 'socks5://proxy:1080' } } as OIAnalyticsRegistration;
       assert.throws(() => getProxyOptions(true, reg, null, certificateService), {
-        message: 'Proxy URL not specified using registered OIAnalytics module'
+        message: 'Proxy URL "socks5://proxy:1080" must start with http:// or https://'
       });
+    });
+
+    it('should return the proxy options of the registration, validating an https:// proxy against the store', async () => {
+      const proxyCa = (await createTestCertificate('Proxy CA', { ca: true })).certificate;
+      certificateService.getTrustedCertificate.mock.mockImplementation(() => ({ ...testData.certificates.list[0], certificate: proxyCa }));
+      const reg = {
+        proxy: {
+          enabled: true,
+          url: 'https://proxy:3128',
+          username: 'user',
+          password: 'pwd',
+          certificateValidation: 'trusted',
+          trustedCertificateId: 'proxy-ca'
+        }
+      } as OIAnalyticsRegistration;
+
+      const result = getProxyOptions(true, reg, null, certificateService)!;
+
+      assert.strictEqual(result.url, 'https://proxy:3128');
+      assert.deepStrictEqual(result.auth, { type: 'url', username: 'user', password: 'pwd' });
+      assert.deepStrictEqual(result.tls!.ca, [proxyCa]);
+      assert.deepStrictEqual(certificateService.getTrustedCertificate.mock.calls[0].arguments, ['proxy-ca']);
     });
 
     it('should throw error if proxyUrl is missing (specific)', () => {
@@ -241,7 +268,7 @@ describe('utils-oianalytics', () => {
         status: 'REGISTERED',
         token: 'token',
         useApiGateway: false,
-        useProxy: false
+        proxy: { enabled: false }
       } as OIAnalyticsRegistration;
 
       const result = await buildHttpOptions('POST', true, reg, null, 5000, certificateService);
@@ -280,11 +307,24 @@ describe('utils-oianalytics', () => {
     });
 
     it('should read the certificate of the registration host, directly', () => {
-      const reg = { host: 'https://oia', useProxy: false } as OIAnalyticsRegistration;
+      const reg = { host: 'https://oia', proxy: { enabled: false } } as OIAnalyticsRegistration;
       assert.deepStrictEqual(getOIAnalyticsProbeTarget(true, reg, null, 1000, certificateService), {
         url: 'https://oia',
         defaultPort: 443,
         proxy: null,
+        timeoutMs: 1000
+      });
+    });
+
+    it('should read the certificate of the registration host, through its proxy', () => {
+      const reg = {
+        host: 'https://oia',
+        proxy: { enabled: true, url: 'http://proxy', username: 'user', password: 'pwd' }
+      } as OIAnalyticsRegistration;
+      assert.deepStrictEqual(getOIAnalyticsProbeTarget(true, reg, null, 1000, certificateService), {
+        url: 'https://oia',
+        defaultPort: 443,
+        proxy: { url: 'http://proxy', username: 'user', password: 'decrypted-pwd', tls: null },
         timeoutMs: 1000
       });
     });

@@ -631,10 +631,6 @@
       },
       "trusted-certificate-id": "Trusted certificate",
       "trusted-certificate-hint": "A certification authority of the certificate store, against which the certificate of OIAnalytics and its host name are validated, or the certificate of OIAnalytics itself.",
-      "use-proxy": "Use proxy",
-      "proxy-url": "Proxy URL",
-      "proxy-username": "Proxy username",
-      "proxy-password": "Proxy password",
       "use-api-gateway": "Use API Gateway",
       "api-gateway-header-key": "Header Key",
       "api-gateway-header-value": "Secret Header Value",
@@ -1251,7 +1247,7 @@
         "button": "Revoke",
         "web-server": "The web server serves HTTPS with this certificate: select another one there before revoking it",
         "proxy-server": "The proxy server serves HTTPS with this certificate: select another one there before revoking it",
-        "registration": "The registration with OIAnalytics validates OIAnalytics with this certificate: select another one there before revoking it"
+        "registration": "The registration with OIAnalytics validates OIAnalytics or its proxy with this certificate: select another one there before revoking it"
       },
       "reinstate": {
         "title": "Reinstate the certificate",

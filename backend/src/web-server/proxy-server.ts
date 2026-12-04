@@ -7,7 +7,8 @@ import tls from 'node:tls';
 import argon2 from 'argon2';
 import httpProxy from 'http-proxy';
 
-import { usesTls, WebServerHttpsSettings } from '../../shared/model/domain/engine.model';
+import { isHttpsProxyUrl, isValidProxyUrl } from '../../shared/model/connector/proxy.model';
+import { WebServerHttpsSettings } from '../../shared/model/domain/engine.model';
 import { ServerIdentity } from '../../shared/model/domain/server-identity.model';
 
 import { EngineSettings } from '../model/engine.model';
@@ -26,7 +27,7 @@ const toServerName = (hostname: string): string | undefined => (net.isIP(hostnam
 
 /** Where the certificate of an `https://` upstream proxy is read (see `probeTlsServer`), `null` for an `http://` one */
 export const toUpstreamProxyProbeTarget = (url: string | null): TlsProbeTarget | null =>
-  url && usesTls(url) ? { url, defaultPort: 443, proxy: null, timeoutMs: UPSTREAM_PROXY_TEST_TIMEOUT } : null;
+  url && isHttpsProxyUrl(url) ? { url, defaultPort: 443, proxy: null, timeoutMs: UPSTREAM_PROXY_TEST_TIMEOUT } : null;
 
 /**
  * The validation of the certificate of an `https://` upstream proxy, from the forward proxy settings, and from the identity
@@ -45,6 +46,21 @@ export const toUpstreamProxyTrust = (
     // the forward proxy keeps nothing pending: the user tests it in its settings to review the identity of the upstream proxy
     () => undefined
   );
+
+/**
+ * The URL of the upstream proxy, which must be an `http://` or `https://` one, as the proxies of the connectors (see
+ * `PROXY_URL_PATTERN`): the settings saved before the URL was validated may hold another one
+ * @throws Error when the upstream proxy has no URL, or not an `http://` or `https://` one
+ */
+export const toUpstreamProxyUrl = (url: string | null | undefined): URL => {
+  if (!url) {
+    throw new Error('Upstream proxy URL not specified');
+  }
+  if (!isValidProxyUrl(url)) {
+    throw new Error(`Upstream proxy URL "${url}" must start with http:// or https://`);
+  }
+  return new URL(url);
+};
 
 /**
  * Opens a connection to the upstream proxy: with TLS for an `https://` proxy, validating its certificate with the options
@@ -72,7 +88,7 @@ export const connectToUpstreamProxy = (proxyUrl: URL, getTrust: () => TlsTrust, 
 export const testUpstreamProxyConnection = (url: string, trust: TlsTrust): Promise<void> =>
   new Promise((resolve, reject) => {
     const socket = connectToUpstreamProxy(
-      new URL(url),
+      toUpstreamProxyUrl(url),
       () => trust,
       () => {
         socket.end();
@@ -195,7 +211,7 @@ export default class ProxyServer {
 
   private handleHttpRequestViaUpstreamProxy(req: http.IncomingMessage, res: http.ServerResponse) {
     try {
-      const proxyUrl = new URL(this.settings!.forward!.url!);
+      const proxyUrl = toUpstreamProxyUrl(this.settings!.forward.url);
       const headers: http.OutgoingHttpHeaders = { ...req.headers };
       if (this.settings!.forward!.username) {
         const cred = Buffer.from(
@@ -281,7 +297,7 @@ export default class ProxyServer {
 
   private handleHttpsRequestViaUpstreamProxy(req: http.IncomingMessage, clientSocket: stream.Duplex, head: Buffer) {
     try {
-      const proxyUrl = new URL(this.settings!.forward.url!);
+      const proxyUrl = toUpstreamProxyUrl(this.settings!.forward.url);
       this._logger.trace(`Forward ${req.method} request to ${req.url} via upstream proxy ${this.settings!.forward.url!}`);
 
       const upstreamSocket = connectToUpstreamProxy(

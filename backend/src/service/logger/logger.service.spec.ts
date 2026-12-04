@@ -166,7 +166,7 @@ describe('Logger', () => {
     mock.method(console, 'error', mock.fn());
 
     const specificRegistration: OIAnalyticsRegistration = JSON.parse(JSON.stringify(testData.oIAnalytics.registration.completed));
-    specificRegistration.proxyPassword = 'proxyPassword';
+    specificRegistration.proxy.password = 'proxyPassword';
     specificRegistration.token = '';
     const specificSettings: EngineSettings = JSON.parse(JSON.stringify(testData.engine.settings));
     specificSettings.logger.loki.password = '';
