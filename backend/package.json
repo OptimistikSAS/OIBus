@@ -59,7 +59,7 @@
     "argon2": "0.45.2",
     "azure-kusto-data": "8.0.0",
     "azure-kusto-ingest": "8.0.0",
-    "basic-auth": "2.0.1",
+    "basic-auth": "3.1.0",
     "basic-ftp": "6.2.6",
     "better-sqlite3": "13.2.0",
     "cors": "2.8.6",
