@@ -9,6 +9,8 @@ import type { DataLakeFileClient, DataLakeFileSystemClient, DataLakeServiceClien
 import type { NorthAzureBlobSettings } from '../../../shared/model/connector/north-settings.model';
 import type { CacheMetadata } from '../../../shared/model/domain/engine.model';
 
+import type CertificateService from '../../service/certificate.service';
+import type * as ProxyUtils from '../../service/proxy.utils';
 import type * as Utils from '../../service/utils';
 import { createCacheServiceMock } from '../../tests/__mocks__/service/cache/cache-service.mock';
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
@@ -40,7 +42,7 @@ const buildSettings = (settings: Partial<NorthAzureBlobSettings> = {}): NorthAzu
   tenantId: '',
   clientId: '',
   clientSecret: '',
-  useProxy: false,
+  proxy: { enabled: false },
   ...settings
 });
 
@@ -67,9 +69,17 @@ describe('NorthAzureBlob', () => {
   const azureStorageFileDatalakeExports: Record<string, unknown> = {};
   const azureIdentityExports: Record<string, unknown> = {};
   const utilsExports: typeof Utils = { ...nodeRequire('../../service/utils') };
+  const proxyUtilsExports: typeof ProxyUtils = { ...nodeRequire('../../service/proxy.utils') };
+  let certificateService: Mocked<CertificateService>;
+  let createProxyAgent: Mock<typeof ProxyUtils.createProxyAgent>;
+  const proxyAgent = {} as ReturnType<typeof ProxyUtils.createProxyAgent>;
 
   const createNorth = (settings: Partial<NorthAzureBlobSettings> = {}) => {
-    north = new NorthAzureBlob(buildNorthEntity<NorthAzureBlobSettings>('azure-blob', buildSettings(settings)), createCacheServiceMock());
+    north = new NorthAzureBlob(
+      buildNorthEntity<NorthAzureBlobSettings>('azure-blob', buildSettings(settings)),
+      createCacheServiceMock(),
+      certificateService
+    );
   };
 
   before(() => {
@@ -77,6 +87,7 @@ describe('NorthAzureBlob', () => {
     mockModule(nodeRequire, '@azure/storage-file-datalake', azureStorageFileDatalakeExports);
     mockModule(nodeRequire, '@azure/identity', azureIdentityExports);
     mockModule(nodeRequire, '../../service/utils', utilsExports);
+    mockModule(nodeRequire, '../../service/proxy.utils', proxyUtilsExports);
     mockModule(nodeRequire, '../../service/encryption.service', {
       __esModule: true,
       encryptionService: { decryptText: (text: string) => text }
@@ -93,6 +104,9 @@ describe('NorthAzureBlob', () => {
 
   beforeEach(() => {
     logger = new PinoLogger();
+    certificateService = createMock<CertificateService>();
+    createProxyAgent = mock.fn<typeof ProxyUtils.createProxyAgent>(proxy => (proxy?.enabled ? proxyAgent : undefined));
+    Object.assign(proxyUtilsExports, { createProxyAgent });
     BlobServiceClientMock = constructorMock();
     StorageSharedKeyCredentialMock = constructorMock();
     DataLakeServiceClientMock = constructorMock();
@@ -248,40 +262,11 @@ describe('NorthAzureBlob', () => {
     });
   });
 
-  it('should properly parse proxy url', () => {
-    const proxy1 = north.parseProxyUrl('127.0.0.1');
-    assert.strictEqual(proxy1.proxyHost, '127.0.0.1');
-    assert.strictEqual(proxy1.proxyPort, 80);
-
-    const proxy2 = north.parseProxyUrl('http://127.0.0.1');
-    assert.strictEqual(proxy2.proxyHost, 'http://127.0.0.1');
-    assert.strictEqual(proxy2.proxyPort, 80);
-
-    const proxy3 = north.parseProxyUrl('127.0.0.1:3128');
-    assert.strictEqual(proxy3.proxyHost, 'http://127.0.0.1');
-    assert.strictEqual(proxy3.proxyPort, 3128);
-
-    const proxy4 = north.parseProxyUrl('http://127.0.0.1:3128');
-    assert.strictEqual(proxy4.proxyHost, 'http://127.0.0.1');
-    assert.strictEqual(proxy4.proxyPort, 3128);
-
-    const proxy5 = north.parseProxyUrl('https://proxy:3128');
-    assert.strictEqual(proxy5.proxyHost, 'https://proxy');
-    assert.strictEqual(proxy5.proxyPort, 3128);
-
-    const proxy6 = north.parseProxyUrl('https://proxy');
-    assert.strictEqual(proxy6.proxyHost, 'https://proxy');
-    assert.strictEqual(proxy6.proxyPort, 443);
-
-    assert.throws(() => north.parseProxyUrl('http://127.0.0.1:3128:3128'), /Bad proxy url http:\/\/127\.0\.0\.1:3128:3128/);
-  });
-
   it('should properly prepare Azure Blob Storage connection without proxy and standard url', async () => {
-    const parseProxyUrlMock = mock.method(north, 'parseProxyUrl', () => ({ proxyHost: '', proxyPort: 80 }));
     const settings = buildSettings({ sasToken: 'my token' });
     north.prepareConnection(settings);
     assertConnectingLog('Azure Blob Storage', settings);
-    assert.strictEqual(parseProxyUrlMock.mock.calls.length, 0);
+    assert.deepStrictEqual(createProxyAgent.mock.calls[0].arguments, [settings.proxy, certificateService, 'https']);
     assert.strictEqual(BlobServiceClientMock.mock.calls.length, 1);
     assert.deepStrictEqual(
       BlobServiceClientMock.mock.calls[0].arguments[0],
@@ -290,66 +275,67 @@ describe('NorthAzureBlob', () => {
   });
 
   it('should properly prepare Azure Data Lake Storage connection with proxy and custom url', async () => {
-    const parseProxyUrlMock = mock.method(north, 'parseProxyUrl', () => ({ proxyHost: 'localhost', proxyPort: 8080 }));
     const settings = buildSettings({
       useCustomUrl: true,
       useADLS: true,
       customUrl: 'https://custom-url',
       sasToken: 'my token',
-      useProxy: true,
-      proxyUrl: 'http://localhost:8080',
-      proxyUsername: '',
-      proxyPassword: ''
+      proxy: {
+        enabled: true,
+        url: 'http://localhost:8080',
+        username: '',
+        password: '',
+        certificateValidation: 'standard',
+        trustedCertificateId: null
+      }
     });
     north.prepareConnection(settings);
     assertConnectingLog('Azure Data Lake Storage', settings);
-    assert.strictEqual(parseProxyUrlMock.mock.calls.length, 1);
-    assert.deepStrictEqual(parseProxyUrlMock.mock.calls[0].arguments, [settings.proxyUrl]);
+    assert.deepStrictEqual(createProxyAgent.mock.calls[0].arguments, [settings.proxy, certificateService, 'https']);
     assert.strictEqual(DataLakeServiceClientMock.mock.calls.length, 1);
     assert.deepStrictEqual(DataLakeServiceClientMock.mock.calls[0].arguments[0], `${settings.customUrl}?${settings.sasToken}`);
-    assert.deepStrictEqual(DataLakeServiceClientMock.mock.calls[0].arguments[2], {
-      proxyOptions: {
-        host: 'localhost',
-        port: 8080,
-        username: undefined,
-        password: undefined
-      }
+    assert.deepStrictEqual(DataLakeServiceClientMock.mock.calls[0].arguments[2], { agent: proxyAgent });
+  });
+
+  it('should forward the requests to an http:// custom url through the proxy, without tunnel', async () => {
+    const settings = buildSettings({
+      useCustomUrl: true,
+      customUrl: 'HTTP://azurite:10000/account',
+      sasToken: 'my token',
+      proxy: { enabled: true, url: 'http://localhost:8080' }
     });
+    north.prepareConnection(settings);
+    assert.deepStrictEqual(createProxyAgent.mock.calls[0].arguments, [settings.proxy, certificateService, 'http']);
+    assert.deepStrictEqual(BlobServiceClientMock.mock.calls[0].arguments[2], { agent: proxyAgent });
   });
 
   it('should properly prepare Azure Data Lake Storage connection with proxy, standard url and access token', async () => {
-    const parseProxyUrlMock = mock.method(north, 'parseProxyUrl', () => ({ proxyHost: 'localhost', proxyPort: 8080 }));
     const settings = buildSettings({
       useADLS: true,
       customUrl: 'custom-url',
       authentication: 'access-key',
       sasToken: '',
       accessKey: 'my access key',
-      useProxy: true,
-      proxyUrl: 'http://localhost:8080',
-      proxyUsername: 'username',
-      proxyPassword: 'password'
+      proxy: {
+        enabled: true,
+        url: 'http://localhost:8080',
+        username: 'username',
+        password: 'password',
+        certificateValidation: 'standard',
+        trustedCertificateId: null
+      }
     });
     north.prepareConnection(settings);
     assertConnectingLog('Azure Data Lake Storage', settings);
-    assert.strictEqual(parseProxyUrlMock.mock.calls.length, 1);
-    assert.deepStrictEqual(parseProxyUrlMock.mock.calls[0].arguments, [settings.proxyUrl]);
+    assert.deepStrictEqual(createProxyAgent.mock.calls[0].arguments, [settings.proxy, certificateService, 'https']);
     assert.strictEqual(DataLakeStorageSharedKeyCredentialMock.mock.calls.length, 1);
     assert.deepStrictEqual(DataLakeStorageSharedKeyCredentialMock.mock.calls[0].arguments, [settings.account, settings.accessKey]);
     assert.strictEqual(DataLakeServiceClientMock.mock.calls.length, 1);
     assert.deepStrictEqual(DataLakeServiceClientMock.mock.calls[0].arguments[0], `https://${settings.account}.dfs.core.windows.net`);
-    assert.deepStrictEqual(DataLakeServiceClientMock.mock.calls[0].arguments[2], {
-      proxyOptions: {
-        host: 'localhost',
-        port: 8080,
-        username: 'username',
-        password: 'password'
-      }
-    });
+    assert.deepStrictEqual(DataLakeServiceClientMock.mock.calls[0].arguments[2], { agent: proxyAgent });
   });
 
   it('should properly prepare Azure Blob Storage connection without proxy, custom url and access token', async () => {
-    const parseProxyUrlMock = mock.method(north, 'parseProxyUrl', () => ({ proxyHost: '', proxyPort: 80 }));
     const settings = buildSettings({
       useCustomUrl: true,
       customUrl: 'https://custom-url',
@@ -359,7 +345,7 @@ describe('NorthAzureBlob', () => {
     });
     north.prepareConnection(settings);
     assertConnectingLog('Azure Blob Storage', settings);
-    assert.strictEqual(parseProxyUrlMock.mock.calls.length, 0);
+    assert.deepStrictEqual(createProxyAgent.mock.calls[0].arguments, [settings.proxy, certificateService, 'https']);
     assert.strictEqual(StorageSharedKeyCredentialMock.mock.calls.length, 1);
     assert.deepStrictEqual(StorageSharedKeyCredentialMock.mock.calls[0].arguments, [settings.account, settings.accessKey]);
     assert.strictEqual(BlobServiceClientMock.mock.calls.length, 1);
@@ -376,11 +362,10 @@ describe('NorthAzureBlob', () => {
   };
 
   it('should properly prepare Azure Blob Storage connection without proxy, standard url and aad', async () => {
-    const parseProxyUrlMock = mock.method(north, 'parseProxyUrl', () => ({ proxyHost: '', proxyPort: 80 }));
     const settings = buildSettings(aadSettings);
     north.prepareConnection(settings);
     assertConnectingLog('Azure Blob Storage', settings);
-    assert.strictEqual(parseProxyUrlMock.mock.calls.length, 0);
+    assert.deepStrictEqual(createProxyAgent.mock.calls[0].arguments, [settings.proxy, certificateService, 'https']);
     assert.strictEqual(ClientSecretCredentialMock.mock.calls.length, 1);
     assert.deepStrictEqual(ClientSecretCredentialMock.mock.calls[0].arguments, [
       settings.tenantId,
@@ -392,11 +377,10 @@ describe('NorthAzureBlob', () => {
   });
 
   it('should properly prepare Azure Data Lake Storage connection without proxy, standard url and aad', async () => {
-    const parseProxyUrlMock = mock.method(north, 'parseProxyUrl', () => ({ proxyHost: '', proxyPort: 80 }));
     const settings = buildSettings({ ...aadSettings, useADLS: true });
     north.prepareConnection(settings);
     assertConnectingLog('Azure Data Lake Storage', settings);
-    assert.strictEqual(parseProxyUrlMock.mock.calls.length, 0);
+    assert.deepStrictEqual(createProxyAgent.mock.calls[0].arguments, [settings.proxy, certificateService, 'https']);
     assert.strictEqual(ClientSecretCredentialMock.mock.calls.length, 1);
     assert.deepStrictEqual(ClientSecretCredentialMock.mock.calls[0].arguments, [
       settings.tenantId,
@@ -408,22 +392,20 @@ describe('NorthAzureBlob', () => {
   });
 
   it('should properly prepare Azure Blob Storage connection without proxy, standard url and external', async () => {
-    const parseProxyUrlMock = mock.method(north, 'parseProxyUrl', () => ({ proxyHost: '', proxyPort: 80 }));
     const settings = buildSettings({ customUrl: 'custom-url', authentication: 'external', sasToken: '' });
     north.prepareConnection(settings);
     assertConnectingLog('Azure Blob Storage', settings);
-    assert.strictEqual(parseProxyUrlMock.mock.calls.length, 0);
+    assert.deepStrictEqual(createProxyAgent.mock.calls[0].arguments, [settings.proxy, certificateService, 'https']);
     assert.strictEqual(DefaultAzureCredentialMock.mock.calls.length, 1);
     assert.strictEqual(BlobServiceClientMock.mock.calls.length, 1);
     assert.deepStrictEqual(BlobServiceClientMock.mock.calls[0].arguments[0], `https://${settings.account}.blob.core.windows.net`);
   });
 
   it('should properly prepare Azure Data Lake Storage connection without proxy, standard url and external', async () => {
-    const parseProxyUrlMock = mock.method(north, 'parseProxyUrl', () => ({ proxyHost: '', proxyPort: 80 }));
     const settings = buildSettings({ useADLS: true, customUrl: 'custom-url', authentication: 'external', sasToken: '' });
     north.prepareConnection(settings);
     assertConnectingLog('Azure Data Lake Storage', settings);
-    assert.strictEqual(parseProxyUrlMock.mock.calls.length, 0);
+    assert.deepStrictEqual(createProxyAgent.mock.calls[0].arguments, [settings.proxy, certificateService, 'https']);
     assert.strictEqual(DefaultAzureCredentialMock.mock.calls.length, 1);
     assert.strictEqual(DataLakeServiceClientMock.mock.calls.length, 1);
     assert.deepStrictEqual(DataLakeServiceClientMock.mock.calls[0].arguments[0], `https://${settings.account}.dfs.core.windows.net`);

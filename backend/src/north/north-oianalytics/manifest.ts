@@ -127,21 +127,6 @@ const manifest: NorthConnectorManifest = {
             referralPathFromRoot: 'authentication',
             targetPathFromRoot: 'scope',
             values: ['aad-client-secret', 'aad-certificate']
-          },
-          {
-            referralPathFromRoot: 'useProxy',
-            targetPathFromRoot: 'proxyUrl',
-            values: [true]
-          },
-          {
-            referralPathFromRoot: 'useProxy',
-            targetPathFromRoot: 'proxyUsername',
-            values: [true]
-          },
-          {
-            referralPathFromRoot: 'useProxy',
-            targetPathFromRoot: 'proxyPassword',
-            values: [true]
           }
         ],
         validators: [],
@@ -309,10 +294,9 @@ const manifest: NorthConnectorManifest = {
             }
           },
           {
-            type: 'boolean',
-            key: 'useProxy',
-            translationKey: 'configuration.oibus.manifest.north.oianalytics.specific-settings.use-proxy',
-            defaultValue: false,
+            type: 'proxy',
+            key: 'proxy',
+            translationKey: 'configuration.oibus.manifest.proxy.title',
             validators: [
               {
                 type: 'REQUIRED',
@@ -320,49 +304,8 @@ const manifest: NorthConnectorManifest = {
               }
             ],
             displayProperties: {
-              row: 3,
-              columns: 3,
-              displayInViewMode: true
-            }
-          },
-          {
-            type: 'string',
-            key: 'proxyUrl',
-            translationKey: 'configuration.oibus.manifest.north.oianalytics.specific-settings.proxy-url',
-            defaultValue: null,
-            validators: [
-              {
-                type: 'REQUIRED',
-                arguments: []
-              }
-            ],
-            displayProperties: {
-              row: 3,
-              columns: 3,
-              displayInViewMode: true
-            }
-          },
-          {
-            type: 'string',
-            key: 'proxyUsername',
-            translationKey: 'configuration.oibus.manifest.north.oianalytics.specific-settings.proxy-username',
-            defaultValue: null,
-            validators: [],
-            displayProperties: {
-              row: 3,
-              columns: 3,
-              displayInViewMode: true
-            }
-          },
-          {
-            type: 'secret',
-            key: 'proxyPassword',
-            translationKey: 'configuration.oibus.manifest.north.oianalytics.specific-settings.proxy-password',
-            validators: [],
-            displayProperties: {
-              row: 3,
-              columns: 3,
-              displayInViewMode: true
+              visible: true,
+              wrapInBox: true
             }
           }
         ]

@@ -152,7 +152,7 @@ export default class OIAnalyticsClient {
       () => getOIAnalyticsTlsSettings(true, registration, null),
       () => formIdentity,
       this.store,
-      () => getOIAnalyticsProbeTarget(true, registration, null, OIANALYTICS_TIMEOUT),
+      () => getOIAnalyticsProbeTarget(true, registration, null, OIANALYTICS_TIMEOUT, this.store),
       (identity, status) => {
         if (refuse) {
           this.pending = { identity, status };
@@ -215,7 +215,8 @@ export default class OIAnalyticsClient {
       registration,
       null,
       (url, options) => this.request(registration, url, options, formServerIdentity(command), false),
-      acceptNotRegistered
+      acceptNotRegistered,
+      null
     );
   }
   async updateCommandStatus(registrationSettings: OIAnalyticsRegistration, payload: string): Promise<void> {
@@ -281,7 +282,7 @@ export default class OIAnalyticsClient {
 
     const headers = getHeaders(true, registration);
     headers['Content-Type'] = 'application/json';
-    const proxy = getProxyOptions(true, registration, null);
+    const proxy = getProxyOptions(true, registration, null, this.store);
     const httpOptions: ReqOptions = {
       method: 'POST',
       headers,
@@ -321,7 +322,7 @@ export default class OIAnalyticsClient {
     });
     const headers = getHeaders(true, registrationSettings);
     headers['Content-Type'] = 'application/json';
-    const proxy = getProxyOptions(true, registrationSettings, null);
+    const proxy = getProxyOptions(true, registrationSettings, null, this.store);
     const httpOptions: ReqOptions = {
       method: 'GET',
       headers,
@@ -348,7 +349,7 @@ export default class OIAnalyticsClient {
     });
     const headers = getHeaders(true, registrationSettings);
     headers['Content-Type'] = 'application/json';
-    const proxy = getProxyOptions(true, registrationSettings, null);
+    const proxy = getProxyOptions(true, registrationSettings, null, this.store);
     const httpOptions: ReqOptions = {
       method: 'POST',
       headers,

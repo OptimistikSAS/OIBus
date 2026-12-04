@@ -9,6 +9,7 @@ import { map } from 'rxjs';
 import { CertificateDTO } from '@oibus/shared/api/certificate.model';
 import { ScanModeDTO } from '@oibus/shared/api/scan-mode.model';
 import { isEnabledOnPlatform, OIBusArrayAttribute, OIBusControlAttribute, OIBusObjectAttribute } from '@oibus/shared/connector/form.model';
+import { toProxyObjectAttribute } from '@oibus/shared/connector/proxy.model';
 
 import { EngineService } from '../../../services/engine.service';
 import { BoxComponent, BoxTitleDirective } from '../../box/box.component';
@@ -27,7 +28,10 @@ import { OIBusStringSelectFormControlComponent } from '../oibus-string-select-fo
 import { OIBusTimezoneFormControlComponent } from '../oibus-timezone-form-control/oibus-timezone-form-control.component';
 import { trackControl } from '../tracked-control';
 
-/** The simple attributes are laid out in rows of columns, the objects and arrays in rows of their own */
+/**
+ * The simple attributes are laid out in rows of columns, the objects and arrays in rows of their own. A proxy shows as the
+ * object of its settings, which its group enables as they apply (see `applyProxyApplicability`).
+ */
 interface FieldsRow {
   wrapInRow: true;
   columns: Array<{ size: number; attribute: OIBusControlAttribute }>;
@@ -112,6 +116,9 @@ export class OIBusObjectFormControlComponent {
         case 'object':
         case 'array':
           rows.push({ wrapInRow: false, attribute });
+          break;
+        case 'proxy':
+          rows.push({ wrapInRow: false, attribute: toProxyObjectAttribute(attribute) });
           break;
         case 'string':
         case 'code':

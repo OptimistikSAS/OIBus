@@ -2,14 +2,15 @@ import { ReadStream } from 'node:fs';
 
 import { HeadBucketCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { NodeHttpHandler } from '@smithy/node-http-handler';
-import { HttpsProxyAgent } from 'https-proxy-agent';
 
 import { NorthAmazonS3Settings } from '../../../shared/model/connector/north-settings.model';
 import { CacheMetadata, OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
 
 import { NorthConnectorEntity } from '../../model/north-connector.model';
 import type CacheService from '../../service/cache/cache.service';
+import type CertificateService from '../../service/certificate.service';
 import { encryptionService } from '../../service/encryption.service';
+import { createProxyAgent } from '../../service/proxy.utils';
 import NorthConnector from '../north-connector';
 
 /**
@@ -18,7 +19,11 @@ import NorthConnector from '../north-connector';
 export default class NorthAmazonS3 extends NorthConnector<NorthAmazonS3Settings> {
   private s3: S3Client | undefined;
 
-  constructor(connector: NorthConnectorEntity<NorthAmazonS3Settings>, cacheService: CacheService) {
+  constructor(
+    connector: NorthConnectorEntity<NorthAmazonS3Settings>,
+    cacheService: CacheService,
+    private readonly certificateService: CertificateService
+  ) {
     super(connector, cacheService);
   }
 
@@ -62,18 +67,7 @@ export default class NorthAmazonS3 extends NorthConnector<NorthAmazonS3Settings>
   }
 
   prepareConnection(settings: NorthAmazonS3Settings): void {
-    let proxyAgent;
-    if (settings.useProxy) {
-      let proxyUrl = settings.proxyUrl!;
-      if (settings.proxyUsername && settings.proxyPassword) {
-        // Insert username and password into the proxy URL
-        const url = new URL(proxyUrl);
-        url.username = settings.proxyUsername;
-        url.password = encryptionService.decryptText(settings.proxyPassword);
-        proxyUrl = url.toString();
-      }
-      proxyAgent = new HttpsProxyAgent(proxyUrl);
-    }
+    const proxyAgent = createProxyAgent(settings.proxy, this.certificateService);
 
     this.s3 = new S3Client({
       region: settings.region,

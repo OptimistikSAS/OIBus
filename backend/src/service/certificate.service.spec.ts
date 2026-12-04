@@ -1136,6 +1136,45 @@ describe('Certificate Service', () => {
       assert.strictEqual(certificateRepository.findById.mock.callCount(), 0);
     });
 
+    it('should check the trusted certificate of an https:// proxy, and clear it when it does not apply', () => {
+      const proxyManifest: OIBusObjectAttribute = {
+        ...manifest,
+        enablingConditions: [],
+        attributes: [
+          { type: 'proxy', key: 'proxy', translationKey: '', validators: [], displayProperties: { visible: true, wrapInBox: true } }
+        ]
+      };
+      const trustedProxy = { enabled: true, url: 'https://proxy:3128', certificateValidation: 'trusted', trustedCertificateId: trusted.id };
+
+      service.checkSettingsCertificates(proxyManifest, { proxy: trustedProxy }, 'North connector "S3"');
+      assert.deepStrictEqual(certificateRepository.findById.mock.calls[0].arguments, [trusted.id]);
+      assert.throws(
+        () =>
+          service.checkSettingsCertificates(
+            proxyManifest,
+            { proxy: { ...trustedProxy, trustedCertificateId: testData.certificates.list[0].id } },
+            'North connector "S3"'
+          ),
+        {
+          message: `North connector "S3" (trustedCertificateId) selects "${testData.certificates.list[0].name}", which is not meant for trusting a server`
+        }
+      );
+
+      for (const proxy of [
+        { ...trustedProxy, enabled: false },
+        { ...trustedProxy, url: 'http://proxy:3128' },
+        { ...trustedProxy, certificateValidation: 'standard' }
+      ]) {
+        const settings = { proxy: { ...proxy, trustedCertificateId: 'deleted' } };
+        service.checkSettingsCertificates(proxyManifest, settings, 'North connector "S3"');
+        assert.deepStrictEqual(settings.proxy, { ...proxy, trustedCertificateId: null });
+      }
+      // a proxy without trusted certificate, or not set, has nothing to check
+      service.checkSettingsCertificates(proxyManifest, { proxy: { enabled: false } }, 'North connector "S3"');
+      service.checkSettingsCertificates(proxyManifest, { proxy: null }, 'North connector "S3"');
+      assert.strictEqual(certificateRepository.findById.mock.callCount(), 2);
+    });
+
     it('should refuse a certificate which does not exist, is revoked, or has another purpose, format or key type', () => {
       const check = (settings: object) => () => service.checkSettingsCertificates(manifest, settings, 'South connector "MQTT"');
       assert.throws(check({ certificateValidation: 'trusted', trustedCertificateId: 'unknown' }), {

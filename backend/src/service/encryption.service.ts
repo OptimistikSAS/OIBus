@@ -5,6 +5,7 @@ import { DateTime } from 'luxon';
 
 import { CertificateOptions } from '../../shared/model/api/certificate.model';
 import { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
+import { withProxyAsObject } from '../../shared/model/connector/proxy.model';
 import { CryptoSettings } from '../../shared/model/domain/engine.model';
 import { OIAnalyticsEncryptedSecretDTO } from '../../shared/model/oia/command.model';
 
@@ -165,7 +166,7 @@ export default class EncryptionService<TInitialized extends boolean = false> {
       ? (JSON.parse(JSON.stringify(oldSettings)) as Record<string, string | object | Array<object>>)
       : null;
 
-    for (const fieldSettings of formSettings.attributes) {
+    for (const fieldSettings of formSettings.attributes.map(withProxyAsObject)) {
       if (fieldSettings.type === 'secret') {
         if (encryptedSettings[fieldSettings.key]) {
           encryptedSettings[fieldSettings.key] = this.encryptText(encryptedSettings[fieldSettings.key] as string);
@@ -199,7 +200,7 @@ export default class EncryptionService<TInitialized extends boolean = false> {
       string | object | Array<object>
     >;
 
-    for (const fieldSettings of formSettings.attributes) {
+    for (const fieldSettings of formSettings.attributes.map(withProxyAsObject)) {
       if (fieldSettings.type === 'secret') {
         decryptedSettings[fieldSettings.key] = decryptedSettings[fieldSettings.key]
           ? this.decryptText(decryptedSettings[fieldSettings.key] as string)
@@ -225,7 +226,7 @@ export default class EncryptionService<TInitialized extends boolean = false> {
     const previousSettings: Record<string, string | object | Array<object>> | null = JSON.parse(
       JSON.stringify(connectorSettings)
     ) as Record<string, string | object | Array<object>>;
-    for (const fieldSettings of formSettings.attributes) {
+    for (const fieldSettings of formSettings.attributes.map(withProxyAsObject)) {
       if (fieldSettings.type === 'secret') {
         previousSettings[fieldSettings.key] = '';
       } else if (fieldSettings.type === 'array' && previousSettings[fieldSettings.key]) {
@@ -332,7 +333,7 @@ export default class EncryptionService<TInitialized extends boolean = false> {
       string | object | Array<object>
     >;
 
-    for (const fieldSettings of formSettings.attributes) {
+    for (const fieldSettings of formSettings.attributes.map(withProxyAsObject)) {
       if (fieldSettings.type === 'secret') {
         if (encryptedSettings[fieldSettings.key]) {
           encryptedSettings[fieldSettings.key] = this.decryptTextWithPrivateKey(

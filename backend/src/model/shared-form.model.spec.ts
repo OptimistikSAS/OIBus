@@ -33,7 +33,8 @@ describe('shared form model constants', () => {
     assert.ok(OIBUS_ATTRIBUTE_TYPES.includes('string'));
     assert.ok(OIBUS_ATTRIBUTE_TYPES.includes('object'));
     assert.ok(OIBUS_ATTRIBUTE_TYPES.includes('field-process'));
-    assert.equal(OIBUS_ATTRIBUTE_TYPES.length, 14);
+    assert.ok(OIBUS_ATTRIBUTE_TYPES.includes('proxy'));
+    assert.equal(OIBUS_ATTRIBUTE_TYPES.length, 15);
   });
 
   it('OIBUS_ATTRIBUTE_VALIDATOR_TYPES contains the expected validator types', () => {

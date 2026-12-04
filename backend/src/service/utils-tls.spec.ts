@@ -284,6 +284,57 @@ describe('Service utils TLS', () => {
     }
   });
 
+  describe('through an https:// proxy', () => {
+    let proxy: tls.Server;
+    let proxyUrl: string;
+
+    before(async () => {
+      // the proxy presents the certificate issued by the test CA, and tunnels the connection to the server
+      proxy = tls.createServer({ cert: issued.certificate, key: issued.privateKey }, client => {
+        client.once('data', data => {
+          const [host, port] = data.toString().split(' ')[1].split(':');
+          const upstream = net.connect(Number(port), host === 'localhost' ? '127.0.0.1' : host, () => {
+            client.write('HTTP/1.1 200 Connection established\r\n\r\n');
+            upstream.pipe(client);
+            client.pipe(upstream);
+          });
+          upstream.on('error', () => client.destroy());
+        });
+      });
+      await new Promise<void>(resolve => proxy.listen(0, '127.0.0.1', resolve));
+      proxyUrl = `https://localhost:${(proxy.address() as net.AddressInfo).port}`;
+    });
+
+    after(() => {
+      proxy.close();
+    });
+
+    it('should read the certificate of the server when the certificate of the proxy validates', async () => {
+      const { identity } = await probeTlsServer(
+        `https://localhost:${issuedServer.port}/api`,
+        443,
+        toTlsTrust(ca.certificate, NO_REVOCATION),
+        { url: proxyUrl, tls: toTlsTrust(ca.certificate, NO_REVOCATION) },
+        5000
+      );
+
+      assert.strictEqual(identity.fingerprint, fingerprintOf(issued.certificate));
+    });
+
+    it('should not connect to a proxy whose certificate does not validate', async () => {
+      await assert.rejects(
+        probeTlsServer(
+          `https://localhost:${issuedServer.port}/api`,
+          443,
+          toTlsTrust(ca.certificate, NO_REVOCATION),
+          { url: proxyUrl, tls: toTlsTrust(null, NO_REVOCATION) },
+          5000
+        ),
+        (error: Error) => isCertificateError(error)
+      );
+    });
+  });
+
   it('should fail to read the certificate of an unreachable server', async () => {
     const closed = net.createServer();
     await new Promise<void>(resolve => closed.listen(0, '127.0.0.1', resolve));

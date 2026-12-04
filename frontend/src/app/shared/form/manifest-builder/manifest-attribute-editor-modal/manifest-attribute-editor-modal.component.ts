@@ -57,7 +57,10 @@ export class ManifestAttributeEditorModalComponent {
 
   readonly state = new ObservableState();
   // A field process is tested on the values of a sibling field: only the standard transformers have one
-  readonly availableTypes = OIBUS_ATTRIBUTE_TYPES.filter(type => type !== 'transformer-array' && type !== 'field-process');
+  // a proxy is built by OIBus itself, with the settings of every connector going through one
+  readonly availableTypes = OIBUS_ATTRIBUTE_TYPES.filter(
+    type => type !== 'transformer-array' && type !== 'field-process' && type !== 'proxy'
+  );
 
   readonly form = this.fb.group({
     type: ['string' as OIBusAttributeType, [Validators.required]],
@@ -193,7 +196,7 @@ export class ManifestAttributeEditorModalComponent {
       key: attribute.key,
       translationKey: attribute.translationKey
     };
-    if (attribute.type !== 'object' && attribute.type !== 'array') {
+    if (attribute.type !== 'object' && attribute.type !== 'array' && attribute.type !== 'proxy') {
       formValue.row = attribute.displayProperties?.row ?? 0;
       formValue.columns = attribute.displayProperties?.columns ?? 4;
       formValue.displayInViewMode = attribute.displayProperties?.displayInViewMode ?? true;

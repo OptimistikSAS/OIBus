@@ -18,6 +18,19 @@
         "more-actions": "Autres actions sur les éléments"
       },
       "manifest": {
+        "proxy": {
+          "title": "Proxy",
+          "enabled": "Utiliser un proxy",
+          "url": "URL du proxy",
+          "username": "Nom d'utilisateur",
+          "password": "Mot de passe",
+          "certificate-validation": {
+            "title": "Validation du certificat du proxy",
+            "standard": "Standard",
+            "trusted": "Certificat approuvé"
+          },
+          "trusted-certificate-id": "Certificat approuvé"
+        },
         "north": {
           "settings": "Paramètres North",
           "aws-s3": {
@@ -25,11 +38,7 @@
             "region": "Région",
             "folder": "Dossier",
             "access-key": "Clé d'accès",
-            "secret-key": "Clé secrète",
-            "use-proxy": "Utiliser un proxy",
-            "proxy-url": "URL du proxy",
-            "proxy-username": "Nom d'utilisateur du proxy",
-            "proxy-password": "Mot de passe du proxy"
+            "secret-key": "Clé secrète"
           },
           "azure-blob": {
             "use-adls": "Azure Data Lake Storage",
@@ -49,11 +58,7 @@
             "sas-token": "Jeton de signature d'accès partagé",
             "tenant-id": "ID du locataire",
             "client-id": "ID client",
-            "client-secret": "Secret client",
-            "use-proxy": "Utiliser un proxy",
-            "proxy-url": "URL du proxy",
-            "proxy-username": "Nom d'utilisateur du proxy",
-            "proxy-password": "Mot de passe du proxy"
+            "client-secret": "Secret client"
           },
           "azure-data-explorer": {
             "cluster-url": "URL du cluster",
@@ -75,11 +80,7 @@
               "json": "JSON",
               "multijson": "JSON multiligne"
             },
-            "ingestion-mapping-name": "Nom du mapping d'ingestion",
-            "use-proxy": "Utiliser un proxy",
-            "proxy-url": "URL du proxy",
-            "proxy-username": "Nom d'utilisateur du proxy",
-            "proxy-password": "Mot de passe du proxy"
+            "ingestion-mapping-name": "Nom du mapping d'ingestion"
           },
           "console": {
             "verbose": "Verbeux"
@@ -163,11 +164,7 @@
               "client-id": "ID client",
               "client-secret": "Secret client",
               "certificate-id": "Certificat",
-              "scope": "Portée",
-              "use-proxy": "Utiliser un proxy",
-              "proxy-url": "URL du proxy",
-              "proxy-username": "Nom d'utilisateur du proxy",
-              "proxy-password": "Mot de passe du proxy"
+              "scope": "Portée"
             }
           },
           "opcua": {
@@ -252,13 +249,6 @@
               },
               "body": "Corps",
               "success-code": "Code de succès attendu"
-            },
-            "proxy": {
-              "title": "Proxy",
-              "use-proxy": "Utiliser un proxy",
-              "url": "URL du proxy",
-              "username": "Nom d'utilisateur du proxy",
-              "password": "Mot de passe du proxy"
             },
             "timeout": "Délai d'expiration de la requête",
             "method": {
@@ -910,11 +900,7 @@
               "client-id": "ID client",
               "client-secret": "Secret client",
               "certificate-id": "Certificat",
-              "scope": "Portée",
-              "use-proxy": "Utiliser un proxy",
-              "proxy-url": "URL du proxy",
-              "proxy-username": "Nom d'utilisateur du proxy",
-              "proxy-password": "Mot de passe du proxy"
+              "scope": "Portée"
             }
           },
           "oledb": {
@@ -1059,13 +1045,6 @@
               },
               "body": "Corps",
               "success-code": "Code de succès attendu"
-            },
-            "proxy": {
-              "title": "Proxy",
-              "use-proxy": "Utiliser un proxy",
-              "url": "URL du proxy",
-              "username": "Nom d'utilisateur du proxy",
-              "password": "Mot de passe du proxy"
             },
             "timeout": "Délai d'expiration de la requête"
           },

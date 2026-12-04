@@ -47,6 +47,11 @@ export interface ReqProxyOptions {
    * Token based options will be provided with the 'Proxy-Authorization' header.
    */
   auth?: ReqAuthOptions;
+  /**
+   * How the certificate of an `https://` proxy is validated (see `toProxyTlsTrust`): with the standard validation of Node.js
+   * when omitted
+   */
+  tls?: TlsTrust;
 }
 
 export type ReqAuthOptions =
@@ -273,6 +278,9 @@ function createProxy(options: NonNullable<ReqOptions['proxy']>, tlsTrust: TlsTru
   if (tlsTrust) {
     proxyOptions.requestTls = { ...tlsTrust };
   }
+  if (options.tls) {
+    proxyOptions.proxyTls = { ...options.tls };
+  }
 
   if (options.auth) {
     const { token, url } = getAuthorization(options.auth, options.url);
@@ -280,7 +288,9 @@ function createProxy(options: NonNullable<ReqOptions['proxy']>, tlsTrust: TlsTru
     proxyOptions.uri = url;
   }
 
-  const cacheKey = `${proxyOptions.uri}|${proxyOptions.token ?? ''}|${tlsTrust ? tlsTrustKey(tlsTrust) : ''}`;
+  const cacheKey =
+    `${proxyOptions.uri}|${proxyOptions.token ?? ''}|${tlsTrust ? tlsTrustKey(tlsTrust) : ''}|` +
+    `${options.tls ? tlsTrustKey(options.tls) : ''}`;
   const cached = proxyAgentCache.get(cacheKey);
   if (cached) return cached;
 

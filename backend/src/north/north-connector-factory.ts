@@ -45,9 +45,9 @@ export const buildNorth = (
 ): NorthConnector<NorthSettings> => {
   switch (settings.type) {
     case 'aws-s3':
-      return new NorthAmazonS3(settings as NorthConnectorEntity<NorthAmazonS3Settings>, orchestrator);
+      return new NorthAmazonS3(settings as NorthConnectorEntity<NorthAmazonS3Settings>, orchestrator, certificateService);
     case 'azure-blob':
-      return new NorthAzureBlob(settings as NorthConnectorEntity<NorthAzureBlobSettings>, orchestrator);
+      return new NorthAzureBlob(settings as NorthConnectorEntity<NorthAzureBlobSettings>, orchestrator, certificateService);
     case 'azure-data-explorer':
       return new NorthAzureDataExplorer(settings as NorthConnectorEntity<NorthAzureDataExplorerSettings>, orchestrator, certificateService);
     case 'console':

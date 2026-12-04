@@ -39,6 +39,7 @@ export class FormUtils {
             return [{ path: [...prefix, attribute.key], type: attribute.type, translationKey: attribute.translationKey }];
           case 'object':
             return this.buildColumn(attribute.attributes, [...prefix, attribute.key]);
+          case 'proxy':
           case 'array':
             return [];
         }
@@ -60,6 +61,7 @@ export class FormUtils {
     }
     switch (type) {
       case 'object':
+      case 'proxy':
       case 'array':
         return '';
       case 'string-select':

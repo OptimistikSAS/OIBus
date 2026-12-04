@@ -388,6 +388,7 @@
 					"certificate",
 					"timezone",
 					"field-process",
+					"proxy",
 					"array"
 				],
 				"description": "Type representing the possible attribute types for OIBus form elements."
@@ -1027,6 +1028,70 @@
 				"type": "object",
 				"additionalProperties": false
 			},
+			"OIBusObjectDisplayProperties": {
+				"description": "Display properties for object-type form attributes.\nControls visibility and styling of object containers.",
+				"properties": {
+					"visible": {
+						"type": "boolean",
+						"description": "Whether this object should be visible in the form.",
+						"example": true
+					},
+					"wrapInBox": {
+						"type": "boolean",
+						"description": "Whether this object should be wrapped in a visual box/container.",
+						"example": true
+					}
+				},
+				"required": [
+					"visible",
+					"wrapInBox"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"OIBusProxyAttribute": {
+				"description": "The proxy the requests of a connector go through: a `ProxySettings` (see `proxy.model.ts`), with whether it is used, its\nURL, its credentials, and how the certificate of an `https://` proxy is validated. Shown as a group of its own.",
+				"properties": {
+					"type": {
+						"type": "string",
+						"enum": [
+							"proxy"
+						],
+						"nullable": false,
+						"description": "The type of this attribute (always \"proxy\")."
+					},
+					"key": {
+						"type": "string",
+						"description": "The unique key/identifier for this attribute.",
+						"example": "serverUrl"
+					},
+					"translationKey": {
+						"type": "string",
+						"description": "Translation key for internationalization.",
+						"example": "connection.serverUrl"
+					},
+					"validators": {
+						"items": {
+							"$ref": "#/components/schemas/OIBusAttributeValidator"
+						},
+						"type": "array",
+						"description": "Validators to apply to this attribute."
+					},
+					"displayProperties": {
+						"$ref": "#/components/schemas/OIBusObjectDisplayProperties",
+						"description": "Display properties of the group."
+					}
+				},
+				"required": [
+					"type",
+					"key",
+					"translationKey",
+					"validators",
+					"displayProperties"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
 			"OIBusArrayAttribute": {
 				"description": "Array attribute for managing collections of objects.\nUsed for repeatable sections in forms.",
 				"properties": {
@@ -1122,6 +1187,9 @@
 						"$ref": "#/components/schemas/OIBusFieldProcessAttribute"
 					},
 					{
+						"$ref": "#/components/schemas/OIBusProxyAttribute"
+					},
+					{
 						"$ref": "#/components/schemas/OIBusArrayAttribute"
 					}
 				],
@@ -1177,27 +1245,6 @@
 					"targetPathFromRoot",
 					"referralPathFromRoot",
 					"values"
-				],
-				"type": "object",
-				"additionalProperties": false
-			},
-			"OIBusObjectDisplayProperties": {
-				"description": "Display properties for object-type form attributes.\nControls visibility and styling of object containers.",
-				"properties": {
-					"visible": {
-						"type": "boolean",
-						"description": "Whether this object should be visible in the form.",
-						"example": true
-					},
-					"wrapInBox": {
-						"type": "boolean",
-						"description": "Whether this object should be wrapped in a visual box/container.",
-						"example": true
-					}
-				},
-				"required": [
-					"visible",
-					"wrapInBox"
 				],
 				"type": "object",
 				"additionalProperties": false
@@ -10438,6 +10485,58 @@
 					"aad-certificate"
 				]
 			},
+			"ProxyCertificateValidation": {
+				"type": "string",
+				"enum": [
+					"standard",
+					"trusted"
+				],
+				"description": "How the certificate of an `https://` proxy is validated."
+			},
+			"ProxySettings": {
+				"description": "The settings of a `proxy` attribute: the proxy the requests of a connector go through. The settings that do not apply\n(see `getApplicableProxyKeys`) may be left out, as the forms leave them out.",
+				"properties": {
+					"enabled": {
+						"type": "boolean",
+						"description": "Whether the requests go through the proxy.",
+						"example": true
+					},
+					"url": {
+						"type": "string",
+						"nullable": true,
+						"description": "The URL of the proxy, `http://` or `https://`: with an `https://` URL, OIBus connects to the proxy itself with TLS.",
+						"example": "https://proxy.example.com:3128"
+					},
+					"username": {
+						"type": "string",
+						"nullable": true,
+						"description": "The username authenticating OIBus on the proxy, none without.",
+						"example": "oibus"
+					},
+					"password": {
+						"type": "string",
+						"nullable": true,
+						"description": "The password authenticating OIBus on the proxy (encrypted when stored, empty when sent by OIBus).",
+						"example": null
+					},
+					"certificateValidation": {
+						"$ref": "#/components/schemas/ProxyCertificateValidation",
+						"description": "How the certificate of an `https://` proxy is validated.",
+						"example": "standard"
+					},
+					"trustedCertificateId": {
+						"type": "string",
+						"nullable": true,
+						"description": "The trusted certificate of the store the certificate of an `https://` proxy is validated against, with the `trusted`\nvalidation.",
+						"example": null
+					}
+				},
+				"required": [
+					"enabled"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
 			"SouthOIAnalyticsSettingsSpecificSettings": {
 				"properties": {
 					"host": {
@@ -10476,25 +10575,15 @@
 					"scope": {
 						"type": "string"
 					},
-					"useProxy": {
-						"type": "boolean"
-					},
-					"proxyUrl": {
-						"type": "string"
-					},
-					"proxyUsername": {
-						"type": "string"
-					},
-					"proxyPassword": {
-						"type": "string",
-						"nullable": true
+					"proxy": {
+						"$ref": "#/components/schemas/ProxySettings"
 					}
 				},
 				"required": [
 					"host",
 					"certificateValidation",
 					"authentication",
-					"useProxy"
+					"proxy"
 				],
 				"type": "object",
 				"additionalProperties": false
@@ -15013,29 +15102,6 @@
 				"type": "object",
 				"additionalProperties": false
 			},
-			"SouthRestSettingsProxy": {
-				"properties": {
-					"useProxy": {
-						"type": "boolean"
-					},
-					"proxyUrl": {
-						"type": "string"
-					},
-					"proxyUsername": {
-						"type": "string",
-						"nullable": true
-					},
-					"proxyPassword": {
-						"type": "string",
-						"nullable": true
-					}
-				},
-				"required": [
-					"useProxy"
-				],
-				"type": "object",
-				"additionalProperties": false
-			},
 			"SouthRestSettingsTestMethod": {
 				"type": "string",
 				"enum": [
@@ -15089,7 +15155,7 @@
 						"$ref": "#/components/schemas/SouthRestSettingsAuthentication"
 					},
 					"proxy": {
-						"$ref": "#/components/schemas/SouthRestSettingsProxy"
+						"$ref": "#/components/schemas/ProxySettings"
 					},
 					"test": {
 						"$ref": "#/components/schemas/SouthRestSettingsTest"
@@ -32845,20 +32911,8 @@
 						"type": "string",
 						"nullable": true
 					},
-					"useProxy": {
-						"type": "boolean"
-					},
-					"proxyUrl": {
-						"type": "string",
-						"nullable": true
-					},
-					"proxyUsername": {
-						"type": "string",
-						"nullable": true
-					},
-					"proxyPassword": {
-						"type": "string",
-						"nullable": true
+					"proxy": {
+						"$ref": "#/components/schemas/ProxySettings"
 					}
 				},
 				"required": [
@@ -32867,7 +32921,7 @@
 					"folder",
 					"accessKey",
 					"secretKey",
-					"useProxy"
+					"proxy"
 				],
 				"type": "object",
 				"additionalProperties": false
@@ -33289,19 +33343,8 @@
 						"type": "string",
 						"nullable": true
 					},
-					"useProxy": {
-						"type": "boolean"
-					},
-					"proxyUrl": {
-						"type": "string"
-					},
-					"proxyUsername": {
-						"type": "string",
-						"nullable": true
-					},
-					"proxyPassword": {
-						"type": "string",
-						"nullable": true
+					"proxy": {
+						"$ref": "#/components/schemas/ProxySettings"
 					}
 				},
 				"required": [
@@ -33310,7 +33353,7 @@
 					"container",
 					"path",
 					"authentication",
-					"useProxy"
+					"proxy"
 				],
 				"type": "object",
 				"additionalProperties": false
@@ -33564,19 +33607,8 @@
 						"type": "string",
 						"nullable": true
 					},
-					"useProxy": {
-						"type": "boolean"
-					},
-					"proxyUrl": {
-						"type": "string"
-					},
-					"proxyUsername": {
-						"type": "string",
-						"nullable": true
-					},
-					"proxyPassword": {
-						"type": "string",
-						"nullable": true
+					"proxy": {
+						"$ref": "#/components/schemas/ProxySettings"
 					}
 				},
 				"required": [
@@ -33586,7 +33618,7 @@
 					"authentication",
 					"dataFormat",
 					"ingestionMappingName",
-					"useProxy"
+					"proxy"
 				],
 				"type": "object",
 				"additionalProperties": false
@@ -34814,26 +34846,15 @@
 						"type": "string",
 						"nullable": true
 					},
-					"useProxy": {
-						"type": "boolean"
-					},
-					"proxyUrl": {
-						"type": "string"
-					},
-					"proxyUsername": {
-						"type": "string",
-						"nullable": true
-					},
-					"proxyPassword": {
-						"type": "string",
-						"nullable": true
+					"proxy": {
+						"$ref": "#/components/schemas/ProxySettings"
 					}
 				},
 				"required": [
 					"host",
 					"certificateValidation",
 					"authentication",
-					"useProxy"
+					"proxy"
 				],
 				"type": "object",
 				"additionalProperties": false
@@ -35435,29 +35456,6 @@
 				"type": "object",
 				"additionalProperties": false
 			},
-			"NorthRESTSettingsProxy": {
-				"properties": {
-					"useProxy": {
-						"type": "boolean"
-					},
-					"proxyUrl": {
-						"type": "string"
-					},
-					"proxyUsername": {
-						"type": "string",
-						"nullable": true
-					},
-					"proxyPassword": {
-						"type": "string",
-						"nullable": true
-					}
-				},
-				"required": [
-					"useProxy"
-				],
-				"type": "object",
-				"additionalProperties": false
-			},
 			"NorthRESTSettingsQueryParams": {
 				"properties": {
 					"key": {
@@ -35556,7 +35554,7 @@
 						"$ref": "#/components/schemas/NorthRESTSettingsAuthentication"
 					},
 					"proxy": {
-						"$ref": "#/components/schemas/NorthRESTSettingsProxy"
+						"$ref": "#/components/schemas/ProxySettings"
 					},
 					"queryParams": {
 						"items": {
@@ -52896,7 +52894,7 @@
 	},
 	"info": {
 		"title": "OIBus API",
-		"version": "4.0.0",
+		"version": "3.9.8",
 		"description": "OIBus API is a RESTful interface for managing industrial data flows. It allows you to configure connectors, schedule data collection, transform and route data, monitor system health, and secure communications. Designed for developers and system integrators, it enables seamless integration between industrial systems and enterprise applications.",
 		"license": {
 			"name": "EUPL"
