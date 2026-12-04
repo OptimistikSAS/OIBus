@@ -427,10 +427,21 @@ describe('Engine proxy validator', () => {
     );
   });
 
-  it('should reject an invalid forward url', async () => {
+  it('should reject a forward url which is not an http:// or https:// one, as the proxies of the connectors', async () => {
+    for (const url of ['not-a-url', 'socks5://forward-proxy:1080']) {
+      await assert.rejects(validator.validate(engineProxySchema, { enabled: false, port: null, forward: { ...disabledForward, url } }), {
+        message: '"forward.url" must be an http:// or https:// URL'
+      });
+    }
+    await assert.doesNotReject(
+      validator.validate(engineProxySchema, { enabled: false, port: null, forward: { ...disabledForward, url: 'HTTPS://forward-proxy' } })
+    );
+  });
+
+  it('should require the forward url once forwarding', async () => {
     await assert.rejects(
-      validator.validate(engineProxySchema, { enabled: false, port: null, forward: { ...disabledForward, url: 'not-a-url' } }),
-      { message: '"forward.url" must be a valid uri' }
+      validator.validate(engineProxySchema, { enabled: true, port: 9000, forward: { ...disabledForward, enabled: true, url: '' } }),
+      { message: '"forward.url" is required to forward to an upstream proxy' }
     );
   });
 });

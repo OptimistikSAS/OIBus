@@ -2704,7 +2704,7 @@
         "button": "Révoquer",
         "web-server": "Le serveur web sert HTTPS avec ce certificat : sélectionnez-y un autre certificat avant de le révoquer",
         "proxy-server": "Le serveur proxy sert HTTPS avec ce certificat : sélectionnez-y un autre certificat avant de le révoquer",
-        "registration": "L'enregistrement auprès d'OIAnalytics valide OIAnalytics avec ce certificat : sélectionnez-y un autre certificat avant de le révoquer"
+        "registration": "L'enregistrement auprès d'OIAnalytics valide OIAnalytics ou son proxy avec ce certificat : sélectionnez-y un autre certificat avant de le révoquer"
       },
       "reinstate": {
         "title": "Rétablir le certificat",
@@ -3657,10 +3657,6 @@
       },
       "trusted-certificate-id": "Certificat approuvé",
       "trusted-certificate-hint": "Une autorité de certification du magasin de certificats, avec laquelle le certificat d'OIAnalytics et son nom d'hôte sont validés, ou le certificat d'OIAnalytics lui-même.",
-      "use-proxy": "Utiliser un proxy",
-      "proxy-url": "URL du proxy",
-      "proxy-username": "Nom d'utilisateur du proxy",
-      "proxy-password": "Mot de passe du proxy",
       "use-api-gateway": "Utiliser une passerelle API",
       "api-gateway-header-key": "Clé d'en-tête",
       "api-gateway-header-value": "Valeur secrète de l'en-tête",

@@ -345,6 +345,18 @@ describe('EditEngineProxyModalComponent', () => {
     expect(engineService.testUpstreamProxy).not.toHaveBeenCalled();
   });
 
+  test('should not test an upstream proxy which is not an http:// or https:// one', async () => {
+    const tester = new EditEngineProxyModalTester({
+      ...forwardingProxy,
+      forward: { ...forwardingProxy.forward, url: 'socks5://proxy:1080' }
+    });
+
+    await tester.testButton.click();
+
+    await expect.element(tester.root.getByText("This field doesn't have the required format")).toBeInTheDocument();
+    expect(engineService.testUpstreamProxy).not.toHaveBeenCalled();
+  });
+
   test('should show why the test of the upstream proxy failed', async () => {
     engineService.testUpstreamProxy.mockReturnValue(throwError(() => ({ error: { message: 'ECONNREFUSED' } })));
     const tester = new EditEngineProxyModalTester(forwardingProxy);

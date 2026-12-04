@@ -30,6 +30,7 @@ import {
   addMetricsRetention,
   addOIAnalyticsReferenceProcess,
   addOPCUATimeoutsAndSubscriptionSettings,
+  addRegistrationProxyTrust,
   addRegistrationTokenRefresh,
   addTrustedCertificates,
   addTrustedServerEntries,
@@ -6405,6 +6406,64 @@ describe('Entity migration v4.0.0: groupProxySettings', () => {
       proxy: proxy({ enabled: true, url: 'http://proxy:3128' })
     });
   });
+});
+
+describe('Entity migration v4.0.0: addRegistrationProxyTrust', () => {
+  const harness = createMigrationSchemaHarness({
+    buildSchema: db => buildSchemaBeforeStep(addRegistrationProxyTrust, db)
+  });
+  let db: Knex;
+
+  before(() => harness.before());
+  after(() => harness.after());
+  beforeEach(async () => {
+    await harness.beforeEach();
+    db = harness.getDb();
+  });
+  afterEach(() => harness.afterEach());
+
+  const proxyOf = async () =>
+    await db('registrations')
+      .first('use_proxy', 'proxy_url', 'proxy_username', 'proxy_password', 'proxy_certificate_validation', 'proxy_trusted_certificate_id')
+      .where('id', 'registration-id');
+
+  it('should validate the certificate of an https:// proxy with the standard validation, as until now', async () => {
+    await db('registrations').insert({
+      id: 'registration-id',
+      host: 'https://oia',
+      status: 'REGISTERED',
+      use_proxy: 1,
+      proxy_url: 'https://proxy:3128',
+      proxy_username: 'user',
+      proxy_password: 'encrypted'
+    });
+
+    await addRegistrationProxyTrust(db);
+
+    assert.deepStrictEqual(await proxyOf(), {
+      use_proxy: 1,
+      proxy_url: 'https://proxy:3128',
+      proxy_username: 'user',
+      proxy_password: 'encrypted',
+      proxy_certificate_validation: 'standard',
+      proxy_trusted_certificate_id: null
+    });
+  });
+
+  for (const [url, converted] of [
+    ['proxy:3128', 'http://proxy:3128'],
+    ['socks5://proxy:1080', 'socks5://proxy:1080'],
+    ['', null],
+    [null, null]
+  ] as const) {
+    it(`should convert the proxy URL ${JSON.stringify(url)} as the ones of the connectors`, async () => {
+      await db('registrations').insert({ id: 'registration-id', host: 'https://oia', status: 'REGISTERED', use_proxy: 1, proxy_url: url });
+
+      await addRegistrationProxyTrust(db);
+
+      assert.strictEqual((await proxyOf()).proxy_url, converted);
+    });
+  }
 });
 
 describe('Entity migration v4.0.0: addMetricsRetention', () => {

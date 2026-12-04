@@ -17,6 +17,7 @@ import { UserCommandDTO } from '../../../shared/model/api/user.model';
 import { OIBusContent } from '../../../shared/model/common/content.model';
 import { NorthConnectorManifest } from '../../../shared/model/connector/north-manifest.model';
 import { NorthSettings } from '../../../shared/model/connector/north-settings.model';
+import { DEFAULT_PROXY_SETTINGS } from '../../../shared/model/connector/proxy.model';
 import { SouthConnectorManifest } from '../../../shared/model/connector/south-manifest.model';
 import { SouthItemSettings, SouthMSSQLItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
 import {
@@ -1869,10 +1870,7 @@ const oIAnalyticsRegistrationRegistered: OIAnalyticsRegistration = {
   activationDate: constants.dates.DATE_2,
   certificateValidation: 'standard',
   trustedCertificateId: null,
-  useProxy: false,
-  proxyUrl: null,
-  proxyUsername: null,
-  proxyPassword: null,
+  proxy: { ...DEFAULT_PROXY_SETTINGS },
   useApiGateway: false,
   apiGatewayHeaderKey: null,
   apiGatewayHeaderValue: null,
@@ -1904,10 +1902,7 @@ const oIAnalyticsRegistrationPending: OIAnalyticsRegistration = {
   activationDate: '',
   certificateValidation: 'standard',
   trustedCertificateId: null,
-  useProxy: false,
-  proxyUrl: '',
-  proxyUsername: '',
-  proxyPassword: '',
+  proxy: { ...DEFAULT_PROXY_SETTINGS },
   useApiGateway: false,
   apiGatewayHeaderKey: null,
   apiGatewayHeaderValue: null,
@@ -1925,10 +1920,7 @@ const oIAnalyticsRegistrationCommand: RegistrationSettingsCommandDTO = {
   host: 'http://localhost:4200',
   certificateValidation: 'standard',
   trustedCertificateId: null,
-  useProxy: false,
-  proxyUrl: null,
-  proxyUsername: null,
-  proxyPassword: null,
+  proxy: { enabled: false },
   useApiGateway: false,
   apiGatewayHeaderKey: null,
   apiGatewayHeaderValue: null,
@@ -1955,10 +1947,7 @@ const oIAnalyticsRegistrationEditCommand: OIAnalyticsRegistrationEditCommand = {
   host: 'http://localhost:4200',
   certificateValidation: 'standard',
   trustedCertificateId: null,
-  useProxy: false,
-  proxyUrl: null,
-  proxyUsername: null,
-  proxyPassword: null,
+  proxy: { ...DEFAULT_PROXY_SETTINGS },
   useApiGateway: false,
   apiGatewayHeaderKey: null,
   apiGatewayHeaderValue: null,

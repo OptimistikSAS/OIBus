@@ -1,6 +1,7 @@
 import { Database } from 'better-sqlite3';
 
 import { Instant } from '../../../shared/model/common/types';
+import { DEFAULT_PROXY_SETTINGS, ProxyCertificateValidation, ProxySettings } from '../../../shared/model/connector/proxy.model';
 import { RegistrationStatus } from '../../../shared/model/domain/engine.model';
 import { ServerCertificateValidation } from '../../../shared/model/domain/server-identity.model';
 import { OIBUS_COMMAND_TYPES, OIBusCommandType } from '../../../shared/model/oia/command.model';
@@ -18,6 +19,25 @@ const REGISTRATIONS_TABLE = 'registrations';
 
 const COMMAND_PERMISSIONS_TABLE = 'registration_command_permissions';
 
+/** The columns of the proxy of the registration, in the order of `toProxyColumnValues` */
+const PROXY_COLUMNS = [
+  'use_proxy',
+  'proxy_url',
+  'proxy_username',
+  'proxy_password',
+  'proxy_certificate_validation',
+  'proxy_trusted_certificate_id'
+];
+
+const toProxyColumnValues = (proxy: Required<ProxySettings>): Array<string | number | null> => [
+  +proxy.enabled,
+  proxy.url,
+  proxy.username,
+  proxy.password,
+  proxy.certificateValidation,
+  proxy.trustedCertificateId
+];
+
 export default class OIAnalyticsRegistrationRepository {
   constructor(
     private readonly database: Database,
@@ -25,12 +45,9 @@ export default class OIAnalyticsRegistrationRepository {
   ) {
     this.createDefault({
       host: '',
-      useProxy: false,
+      proxy: { ...DEFAULT_PROXY_SETTINGS },
       certificateValidation: 'standard',
       trustedCertificateId: null,
-      proxyUrl: null,
-      proxyUsername: null,
-      proxyPassword: null,
       useApiGateway: false,
       apiGatewayHeaderKey: null,
       apiGatewayHeaderValue: null,
@@ -58,7 +75,7 @@ export default class OIAnalyticsRegistrationRepository {
   get(): OIAnalyticsRegistration | null {
     const query =
       `SELECT id, host, token, refresh_token, token_expiration_date, refresh_token_expiration_date, public_key, private_key, previous_private_key, cipher_key_rotation_date, activation_code, status, activation_date, check_url, ` +
-      `activation_expiration_date, use_proxy, proxy_url, proxy_username, proxy_password, certificate_validation, trusted_certificate_id, use_api_gateway, api_gateway_header_key, api_gateway_header_value, api_gateway_base_endpoint, ` +
+      `activation_expiration_date, use_proxy, proxy_url, proxy_username, proxy_password, proxy_certificate_validation, proxy_trusted_certificate_id, certificate_validation, trusted_certificate_id, use_api_gateway, api_gateway_header_key, api_gateway_header_value, api_gateway_base_endpoint, ` +
       `command_refresh_interval, command_retry_interval, message_retry_interval, ` +
       `created_by, updated_by, created_at, updated_at ` +
       `FROM ${REGISTRATIONS_TABLE};`;
@@ -89,7 +106,7 @@ export default class OIAnalyticsRegistrationRepository {
   ): void {
     const query =
       `UPDATE ${REGISTRATIONS_TABLE} SET host = ?, status = 'PENDING', token = '', refresh_token = NULL, token_expiration_date = NULL, refresh_token_expiration_date = NULL, activation_code = ?, ` +
-      `check_url = ?, activation_expiration_date = ?, use_proxy = ?, proxy_url = ?, proxy_username = ?, proxy_password = ?, ` +
+      `check_url = ?, activation_expiration_date = ?, ${PROXY_COLUMNS.map(column => `${column} = ?`).join(', ')}, ` +
       `use_api_gateway = ?, api_gateway_header_key = ?, api_gateway_header_value = ?, api_gateway_base_endpoint = ?,` +
       `certificate_validation = ?, trusted_certificate_id = ?, public_key = ?, private_key = ?, previous_private_key = NULL, cipher_key_rotation_date = NULL, command_refresh_interval = ?, command_retry_interval = ?, message_retry_interval = ?, ` +
       `updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') ` +
@@ -103,10 +120,7 @@ export default class OIAnalyticsRegistrationRepository {
           activationCode,
           checkUrl,
           expirationDate,
-          +command.useProxy,
-          command.proxyUrl,
-          command.proxyUsername,
-          command.proxyPassword,
+          ...toProxyColumnValues(command.proxy),
           +command.useApiGateway,
           command.apiGatewayHeaderKey,
           command.apiGatewayHeaderValue,
@@ -167,7 +181,7 @@ export default class OIAnalyticsRegistrationRepository {
     const before = this.get();
     const query =
       `UPDATE ${REGISTRATIONS_TABLE} SET ` +
-      `use_proxy = ?, proxy_url = ?, proxy_username = ?, proxy_password = ?, use_api_gateway = ?, api_gateway_header_key = ?, api_gateway_header_value = ?, api_gateway_base_endpoint = ?, ` +
+      `${PROXY_COLUMNS.map(column => `${column} = ?`).join(', ')}, use_api_gateway = ?, api_gateway_header_key = ?, api_gateway_header_value = ?, api_gateway_base_endpoint = ?, ` +
       `certificate_validation = ?, trusted_certificate_id = ?, ` +
       `command_refresh_interval = ?, command_retry_interval = ?, message_retry_interval = ?, ` +
       `updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') ` +
@@ -176,10 +190,7 @@ export default class OIAnalyticsRegistrationRepository {
       this.database
         .prepare(query)
         .run(
-          +command.useProxy,
-          command.proxyUrl,
-          command.proxyUsername,
-          command.proxyPassword,
+          ...toProxyColumnValues(command.proxy),
           +command.useApiGateway,
           command.apiGatewayHeaderKey,
           command.apiGatewayHeaderValue,
@@ -242,10 +253,10 @@ export default class OIAnalyticsRegistrationRepository {
       return;
     }
     const query =
-      `INSERT INTO ${REGISTRATIONS_TABLE} (id, host, status, use_proxy, proxy_url, proxy_username, proxy_password, use_api_gateway, api_gateway_header_key, api_gateway_header_value, api_gateway_base_endpoint, ` +
+      `INSERT INTO ${REGISTRATIONS_TABLE} (id, host, status, ${PROXY_COLUMNS.join(', ')}, use_api_gateway, api_gateway_header_key, api_gateway_header_value, api_gateway_base_endpoint, ` +
       `certificate_validation, trusted_certificate_id, command_refresh_interval, command_retry_interval, message_retry_interval, ` +
       `created_by, updated_by, created_at, updated_at` +
-      `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
+      `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
     const id = generateRandomId();
     this.database.transaction(() => {
       this.database
@@ -254,10 +265,7 @@ export default class OIAnalyticsRegistrationRepository {
           id,
           command.host,
           'NOT_REGISTERED',
-          +command.useProxy,
-          command.proxyUrl,
-          command.proxyUsername,
-          command.proxyPassword,
+          ...toProxyColumnValues(command.proxy),
           +command.useApiGateway,
           command.apiGatewayHeaderKey,
           command.apiGatewayHeaderValue,
@@ -333,7 +341,7 @@ export default class OIAnalyticsRegistrationRepository {
       previousPrivateCipherKey: '',
       token: '',
       refreshToken: '',
-      proxyPassword: '',
+      proxy: { ...registration.proxy, password: '' },
       apiGatewayHeaderValue: ''
     };
   }
@@ -359,10 +367,14 @@ export default class OIAnalyticsRegistrationRepository {
       activationDate: result.activation_date as string,
       activationExpirationDate: result.activation_expiration_date as string,
       checkUrl: result.check_url as string,
-      useProxy: Boolean(result.use_proxy),
-      proxyUrl: result.proxy_url as string,
-      proxyUsername: result.proxy_username as string,
-      proxyPassword: result.proxy_password as string,
+      proxy: {
+        enabled: Boolean(result.use_proxy),
+        url: (result.proxy_url as string | null) ?? null,
+        username: (result.proxy_username as string | null) ?? null,
+        password: (result.proxy_password as string | null) ?? null,
+        certificateValidation: result.proxy_certificate_validation as ProxyCertificateValidation,
+        trustedCertificateId: (result.proxy_trusted_certificate_id as string | null) ?? null
+      },
       useApiGateway: Boolean(result.use_api_gateway),
       apiGatewayHeaderKey: result.api_gateway_header_key as string,
       apiGatewayHeaderValue: result.api_gateway_header_value as string,

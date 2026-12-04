@@ -1,3 +1,4 @@
+import { ProxySettings } from '../../shared/model/connector/proxy.model';
 import { RegistrationStatus } from '../../shared/model/domain/engine.model';
 import { ServerCertificateValidation } from '../../shared/model/domain/server-identity.model';
 import { OIBusCommandType } from '../../shared/model/oia/command.model';
@@ -30,10 +31,11 @@ export interface OIAnalyticsRegistration extends BaseEntity {
   activationDate: Instant;
   activationExpirationDate?: Instant;
   checkUrl: string | null;
-  useProxy: boolean;
-  proxyUrl: string | null;
-  proxyUsername: string | null;
-  proxyPassword: string | null;
+  /**
+   * The proxy the requests to OIAnalytics go through (its password encrypted): every setting is stored, the ones that do not
+   * apply (see `getApplicableProxyKeys`) with their default value
+   */
+  proxy: Required<ProxySettings>;
   useApiGateway: boolean;
   apiGatewayHeaderKey: string | null;
   apiGatewayHeaderValue: string | null;
@@ -54,10 +56,8 @@ export interface OIAnalyticsRegistration extends BaseEntity {
 
 export interface OIAnalyticsRegistrationEditCommand {
   host: string;
-  useProxy: boolean;
-  proxyUrl: string | null;
-  proxyUsername: string | null;
-  proxyPassword: string | null;
+  /** The proxy the requests to OIAnalytics go through, its password encrypted */
+  proxy: Required<ProxySettings>;
   useApiGateway: boolean;
   apiGatewayHeaderKey: string | null;
   apiGatewayHeaderValue: string | null;

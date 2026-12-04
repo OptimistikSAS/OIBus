@@ -735,6 +735,13 @@ export const PROXY_SETTINGS_HOLDERS: Record<'south' | 'north', Record<string, st
 };
 
 /**
+ * The URL of a proxy, as the `proxy` settings take it (see `toProxySettings`): a URL without scheme becomes the `http://` one
+ * it was used as, a URL with another scheme is kept (refused with a telling error where it is used), none without URL
+ */
+export const toProxyUrl = (proxyUrl: unknown): string | null =>
+  typeof proxyUrl === 'string' && proxyUrl ? (/^[a-z][a-z\d+.-]*:\/\//i.test(proxyUrl) ? proxyUrl : `http://${proxyUrl}`) : null;
+
+/**
  * The proxy settings of a connector become a `proxy` group (`ProxySettings`), in the group holding them (the REST
  * connectors' `proxy` group is replaced): the certificate of an `https://` proxy is validated with the standard validation,
  * as until now. A URL without scheme (accepted by the Azure Blob North) becomes the `http://` one it was used as, not to
@@ -757,7 +764,7 @@ export function toProxySettings(
   const { useProxy, proxyUrl, proxyUsername, proxyPassword, ...rest } = holder as Record<string, unknown>;
   const proxy = {
     enabled: !!useProxy,
-    url: typeof proxyUrl === 'string' && proxyUrl ? (/^[a-z][a-z\d+.-]*:\/\//i.test(proxyUrl) ? proxyUrl : `http://${proxyUrl}`) : null,
+    url: toProxyUrl(proxyUrl),
     username: proxyUsername ?? null,
     password: proxyPassword ?? null,
     certificateValidation: 'standard',

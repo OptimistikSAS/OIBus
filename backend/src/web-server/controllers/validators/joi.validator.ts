@@ -18,15 +18,10 @@ import {
   OIBusStringSelectAttribute,
   OIBusTimezoneAttribute
 } from '../../../../shared/model/connector/form.model';
-import {
-  getApplicableProxyKeys,
-  PROXY_CERTIFICATE_VALIDATIONS,
-  PROXY_URL_PATTERN,
-  ProxySettings
-} from '../../../../shared/model/connector/proxy.model';
 
 import { FIELD_OPERATIONS_SCHEMA } from '../../../service/field-process.utils';
 import { getCurrentPlatform } from '../../../service/utils';
+import { toProxySettingsSchema } from './oibus-validation-schema';
 
 export default class JoiValidator {
   // Schemas built by validateSettings, by manifest attribute then by platform: building one is far slower than
@@ -99,36 +94,12 @@ export default class JoiValidator {
     }
   }
 
-  /**
-   * The settings of a proxy (see `ProxySettings`): the URL is required once the proxy is used, how its certificate is
-   * validated with an `https://` URL, and the trusted certificate with the `trusted` validation. The settings that do not
-   * apply may be left out.
-   */
+  /** The settings of a proxy (see `toProxySettingsSchema`) */
   private generateProxyJoiSchema(attribute: OIBusProxyAttribute): Record<string, AnySchema> {
-    let schema = Joi.object({
-      enabled: Joi.boolean().falsy(0).truthy(1).required(),
-      url: Joi.string().pattern(new RegExp(PROXY_URL_PATTERN)).allow(null, ''),
-      username: Joi.string().allow(null, ''),
-      password: Joi.string().allow(null, ''),
-      certificateValidation: Joi.string().valid(...PROXY_CERTIFICATE_VALIDATIONS),
-      trustedCertificateId: Joi.string().allow(null, '')
-    }).custom((proxy: ProxySettings, helpers: Joi.CustomHelpers) => {
-      const applicable = getApplicableProxyKeys(proxy);
-      if (applicable.has('url') && !proxy.url) {
-        return helpers.message({ custom: `"${attribute.key}.url" is required when the proxy is used` });
-      }
-      if (applicable.has('certificateValidation') && !proxy.certificateValidation) {
-        return helpers.message({ custom: `"${attribute.key}.certificateValidation" is required with an https:// proxy` });
-      }
-      if (applicable.has('trustedCertificateId') && !proxy.trustedCertificateId) {
-        return helpers.message({
-          custom: `"${attribute.key}.trustedCertificateId" is required to validate the certificate of the proxy against a trusted certificate`
-        });
-      }
-      return proxy;
-    }, 'proxy settings');
-    schema = attribute.validators.some(validator => validator.type === 'REQUIRED') ? schema.required() : schema.allow(null);
-    return { [attribute.key]: schema };
+    const schema = toProxySettingsSchema(attribute.key);
+    return {
+      [attribute.key]: attribute.validators.some(validator => validator.type === 'REQUIRED') ? schema.required() : schema.allow(null)
+    };
   }
 
   private generateTextJoiSchema(

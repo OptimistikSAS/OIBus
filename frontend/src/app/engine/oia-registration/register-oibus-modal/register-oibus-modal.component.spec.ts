@@ -29,9 +29,10 @@ class RegisterOibusModalComponentTester {
   readonly host = this.root.getByLabelText('Host');
   readonly certificateValidation = this.root.getByLabelText('Server certificate validation');
   readonly trustedCertificate = this.root.getByLabelText('Trusted certificate', { exact: true });
-  readonly useProxy = this.root.getByLabelText('Use proxy');
+  readonly useProxy = this.root.getByLabelText('Use a proxy');
   readonly proxyUrl = this.root.getByLabelText('Proxy URL');
-  readonly proxyPassword = this.root.getByLabelText('Proxy password');
+  readonly proxyPassword = this.root.getByLabelText('Password', { exact: true });
+  readonly proxyCertificateValidation = this.root.getByLabelText('Proxy certificate validation');
   readonly useApiGateway = this.root.getByLabelText('Use API Gateway');
   readonly apiGatewayHeaderValue = this.root.getByLabelText('Secret Header Value');
   readonly commandRefreshInterval = this.root.getByLabelText('Command retrieve interval (from OIAnalytics)');
@@ -64,6 +65,8 @@ describe('RegisterOibusModalComponent', () => {
     engineService.register.mockReturnValue(of(undefined));
     engineService.editRegistrationSettings.mockReturnValue(of(undefined));
     engineService.testOIAnalyticsConnection.mockReturnValue(of({ items: [] }));
+    // the platform the settings of the proxy are shown for
+    engineService.getInfo.mockReturnValue(of(testData.engine.oIBusInfo));
     const certificateService = createMock(CertificateService);
     certificateService.list.mockReturnValue(
       of([
@@ -101,10 +104,8 @@ describe('RegisterOibusModalComponent', () => {
       host: registration.host,
       certificateValidation: registration.certificateValidation,
       trustedCertificateId: registration.trustedCertificateId,
-      useProxy: registration.useProxy,
-      proxyUrl: '',
-      proxyUsername: '',
-      proxyPassword: '',
+      // the settings of the proxy that do not apply are left out
+      proxy: { enabled: false },
       useApiGateway: registration.useApiGateway,
       apiGatewayHeaderKey: '',
       apiGatewayHeaderValue: '',
@@ -185,9 +186,7 @@ describe('RegisterOibusModalComponent', () => {
     expect(engineService.register).toHaveBeenCalledWith(
       expectedCommand({
         host: 'http://oia:4200',
-        useProxy: true,
-        proxyUrl: 'http://proxy',
-        proxyPassword: 'secret',
+        proxy: { enabled: true, url: 'http://proxy', username: null, password: 'secret' },
         useApiGateway: true,
         apiGatewayHeaderValue: 'gateway-secret',
         commandPermissions: { ...registration.commandPermissions, operate: !registration.commandPermissions.operate }
@@ -195,6 +194,50 @@ describe('RegisterOibusModalComponent', () => {
     );
     expect(engineService.editRegistrationSettings).not.toHaveBeenCalled();
     expect(activeModal.close).toHaveBeenCalled();
+  });
+
+  test('should validate the certificate of an https:// proxy against a trusted certificate', async () => {
+    const tester = new RegisterOibusModalComponentTester();
+    tester.fixture.componentInstance.prepare(registration, 'register', false);
+
+    await tester.useProxy.click();
+    await tester.proxyUrl.fill('http://proxy');
+    // the certificate of an http:// proxy is not validated
+    await expect.element(tester.proxyCertificateValidation).not.toBeInTheDocument();
+    await tester.proxyUrl.fill('https://proxy');
+    await tester.proxyCertificateValidation.selectOptions('Trusted certificate');
+    // OIAnalytics is reached over HTTP: the only trusted certificate to select is the one of the proxy
+    expect(await selectOrCreateEntryNames(tester.trustedCertificate)).toEqual([
+      'No certificate',
+      'OIAnalytics CA',
+      'Import a trusted certificate...'
+    ]);
+    await chooseSelectOrCreateEntry(tester.trustedCertificate, 'OIAnalytics CA');
+    await tester.saveButton.click();
+
+    expect(engineService.register).toHaveBeenCalledWith(
+      expectedCommand({
+        proxy: {
+          enabled: true,
+          url: 'https://proxy',
+          username: null,
+          password: null,
+          certificateValidation: 'trusted',
+          trustedCertificateId: 'trusted'
+        }
+      })
+    );
+  });
+
+  test('should refuse a proxy URL which is not an http:// or https:// one', async () => {
+    const tester = new RegisterOibusModalComponentTester();
+    tester.fixture.componentInstance.prepare(registration, 'register', false);
+
+    await tester.useProxy.click();
+    await tester.proxyUrl.fill('socks5://proxy:1080');
+    await tester.saveButton.click();
+
+    expect(engineService.register).not.toHaveBeenCalled();
   });
 
   test('should not save an invalid form', async () => {
@@ -211,13 +254,21 @@ describe('RegisterOibusModalComponent', () => {
 
   test('should edit the registration settings with the original host', async () => {
     const tester = new RegisterOibusModalComponentTester();
-    tester.fixture.componentInstance.prepare({ ...registration, useProxy: true, proxyUrl: 'http://proxy' }, 'edit', false);
+    tester.fixture.componentInstance.prepare(
+      { ...registration, proxy: { ...registration.proxy, enabled: true, url: 'http://proxy', username: 'user', password: '' } },
+      'edit',
+      false
+    );
 
     await expect.element(tester.host).toBeDisabled();
     await expect.element(tester.proxyUrl).toHaveValue('http://proxy');
+    // the password is not shown: left empty, the saved one is kept
+    await expect.element(tester.proxyPassword).toHaveValue('');
     await tester.saveButton.click();
 
-    expect(engineService.editRegistrationSettings).toHaveBeenCalledWith(expectedCommand({ useProxy: true, proxyUrl: 'http://proxy' }));
+    expect(engineService.editRegistrationSettings).toHaveBeenCalledWith(
+      expectedCommand({ proxy: { enabled: true, url: 'http://proxy', username: 'user', password: null } })
+    );
     expect(engineService.register).not.toHaveBeenCalled();
     expect(activeModal.close).toHaveBeenCalled();
   });

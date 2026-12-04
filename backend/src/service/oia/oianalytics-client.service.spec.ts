@@ -85,6 +85,7 @@ before(() => {
 
 describe('OIAnalytics Client', () => {
   let service: OIAnalyticsClientType;
+  let store: UtilsTls.TrustStore;
 
   const respondWith = (statusCode: number, body?: Parameters<typeof createMockResponse>[1]) =>
     httpRequestExports.HTTPRequest.mock.mockImplementation(async () => createMockResponse(statusCode, body));
@@ -103,10 +104,11 @@ describe('OIAnalytics Client', () => {
     Object.assign(utilsExports, createUtilsMocks());
     Object.assign(utilsOIAnalyticsExports, createUtilsOIAnalyticsMocks());
 
-    service = new OIAnalyticsClient({
+    store = {
       getTrustedCertificate: certificateId => ({ certificate: `certificate ${certificateId}` }),
       getRevocationList: () => ({ findRevoked: () => null })
-    });
+    };
+    service = new OIAnalyticsClient(store);
   });
 
   afterEach(() => {
@@ -155,7 +157,7 @@ describe('OIAnalytics Client', () => {
         testData.oIAnalytics.registration.completed,
         null,
         30_000,
-        null
+        store
       ]);
 
       assert.strictEqual(httpRequestExports.HTTPRequest.mock.calls.length, 1);
@@ -353,7 +355,7 @@ describe('OIAnalytics Client', () => {
         testData.oIAnalytics.registration.completed,
         null,
         30_000,
-        null
+        store
       ]);
       const [calledUrl, calledOptions] = sentRequest();
       assert.ok(calledUrl.href.endsWith('/api/oianalytics/oibus/token/exchange'));
@@ -451,7 +453,7 @@ describe('OIAnalytics Client', () => {
         testData.oIAnalytics.registration.completed,
         null,
         30000,
-        null
+        store
       ]);
 
       assert.strictEqual(httpRequestExports.HTTPRequest.mock.calls.length, 1);
@@ -491,7 +493,7 @@ describe('OIAnalytics Client', () => {
         testData.oIAnalytics.registration.completed,
         null,
         900_000,
-        null
+        store
       ]);
 
       assert.strictEqual(httpRequestExports.HTTPRequest.mock.calls.length, 1);
@@ -526,7 +528,7 @@ describe('OIAnalytics Client', () => {
         testData.oIAnalytics.registration.completed,
         null,
         900_000,
-        null
+        store
       ]);
       const [calledUrl, calledOptions] = sentRequest();
       assert.ok(calledUrl.href.includes('/api/oianalytics/oibus/commands/configuration-file'));
@@ -556,7 +558,7 @@ describe('OIAnalytics Client', () => {
         testData.oIAnalytics.registration.completed,
         null,
         900_000,
-        null
+        store
       ]);
       assert.deepStrictEqual(createReadStreamMock.mock.calls[0].arguments, ['path/file.zip']);
       const [calledUrl, calledOptions] = sentRequest();
@@ -600,7 +602,7 @@ describe('OIAnalytics Client', () => {
         registration,
         null,
         30_000,
-        null
+        store
       ]);
       assert.ok(sentRequest()[0].href.endsWith('/api/oianalytics/oibus/sessions/session%201/requests'));
     });
@@ -620,7 +622,7 @@ describe('OIAnalytics Client', () => {
         registration,
         null,
         30_000,
-        null
+        store
       ]);
       const [calledUrl, calledOptions] = sentRequest();
       assert.ok(calledUrl.href.endsWith('/api/oianalytics/oibus/sessions/session1/requests/request%201'));
@@ -648,7 +650,7 @@ describe('OIAnalytics Client', () => {
         registration,
         null,
         900_000,
-        null
+        store
       ]);
       assert.deepStrictEqual(createReadStreamMock.mock.calls[0].arguments, ['path/result.json']);
       const [calledUrl, calledOptions] = sentRequest();
@@ -684,7 +686,7 @@ describe('OIAnalytics Client', () => {
         registration,
         null,
         30_000,
-        null
+        store
       ]);
       assert.ok(sentRequest()[0].href.endsWith('/api/oianalytics/oibus/sessions/session1'));
     });
@@ -752,6 +754,23 @@ describe('OIAnalytics Client', () => {
 
       await assert.rejects(service.testConnection(command, true), /review the identity of OIAnalytics from the registration/);
       assert.strictEqual(service.pendingServerIdentity, null);
+    });
+
+    it('should test the connection through an https:// proxy validated against a trusted certificate of the store', async () => {
+      const pem = await certificationAuthority();
+      const getTrustedCertificate = mock.fn(() => ({ certificate: pem }));
+      service = new OIAnalyticsClient({ getTrustedCertificate, getRevocationList: () => ({ findRevoked: () => null }) });
+      const command: RegistrationSettingsCommandDTO = {
+        ...testData.oIAnalytics.registration.command,
+        proxy: { enabled: true, url: 'https://proxy:3128', certificateValidation: 'trusted', trustedCertificateId: 'proxy-ca' }
+      };
+
+      await service.testConnection(command, true);
+
+      const proxy = sentRequest()[1].proxy!;
+      assert.strictEqual(proxy.url, 'https://proxy:3128');
+      assert.deepStrictEqual(proxy.tls!.ca, [pem]);
+      assert.deepStrictEqual(getTrustedCertificate.mock.calls[0].arguments, ['proxy-ca']);
     });
 
     it('should retrieve the identity OIAnalytics presents', async () => {

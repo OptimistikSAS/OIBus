@@ -5,7 +5,7 @@ import { before, beforeEach, describe, it, mock } from 'node:test';
 import { HttpProxyAgent } from 'http-proxy-agent';
 import { HttpsProxyAgent } from 'https-proxy-agent';
 
-import type { ProxySettings } from '../../shared/model/connector/proxy.model';
+import { DEFAULT_PROXY_SETTINGS, type ProxySettings } from '../../shared/model/connector/proxy.model';
 
 import { createTestCertificate } from '../tests/utils/certificate-utils';
 import testData from '../tests/utils/test-data';
@@ -50,6 +50,40 @@ describe('proxy utils', () => {
     trustStore = createMock<CertificateService>({
       getTrustedCertificate: mock.fn(() => ({ ...testData.certificates.list[0], certificate: trustedCertificate })),
       getRevocationList: mock.fn(() => toRevocationList([]))
+    });
+  });
+
+  describe('toStoredProxySettings', () => {
+    it('should store a proxy not given, or not used, with the default settings', () => {
+      assert.deepStrictEqual(proxyUtils.toStoredProxySettings(null), DEFAULT_PROXY_SETTINGS);
+      assert.deepStrictEqual(proxyUtils.toStoredProxySettings({ ...httpsProxy({ certificateValidation: 'trusted' }), enabled: false }), {
+        ...DEFAULT_PROXY_SETTINGS
+      });
+    });
+
+    it('should store the settings that apply, the others with their default value', () => {
+      assert.deepStrictEqual(
+        proxyUtils.toStoredProxySettings({ ...httpProxy, certificateValidation: 'trusted', trustedCertificateId: 'ca' }),
+        {
+          ...httpProxy,
+          certificateValidation: 'standard',
+          trustedCertificateId: null
+        }
+      );
+      assert.deepStrictEqual(
+        proxyUtils.toStoredProxySettings(
+          httpsProxy({ username: '', password: null, certificateValidation: 'trusted', trustedCertificateId: 'ca' })
+        ),
+        httpsProxy({ username: null, password: null, certificateValidation: 'trusted', trustedCertificateId: 'ca' })
+      );
+    });
+
+    it('should store the settings left out with their default value', () => {
+      assert.deepStrictEqual(proxyUtils.toStoredProxySettings({ enabled: true, url: 'https://proxy:3128' }), {
+        ...DEFAULT_PROXY_SETTINGS,
+        enabled: true,
+        url: 'https://proxy:3128'
+      });
     });
   });
 
