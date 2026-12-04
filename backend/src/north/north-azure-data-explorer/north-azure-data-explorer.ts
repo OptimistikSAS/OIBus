@@ -1,6 +1,5 @@
 import { ReadStream } from 'node:fs';
 
-import type { ProxySettings } from '@azure/core-rest-pipeline/dist/browser';
 import { ClientCertificateCredential, ClientSecretCredential, DefaultAzureCredential, TokenCredential } from '@azure/identity';
 import { Client, KustoConnectionStringBuilder } from 'azure-kusto-data';
 import { DataFormat, dataFormatMappingKind, IngestClient, IngestionProperties } from 'azure-kusto-ingest';
@@ -14,17 +13,13 @@ import { NorthConnectorEntity } from '../../model/north-connector.model';
 import type CacheService from '../../service/cache/cache.service';
 import type CertificateService from '../../service/certificate.service';
 import { encryptionService } from '../../service/encryption.service';
+import { createProxyAgent } from '../../service/proxy.utils';
 import NorthConnector from '../north-connector';
 
 // Excludes `'`, `[`, `]` and whitespace, which is what makes the bracket-quoted interpolation in
 // `testConnection` (`.show table ['<table>'] cslschema`) safe: none of those characters can appear
 // in a validated name, so it cannot break out of the bracket-quoted identifier.
 const TABLE_NAME_REGEX = /^[A-Za-z0-9_.-]+$/;
-
-interface ProxyConfiguration {
-  agent: HttpsProxyAgent<string>;
-  identityOptions: ProxySettings;
-}
 
 export default class NorthAzureDataExplorer extends NorthConnector<NorthAzureDataExplorerSettings> {
   private kustoClient: Client | null = null;
@@ -50,8 +45,8 @@ export default class NorthAzureDataExplorer extends NorthConnector<NorthAzureDat
   prepareConnection(settings: NorthAzureDataExplorerSettings): void {
     this.logger.info(`Connecting to Azure Data Explorer cluster ${settings.clusterUrl} using ${settings.authentication} authentication`);
 
-    const proxy = this.buildProxy(settings);
-    const credential = this.buildCredential(settings, proxy?.identityOptions);
+    const proxyAgent = this.buildProxyAgent(settings);
+    const credential = this.buildCredential(settings, proxyAgent);
 
     // Two separate connection string builders: IngestClient's autoCorrectEndpoint rewrites `dataSource` in place to
     // the `ingest-` DM endpoint, which would otherwise leave the management client pointing at the wrong host.
@@ -61,43 +56,28 @@ export default class NorthAzureDataExplorer extends NorthConnector<NorthAzureDat
     const ingestKcsb = KustoConnectionStringBuilder.withTokenCredential(settings.clusterUrl, credential);
     this.ingestClient = new IngestClient(ingestKcsb, this.buildIngestionProperties());
 
-    if (proxy) {
-      this.applyProxyAgent(proxy.agent);
+    if (proxyAgent) {
+      this.applyProxyAgent(proxyAgent);
     }
   }
 
   /**
-   * Parses the proxy configuration once and returns both artefacts needed to cover it end to end:
-   * - an `HttpsProxyAgent` to install on the Kusto SDK's axios instances (management/query/DM calls), and
-   * - `ProxySettings` to pass to the `@azure/identity` credentials, whose `getToken()` calls use their own
-   *   `@azure/core-rest-pipeline` HTTP stack and would otherwise bypass the agent entirely, leaving the
-   *   token request to Entra ID (`login.microsoftonline.com`) unproxied.
+   * The agent sending the requests through the proxy (see `createProxyAgent`), covering them end to end: installed on the
+   * Kusto SDK's axios instances (management/query/DM calls), and given to the `@azure/identity` credentials, whose
+   * `getToken()` calls use their own `@azure/core-rest-pipeline` HTTP stack and would otherwise bypass it, leaving the
+   * token request to Entra ID (`login.microsoftonline.com`) unproxied.
    */
-  private buildProxy(settings: NorthAzureDataExplorerSettings): ProxyConfiguration | null {
-    if (!settings.useProxy) {
-      return null;
+  private buildProxyAgent(settings: NorthAzureDataExplorerSettings): HttpsProxyAgent<string> | undefined {
+    const agent = createProxyAgent(settings.proxy, this.certificateService);
+    if (agent) {
+      // Only the host is logged: the authenticated URL carries the decrypted proxy password.
+      this.logger.info(
+        `Using proxy ${agent.proxy.host} for Azure Data Explorer calls and Entra ID token acquisition. Note that queued ingestion ` +
+          `uploads the payload through the Azure Storage SDK, which does not honour this proxy: set HTTPS_PROXY at the OS ` +
+          `level if those uploads must be proxied too.`
+      );
     }
-    const url = new URL(settings.proxyUrl!);
-    const port = Number(url.port) || (url.protocol === 'https:' ? 443 : 80);
-    const identityOptions: ProxySettings = {
-      host: `${url.protocol}//${url.hostname}`,
-      port,
-      username: undefined,
-      password: undefined
-    };
-    if (settings.proxyUsername && settings.proxyPassword) {
-      identityOptions.username = settings.proxyUsername;
-      identityOptions.password = encryptionService.decryptText(settings.proxyPassword);
-      url.username = identityOptions.username;
-      url.password = identityOptions.password;
-    }
-    // Only the host is logged: the authenticated URL carries the decrypted proxy password.
-    this.logger.info(
-      `Using proxy ${url.host} for Azure Data Explorer calls and Entra ID token acquisition. Note that queued ingestion ` +
-        `uploads the payload through the Azure Storage SDK, which does not honour this proxy: set HTTPS_PROXY at the OS ` +
-        `level if those uploads must be proxied too.`
-    );
-    return { agent: new HttpsProxyAgent(url.toString()), identityOptions };
+    return agent;
   }
 
   /**
@@ -114,12 +94,12 @@ export default class NorthAzureDataExplorer extends NorthConnector<NorthAzureDat
     }
   }
 
-  private buildCredential(settings: NorthAzureDataExplorerSettings, proxyOptions?: ProxySettings): TokenCredential {
+  private buildCredential(settings: NorthAzureDataExplorerSettings, agent?: HttpsProxyAgent<string>): TokenCredential {
     switch (settings.authentication) {
       case 'aad-app-secret': {
         const clientSecret = encryptionService.decryptText(settings.clientSecret!);
-        return proxyOptions
-          ? new ClientSecretCredential(settings.tenantId!, settings.clientId!, clientSecret, { proxyOptions })
+        return agent
+          ? new ClientSecretCredential(settings.tenantId!, settings.clientId!, clientSecret, { agent })
           : new ClientSecretCredential(settings.tenantId!, settings.clientId!, clientSecret);
       }
       case 'aad-app-certificate': {
@@ -129,12 +109,12 @@ export default class NorthAzureDataExplorer extends NorthConnector<NorthAzureDat
           AZURE_CERTIFICATE_KEY_TYPES
         );
         const configuration = { certificate: `${certificate}\n${privateKey}` };
-        return proxyOptions
-          ? new ClientCertificateCredential(settings.tenantId!, settings.clientId!, configuration, { proxyOptions })
+        return agent
+          ? new ClientCertificateCredential(settings.tenantId!, settings.clientId!, configuration, { agent })
           : new ClientCertificateCredential(settings.tenantId!, settings.clientId!, configuration);
       }
       case 'managed-identity':
-        return proxyOptions ? new DefaultAzureCredential({ proxyOptions }) : new DefaultAzureCredential();
+        return agent ? new DefaultAzureCredential({ agent }) : new DefaultAzureCredential();
     }
   }
 

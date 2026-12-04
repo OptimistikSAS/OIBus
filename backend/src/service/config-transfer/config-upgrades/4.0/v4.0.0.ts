@@ -725,6 +725,50 @@ export function toCertificateValidation(
   return convertedSettings;
 }
 
+/**
+ * The connectors whose proxy settings (`useProxy`, `proxyUrl`, `proxyUsername`, `proxyPassword`) become a `proxy` group, by
+ * side and type, with the group of settings holding them (`null` for the root of the settings)
+ */
+export const PROXY_SETTINGS_HOLDERS: Record<'south' | 'north', Record<string, string | null>> = {
+  south: { rest: 'proxy', oianalytics: 'specificSettings' },
+  north: { rest: 'proxy', oianalytics: 'specificSettings', 'aws-s3': null, 'azure-blob': null, 'azure-data-explorer': null }
+};
+
+/**
+ * The proxy settings of a connector become a `proxy` group (`ProxySettings`), in the group holding them (the REST
+ * connectors' `proxy` group is replaced): the certificate of an `https://` proxy is validated with the standard validation,
+ * as until now. A URL without scheme (accepted by the Azure Blob North) becomes the `http://` one it was used as, not to
+ * break the connection; a URL with another scheme is kept, for the connector to refuse it with a telling error. `null`
+ * when the settings of the connector have no proxy settings to convert.
+ */
+export function toProxySettings(
+  type: string,
+  side: 'south' | 'north',
+  settings: Record<string, unknown> | null | undefined
+): Record<string, unknown> | null {
+  if (!settings || !(type in PROXY_SETTINGS_HOLDERS[side])) {
+    return null;
+  }
+  const holderKey = PROXY_SETTINGS_HOLDERS[side][type];
+  const holder = holderKey ? settings[holderKey] : settings;
+  if (!holder || typeof holder !== 'object' || !('useProxy' in holder)) {
+    return null;
+  }
+  const { useProxy, proxyUrl, proxyUsername, proxyPassword, ...rest } = holder as Record<string, unknown>;
+  const proxy = {
+    enabled: !!useProxy,
+    url: typeof proxyUrl === 'string' && proxyUrl ? (/^[a-z][a-z\d+.-]*:\/\//i.test(proxyUrl) ? proxyUrl : `http://${proxyUrl}`) : null,
+    username: proxyUsername ?? null,
+    password: proxyPassword ?? null,
+    certificateValidation: 'standard',
+    trustedCertificateId: null
+  };
+  if (holderKey === 'proxy') {
+    return { ...settings, proxy };
+  }
+  return holderKey ? { ...settings, [holderKey]: { ...rest, proxy } } : { ...rest, proxy };
+}
+
 /** The database souths whose work-units can now query in parallel, gaining a `maxParallelRun` setting */
 export const MAX_PARALLEL_RUN_SOUTH_TYPES = ['influxdb', 'mssql', 'mysql', 'odbc', 'oracle', 'postgresql'];
 
@@ -1958,6 +2002,22 @@ function useTrustedCertificates(config: JsonObject): void {
   });
 }
 
+/** The proxy settings of the connectors become a `proxy` group (see `toProxySettings`), for the connectors and the history queries */
+function groupProxySettings(config: JsonObject): void {
+  const convert = (entry: JsonObject, type: string, side: 'south' | 'north', settingsKey: string): void => {
+    const converted = toProxySettings(type, side, entry[settingsKey] as JsonObject | undefined);
+    if (converted) {
+      entry[settingsKey] = converted as JsonObject;
+    }
+  };
+  forEachSouth(config, null, south => convert(south.settings as JsonObject, south.type as string, 'south', 'settings'));
+  forEachNorth(config, null, north => convert(north.settings as JsonObject, north.type as string, 'north', 'settings'));
+  forEachHistoryQuery(config, null, settings => {
+    convert(settings, settings.southType as string, 'south', 'southSettings');
+    convert(settings, settings.northType as string, 'north', 'northSettings');
+  });
+}
+
 /**
  * The database South settings gain a `maxParallelRun` and a `connectionSettings` group (see `toDatabaseSouthSettings`), for
  * the connectors and the history queries. The request timeout of the MSSQL and PostgreSQL ones moves to their items.
@@ -2182,7 +2242,9 @@ export const upgrade: ConfigUpgrade = {
     'add the kind of the certificates of the store, which are all presented by OIBus with their private key, their format, ' +
     'their purposes (from their extended key usages) and their status (active); ' +
     'validate the certificate of the server of the REST, OIAnalytics, MQTT and PostgreSQL connectors with the standard ' +
-    'validation, or against a certificate of the store, to select, for the ones which accepted any certificate',
+    'validation, or against a certificate of the store, to select, for the ones which accepted any certificate; ' +
+    'group the proxy settings of the REST, OIAnalytics, Amazon S3, Azure Blob and Azure Data Explorer connectors, validating ' +
+    'the certificate of an https:// proxy with the standard validation',
   apply: config => {
     const catalog = transformerCatalog(config);
 
@@ -2334,6 +2396,7 @@ export const upgrade: ConfigUpgrade = {
     addTrustedServerEntries(config);
     useTrustedCertificates(config);
     addCertificatePurposes(config);
+    groupProxySettings(config);
     forEachNorth(config, null, north => addFolderMaxSizes((north.settings as JsonObject).caching as JsonObject | undefined));
     forEachHistoryQuery(config, null, settings => addFolderMaxSizes(settings.caching as JsonObject | undefined));
 

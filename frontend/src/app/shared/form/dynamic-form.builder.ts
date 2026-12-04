@@ -13,6 +13,7 @@ import {
   OIBusEnablingCondition,
   OIBusObjectAttribute
 } from '@oibus/shared/connector/form.model';
+import { getApplicableProxyKeys, ProxySettings, toProxyObjectAttribute } from '@oibus/shared/connector/proxy.model';
 
 import { mqttTopicOverlapValidator, singleTrueValidator, uniqueFieldNamesValidator } from './validators';
 
@@ -24,6 +25,16 @@ export function addAttributeToForm(fb: NonNullableFormBuilder, formGroup: FormGr
         attribute.attributes.forEach(attribute => {
           addAttributeToForm(fb, subGroup, attribute);
         });
+        formGroup.addControl(attribute.key, subGroup);
+      }
+      return true;
+    case 'proxy':
+      {
+        const subGroup = fb.group<Record<string, AbstractControl>>({});
+        toProxyObjectAttribute(attribute).attributes.forEach(attribute => {
+          addAttributeToForm(fb, subGroup, attribute);
+        });
+        applyProxyApplicability(subGroup);
         formGroup.addControl(attribute.key, subGroup);
       }
       return true;
@@ -101,6 +112,33 @@ export function addEnablingConditions(
     subscription.add(referenceControl.valueChanges.subscribe(applyCondition));
   });
   return subscription;
+}
+
+/**
+ * Enables the settings of a proxy that apply (see `getApplicableProxyKeys`) and disables the others, which are left out of
+ * its value, each time the proxy changes: the URL and the credentials once it is used, how its certificate is validated with
+ * an `https://` URL, the trusted certificate with the `trusted` validation. Nothing changes while the whole proxy is disabled
+ * (by an enabling condition, a platform...): enabling one of its settings would enable it.
+ */
+export function applyProxyApplicability(group: FormGroup): void {
+  const apply = () => {
+    if (group.disabled) {
+      return;
+    }
+    const applicable = getApplicableProxyKeys(group.getRawValue() as ProxySettings);
+    Object.entries(group.controls).forEach(([key, control]) => {
+      if (applicable.has(key as keyof ProxySettings)) {
+        if (control.disabled) {
+          control.enable({ emitEvent: false });
+        }
+      } else if (control.enabled) {
+        control.disable({ emitEvent: false });
+      }
+    });
+  };
+  apply();
+  // the subscription lives as long as the group itself
+  group.valueChanges.subscribe(apply);
 }
 
 /**
@@ -203,6 +241,7 @@ export const createMqttValidator = (formGroup: FormGroup, existingMqttTopics: Ar
 export function isDisplayableAttribute(attribute: OIBusAttribute): attribute is OIBusDisplayableAttribute {
   switch (attribute.type) {
     case 'object':
+    case 'proxy':
     case 'array':
     case 'code':
       return false;

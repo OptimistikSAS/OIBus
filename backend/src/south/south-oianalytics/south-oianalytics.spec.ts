@@ -48,7 +48,7 @@ const baseConfiguration: SouthConnectorEntity<SouthOIAnalyticsSettings, SouthOIA
       authentication: 'basic',
       accessKey: 'user',
       secretKey: 'pass',
-      useProxy: false
+      proxy: { enabled: false }
     }
   },
   groups: [],
@@ -171,7 +171,7 @@ describe('SouthOIAnalytics', () => {
       const result = south.testConnection();
       await assert.doesNotReject(result);
 
-      const [useOiaModule, registration, specificSettings, request, acceptNotRegistered] =
+      const [useOiaModule, registration, specificSettings, request, acceptNotRegistered, trustStore] =
         utilsOianalyticsExports.testOIAnalyticsConnection.mock.calls[0].arguments;
       assert.deepStrictEqual(
         [useOiaModule, registration, specificSettings, acceptNotRegistered],
@@ -182,6 +182,8 @@ describe('SouthOIAnalytics', () => {
           false
         ]
       );
+      // the certificates of the store the specific settings select
+      assert.strictEqual(trustStore, certificateService);
       // the request validates the certificate of OIAnalytics
       await (request as (url: URL, options: ReqOptions) => Promise<ReqResponse>)(new URL('http://localhost:4200/status'), {});
       // the standard validation, refusing the certificates revoked in the store

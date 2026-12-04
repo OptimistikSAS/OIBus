@@ -1427,6 +1427,19 @@
         "more-actions": "More actions on the elements"
       },
       "manifest": {
+        "proxy": {
+          "title": "Proxy",
+          "enabled": "Use a proxy",
+          "url": "Proxy URL",
+          "username": "Username",
+          "password": "Password",
+          "certificate-validation": {
+            "title": "Proxy certificate validation",
+            "standard": "Standard",
+            "trusted": "Trusted certificate"
+          },
+          "trusted-certificate-id": "Trusted certificate"
+        },
         "north": {
           "settings": "North settings",
           "aws-s3": {
@@ -1434,11 +1447,7 @@
             "region": "Region",
             "folder": "Folder",
             "access-key": "Access key",
-            "secret-key": "Secret key",
-            "use-proxy": "Use proxy",
-            "proxy-url": "Proxy URL",
-            "proxy-username": "Proxy username",
-            "proxy-password": "Proxy password"
+            "secret-key": "Secret key"
           },
           "azure-blob": {
             "use-adls": "Azure Data Lake Storage",
@@ -1458,11 +1467,7 @@
             "sas-token": "Shared Access Signature token",
             "tenant-id": "Tenant ID",
             "client-id": "Client ID",
-            "client-secret": "Client secret",
-            "use-proxy": "Use proxy",
-            "proxy-url": "Proxy URL",
-            "proxy-username": "Proxy username",
-            "proxy-password": "Proxy password"
+            "client-secret": "Client secret"
           },
           "azure-data-explorer": {
             "cluster-url": "Cluster URL",
@@ -1484,11 +1489,7 @@
               "json": "JSON",
               "multijson": "Multiline JSON"
             },
-            "ingestion-mapping-name": "Ingestion mapping name",
-            "use-proxy": "Use proxy",
-            "proxy-url": "Proxy URL",
-            "proxy-username": "Proxy username",
-            "proxy-password": "Proxy password"
+            "ingestion-mapping-name": "Ingestion mapping name"
           },
           "console": {
             "verbose": "Verbose"
@@ -1572,11 +1573,7 @@
               "client-id": "Client ID",
               "client-secret": "Client secret",
               "certificate-id": "Certificate",
-              "scope": "Scope",
-              "use-proxy": "Use proxy",
-              "proxy-url": "Proxy URL",
-              "proxy-username": "Proxy username",
-              "proxy-password": "Proxy password"
+              "scope": "Scope"
             }
           },
           "opcua": {
@@ -1661,13 +1658,6 @@
               },
               "body": "Body",
               "success-code": "Expected success code"
-            },
-            "proxy": {
-              "title": "Proxy",
-              "use-proxy": "Use proxy",
-              "url": "Proxy URL",
-              "username": "Proxy username",
-              "password": "Proxy password"
             },
             "timeout": "Request timeout",
             "method": {
@@ -2319,11 +2309,7 @@
               "client-id": "Client ID",
               "client-secret": "Client secret",
               "certificate-id": "Certificate",
-              "scope": "Scope",
-              "use-proxy": "Use proxy",
-              "proxy-url": "Proxy URL",
-              "proxy-username": "Proxy username",
-              "proxy-password": "Proxy password"
+              "scope": "Scope"
             }
           },
           "oledb": {
@@ -2468,13 +2454,6 @@
               },
               "body": "Body",
               "success-code": "Expected success code"
-            },
-            "proxy": {
-              "title": "Proxy",
-              "use-proxy": "Use proxy",
-              "url": "Proxy URL",
-              "username": "Proxy username",
-              "password": "Proxy password"
             },
             "timeout": "Request timeout"
           },

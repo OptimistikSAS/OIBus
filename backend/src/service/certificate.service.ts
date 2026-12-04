@@ -7,6 +7,7 @@ import {
 } from '../../shared/model/api/certificate.model';
 import { GetUserInfo } from '../../shared/model/common/types';
 import { OIBusAttribute, OIBusCertificateAttribute, OIBusObjectAttribute } from '../../shared/model/connector/form.model';
+import { getApplicableProxyKeys, ProxySettings, toProxyObjectAttribute } from '../../shared/model/connector/proxy.model';
 import {
   CertificateKeyType,
   CertificatePurpose,
@@ -749,9 +750,19 @@ const assertPurposes = (kind: Certificate['kind'], purposes: Array<CertificatePu
   }
 };
 
+/** The certificate the certificate of an https:// proxy is validated against (see `toProxyObjectAttribute`) */
+const PROXY_TRUSTED_CERTIFICATE_ATTRIBUTE = toProxyObjectAttribute({
+  type: 'proxy',
+  key: 'proxy',
+  translationKey: '',
+  validators: [],
+  displayProperties: { visible: true, wrapInBox: false }
+}).attributes.find(attribute => attribute.key === 'trustedCertificateId') as OIBusCertificateAttribute;
+
 /**
- * The `certificate` attributes of the manifest the settings hold, in objects and arrays, with the object holding each one
- * and whether it is enabled: its enabling conditions, and the ones of the objects holding it, hold
+ * The `certificate` attributes of the manifest the settings hold (and the trusted certificates of their proxies), in
+ * objects and arrays, with the object holding each one and whether it is enabled: its enabling conditions, and the ones of
+ * the objects holding it, hold
  */
 const findCertificateFields = (
   manifest: OIBusObjectAttribute,
@@ -774,6 +785,20 @@ const findCertificateFields = (
         return attribute.key in values ? [{ attribute, values, enabled: isEnabled(attribute) }] : [];
       case 'object':
         return findCertificateFields(attribute, value as object | null, isEnabled(attribute));
+      case 'proxy': {
+        // the trusted certificate of a proxy only applies to an https:// proxy validated against it
+        if (!value || typeof value !== 'object' || !('trustedCertificateId' in value)) {
+          return [];
+        }
+        const proxy = value as ProxySettings;
+        return [
+          {
+            attribute: PROXY_TRUSTED_CERTIFICATE_ATTRIBUTE,
+            values: value as Record<string, unknown>,
+            enabled: isEnabled(attribute) && getApplicableProxyKeys(proxy).has('trustedCertificateId')
+          }
+        ];
+      }
       case 'array':
         return Array.isArray(value)
           ? value.flatMap(element => findCertificateFields(attribute.rootAttribute, element as object, isEnabled(attribute)))

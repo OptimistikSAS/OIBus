@@ -3,6 +3,7 @@
 // To update the typescript model run npm run generate-settings-interface on the backend project
 
 import { Timezone } from '../common/types';
+import { ProxySettings } from './proxy.model';
 
 export const SOUTH_A_D_S_SETTINGS_ENUM_AS_TEXTS = ['text', 'integer'] as const;
 export type SouthADSSettingsEnumAsText = (typeof SOUTH_A_D_S_SETTINGS_ENUM_AS_TEXTS)[number];
@@ -362,10 +363,7 @@ export interface SouthOIAnalyticsSettingsSpecificSettings {
   clientSecret?: string | null;
   certificateId?: string;
   scope?: string;
-  useProxy: boolean;
-  proxyUrl?: string;
-  proxyUsername?: string;
-  proxyPassword?: string | null;
+  proxy: ProxySettings;
 }
 
 export interface SouthOPCUASettingsAuthentication {
@@ -415,13 +413,6 @@ export interface SouthRestSettingsAuthentication {
   apiKey?: string;
   apiValue?: string | null;
   addTo?: SouthRestSettingsAuthenticationAddTo;
-}
-
-export interface SouthRestSettingsProxy {
-  useProxy: boolean;
-  proxyUrl?: string;
-  proxyUsername?: string | null;
-  proxyPassword?: string | null;
 }
 
 export interface SouthRestSettingsTest {
@@ -603,7 +594,7 @@ export interface SouthRestSettings {
   trustedCertificateId?: string | null;
   timeout: number;
   authentication: SouthRestSettingsAuthentication;
-  proxy: SouthRestSettingsProxy;
+  proxy: ProxySettings;
   test: SouthRestSettingsTest;
 }
 

@@ -7,6 +7,8 @@ import type { S3Client } from '@aws-sdk/client-s3';
 
 import type { NorthAmazonS3Settings } from '../../../shared/model/connector/north-settings.model';
 
+import type CertificateService from '../../service/certificate.service';
+import type * as ProxyUtils from '../../service/proxy.utils';
 import type * as Utils from '../../service/utils';
 import { createCacheServiceMock } from '../../tests/__mocks__/service/cache/cache-service.mock';
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
@@ -30,10 +32,14 @@ const buildSettings = (settings: Partial<NorthAmazonS3Settings> = {}): NorthAmaz
   folder: 'myFolder',
   accessKey: 'access-key',
   secretKey: 'secret-key',
-  useProxy: true,
-  proxyUrl: 'http://localhost',
-  proxyUsername: 'proxy-user',
-  proxyPassword: 'proxy-password',
+  proxy: {
+    enabled: true,
+    url: 'http://localhost',
+    username: 'proxy-user',
+    password: 'proxy-password',
+    certificateValidation: 'standard',
+    trustedCertificateId: null
+  },
   ...settings
 });
 
@@ -42,15 +48,17 @@ describe('NorthAmazonS3', () => {
   let north: NorthAmazonS3Class;
   let logger: PinoLogger;
   let s3: Mocked<S3Client>;
-  let HttpsProxyAgent: Mock<(...args: Array<unknown>) => object>;
+  let certificateService: Mocked<CertificateService>;
+  let createProxyAgent: Mock<typeof ProxyUtils.createProxyAgent>;
+  const proxyAgent = {} as ReturnType<typeof ProxyUtils.createProxyAgent>;
 
-  const httpsProxyAgentExports: Record<string, unknown> = {};
+  const proxyUtilsExports: typeof ProxyUtils = { ...nodeRequire('../../service/proxy.utils') };
   const utilsExports: typeof Utils = { ...nodeRequire('../../service/utils') };
 
   before(() => {
     mockModule(nodeRequire, '@aws-sdk/client-s3', { S3Client: class {}, PutObjectCommand, HeadBucketCommand });
     mockModule(nodeRequire, '@smithy/node-http-handler', { NodeHttpHandler: class {} });
-    mockModule(nodeRequire, 'https-proxy-agent', httpsProxyAgentExports);
+    mockModule(nodeRequire, '../../service/proxy.utils', proxyUtilsExports);
     mockModule(nodeRequire, '../../service/utils', utilsExports);
     mockModule(nodeRequire, '../../service/encryption.service', {
       __esModule: true,
@@ -69,16 +77,18 @@ describe('NorthAmazonS3', () => {
   beforeEach(() => {
     logger = new PinoLogger();
     s3 = createMock<S3Client>();
-    // A regular function: it is called with `new`
-    HttpsProxyAgent = mock.fn(function (..._args: Array<unknown>) {
-      return {};
-    });
-    httpsProxyAgentExports.HttpsProxyAgent = HttpsProxyAgent;
+    certificateService = createMock<CertificateService>();
+    createProxyAgent = mock.fn<typeof ProxyUtils.createProxyAgent>(proxy => (proxy?.enabled ? proxyAgent : undefined));
+    Object.assign(proxyUtilsExports, { createProxyAgent });
     // start() waits for runMinDelay before checking the cache
     Object.assign(utilsExports, { delay: async () => undefined });
     mock.timers.enable({ apis: ['Date'], now: new Date(testData.constants.dates.FAKE_NOW) });
 
-    north = new NorthAmazonS3(buildNorthEntity<NorthAmazonS3Settings>('aws-s3', buildSettings()), createCacheServiceMock());
+    north = new NorthAmazonS3(
+      buildNorthEntity<NorthAmazonS3Settings>('aws-s3', buildSettings()),
+      createCacheServiceMock(),
+      certificateService
+    );
   });
 
   afterEach(() => {
@@ -133,21 +143,15 @@ describe('NorthAmazonS3', () => {
   it('should properly prepare connection with proxy', async () => {
     north.prepareConnection(north.connectorConfiguration.settings);
 
-    assert.strictEqual(HttpsProxyAgent.mock.calls.length, 1);
-    assert.deepStrictEqual(HttpsProxyAgent.mock.calls[0].arguments, ['http://proxy-user:proxy-password@localhost/']);
-  });
-
-  it('should properly prepare connection with proxy without credentials', async () => {
-    north.prepareConnection(buildSettings({ proxyUsername: '', proxyPassword: '' }));
-
-    assert.strictEqual(HttpsProxyAgent.mock.calls.length, 1);
-    assert.deepStrictEqual(HttpsProxyAgent.mock.calls[0].arguments, ['http://localhost']);
+    assert.strictEqual(createProxyAgent.mock.calls.length, 1);
+    assert.deepStrictEqual(createProxyAgent.mock.calls[0].arguments, [north.connectorConfiguration.settings.proxy, certificateService]);
   });
 
   it('should properly prepare connection without proxy', async () => {
-    north.prepareConnection(buildSettings({ useProxy: false }));
+    const settings = buildSettings({ proxy: { enabled: false } });
+    north.prepareConnection(settings);
 
-    assert.strictEqual(HttpsProxyAgent.mock.calls.length, 0);
+    assert.deepStrictEqual(createProxyAgent.mock.calls[0].arguments, [settings.proxy, certificateService]);
   });
 
   it('should properly handle content', async () => {

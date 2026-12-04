@@ -14,6 +14,7 @@ import { AZURE_CERTIFICATE_KEY_TYPES } from '../../model/certificate.model';
 import { NotFoundError } from '../../model/types';
 import type CertificateService from '../../service/certificate.service';
 import type EncryptionService from '../../service/encryption.service';
+import type * as ProxyUtils from '../../service/proxy.utils';
 import type * as Utils from '../../service/utils';
 import { createCacheServiceMock } from '../../tests/__mocks__/service/cache/cache-service.mock';
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
@@ -32,12 +33,20 @@ const cacheMetadata: CacheMetadata = {
   contentType: 'file'
 };
 const proxyWithCredentials: Partial<NorthAzureDataExplorerSettings> = {
-  useProxy: true,
-  proxyUrl: 'http://myproxy:8080',
-  proxyUsername: 'proxyUser',
-  proxyPassword: 'proxySecret'
+  proxy: {
+    enabled: true,
+    url: 'http://myproxy:8080',
+    username: 'proxyUser',
+    password: 'proxySecret',
+    certificateValidation: 'standard',
+    trustedCertificateId: null
+  }
 };
-const expectedProxyOptions = { proxyOptions: { host: 'http://myproxy', port: 8080, username: 'proxyUser', password: 'proxySecret' } };
+// The agent of the proxy (see `createProxyAgent`), whose URL carries the credentials
+const proxyAgent = { proxy: new URL('http://proxyUser:proxySecret@myproxy:8080') } as unknown as NonNullable<
+  ReturnType<typeof ProxyUtils.createProxyAgent>
+>;
+const expectedProxyOptions = { agent: proxyAgent };
 const expectedCertificate = { certificate: `${testData.certificates.list[0].certificate}\n${testData.certificates.list[0].privateKey}` };
 
 type ConstructorMock = Mock<(...args: Array<unknown>) => object>;
@@ -76,7 +85,7 @@ describe('NorthAzureDataExplorer', () => {
   let ClientSecretCredentialMock: ConstructorMock;
   let ClientCertificateCredentialMock: ConstructorMock;
   let DefaultAzureCredentialMock: ConstructorMock;
-  let HttpsProxyAgentMock: ConstructorMock;
+  let createProxyAgent: Mock<typeof ProxyUtils.createProxyAgent>;
 
   const azureKustoDataExports: Record<string, unknown> = { __esModule: true };
   const azureKustoIngestExports = {
@@ -90,7 +99,7 @@ describe('NorthAzureDataExplorer', () => {
     dataFormatMappingKind: (format: string) => (format === 'csv' ? 'Csv' : 'Json')
   };
   const azureIdentityExports: Record<string, unknown> = { __esModule: true };
-  const httpsProxyAgentExports: Record<string, unknown> = { __esModule: true };
+  const proxyUtilsExports: typeof ProxyUtils = { ...nodeRequire('../../service/proxy.utils') };
   const encryptionExports: Record<string, unknown> = { __esModule: true };
   const utilsExports: typeof Utils = { ...nodeRequire('../../service/utils') };
 
@@ -105,7 +114,7 @@ describe('NorthAzureDataExplorer', () => {
     certificateId: null,
     dataFormat: 'csv',
     ingestionMappingName: null,
-    useProxy: false,
+    proxy: { enabled: false },
     ...settings
   });
 
@@ -127,7 +136,7 @@ describe('NorthAzureDataExplorer', () => {
     mockModule(nodeRequire, 'azure-kusto-data', azureKustoDataExports);
     mockModule(nodeRequire, 'azure-kusto-ingest', azureKustoIngestExports);
     mockModule(nodeRequire, '@azure/identity', azureIdentityExports);
-    mockModule(nodeRequire, 'https-proxy-agent', httpsProxyAgentExports);
+    mockModule(nodeRequire, '../../service/proxy.utils', proxyUtilsExports);
     mockModule(nodeRequire, '../../service/encryption.service', encryptionExports);
     mockModule(nodeRequire, '../../service/utils', utilsExports);
     // No transformation here: don't pay for loading every transformer
@@ -158,7 +167,7 @@ describe('NorthAzureDataExplorer', () => {
     ClientSecretCredentialMock = constructorMock();
     ClientCertificateCredentialMock = constructorMock();
     DefaultAzureCredentialMock = constructorMock();
-    HttpsProxyAgentMock = constructorMock();
+    createProxyAgent = mock.fn<typeof ProxyUtils.createProxyAgent>(proxy => (proxy?.enabled ? proxyAgent : undefined));
 
     Object.assign(azureKustoDataExports, {
       Client: ClientMock,
@@ -170,7 +179,7 @@ describe('NorthAzureDataExplorer', () => {
       ClientCertificateCredential: ClientCertificateCredentialMock,
       DefaultAzureCredential: DefaultAzureCredentialMock
     });
-    httpsProxyAgentExports.HttpsProxyAgent = HttpsProxyAgentMock;
+    Object.assign(proxyUtilsExports, { createProxyAgent });
     encryptionExports.encryptionService = encryptionService;
     // start() waits for runMinDelay before checking the cache
     Object.assign(utilsExports, { delay: async () => undefined });
@@ -201,38 +210,10 @@ describe('NorthAzureDataExplorer', () => {
     assert.deepStrictEqual(ClientSecretCredentialMock.mock.calls[0].arguments, ['tenantId', 'clientId', 'mySecret']);
   });
 
-  it('should build credential with aad-app-secret authentication and proxyOptions when useProxy is true', async () => {
+  it('should build credential with aad-app-secret authentication through the proxy when it is used', async () => {
     prepareConnection({ clientSecret: 'mySecret', ...proxyWithCredentials });
     assert.strictEqual(ClientSecretCredentialMock.mock.calls.length, 1);
     assert.deepStrictEqual(ClientSecretCredentialMock.mock.calls[0].arguments, ['tenantId', 'clientId', 'mySecret', expectedProxyOptions]);
-  });
-
-  it('should build credential with aad-app-secret authentication and proxyOptions using default https port', async () => {
-    prepareConnection({
-      clientSecret: 'mySecret',
-      useProxy: true,
-      proxyUrl: 'https://myproxy',
-      proxyUsername: '',
-      proxyPassword: ''
-    });
-    assert.strictEqual(ClientSecretCredentialMock.mock.calls.length, 1);
-    assert.deepStrictEqual(ClientSecretCredentialMock.mock.calls[0].arguments, [
-      'tenantId',
-      'clientId',
-      'mySecret',
-      { proxyOptions: { host: 'https://myproxy', port: 443, username: undefined, password: undefined } }
-    ]);
-  });
-
-  it('should build credential with aad-app-secret authentication and proxyOptions using default http port', async () => {
-    prepareConnection({ clientSecret: 'mySecret', useProxy: true, proxyUrl: 'http://myproxy', proxyUsername: '', proxyPassword: '' });
-    assert.strictEqual(ClientSecretCredentialMock.mock.calls.length, 1);
-    assert.deepStrictEqual(ClientSecretCredentialMock.mock.calls[0].arguments, [
-      'tenantId',
-      'clientId',
-      'mySecret',
-      { proxyOptions: { host: 'http://myproxy', port: 80, username: undefined, password: undefined } }
-    ]);
   });
 
   it('should build credential with aad-app-certificate authentication', async () => {
@@ -248,7 +229,7 @@ describe('NorthAzureDataExplorer', () => {
     assert.deepStrictEqual(ClientCertificateCredentialMock.mock.calls[0].arguments, ['tenantId', 'clientId', expectedCertificate]);
   });
 
-  it('should build credential with aad-app-certificate authentication and proxyOptions when useProxy is true', async () => {
+  it('should build credential with aad-app-certificate authentication through the proxy when it is used', async () => {
     certificateService.getKeyPair.mock.mockImplementationOnce(() => toKeyPair(testData.certificates.list[0]));
     prepareConnection({
       authentication: 'aad-app-certificate',
@@ -289,13 +270,13 @@ describe('NorthAzureDataExplorer', () => {
     assert.strictEqual(encryptionService.decryptText.mock.calls.length, 0);
   });
 
-  it('should build credential with managed-identity authentication and proxyOptions when useProxy is true', async () => {
+  it('should build credential with managed-identity authentication through the proxy when it is used', async () => {
     prepareConnection({ ...managedIdentity, ...proxyWithCredentials });
     assert.strictEqual(DefaultAzureCredentialMock.mock.calls.length, 1);
     assert.deepStrictEqual(DefaultAzureCredentialMock.mock.calls[0].arguments, [expectedProxyOptions]);
   });
 
-  it('should build credential without proxyOptions when useProxy is false', async () => {
+  it('should build credential without proxy when it is not used', async () => {
     prepareConnection(managedIdentity);
     assert.strictEqual(DefaultAzureCredentialMock.mock.calls.length, 1);
     assert.deepStrictEqual(DefaultAzureCredentialMock.mock.calls[0].arguments, []);
@@ -314,9 +295,9 @@ describe('NorthAzureDataExplorer', () => {
     assert.strictEqual(IngestClientMock.mock.calls.length, 1);
   });
 
-  it('should not build or apply a proxy agent when useProxy is false', async () => {
+  it('should not apply a proxy agent when the proxy is not used', async () => {
     north.prepareConnection(north.connectorConfiguration.settings);
-    assert.strictEqual(HttpsProxyAgentMock.mock.calls.length, 0);
+    assert.deepStrictEqual(createProxyAgent.mock.calls[0].arguments, [north.connectorConfiguration.settings.proxy, certificateService]);
     assert.strictEqual(kustoClient.axiosInstance.defaults.httpsAgent, undefined);
     assert.strictEqual(ingestResourceManagerKustoClient.axiosInstance.defaults.httpsAgent, undefined);
     for (const call of logger.info.mock.calls) {
@@ -324,15 +305,11 @@ describe('NorthAzureDataExplorer', () => {
     }
   });
 
-  it('should build and apply a proxy agent on both clients, logging only the host, when useProxy is true with credentials', async () => {
+  it('should build and apply a proxy agent on both clients, logging only the host, when the proxy is used', async () => {
     prepareConnection({ ...managedIdentity, ...proxyWithCredentials });
 
-    assert.strictEqual(HttpsProxyAgentMock.mock.calls.length, 1);
-    const authenticatedUrl = HttpsProxyAgentMock.mock.calls[0].arguments[0] as string;
-    assert.ok(authenticatedUrl.includes('proxyUser'));
-    assert.ok(authenticatedUrl.includes('proxySecret'));
-
-    const agent = HttpsProxyAgentMock.mock.calls[0].result;
+    assert.deepStrictEqual(createProxyAgent.mock.calls[0].arguments, [proxyWithCredentials.proxy, certificateService]);
+    const agent = proxyAgent;
     assert.strictEqual(kustoClient.axiosInstance.defaults.httpsAgent, agent);
     assert.strictEqual(kustoClient.axiosInstance.defaults.proxy, false);
     assert.strictEqual(ingestResourceManagerKustoClient.axiosInstance.defaults.httpsAgent, agent);
@@ -344,18 +321,6 @@ describe('NorthAzureDataExplorer', () => {
     assert.ok(message.includes('myproxy:8080'));
     assert.ok(!message.includes('proxySecret'));
     assert.ok(!message.includes('proxyUser'));
-  });
-
-  it('should build a proxy agent from a credential-less url when useProxy is true without username/password', async () => {
-    prepareConnection({
-      ...managedIdentity,
-      useProxy: true,
-      proxyUrl: 'http://myproxy:8080',
-      proxyUsername: null,
-      proxyPassword: null
-    });
-    assert.strictEqual(HttpsProxyAgentMock.mock.calls.length, 1);
-    assert.strictEqual(HttpsProxyAgentMock.mock.calls[0].arguments[0], 'http://myproxy:8080/');
   });
 
   it('should properly test connection', async () => {

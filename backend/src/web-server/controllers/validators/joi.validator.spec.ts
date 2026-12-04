@@ -784,6 +784,57 @@ describe('Joi validator', () => {
     assert.deepStrictEqual(extendedValidator.applyArrayLevelValidators(schema), schema);
   });
 
+  describe('proxy settings', () => {
+    const proxyManifest = (
+      validators: OIBusObjectAttribute['validators'] = [{ type: 'REQUIRED', arguments: [] }]
+    ): OIBusObjectAttribute => ({
+      type: 'object',
+      key: 'settings',
+      translationKey: '',
+      attributes: [{ type: 'proxy', key: 'proxy', translationKey: '', validators, displayProperties: { visible: true, wrapInBox: true } }],
+      enablingConditions: [],
+      validators: [],
+      displayProperties: { visible: true, wrapInBox: false }
+    });
+    const validate = (proxy: unknown, manifest = proxyManifest()) => new JoiValidator().validateSettings(manifest, { proxy });
+
+    it('should accept a proxy not used, its other settings left out', async () => {
+      await assert.doesNotReject(validate({ enabled: false }));
+      await assert.doesNotReject(validate({ enabled: 0 }));
+    });
+
+    it('should require the settings of a proxy', async () => {
+      await assert.rejects(validate(undefined), /"proxy" is required/);
+      await assert.doesNotReject(validate(null, proxyManifest([])));
+    });
+
+    it('should require the URL of a proxy used', async () => {
+      await assert.rejects(validate({ enabled: true }), /"proxy.url" is required when the proxy is used/);
+      await assert.rejects(validate({ enabled: true, url: 'proxy:3128' }), /fails to match the required pattern/);
+      await assert.doesNotReject(validate({ enabled: true, url: 'http://proxy:3128', username: 'user', password: '' }));
+    });
+
+    it('should require how the certificate of an https:// proxy is validated', async () => {
+      await assert.rejects(validate({ enabled: true, url: 'https://proxy:3128' }), /"proxy.certificateValidation" is required/);
+      await assert.rejects(validate({ enabled: true, url: 'https://proxy:3128', certificateValidation: 'any' }), /must be one of/);
+      await assert.doesNotReject(validate({ enabled: true, url: 'https://proxy:3128', certificateValidation: 'standard' }));
+    });
+
+    it('should require the trusted certificate an https:// proxy is validated against', async () => {
+      await assert.rejects(
+        validate({ enabled: true, url: 'https://proxy:3128', certificateValidation: 'trusted', trustedCertificateId: null }),
+        /"proxy.trustedCertificateId" is required/
+      );
+      await assert.doesNotReject(
+        validate({ enabled: true, url: 'HTTPS://proxy:3128', certificateValidation: 'trusted', trustedCertificateId: 'proxy-ca' })
+      );
+      // an http:// proxy validates no certificate
+      await assert.doesNotReject(
+        validate({ enabled: true, url: 'http://proxy:3128', certificateValidation: 'trusted', trustedCertificateId: null })
+      );
+    });
+  });
+
   describe('MQTT Topic Validation', () => {
     describe('isMqttItemsArray', () => {
       it('should return true when array contains topic field', () => {

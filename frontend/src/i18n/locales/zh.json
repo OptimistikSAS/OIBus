@@ -18,6 +18,19 @@
         "more-actions": "更多元素操作"
       },
       "manifest": {
+        "proxy": {
+          "title": "代理",
+          "enabled": "使用代理",
+          "url": "代理 URL",
+          "username": "用户名",
+          "password": "密码",
+          "certificate-validation": {
+            "title": "代理证书验证",
+            "standard": "标准",
+            "trusted": "受信任的证书"
+          },
+          "trusted-certificate-id": "受信任的证书"
+        },
         "north": {
           "settings": "North 设置",
           "aws-s3": {
@@ -25,11 +38,7 @@
             "region": "区域",
             "folder": "文件夹",
             "access-key": "访问密钥",
-            "secret-key": "秘密密钥",
-            "use-proxy": "使用代理",
-            "proxy-url": "代理 URL",
-            "proxy-username": "代理用户名",
-            "proxy-password": "代理密码"
+            "secret-key": "秘密密钥"
           },
           "azure-blob": {
             "use-adls": "Azure Data Lake Storage",
@@ -49,11 +58,7 @@
             "sas-token": "共享访问签名令牌",
             "tenant-id": "租户 ID",
             "client-id": "客户端 ID",
-            "client-secret": "客户端密钥",
-            "use-proxy": "使用代理",
-            "proxy-url": "代理 URL",
-            "proxy-username": "代理用户名",
-            "proxy-password": "代理密码"
+            "client-secret": "客户端密钥"
           },
           "azure-data-explorer": {
             "cluster-url": "集群 URL",
@@ -75,11 +80,7 @@
               "json": "JSON",
               "multijson": "多行 JSON"
             },
-            "ingestion-mapping-name": "摄取映射名称",
-            "use-proxy": "使用代理",
-            "proxy-url": "代理 URL",
-            "proxy-username": "代理用户名",
-            "proxy-password": "代理密码"
+            "ingestion-mapping-name": "摄取映射名称"
           },
           "console": {
             "verbose": "详细"
@@ -163,11 +164,7 @@
               "client-id": "客户端 ID",
               "client-secret": "客户端密钥",
               "certificate-id": "证书",
-              "scope": "作用域",
-              "use-proxy": "使用代理",
-              "proxy-url": "代理 URL",
-              "proxy-username": "代理用户名",
-              "proxy-password": "代理密码"
+              "scope": "作用域"
             }
           },
           "opcua": {
@@ -252,13 +249,6 @@
               },
               "body": "正文",
               "success-code": "预期成功代码"
-            },
-            "proxy": {
-              "title": "代理",
-              "use-proxy": "使用代理",
-              "url": "代理 URL",
-              "username": "代理用户名",
-              "password": "代理密码"
             },
             "timeout": "请求超时",
             "method": {
@@ -910,11 +900,7 @@
               "client-id": "客户端 ID",
               "client-secret": "客户端密钥",
               "certificate-id": "证书",
-              "scope": "作用域",
-              "use-proxy": "使用代理",
-              "proxy-url": "代理 URL",
-              "proxy-username": "代理用户名",
-              "proxy-password": "代理密码"
+              "scope": "作用域"
             }
           },
           "oledb": {
@@ -1059,13 +1045,6 @@
               },
               "body": "正文",
               "success-code": "预期成功代码"
-            },
-            "proxy": {
-              "title": "代理",
-              "use-proxy": "使用代理",
-              "url": "代理 URL",
-              "username": "代理用户名",
-              "password": "代理密码"
             },
             "timeout": "请求超时"
           },

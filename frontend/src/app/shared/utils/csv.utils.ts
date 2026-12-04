@@ -104,6 +104,7 @@ const flattenObject = (
 
     switch (subAttribute.type) {
       case 'object':
+      case 'proxy':
         if (value && typeof value === 'object' && !Array.isArray(value)) {
           flattened[fullKey] = JSON.stringify(value);
         } else {
@@ -154,7 +155,8 @@ const unflattenObject = (
     const value = flattened[fullKey];
 
     switch (subAttribute.type) {
-      case 'object': {
+      case 'object':
+      case 'proxy': {
         if (value !== undefined && value !== null && value !== '') {
           result[key] = JSON.parse(value as string);
         }

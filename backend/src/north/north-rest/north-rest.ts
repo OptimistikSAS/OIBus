@@ -22,6 +22,7 @@ import {
   ReqResponse,
   retryableHttpStatusCodes
 } from '../../service/http-request.utils';
+import { toReqProxyOptions, toTlsProbeProxy } from '../../service/proxy.utils';
 import { toServerNotTrustedError } from '../../service/server-trust.utils';
 import { TlsServerTrust } from '../../service/utils-tls';
 import NorthConnector from '../north-connector';
@@ -61,14 +62,7 @@ export default class NorthREST extends NorthConnector<NorthRESTSettings> {
       return {
         url: host,
         defaultPort: 443,
-        proxy:
-          proxy.useProxy && proxy.proxyUrl
-            ? {
-                url: proxy.proxyUrl,
-                username: proxy.proxyUsername,
-                password: proxy.proxyPassword ? encryptionService.decryptText(proxy.proxyPassword) : null
-              }
-            : null,
+        proxy: toTlsProbeProxy(proxy, this.certificateService),
         timeoutMs: timeout * 1000
       };
     },
@@ -216,28 +210,7 @@ export default class NorthREST extends NorthConnector<NorthRESTSettings> {
   }
 
   private getProxyOptions(): ReqProxyOptions | undefined {
-    const settings = this.connector.settings;
-
-    if (!settings.proxy.useProxy) {
-      return undefined;
-    }
-    if (!settings.proxy.proxyUrl) {
-      throw new Error('Proxy URL not specified');
-    }
-
-    const options: ReqProxyOptions = {
-      url: settings.proxy.proxyUrl
-    };
-
-    if (settings.proxy.proxyUsername) {
-      options.auth = {
-        type: 'url',
-        username: settings.proxy.proxyUsername,
-        password: settings.proxy.proxyPassword
-      };
-    }
-
-    return options;
+    return toReqProxyOptions(this.connector.settings.proxy, this.certificateService);
   }
 
   private getAuthorizationOptions(): ReqAuthOptions | undefined {

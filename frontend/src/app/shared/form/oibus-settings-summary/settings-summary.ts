@@ -4,6 +4,7 @@ import { CertificateDTO } from '@oibus/shared/api/certificate.model';
 import { ScanModeDTO } from '@oibus/shared/api/scan-mode.model';
 import { FieldOperation } from '@oibus/shared/connector/field-process.model';
 import { OIBusAttribute, OIBusObjectAttribute } from '@oibus/shared/connector/form.model';
+import { getApplicableProxyKeys, ProxySettings, toProxyObjectAttribute } from '@oibus/shared/connector/proxy.model';
 
 import { checkCondition } from '../dynamic-form.builder';
 import { FormUtils, summarizeFieldOperations } from '../form-utils';
@@ -91,6 +92,21 @@ function summarizeAttribute(
         return null;
       }
       return { kind: 'group', labelKey: attribute.translationKey, settings: summarizeSettings(attribute, value as object, context, path) };
+    case 'proxy': {
+      if (empty) {
+        return null;
+      }
+      // the settings of the proxy that do not apply are shown as the form shows them: not at all
+      const applicable = getApplicableProxyKeys(value as ProxySettings);
+      const shown = context.applyEnablingConditions
+        ? Object.fromEntries(Object.entries(value as object).filter(([key]) => applicable.has(key as keyof ProxySettings)))
+        : (value as object);
+      return {
+        kind: 'group',
+        labelKey: attribute.translationKey,
+        settings: summarizeSettings(toProxyObjectAttribute(attribute), shown, context, path)
+      };
+    }
     case 'array': {
       const columns = FormUtils.buildColumn(attribute.rootAttribute.attributes, []);
       const elements = (value as Array<Record<string, unknown>> | null) ?? [];

@@ -173,6 +173,8 @@ export interface TlsProbeProxy {
   url: string;
   username?: string | null;
   password?: string | null;
+  /** How the certificate of an `https://` proxy is validated (see `toProxyTlsTrust`): the standard validation when omitted */
+  tls?: TlsTrust | null;
 }
 
 /**
@@ -276,9 +278,12 @@ const openProxyTunnel = (proxy: TlsProbeProxy, host: string, port: number, timeo
   const username = proxy.username ?? decodeURIComponent(proxyUrl.username);
   const password = proxy.password ?? decodeURIComponent(proxyUrl.password);
   const authority = `${net.isIPv6(host) ? `[${host}]` : host}:${port}`;
-  const request = (proxyUrl.protocol === 'https:' ? https : http).request({
+  const secure = proxyUrl.protocol === 'https:';
+  const request = (secure ? https : http).request({
     host: proxyUrl.hostname,
-    port: proxyUrl.port || (proxyUrl.protocol === 'https:' ? 443 : 80),
+    port: proxyUrl.port || (secure ? 443 : 80),
+    // the certificate of an https:// proxy is validated as its settings tell, on a connection of its own (no agent pooling it)
+    ...(secure ? { ...proxy.tls, agent: false, servername: net.isIP(proxyUrl.hostname) ? undefined : proxyUrl.hostname } : {}),
     method: 'CONNECT',
     path: authority,
     timeout: timeoutMs,
