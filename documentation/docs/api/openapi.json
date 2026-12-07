@@ -23883,7 +23883,7 @@
 					},
 					"proxy": {
 						"$ref": "#/components/schemas/ProxySettings",
-						"description": "The proxy the requests to OIAnalytics go through: the settings that do not apply (see `getApplicableProxyKeys`) may be\nleft out, and the password left empty keeps the saved one."
+						"description": "The proxy the requests to OIAnalytics go through: the settings left out (as the ones that do not apply, see\n`getApplicableProxyKeys`) keep their saved value, and the password left empty keeps the saved one."
 					},
 					"useApiGateway": {
 						"type": "boolean",

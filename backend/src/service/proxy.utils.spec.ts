@@ -54,22 +54,11 @@ describe('proxy utils', () => {
   });
 
   describe('toStoredProxySettings', () => {
-    it('should store a proxy not given, or not used, with the default settings', () => {
+    it('should store a proxy not given with the default settings', () => {
       assert.deepStrictEqual(proxyUtils.toStoredProxySettings(null), DEFAULT_PROXY_SETTINGS);
-      assert.deepStrictEqual(proxyUtils.toStoredProxySettings({ ...httpsProxy({ certificateValidation: 'trusted' }), enabled: false }), {
-        ...DEFAULT_PROXY_SETTINGS
-      });
     });
 
-    it('should store the settings that apply, the others with their default value', () => {
-      assert.deepStrictEqual(
-        proxyUtils.toStoredProxySettings({ ...httpProxy, certificateValidation: 'trusted', trustedCertificateId: 'ca' }),
-        {
-          ...httpProxy,
-          certificateValidation: 'standard',
-          trustedCertificateId: null
-        }
-      );
+    it('should store the settings given, the empty ones as none', () => {
       assert.deepStrictEqual(
         proxyUtils.toStoredProxySettings(
           httpsProxy({ username: '', password: null, certificateValidation: 'trusted', trustedCertificateId: 'ca' })
@@ -78,12 +67,35 @@ describe('proxy utils', () => {
       );
     });
 
-    it('should store the settings left out with their default value', () => {
-      assert.deepStrictEqual(proxyUtils.toStoredProxySettings({ enabled: true, url: 'https://proxy:3128' }), {
-        ...DEFAULT_PROXY_SETTINGS,
-        enabled: true,
-        url: 'https://proxy:3128'
+    it('should keep the saved settings left out, for the user to use them again', () => {
+      const saved = { ...DEFAULT_PROXY_SETTINGS, ...httpsProxy({ certificateValidation: 'trusted', trustedCertificateId: 'ca' }) };
+
+      // the proxy is no longer used: its URL, credentials and validation are kept
+      assert.deepStrictEqual(proxyUtils.toStoredProxySettings({ enabled: false }, saved), {
+        ...saved,
+        enabled: false,
+        trustedCertificateId: null
       });
+      assert.deepStrictEqual(proxyUtils.toStoredProxySettings({ enabled: true, url: 'https://other:3128' }, saved), {
+        ...saved,
+        url: 'https://other:3128'
+      });
+    });
+
+    it('should not keep the trusted certificate of a proxy which does not validate against one', () => {
+      assert.deepStrictEqual(
+        proxyUtils.toStoredProxySettings({ ...httpProxy, certificateValidation: 'trusted', trustedCertificateId: 'ca' }),
+        {
+          ...httpProxy,
+          certificateValidation: 'trusted',
+          trustedCertificateId: null
+        }
+      );
+      assert.strictEqual(
+        proxyUtils.toStoredProxySettings(httpsProxy({ certificateValidation: 'standard', trustedCertificateId: 'ca' }))
+          .trustedCertificateId,
+        null
+      );
     });
   });
 

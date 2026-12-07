@@ -3,6 +3,7 @@ import { DateTime } from 'luxon';
 
 import {
   getApplicableProxyKeys,
+  isValidProxyUrl,
   PROXY_CERTIFICATE_VALIDATIONS,
   PROXY_URL_PATTERN,
   ProxySettings
@@ -211,8 +212,9 @@ const engineProxySchema: Joi.ObjectSchema = Joi.object({
   https: engineWebServerHttpsSchema.optional(),
   forward: Joi.object({
     enabled: Joi.boolean().required(),
-    // an http:// or https:// URL, as the proxies of the connectors and of the registration
-    url: proxyUrlSchema(),
+    // an http:// or https:// URL once requests are forwarded, as the proxies of the connectors and of the registration: the
+    // URL kept while they are not may be one saved before it was validated
+    url: Joi.string().allow(null, ''),
     certificateValidation: Joi.string()
       .optional()
       .valid(...SERVER_CERTIFICATE_VALIDATIONS),
@@ -221,9 +223,18 @@ const engineProxySchema: Joi.ObjectSchema = Joi.object({
     username: Joi.string().optional().allow(null, ''),
     password: Joi.string().optional().allow(null, '')
   })
-    .custom((forward: { enabled: boolean; url?: string | null }, helpers: Joi.CustomHelpers) =>
-      forward.enabled && !forward.url ? helpers.message({ custom: '"forward.url" is required to forward to an upstream proxy' }) : forward
-    )
+    .custom((forward: { enabled: boolean; url?: string | null }, helpers: Joi.CustomHelpers) => {
+      if (!forward.enabled) {
+        return forward;
+      }
+      if (!forward.url) {
+        return helpers.message({ custom: '"forward.url" is required to forward to an upstream proxy' });
+      }
+      if (!isValidProxyUrl(forward.url)) {
+        return helpers.message({ custom: '"forward.url" must be an http:// or https:// URL' });
+      }
+      return forward;
+    })
     .optional(),
   allowedAddresses: allowedAddressesSchema.optional()
 });

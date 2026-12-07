@@ -33,7 +33,8 @@ export interface OIAnalyticsRegistration extends BaseEntity {
   checkUrl: string | null;
   /**
    * The proxy the requests to OIAnalytics go through (its password encrypted): every setting is stored, the ones that do not
-   * apply (see `getApplicableProxyKeys`) with their default value
+   * apply (see `getApplicableProxyKeys`) kept for the user to use them again, but the trusted certificate (see
+   * `toStoredProxySettings`)
    */
   proxy: Required<ProxySettings>;
   useApiGateway: boolean;
