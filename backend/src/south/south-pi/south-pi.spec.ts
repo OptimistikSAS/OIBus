@@ -336,6 +336,38 @@ describe('SouthPI', () => {
       assert.strictEqual(connection.disconnect.mock.calls.length, 1);
       assert.ok(logger.error.mock.calls.some(c => c.arguments[0] === 'Error while disconnecting the test connection: helper gone'));
     });
+
+    it('should fail with the message of a point not found, instead of showing no values', async () => {
+      nextRead = async () => ({ ...emptyResult(), notFound: ['SINUSOID'] });
+
+      await assert.rejects(south.testItem(pointItem, testingSettings), { message: 'PI points not found: SINUSOID' });
+
+      assert.strictEqual(latestConnection().disconnect.mock.calls.length, 1);
+    });
+
+    it('should fail with the message of a failed query', async () => {
+      nextRead = async () => ({ ...emptyResult(), queries: [{ query: 'tag:=BA*', points: [], error: '[-12010] Bad query' }] });
+
+      await assert.rejects(south.testItem(queryItem, testingSettings), {
+        message: 'Error with the query of item item4. [-12010] Bad query'
+      });
+    });
+
+    it('should fail when the query matches no point', async () => {
+      nextRead = async () => ({ ...emptyResult(), queries: [{ query: 'tag:=BA*', points: [] }] });
+
+      await assert.rejects(south.testItem(queryItem, testingSettings), {
+        message: 'No PI point matches the query "tag:=BA*" of item item4'
+      });
+    });
+
+    it('should return no records when the points of the query have no value in the time range', async () => {
+      nextRead = async () => ({ ...emptyResult(), queries: [{ query: 'tag:=BA*', points: [{ point: 'BA:ACTIVE.1', values: [] }] }] });
+
+      const result = await south.testItem(queryItem, testingSettings);
+
+      assert.deepStrictEqual(result.result, { type: 'record-list', content: [] });
+    });
   });
 
   describe('historyQuery', () => {
@@ -405,19 +437,22 @@ describe('SouthPI', () => {
         ],
         queries: [
           { query: 'tag:=BA*', points: [], error: '[-12010] Bad query' },
-          { query: 'tag:=OTHER*', points: [{ point: 'OTHER', values: [{ timestamp: START, value: null, good: false }] }] }
+          { query: 'tag:=OTHER*', points: [{ point: 'OTHER', values: [{ timestamp: START, value: null, good: false }] }] },
+          { query: 'tag:=NONE*', points: [] }
         ]
       });
       const otherQueryItem = buildItem('id6', { type: 'point-query', piQuery: 'tag:=OTHER*', valueFilter: null });
+      const noMatchQueryItem = buildItem('id9', { type: 'point-query', piQuery: 'tag:=NONE*', valueFilter: null });
 
-      const result = await south.historyQuery([pointItem, otherPointItem, queryItem, otherQueryItem], START, END);
+      const result = await south.historyQuery([pointItem, otherPointItem, queryItem, otherQueryItem, noMatchQueryItem], START, END);
 
       const warnings = logger.warn.mock.calls.map(c => c.arguments[1]);
       assert.deepStrictEqual(warnings, [
         'PI points not found: SINUSOID, CDT158',
         'Error with the query of 2 items. [-11091] Event Not Found',
         `Error with the query of 1 items filtered by "'SINUSOID' > 1". [-12012] Filter expression is not valid`,
-        'Error with the query of item item4. [-12010] Bad query'
+        'Error with the query of item item4. [-12010] Bad query',
+        'No PI point matches the query "tag:=NONE*" of item item9'
       ]);
       // The next query starts just after the last value, even one at the start of the time range
       assert.deepStrictEqual(result, {
@@ -440,7 +475,7 @@ describe('SouthPI', () => {
         notFound: [],
         pointsErrors: [],
         queries: [
-          { query: 'tag:=BA*', points: [] },
+          { query: 'tag:=BA*', points: [{ point: 'BA:ACTIVE.1', values: [] }] },
           { query: 'tag:=BA*', filter: "'BA:ACTIVE.1' = 1", points: [], error: '[-12012] Filter expression is not valid' }
         ]
       });
