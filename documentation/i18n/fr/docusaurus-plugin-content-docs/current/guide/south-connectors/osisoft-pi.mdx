@@ -135,7 +135,7 @@ groupe** dans le formulaire d'édition de l'élément.
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
 | Type              | `PI point` lit un point par son nom. `PI query` lit tous les points trouvés par une requête.                                                                                                                                                                                                                                                             | `PI point`                       |
 | PI point          | Nom exact du point, sans le nom du serveur. Insensible à la casse. Utilisé quand le type est `PI point`.                                                                                                                                                                                                                                                 | `SINUSOID`                       |
-| PI query          | Requête qui sélectionne plusieurs points (voir [PI Point Query Syntax](https://docs.aveva.com/bundle/af-sdk/page/html/pipoint-query-syntax-overview.htm)). Une requête sans nom d'attribut, comme `sinus*`, cherche dans les noms des points. Par défaut : `*` (tous les points).                                                                        | `tag:=SINUS* AND pointsource:=R` |
+| PI query          | Requête qui sélectionne plusieurs points (voir [PI Point Query Syntax](https://docs.aveva.com/bundle/af-sdk/page/html/pipoint-query-syntax-overview.htm)). Le nom du point se désigne par l'attribut `tag` (`tag:=SINUS*`). Une requête sans nom d'attribut, comme `sinus*`, cherche dans les noms des points. Par défaut : `*` (tous les points).       | `tag:=SINUS* AND pointsource:=R` |
 | Filtre de valeurs | Condition optionnelle en [syntaxe performance equation](https://docs.aveva.com/bundle/af-sdk/page/html/M_OSIsoft_AF_PI_PIPoint_RecordedValues.htm). Le PI Data Archive l'évalue et n'envoie que les valeurs qui la respectent, ce qui économise le transfert. La condition peut nommer le point qu'elle filtre. Vide : toutes les valeurs sont envoyées. | `'SINUSOID' > 50`                |
 
 :::caution PI query `*`
@@ -148,8 +148,8 @@ La requête par défaut `*` lit tous les points du PI Data Archive. Restreignez-
   aucun n'a de filtre.
 - Chaque élément `PI query` a son propre appel, et son filtre de valeurs s'applique à tous les points trouvés par la
   requête.
-- Si un point est introuvable ou qu'une requête échoue, OIBus journalise un avertissement et lit quand même les autres
-  éléments.
+- Si un point est introuvable, ou qu'une requête échoue ou ne trouve aucun point, OIBus journalise un avertissement et lit
+  quand même les autres éléments. Le test de l'élément affiche ce message au lieu d'un résultat vide.
 
 :::
 
