@@ -102,7 +102,8 @@ En configurant **OIBus1** comme serveur proxy, **OIBus2** peut envoyer des donn�
 1. Configurez le **connecteur North** ou les **paramètres d'enregistrement OIAnalytics** pour utiliser le serveur
    proxy.
 2. Indiquez l'adresse et le port du serveur proxy d'**OIBus1** (par exemple, `http://oibus1.fr:2224`, ou
-   `https://oibus1.fr:2224` s'il sert en HTTPS).
+   `https://oibus1.fr:2224` s'il sert en HTTPS, en validant son certificat comme décrit dans
+   [Proxy HTTPS](../advanced/oibus-security.md#https-proxy)).
 3. Si le serveur proxy d'**OIBus1** nécessite une authentification, indiquez le même **Nom d'utilisateur** et **Mot de passe**
    dans les paramètres proxy du connecteur North ou de l'enregistrement.
 
@@ -127,9 +128,9 @@ serveur proxy, y compris les identifiants de l'[Authentification](#authenticatio
 et sa chaîne d'autorités de certification. Seul un certificat actif destiné à l'authentification serveur peut être
 sélectionné, et un nouveau certificat peut être généré ou importé depuis la liste.
 
-Les clients utilisent alors une URL de proxy `https://`, et valident le certificat du serveur proxy comme celui de tout
-serveur : faites confiance au certificat auto-signé, ou à l'autorité de certification qui l'a émis, dans leurs
-paramètres.
+Les clients utilisent alors une URL de proxy `https://`, et valident le certificat du serveur proxy avec leur
+**Validation du certificat du proxy** (voir [Proxy HTTPS](../advanced/oibus-security.md#https-proxy)) : faites
+confiance au certificat auto-signé, ou à l'autorité de certification qui l'a émis.
 
 À l'enregistrement, OIBus vérifie que le certificat et sa clé privée peuvent être chargés et correspondent, et rejette
 les paramètres sinon. Un certificat utilisé par le serveur proxy ne peut pas être révoqué. Si le certificat ne peut plus
@@ -149,7 +150,8 @@ OIBus2 → OIBus1 (serveur proxy) → Proxy en amont → Internet
 Pour le configurer, activez **Transférer vers un proxy en amont** dans les paramètres du serveur proxy d'**OIBus1** et
 fournissez :
 
-- **URL** : l'adresse du proxy en amont (par exemple, `http://corporate-proxy.company.com:8080`).
+- **URL** : l'adresse du proxy en amont, commençant par `http://` ou `https://` (par exemple,
+  `http://corporate-proxy.company.com:8080`).
 - **Nom d'utilisateur** / **Mot de passe** : les identifiants pour le proxy en amont, s'il nécessite une authentification.
 
 Lorsque l'URL du proxy en amont commence par `https://`, OIBus valide son certificat selon la

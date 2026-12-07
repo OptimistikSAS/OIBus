@@ -516,7 +516,7 @@ if %errorlevel% neq 0 (
 echo Registering OIBus...
 curl --insecure --location --request POST --user "%ESCAPED_USERNAME%:%ESCAPED_PASSWORD%" "https://localhost:2223/api/oianalytics/register" ^
 --header "Content-Type: application/json" ^
---data "{\"host\": \"%ESCAPED_OIANALYTICS_URL%\", \"useProxy\": false, \"proxyUrl\": null, \"proxyUsername\": null, \"proxyPassword\": null, \"useApiGateway\": false, \"apiGatewayHeaderKey\": null, \"apiGatewayHeaderValue\": null, \"apiGatewayBaseEndpoint\": null, \"acceptUnauthorized\": false, \"commandRefreshInterval\": 60, \"commandRetryInterval\": 10, \"messageRetryInterval\": 10, \"commandPermissions\": {\"updateVersion\": true, \"operate\": true, \"configureEngine\": true, \"configureDataFlow\": true, \"configureCustomCode\": false, \"manageAccess\": true, \"manageRegistration\": true, \"connectToDataSources\": true, \"manageCache\": true, \"diagnostics\": false, \"setpoint\": false}}"
+--data "{\"host\": \"%ESCAPED_OIANALYTICS_URL%\", \"proxy\": {\"enabled\": false}, \"useApiGateway\": false, \"apiGatewayHeaderKey\": null, \"apiGatewayHeaderValue\": null, \"apiGatewayBaseEndpoint\": null, \"certificateValidation\": \"standard\", \"trustedCertificateId\": null, \"commandRefreshInterval\": 60, \"commandRetryInterval\": 10, \"messageRetryInterval\": 10, \"commandPermissions\": {\"updateVersion\": true, \"operate\": true, \"configureEngine\": true, \"configureDataFlow\": true, \"configureCustomCode\": false, \"manageAccess\": true, \"manageRegistration\": true, \"connectToDataSources\": true, \"manageCache\": true, \"diagnostics\": false, \"setpoint\": false}}"
 echo.
 if %errorlevel% neq 0 (
     echo Error: Failed to register OIBus.
