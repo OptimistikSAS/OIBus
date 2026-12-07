@@ -94,6 +94,10 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   certificate of their server with the standard validation, or against a
   [**trusted certificate**](./engine/certificates.md#importing-a-trusted-certificate) of the certificate store (a certification authority, or the
   certificate of the server itself), instead of accepting any certificate.
+- The REST, OIAnalytics, Amazon S3, Azure Blob and Azure Data Explorer connectors, and the registration of OIBus with
+  OIAnalytics, validate the certificate of an [**`https://` proxy**](./advanced/oibus-security.md#https-proxy) with the
+  standard validation, or against a trusted certificate of the certificate store (a certification authority, or the
+  certificate of the proxy itself).
 - The [**content endpoints**](./engine/engine-settings.mdx#content-endpoints) of the OIBus API (`/api/content`) can be
   disabled.
 - The IP filters are replaced by [**allowed addresses**](./engine/allowed-addresses.mdx), one list for each service: the
@@ -193,6 +197,14 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   client authentication when they have none) and from what uses them (the web server: server authentication, a
   connector: client authentication). A certificate is only offered where its purpose fits: change its purposes from its
   edit dialog if needed.
+- **Check the proxies of your connectors and of the registration**: the proxy settings of the REST, OIAnalytics,
+  Amazon S3, Azure Blob and Azure Data Explorer connectors and history queries, and of the registration of OIBus with
+  OIAnalytics, are grouped in their [**Proxy**](./advanced/oibus-security.md#proxy) settings, with the same values. The
+  certificate of an `https://` proxy keeps the standard validation (the public certification authorities): to validate
+  it against an internal certification authority or a self-signed certificate, select a **Trusted certificate** after
+  the upgrade. A proxy URL without scheme, which the Azure Blob connector accepted, becomes the `http://` URL it was
+  used as. A proxy URL with any other scheme must be fixed: it is refused with an error saying that the proxy URL must
+  start with `http://` or `https://`.
 - **Check your allowed addresses**: the IP filters become the allowed addresses of the web server, the content
   endpoints and the proxy server, each list starting with all of them, as they applied to the three services. Narrow
   each list to the machines that need the service. The filters are converted to IP addresses and CIDR ranges: a filter
@@ -205,4 +217,8 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   `PUT /api/engine/name`), and the content endpoints are disabled when no North transformer applied to the OIBus API.
   The `/api/ip-filters` endpoints are removed: the allowed addresses are part of the web server
   (`PUT /api/engine/web-server`) and proxy server (`PUT /api/engine/proxy`) settings, and the content endpoint setting
-  moves from `webServer.enableContentEndpoint` to `webServer.contentEndpoint.enabled`.
+  moves from `webServer.enableContentEndpoint` to `webServer.contentEndpoint.enabled`. The proxy of the registration
+  (`/api/oianalytics/register` and `/api/oianalytics/registration`) and of the REST, OIAnalytics, Amazon S3, Azure Blob
+  and Azure Data Explorer connectors is a `proxy` object (`enabled`, `url`, `username`, `password`,
+  `certificateValidation`, `trustedCertificateId`), instead of the `useProxy`, `proxyUrl`, `proxyUsername` and
+  `proxyPassword` fields.

@@ -90,7 +90,7 @@ By configuring **OIBus1** as a proxy server, **OIBus2** can send data to the int
 
 1. Configure the **North connector** or **OIAnalytics registration settings** to use the proxy server.
 2. Specify the address and port of **OIBus1**’s proxy server (e.g., `http://oibus1.fr:2224`, or `https://oibus1.fr:2224`
-   when it serves HTTPS).
+   when it serves HTTPS, validating its certificate as described in [HTTPS Proxy](../advanced/oibus-security.md#https-proxy)).
 3. If **OIBus1**'s proxy server requires authentication, provide the same **Username** and **Password** in the North connector's or registration's proxy settings.
 
 ### Authentication {#authentication}
@@ -109,8 +109,9 @@ proxy server, including the credentials of the [Authentication](#authentication)
 CA chain. Only an active certificate meant for server authentication can be selected, and a new one can be generated or
 imported from the list.
 
-The clients then use an `https://` proxy URL, and validate the certificate of the proxy server like the one of any
-server: trust a self-signed certificate, or the certification authority which issued it, in their settings.
+The clients then use an `https://` proxy URL, and validate the certificate of the proxy server with their **Proxy
+certificate validation** (see [HTTPS Proxy](../advanced/oibus-security.md#https-proxy)): trust a self-signed
+certificate, or the certification authority which issued it.
 
 When saving, OIBus checks that the certificate and its private key can be loaded and match, and rejects the settings
 otherwise. A certificate used by the proxy server cannot be revoked. If the certificate can no longer be loaded when the
@@ -126,7 +127,8 @@ OIBus2 → OIBus1 (proxy server) → Upstream proxy → Internet
 
 To configure it, enable **Forward to upstream proxy** in **OIBus1**'s proxy server settings and provide:
 
-- **URL**: the address of the upstream proxy (e.g., `http://corporate-proxy.company.com:8080`).
+- **URL**: the address of the upstream proxy, starting with `http://` or `https://` (e.g.,
+  `http://corporate-proxy.company.com:8080`).
 - **Username** / **Password**: credentials for the upstream proxy, if it requires authentication.
 
 When the URL of the upstream proxy starts with `https://`, OIBus validates its certificate with the

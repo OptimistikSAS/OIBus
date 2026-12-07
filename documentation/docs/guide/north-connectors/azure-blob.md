@@ -44,15 +44,18 @@ in OIBus.
 
 ### Proxy Configuration {#proxy-configuration}
 
-If your network infrastructure requires requests to pass through a proxy server to reach Azure Blob Storage, enable the
-**Use proxy** option and configure the proxy details below.
+If your network infrastructure requires requests to pass through a proxy server to reach Azure Blob Storage, enable
+**Use a proxy** and configure the proxy below. With an `https://` proxy, OIBus connects to the proxy itself with TLS
+and validates its certificate: see [HTTPS Proxy](../advanced/oibus-security.md#https-proxy).
 
-| Setting            | Description                                      | Example Value                   |
-| ------------------ | ------------------------------------------------ | ------------------------------- |
-| **Use proxy**      | Route requests through a proxy server.           | Enabled/Disabled                |
-| **Proxy URL**      | URL of the proxy server.                         | `http://proxy.example.com:8080` |
-| **Proxy username** | Username for proxy authentication (if required). | `proxy_user`                    |
-| **Proxy password** | Password for proxy authentication (if required). | `••••••••`                      |
+| Setting                          | Description                                                                                                                                                                                                                                                                                                           | Example Value                   |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| **Use a proxy**                  | Route the requests through a proxy server.                                                                                                                                                                                                                                                                            | Enabled/Disabled                |
+| **Proxy URL**                    | URL of the proxy server, starting with `http://` or `https://`. Required when **Use a proxy** is enabled.                                                                                                                                                                                                             | `http://proxy.example.com:8080` |
+| **Username**                     | Username for proxy authentication (if required).                                                                                                                                                                                                                                                                      | `proxy_user`                    |
+| **Password**                     | Password for proxy authentication (if required).                                                                                                                                                                                                                                                                      | `••••••••`                      |
+| **Proxy certificate validation** | With an `https://` proxy only. **Standard**: the certificate of the proxy is validated like a browser does, against the public certification authorities. **Trusted certificate**: it is validated against a certificate of the OIBus [certificate store](../engine/certificates.md#importing-a-trusted-certificate). | Standard                        |
+| **Trusted certificate** (proxy)  | With **Trusted certificate** proxy validation, the certificate OIBus trusts for the proxy. Import an internal certification authority or a self-signed certificate from the selector.                                                                                                                                 | `Proxy CA`                      |
 
 ## Best Practices {#best-practices}
 

@@ -57,14 +57,17 @@ OIBus peut transmettre :
 ### Configuration du proxy {#proxy-configuration}
 
 Si votre infrastructure réseau exige que les requêtes passent par un serveur proxy pour atteindre l'API REST cible,
-activez l'option **Utiliser un proxy** et configurez les détails du proxy ci-dessous.
+activez **Utiliser un proxy** et configurez le proxy ci-dessous. Avec un proxy `https://`, OIBus se connecte au proxy
+lui-même en TLS et valide son certificat : voir [Proxy HTTPS](../advanced/oibus-security.md#https-proxy).
 
-| Paramètre                      | Description                                                  | Exemple de valeur               |
-| ------------------------------ | ------------------------------------------------------------ | ------------------------------- |
-| **Utiliser un proxy**          | Router les requêtes via un serveur proxy.                    | Activé/Désactivé                |
-| **URL du proxy**               | URL du serveur proxy.                                        | `http://proxy.example.com:8080` |
-| **Nom d'utilisateur du proxy** | Nom d'utilisateur pour l'authentification proxy (si requis). | `proxy_user`                    |
-| **Mot de passe du proxy**      | Mot de passe pour l'authentification proxy (si requis).      | `••••••••`                      |
+| Paramètre                             | Description                                                                                                                                                                                                                                                                                                                  | Exemple de valeur               |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| **Utiliser un proxy**                 | Faire transiter les requêtes par un serveur proxy.                                                                                                                                                                                                                                                                           | Activé/Désactivé                |
+| **URL du proxy**                      | URL du serveur proxy, commençant par `http://` ou `https://`. Requis lorsque **Utiliser un proxy** est activé.                                                                                                                                                                                                               | `http://proxy.example.com:8080` |
+| **Nom d'utilisateur**                 | Nom d'utilisateur pour l'authentification du proxy (si requis).                                                                                                                                                                                                                                                              | `proxy_user`                    |
+| **Mot de passe**                      | Mot de passe pour l'authentification du proxy (si requis).                                                                                                                                                                                                                                                                   | `••••••••`                      |
+| **Validation du certificat du proxy** | Avec un proxy `https://` uniquement. **Standard** : le certificat du proxy est validé comme le fait un navigateur, avec les autorités de certification publiques. **Certificat approuvé** : il est validé avec un certificat du [magasin de certificats](../engine/certificates.md#importing-a-trusted-certificate) d'OIBus. | Standard                        |
+| **Certificat approuvé** (proxy)       | Avec la validation **Certificat approuvé** du proxy, le certificat approuvé par OIBus pour le proxy. Importez une autorité de certification interne ou un certificat auto-signé depuis le sélecteur.                                                                                                                         | `AC du proxy`                   |
 
 ### Paramètres de requête {#query-parameters}
 

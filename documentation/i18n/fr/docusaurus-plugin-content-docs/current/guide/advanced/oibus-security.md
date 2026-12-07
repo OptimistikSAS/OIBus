@@ -227,6 +227,43 @@ machine ne peut ainsi pas se faire passer pour le serveur afin de récupérer le
 - **OIAnalytics** : OIAnalytics affiche l'identité du serveur quand il teste une connexion, et ne l'approuve qu'avec les
   [permissions **Flux de données** et **Se connecter aux sources de données**](../installation/oianalytics.mdx#command-permissions).
 
+## Proxy {#proxy}
+
+Les connecteurs REST, OIAnalytics, Amazon S3, Azure Blob et Azure Data Explorer, ainsi que
+l'[enregistrement d'OIBus auprès d'OIAnalytics](../installation/oianalytics.mdx#network-configuration), peuvent faire
+transiter leurs requêtes par un proxy, défini dans leurs paramètres **Proxy** : **Utiliser un proxy**, l'**URL du
+proxy**, et le **Nom d'utilisateur** et le **Mot de passe** authentifiant OIBus auprès du proxy quand il les exige.
+L'URL du proxy commence par `http://` ou `https://` : une URL avec un autre schéma est refusée à l'enregistrement, et un
+connecteur refuse de l'utiliser (`Proxy URL "..." must start with http:// or https://`).
+
+Avec un proxy `http://`, OIBus se connecte au proxy sans TLS. Les requêtes vers un serveur `https://` restent chiffrées
+de bout en bout, dans un tunnel ouvert par le proxy (`CONNECT`), mais les identifiants du proxy, et les requêtes vers un
+serveur `http://`, traversent le réseau en clair jusqu'au proxy.
+
+### Proxy HTTPS {#https-proxy}
+
+Avec un proxy `https://`, OIBus se connecte au proxy lui-même en TLS : la connexion au proxy est chiffrée, identifiants
+compris, et OIBus valide le certificat présenté par le proxy avec la **Validation du certificat du proxy** :
+
+- **Standard** : le certificat du proxy est validé comme le fait un navigateur, avec les autorités de certification
+  publiques.
+- **Certificat approuvé** : il est validé avec le **Certificat approuvé** sélectionné dans le
+  [magasin de certificats](../engine/certificates.md#importing-a-trusted-certificate) : une autorité de certification du
+  proxy, avec laquelle le certificat et le nom d'hôte du proxy sont validés, ou le certificat du proxy lui-même, qui doit
+  correspondre exactement. Importez une autorité de certification interne ou un certificat auto-signé depuis le
+  sélecteur.
+
+Le certificat du proxy est validé en plus du certificat du serveur derrière lui, qui garde sa propre validation (la
+**Validation du certificat serveur** des connecteurs REST et OIAnalytics et de l'enregistrement, la validation standard
+des SDK Amazon S3 et Azure). Un proxy présentant un certificat qu'OIBus n'approuve pas, ou un certificat
+[révoqué](../engine/certificates.md#revoking-a-certificate), est refusé : les requêtes et les tests de connexion échouent
+avec une erreur de certificat. Contrairement au certificat d'un serveur, le certificat d'un proxy n'est pas proposé à
+l'approbation par le test de connexion : importez-le dans le magasin de certificats, puis sélectionnez-le.
+
+Un OIBus dont le [serveur proxy sert en HTTPS](../engine/engine-settings.mdx#proxy-server-https) est un proxy
+`https://` : les instances d'OIBus qui l'utilisent approuvent son certificat auto-signé, ou l'autorité de certification
+qui l'a émis.
+
 ## Accès aux sources de données {#data-source-access}
 
 Appliquez le principe du moindre privilège pour chaque système auquel OIBus se connecte :
