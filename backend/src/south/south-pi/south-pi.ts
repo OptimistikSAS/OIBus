@@ -106,6 +106,8 @@ export default class SouthPI extends SouthConnector<SouthPISettings, SouthPIItem
 
   /**
    * Uses a throwaway connection: a running connector's own connection is never touched by testing an item from the UI.
+   * A point not found, a failed read or a query matching no point fails the test with its message, instead of showing no
+   * values.
    */
   override async testItem(
     item: SouthConnectorItemEntity<SouthPIItemSettings>,
@@ -117,7 +119,15 @@ export default class SouthPI extends SouthConnector<SouthPISettings, SouthPIItem
 
     try {
       const queryStart = DateTime.now().toMillis();
-      const { records } = await this.readRecords(connection, [item], testingSettings.history!.startTime, testingSettings.history!.endTime);
+      const { records, warnings } = await this.readRecords(
+        connection,
+        [item],
+        testingSettings.history!.startTime,
+        testingSettings.history!.endTime
+      );
+      if (warnings.length > 0) {
+        throw new Error(warnings.join('\n'));
+      }
       const queryDuration = DateTime.now().toMillis() - queryStart;
       return { result: { type: 'record-list', content: records }, connectionDuration, queryDuration };
     } finally {
@@ -143,7 +153,10 @@ export default class SouthPI extends SouthConnector<SouthPISettings, SouthPIItem
     this.logger.debug(logCtx, `Requesting ${items.length} items between ${startTime} and ${endTime}`);
 
     const startRequest = DateTime.now();
-    const { records, maxInstant } = await this.readRecords(this.connection, items, startTime, endTime);
+    const { records, maxInstant, warnings } = await this.readRecords(this.connection, items, startTime, endTime);
+    for (const warning of warnings) {
+      this.logger.warn(logCtx, warning);
+    }
     const requestDuration = DateTime.now().toMillis() - startRequest.toMillis();
 
     if (records.length > 0) {
@@ -164,16 +177,15 @@ export default class SouthPI extends SouthConnector<SouthPISettings, SouthPIItem
   /**
    * Reads the values of the items in one call: the `point-id` items by point name, their records named after the item;
    * the `point-query` items by PI point query, their records named after each point found. Each item can have a value
-   * filter, applied by the PI Data Archive. The points not found and the failed reads are logged, the other values are
-   * kept.
+   * filter, applied by the PI Data Archive. The points not found, the failed reads and the queries matching no point
+   * are returned as warnings, the other values are kept.
    */
   private async readRecords(
     connection: PiConnection,
     items: Array<SouthConnectorItemEntity<SouthPIItemSettings>>,
     startTime: Instant,
     endTime: Instant
-  ): Promise<{ records: Array<OIBusPointRecord>; maxInstant: Instant | null }> {
-    const logCtx = workUnitLogCtx(items);
+  ): Promise<{ records: Array<OIBusPointRecord>; maxInstant: Instant | null; warnings: Array<string> }> {
     const pointItems = items.filter(item => item.settings.type === 'point-id' && item.settings.piPoint);
     const queryItems = items.filter(item => item.settings.type === 'point-query' && item.settings.piQuery);
     const points = distinctRequests(
@@ -187,12 +199,12 @@ export default class SouthPI extends SouthConnector<SouthPISettings, SouthPIItem
 
     const result = await connection.recordedValues(startTime, endTime, { points, queries });
 
+    const warnings: Array<string> = [];
     if (result.notFound.length > 0) {
-      this.logger.warn(logCtx, `PI points not found: ${result.notFound.join(', ')}`);
+      warnings.push(`PI points not found: ${result.notFound.join(', ')}`);
     }
     for (const pointsError of result.pointsErrors) {
-      this.logger.warn(
-        logCtx,
+      warnings.push(
         `Error with the query of ${pointsError.names.length} items${pointsError.filter ? ` filtered by "${pointsError.filter}"` : ''}. ${pointsError.error}`
       );
     }
@@ -215,17 +227,21 @@ export default class SouthPI extends SouthConnector<SouthPISettings, SouthPIItem
       }
     }
     for (const queryValues of result.queries) {
+      const names = queryItems
+        .filter(item => item.settings.piQuery === queryValues.query && filterOf(item).filter === queryValues.filter)
+        .map(item => item.name)
+        .join(', ');
       if (queryValues.error) {
-        const names = queryItems
-          .filter(item => item.settings.piQuery === queryValues.query && filterOf(item).filter === queryValues.filter)
-          .map(item => item.name);
-        this.logger.warn(logCtx, `Error with the query of item ${names.join(', ')}. ${queryValues.error}`);
+        warnings.push(`Error with the query of item ${names}. ${queryValues.error}`);
+      } else if (queryValues.points.length === 0) {
+        // The driver returns every point a query matches, even one without values in the time range
+        warnings.push(`No PI point matches the query "${queryValues.query}" of item ${names}`);
       }
       for (const pointValues of queryValues.points) {
         addRecords(pointValues.point, pointValues.values);
       }
     }
-    return { records, maxInstant };
+    return { records, maxInstant, warnings };
   }
 
   /**
