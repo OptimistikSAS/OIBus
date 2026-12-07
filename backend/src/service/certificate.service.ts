@@ -707,6 +707,25 @@ export const assertCertificateUsable = (certificate: Certificate, purpose: Certi
   }
 };
 
+/**
+ * Checks a certificate selected outside of the settings of a connector (the trusted certificate of the proxy of the
+ * registration...), as `CertificateService.checkSettingsCertificates` checks theirs: it must exist, not be revoked, and be
+ * an X.509 certificate with this purpose
+ * @param owner what selects it, for the errors: `The proxy of the registration`...
+ */
+export const checkSelectedCertificate = (
+  certificateRepository: CertificateRepository,
+  certificateId: string,
+  purpose: CertificatePurpose,
+  owner: string
+): void => {
+  const certificate = certificateRepository.findById(certificateId);
+  if (!certificate) {
+    throw new OIBusValidationError(`${owner} selects the certificate "${certificateId}", which does not exist`);
+  }
+  assertSelectable(certificate, purpose, 'x509', owner);
+};
+
 /** Refuses selecting a certificate which is revoked, or of another purpose or format than the attribute selecting it */
 const assertSelectable = (certificate: Certificate, purpose: CertificatePurpose, format: Certificate['format'], owner: string): void => {
   if (certificate.format !== format) {

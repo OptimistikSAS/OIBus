@@ -23,18 +23,28 @@ const getProxyUrl = (proxy: ProxySettings): string => {
 };
 
 /**
- * The settings of a proxy stored as such, every one of them: the ones that do not apply (see `getApplicableProxyKeys`), left
- * out or not, and the empty ones get their default value (see `DEFAULT_PROXY_SETTINGS`)
+ * The settings of a proxy stored as such, every one of them: the ones left out (as a form leaves out the ones that do not
+ * apply, see `getApplicableProxyKeys`) keep their saved value, for the user to use them again, and the empty ones are none.
+ * As the trusted certificates of the connectors (see `CertificateService.checkSettingsCertificates`), the trusted
+ * certificate of a proxy that does not validate against one is not kept: it is not a certificate in use.
+ * @param saved the settings saved until now, the default ones (see `DEFAULT_PROXY_SETTINGS`) without
  */
-export const toStoredProxySettings = (proxy: ProxySettings | null | undefined): Required<ProxySettings> => {
-  const applicable = getApplicableProxyKeys(proxy);
-  const stored: Required<ProxySettings> = { ...DEFAULT_PROXY_SETTINGS };
-  for (const key of applicable) {
-    // an empty value (a field left empty) is none
+export const toStoredProxySettings = (
+  proxy: ProxySettings | null | undefined,
+  saved: Readonly<Required<ProxySettings>> = DEFAULT_PROXY_SETTINGS
+): Required<ProxySettings> => {
+  const stored: Required<ProxySettings> = { ...saved, enabled: !!proxy?.enabled };
+  for (const key of ['url', 'username', 'password', 'trustedCertificateId'] as const) {
     const value = proxy?.[key];
-    if (value !== undefined && value !== null && value !== '') {
-      Object.assign(stored, { [key]: value });
+    if (value !== undefined) {
+      stored[key] = value || null;
     }
+  }
+  if (proxy?.certificateValidation) {
+    stored.certificateValidation = proxy.certificateValidation;
+  }
+  if (!getApplicableProxyKeys(stored).has('trustedCertificateId')) {
+    stored.trustedCertificateId = null;
   }
   return stored;
 };

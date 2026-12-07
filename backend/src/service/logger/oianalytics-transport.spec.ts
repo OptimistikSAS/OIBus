@@ -11,7 +11,7 @@ import type { OIAnalyticsRegistration } from '../../model/oianalytics-registrati
 import { createTestCertificate } from '../../tests/utils/certificate-utils';
 import testData from '../../tests/utils/test-data';
 import { mockModule, reloadModule } from '../../tests/utils/test-utils';
-import type { TlsTrust } from '../utils-tls';
+import type { TlsTrust, TrustStore } from '../utils-tls';
 
 const nodeRequire = createRequire(import.meta.url);
 
@@ -274,6 +274,20 @@ describe('OianalyticsTransport (createTransport)', () => {
     assert.strictEqual(mockHTTPRequest.mock.calls.length, 0);
     assert.ok(consoleSpy.mock.calls.some(c => String(c.arguments[0]).includes('Certificate "trustedId" not found')));
     mock.restoreAll();
+  });
+
+  it('sendOIALogs should give the trust store of the proxy, refusing a certificate not meant to trust a server', async () => {
+    await createTransport(defaultOpts);
+    await capturedSourceFn!(makeSource([makeLog('hello')]));
+    await capturedCloseFn!();
+    // the certificate an https:// proxy is validated against is read from the store
+    const trustStore = mockBuildHttpOptions.mock.calls[0].arguments[5] as TrustStore;
+
+    const trusted = { certificate: 'pem', status: 'active', purposes: '["trust"]' };
+    mockSelectToken.mock.mockImplementation(() => trusted);
+    assert.deepStrictEqual(trustStore.getTrustedCertificate('proxyId'), trusted);
+    mockSelectToken.mock.mockImplementation(() => ({ ...trusted, purposes: '["client-authentication"]' }));
+    assert.throws(() => trustStore.getTrustedCertificate('proxyId'), new Error('Certificate "proxyId" is not meant for trusting a server'));
   });
 
   it('sendOIALogs should log console.error on 401 response', async () => {

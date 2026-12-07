@@ -32,6 +32,7 @@ import EngineRepository from '../../repository/config/engine.repository';
 import OIAnalyticsRegistrationRepository from '../../repository/config/oianalytics-registration.repository';
 import JoiValidator from '../../web-server/controllers/validators/joi.validator';
 import { oianalyticsRegistrationSettingsSchema, registrationSchema } from '../../web-server/controllers/validators/oibus-validation-schema';
+import { checkSelectedCertificate } from '../certificate.service';
 import { encryptionService } from '../encryption.service';
 import { toStoredProxySettings } from '../proxy.utils';
 import {
@@ -175,6 +176,19 @@ export default class OIAnalyticsRegistrationService {
     this.refreshTokenIfNeeded();
   }
 
+  /**
+   * The proxy of the form, as it is saved (see `toStoredProxySettings`): its password encrypted, the saved settings the form
+   * leaves out kept, and the trusted certificate an `https://` proxy is validated against checked, as the connectors check
+   * theirs
+   */
+  private toSavedProxy(proxy: ProxySettings, current: OIAnalyticsRegistration): Required<ProxySettings> {
+    const saved = toStoredProxySettings(withProxyPassword(proxy, current), current.proxy);
+    if (saved.trustedCertificateId) {
+      checkSelectedCertificate(this.certificateRepository, saved.trustedCertificateId, 'trust', 'The proxy of the registration');
+    }
+    return saved;
+  }
+
   getRegistrationSettings(): OIAnalyticsRegistration {
     const registrationSettings = this.oIAnalyticsRegistrationRepository.get();
     if (!registrationSettings) {
@@ -192,7 +206,9 @@ export default class OIAnalyticsRegistrationService {
     const engineSettings = this.engineRepository.get()!;
 
     const registrationSettings = this.oIAnalyticsRegistrationRepository.get()!;
-    command.proxy = withProxyPassword(command.proxy, registrationSettings);
+    const proxy = this.toSavedProxy(command.proxy, registrationSettings);
+    // the requests to OIAnalytics go through the proxy as it is saved
+    command.proxy = proxy;
 
     if (!command.apiGatewayHeaderValue) {
       command.apiGatewayHeaderValue = registrationSettings.apiGatewayHeaderValue;
@@ -206,7 +222,7 @@ export default class OIAnalyticsRegistrationService {
     const result = await this.oIAnalyticsClient.register(command, oibusInfo, publicKey);
     trustFormCertificate(command, trustCertificate);
     this.oIAnalyticsRegistrationRepository.register(
-      toRegistrationEditCommand(command),
+      toRegistrationEditCommand(command, proxy),
       result.activationCode,
       result.redirectUrl,
       result.expirationDate,
@@ -356,13 +372,15 @@ export default class OIAnalyticsRegistrationService {
       trustFormCertificate(command, trustCertificate);
     }
 
-    command.proxy = withProxyPassword(command.proxy, currentRegistration);
+    const proxy = this.toSavedProxy(command.proxy, currentRegistration);
+    // the requests to OIAnalytics go through the proxy as it is saved
+    command.proxy = proxy;
     if (!command.apiGatewayHeaderValue) {
       command.apiGatewayHeaderValue = currentRegistration.apiGatewayHeaderValue;
     } else {
       command.apiGatewayHeaderValue = encryptionService.encryptText(command.apiGatewayHeaderValue);
     }
-    this.oIAnalyticsRegistrationRepository.update(toRegistrationEditCommand(command), updatedBy);
+    this.oIAnalyticsRegistrationRepository.update(toRegistrationEditCommand(command, proxy), updatedBy);
     this.registrationEvent.emit('updated');
   }
 
@@ -540,16 +558,19 @@ export const toOIAnalyticsRegistrationDTO = (registration: OIAnalyticsRegistrati
 
 /**
  * The registration settings to save: the permissions granted to OIAnalytics apply to all their commands. Without TLS (an
- * `http://` host), no certificate is validated: none is selected. The settings of the proxy that do not apply get their
- * default value (see `toStoredProxySettings`).
+ * `http://` host), no certificate is validated: none is selected.
+ * @param proxy the proxy as it is saved (see `toSavedProxy`)
  */
-const toRegistrationEditCommand = (command: RegistrationSettingsCommandDTO): OIAnalyticsRegistrationEditCommand => {
+const toRegistrationEditCommand = (
+  command: RegistrationSettingsCommandDTO,
+  proxy: Required<ProxySettings>
+): OIAnalyticsRegistrationEditCommand => {
   const { commandPermissions, serverTrust: _serverTrust, ...settings } = command;
   const tlsSettings = usesTls(command.host) ? {} : { certificateValidation: 'standard' as const, trustedCertificateId: null };
   return {
     ...settings,
     ...tlsSettings,
-    proxy: toStoredProxySettings(command.proxy),
+    proxy,
     allowedCommands: toAllowedCommands(commandPermissions)
   };
 };

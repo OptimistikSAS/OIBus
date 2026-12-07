@@ -73,9 +73,10 @@ class OianalyticsTransport {
   private stopping = false;
   private readonly configDatabase: Database.Database;
   private readonly selectToken: Database.Statement<[], { token: string | null }>;
-  private readonly selectCertificate: Database.Statement<[string], { certificate: string; status: string }>;
+  private readonly selectCertificate: Database.Statement<[string], { certificate: string; status: string; purposes: string }>;
   private readonly selectRevoked: Database.Statement<[], { name: string; format: 'x509' | 'ssh'; certificate: string; publicKey: string }>;
-  // the trusted certificates of the store, refused once revoked, and the certificates revoked, read at each check: the HTTP
+  // the trusted certificates of the store, refused once revoked or when not meant to trust a server (as
+  // `CertificateService.getTrustedCertificate` refuses them), and the certificates revoked, read at each check: the HTTP
   // agent of the first request keeps it (see `HTTPRequest`), a certificate revoked since being refused too
   private readonly trustStore: TrustStore = {
     getTrustedCertificate: certificateId => {
@@ -85,6 +86,9 @@ class OianalyticsTransport {
       }
       if (row.status === 'revoked') {
         throw new Error(`Certificate "${certificateId}" was revoked`);
+      }
+      if (!(JSON.parse(row.purposes || '[]') as Array<string>).includes('trust')) {
+        throw new Error(`Certificate "${certificateId}" is not meant for trusting a server`);
       }
       return row;
     },
@@ -96,7 +100,7 @@ class OianalyticsTransport {
     this.batchLimit = this.options.batchLimit || MAX_BATCH_LOG;
     this.configDatabase = new Database(this.options.configDatabasePath, { readonly: true, fileMustExist: true });
     this.selectToken = this.configDatabase.prepare('SELECT token FROM registrations WHERE rowid=(SELECT MIN(rowid) FROM registrations);');
-    this.selectCertificate = this.configDatabase.prepare('SELECT certificate, status FROM certificates WHERE id = ?;');
+    this.selectCertificate = this.configDatabase.prepare('SELECT certificate, status, purposes FROM certificates WHERE id = ?;');
     this.selectRevoked = this.configDatabase.prepare(
       "SELECT name, format, certificate, public_key AS publicKey FROM certificates WHERE status = 'revoked';"
     );

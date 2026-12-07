@@ -14,6 +14,7 @@ import { createMock, type Mocked, mockModule, reloadModule } from '../tests/util
 import type CertificateService from './certificate.service';
 import { encryptionService } from './encryption.service';
 import { HTTPRequest, type ReqResponse } from './http-request.utils';
+import { toRevocationList } from './utils-certificate';
 import type { OIATimeValues } from './utils-oianalytics';
 
 const nodeRequire = createRequire(import.meta.url);
@@ -147,6 +148,15 @@ describe('utils-oianalytics', () => {
 
       await assert.rejects(() => getAuthorizationOptions(false, mockRegistration, settings, certificateService), {
         message: 'Certificate "missing" not found'
+      });
+    });
+
+    it('should reject for aad-certificate without the certificate service', async () => {
+      const settings = { authentication: 'aad-certificate', certificateId: 'id' } as NorthOIAnalyticsSettingsSpecificSettings;
+      const trustStore = { getTrustedCertificate: () => ({ certificate: 'pem' }), getRevocationList: () => toRevocationList([]) };
+
+      await assert.rejects(() => getAuthorizationOptions(false, mockRegistration, settings, trustStore), {
+        message: 'The certificate of the Azure authentication cannot be read without the certificate service'
       });
     });
   });
