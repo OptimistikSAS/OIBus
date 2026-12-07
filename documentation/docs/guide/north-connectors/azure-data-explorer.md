@@ -61,7 +61,8 @@ resource discovery — as well as the token requests made to Entra ID to acquire
 
 It does **not** cover the payload upload: queued ingestion uploads the file through the Azure Storage SDK, which does
 not honour this setting. If those uploads must also go through the proxy, set `HTTPS_PROXY` at the OS level in addition
-to configuring the proxy here.
+to configuring the proxy here. These uploads do not use the **Proxy certificate validation**: through an `https://`
+proxy, they only succeed when the certificate of the proxy is issued by a public certification authority.
 
 ## Important Notes {#important-notes}
 
