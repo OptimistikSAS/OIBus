@@ -3,6 +3,8 @@
  * imported statically — these types mirror the part of its API used by the PI south connector, and the module itself is
  * required lazily, only when a connection is opened.
  */
+import { Instant } from '../../../shared/model/common/types';
+
 export interface PiServerInfo {
   name: string;
   version: string;
@@ -12,7 +14,11 @@ export interface PiServerInfo {
 export type PiValue = string | number | boolean | null;
 
 export interface PiRecordedValue {
-  timestamp: string;
+  /**
+   * A standard OIBus instant (UTC, milliseconds, `2026-01-01T12:00:00.000Z`): the driver formats it so
+   * (`FormatInstant` of oibus-pi), and the tracked instant is found by comparing these values as text.
+   */
+  timestamp: Instant;
   value: PiValue;
   good: boolean;
 }
