@@ -728,9 +728,11 @@ describe('Service utils', () => {
         assert.deepStrictEqual(result, '');
       });
 
-      it('should return the input if it is a valid ISO string', () => {
-        const result = utils.convertDateTimeToInstant('2023-01-01T00:00:00Z', {});
-        assert.strictEqual(result, '2023-01-01T00:00:00Z');
+      it('should normalize a valid ISO string to a UTC instant with milliseconds', () => {
+        assert.strictEqual(utils.convertDateTimeToInstant('2023-01-01T00:00:00.000Z', {}), '2023-01-01T00:00:00.000Z');
+        assert.strictEqual(utils.convertDateTimeToInstant('2023-01-01T00:00:00Z', {}), '2023-01-01T00:00:00.000Z');
+        assert.strictEqual(utils.convertDateTimeToInstant('2023-01-01T02:00:00.500+02:00', {}), '2023-01-01T00:00:00.500Z');
+        assert.strictEqual(utils.convertDateTimeToInstant('2023-01-01T00:00:00.1234567Z', {}), '2023-01-01T00:00:00.123Z');
       });
 
       it('should throw an error if input is not a valid ISO string', () => {

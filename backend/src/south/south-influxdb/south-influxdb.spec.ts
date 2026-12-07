@@ -246,7 +246,7 @@ describe('SouthInfluxDB', () => {
         null, // not run by a history query interval
         null
       ]);
-      assert.deepStrictEqual(result, { trackedInstant: '2020-02-02T00:00:00Z', value: rows[1] });
+      assert.deepStrictEqual(result, { trackedInstant: '2020-02-02T00:00:00.000Z', value: rows[1] });
     });
 
     it('should not call addContent when no results', async () => {
@@ -384,6 +384,28 @@ describe('SouthInfluxDB', () => {
       const result = await south.historyQuery([baseItem], testData.constants.dates.DATE_1, testData.constants.dates.DATE_2);
       assert.equal(result.trackedInstant, null);
     });
+
+    it('should normalize the RFC 3339 _time of v2 to a UTC instant with milliseconds, rounded up', async () => {
+      const cases: Array<[string, string]> = [
+        ['2020-02-02T00:00:00Z', '2020-02-02T00:00:00.000Z'],
+        ['2020-02-02T00:00:00.5Z', '2020-02-02T00:00:00.500Z'],
+        ['2020-02-02T00:00:00.123456789Z', '2020-02-02T00:00:00.124Z'],
+        ['2020-02-02T00:00:00.123000000Z', '2020-02-02T00:00:00.123Z'],
+        ['2020-02-02T00:00:00.999000001Z', '2020-02-02T00:00:01.000Z'],
+        ['2020-02-02T02:00:00.123+02:00', '2020-02-02T00:00:00.123Z']
+      ];
+      for (const [time, expected] of cases) {
+        mock.method(south, 'queryData', async () => [{ _time: time, _value: 1 }]);
+        const result = await south.historyQuery([baseItem], testData.constants.dates.DATE_1, testData.constants.dates.DATE_2);
+        assert.equal(result.trackedInstant, expected, time);
+      }
+    });
+
+    it('should return a null trackedInstant when the _time of v2 is not a date', async () => {
+      mock.method(south, 'queryData', async () => [{ _time: 'not a date', _value: 1 }]);
+      const result = await south.historyQuery([baseItem], testData.constants.dates.DATE_1, testData.constants.dates.DATE_2);
+      assert.equal(result.trackedInstant, null);
+    });
   });
 
   // ——————————————————————————————————————————————————
@@ -419,6 +441,19 @@ describe('SouthInfluxDB', () => {
       influxV3.query.mock.mockImplementation(yieldRows({ time: '2020-02-01T00:00:00Z', value: 99 }));
       const result = await south.queryData(baseItem, testData.constants.dates.DATE_1, testData.constants.dates.DATE_2);
       assert.equal(result.length, 1);
+    });
+
+    it('should track the max instant from the epoch milliseconds of the v3 time field, rounded up', async () => {
+      // Apache Arrow returns the timestamps as epoch milliseconds, with a fraction for the sub-millisecond part
+      const cases: Array<[number, string]> = [
+        [1580601600123, '2020-02-02T00:00:00.123Z'],
+        [1580601600123.4568, '2020-02-02T00:00:00.124Z']
+      ];
+      for (const [time, expected] of cases) {
+        mock.method(south, 'queryData', async () => [{ time, value: 1 }]);
+        const result = await south.historyQuery([baseItem], testData.constants.dates.DATE_1, testData.constants.dates.DATE_2);
+        assert.equal(result.trackedInstant, expected, String(time));
+      }
     });
 
     it('should always close client even when v3 query throws', async () => {

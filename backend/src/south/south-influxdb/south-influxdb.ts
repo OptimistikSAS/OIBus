@@ -199,12 +199,25 @@ export default class SouthInfluxDB extends SouthConnector<SouthInfluxDBSettings,
     return { trackedInstant: maxInstant, value: result[result.length - 1] };
   }
 
-  // InfluxDB returns rows in ascending time order by default (InfluxQL, Flux, IOx SQL),
-  // so the last row always carries the most recent timestamp.
+  /**
+   * InfluxDB returns rows in ascending time order by default (InfluxQL, Flux, IOx SQL), so the last row always carries
+   * the most recent timestamp. It is normalized to a standard OIBus instant (UTC, milliseconds), the tracked instants
+   * being compared as text: v2 returns RFC 3339 strings with up to nanoseconds and trailing zeros trimmed
+   * (`…12:00:00Z`), v3 returns epoch milliseconds with a fraction. A timestamp with a sub-millisecond part is rounded up
+   * to the next millisecond: a query such as `time > '@StartTime'` does not read that last value again.
+   */
   private extractMaxInstant(results: Array<Record<string, string | number>>): Instant | null {
     const field = this.connector.settings.connectionSettings.version === '2' ? '_time' : 'time';
     const v = results[results.length - 1]?.[field];
-    return typeof v === 'string' && v.length > 0 ? (v as Instant) : null;
+    let instant: DateTime | null = null;
+    if (typeof v === 'string' && v.length > 0) {
+      // Luxon keeps the milliseconds only
+      const subMillisecond = /\.\d{3}\d*[1-9]/.test(v);
+      instant = DateTime.fromISO(v, { zone: 'utc' }).plus({ milliseconds: subMillisecond ? 1 : 0 });
+    } else if (typeof v === 'number' && Number.isFinite(v)) {
+      instant = DateTime.fromMillis(Math.ceil(v), { zone: 'utc' });
+    }
+    return instant?.isValid ? instant.toUTC().toISO()! : null;
   }
 
   queryData(
