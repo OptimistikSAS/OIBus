@@ -25,10 +25,10 @@ ignore cette vérification).
 
 Chaque requête doit être authentifiée. OIBus prend en charge deux méthodes :
 
-| Méthode                 | Quand l'utiliser                                                                                                                                                                                                             |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **JWT (Bearer token)** | Sessions interactives. Obtenez un token via `POST /api/users/authenticate` avec `{ login, password }`. Passez-le en tant que `Authorization: Bearer <token>`. Les tokens sont valides pendant 7 jours et sont invalidés si le mot de passe change. |
-| **HTTP Basic Auth**    | Scripts et automatisation. Passez les identifiants en tant que `Authorization: Basic <base64(login:password)>`. Privilégiez l'exécution des scripts sur l'hôte OIBus (`localhost`) afin que les identifiants ne soient pas transmis en clair sur le réseau.   |
+| Méthode                | Quand l'utiliser                                                                                                                                                                                                                                            |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **JWT (Bearer token)** | Sessions interactives. Obtenez un token via `POST /api/users/authenticate` avec `{ login, password }`. Passez-le en tant que `Authorization: Bearer <token>`. Les tokens sont valides pendant 7 jours et sont invalidés si le mot de passe change.          |
+| **HTTP Basic Auth**    | Scripts et automatisation. Passez les identifiants en tant que `Authorization: Basic <base64(login:password)>`. Privilégiez l'exécution des scripts sur l'hôte OIBus (`localhost`) afin que les identifiants ne soient pas transmis en clair sur le réseau. |
 
 ## Modèles courants {#common-patterns}
 

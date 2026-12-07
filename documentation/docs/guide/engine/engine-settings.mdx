@@ -134,7 +134,7 @@ To configure it, enable **Forward to upstream proxy** in **OIBus1**'s proxy serv
 When the URL of the upstream proxy starts with `https://`, OIBus validates its certificate with the
 **Upstream proxy certificate validation**:
 
-- **Standard**: the certificate must be issued by a certification authority trusted by the operating system.
+- **Standard**: the certificate is validated like a browser does, against the public certification authorities.
 - **Trusted certificate**: the certificate must be issued by the **Trusted certificate** of the
   [certificate store](./certificates.md) selected (a certification authority), or be that certificate itself.
 
