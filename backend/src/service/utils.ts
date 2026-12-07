@@ -531,10 +531,11 @@ export const convertDateTimeToInstant = (
   options: { type?: DateTimeType; timezone?: Timezone; format?: string; locale?: string }
 ): Instant => {
   if (!dateTime) return '';
-  // Early return if no conversion is needed (assume input is already an ISO string)
+  // Without a type, the value must be an ISO string: normalized like the typed cases (UTC, milliseconds)
   if (!options.type) {
-    if (typeof dateTime === 'string' && DateTime.fromISO(dateTime).isValid) {
-      return dateTime;
+    const instant = typeof dateTime === 'string' ? DateTime.fromISO(dateTime) : null;
+    if (instant?.isValid) {
+      return instant.toUTC().toISO()!;
     }
     throw new Error(`The value must be a valid ISO string if no type is provided: "${dateTime}"`);
   }
