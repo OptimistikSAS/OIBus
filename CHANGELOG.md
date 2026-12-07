@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.9.9](https://github.com/OptimistikSAS/OIBus/compare/v3.9.8...v3.9.9) (2026-12-07)
+
+
+### Bug Fixes
+
+* **cache:** write cache metadata and compacted content atomically ([1af53a9](https://github.com/OptimistikSAS/OIBus/commit/1af53a9199068ea90041b4d08aad516af41f7b30))
+* **logger:** catch logger transport error ([97e9064](https://github.com/OptimistikSAS/OIBus/commit/97e90643e2352426e3e86f15ed01675fe2070845))
+* **migration:** keep 3.6/3.7 subscriptions exclusive in v3.8.0 ([65cbb1c](https://github.com/OptimistikSAS/OIBus/commit/65cbb1cd8340ef8deaa6b445ced54455fae44f30))
+* **migration:** keep mqtt items with different json payload settings apart in v3.8.0 ([34af7d4](https://github.com/OptimistikSAS/OIBus/commit/34af7d497eeb952c7f0f62ef4acfb8ce2c187402))
+* **migration:** keep the json payload other fields of mqtt items ([6eaa7c6](https://github.com/OptimistikSAS/OIBus/commit/6eaa7c60f795d17faf6f49f434b8d6d45d578c22))
+* **migration:** recover cache content without readable metadata instead of deleting it ([f35d02f](https://github.com/OptimistikSAS/OIBus/commit/f35d02f44670fdab33546f4445f230dae8d3cf98))
+
 ## [3.9.8](https://github.com/OptimistikSAS/OIBus/compare/v3.9.7...v3.9.8) (2026-11-23)
 
 
