@@ -189,6 +189,35 @@ OIBus 向 OPC UA® 服务器出示的证书，在每个 OPC UA 连接器中从[�
 - **OIAnalytics**：OIAnalytics 测试连接时会显示服务器的身份，且只有在拥有
   [**数据流**和**连接数据源**权限](../installation/oianalytics.mdx#command-permissions)时才能信任该身份。
 
+## 代理 {#proxy}
+
+REST、OIAnalytics、Amazon S3、Azure Blob 和 Azure Data Explorer 连接器，以及
+[OIBus 在 OIAnalytics 的注册](../installation/oianalytics.mdx#network-configuration)，可以通过代理发送请求，代理在其
+**代理**设置中配置：**使用代理**、**代理 URL**，以及代理要求身份验证时 OIBus 在代理上使用的**用户名**和**密码**。代理 URL
+以 `http://` 或 `https://` 开头：使用其他协议的 URL 在保存时会被拒绝，连接器也会拒绝使用它
+（`Proxy URL "..." must start with http:// or https://`）。
+
+使用 `http://` 代理时，OIBus 不通过 TLS 连接代理。发往 `https://` 服务器的请求通过代理打开的隧道（`CONNECT`）保持端到端
+加密，但代理凭据以及发往 `http://` 服务器的请求在到达代理之前以明文形式在网络中传输。
+
+### HTTPS 代理 {#https-proxy}
+
+使用 `https://` 代理时，OIBus 通过 TLS 连接代理本身：到代理的连接（包括凭据）是加密的，OIBus 根据**代理证书验证**
+验证代理提供的证书：
+
+- **标准**：像浏览器一样，根据公共证书颁发机构验证代理的证书。
+- **受信任的证书**：根据[证书存储](../engine/certificates.md#importing-a-trusted-certificate)中所选的**受信任的证书**
+  进行验证：可以是代理的证书颁发机构（验证代理的证书和主机名），也可以是代理本身的证书（必须完全一致）。可以从选择器
+  导入内部证书颁发机构或自签名证书。
+
+代理的证书是在其后服务器的证书之外额外验证的，服务器的证书保留其自身的验证方式（REST 和 OIAnalytics 连接器以及注册的
+**服务器证书验证**，Amazon S3 和 Azure SDK 的标准验证）。提供 OIBus 不信任的证书或[已吊销](../engine/certificates.md#revoking-a-certificate)
+证书的代理会被拒绝：请求和连接测试会因证书错误而失败。与服务器的证书不同，代理的证书不会在连接测试中提供信任选项：
+请将其导入证书存储，然后选中它。
+
+[代理服务器提供 HTTPS](../engine/engine-settings.mdx#proxy-server-https) 的 OIBus 就是一个 `https://` 代理：使用它的
+OIBus 实例信任其自签名证书，或签发它的证书颁发机构。
+
 ## 数据源访问 {#data-source-access}
 
 对 OIBus 连接的每个系统都应用最小权限原则：
