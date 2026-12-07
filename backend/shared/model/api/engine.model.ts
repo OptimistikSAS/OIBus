@@ -434,8 +434,8 @@ export interface RegistrationSettingsCommandDTO {
   host: string;
 
   /**
-   * The proxy the requests to OIAnalytics go through: the settings that do not apply (see `getApplicableProxyKeys`) may be
-   * left out, and the password left empty keeps the saved one.
+   * The proxy the requests to OIAnalytics go through: the settings left out (as the ones that do not apply, see
+   * `getApplicableProxyKeys`) keep their saved value, and the password left empty keeps the saved one.
    */
   proxy: ProxySettings;
 
