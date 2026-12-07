@@ -225,6 +225,42 @@ data.
 - **OIAnalytics**: OIAnalytics shows the identity of the server when it tests a connection, and trusts it only with the
   [**Data flow** and **Connect to data sources** permissions](../installation/oianalytics.mdx#command-permissions).
 
+## Proxy {#proxy}
+
+The REST, OIAnalytics, Amazon S3, Azure Blob and Azure Data Explorer connectors, and the
+[registration of OIBus with OIAnalytics](../installation/oianalytics.mdx#network-configuration), can send their requests
+through a proxy, set in their **Proxy** settings: **Use a proxy**, the **Proxy URL**, and the **Username** and
+**Password** authenticating OIBus on the proxy when it requires them. The proxy URL starts with `http://` or `https://`:
+a URL with another scheme is refused when saving, and a connector refuses to use it (`Proxy URL "..." must start with
+http:// or https://`).
+
+With an `http://` proxy, OIBus connects to the proxy without TLS. The requests to an `https://` server stay encrypted
+end to end, through a tunnel the proxy opens (`CONNECT`), but the proxy credentials, and the requests to an `http://`
+server, cross the network in clear text up to the proxy.
+
+### HTTPS Proxy {#https-proxy}
+
+With an `https://` proxy, OIBus connects to the proxy itself with TLS: the connection to the proxy is encrypted,
+credentials included, and OIBus validates the certificate the proxy presents with the **Proxy certificate validation**:
+
+- **Standard**: the certificate of the proxy is validated like a browser does, against the public certification
+  authorities.
+- **Trusted certificate**: it is validated against the **Trusted certificate** selected in the
+  [certificate store](../engine/certificates.md#importing-a-trusted-certificate): a certification authority of the
+  proxy, against which the certificate and the host name of the proxy are validated, or the certificate of the proxy
+  itself, which must match exactly. Import an internal certification authority or a self-signed certificate from the
+  selector.
+
+The certificate of the proxy is validated in addition to the certificate of the server behind it, which keeps its own
+validation (the **Server certificate validation** of the REST and OIAnalytics connectors and of the registration, the
+standard validation of the Amazon S3 and Azure SDKs). A proxy presenting a certificate OIBus does not trust, or a
+[revoked](../engine/certificates.md#revoking-a-certificate) one, is refused: the requests and the connection tests fail
+with a certificate error. Unlike the certificate of a server, the certificate of a proxy is not offered for trust by
+the connection test: import it into the certificate store, then select it.
+
+An OIBus whose [proxy server serves HTTPS](../engine/engine-settings.mdx#proxy-server-https) is an `https://` proxy: the
+OIBus instances using it trust its self-signed certificate, or the certification authority which issued it.
+
 ## Data Source Access {#data-source-access}
 
 Apply the principle of least privilege for every system OIBus connects to:
