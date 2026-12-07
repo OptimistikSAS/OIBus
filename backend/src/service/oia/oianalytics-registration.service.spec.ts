@@ -8,7 +8,7 @@ import { ServerIdentity } from '../../../shared/model/domain/server-identity.mod
 import { COMMAND_REQUIRED_PERMISSIONS } from '../../../shared/model/oia/command.model';
 
 import { OIAnalyticsRegistration, OIAnalyticsRegistrationEditCommand } from '../../model/oianalytics-registration.model';
-import { NotFoundError } from '../../model/types';
+import { NotFoundError, OIBusValidationError } from '../../model/types';
 import type CertificateRepository from '../../repository/config/certificate.repository';
 import type EngineRepository from '../../repository/config/engine.repository';
 import type OIAnalyticsRegistrationRepository from '../../repository/config/oianalytics-registration.repository';
@@ -270,6 +270,7 @@ describe('OIAnalytics Registration Service', () => {
       cb(null, 'public key', 'private key');
     });
     oIAnalyticsClient.register.mock.mockImplementationOnce(async () => result);
+    oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => testData.oIAnalytics.registration.completed);
 
     await service.register(command, testData.users.list[0].id, trustCertificate);
     assert.strictEqual(mockEncryptionService.encryptionService.encryptText.mock.calls.length, 3);
@@ -294,6 +295,53 @@ describe('OIAnalytics Registration Service', () => {
       toEditCommand(testData.oIAnalytics.registration.command),
       testData.users.list[0].id
     ]);
+  });
+
+  it('should keep the saved settings of the proxy the form leaves out, for the user to use them again', async () => {
+    const saved = testData.oIAnalytics.registration.completed;
+    const savedProxy = { ...saved.proxy, enabled: true, url: 'http://proxy:3128', username: 'user', password: 'saved password' };
+    oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => ({ ...saved, proxy: savedProxy }));
+
+    // the proxy is no longer used: the form leaves its other settings out
+    await service.editRegistrationSettings(
+      { ...testData.oIAnalytics.registration.command, proxy: { enabled: false } },
+      testData.users.list[0].id
+    );
+
+    assert.deepStrictEqual(oIAnalyticsRegistrationRepository.update.mock.calls[0].arguments[0].proxy, { ...savedProxy, enabled: false });
+  });
+
+  it('should check the trusted certificate the https:// proxy is validated against', async () => {
+    oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => testData.oIAnalytics.registration.completed);
+    const proxy = { enabled: true, url: 'https://proxy:3128', certificateValidation: 'trusted' as const, trustedCertificateId: 'proxy-ca' };
+    const command = { ...testData.oIAnalytics.registration.command, proxy };
+
+    // not in the store
+    await assert.rejects(
+      service.editRegistrationSettings(command, testData.users.list[0].id),
+      new OIBusValidationError('The proxy of the registration selects the certificate "proxy-ca", which does not exist')
+    );
+    // not meant to trust a server
+    certificateRepository.findById.mock.mockImplementation(() => ({ ...testData.certificates.list[0], id: 'proxy-ca' }));
+    await assert.rejects(
+      service.editRegistrationSettings(command, testData.users.list[0].id),
+      new OIBusValidationError(
+        `The proxy of the registration selects "${testData.certificates.list[0].name}", which is not meant for trusting a server`
+      )
+    );
+    assert.strictEqual(oIAnalyticsRegistrationRepository.update.mock.calls.length, 0);
+
+    certificateRepository.findById.mock.mockImplementation(() => ({
+      ...testData.certificates.list[0],
+      id: 'proxy-ca',
+      purposes: ['trust']
+    }));
+    await service.editRegistrationSettings(command, testData.users.list[0].id);
+    assert.deepStrictEqual(oIAnalyticsRegistrationRepository.update.mock.calls[0].arguments[0].proxy, {
+      ...proxy,
+      username: null,
+      password: null
+    });
   });
 
   it('should edit registration settings when no proxy nor api gateway is configured (null fields)', async () => {

@@ -51,7 +51,8 @@ export const getAuthorizationOptions = async (
   useOIAnalyticsRegistration: boolean,
   registrationSettings: OIAnalyticsRegistration,
   specificSettings: SouthOIAnalyticsSettingsSpecificSettings | NorthOIAnalyticsSettingsSpecificSettings | undefined | null,
-  certificateService: CertificateService
+  // the certificate service of a connector reads the key pair of its Azure authentication (see `buildHttpOptions`)
+  certificateService: CertificateService | TrustStore | null
 ): Promise<ReqAuthOptions | undefined> => {
   if (useOIAnalyticsRegistration) {
     return {
@@ -91,6 +92,10 @@ export const getAuthorizationOptions = async (
       const cacheKey = `aad-certificate|${specificSettings!.tenantId}|${specificSettings!.clientId}|${specificSettings!.certificateId}|${specificSettings!.scope}`;
       let credential = credentialCache.get(cacheKey);
       if (!credential) {
+        if (!certificateService || !('getKeyPair' in certificateService)) {
+          // the trust store of the registration (see `buildHttpOptions`) reads no key pair
+          throw new Error('The certificate of the Azure authentication cannot be read without the certificate service');
+        }
         const { certificate, privateKey } = certificateService.getKeyPair(
           specificSettings!.certificateId!,
           'client-authentication',
@@ -203,12 +208,7 @@ export const buildHttpOptions = async (
   }
 
   const headers = getHeaders(useOIAnalyticsRegistration, registrationSettings);
-  const auth = await getAuthorizationOptions(
-    useOIAnalyticsRegistration,
-    registrationSettings,
-    specificSettings,
-    certificateService as CertificateService
-  );
+  const auth = await getAuthorizationOptions(useOIAnalyticsRegistration, registrationSettings, specificSettings, certificateService);
   const proxy = getProxyOptions(useOIAnalyticsRegistration, registrationSettings, specificSettings, certificateService);
   return {
     method,
