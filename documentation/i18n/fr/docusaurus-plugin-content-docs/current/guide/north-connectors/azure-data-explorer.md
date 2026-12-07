@@ -66,7 +66,9 @@ jeton effectuées auprès d'Entra ID pour acquérir et rafraîchir les informati
 
 Cela **ne couvre pas** le téléversement de la charge utile : l'ingestion en file d'attente téléverse le fichier via le
 SDK Azure Storage, qui ne respecte pas ce paramètre. Si ces téléversements doivent également passer par le proxy,
-définissez `HTTPS_PROXY` au niveau du système d'exploitation en complément de la configuration du proxy ici.
+définissez `HTTPS_PROXY` au niveau du système d'exploitation en complément de la configuration du proxy ici. Ces
+téléversements n'utilisent pas la **Validation du certificat du proxy** : à travers un proxy `https://`, ils ne
+réussissent que si le certificat du proxy est émis par une autorité de certification publique.
 
 ## Remarques importantes {#important-notes}
 
