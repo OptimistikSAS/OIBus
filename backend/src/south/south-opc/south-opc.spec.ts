@@ -10,7 +10,7 @@ import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
 import testData from '../../tests/utils/test-data';
 import { createMock, type Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type * as OpcClassicLoaderType from './opc-classic-loader';
-import type { IOpcClassic, OpcConnection, OpcHdaReadOptions, OpcRawValue, OpcServerInfo } from './opc-classic-loader';
+import type { IOpcClassic, OpcConnection, OpcHdaReadOptions, OpcNode, OpcRawValue, OpcServerInfo } from './opc-classic-loader';
 import type SouthOpcClass from './south-opc';
 
 const nodeRequire = createRequire(import.meta.url);
@@ -502,5 +502,196 @@ describe('South OPC', () => {
     assert.strictEqual(south['connection'], liveConnection);
     assert.strictEqual(liveConnection.read.mock.calls.length, 0);
     assert.strictEqual(liveConnection.disconnect.mock.calls.length, 0);
+  });
+
+  describe('explore and discovery', () => {
+    const node = (name: string, nodeId: string, nodes: Array<OpcNode> = [], isItem = nodes.length === 0): OpcNode => ({
+      name,
+      nodeId,
+      isItem,
+      hasChildren: nodes.length > 0,
+      nodes
+    });
+    // Matrikon's HDA server ends its branch ids with "¥"
+    const tree: Array<OpcNode> = [
+      node('Simulation Items', 'Simulation Items¥', [
+        node('Random', 'Random', [node('Int4', 'Random.Int4'), node('Real8', 'Random.Real8')]),
+        node('Triangle', 'Triangle', [node('Real8', 'Triangle.Real8')])
+      ]),
+      node('Alarm', 'Alarm', [node('Level', 'Alarm.Level')], true),
+      node('@ClientCount', '@ClientCount')
+    ];
+    // Browses `tree` as the helper does: the children of a node, with their own descendants when recursive
+    const fakeBrowse = async (nodeId: string, recursive: boolean): Promise<Array<OpcNode>> => {
+      const find = (nodes: Array<OpcNode>): OpcNode | undefined =>
+        nodes.map(child => (child.nodeId === nodeId ? child : find(child.nodes))).find(found => found);
+      const children = nodeId === '' ? tree : (find(tree)?.nodes ?? []);
+      return recursive ? children : children.map(child => ({ ...child, nodes: [] }));
+    };
+    const connectWithBrowse = () => {
+      opcClassicExports.OpcConnection.connect.mock.mockImplementation(async () => {
+        const connection = createConnection();
+        connection.browse.mock.mockImplementation(fakeBrowse);
+        return connection;
+      });
+    };
+
+    beforeEach(() => {
+      connectWithBrowse();
+    });
+
+    it('should explore a running connector one level at a time with a connection of its own', async () => {
+      await south.connect();
+      const liveConnection = latestConnection();
+
+      assert.deepStrictEqual(await south.explore(null), [
+        { id: 'Simulation Items¥', name: 'Simulation Items', metadata: { nodeId: 'Simulation Items¥', type: 'Branch' }, hasChildren: true },
+        { id: 'Alarm', name: 'Alarm', metadata: { nodeId: 'Alarm', type: 'Item' }, hasChildren: true },
+        { id: '@ClientCount', name: '@ClientCount', metadata: { nodeId: '@ClientCount', type: 'Item' }, hasChildren: false }
+      ]);
+      assert.deepStrictEqual(
+        (await south.explore('Simulation Items¥')).map(entry => entry.id),
+        ['Random', 'Triangle']
+      );
+      assert.strictEqual(connections.length, 2);
+      assert.strictEqual(liveConnection.browse.mock.calls.length, 0);
+      assert.deepStrictEqual(
+        connections[1].browse.mock.calls.map(call => call.arguments),
+        [
+          ['', false],
+          ['Simulation Items¥', false]
+        ]
+      );
+    });
+
+    it('should explore with the connection of a connector connected to be explored', async () => {
+      south = createSouth({ ...configuration, enabled: false });
+      await south.connect();
+
+      assert.strictEqual((await south.explore(null)).length, 3);
+      assert.strictEqual(connections.length, 1);
+      assert.strictEqual(latestConnection().browse.mock.calls.length, 1);
+    });
+
+    it('should fail to connect a connector not enabled, without scheduling a reconnection', async () => {
+      south = createSouth({ ...configuration, enabled: false });
+      opcClassicExports.OpcConnection.connect.mock.mockImplementation(async () => {
+        throw new Error('Server is unknown or unavailable');
+      });
+
+      await assert.rejects(south.connect(), { message: 'Server is unknown or unavailable' });
+
+      mock.timers.tick(configuration.settings.retryInterval);
+      assert.strictEqual(opcClassicExports.OpcConnection.connect.mock.calls.length, 1);
+      assert.strictEqual(logger.error.mock.calls.length, 0);
+    });
+
+    it('should explore with a connection of its own when the connector is not connected, closed with the connector', async () => {
+      await south.explore(null);
+      await south.explore('Random');
+      assert.strictEqual(connections.length, 1);
+      assert.strictEqual(latestConnection().browse.mock.calls.length, 2);
+
+      await south.disconnect();
+      assert.strictEqual(latestConnection().disconnect.mock.calls.length, 1);
+      assert.strictEqual(south['browseConnection'], null);
+    });
+
+    it('should open a single connection for browses started at once', async () => {
+      const results = await Promise.all([south.explore(null), south.explore('Random'), south.discover({})]);
+
+      assert.deepStrictEqual(
+        results.map(result => result.length),
+        [3, 2, 6]
+      );
+      assert.strictEqual(connections.length, 1);
+      assert.strictEqual(latestConnection().browse.mock.calls.length, 3);
+    });
+
+    it('should let a new browse retry a connection that failed to open', async () => {
+      opcClassicExports.OpcConnection.connect.mock.mockImplementationOnce(async () => {
+        throw new Error('Server is unknown or unavailable');
+      });
+
+      await assert.rejects(south.explore(null), { message: 'Server is unknown or unavailable', kind: 'connection' });
+      assert.strictEqual((await south.explore(null)).length, 3);
+    });
+
+    it('should close a browse connection still opening when the connector disconnects', async () => {
+      const exploring = south.explore(null);
+      await south.disconnect();
+
+      assert.strictEqual((await exploring).length, 3);
+      assert.strictEqual(latestConnection().disconnect.mock.calls.length, 1);
+      assert.strictEqual(south['browseConnection'], null);
+    });
+
+    it('should tell a connection failure when exploring', async () => {
+      opcClassicExports.OpcConnection.connect.mock.mockImplementation(async () => {
+        throw new Error('Server is unknown or unavailable');
+      });
+
+      await assert.rejects(south.explore(null), { message: 'Server is unknown or unavailable', kind: 'connection' });
+    });
+
+    it('should tell the OPC Classic library is missing when exploring', async () => {
+      Object.assign(loaderExports, { loadOpcClassic: mock.fn(() => null) });
+
+      await assert.rejects(south.explore(null), {
+        message: 'OPC Classic library not available: the OPC south connector only runs on Windows',
+        kind: 'connection'
+      });
+    });
+
+    it('should open a new connection after a browse fails', async () => {
+      await south.explore(null);
+      const failingConnection = latestConnection();
+      failingConnection.browse.mock.mockImplementation(async () => {
+        throw new Error('Not connected');
+      });
+
+      await assert.rejects(south.explore('Random'), { message: 'Not connected' });
+      assert.strictEqual(failingConnection.disconnect.mock.calls.length, 1);
+
+      assert.strictEqual((await south.explore('Random')).length, 2);
+      assert.strictEqual(connections.length, 2);
+    });
+
+    it('should discover every item of the address space with its path', async () => {
+      assert.deepStrictEqual(await south.discover({}), [
+        { id: 'Random.Int4', name: 'Int4', path: 'Simulation Items/Random/Int4', nodeId: 'Random.Int4' },
+        { id: 'Random.Real8', name: 'Real8', path: 'Simulation Items/Random/Real8', nodeId: 'Random.Real8' },
+        { id: 'Triangle.Real8', name: 'Real8', path: 'Simulation Items/Triangle/Real8', nodeId: 'Triangle.Real8' },
+        { id: 'Alarm', name: 'Alarm', path: 'Alarm', nodeId: 'Alarm' },
+        { id: 'Alarm.Level', name: 'Level', path: 'Alarm/Level', nodeId: 'Alarm.Level' },
+        { id: '@ClientCount', name: '@ClientCount', path: '@ClientCount', nodeId: '@ClientCount' }
+      ]);
+      assert.deepStrictEqual(latestConnection().browse.mock.calls[0].arguments, ['', true]);
+    });
+
+    it('should discover the items under a root node', async () => {
+      assert.deepStrictEqual(
+        (await south.discover({ rootNodeId: 'Random' })).map(record => record.path),
+        ['Simulation Items/Random/Int4', 'Simulation Items/Random/Real8']
+      );
+    });
+
+    it('should discover the picked nodes: a picked item itself, a picked branch walked, an item picked twice recorded once', async () => {
+      assert.deepStrictEqual(
+        (await south.discover({ nodeIds: ['Triangle.Real8', 'Simulation Items¥', 'Alarm', 42] })).map(record => record.id),
+        ['Triangle.Real8', 'Random.Int4', 'Random.Real8', 'Alarm', 'Alarm.Level']
+      );
+    });
+
+    it('should discover nothing, without browsing, when no node is picked', async () => {
+      assert.deepStrictEqual(await south.discover({ nodeIds: [] }), []);
+      assert.strictEqual(connections.length, 0);
+    });
+
+    it('should fail the discovery of a picked node not found', async () => {
+      await assert.rejects(south.discover({ nodeIds: ['Random.Int4', 'Unknown.Item'] }), {
+        message: 'Node "Unknown.Item" not found on the OPC server'
+      });
+    });
   });
 });

@@ -9,6 +9,19 @@ const manifest: SouthConnectorManifest = {
     lastFile: false,
     history: true
   },
+  explore: true,
+  discovery: {
+    kind: 'tree',
+    // The id, the name and the path (the names of the nodes from the root, joined by `/`) of the item, and its item id
+    recordFields: ['id', 'name', 'path', 'nodeId'],
+    defaults: {
+      identityKeyFields: ['id'],
+      itemFieldMapping: {
+        name: '{{path}}',
+        'settings.nodeId': '{{nodeId}}'
+      }
+    }
+  },
   settings: {
     type: 'object',
     key: 'settings',
