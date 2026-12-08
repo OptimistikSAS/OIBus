@@ -46,7 +46,7 @@ export type ExploreAndSyncResult = Extract<ExploreWizardResult, { kind: 'items' 
  * Both modes display the same command shape - persisted DTOs are converted on load.
  */
 @Component({
-  selector: 'oib-manage-workflows-modal',
+  selector: 'oi-manage-workflows-modal',
   templateUrl: './manage-workflows-modal.component.html',
   styleUrl: './manage-workflows-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

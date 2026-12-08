@@ -14,7 +14,7 @@ interface AuditDiffRow {
  * `previousState` is `null` for a CREATE action, `newState` is `null` for a DELETE action.
  */
 @Component({
-  selector: 'oib-audit-diff',
+  selector: 'oi-audit-diff',
   templateUrl: './audit-diff.component.html',
   styleUrl: './audit-diff.component.scss',
   imports: [TranslateDirective],

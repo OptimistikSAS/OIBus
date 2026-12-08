@@ -17,11 +17,11 @@ export interface ItemTableHeaderContext {
  * Additional filters of the page, rendered after the name filter (e.g. a select). The page applies them through the
  * `extraFilter` input of the table.
  */
-@Directive({ selector: 'ng-template[oibItemTableFilters]' })
+@Directive({ selector: 'ng-template[oiItemTableFilters]' })
 export class ItemTableFiltersDirective {}
 
 /** Additional header cells (`<th>`) of the page, rendered after the name column. */
-@Directive({ selector: 'ng-template[oibItemTableHeaders]' })
+@Directive({ selector: 'ng-template[oiItemTableHeaders]' })
 export class ItemTableHeadersDirective {
   static ngTemplateContextGuard(_directive: ItemTableHeadersDirective, _context: unknown): _context is ItemTableHeaderContext {
     return true;
@@ -30,11 +30,11 @@ export class ItemTableHeadersDirective {
 
 /**
  * Additional cells (`<td>`) of the page for an item, rendered after the name column.
- * The items given to the directive type the template variable: `<ng-template [oibItemTableCells]="items" let-item>`.
+ * The items given to the directive type the template variable: `<ng-template [oiItemTableCells]="items" let-item>`.
  */
-@Directive({ selector: 'ng-template[oibItemTableCells]' })
+@Directive({ selector: 'ng-template[oiItemTableCells]' })
 export class ItemTableCellsDirective<T> {
-  readonly oibItemTableCells = input.required<ReadonlyArray<T>>();
+  readonly oiItemTableCells = input.required<ReadonlyArray<T>>();
 
   static ngTemplateContextGuard<T>(_directive: ItemTableCellsDirective<T>, _context: unknown): _context is ItemTableRowContext<T> {
     return true;
@@ -43,11 +43,11 @@ export class ItemTableCellsDirective<T> {
 
 /**
  * The action buttons of an item (edit, duplicate, delete...), rendered in the last column.
- * The items given to the directive type the template variable: `<ng-template [oibItemTableActions]="items" let-item>`.
+ * The items given to the directive type the template variable: `<ng-template [oiItemTableActions]="items" let-item>`.
  */
-@Directive({ selector: 'ng-template[oibItemTableActions]' })
+@Directive({ selector: 'ng-template[oiItemTableActions]' })
 export class ItemTableActionsDirective<T> {
-  readonly oibItemTableActions = input.required<ReadonlyArray<T>>();
+  readonly oiItemTableActions = input.required<ReadonlyArray<T>>();
 
   static ngTemplateContextGuard<T>(_directive: ItemTableActionsDirective<T>, _context: unknown): _context is ItemTableRowContext<T> {
     return true;
@@ -55,7 +55,7 @@ export class ItemTableActionsDirective<T> {
 }
 
 /** Additional actions on the selected items (`ngbDropdownItem` buttons), rendered after enable/disable. */
-@Directive({ selector: 'ng-template[oibItemTableMassActions]' })
+@Directive({ selector: 'ng-template[oiItemTableMassActions]' })
 export class ItemTableMassActionsDirective {}
 
 export const ITEM_TABLE_TEMPLATES = [

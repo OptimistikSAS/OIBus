@@ -19,7 +19,7 @@ class SouthMetricsComponentTester {
   readonly fixture = TestBed.createComponent(SouthMetricsComponent);
   readonly root = page.elementLocator(this.fixture.nativeElement);
   readonly title = this.root.getByCss('#title');
-  readonly entries = this.root.getByCss('.oib-summary-entry');
+  readonly entries = this.root.getByCss('.oi-summary-entry');
   readonly resetButton = this.root.getByRole('button', { name: 'Reset metrics' });
 
   constructor(options: { manifest?: SouthConnectorManifest | null; metrics?: SouthConnectorMetrics } = {}) {

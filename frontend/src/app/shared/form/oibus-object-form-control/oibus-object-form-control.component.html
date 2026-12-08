@@ -10,12 +10,12 @@
       <ng-container [ngTemplateOutlet]="rows" />
     }
   } @else if (objectAttribute().displayProperties.wrapInBox) {
-    <oib-box class="mt-1">
-      <ng-template oibBoxTitle>
+    <oi-box class="mt-1">
+      <ng-template oiBoxTitle>
         <span [translate]="objectAttribute().translationKey"></span>
       </ng-template>
       <ng-container [ngTemplateOutlet]="rows" />
-    </oib-box>
+    </oi-box>
   } @else {
     <ng-container [ngTemplateOutlet]="rows" />
   }
@@ -30,37 +30,37 @@
             <div [class]="'col-md-' + column.size">
               @switch (column.attribute.type) {
                 @case ('number') {
-                  <oib-oibus-number-form-control [numberAttribute]="column.attribute" />
+                  <oi-oibus-number-form-control [numberAttribute]="column.attribute" />
                 }
                 @case ('string') {
-                  <oib-oibus-string-form-control [stringAttribute]="column.attribute" />
+                  <oi-oibus-string-form-control [stringAttribute]="column.attribute" />
                 }
                 @case ('code') {
-                  <oib-oibus-code-form-control [codeAttribute]="column.attribute" />
+                  <oi-oibus-code-form-control [codeAttribute]="column.attribute" />
                 }
                 @case ('string-select') {
-                  <oib-oibus-string-select-form-control [stringSelectAttribute]="column.attribute" />
+                  <oi-oibus-string-select-form-control [stringSelectAttribute]="column.attribute" />
                 }
                 @case ('secret') {
-                  <oib-oibus-secret-form-control [secretAttribute]="column.attribute" />
+                  <oi-oibus-secret-form-control [secretAttribute]="column.attribute" />
                 }
                 @case ('instant') {
-                  <oib-oibus-instant-form-control [instantAttribute]="column.attribute" />
+                  <oi-oibus-instant-form-control [instantAttribute]="column.attribute" />
                 }
                 @case ('boolean') {
-                  <oib-oibus-boolean-form-control [booleanAttribute]="column.attribute" />
+                  <oi-oibus-boolean-form-control [booleanAttribute]="column.attribute" />
                 }
                 @case ('scan-mode') {
-                  <oib-oibus-scan-mode-form-control [allScanModes]="scanModes()" [scanModeAttribute]="column.attribute" />
+                  <oi-oibus-scan-mode-form-control [allScanModes]="scanModes()" [scanModeAttribute]="column.attribute" />
                 }
                 @case ('certificate') {
-                  <oib-oibus-certificate-form-control [certificates]="certificates()" [certificateAttribute]="column.attribute" />
+                  <oi-oibus-certificate-form-control [certificates]="certificates()" [certificateAttribute]="column.attribute" />
                 }
                 @case ('timezone') {
-                  <oib-oibus-timezone-form-control [timezoneAttribute]="column.attribute" />
+                  <oi-oibus-timezone-form-control [timezoneAttribute]="column.attribute" />
                 }
                 @case ('field-process') {
-                  <oib-oibus-field-process-form-control [fieldProcessAttribute]="column.attribute" [group]="group()" />
+                  <oi-oibus-field-process-form-control [fieldProcessAttribute]="column.attribute" [group]="group()" />
                 }
                 @default never(column.attribute);
               }
@@ -72,9 +72,9 @@
       @if (enabledKeys().has(row.attribute.key)) {
         @switch (row.attribute.type) {
           @case ('object') {
-            <ng-container oibObjectFormGroup>
+            <ng-container oiObjectFormGroup>
               <ng-container [formGroupName]="row.attribute.key">
-                <oib-oibus-object-form-control
+                <oi-oibus-object-form-control
                   [scanModes]="scanModes()"
                   [certificates]="certificates()"
                   [group]="asFormGroup(group().controls[row.attribute.key])"
@@ -86,7 +86,7 @@
             </ng-container>
           }
           @case ('array') {
-            <oib-oibus-array-form-control
+            <oi-oibus-array-form-control
               [scanModes]="scanModes()"
               [certificates]="certificates()"
               [parentGroup]="group()"

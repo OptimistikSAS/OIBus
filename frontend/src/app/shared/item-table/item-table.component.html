@@ -15,7 +15,7 @@
     <option value="enabled" [translate]="label('enabled-label')"></option>
     <option value="disabled" [translate]="label('disabled-label')"></option>
   </select>
-  <oib-filter-summary [shown]="filteredItems().length" [total]="items().length" [filtered]="filtered()" (resetFilters)="resetFilters()" />
+  <oi-filter-summary [shown]="filteredItems().length" [total]="items().length" [filtered]="filtered()" (resetFilters)="resetFilters()" />
 </div>
 
 @let itemsPage = page();
@@ -72,10 +72,10 @@
     </div>
   </div>
 
-  <table class="mb-2 table table-sm table-hover oib-table" [oibResizableColumns]="translationPrefix()">
+  <table class="mb-2 table table-sm table-hover oi-table" [oiResizableColumns]="translationPrefix()">
     <thead class="light">
       <tr>
-        <th class="selection-column oib-fixed-column"></th>
+        <th class="selection-column oi-fixed-column"></th>
         <th class="status-column">
           <button type="button" class="sort-button text-nowrap" (click)="toggleSort('enabled')">
             <span [translate]="label('status')" class="me-2"></span>
@@ -99,7 +99,7 @@
             </button>
           </th>
         }
-        <th [class]="'oib-actions-column-' + actionCount()"></th>
+        <th [class]="'oi-actions-column-' + actionCount()"></th>
       </tr>
     </thead>
     <tbody>
@@ -117,14 +117,14 @@
           <td class="text-center">
             <span [translate]="label(item.enabled ? 'enabled-label' : 'disabled-label')"></span>
           </td>
-          <td><oib-described-name [name]="item.name" [description]="item.description" /></td>
+          <td><oi-described-name [name]="item.name" [description]="item.description" /></td>
           @if (cellsTemplate(); as cells) {
             <ng-container *ngTemplateOutlet="cells; context: { $implicit: item }" />
           }
           @if (showDates()) {
             <td>
               @if (item.createdAt && item.createdBy && item.updatedAt && item.updatedBy) {
-                <oib-audit-info
+                <oi-audit-info
                   [createdAt]="item.createdAt"
                   [createdBy]="item.createdBy.friendlyName"
                   [updatedAt]="item.updatedAt"
@@ -133,7 +133,7 @@
               }
             </td>
           }
-          <td class="oib-actions">
+          <td class="oi-actions">
             @if (actionsTemplate(); as actions) {
               <ng-container *ngTemplateOutlet="actions; context: { $implicit: item }" />
             }
@@ -143,13 +143,13 @@
     </tbody>
   </table>
 } @else {
-  <div class="oib-grey-container" [translate]="label(items().length !== 0 ? 'none-match' : 'none')"></div>
+  <div class="oi-grey-container" [translate]="label(items().length !== 0 ? 'none-match' : 'none')"></div>
 }
 
 @if (itemsPage.totalElements) {
   <div class="d-flex flex-row-reverse">
     <div [class]="itemsPage.totalPages > 1 ? 'ms-2' : ''">
-      <oib-pagination [page]="itemsPage" (pageChanged)="changePage($event)" />
+      <oi-pagination [page]="itemsPage" (pageChanged)="changePage($event)" />
     </div>
   </div>
 }

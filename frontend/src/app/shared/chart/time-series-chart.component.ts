@@ -19,10 +19,13 @@ import uPlot from 'uplot';
 
 import { CurrentUserService } from '../current-user.service';
 import { formatDateTime } from '../datetime.pipe';
+import { ThemeService } from '../theme.service';
 import { ChartData, ChartMarker, ChartUnit, formatChartValue, OTHERS_COLOR, SERIES_COLORS } from './chart';
 
-const AXIS_COLOR = '#6c757d';
-const GRID_COLOR = '#e9ecef';
+/** A color of the theme, as uPlot draws on a canvas which does not read the CSS variables */
+function themeColor(element: HTMLElement, token: string): string {
+  return getComputedStyle(element).getPropertyValue(token).trim();
+}
 
 /** Shows the configuration changes as vertical marks on the time axis, their description as tooltip */
 function markersPlugin(markers: Array<ChartMarker>): uPlot.Plugin {
@@ -32,7 +35,7 @@ function markersPlugin(markers: Array<ChartMarker>): uPlot.Plugin {
       init: plot => {
         elements = markers.map(marker => {
           const element = document.createElement('div');
-          element.className = 'oib-chart-marker';
+          element.className = 'oi-chart-marker';
           element.title = marker.label;
           element.setAttribute('aria-label', marker.label);
           element.setAttribute('role', 'img');
@@ -57,14 +60,14 @@ function markersPlugin(markers: Array<ChartMarker>): uPlot.Plugin {
  * instants in the timezone of the user.
  */
 @Component({
-  selector: 'oib-time-series-chart',
+  selector: 'oi-time-series-chart',
   template: `
-    <div class="oib-chart">
-      <h6 class="oib-chart-title">{{ title() }}</h6>
+    <div class="oi-chart">
+      <h6 class="oi-chart-title">{{ title() }}</h6>
       @if (empty()) {
-        <div class="oib-chart-empty text-muted" [style.height.px]="height()" translate="chart.no-data"></div>
+        <div class="oi-chart-empty text-muted" [style.height.px]="height()" translate="chart.no-data"></div>
       } @else {
-        <div #plot class="oib-chart-plot" role="figure" [attr.aria-label]="title()"></div>
+        <div #plot class="oi-chart-plot" role="figure" [attr.aria-label]="title()"></div>
       }
     </div>
   `,
@@ -77,6 +80,7 @@ function markersPlugin(markers: Array<ChartMarker>): uPlot.Plugin {
 export class TimeSeriesChartComponent {
   private readonly locale = inject(LOCALE_ID);
   private readonly timezone = inject(CurrentUserService).getTimezone();
+  private readonly themeService = inject(ThemeService);
 
   readonly title = input.required<string>();
   readonly data = input.required<ChartData>();
@@ -103,6 +107,8 @@ export class TimeSeriesChartComponent {
       const markers = this.markers();
       const height = this.height();
       const steps = this.steps();
+      // drawn again in the colors of another theme
+      this.themeService.dark();
       untracked(() => this.render(element, data, unit, range, markers, height, steps));
     });
     inject(DestroyRef).onDestroy(() => {
@@ -133,6 +139,8 @@ export class TimeSeriesChartComponent {
     const locale = this.locale === 'en' ? 'en-GB' : this.locale;
     const formatValue = (value: number | null) => formatChartValue(value, unit, locale);
     const paths = steps ? uPlot.paths.stepped!({ align: 1 }) : undefined;
+    const axisColor = themeColor(element, '--oib-color-ink-500');
+    const gridColor = themeColor(element, '--oib-color-border');
     const options: uPlot.Options = {
       width: element.clientWidth,
       height,
@@ -150,16 +158,16 @@ export class TimeSeriesChartComponent {
       },
       axes: [
         {
-          stroke: AXIS_COLOR,
-          grid: { stroke: GRID_COLOR, width: 1 },
-          ticks: { stroke: GRID_COLOR, width: 1 },
+          stroke: axisColor,
+          grid: { stroke: gridColor, width: 1 },
+          ticks: { stroke: gridColor, width: 1 },
           values: (_plot, splits) => splits.map(time => this.formatTick(time, locale))
         },
         {
-          stroke: AXIS_COLOR,
+          stroke: axisColor,
           size: 70,
-          grid: { stroke: GRID_COLOR, width: 1 },
-          ticks: { stroke: GRID_COLOR, width: 1 },
+          grid: { stroke: gridColor, width: 1 },
+          ticks: { stroke: gridColor, width: 1 },
           values: (_plot, splits) => splits.map(value => formatValue(value))
         }
       ],

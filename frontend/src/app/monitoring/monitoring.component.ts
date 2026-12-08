@@ -74,7 +74,7 @@ function entitiesOf<T>(periods: Array<T>, idOf: (period: T) => string, names: Ma
  * audit trail are shown as markers on the time axis.
  */
 @Component({
-  selector: 'oib-monitoring',
+  selector: 'oi-monitoring',
   templateUrl: './monitoring.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslateDirective, MetricsRangeComponent, TimeSeriesChartComponent]

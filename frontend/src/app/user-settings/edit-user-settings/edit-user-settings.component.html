@@ -1,53 +1,61 @@
-@if (editedUserSettings(); as editedUser) {
-  <div class="row justify-content-center">
-    <div class="col-lg-6 col-md-8">
-      <h1>{{ editedUser.login }}</h1>
-      <div class="d-flex">
-        <div class="me-4 text-center">
-          <div class="mb-2 fa-regular fa-circle-user user-avatar" aria-hidden="true"></div>
-          <div class="lead mb-2" translate="user-settings.edit-user-settings.login" [translateParams]="{ login: editedUser.login }"></div>
-          <div>
-            <button
-              type="button"
-              class="btn btn-outline-secondary"
-              id="open-change-password-modal-button"
-              (click)="openChangePasswordModal()"
-              translate="user-settings.edit-user-settings.change-password"
-            ></button>
-          </div>
-        </div>
-        <div class="flex-grow-1">
-          <form [formGroup]="form" id="form" (ngSubmit)="save()">
-            <div class="form-group">
-              <label class="form-label" for="first-name" translate="user-settings.edit-user-settings.first-name"></label>
-              <input formControlName="firstName" class="form-control" id="first-name" />
-              <val-errors controlName="firstName" />
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="last-name" translate="user-settings.edit-user-settings.last-name"></label>
-              <input formControlName="lastName" class="form-control" id="last-name" />
-              <val-errors controlName="lastName" />
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="timezone" translate="user-settings.edit-user-settings.timezone"></label>
-              <input id="timezone" class="form-control" formControlName="timezone" [ngbTypeahead]="timezoneTypeahead" [editable]="false" />
-              <val-errors controlName="timezone" />
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="language" translate="user-settings.edit-user-settings.language"></label>
-              <select formControlName="language" class="form-select" id="language">
-                @for (lang of languages; track lang) {
-                  <option [value]="lang">{{ languageDisplayName(lang) }}</option>
-                }
-              </select>
-              <val-errors controlName="language" />
-            </div>
-          </form>
-          <div class="form-group text-end">
-            <button type="submit" [oib-save-button]="state" form="form"></button>
-          </div>
-        </div>
+<div class="modal-header">
+  <h4 class="modal-title" translate="nav.account.settings"></h4>
+  <button type="button" class="btn-close" [attr.aria-label]="'common.close' | translate" (click)="cancel()"></button>
+</div>
+<div class="modal-body">
+  @if (editedUserSettings(); as editedUser) {
+    <div class="d-flex gap-4">
+      <div class="text-center">
+        <div class="mb-2 fa-regular fa-circle-user user-avatar" aria-hidden="true"></div>
+        <div class="mb-2 fw-bold" translate="user-settings.edit-user-settings.login" [translateParams]="{ login: editedUser.login }"></div>
+        <button
+          type="button"
+          class="btn btn-outline-secondary btn-sm"
+          id="open-change-password-modal-button"
+          (click)="openChangePasswordModal()"
+          translate="user-settings.edit-user-settings.change-password"
+        ></button>
       </div>
+      <form class="flex-grow-1" [formGroup]="form" id="user-settings-form" (ngSubmit)="save()">
+        <div class="form-group">
+          <label class="form-label" for="first-name" translate="user-settings.edit-user-settings.first-name"></label>
+          <input formControlName="firstName" class="form-control" id="first-name" />
+          <val-errors controlName="firstName" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="last-name" translate="user-settings.edit-user-settings.last-name"></label>
+          <input formControlName="lastName" class="form-control" id="last-name" />
+          <val-errors controlName="lastName" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="timezone" translate="user-settings.edit-user-settings.timezone"></label>
+          <input id="timezone" class="form-control" formControlName="timezone" [ngbTypeahead]="timezoneTypeahead" [editable]="false" />
+          <val-errors controlName="timezone" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="language" translate="user-settings.edit-user-settings.language"></label>
+          <select formControlName="language" class="form-select" id="language">
+            @for (lang of languages; track lang) {
+              <option [value]="lang">{{ languageDisplayName(lang) }}</option>
+            }
+          </select>
+          <val-errors controlName="language" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="theme" translate="user-settings.edit-user-settings.theme"></label>
+          <select formControlName="theme" class="form-select" id="theme">
+            @for (theme of themes; track theme) {
+              <option [value]="theme">{{ 'enums.themes.' + theme | translate }}</option>
+            }
+          </select>
+        </div>
+      </form>
     </div>
+  }
+</div>
+<div class="modal-footer">
+  <div class="btn-group">
+    <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel"></button>
+    <button type="submit" [oi-save-button]="state" form="user-settings-form"></button>
   </div>
-}
+</div>

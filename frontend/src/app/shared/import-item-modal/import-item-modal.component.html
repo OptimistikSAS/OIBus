@@ -92,6 +92,7 @@
 <input #fileInput (change)="onImportClick($event)" id="file" type="file" accept=".csv" class="d-none" />
 <div class="modal-footer">
   <div class="btn-group">
+    <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-button"></button>
     <button
       type="button"
       class="btn btn-primary"
@@ -100,6 +101,5 @@
       translate="common.save"
       id="save-button"
     ></button>
-    <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-button"></button>
   </div>
 </div>

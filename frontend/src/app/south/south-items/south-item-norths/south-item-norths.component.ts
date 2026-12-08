@@ -31,6 +31,7 @@ import { OIBUS_FORM_MODE } from '../../../shared/form/oibus-form-mode.token';
 import { OIBusObjectFormControlComponent } from '../../../shared/form/oibus-object-form-control/oibus-object-form-control.component';
 import { OIBusSettingsSummaryComponent } from '../../../shared/form/oibus-settings-summary/oibus-settings-summary.component';
 import { SettingSummary, summarizeSettings } from '../../../shared/form/oibus-settings-summary/settings-summary';
+import { RequiredFieldDirective } from '../../../shared/form/required-field.directive';
 import { ModalService } from '../../../shared/modal.service';
 import { NotificationService } from '../../../shared/notification.service';
 import { OIBusNorthTypeEnumPipe } from '../../../shared/oibus-north-type-enum.pipe';
@@ -79,7 +80,7 @@ const groupOf = (item: SouthConnectorItemDTO | SouthConnectorItemCommandDTO): { 
  * transformer, for every item it sends.
  */
 @Component({
-  selector: 'oib-south-item-norths',
+  selector: 'oi-south-item-norths',
   templateUrl: './south-item-norths.component.html',
   styleUrls: [
     './south-item-norths.component.scss',
@@ -90,6 +91,7 @@ const groupOf = (item: SouthConnectorItemDTO | SouthConnectorItemCommandDTO): { 
   imports: [
     NgTemplateOutlet,
     ReactiveFormsModule,
+    RequiredFieldDirective,
     TranslateDirective,
     TranslatePipe,
     OIBusObjectFormControlComponent,

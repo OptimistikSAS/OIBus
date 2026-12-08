@@ -21,7 +21,7 @@ import { getItemSettingsAttribute, summarizeSouthItem, toSouthItemSummaryValues 
  * user test it, raw or through the transformer of a North its data is sent to. Closes when the user chooses to edit the item, so that the opener opens the edit modal.
  */
 @Component({
-  selector: 'oib-view-south-item-modal',
+  selector: 'oi-view-south-item-modal',
   templateUrl: './view-south-item-modal.component.html',
   styleUrl: './view-south-item-modal.component.scss',
   imports: [

@@ -1,8 +1,12 @@
-<div ngbDropdown class="w-100" (openChange)="onOpenChange($event)">
+<div ngbDropdown #dropdown="ngbDropdown" class="w-100" (openChange)="onOpenChange($event)">
   <button
     type="button"
     class="form-select w-100 text-start"
     [id]="inputId()"
+    role="combobox"
+    [attr.aria-controls]="inputId() + '-options'"
+    [attr.aria-expanded]="dropdown.isOpen()"
+    [attr.aria-required]="required() ? 'true' : null"
     [disabled]="disabled()"
     [class.text-body-secondary]="selectedName() === null"
     ngbDropdownToggle
@@ -20,7 +24,7 @@
       }
     </span>
   </button>
-  <div ngbDropdownMenu class="w-100" [attr.aria-labelledby]="inputId()">
+  <div ngbDropdownMenu class="w-100" [id]="inputId() + '-options'" [attr.aria-labelledby]="inputId()">
     @if (noneLabel(); as noneLabel) {
       <button type="button" ngbDropdownItem [class.active]="selectedId() === null" (click)="select(null)">
         {{ noneLabel | translate }}

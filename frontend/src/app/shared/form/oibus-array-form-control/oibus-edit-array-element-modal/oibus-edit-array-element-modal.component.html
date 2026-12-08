@@ -5,9 +5,9 @@
 <div class="modal-body">
   @if (elementManifest(); as elementManifest) {
     <form [id]="'edit-array-element-form-' + elementManifest.key" [formGroup]="form" (ngSubmit)="submit()">
-      <h5 class="oib-section-title" [translate]="elementManifest.translationKey"></h5>
+      <h5 class="oi-section-title" [translate]="elementManifest.translationKey"></h5>
       <ng-container [formGroupName]="elementManifest.key">
-        <oib-oibus-object-form-control
+        <oi-oibus-object-form-control
           [scanModes]="scanModes()"
           [certificates]="certificates()"
           [group]="asFormGroup(form.controls[elementManifest.key])"
@@ -20,15 +20,15 @@
 </div>
 <div class="modal-footer">
   <div class="btn-group">
+    <button type="button" class="btn btn-cancel" (click)="dismiss()" translate="common.cancel" id="cancel-button"></button>
     @if (elementManifest(); as elementManifest) {
       <button
         type="submit"
-        [oib-save-button]="state"
+        [oi-save-button]="state"
         [form]="'edit-array-element-form-' + elementManifest.key"
         translationKey="common.ok"
         iconClass="fa-check"
       ></button>
     }
-    <button type="button" class="btn btn-cancel" (click)="dismiss()" translate="common.cancel" id="cancel-button"></button>
   </div>
 </div>

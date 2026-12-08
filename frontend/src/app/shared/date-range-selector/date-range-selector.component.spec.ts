@@ -13,10 +13,10 @@ import { provideNgbConfigTesting } from '../form/oi-ngb-testing';
 import { DateRange, DateRangeSelectorComponent } from './date-range-selector.component';
 
 @Component({
-  selector: 'oib-test-date-range-selector-host-component',
+  selector: 'oi-test-date-range-selector-host-component',
   template: `
     <form [formGroup]="testForm">
-      <oib-date-range-selector
+      <oi-date-range-selector
         formControlName="dateRange"
         [startLabel]="startLabel()"
         [endLabel]="endLabel()"
@@ -44,7 +44,7 @@ class DateRangeSelectorComponentTester {
   readonly rangeType = this.root.getByLabelText('Date Range');
   readonly options = this.rangeType.getByRole('option');
   readonly summary = this.root.getByCss('.range-summary');
-  readonly datetimepickers = this.root.getByCss('oib-datetimepicker');
+  readonly datetimepickers = this.root.getByCss('oi-datetimepicker');
   readonly start = this.datetimepickers.nth(0);
   readonly end = this.datetimepickers.nth(1);
 

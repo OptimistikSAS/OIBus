@@ -6,9 +6,8 @@ import { NgbPaginationModule } from '@ng-bootstrap/ng-bootstrap';
 import { Page } from '@oibus/shared/common/types';
 
 @Component({
-  selector: 'oib-pagination',
+  selector: 'oi-pagination',
   templateUrl: './pagination.component.html',
-  styleUrl: './pagination.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [NgbPaginationModule]
 })

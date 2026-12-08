@@ -31,7 +31,7 @@ import { UnsavedChangesConfirmationService } from '../../../shared/unsaved-chang
 import { getScanModeAttribute } from '../south-item-summary';
 
 @Component({
-  selector: 'oib-edit-south-item-group-modal',
+  selector: 'oi-edit-south-item-group-modal',
   templateUrl: './edit-south-item-group-modal.component.html',
   styleUrl: './edit-south-item-group-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

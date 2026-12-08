@@ -11,7 +11,7 @@ import { UsagesModalComponent } from './usages-modal.component';
  * opening the details in a modal. Nothing while the usages are loaded, and a mention when they could not be.
  */
 @Component({
-  selector: 'oib-usage-summary',
+  selector: 'oi-usage-summary',
   templateUrl: './usage-summary.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslateDirective, TranslatePipe]

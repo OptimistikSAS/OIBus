@@ -18,7 +18,7 @@ class PreviewWorkflowModalComponentTester {
   readonly fixture = TestBed.createComponent(PreviewWorkflowModalComponent);
   readonly root = page.elementLocator(this.fixture.nativeElement);
   readonly title = this.root.getByRole('heading', { level: 4 });
-  readonly spinner = this.root.getByCss('oib-loading-spinner');
+  readonly spinner = this.root.getByCss('oi-loading-spinner');
   readonly runCounts = this.root.getByCss('#run-payload-counts');
   readonly none = this.root.getByCss('#preview-none');
   readonly rows = this.root.getByCss('tbody tr');

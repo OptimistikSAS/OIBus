@@ -8,7 +8,7 @@ import { provideI18nTesting } from '../../../i18n/mock-i18n';
 import { FilterSummaryComponent } from './filter-summary.component';
 
 @Component({
-  template: `<oib-filter-summary [shown]="2" [total]="5" [filtered]="filtered()" (resetFilters)="reset()" />`,
+  template: `<oi-filter-summary [shown]="2" [total]="5" [filtered]="filtered()" (resetFilters)="reset()" />`,
   imports: [FilterSummaryComponent],
   changeDetection: ChangeDetectionStrategy.OnPush
 })

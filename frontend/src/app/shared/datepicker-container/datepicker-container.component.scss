@@ -1,0 +1,12 @@
+// the button opening a datepicker, at the end of its field: the tinted blue of the actions
+.datepicker-toggle {
+  border: 1px solid var(--oib-color-border-input);
+  border-left: 0;
+  background-color: var(--oib-color-action);
+  color: var(--oib-color-action-ink);
+
+  &:hover {
+    background-color: var(--oib-color-action-hover);
+    color: var(--oib-color-action-ink);
+  }
+}

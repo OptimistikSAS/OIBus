@@ -1,20 +1,33 @@
-@import '../../../common';
-
-// Between the modal header and body: a light band, as the footer of the modal
+// Between the modal header and body: the steps as numbered pills, the current one on the accent tint, those with errors in red
 .modal-steps {
-  background-color: $veryLightGrey;
+  padding: 8px 24px !important;
+  background-color: var(--oib-color-surface);
+  border-bottom: 1px solid var(--oib-color-border);
+  gap: 4px 8px !important;
 }
 
 .modal-step {
   display: flex;
   align-items: center;
-  gap: 0.375rem;
-  color: $darkGrey;
+  gap: 8px;
+  padding: 4px 12px 4px 4px !important;
+  border-radius: var(--oib-radius-pill);
+  color: var(--oib-color-ink-700);
+  font-size: var(--oib-text-sm);
+  font-weight: 500;
   text-decoration: none;
 
   &:hover,
   &:focus {
-    color: $darkGrey;
+    color: var(--oib-color-ink-900);
+    background-color: var(--oib-color-surface-hover);
+    text-decoration: none;
+  }
+
+  // a step which cannot be opened yet
+  &:disabled {
+    color: var(--oib-color-ink-500);
+    opacity: 0.6;
   }
 }
 
@@ -22,20 +35,27 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
-  border: 1px solid $mediumGrey;
-  font-size: 0.8125rem;
+  border: 1px solid var(--oib-color-secondary-border);
+  font-family: var(--oib-font-mono);
+  font-size: var(--oib-text-xs);
 }
 
 .modal-step-current {
-  font-weight: 600;
+  &,
+  &:hover,
+  &:focus {
+    background-color: var(--oib-color-accent-tint);
+    color: var(--oib-color-accent-ink);
+    font-weight: 700;
+  }
 
   .modal-step-number {
-    background-color: $electricBlue;
-    border-color: $electricBlue;
-    color: var(--bs-white);
+    background-color: var(--oib-color-accent);
+    border-color: var(--oib-color-accent);
+    color: var(--oib-color-on-accent);
   }
 }
 
@@ -43,12 +63,12 @@
   &,
   &:hover,
   &:focus {
-    color: var(--bs-danger);
+    color: var(--oib-color-danger-ink);
   }
 
   .modal-step-number {
-    background-color: var(--bs-danger);
-    border-color: var(--bs-danger);
-    color: var(--bs-white);
+    background-color: var(--oib-color-danger);
+    border-color: var(--oib-color-danger);
+    color: #ffffff;
   }
 }

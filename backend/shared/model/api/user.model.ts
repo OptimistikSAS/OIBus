@@ -1,4 +1,4 @@
-import { BaseEntity, Language, Timezone } from '../common/types';
+import { BaseEntity, Language, Theme, Timezone } from '../common/types';
 
 /**
  * Data Transfer Object for a user.
@@ -43,6 +43,12 @@ export interface UserDTO extends BaseEntity {
    * @example "Europe/Paris"
    */
   timezone: Timezone;
+
+  /**
+   * The color theme of the interface for the user: light, dark, or the one of their operating system.
+   * @example "light"
+   */
+  theme: Theme;
 
   /**
    * The friendly display name of the user.
@@ -101,6 +107,12 @@ export interface UserCommandDTO {
    * @example "Europe/Paris"
    */
   timezone: Timezone;
+
+  /**
+   * The color theme of the interface for the user: light, dark, or the one of their operating system.
+   * @example "light"
+   */
+  theme: Theme;
 }
 
 /**

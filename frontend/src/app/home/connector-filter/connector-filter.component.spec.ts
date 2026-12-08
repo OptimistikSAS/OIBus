@@ -13,7 +13,7 @@ import { SOUTH_FILTER_PARAMS } from './connector-filter';
 import { ConnectorFilterComponent } from './connector-filter.component';
 
 @Component({
-  template: `<oib-connector-filter side="south" [params]="params" [connectors]="souths" />`,
+  template: `<oi-connector-filter side="south" [params]="params" [connectors]="souths" />`,
   imports: [ConnectorFilterComponent],
   providers: [UrlState],
   changeDetection: ChangeDetectionStrategy.OnPush

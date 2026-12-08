@@ -16,7 +16,7 @@ const FIELD_SAMPLE_SIZE = 100;
  * the field is processed.
  */
 @Component({
-  selector: 'oib-workflow-records-preview',
+  selector: 'oi-workflow-records-preview',
   templateUrl: './workflow-records-preview.component.html',
   styleUrl: './workflow-records-preview.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

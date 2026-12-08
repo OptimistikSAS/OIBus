@@ -16,7 +16,7 @@ import { trackControl } from '../tracked-control';
  * opening the modal where they are set up and tested on the first values of the field - those of the last transformer test.
  */
 @Component({
-  selector: 'oib-oibus-field-process-form-control',
+  selector: 'oi-oibus-field-process-form-control',
   templateUrl: './oibus-field-process-form-control.component.html',
   styleUrl: './oibus-field-process-form-control.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

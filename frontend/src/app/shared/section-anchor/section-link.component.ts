@@ -10,7 +10,7 @@ import { TranslatePipe } from '@ngx-translate/core';
  * and the filters of the page, can be shared to show the section.
  */
 @Component({
-  selector: 'oib-section-link',
+  selector: 'oi-section-link',
   template: `<a
     class="section-link text-secondary ms-2"
     [routerLink]="[]"

@@ -9,7 +9,7 @@ import { provideI18nTesting } from '../../../../i18n/mock-i18n';
 import { DayOfWeekSelectorComponent } from './day-of-week-selector.component';
 
 @Component({
-  template: `<oib-day-of-week-selector [formControl]="control" />`,
+  template: `<oi-day-of-week-selector [formControl]="control" />`,
   imports: [DayOfWeekSelectorComponent, ReactiveFormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush
 })

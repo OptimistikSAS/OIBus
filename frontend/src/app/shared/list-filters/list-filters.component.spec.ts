@@ -9,7 +9,7 @@ import { provideI18nTesting } from '../../../i18n/mock-i18n';
 import { FilterGroup, ListFiltersComponent, translatedChips } from './list-filters.component';
 
 @Component({
-  template: `<oib-list-filters
+  template: `<oi-list-filters
     [searchControl]="search"
     searchPlaceholder="engine.scan-mode.search"
     [shown]="1"

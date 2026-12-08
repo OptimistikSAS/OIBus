@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
-import { of, Subject, throwError } from 'rxjs';
+import { EMPTY, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
@@ -11,6 +11,7 @@ import { provideI18nTesting } from '../../i18n/mock-i18n';
 import testData from '../../test/test-data';
 import { catchUnhandledErrors } from '../../test/unhandled-errors';
 import { createMock, MockObject } from '../../test/vitest-create-mock';
+import { NorthEditorService } from '../north/north-editor.service';
 import { CertificateService } from '../services/certificate.service';
 import { EngineService } from '../services/engine.service';
 import { HistoryQueryService } from '../services/history-query.service';
@@ -19,6 +20,7 @@ import { SouthConnectorService } from '../services/south-connector.service';
 import { provideCurrentUser } from '../shared/current-user-testing';
 import { NotificationService } from '../shared/notification.service';
 import { METRICS_REFRESH_INTERVAL_MS } from '../shared/polling';
+import { SouthEditorService } from '../south/south-editor.service';
 import { HomeComponent } from './home.component';
 
 class HomeComponentTester {
@@ -49,6 +51,8 @@ describe('HomeComponent', () => {
   let certificateService: MockObject<CertificateService>;
   let historyQueryService: MockObject<HistoryQueryService>;
   let notificationService: MockObject<NotificationService>;
+  let southEditor: MockObject<SouthEditorService>;
+  let northEditor: MockObject<NorthEditorService>;
 
   // the second connector of each list is disabled
   const [north1, north2] = testData.north.listLight;
@@ -66,6 +70,10 @@ describe('HomeComponent', () => {
     certificateService = createMock(CertificateService);
     historyQueryService = createMock(HistoryQueryService);
     notificationService = createMock(NotificationService);
+    southEditor = createMock(SouthEditorService);
+    northEditor = createMock(NorthEditorService);
+    southEditor.open.mockReturnValue(EMPTY);
+    northEditor.open.mockReturnValue(EMPTY);
     historyQueryService.list.mockReturnValue(of(testData.historyQueries.listLight));
     certificateService.list.mockReturnValue(of([]));
     engineService.getHomeMetrics.mockReturnValue(of(homeMetrics));
@@ -84,7 +92,9 @@ describe('HomeComponent', () => {
         { provide: EngineService, useValue: engineService },
         { provide: CertificateService, useValue: certificateService },
         { provide: HistoryQueryService, useValue: historyQueryService },
-        { provide: NotificationService, useValue: notificationService }
+        { provide: NotificationService, useValue: notificationService },
+        { provide: SouthEditorService, useValue: southEditor },
+        { provide: NorthEditorService, useValue: northEditor }
       ]
     });
   });
@@ -243,8 +253,10 @@ describe('HomeComponent', () => {
     const tester = new HomeComponentTester();
 
     await expect.element(tester.empty).toMatchTextContent('Set up your first data flow');
-    await expect.element(tester.createSouth).toHaveAttribute('href', '/south/create');
-    await expect.element(tester.createNorth).toHaveAttribute('href', '/north/create');
+    await tester.createSouth.click();
+    expect(southEditor.open).toHaveBeenCalledWith();
+    await tester.createNorth.click();
+    expect(northEditor.open).toHaveBeenCalledWith();
     await expect.element(tester.flowTitle).not.toBeInTheDocument();
     await expect.element(tester.engineCard).toBeInTheDocument();
   });

@@ -322,7 +322,7 @@
               <div class="nested-attributes-path" [innerHTML]="nestedAttributesPath()"></div>
             }
           </div>
-          <oib-manifest-attributes-array
+          <oi-manifest-attributes-array
             [label]="attribute()?.translationKey || '' | translate"
             [control]="attributesControl"
             [contextPath]="nestedAttributesContext()"
@@ -375,7 +375,7 @@
               <div class="nested-attributes-path" [innerHTML]="nestedAttributesPath()"></div>
             }
           </div>
-          <oib-manifest-attributes-array
+          <oi-manifest-attributes-array
             [control]="attributesControl"
             [label]="attribute()?.translationKey || '' | translate"
             [contextPath]="nestedAttributesContext()"
@@ -397,7 +397,7 @@
 </div>
 <div class="modal-footer d-flex justify-content-end">
   <div class="btn-group">
-    <button type="submit" [oib-save-button]="state" [form]="uniqueFormId()"></button>
     <button type="button" class="btn btn-cancel" (click)="dismiss()" translate="common.close" id="cancel-button"></button>
+    <button type="submit" [oi-save-button]="state" [form]="uniqueFormId()"></button>
   </div>
 </div>

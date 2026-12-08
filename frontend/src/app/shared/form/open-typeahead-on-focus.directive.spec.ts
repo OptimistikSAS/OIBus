@@ -18,7 +18,7 @@ class UserService {
 }
 
 @Component({
-  selector: 'oib-test-open-typeahead-on-focus-component',
+  selector: 'oi-test-open-typeahead-on-focus-component',
   template: '<input [ngbTypeahead]="search" [formControl]="name"/>',
   imports: [ReactiveFormsModule, NgbTypeahead, OpenTypeaheadOnFocusDirective],
   changeDetection: ChangeDetectionStrategy.OnPush

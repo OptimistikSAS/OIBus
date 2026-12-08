@@ -1,7 +1,7 @@
 <div>
-  <section class="oib-panel">
+  <section class="oi-panel">
     <div class="p-3">
-      <oib-metrics-range [range]="range()" [loading]="loading()" (rangeChange)="changeRange($event)" />
+      <oi-metrics-range [range]="range()" [loading]="loading()" (rangeChange)="changeRange($event)" />
       @if (truncatedMarkers(); as count) {
         <div class="form-text mt-2" id="truncated-markers" translate="monitoring.truncated-markers" [translateParams]="{ count }"></div>
       }
@@ -10,14 +10,14 @@
 
   @if (timeRange(); as timeRange) {
     @for (section of sections(); track section.key) {
-      <section class="oib-panel" [id]="section.key + '-section'">
-        <div class="oib-section-title">
+      <section class="oi-panel" [id]="section.key + '-section'">
+        <div class="oi-section-title">
           <h5 [translate]="'monitoring.sections.' + section.key"></h5>
         </div>
         <div class="row">
           @for (chart of section.charts; track chart.key) {
             <div class="col-lg-6">
-              <oib-time-series-chart
+              <oi-time-series-chart
                 [title]="chart.title"
                 [data]="chart.data"
                 [unit]="chart.unit"
@@ -31,8 +31,8 @@
       </section>
     }
   } @else if (!loading()) {
-    <section class="oib-panel">
-      <div class="oib-grey-container empty" id="no-data" translate="chart.no-data"></div>
+    <section class="oi-panel">
+      <div class="oi-grey-container empty" id="no-data" translate="chart.no-data"></div>
     </section>
   }
 </div>

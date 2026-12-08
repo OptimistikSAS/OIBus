@@ -300,7 +300,8 @@ describe('Config Transfer Builder Service', () => {
         lastName: user.lastName,
         email: user.email,
         language: user.language,
-        timezone: user.timezone
+        timezone: user.timezone,
+        theme: user.theme
       }))
     );
   });

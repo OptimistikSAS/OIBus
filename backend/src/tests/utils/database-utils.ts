@@ -587,6 +587,7 @@ const createUser = async (database: knex.Knex, user: User) => {
       email: user.email,
       language: user.language,
       timezone: user.timezone,
+      theme: user.theme,
       created_by: user.createdBy,
       updated_by: user.updatedBy,
       created_at: user.createdAt,

@@ -8,7 +8,7 @@ import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
  * of the items, importing, exporting and deleting all of them.
  */
 @Component({
-  selector: 'oib-items-menu',
+  selector: 'oi-items-menu',
   templateUrl: './items-menu.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslateDirective, TranslatePipe, NgbDropdown, NgbDropdownToggle, NgbDropdownMenu, NgbDropdownItem, NgbDropdownButtonItem]

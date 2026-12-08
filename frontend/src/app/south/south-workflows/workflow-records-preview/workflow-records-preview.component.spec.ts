@@ -16,7 +16,7 @@ class WorkflowRecordsPreviewComponentTester {
   readonly none = this.root.getByCss('.records-none');
   readonly headers = this.root.getByCss('thead th');
   readonly rows = this.root.getByCss('tbody tr');
-  readonly pagination = this.root.getByCss('oib-pagination');
+  readonly pagination = this.root.getByCss('oi-pagination');
   readonly processButtons = this.root.getByCss('.process-field');
 
   show(records: Array<OIBusRecord>, pageSize?: number) {

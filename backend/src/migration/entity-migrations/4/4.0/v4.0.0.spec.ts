@@ -34,6 +34,7 @@ import {
   addRegistrationTokenRefresh,
   addTrustedCertificates,
   addTrustedServerEntries,
+  addUserTheme,
   convertFieldProcessesToOperations,
   convertFileWriterLinks,
   convertOIAnalyticsSouths,
@@ -5626,6 +5627,37 @@ describe('Entity migration v4.0.0: flagDefaultPasswords', () => {
 
     assert.ok(!(await columnNames(db, 'users')).includes('must_change_password'));
     assert.strictEqual((await db('users').select('id')).length, 3);
+  });
+});
+
+describe('Entity migration v4.0.0: addUserTheme', () => {
+  const harness = createMigrationSchemaHarness({
+    buildSchema: db => buildSchemaBeforeStep(addUserTheme, db)
+  });
+  let db: Knex;
+
+  before(() => harness.before());
+  after(() => harness.after());
+
+  beforeEach(async () => {
+    await harness.beforeEach();
+    db = harness.getDb();
+    await db('users').insert([{ id: 'admin-id', login: 'admin', password: 'hash' }]);
+  });
+  afterEach(() => harness.afterEach());
+
+  it('should give the light theme to the existing users', async () => {
+    await addUserTheme(db);
+
+    assert.deepStrictEqual(await db('users').select('id', 'theme'), [{ id: 'admin-id', theme: 'light' }]);
+  });
+
+  it('should drop the column on down', async () => {
+    await runStepsFrom(addUserTheme, db);
+    await down(db);
+
+    assert.ok(!(await columnNames(db, 'users')).includes('theme'));
+    assert.strictEqual((await db('users').select('id')).length, 1);
   });
 });
 

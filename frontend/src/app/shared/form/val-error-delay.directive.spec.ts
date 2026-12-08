@@ -7,7 +7,7 @@ import { page } from 'vitest/browser';
 import { ValErrorDelayDirective } from './val-error-delay.directive';
 
 @Component({
-  selector: 'oib-test-val-error-delay-component',
+  selector: 'oi-test-val-error-delay-component',
   template: '<val-errors>@if (showError()) {<div>test</div>}</val-errors>',
   imports: [ValErrorDelayDirective],
   changeDetection: ChangeDetectionStrategy.OnPush

@@ -31,7 +31,7 @@ interface ItemsDiscoveryState {
  * again a moment after the mapping stops changing.
  */
 @Component({
-  selector: 'oib-add-items-step',
+  selector: 'oi-add-items-step',
   templateUrl: './add-items-step.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslateDirective, ItemFieldMappingFormComponent, DiscoveredItemsReviewComponent]

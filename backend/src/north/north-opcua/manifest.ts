@@ -198,10 +198,9 @@ const manifest: NorthConnectorManifest = {
       },
       {
         type: 'certificate',
-        key: 'certificateId',
-        translationKey: 'configuration.oibus.manifest.north.opcua.certificate-id',
-        purpose: 'client-authentication',
-        keyTypes: ['rsa'],
+        key: 'trustedCertificateId',
+        translationKey: 'configuration.oibus.manifest.north.opcua.trusted-certificate-id',
+        purpose: 'trust',
         validators: [],
         displayProperties: {
           row: 2,
@@ -211,9 +210,10 @@ const manifest: NorthConnectorManifest = {
       },
       {
         type: 'certificate',
-        key: 'trustedCertificateId',
-        translationKey: 'configuration.oibus.manifest.north.opcua.trusted-certificate-id',
-        purpose: 'trust',
+        key: 'certificateId',
+        translationKey: 'configuration.oibus.manifest.north.opcua.certificate-id',
+        purpose: 'client-authentication',
+        keyTypes: ['rsa'],
         validators: [],
         displayProperties: {
           row: 2,

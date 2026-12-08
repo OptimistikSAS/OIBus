@@ -1,7 +1,16 @@
+// The design system: Roboto for everything, Roboto Mono for numerals, timestamps, identifiers and meta labels, shipped with OIBus
+@import '@fontsource/roboto/400.css';
+@import '@fontsource/roboto/500.css';
+@import '@fontsource/roboto/700.css';
+@import '@fontsource/roboto-mono/400.css';
+@import '@fontsource/roboto-mono/500.css';
+@import '@fontsource/roboto-mono/700.css';
+@import './design-tokens';
+
 html {
   // this sets the value of one rem, and is thus the base of all the relative sizings of Bootstrap:
-  // text, buttons, inputs, etc. are all sized relative to this unit.
-  font-size: 12px;
+  // text, buttons, inputs, etc. are all sized relative to this unit (the body size of the design system)
+  font-size: 13.5px;
 }
 
 // Font Awesome: only the solid and regular icon families are used
@@ -10,45 +19,24 @@ html {
 @import '@fortawesome/fontawesome-free/css/regular.css';
 @import './custom-bootstrap';
 
-:root {
-  --menu-background-color: #323e48;
-  --menu-active-color: #f5bb51;
-  --menu-height: 35px;
-}
-
-.oib-modal-content-list {
-  background-color: $veryLightGrey;
-  border-radius: 1rem;
-  width: 100%;
-  height: 90%;
-  color: $darkGrey;
-  padding: 1rem;
+// White blocks on a grey page: no edge, the blocks stand out by their ground
+body {
+  background-color: var(--oib-color-page);
 }
 
 // A section of a form (e.g. a step of the item modals): its title, with an accent mark, underlined across the whole width, and
 // any action on its right
-.oib-section-title {
+.oi-section-title {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-  margin: 1.75rem 0 1rem;
-  padding-bottom: 0.375rem;
-  border-bottom: 1px solid $mediumGrey;
-  font-size: 0.9375rem;
+  margin: 1.5rem 0 0.75rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--oib-color-border);
+  font-size: var(--oib-text-lg);
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: $darkGrey;
-
-  &::before {
-    content: '';
-    flex: none;
-    width: 0.25rem;
-    height: 1.125rem;
-    border-radius: 0.125rem;
-    background-color: $electricBlue;
-  }
+  color: var(--oib-color-ink-900);
 
   &:first-child {
     margin-top: 0;
@@ -62,18 +50,12 @@ html {
   }
 
   .btn {
-    letter-spacing: normal;
-    text-transform: none;
-  }
-
-  // the help icon is white, for the dark oib-box-title bars
-  oib-help .fa-question-circle {
-    color: $new-link-color !important;
+    font-size: var(--oib-text-sm);
   }
 }
 
 // The few metrics to look at first (e.g. the engine on the home page): small labels above large values, in columns set by the page
-.oib-key-metrics {
+.oi-key-metrics {
   display: grid;
   gap: 0.5rem 1rem;
   margin: 0;
@@ -93,16 +75,16 @@ html {
 
 // A read-only summary of settings (e.g. the review step of the item modals): they flow in columns, each one with its label above
 // its value; the long ones (code, tables) and the groups take the whole width
-.oib-summary {
+.oi-summary {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
   gap: 0.75rem 1.5rem;
   margin-bottom: 0;
 
   dt {
-    font-size: 0.8125rem;
-    font-weight: 600;
-    color: $new-link-color;
+    font-size: var(--oib-text-sm);
+    font-weight: 500;
+    color: var(--oib-color-ink-500);
   }
 
   dd {
@@ -111,70 +93,70 @@ html {
   }
 }
 
-.oib-summary-wide,
-.oib-summary-group {
+.oi-summary-wide,
+.oi-summary-group {
   grid-column: 1 / -1;
 }
 
-.oib-summary-group {
+.oi-summary-group {
   padding-left: 0.75rem;
-  border-left: 2px solid $mediumGrey;
+  border-left: 2px solid var(--oib-color-border-strong);
 }
 
-.oib-summary-group-title {
+.oi-summary-group-title {
   font-weight: 600;
   margin-bottom: 0.5rem;
 }
 
-.oib-summary-empty {
+.oi-summary-empty {
   color: var(--bs-secondary-color);
 }
 
 // A setting changed since the previous version (e.g. the saved item): highlighted, with its previous value under it
-.oib-summary-changed {
+.oi-summary-changed {
   margin: -0.25rem -0.5rem;
   padding: 0.25rem 0.5rem;
   border-radius: 0.375rem;
-  background-color: rgba($yellow, 0.12);
+  background-color: var(--oib-color-warning-tint);
 }
 
-.oib-summary-badge {
+.oi-summary-badge {
   padding: 0.0625rem 0.375rem;
   border-radius: 0.5rem;
-  background-color: $yellow;
-  color: $darkGrey;
+  background-color: var(--oib-color-brand-yellow);
+  color: var(--oib-color-secondary-ink-strong);
   font-size: 0.6875rem;
   font-weight: 600;
   vertical-align: middle;
 }
 
-.oib-summary-previous,
-.oib-summary-note {
+.oi-summary-previous,
+.oi-summary-note {
   margin-top: 0.125rem;
   font-size: 0.8125rem;
   color: var(--bs-secondary-color);
 }
 
 // A setting with an error: it can't be saved as it is
-.oib-summary-invalid {
+.oi-summary-invalid {
   dt,
   dd,
-  .oib-summary-empty {
+  .oi-summary-empty {
     color: var(--bs-danger);
   }
 }
 
-.oib-summary-code {
+.oi-summary-code {
   max-height: 12rem;
   margin: 0.25rem 0 0;
   padding: 0.5rem 0.75rem;
   border-radius: 0.375rem;
-  background-color: $veryLightGrey;
+  background-color: var(--oib-color-table-zebra);
   font-size: 0.8125rem;
   white-space: pre-wrap;
 }
 
-// a link button in an alert reads as the link of the alert, not as the white links of the oib-box-title bars
+// a link button in an alert reads as the link of the alert, not as the white links of the oi-box-title bars
 .alert .btn-link.alert-link {
   padding: 0;
   color: inherit;
@@ -183,9 +165,9 @@ html {
 
 // Shared by south-item-test and north-transformer-test: the chip of the collapsed test settings.
 // Specificity must beat the global .btn-link white (that rule targets buttons in the dark
-// oib-box-title bars; this chip sits on the light background of the modal instead)
+// oi-box-title bars; this chip sits on the light background of the modal instead)
 .btn-link.settings-summary-chip {
-  color: $darkGrey;
+  color: var(--oib-color-secondary-ink-strong);
   text-decoration: none;
 
   &:hover {
@@ -194,7 +176,7 @@ html {
 }
 
 .pipeline-transformer {
-  background-color: var(--bs-white);
+  background-color: var(--oib-color-surface);
   border: 1px solid var(--bs-border-color);
   border-radius: 0.25rem;
   padding: 0.5rem 0.75rem;
@@ -205,74 +187,12 @@ html {
   margin-top: 0.25rem;
 }
 
-.oib-modal-container-list:hover {
-  .oib-modal-content-list:hover {
-    background-color: $orange;
-    color: $darkGrey;
-  }
-}
-
-.module-button {
-  border: none;
-  width: 100%;
-  padding: 10px;
-  background-color: $lightGrey;
-  // becomes darker on hover
-  &:hover {
-    background-color: $mediumGrey;
-  }
-
-  &:active,
-  &:focus,
-  &:default {
-    box-shadow: none;
-  }
-}
-
-.oib-modal-category-image {
-  height: 3rem;
-  transform: translate(0%, 30%);
-}
-
-.oib-modal-image-block {
-  text-align: center;
-  color: $white;
-  border-radius: 12px;
-  background-color: $darkGrey;
-  width: 5rem;
-  height: 5rem;
-}
-
-.oib-block-title {
-  text-align: center;
-  color: $white;
-  border-radius: 1rem;
-  background-color: $darkGrey;
-  width: 4rem;
-  height: 3rem;
-}
-
-img.oib-title-image {
-  height: 2.5rem;
-}
-
-// container of the page title
-.oib-title-container {
-  display: flex;
-  color: $darkGrey;
-}
-
-.oib-title {
-  margin-top: 0.4rem;
-  margin-left: 1rem;
-}
-
-img.oib-image-header {
+img.oi-image-header {
   height: 1rem;
   margin-right: 0.3rem;
 }
 
-.oib-box-btn {
+.oi-box-btn {
   padding-bottom: 0.2rem;
 }
 
@@ -283,335 +203,295 @@ img.oib-image-header {
   }
 }
 
-// customization of the button of datepicker
-.datepicker-toggle {
-  border-top-right-radius: 1rem;
-  border-bottom-right-radius: 1rem;
-  background-color: $yellow;
-  color: $darkGrey;
-  border: 0;
-
-  &:hover {
-    border-top-right-radius: 1rem;
-    border-bottom-right-radius: 1rem;
-    background-color: $electricBlue;
-    color: $white;
-    border: 0;
-  }
-}
-
-// change to yellow when hover a day in the ngb-datepicker
+// the days of a datepicker: hovered in grey, selected in the accent
 .dropdown-menu.show {
   .btn-light {
-    color: $darkGrey;
+    color: var(--oib-color-ink-900);
   }
 
   .btn-light:hover {
-    background-color: $yellow;
+    background-color: var(--oib-color-surface-hover);
   }
 
   .btn-light:active,
   .bg-primary {
-    background-color: $electricBlue;
-    color: white;
-  }
-
-  .bg-primary {
-    background-color: $electricBlue;
+    background-color: var(--oib-color-accent);
     color: white;
   }
 }
 
 .ngb-dp-weekday.small {
-  color: $electricBlue;
+  color: var(--oib-color-accent-ink);
 }
 
-ngb-timepicker .ngb-tp-chevron::before {
-  border-color: $yellow !important;
-}
-
-ngb-timepicker .ngb-tp-chevron:hover::before {
-  border-color: $electricBlue !important;
-}
-
+ngb-timepicker .ngb-tp-chevron::before,
 .ngb-dp-navigation-chevron {
-  border-color: $orange !important;
+  border-color: var(--oib-color-ink-700) !important;
 }
 
+ngb-timepicker .ngb-tp-chevron:hover::before,
 .ngb-dp-arrow-btn:hover .ngb-dp-navigation-chevron {
-  border-color: $electricBlue !important;
+  border-color: var(--oib-color-accent) !important;
 }
 
-// container of the page + padding
-.oib-padded-container {
-  padding-left: 2rem;
-  padding-right: 2rem;
+// The page: 16px under the app bar, 20px on the sides, 12px between its blocks
+.oi-padded-container {
+  padding: var(--oib-gutter-page-top) var(--oib-gutter-page) 32px;
 
   h1 {
-    font-size: 24px;
-    font-weight: 500;
-    line-height: 1.1;
+    margin: 0;
+    font-size: var(--oib-text-2xl);
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
   }
 }
 
-// container of the page title
-.oib-header-container {
-  height: 4rem;
+// A search bar: a white block on the page
+.oi-search-form {
+  padding: 12px 16px;
+  border-radius: var(--oib-radius-md);
+  background-color: var(--oib-color-surface);
 }
 
-// search bar form
-.oib-search-form {
-  background-color: $veryLightGrey;
-  border-radius: 1rem 1rem 1rem 1rem;
+.accordion-body .oi-search-form {
+  border-radius: 0 0 var(--oib-radius-md) var(--oib-radius-md);
 }
 
-.accordion-body .oib-search-form {
-  border-radius: 0 0 1rem 1rem;
-}
-
-// display of grey empty field under a oib-box-title
-.oib-grey-container {
-  background-color: $lightGrey;
-  padding: 0.375rem 0.75rem;
+// The empty state under a oi-box-title: what would appear, in secondary ink
+.oi-grey-container {
+  background-color: var(--oib-color-surface);
+  color: var(--oib-color-ink-500);
+  padding: 14px 16px;
   border: 0;
-  border-bottom-left-radius: 1rem;
-  border-bottom-right-radius: 1rem;
+  border-bottom-left-radius: var(--oib-radius-md);
+  border-bottom-right-radius: var(--oib-radius-md);
 }
 
-// display of grey alone empty field
-.oib-grey-container.empty {
-  border-top-left-radius: 1rem;
-  border-top-right-radius: 1rem;
+.oi-grey-container.empty {
+  border-radius: var(--oib-radius-md);
 }
 
-.oib-inner-form {
+.oi-inner-form {
   @extend .mb-3;
   padding: 15px;
   border: 0 solid;
   border-radius: 6px;
 }
 
-.oib-table {
-  :not(caption) > * > * {
+.oi-table {
+  // the cells only, as Bootstrap targets them: the controls in a cell (e.g. a check box) keep their borders
+  > :not(caption) > * > * {
     border-bottom-width: 0;
   }
   table-layout: fixed;
+  margin-bottom: 0;
 
-  --bs-table-bg: $white;
-  --bs-table-color: $white;
-  // table header
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--oib-color-ink-900);
+
+  // the head: no band and no rule, its labels in bold secondary ink; the zebra from the first row closes it
   thead {
-    color: $white;
-    background-color: $darkGrey;
-    // alternative case
-    &.light {
-      color: $darkGrey;
-      background-color: white;
-    }
+    color: var(--oib-color-ink-700);
+    background-color: transparent;
 
-    // case of table header
     th {
-      padding-left: 1rem;
+      padding-left: 0.75rem;
       border-style: none;
+      background-color: transparent;
+      color: var(--oib-color-ink-700);
+      font-size: var(--oib-text-sm);
+      font-weight: 700;
+      vertical-align: bottom;
 
       .btn {
         padding-right: 0;
+        color: inherit;
+        font-size: inherit;
+        font-weight: inherit;
       }
-    }
-
-    // first case of the first line
-    th:first-child {
-      border-top-left-radius: 1rem;
-    }
-
-    // last case of the first line
-    th:last-child {
-      border-top-right-radius: 1rem;
-      width: 9rem;
-    }
-
-    th.first-column {
-      width: 9rem;
-    }
-
-    // alternative case if oib-box-title is on top of table
-    .light {
-      background-color: $white;
     }
   }
 
-  // body of the table
   tbody {
-    padding: 0;
-    // case of table
     td {
       vertical-align: middle;
-      padding-left: 1rem;
+      padding-left: 0.75rem;
       border-bottom-width: 0;
+      background-color: transparent;
+      color: var(--oib-color-ink-900);
       text-overflow: ellipsis;
       overflow: hidden;
       white-space: nowrap;
     }
 
-    // line
     tr {
-      // color of button in table in line
-      .btn {
-        color: $blue;
+      // the row actions: quiet at rest, full strength on the hovered row
+      .btn-link {
+        color: var(--oib-color-ink-700);
+        opacity: 0.6;
       }
 
-      // hover settings
-      &:hover {
-        // color of button in line when hover the line
-        .btn {
-          color: $darkGrey;
-          // color of button when hover it
-          &:hover {
-            color: $yellow;
-          }
-        }
+      &:hover .btn-link,
+      .btn-link:focus-visible {
+        opacity: 1;
       }
 
-      td:last-child {
-        text-align: right;
-        padding-right: 1em;
-        overflow: visible;
+      .btn-link:hover {
+        color: var(--oib-color-accent-ink);
       }
 
-      .first-column-body {
-        width: 15%;
-      }
-
-      .last-column-body {
-        text-align: right;
-        padding-right: 1em;
-        overflow: hidden !important;
-        text-overflow: clip;
+      // the deletions turn red on hover
+      .btn-link[class*='delete']:hover,
+      .btn-link[id*='delete']:hover {
+        color: var(--oib-color-danger);
       }
     }
 
-    // customised colours on the lines (one out of two)
-    tr:nth-child(even) {
-      background-color: $white;
-      // changes color when hover
-      &:hover {
-        background-color: $mediumGrey;
-      }
-    }
-
-    // customised colours on the lines (one out of two)
+    // zebra from the first row, a step above it on hover; no rule between the rows
     tr:nth-child(odd) {
-      background-color: $veryLightGrey;
-      // changes color when hover
-      &:hover {
-        background-color: $mediumGrey;
-      }
+      background-color: var(--oib-color-table-zebra);
+    }
+
+    tr:nth-child(even) {
+      background-color: var(--oib-color-surface);
+    }
+
+    tr:hover {
+      background-color: var(--oib-color-table-row-hover);
+    }
+  }
+
+  tbody tr {
+    td:last-child {
+      text-align: right;
+      padding-right: 1em;
+      overflow: visible;
     }
   }
 }
 
-.oib-simple-table {
-  :not(caption) > * > * {
+.oi-simple-table {
+  // the cells only, as Bootstrap targets them: the controls in a cell (e.g. a check box) keep their borders
+  > :not(caption) > * > * {
     border-bottom-width: 0;
   }
+  margin-bottom: 0;
 
-  --bs-table-bg: $white;
-  --bs-table-color: $white;
-  // table header
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--oib-color-ink-900);
+
+  // the head: no band and no rule, its labels in bold secondary ink; the zebra from the first row closes it
   thead {
-    color: $white;
-    background-color: $darkGrey;
-    // alternative case
-    &.light {
-      color: $darkGrey;
-      background-color: white;
-    }
+    color: var(--oib-color-ink-700);
+    background-color: transparent;
 
-    // case of table header
     th {
-      padding-left: 1rem;
+      padding-left: 0.75rem;
       border-style: none;
+      background-color: transparent;
+      color: var(--oib-color-ink-700);
+      font-size: var(--oib-text-sm);
+      font-weight: 700;
+      vertical-align: bottom;
 
       .btn {
         padding-right: 0;
+        color: inherit;
+        font-size: inherit;
+        font-weight: inherit;
       }
-    }
-
-    // alternative case if oib-box-title is on top of table
-    .light {
-      background-color: $white;
     }
   }
 
-  // body of the table
   tbody {
-    padding: 0;
-    // case of table
     td {
       vertical-align: middle;
-      padding-left: 1rem;
+      padding-left: 0.75rem;
       border-bottom-width: 0;
+      background-color: transparent;
+      color: var(--oib-color-ink-900);
       text-overflow: clip;
       overflow: hidden;
       white-space: nowrap;
     }
 
-    // line
     tr {
-      // color of button in table in line
-      .btn {
-        color: $blue;
+      // the row actions: quiet at rest, full strength on the hovered row
+      .btn-link {
+        color: var(--oib-color-ink-700);
+        opacity: 0.6;
       }
 
-      // hover settings
-      &:hover {
-        // color of button in line when hover the line
-        .btn {
-          color: $darkGrey;
-          // color of button when hover it
-          &:hover {
-            color: $yellow;
-          }
-        }
+      &:hover .btn-link,
+      .btn-link:focus-visible {
+        opacity: 1;
       }
-    }
 
-    // customised colours on the lines (one out of two)
-    tr:nth-child(even) {
-      background-color: $white;
-      // changes color when hover
-      &:hover {
-        background-color: $mediumGrey;
+      .btn-link:hover {
+        color: var(--oib-color-accent-ink);
+      }
+
+      // the deletions turn red on hover
+      .btn-link[class*='delete']:hover,
+      .btn-link[id*='delete']:hover {
+        color: var(--oib-color-danger);
       }
     }
 
-    // customised colours on the lines (one out of two)
+    // zebra from the first row, a step above it on hover; no rule between the rows
     tr:nth-child(odd) {
-      background-color: $veryLightGrey;
-      // changes color when hover
-      &:hover {
-        background-color: $mediumGrey;
-      }
+      background-color: var(--oib-color-table-zebra);
+    }
+
+    tr:nth-child(even) {
+      background-color: var(--oib-color-surface);
+    }
+
+    tr:hover {
+      background-color: var(--oib-color-table-row-hover);
     }
   }
+}
+
+// The header of a sortable column: a button reading as the header itself, its arrow showing the sort
+.sort-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+
+  &:focus-visible {
+    outline: 2px solid var(--oib-focus-ring);
+    outline-offset: 2px;
+    border-radius: var(--oib-radius-sm);
+  }
+}
+
+// The preview of what a file imports (items, array elements): its table scrolls inside the modal
+.oi-import-preview {
+  max-height: 60vh;
+  overflow-y: auto;
 }
 
 // Row actions: the last column of a table, holding one icon button per action.
 // Tables have a fixed layout, so the column cannot fit its content: the header class gives the maximum number of buttons
 // a row displays, and the column is sized for them:
-//   <th class="oib-actions-column-3"></th>
-//   <td class="oib-actions"><button type="button" class="btn btn-link">…</button>…</td>
-$oib-action-button-width: 1.625rem;
-$oib-max-action-count: 6;
+//   <th class="oi-actions-column-3"></th>
+//   <td class="oi-actions"><button type="button" class="btn btn-link">…</button>…</td>
+$oi-action-button-width: 1.625rem;
+$oi-max-action-count: 6;
 
 .table {
-  @for $count from 1 through $oib-max-action-count {
-    thead th.oib-actions-column-#{$count} {
-      width: $count * $oib-action-button-width + 1.25rem;
+  @for $count from 1 through $oi-max-action-count {
+    thead th.oi-actions-column-#{$count} {
+      width: $count * $oi-action-button-width + 1.25rem;
     }
   }
 
-  tbody tr td.oib-actions {
+  tbody tr td.oi-actions {
     padding-left: 0.5rem;
     padding-right: 0.75rem;
     text-align: right;
@@ -620,7 +500,7 @@ $oib-max-action-count: 6;
     overflow: visible;
 
     .btn {
-      width: $oib-action-button-width;
+      width: $oi-action-button-width;
       padding: 0;
       border: 0;
     }
@@ -629,7 +509,7 @@ $oib-max-action-count: 6;
 
 // Tables whose columns the user can resize (ResizableColumnsDirective): a handle sits on the right border of the headers,
 // shown as a thin separator that turns yellow when hovered, focused or dragged
-.oib-resizable-columns {
+.oi-resizable-columns {
   table-layout: fixed;
 
   thead th {
@@ -642,7 +522,7 @@ $oib-max-action-count: 6;
     text-overflow: ellipsis;
   }
 
-  .oib-column-resizer {
+  .oi-column-resizer {
     position: absolute;
     top: 0;
     bottom: 0;
@@ -669,7 +549,7 @@ $oib-max-action-count: 6;
     &.active::after {
       top: 0;
       bottom: 0;
-      background-color: $yellow;
+      background-color: var(--oib-color-accent);
       opacity: 1;
     }
 
@@ -680,187 +560,129 @@ $oib-max-action-count: 6;
 }
 
 // while a column is resized, the pointer keeps its shape and the drag does not select text
-body.oib-column-resizing {
+body.oi-column-resizing {
   cursor: col-resize;
   user-select: none;
 }
 
-// darkGrey container for title
-.oib-box-title {
-  background-color: $darkGrey;
-  color: $white;
-  padding: 0.3rem 0.75rem;
-  font-weight: bold;
-  border-top-left-radius: 1rem;
-  border-top-right-radius: 1rem;
-  // style in oib-box-title of primary button
-  .btn-primary,
-  .btn-secondary,
-  .btn-danger {
-    margin-right: 0.75rem;
-  }
+// The header of a box (oi-box): its title in bold on the white block, closed by a rule, its actions on the right
+.oi-box-title {
+  background-color: var(--oib-color-surface);
+  color: var(--oib-color-ink-900);
+  padding: 10px 16px;
+  font-weight: 700;
+  border-bottom: 1px solid var(--oib-color-border);
+  border-top-left-radius: var(--oib-radius-md);
+  border-top-right-radius: var(--oib-radius-md);
 
   .btn-primary,
-  .btn-primary:focus {
-    border-radius: 0.5rem;
-    color: $white;
-    background-color: transparent;
-    border: none;
-    outline: 2px solid $electricBlue;
-    outline-offset: -2px;
-
-    &:hover {
-      border-radius: 0.5rem;
-      background-color: $electricBlue;
-      color: $white;
-    }
-  }
-
   .btn-secondary,
-  .btn-secondary:focus {
-    border-radius: 0.5rem;
-    color: $white;
-    background-color: transparent;
-    border: none;
-    outline: 2px solid $yellow;
-    outline-offset: -2px;
-
-    &:hover,
-    &:active {
-      border-radius: 0.5rem;
-      background-color: $yellow;
-      color: $darkGrey;
-    }
-  }
-
   .btn-danger,
-  .btn-danger:focus {
-    border-radius: 0.5rem;
-    color: $white;
-    background-color: transparent;
-    border: none;
-    outline: 2px solid $red;
-    outline-offset: -2px;
-
-    &:hover {
-      border-radius: 0.5rem;
-      background-color: $red;
-      color: $white;
-    }
-  }
-
-  .btn:disabled,
-  .btn.disabled,
-  fieldset:disabled .btn {
-    // the buttons of the title are outlined on a dark background, whatever their color
-    color: $white;
-    pointer-events: none;
-    outline-offset: -2px;
-    opacity: 0.4;
+  .btn-action,
+  .btn-cancel {
+    margin-right: 0.5rem;
   }
 }
 
-// style in oib-box-title of link button
+// A link-looking button (row actions, toolbar icons, inline links): secondary ink, the accent on hover
 .btn-link {
-  color: $white;
-  padding: 0 0.75rem;
-  // style in oib-box-title of link button when hover
+  color: var(--oib-color-ink-700);
+  padding: 0 0.5rem;
+
   &:hover {
-    color: $yellow;
+    color: var(--oib-color-accent-ink);
   }
 }
 
-// container for title (head of the box)
-.oib-box-title {
-  input.form-control {
-    background-color: $white !important;
+.oi-box-title input.form-control {
+  background-color: var(--oib-color-surface) !important;
+}
+
+// Buttons, one colour per intention: the accent creates, adds and saves; the tinted blue (.btn-action, and Bootstrap's
+// secondary) runs, tests, searches and explores; the outline (.btn-cancel, .btn-subtle, .btn-outline-secondary) supports;
+// red deletes. Hover and press move one step darker, nothing lifts nor casts a shadow.
+.btn {
+  transition:
+    background-color var(--oib-duration-fast) var(--oib-ease-out),
+    border-color var(--oib-duration-fast) var(--oib-ease-out),
+    color var(--oib-duration-fast) var(--oib-ease-out);
+
+  &:focus-visible {
+    outline: 2px solid var(--oib-focus-ring);
+    outline-offset: 1px;
+    box-shadow: none;
   }
 }
 
-.oib-box-input-header {
-  width: 20rem;
-  height: 1.5rem;
-}
-
-// override of some bootstrap styles to better fit Optimistik branding
 .btn-primary {
-  border-radius: 0.5rem;
-  border: none;
-  color: $white;
-  background-color: $electricBlue;
-
-  &:focus:not(hover) {
-    background-color: $electricBlue;
-    color: $white;
-  }
-
-  &:hover {
-    border-radius: 0.5rem;
-    border: none;
-    background-color: $yellow;
-    color: $darkGrey;
-  }
+  --bs-btn-color: var(--oib-color-on-accent);
+  --bs-btn-bg: var(--oib-color-accent);
+  --bs-btn-border-color: var(--oib-color-accent);
+  --bs-btn-hover-color: var(--oib-color-on-accent);
+  --bs-btn-hover-bg: var(--oib-color-accent-hover);
+  --bs-btn-hover-border-color: var(--oib-color-accent-hover);
+  --bs-btn-active-color: var(--oib-color-on-accent);
+  --bs-btn-active-bg: var(--oib-color-accent-press);
+  --bs-btn-active-border-color: var(--oib-color-accent-press);
+  --bs-btn-disabled-color: var(--oib-color-on-accent);
+  --bs-btn-disabled-bg: var(--oib-color-accent);
+  --bs-btn-disabled-border-color: var(--oib-color-accent);
 }
 
-// override of some bootstrap styles to better fit Optimistik branding
+.btn-action,
 .btn-secondary {
-  border-radius: 0.5rem;
-  color: $white;
-  background-color: $yellow;
-  border: none;
-
-  &:hover,
-  &:active {
-    border-radius: 0.5rem;
-    background-color: $blue;
-    color: $darkGrey;
-  }
+  --bs-btn-color: var(--oib-color-action-ink);
+  --bs-btn-bg: var(--oib-color-action);
+  --bs-btn-border-color: var(--oib-color-action);
+  --bs-btn-hover-color: var(--oib-color-action-ink);
+  --bs-btn-hover-bg: var(--oib-color-action-hover);
+  --bs-btn-hover-border-color: var(--oib-color-action-hover);
+  --bs-btn-active-color: var(--oib-color-action-ink);
+  --bs-btn-active-bg: var(--oib-color-action-press);
+  --bs-btn-active-border-color: var(--oib-color-action-press);
+  --bs-btn-disabled-color: var(--oib-color-action-ink);
+  --bs-btn-disabled-bg: var(--oib-color-action);
+  --bs-btn-disabled-border-color: var(--oib-color-action);
 }
 
-// override of some bootstrap styles to better fit Optimistik branding
-.btn-cancel {
-  border-radius: 0.5rem;
-  border: none;
-  color: $white;
-  background-color: $blue;
-
-  &:hover {
-    background-color: $yellow;
-  }
+.btn-cancel,
+.btn-subtle,
+.btn-outline-secondary {
+  --bs-btn-color: var(--oib-color-secondary-ink);
+  --bs-btn-bg: var(--oib-color-surface);
+  --bs-btn-border-color: var(--oib-color-secondary-border);
+  --bs-btn-hover-color: var(--oib-color-secondary-ink-strong);
+  --bs-btn-hover-bg: var(--oib-color-secondary-hover);
+  --bs-btn-hover-border-color: var(--oib-color-secondary-border-hover);
+  --bs-btn-active-color: var(--oib-color-secondary-ink-strong);
+  --bs-btn-active-bg: var(--oib-color-secondary-press);
+  --bs-btn-active-border-color: var(--oib-color-secondary-border-press);
+  --bs-btn-disabled-color: var(--oib-color-secondary-ink-disabled);
+  --bs-btn-disabled-bg: var(--oib-color-surface);
+  --bs-btn-disabled-border-color: var(--oib-color-border);
 }
 
-// A secondary action next to the main one (e.g. Back, or Next once Save shows, in a wizard): outlined, so that the main action is
-// the one that stands out
-.btn-subtle {
-  border-radius: 0.5rem;
-  border: 1px solid $blue;
-  color: $darkGrey;
-  background-color: transparent;
-
-  &:hover,
-  &:focus-visible,
-  &:active {
-    border-color: $darkGrey;
-    color: $darkGrey;
-    background-color: $lightGrey;
-  }
-
-  &:disabled {
-    border-color: $mediumGrey;
-    color: $blue;
-  }
-}
-
-// override of some bootstrap styles to better fit Optimistik branding
 .btn-danger {
-  border-radius: 0.5rem;
-  border: none;
-  color: $white;
-  background-color: $red;
+  --bs-btn-color: #ffffff;
+  --bs-btn-bg: var(--oib-color-danger);
+  --bs-btn-border-color: var(--oib-color-danger);
+  --bs-btn-hover-color: #ffffff;
+  --bs-btn-hover-bg: var(--oib-color-danger-hover);
+  --bs-btn-hover-border-color: var(--oib-color-danger-hover);
+  --bs-btn-active-color: #ffffff;
+  --bs-btn-active-bg: var(--oib-color-danger-press);
+  --bs-btn-active-border-color: var(--oib-color-danger-press);
 }
 
-btn.disable {
-  background-color: $blue;
+.btn-outline-danger {
+  --bs-btn-color: var(--oib-color-danger-ink);
+  --bs-btn-border-color: var(--oib-color-danger);
+  --bs-btn-hover-color: var(--oib-color-danger-ink);
+  --bs-btn-hover-bg: var(--oib-color-danger-tint);
+  --bs-btn-hover-border-color: var(--oib-color-danger-hover);
+  --bs-btn-active-color: var(--oib-color-danger-ink);
+  --bs-btn-active-bg: var(--oib-color-danger-tint);
+  --bs-btn-active-border-color: var(--oib-color-danger-press);
 }
 
 // margin for better readability
@@ -868,79 +690,68 @@ btn.disable {
   margin-bottom: 1rem;
 }
 
-// override inputs and other form controls components
-input.form-control {
-  border-radius: 1rem;
-  background-color: $veryLightGrey;
-}
-
-// override text area
-textarea.form-control {
-  border-radius: 1rem;
-  background-color: $veryLightGrey;
-}
-
-// when embedded in search form or box title or modal body we don't want input to be grey as the search form
-// is already colored
-.oib-search-form {
-  input.form-control {
-    background-color: $white !important;
-  }
-
-  .form-select {
-    background-color: $white !important;
-  }
-}
-
-.input-group-text {
-  border-radius: 1rem;
-}
-
+// Fields: white, their own boundary in the input grey, 36px high, the accent ring when focused
+.form-control,
 .form-select {
-  border-radius: 1rem;
-  background-color: $veryLightGrey;
+  background-color: var(--oib-color-surface);
 }
 
-// this is a customization of bootstrap switch to match Optimistik color scheme
+.form-control:disabled,
+.form-select:disabled,
+.form-control[readonly] {
+  background-color: var(--oib-color-surface-sunken);
+}
+
+// Switches: the off track in the input grey with a white knob, the accent when on
 .form-switch {
   &.padded {
     padding-top: 2.3rem;
   }
 
   .form-check-input {
-    border: none;
-    background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='4' fill='rgba(40,60,69,1.0)'/></svg>") !important;
+    --bs-form-switch-bg: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23fff'/%3e%3c/svg%3e");
+    background-color: var(--oib-color-toggle-off);
+    border-color: var(--oib-color-toggle-off);
 
-    &:not(checked) {
-      background-color: $blue;
-    }
-
-    &:focus:checked &:checked {
-      background-color: $yellow;
+    &:checked {
+      background-color: var(--oib-color-accent);
+      border-color: var(--oib-color-accent);
     }
   }
 }
 
-.form-switch .form-check-input:checked {
-  border: none;
-  background-color: $yellow;
-}
-
-// a div labels a control which is not a single input (e.g. a group of buttons): it looks like the other labels
+// Labels: above the control, medium weight in secondary ink. A div labels a control which is not a single input (e.g. a group
+// of buttons): it looks like the other labels
 label,
 div.form-label {
-  font-size: 0.9rem;
-  font-weight: bold;
-  color: black;
+  font-size: var(--oib-text-sm);
+  font-weight: 500;
+  color: var(--oib-color-ink-700);
 }
 
 label.col-form-label {
-  font-size: 0.9rem; // .col-form-label is bigger than our default labels
+  font-size: var(--oib-text-sm);
+}
+
+// The label of a field which must be filled (see RequiredFieldDirective): the field, or the group which holds it (an input group,
+// a select or create...), is next to the label
+:has(> .oi-required, > * > .oi-required) > :is(label:not(.form-check-label), .form-label)::after {
+  // drawn, not written: the name of the field stays its label (a native field tells it is required with aria-required)
+  content: '';
+  display: inline-block;
+  width: 0.5em;
+  height: 0.5em;
+  margin-left: 0.25em;
+  vertical-align: 0.4em;
+  background-color: var(--oib-color-danger);
+  mask: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3crect x='6.75' y='0' width='2.5' height='16' rx='1.25'/%3e%3crect x='6.75' y='0' width='2.5' height='16' rx='1.25' transform='rotate(60 8 8)'/%3e%3crect x='6.75' y='0' width='2.5' height='16' rx='1.25' transform='rotate(-60 8 8)'/%3e%3c/svg%3e")
+    center / contain no-repeat;
 }
 
 label.form-check-label {
-  font-size: 1rem; // .form-check-label is bigger than our default labels
+  font-size: 1rem; // the label of a check box reads as text
   font-weight: normal;
+  color: var(--oib-color-ink-900);
 }
 
 // This targets the errors that appear inside the val-errors component.
@@ -968,72 +779,72 @@ val-errors > div {
   }
 }
 
-// A modal: a white card, its title on a light header with the close button on its right, and its actions on a light band
-// at the bottom, apart from each other, Cancel being the quiet one
+// A modal: a white card floating over a scrim, its title in bold with the close button on its right, its actions at the bottom
+// behind a rule, Cancel (the outline) before the main action on the right. The body scrolls, the header and the footer stay.
 .modal-content {
-  background-color: $white;
+  background-color: var(--oib-color-surface);
   border: 0;
-  border-radius: 1rem;
-  box-shadow: 0 1rem 3rem rgba($darkGrey, 0.25);
+  border-radius: var(--oib-radius-lg);
+  box-shadow: var(--oib-shadow-dialog);
 
   .modal-header {
     gap: 1rem;
-    padding: 1rem 1.5rem;
-    color: $darkGrey;
-    border-bottom: 1px solid $lightGrey;
+    padding: 18px 24px 12px;
+    color: var(--oib-color-ink-900);
+    border-bottom: 1px solid var(--oib-color-border);
 
     .modal-title {
-      font-size: 1.25rem;
-      font-weight: 600;
+      font-size: var(--oib-text-2xl);
+      font-weight: 700;
+      line-height: 1.2;
+      letter-spacing: -0.01em;
       overflow-wrap: anywhere;
     }
 
     .btn-close {
       flex: none;
       margin: 0 0 0 auto;
+      border-radius: var(--oib-radius-sm);
     }
   }
 
   .modal-body {
-    padding: 1.25rem 1.5rem;
+    padding: 16px 24px;
   }
 
   .modal-footer {
-    gap: 0.5rem;
-    padding: 0.75rem 1.5rem;
-    background-color: $veryLightGrey;
-    border-top: 1px solid $lightGrey;
-    border-bottom-left-radius: 1rem;
-    border-bottom-right-radius: 1rem;
+    gap: 8px;
+    padding: 12px 24px;
+    background-color: var(--oib-color-surface);
+    border-top: 1px solid var(--oib-color-border);
+    border-bottom-left-radius: var(--oib-radius-lg);
+    border-bottom-right-radius: var(--oib-radius-lg);
 
     > * {
       margin: 0;
     }
 
-    // the actions of a modal stand apart, not glued as the buttons of a group
+    // the actions of a modal stand apart, not glued as the buttons of a group: Cancel first, the main action last
     .btn-group {
-      gap: 0.5rem;
+      gap: 8px;
 
       > .btn {
         margin-left: 0;
-        border-radius: 0.5rem;
-      }
-    }
-
-    .btn-cancel {
-      border: 1px solid $blue;
-      color: $darkGrey;
-      background-color: $white;
-
-      &:hover,
-      &:focus-visible,
-      &:active {
-        border-color: $darkGrey;
-        color: $darkGrey;
-        background-color: $white;
+        border-radius: var(--oib-radius-md);
       }
     }
   }
+}
+
+// An editor in steps (a connector, a history query): its body keeps its height from one step to the next, the page not jumping
+.oi-editor-modal .modal-body {
+  min-height: min(60vh, 560px);
+}
+
+// the scrim of the theme, its opacity included
+.modal-backdrop.show {
+  background-color: var(--oib-scrim);
+  opacity: 1;
 }
 
 // centered position of flex items in a modal
@@ -1045,167 +856,124 @@ val-errors > div {
 // Suppression of border on not-first and not-last child of btn-group (but the actions of a modal, which stand apart)
 .btn-group:not(.modal-footer .btn-group) {
   .btn:not(:last-child) {
-    border-right-color: white;
+    border-right-color: var(--oib-color-surface);
   }
 
   .btn:not(:first-child) {
-    border-left-color: white;
+    border-left-color: var(--oib-color-surface);
   }
 }
 
-// custom pagination system to fit better with the optimistik branding
-// override of bootstrap page styles
-// style of page number
+// Pagination: the page buttons as secondary outlines, the current page in brand yellow with navy text, as the active rail item
+.pagination {
+  gap: 4px;
+}
+
 .page-link {
-  color: $darkGrey;
-  background-color: $veryLightGrey;
-  border: none;
-  border-radius: 0.5rem;
-  // the page number changes color on hover
+  min-width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+  color: var(--oib-color-secondary-ink);
+  background-color: var(--oib-color-surface);
+  border: 1px solid var(--oib-color-secondary-border);
+  border-radius: var(--oib-radius-sm) !important;
+
   &:hover {
-    color: $white;
-    background-color: $yellow;
+    color: var(--oib-color-secondary-ink-strong);
+    background-color: var(--oib-color-secondary-hover);
+    border-color: var(--oib-color-secondary-border-hover);
   }
 }
 
-// arrow to navigate
 .page-item {
   border: none;
-  padding-left: 0.7rem;
 }
 
-// arrow to navigate (disable)
-.page-item.disabled {
-  .page-link {
-    background-color: $veryLightGrey;
-  }
+.page-item.disabled .page-link {
+  color: var(--oib-color-secondary-ink-disabled);
+  background-color: var(--oib-color-surface);
+  border-color: var(--oib-color-border);
 }
 
-// arrow to navigate (active)
-.page-item.active {
-  .page-link {
-    background-color: $electricBlue;
-  }
+.page-item.active .page-link {
+  color: var(--oib-on-yellow);
+  background-color: var(--oib-color-brand-yellow);
+  border-color: var(--oib-color-brand-yellow);
+  font-weight: 700;
 }
 
 // arrow to express an interval in History Query
-.oib-fa-arrow {
-  color: $darkGrey;
+.oi-fa-arrow {
+  color: var(--oib-color-secondary-ink-strong);
   margin-top: auto;
   margin-bottom: auto;
   margin-left: 0.6rem;
   margin-right: 0.6rem;
 }
 
-// Dot to express the status of a connector North/south & historyQuery & logs
-// Active & Running & Info
-.green-dot {
-  width: 1rem;
-  height: 1rem;
-  border-radius: 1rem;
-  background-color: $green;
-  margin-top: auto;
-  margin-bottom: auto;
-}
-
-// Aborted & Error
-.red-dot {
-  width: 1rem;
-  height: 1rem;
-  border-radius: 1rem;
-  background-color: $danger;
-  margin-top: auto;
-  margin-bottom: auto;
-}
-
-// Pause & Warning
-.yellow-dot {
-  width: 1rem;
-  height: 1rem;
-  border-radius: 1rem;
-  background-color: $yellow;
-  margin-top: auto;
-  margin-bottom: auto;
-}
-
-// Finished & Debug
-.blue-dot {
-  width: 1rem;
-  height: 1rem;
-  border-radius: 1rem;
-  background-color: #2478be;
-  margin-top: auto;
-  margin-bottom: auto;
-}
-
-// Disabled & Pending & trace
-.grey-dot {
-  width: 1rem;
-  height: 1rem;
-  border-radius: 1rem;
-  background-color: $blue;
-  margin-top: auto;
-  margin-bottom: auto;
-}
-
-// Status icon colors — the icon-based counterpart to the dots above. Pairing a distinct icon shape
+// Status icon colors. Pairing a distinct icon shape
 // with each color (rather than color alone) keeps status readable for colorblind users. Used by
 // north/south connector lists, history queries, and logs.
 .status-green {
-  color: $green;
+  color: var(--oib-color-success);
 }
 
 .status-red {
-  color: $danger;
+  color: var(--oib-color-danger);
 }
 
 .status-yellow {
-  color: $yellow;
+  color: var(--oib-color-warning-border);
 }
 
 .status-blue {
-  color: #2478be;
+  color: var(--oib-color-info);
 }
 
 .status-grey {
-  color: $blue;
+  color: var(--oib-color-neutral);
 }
 
 // Clickable filter-chip legend used in list screens (north/south connectors, history queries) to
 // double a status/type legend as a filter control.
-.oib-search-form .row {
+.oi-search-form .row {
   align-items: center;
 }
 
 .filter-chip {
-  background: none;
-  // Subtle border gives clickability affordance even in resting state
-  border: 1px solid $gray-300;
-  border-radius: 0.375rem;
+  background: var(--oib-color-surface);
+  // the border gives the chip its affordance at rest
+  border: 1px solid var(--oib-color-border-strong);
+  border-radius: var(--oib-radius-pill);
+  padding: 4px 10px;
   cursor: pointer;
   line-height: 1;
   transition:
-    opacity 0.15s ease,
-    border-color 0.15s ease,
-    background-color 0.15s ease;
+    opacity var(--oib-duration-fast) var(--oib-ease-out),
+    border-color var(--oib-duration-fast) var(--oib-ease-out),
+    background-color var(--oib-duration-fast) var(--oib-ease-out);
 
   &:hover {
-    background-color: $gray-100;
-    border-color: $gray-400;
+    background-color: var(--oib-color-surface-hover);
+    border-color: var(--oib-color-secondary-border);
   }
 
   &.active {
-    border-color: $gray-500;
-    background-color: $gray-100;
+    border-color: var(--oib-color-accent);
+    background-color: var(--oib-color-accent-tint);
+    color: var(--oib-color-accent-ink);
   }
 
   &.inactive {
-    opacity: 0.35;
+    opacity: 0.4;
   }
 
   .filter-chip-label {
-    font-weight: bold;
-    font-size: 0.875rem;
+    font-weight: 500;
+    font-size: var(--oib-text-sm);
   }
 }
 
@@ -1215,29 +983,51 @@ val-errors > div {
 }
 
 .text-disabled {
-  color: $blue;
+  color: var(--oib-color-ink-400);
 }
 
-// A group of fields in a section, under a light title (as the nested objects of oib-oibus-object-form-control)
-.oib-group-title {
+// A group of fields in a section, under a light title (as the nested objects of oi-oibus-object-form-control)
+.oi-group-title {
   margin: 0.75rem 0 0.5rem;
   font-size: 0.875rem;
   font-weight: 600;
 }
 
-// The content of a page edited in steps (e.g. the south connector page), where one step shows at a time, or a section of a detail
-// page (e.g. the metrics of the south connector page): a light frame, its sections titled with oib-section-title
-.oib-steps-panel,
-.oib-panel {
-  border: 0.2rem solid $lightGrey;
-  border-radius: 1rem;
-  padding: 1rem 1.25rem;
-  margin-bottom: 1rem;
+// A block of a page (e.g. the metrics of the south connector page, the table of a list): white on the grey page, no edge, its
+// sections titled with oi-section-title
+.oi-panel {
+  border: 0;
+  border-radius: var(--oib-radius-md);
+  background-color: var(--oib-color-surface);
+  padding: var(--oib-gutter-card);
+  margin-bottom: var(--oib-gap-page);
+}
+
+// A card linking to a page (the engine on the home page, a connector of the data flow, the links of the engine page, a usage): a
+// quiet band on its white block (--oi-link-card-background changes it), taking the row hover and an edge when pointed at or focused
+.oi-link-card {
+  border: 1px solid transparent;
+  border-radius: var(--oib-radius-md);
+  background-color: var(--oi-link-card-background, var(--oib-color-table-zebra));
+  color: var(--oib-color-secondary-ink-strong);
+  text-decoration: none;
+  transition:
+    border-color var(--oib-duration-fast) var(--oib-ease-out),
+    background-color var(--oib-duration-fast) var(--oib-ease-out);
+
+  &:hover,
+  &:focus-visible,
+  &:focus-within {
+    border-color: var(--oib-color-secondary-border);
+    background-color: var(--oib-color-table-row-hover);
+    color: var(--oib-color-secondary-ink-strong);
+    text-decoration: none;
+  }
 }
 
 // The header of a detail page (e.g. the south connector page): the name, what sums the entity up under it (its type, status, ...),
 // and the actions on the entity on the right
-.oib-page-header {
+.oi-page-header {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
@@ -1256,107 +1046,83 @@ val-errors > div {
   }
 }
 
-.oib-page-meta {
+.oi-page-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem 1rem;
   margin-top: 0.5rem;
-  color: $new-link-color;
+  color: var(--oib-color-ink-500);
 
-  // the light links of the meta line, not the white ones of the oib-box-title bars
   .btn-link {
     padding: 0;
-    color: $new-link-color;
+    color: var(--oib-color-ink-500);
 
     &:hover {
-      color: $darkGrey;
+      color: var(--oib-color-accent-ink);
     }
   }
 }
 
 // the description of the entity of a page, under its meta line: it can be long, and keeps the lines it was written with
-.oib-page-description {
+.oi-page-description {
   margin: 0.5rem 0 0;
   white-space: pre-line;
   overflow-wrap: anywhere;
-  color: $new-link-color;
+  color: var(--oib-color-ink-500);
 }
 
 // the icon of the category of a connector type, next to the type
-.oib-type-image {
+.oi-type-image {
   height: 1.25rem;
 }
 
-.oib-page-actions {
+.oi-page-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
   margin-left: auto;
 }
 
-// The status of an entity (e.g. enabled, or the status of a history query): its icon, colored, and its label
-.oib-status-badge {
+// The status of an entity (e.g. enabled, or the status of a history query): a neutral pill, its icon coloured by the state
+.oi-status-badge {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  padding: 0.125rem 0.625rem;
-  border-radius: 1rem;
-  background-color: $veryLightGrey;
-  color: $darkGrey;
-  font-weight: 600;
+  padding: 2px 10px;
+  border-radius: var(--oib-radius-pill);
+  background-color: var(--oib-color-neutral-tint);
+  color: var(--oib-color-neutral-ink);
+  font-size: var(--oib-text-sm);
+  font-weight: 500;
 }
 
 // What qualifies the title of a section, next to it (e.g. since when the metrics are counted): in the case of the text
-// The link to a section (oib-section-link), shown when its title is hovered or the link focused
-.oib-section-title .section-link {
+// The link to a section (oi-section-link), shown when its title is hovered or the link focused
+.oi-section-title .section-link {
   opacity: 0;
   transition: opacity 0.15s;
 }
 
-.oib-section-title:hover .section-link,
-.oib-section-title .section-link:focus-visible {
+.oi-section-title:hover .section-link,
+.oi-section-title .section-link:focus-visible {
   opacity: 1;
 }
 
-.oib-section-title .oib-section-note {
-  font-size: 0.8125rem;
+.oi-section-title .oi-section-note {
+  font-size: var(--oib-text-sm);
   font-weight: 400;
-  letter-spacing: normal;
-  text-transform: none;
-  color: $new-link-color;
-}
-
-// A table in a panel (e.g. the list of the south connectors): its header is light and underlined, not the dark bar of the
-// oib-box titles
-.oib-panel .oib-table thead {
-  color: $darkGrey;
-  background-color: transparent;
-  border-bottom: 1px solid $mediumGrey;
+  color: var(--oib-color-ink-500);
 }
 
 // The search field of a list page, its icon on the left
-.oib-list-search {
+.oi-list-search {
   max-width: 22rem;
 }
 
 // A dropdown toggle that shows its own icon (e.g. an ellipsis for more actions), without the caret
-.oib-menu-toggle.dropdown-toggle::after {
+.oi-menu-toggle.dropdown-toggle::after {
   display: none;
-}
-
-.save-zone {
-  box-sizing: content-box;
-  border-radius: 1rem;
-  //background-color: $lightGrey;
-  border: 0.2rem solid $lightGrey;
-  margin-bottom: 1rem;
-
-  .box {
-    margin-top: -0.15rem;
-    margin-right: -0.15rem;
-    margin-left: -0.15rem;
-  }
 }
 
 .items-tooltip .tooltip-inner {
@@ -1365,13 +1131,13 @@ val-errors > div {
 }
 
 // the tooltip of a name in a list (an item, a synchronisation): its full name, then its description
-.oib-name-tooltip .tooltip-inner {
+.oi-name-tooltip .tooltip-inner {
   max-width: 400px;
   text-align: left;
 }
 
 // a text written on several lines (e.g. a description), shown as written
-.oib-multiline-text {
+.oi-multiline-text {
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
@@ -1389,22 +1155,12 @@ val-errors > div {
 
 // A table whose rows can be selected to act on them at once (the items of a south connector, the files of a cache folder): the
 // selection controls, and the dropdown of the actions on the selected rows
-.oib-south-items,
-.oib-cache-content {
+.oi-south-items,
+.oi-cache-content {
   .form-check-input {
     opacity: 1 !important;
     cursor: pointer;
     margin: 0;
-  }
-
-  .form-check-input:checked {
-    background-color: #fabb00;
-    border-color: #fabb00;
-  }
-
-  .form-check-input:indeterminate {
-    background-color: #009ee0;
-    border-color: #009ee0;
   }
 
   th:first-child {
@@ -1420,62 +1176,32 @@ val-errors > div {
     gap: 0.5rem;
   }
 
-  .selection-controls .btn-secondary.oib-box-btn {
-    color: #2c3c45 !important;
-  }
-
-  #select-all-button:disabled {
-    background-color: #d2dce2 !important;
-    border-color: #d2dce2 !important;
-    color: #86a2b2 !important;
-  }
-
-  #unselect-all-button:disabled {
-    background-color: #d2dce2 !important;
-    border-color: #d2dce2 !important;
-    color: #86a2b2 !important;
-  }
-
-  #select-all-button {
-    background-color: #fabb00;
-    border-color: #fabb00;
-    color: #2c3c45;
-    font-weight: 600;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-  }
-
-  #unselect-all-button {
-    background-color: #009ee0;
-    border-color: #009ee0;
-    color: white;
-    font-weight: 600;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-  }
-
-  .counter-badge {
-    background-color: #fabb00;
-    color: #2c3c45;
-    font-weight: 600;
-    font-size: 0.875rem;
-    padding: 0.375rem 0.75rem;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
-    height: 24px;
+  // the count of the selected rows, and the menu of what to do with them: the tinted blue of the actions
+  .counter-badge,
+  .mass-actions-button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     min-width: fit-content;
-    border: none;
+    height: var(--oib-control-height-compact);
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--oib-radius-sm);
+    background-color: var(--oib-color-action);
+    color: var(--oib-color-action-ink);
+    font-size: var(--oib-text-sm);
+    font-weight: 500;
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: background-color var(--oib-duration-fast) var(--oib-ease-out);
 
-    &:hover {
-      background-color: #e8a800;
-      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
+    &:hover,
+    &[aria-expanded='true'] {
+      background-color: var(--oib-color-action-hover);
     }
 
-    &:focus {
-      outline: none;
-      box-shadow: 0 0 0 2px rgba(250, 187, 0, 0.5);
+    &:focus-visible {
+      outline: 2px solid var(--oib-focus-ring);
+      outline-offset: 1px;
     }
   }
 
@@ -1485,22 +1211,7 @@ val-errors > div {
   }
 
   .mass-actions-button {
-    border: none;
-    background-color: #fabb00;
-    color: #2c3c45;
-    font-weight: 600;
-    font-size: 0.875rem;
-    padding: 0.375rem 0.75rem;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
-    height: 24px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: fit-content;
-    cursor: pointer;
-    transition: all 0.15s ease;
-
-    // Hide Bootstrap's default caret
+    // Bootstrap's caret is replaced by an icon
     &::after {
       display: none !important;
     }
@@ -1510,46 +1221,24 @@ val-errors > div {
       margin-left: 0.375rem;
       vertical-align: middle;
     }
+  }
+}
 
-    &:hover {
-      background-color: #e8a800;
-      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
-    }
+// The images drawn for one theme, e.g. the logo whose lettering is dark on a light ground and light on a dark one
+:root:not([data-bs-theme='dark']) .oi-dark-only,
+[data-bs-theme='dark'] .oi-light-only {
+  display: none !important;
+}
 
-    &:focus {
-      outline: none;
-      box-shadow: 0 0 0 2px rgba(250, 187, 0, 0.5);
-    }
-
-    &[aria-expanded='true'] {
-      background-color: #e8a800;
-      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
-    }
+// The floating layers of the dark theme: a shadow does not show on a dark ground, a rule draws their edge
+[data-bs-theme='dark'] {
+  .dropdown-menu {
+    --bs-dropdown-border-width: 1px;
+    --bs-dropdown-border-color: var(--oib-color-border);
   }
 
-  // Remove button-specific styles from dropdown items to match navbar styling
-  :host ::ng-deep {
-    [ngbDropdownMenu] {
-      button[ngbDropdownItem] {
-        border: none;
-        background: none;
-        padding: 0.25rem 1rem;
-        text-align: left;
-        width: 100%;
-        font-weight: normal;
-        box-shadow: none;
-
-        &:hover,
-        &:focus {
-          background-color: #d2dce2;
-          box-shadow: none;
-        }
-
-        &:active {
-          background-color: #e9ecef;
-          box-shadow: none;
-        }
-      }
-    }
+  .modal {
+    --bs-modal-border-width: 1px;
+    --bs-modal-border-color: var(--oib-color-border);
   }
 }

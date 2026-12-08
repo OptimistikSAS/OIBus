@@ -11,9 +11,8 @@ import { OI_FORM_VALIDATION_DIRECTIVES } from '../form-validation-directives';
 import { SelectOrCreateComponent } from '../select-or-create/select-or-create.component';
 
 @Component({
-  selector: 'oib-oibus-scan-mode-form-control',
+  selector: 'oi-oibus-scan-mode-form-control',
   templateUrl: './oibus-scan-mode-form-control.component.html',
-  styleUrl: './oibus-scan-mode-form-control.component.scss',
   viewProviders: [
     {
       provide: ControlContainer,

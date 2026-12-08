@@ -1,24 +1,24 @@
 @let metrics = historyMetrics();
 @let progress = metrics.historyMetrics;
-<section class="oib-panel">
-  <div class="oib-section-title">
+<section class="oi-panel">
+  <div class="oi-section-title">
     <h5 translate="common.metrics" id="title"></h5>
   </div>
-  <dl class="oib-summary">
+  <dl class="oi-summary">
     <!-- South: what is retrieved from the data source, interval by interval -->
-    <div class="oib-summary-group" id="south-metrics">
-      <div class="oib-summary-group-title" translate="history-query.monitoring.south.title"></div>
-      <dl class="oib-summary">
+    <div class="oi-summary-group" id="south-metrics">
+      <div class="oi-summary-group-title" translate="history-query.monitoring.south.title"></div>
+      <dl class="oi-summary">
         <!-- whole-range progress, only for batched connectors (no per-item data) -->
         @if (!hasItemProgress()) {
           @if (progress.intervalProgress) {
-            <div class="oib-summary-entry oib-summary-wide">
+            <div class="oi-summary-entry oi-summary-wide">
               <dt translate="history-query.monitoring.south.data-retrieved"></dt>
-              <dd><oib-progressbar [value]="progress.intervalProgress" [animated]="southProgressbarAnimated()" /></dd>
+              <dd><oi-progressbar [value]="progress.intervalProgress" [animated]="southProgressbarAnimated()" /></dd>
             </div>
           }
           @if (progress.currentIntervalNumber && progress.numberOfIntervals) {
-            <div class="oib-summary-entry">
+            <div class="oi-summary-entry">
               <dt translate="history-query.monitoring.south.interval-progress"></dt>
               <dd>
                 {{ progress.currentIntervalNumber }} / {{ progress.numberOfIntervals }}
@@ -28,118 +28,118 @@
           }
         } @else {
           <!-- per-item progress, only for connectors that query items one at a time -->
-          <div class="oib-summary-entry oib-summary-wide">
+          <div class="oi-summary-entry oi-summary-wide">
             <dt translate="history-query.monitoring.south.item-progress"></dt>
             <dd>
               <span
                 translate="history-query.monitoring.south.current-item"
                 [translateParams]="{ name: progress.itemName, current: progress.currentItemNumber, total: progress.numberOfItems }"
               ></span>
-              <oib-progressbar
+              <oi-progressbar
                 [value]="(progress.currentItemNumber ?? 0) / (progress.numberOfItems ?? 1)"
                 [animated]="itemProgressbarAnimated()"
               />
             </dd>
           </div>
-          <div class="oib-summary-entry oib-summary-wide">
+          <div class="oi-summary-entry oi-summary-wide">
             <dt translate="history-query.monitoring.south.item-interval-progress"></dt>
             <dd>
               {{ progress.itemIntervalNumber }} / {{ progress.itemNumberOfIntervals }}
               <ng-container [ngTemplateOutlet]="currentInterval" />
-              <oib-progressbar [value]="progress.itemIntervalProgress ?? 0" [animated]="itemIntervalProgressbarAnimated()" />
+              <oi-progressbar [value]="progress.itemIntervalProgress ?? 0" [animated]="itemIntervalProgressbarAnimated()" />
             </dd>
           </div>
         }
         <!-- rate and ETA, only while the query is running -->
         @if (historyQuery().status === 'RUNNING') {
-          <div class="oib-summary-entry">
+          <div class="oi-summary-entry">
             <dt translate="history-query.monitoring.south.values-per-second"></dt>
             <dd>{{ southRate() | number: '1.0-2' }}</dd>
           </div>
           @if (southEta(); as eta) {
-            <div class="oib-summary-entry">
+            <div class="oi-summary-entry">
               <dt translate="history-query.monitoring.south.eta"></dt>
               <dd>{{ eta * 1000 | duration: 'short' }}</dd>
             </div>
           }
         }
-        <div class="oib-summary-entry">
+        <div class="oi-summary-entry">
           <dt translate="history-query.monitoring.south.number-of-values"></dt>
           <dd>{{ metrics.south.numberOfValuesRetrieved }}</dd>
         </div>
-        <div class="oib-summary-entry">
+        <div class="oi-summary-entry">
           <dt translate="history-query.monitoring.south.number-of-files"></dt>
           <dd>{{ metrics.south.numberOfFilesRetrieved }}</dd>
         </div>
         @if (metrics.south.lastConnection; as lastConnection) {
-          <div class="oib-summary-entry">
+          <div class="oi-summary-entry">
             <dt translate="history-query.monitoring.south.last-connection"></dt>
             <dd>{{ lastConnection | datetime: 'mediumWithSeconds' }}</dd>
           </div>
         }
         @if (metrics.south.lastRunStart; as lastRunStart) {
-          <div class="oib-summary-entry">
+          <div class="oi-summary-entry">
             <dt translate="history-query.monitoring.south.last-run-start"></dt>
             <dd>{{ lastRunStart | datetime: 'mediumWithSeconds' }}</dd>
           </div>
         }
         @if (metrics.south.lastRunDuration; as lastRunDuration) {
-          <div class="oib-summary-entry">
+          <div class="oi-summary-entry">
             <dt translate="history-query.monitoring.south.last-run-duration"></dt>
             <dd>{{ lastRunDuration | duration: 'short' }}</dd>
           </div>
         }
         @if (metrics.south.lastFileRetrieved; as lastFileRetrieved) {
-          <div class="oib-summary-entry oib-summary-wide">
+          <div class="oi-summary-entry oi-summary-wide">
             <dt translate="history-query.monitoring.south.last-file"></dt>
             <dd>{{ lastFileRetrieved }}</dd>
           </div>
         }
         @if (metrics.south.lastValueRetrieved; as lastValue) {
-          <div class="oib-summary-entry oib-summary-wide">
+          <div class="oi-summary-entry oi-summary-wide">
             <dt translate="history-query.monitoring.south.last-value"></dt>
             <dd>
-              <pre class="oib-summary-code">{{ lastValue | json }}</pre>
+              <pre class="oi-summary-code">{{ lastValue | json }}</pre>
             </dd>
           </div>
         }
       </dl>
     </div>
     <!-- North: what is sent from the cache, once the data is retrieved -->
-    <div class="oib-summary-group" id="north-metrics">
-      <div class="oib-summary-group-title" translate="history-query.monitoring.north.title"></div>
-      <dl class="oib-summary">
+    <div class="oi-summary-group" id="north-metrics">
+      <div class="oi-summary-group-title" translate="history-query.monitoring.north.title"></div>
+      <dl class="oi-summary">
         @if (progress.intervalProgress >= 1) {
-          <div class="oib-summary-entry oib-summary-wide">
+          <div class="oi-summary-entry oi-summary-wide">
             <dt translate="history-query.monitoring.north.data-sent"></dt>
-            <dd><oib-progressbar [value]="northProgress()" [max]="1" [animated]="northProgressbarAnimated()" /></dd>
+            <dd><oi-progressbar [value]="northProgress()" [max]="1" [animated]="northProgressbarAnimated()" /></dd>
           </div>
         }
         @if (metrics.north.lastConnection; as lastConnection) {
-          <div class="oib-summary-entry">
+          <div class="oi-summary-entry">
             <dt translate="history-query.monitoring.north.last-connection"></dt>
             <dd>{{ lastConnection | datetime: 'mediumWithSeconds' }}</dd>
           </div>
         }
         @if (metrics.north.lastRunStart; as lastRunStart) {
-          <div class="oib-summary-entry">
+          <div class="oi-summary-entry">
             <dt translate="history-query.monitoring.north.last-run-start"></dt>
             <dd>{{ lastRunStart | datetime: 'mediumWithSeconds' }}</dd>
           </div>
         }
         @if (metrics.north.lastRunDuration; as lastRunDuration) {
-          <div class="oib-summary-entry">
+          <div class="oi-summary-entry">
             <dt translate="history-query.monitoring.north.last-run-duration"></dt>
             <dd>{{ lastRunDuration | duration: 'short' }}</dd>
           </div>
         }
         <!-- the sizes of the cache, the errors and the archive now, and what went through them since the metrics started -->
-        <div class="oib-summary-entry">
+        <div class="oi-summary-entry">
           <dt translate="history-query.monitoring.north.cache-size-title"></dt>
           <dd>
             {{ metrics.north.currentCacheSize | fileSize }}
             <div
-              class="oib-summary-note"
+              class="oi-summary-note"
               translate="history-query.monitoring.north.cache-size-note"
               [translateParams]="{
                 totalCached: metrics.north.contentCachedSize | fileSize,
@@ -148,30 +148,30 @@
             ></div>
           </dd>
         </div>
-        <div class="oib-summary-entry">
+        <div class="oi-summary-entry">
           <dt translate="history-query.monitoring.north.error-size-title"></dt>
           <dd>
             {{ metrics.north.currentErrorSize | fileSize }}
             <div
-              class="oib-summary-note"
+              class="oi-summary-note"
               translate="history-query.monitoring.north.error-size-note"
               [translateParams]="{ totalSize: metrics.north.contentErroredSize | fileSize }"
             ></div>
           </dd>
         </div>
-        <div class="oib-summary-entry">
+        <div class="oi-summary-entry">
           <dt translate="history-query.monitoring.north.archive-size-title"></dt>
           <dd>
             {{ metrics.north.currentArchiveSize | fileSize }}
             <div
-              class="oib-summary-note"
+              class="oi-summary-note"
               translate="history-query.monitoring.north.archive-size-note"
               [translateParams]="{ totalSize: metrics.north.contentArchivedSize | fileSize }"
             ></div>
           </dd>
         </div>
         @if (metrics.north.lastContentSent; as lastContentSent) {
-          <div class="oib-summary-entry oib-summary-wide">
+          <div class="oi-summary-entry oi-summary-wide">
             <dt translate="history-query.monitoring.north.last-content-sent"></dt>
             <dd>{{ lastContentSent }}</dd>
           </div>
@@ -182,14 +182,14 @@
 </section>
 
 @if (progress.itemsStatus?.length) {
-  <section class="oib-panel">
-    <div class="oib-section-title">
+  <section class="oi-panel">
+    <div class="oi-section-title">
       <h5 translate="history-query.monitoring.south.items-status.title"></h5>
     </div>
-    <table class="table table-sm table-hover oib-table mb-0" oibResizableColumns>
+    <table class="table table-sm table-hover oi-table mb-0" oiResizableColumns>
       <thead class="light">
         <tr>
-          <th class="oib-fixed-column" translate="history-query.monitoring.south.items-status.status"></th>
+          <th class="oi-fixed-column" translate="history-query.monitoring.south.items-status.status"></th>
           <th translate="history-query.monitoring.south.items-status.name"></th>
           <th translate="history-query.monitoring.south.items-status.last-value"></th>
           <th translate="history-query.monitoring.south.items-status.records"></th>
@@ -214,7 +214,7 @@
 <!-- The interval being retrieved -->
 <ng-template #currentInterval>
   @if (progress.currentIntervalStart && progress.currentIntervalEnd) {
-    <div class="oib-summary-note">
+    <div class="oi-summary-note">
       {{ progress.currentIntervalStart | datetime: 'ff' }}
       <span class="fa-solid fa-arrow-right mx-1" aria-hidden="true"></span>
       {{ progress.currentIntervalEnd | datetime: 'ff' }}

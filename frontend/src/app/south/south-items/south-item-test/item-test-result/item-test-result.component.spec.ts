@@ -13,15 +13,15 @@ class ItemTestResultComponentTester {
   readonly fixture = TestBed.createComponent(ItemTestResultComponent);
   readonly component = this.fixture.componentInstance;
   readonly root = page.elementLocator(this.fixture.nativeElement);
-  readonly spinner = this.root.getByCss('oib-loading-spinner');
+  readonly spinner = this.root.getByCss('oi-loading-spinner');
   readonly message = this.root.getByCss('#message-container');
   readonly table = this.root.getByCss('#tableView');
   readonly tableHeaders = this.root.getByCss('.grid-table-header > div');
   readonly tableRows = this.root.getByCss('.grid-table-row');
   readonly noValues = this.root.getByText('There are no values to display');
-  readonly pagination = this.root.getByCss('oib-pagination');
+  readonly pagination = this.root.getByCss('oi-pagination');
   readonly editor = this.root.getByCss('.cm-editor');
-  readonly progressbar = this.root.getByCss('oib-progressbar');
+  readonly progressbar = this.root.getByCss('oi-progressbar');
   readonly availableDisplayModes = vi.fn<(modes: Array<ContentDisplayMode>) => void>();
   readonly currentDisplayMode = vi.fn<(mode: ContentDisplayMode | null) => void>();
 

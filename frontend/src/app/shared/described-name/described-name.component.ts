@@ -7,7 +7,7 @@ import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
  * description when it has one.
  */
 @Component({
-  selector: 'oib-described-name',
+  selector: 'oi-described-name',
   templateUrl: './described-name.component.html',
   imports: [NgbTooltip],
   changeDetection: ChangeDetectionStrategy.OnPush

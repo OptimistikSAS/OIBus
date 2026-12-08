@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
-import { firstValueFrom, Observable, of } from 'rxjs';
+import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
+import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
@@ -15,6 +16,7 @@ import { DefaultValidationErrorsComponent } from '../../shared/default-validatio
 import { provideNgbConfigTesting } from '../../shared/form/oi-ngb-testing';
 import { MockModalService, provideModalTesting } from '../../shared/mock-modal.service.testing';
 import { NotificationService } from '../../shared/notification.service';
+import { ThemeService } from '../../shared/theme.service';
 import { UnsavedChangesConfirmationService } from '../../shared/unsaved-changes-confirmation.service';
 import { WindowService } from '../../shared/window.service';
 import { ChangePasswordModalComponent } from '../change-password-modal/change-password-modal.component';
@@ -23,17 +25,19 @@ import { EditUserSettingsComponent } from './edit-user-settings.component';
 class EditUserSettingsComponentTester {
   readonly fixture = TestBed.createComponent(EditUserSettingsComponent);
   readonly root = page.elementLocator(this.fixture.nativeElement);
-  readonly title = this.root.getByRole('heading', { level: 1 });
+  readonly title = this.root.getByRole('heading', { level: 4 });
   readonly firstName = this.root.getByLabelText('First name');
   readonly lastName = this.root.getByLabelText('Last name');
   readonly timezone = this.root.getByLabelText('Timezone');
   readonly language = this.root.getByLabelText('Language');
+  readonly theme = this.root.getByLabelText('Theme');
   readonly saveButton = this.root.getByRole('button', { name: 'Save' });
   readonly changePasswordButton = this.root.getByRole('button', { name: 'Change password' });
 
-  canDeactivate(): Promise<boolean> {
-    const result = this.fixture.componentInstance.canDeactivate();
-    return typeof result === 'boolean' ? Promise.resolve(result) : firstValueFrom(result);
+  readonly cancelButton = this.root.getByRole('button', { name: 'Cancel' });
+
+  canDismiss(): Promise<boolean> {
+    return Promise.resolve(this.fixture.componentInstance.canDismiss());
   }
 }
 
@@ -43,6 +47,8 @@ describe('EditUserSettingsComponent', () => {
   let windowService: MockObject<WindowService>;
   let notificationService: MockObject<NotificationService>;
   let unsavedChangesConfirmationService: MockObject<UnsavedChangesConfirmationService>;
+  let activeModal: MockObject<NgbActiveModal>;
+  let themeService: MockObject<ThemeService>;
 
   // language en and timezone Europe/Paris, the ones currently used
   const userSettings: UserDTO = { ...testData.users.list[0], firstName: 'Admin', lastName: 'Admin', email: 'email@mail.fr' };
@@ -52,6 +58,7 @@ describe('EditUserSettingsComponent', () => {
     lastName: 'Admin',
     language: 'en',
     timezone: 'Europe/Paris',
+    theme: 'light',
     email: 'email@mail.fr'
   };
 
@@ -60,6 +67,8 @@ describe('EditUserSettingsComponent', () => {
     windowService = createMock(WindowService);
     notificationService = createMock(NotificationService);
     unsavedChangesConfirmationService = createMock(UnsavedChangesConfirmationService);
+    activeModal = createMock(NgbActiveModal);
+    themeService = createMock(ThemeService);
 
     userSettingsService.currentUser.mockReturnValue(of(userSettings));
     userSettingsService.update.mockReturnValue(of(undefined));
@@ -74,7 +83,9 @@ describe('EditUserSettingsComponent', () => {
         { provide: UserSettingsService, useValue: userSettingsService },
         { provide: WindowService, useValue: windowService },
         { provide: NotificationService, useValue: notificationService },
-        { provide: UnsavedChangesConfirmationService, useValue: unsavedChangesConfirmationService }
+        { provide: UnsavedChangesConfirmationService, useValue: unsavedChangesConfirmationService },
+        { provide: NgbActiveModal, useValue: activeModal },
+        { provide: ThemeService, useValue: themeService }
       ]
     });
 
@@ -87,18 +98,19 @@ describe('EditUserSettingsComponent', () => {
   });
 
   test('should display a populated form', async () => {
-    await expect.element(tester.title).toHaveTextContent('admin');
+    await expect.element(tester.title).toHaveTextContent('User settings');
     await expect.element(tester.root.getByText('Login: admin')).toBeVisible();
     await expect.element(tester.firstName).toHaveValue('Admin');
     await expect.element(tester.lastName).toHaveValue('Admin');
     await expect.element(tester.timezone).toHaveValue('Europe/Paris');
     await expect.element(tester.language).toHaveDisplayValue('English');
+    await expect.element(tester.theme).toHaveDisplayValue('Light');
   });
 
-  test('should save without reloading if language and timezone are not changed', async () => {
+  test('should save and close without reloading if language and timezone are not changed', async () => {
     await tester.firstName.fill('another');
     await tester.lastName.fill('user');
-    await expect(tester.canDeactivate()).resolves.toBe(false);
+    await expect(tester.canDismiss()).resolves.toBe(false);
 
     await tester.saveButton.click();
 
@@ -110,8 +122,23 @@ describe('EditUserSettingsComponent', () => {
     expect(notificationService.success).toHaveBeenCalledWith('user-settings.edit-user-settings.saved');
     // the settings are reloaded from the server
     expect(userSettingsService.currentUser).toHaveBeenCalledTimes(2);
-    await expect.element(tester.firstName).toHaveValue('Admin');
-    await expect(tester.canDeactivate()).resolves.toBe(true);
+    expect(activeModal.close).toHaveBeenCalledWith(userSettings);
+    await expect(tester.canDismiss()).resolves.toBe(true);
+    expect(windowService.reload).not.toHaveBeenCalled();
+  });
+
+  test('should save the theme and show it at once, without reloading', async () => {
+    userSettingsService.currentUser.mockReturnValueOnce(of(userSettings)).mockReturnValue(of({ ...userSettings, theme: 'dark' }));
+    tester = new EditUserSettingsComponentTester();
+    await expect.element(tester.theme).toHaveDisplayValue('Light');
+    await expect.element(tester.theme.getByRole('option')).toHaveLength(3);
+
+    await tester.theme.selectOptions('Dark');
+    await tester.saveButton.click();
+
+    expect(userSettingsService.update).toHaveBeenCalledWith(userSettings.id, { ...expectedCommand, theme: 'dark' });
+    expect(themeService.use).toHaveBeenCalledWith('dark');
+    expect(activeModal.close).toHaveBeenCalled();
     expect(windowService.reload).not.toHaveBeenCalled();
   });
 
@@ -167,16 +194,22 @@ describe('EditUserSettingsComponent', () => {
     expect(userSettingsService.update).not.toHaveBeenCalled();
   });
 
-  test('should ask for confirmation before leaving with unsaved changes', async () => {
+  test('should ask for confirmation before closing with unsaved changes', async () => {
     await expect.element(tester.firstName).toHaveValue('Admin');
-    await expect(tester.canDeactivate()).resolves.toBe(true);
+    await expect(tester.canDismiss()).resolves.toBe(true);
     expect(unsavedChangesConfirmationService.confirmUnsavedChanges).not.toHaveBeenCalled();
 
     await tester.firstName.fill('another');
-    const confirmation: Observable<boolean> = of(true);
-    unsavedChangesConfirmationService.confirmUnsavedChanges.mockReturnValue(confirmation);
+    unsavedChangesConfirmationService.confirmUnsavedChanges.mockReturnValue(of(true));
 
-    expect(tester.fixture.componentInstance.canDeactivate()).toBe(confirmation);
+    await expect(tester.canDismiss()).resolves.toBe(true);
+    expect(unsavedChangesConfirmationService.confirmUnsavedChanges).toHaveBeenCalledTimes(1);
+  });
+
+  test('should dismiss the modal when cancelling', async () => {
+    await tester.cancelButton.click();
+
+    expect(activeModal.dismiss).toHaveBeenCalledTimes(1);
   });
 
   test('should open the change password modal', async () => {

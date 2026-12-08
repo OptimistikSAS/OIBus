@@ -80,7 +80,7 @@ const OPERATION_SETTINGS: Record<FieldOperationType, ReadonlyArray<OperationSett
  * Closes with the operations - none to stop processing the field.
  */
 @Component({
-  selector: 'oib-field-process-modal',
+  selector: 'oi-field-process-modal',
   templateUrl: './field-process-modal.component.html',
   styleUrl: './field-process-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -19,7 +19,7 @@ const southTypes: Array<SouthType> = [
 ];
 
 @Component({
-  template: `<oib-connector-choice
+  template: `<oi-connector-choice
     side="south"
     titleKey="common.connector-choice.south"
     [form]="form"

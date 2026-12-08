@@ -2,9 +2,10 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, Params, provideRouter, Router } from '@angular/router';
+import { provideRouter } from '@angular/router';
 
-import { firstValueFrom, Observable, of } from 'rxjs';
+import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
+import { firstValueFrom, of } from 'rxjs';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
@@ -14,9 +15,8 @@ import { NorthConnectorManifest, NorthType } from '@oibus/shared/connector/north
 import { SouthConnectorManifest, SouthType } from '@oibus/shared/connector/south-manifest.model';
 
 import { provideI18nTesting } from '../../../i18n/mock-i18n';
-import { EmptyRouteComponent } from '../../../test/empty-route.component';
 import testData from '../../../test/test-data';
-import { createMock, MockObject, stubRoute } from '../../../test/vitest-create-mock';
+import { createMock, MockObject } from '../../../test/vitest-create-mock';
 import { CertificateService } from '../../services/certificate.service';
 import { HistoryQueryService } from '../../services/history-query.service';
 import { NorthConnectorService } from '../../services/north-connector.service';
@@ -40,12 +40,18 @@ import { EditHistoryQueryItemModalComponent } from '../history-query-items/edit-
 import { ImportHistoryQueryItemsModalComponent } from '../history-query-items/import-history-query-items-modal/import-history-query-items-modal.component';
 import { HistoryQueryTransformersComponent } from '../history-query-transformers/history-query-transformers.component';
 import { ResetCacheHistoryQueryModalComponent } from '../reset-cache-history-query-modal/reset-cache-history-query-modal.component';
-import { EditHistoryQueryComponent, HISTORY_QUERY_STEPS, HistoryQueryStep } from './edit-history-query.component';
+import {
+  EditHistoryQueryComponent,
+  HISTORY_QUERY_EDITION,
+  HISTORY_QUERY_STEPS,
+  HistoryQueryEdition,
+  HistoryQueryStep
+} from './edit-history-query.component';
 
 class EditHistoryQueryComponentTester {
   readonly fixture = TestBed.createComponent(EditHistoryQueryComponent);
   readonly root = page.elementLocator(this.fixture.nativeElement);
-  readonly title = this.root.getByRole('heading', { level: 1 });
+  readonly title = this.root.getByRole('heading', { level: 4 });
   readonly name = this.root.getByLabelText('Name', { exact: true });
   readonly saveButton = this.root.getByRole('button', { name: 'Save' });
   readonly items = this.root.getByCss('tr.south-item');
@@ -58,7 +64,7 @@ class EditHistoryQueryComponentTester {
   readonly exportButton = this.root.getByCss('#export-items');
   readonly importButton = this.root.getByCss('#import-button');
   readonly deleteAllButton = this.root.getByCss('#delete-all');
-  readonly searchItems = this.root.getByCss('oib-item-table').getByRole('textbox', { name: 'Search' });
+  readonly searchItems = this.root.getByCss('oi-item-table').getByRole('textbox', { name: 'Search' });
   readonly statusFilter = this.root.getByRole('combobox', { name: 'Status' });
   readonly selectAllButton = this.root.getByRole('button', { name: 'Select all' });
   readonly massActions = this.root.getByRole('button', { name: /Mass actions/ });
@@ -153,8 +159,9 @@ describe('EditHistoryQueryComponent', () => {
   let notificationService: MockObject<NotificationService>;
   let confirmationService: MockObject<ConfirmationService>;
   let unsavedChangesConfirmation: MockObject<UnsavedChangesConfirmationService>;
+  let activeModal: MockObject<NgbActiveModal>;
 
-  function configure(route: { params?: Params; queryParams?: Params }) {
+  function configure(edition: HistoryQueryEdition) {
     historyQueryService = createMock(HistoryQueryService);
     northConnectorService = createMock(NorthConnectorService);
     southConnectorService = createMock(SouthConnectorService);
@@ -164,6 +171,7 @@ describe('EditHistoryQueryComponent', () => {
     notificationService = createMock(NotificationService);
     confirmationService = createMock(ConfirmationService);
     unsavedChangesConfirmation = createMock(UnsavedChangesConfirmationService);
+    activeModal = createMock(NgbActiveModal);
 
     northConnectorService.getNorthManifest.mockReturnValue(of(testData.north.manifest));
     // the connectors a new history query is created from
@@ -188,8 +196,9 @@ describe('EditHistoryQueryComponent', () => {
         provideCurrentUser(),
         provideHttpClientTesting(),
         provideModalTesting(),
-        provideRouter([{ path: 'history-queries/:historyQueryId', component: EmptyRouteComponent }]),
-        { provide: ActivatedRoute, useValue: stubRoute(route) },
+        provideRouter([]),
+        { provide: NgbActiveModal, useValue: activeModal },
+        { provide: HISTORY_QUERY_EDITION, useValue: edition },
         { provide: HistoryQueryService, useValue: historyQueryService },
         { provide: NorthConnectorService, useValue: northConnectorService },
         { provide: SouthConnectorService, useValue: southConnectorService },
@@ -231,12 +240,13 @@ describe('EditHistoryQueryComponent', () => {
     return tester;
   }
 
-  async function expectNavigationTo(url: string) {
-    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe(url));
+  /** The editor closes, giving the saved history query */
+  async function expectClosedWith(historyQuery: unknown) {
+    await vi.waitFor(() => expect(activeModal.close).toHaveBeenCalledWith(historyQuery));
   }
 
   describe('edit mode', () => {
-    beforeEach(() => configure({ params: { historyQueryId: savedQuery.id } }));
+    beforeEach(() => configure({ historyQueryId: savedQuery.id }));
 
     test('should display the history query', async () => {
       const tester = await createTester('items');
@@ -282,7 +292,7 @@ describe('EditHistoryQueryComponent', () => {
         resetCache
       );
       expect(notificationService.success).toHaveBeenCalledWith('history-query.updated', { name: 'updated name' });
-      await expectNavigationTo(`/history-queries/${savedQuery.id}`);
+      await expectClosedWith(savedQuery);
     });
 
     test('should not save an invalid history query', async () => {
@@ -328,12 +338,30 @@ describe('EditHistoryQueryComponent', () => {
       unsavedChangesConfirmation.confirmUnsavedChanges.mockReturnValue(of(true));
       const tester = await createTester();
       await expect.element(tester.name).toHaveValue(savedQuery.name);
-      expect(tester.component.canDeactivate()).toBe(true);
+      expect(tester.component.canDismiss()).toBe(true);
 
       await tester.name.fill('updated name');
 
-      expect(tester.component.canDeactivate()).toBeInstanceOf(Observable);
+      await expect(tester.component.canDismiss()).resolves.toBe(true);
       expect(unsavedChangesConfirmation.confirmUnsavedChanges).toHaveBeenCalled();
+    });
+
+    test('should not be dismissed when losing the unsaved changes is not confirmed', async () => {
+      unsavedChangesConfirmation.confirmUnsavedChanges.mockReturnValue(of(false));
+      const tester = await createTester();
+      await tester.name.fill('updated name');
+
+      await expect(tester.component.canDismiss()).resolves.toBe(false);
+    });
+
+    test('should be dismissed by its Cancel and close buttons', async () => {
+      const tester = await createTester();
+
+      await tester.root.getByRole('button', { name: 'Cancel' }).click();
+      await tester.root.getByRole('button', { name: 'Close' }).click();
+
+      expect(activeModal.dismiss).toHaveBeenCalledTimes(2);
+      expect(activeModal.close).not.toHaveBeenCalled();
     });
 
     test.each(['north', 'south'] as const)('should test the %s connection', async type => {
@@ -613,7 +641,7 @@ describe('EditHistoryQueryComponent', () => {
 
   describe('create mode', () => {
     test('should create a history query from connector types', async () => {
-      configure({ queryParams: { southType: 'mssql', northType: 'console' } });
+      configure({ southType: 'mssql', northType: 'console' });
       const tester = await createTester();
       await expect.element(tester.title).toHaveTextContent('Create a new history query');
       expect(northConnectorService.getNorthManifest).toHaveBeenCalledWith('console');
@@ -641,11 +669,11 @@ describe('EditHistoryQueryComponent', () => {
         ''
       );
       expect(notificationService.success).toHaveBeenCalledWith('history-query.created', { name: 'new query' });
-      await expectNavigationTo(`/history-queries/${savedQuery.id}`);
+      await expectClosedWith(savedQuery);
     });
 
     test('should go through the steps of a new history query, the next one opening once the current one is valid', async () => {
-      configure({ queryParams: { southType: 'mssql', northType: 'console' } });
+      configure({ southType: 'mssql', northType: 'console' });
       const tester = await createTester('south');
       await expect.element(tester.testSouthButton).toBeVisible();
 
@@ -693,9 +721,12 @@ describe('EditHistoryQueryComponent', () => {
       await tester.connectorType('south', 'Microsoft SQL Server™').click();
       await expect.element(tester.step('connectors')).toHaveAttribute('aria-current', 'step');
       expect(southConnectorService.getSouthManifest).not.toHaveBeenCalled();
+      // the other steps cannot be opened before both connectors are chosen
+      await expect.element(tester.step('south')).toBeDisabled();
       await tester.connectorType('north', 'Console').click();
 
       await expect.element(tester.step('south')).toHaveAttribute('aria-current', 'step');
+      await expect.element(tester.step('general')).toBeEnabled();
       await expect.element(tester.testSouthButton).toBeVisible();
       expect(southConnectorService.getSouthManifest).toHaveBeenCalledWith('mssql');
       expect(northConnectorService.getNorthManifest).toHaveBeenCalledWith('console');
@@ -739,7 +770,7 @@ describe('EditHistoryQueryComponent', () => {
     });
 
     test('should list the steps to fix in the review, and open them', async () => {
-      configure({ queryParams: { southType: 'mssql', northType: 'console' } });
+      configure({ southType: 'mssql', northType: 'console' });
       const tester = await createTester('review');
 
       await expect.element(tester.reviewErrors).toMatchTextContent(/Fix these steps before saving:\s*North\s*General/);
@@ -749,7 +780,7 @@ describe('EditHistoryQueryComponent', () => {
     });
 
     test('should create a history query from existing connectors', async () => {
-      configure({ queryParams: { southId: 'southId1', northId: 'northId1' } });
+      configure({ southId: 'southId1', northId: 'northId1' });
       const south = testData.south.list[0];
       const north = testData.north.list[0];
       southConnectorService.findById.mockReturnValue(of(south));
@@ -777,7 +808,7 @@ describe('EditHistoryQueryComponent', () => {
     });
 
     test('should duplicate a history query', async () => {
-      configure({ queryParams: { duplicate: savedQuery.id } });
+      configure({ duplicateId: savedQuery.id });
       const tester = await createTester();
       await expect.element(tester.name).toHaveValue(`${savedQuery.name}-copy`);
       await tester.goTo('review');
@@ -798,7 +829,7 @@ describe('EditHistoryQueryComponent', () => {
     });
 
     test('should export the unsaved items', async () => {
-      configure({ queryParams: { duplicate: savedQuery.id } });
+      configure({ duplicateId: savedQuery.id });
       mockModal(createMock(ExportItemModalComponent), { filename: 'items.csv', delimiter: ';' });
       historyQueryService.itemsToCsv.mockReturnValue(of(undefined));
       const tester = await createTester('items');
@@ -811,7 +842,7 @@ describe('EditHistoryQueryComponent', () => {
     });
 
     test('should explore with the source south id', async () => {
-      configure({ queryParams: { southId: 'southId1' } });
+      configure({ southId: 'southId1' });
       southConnectorService.findById.mockReturnValue(of(testData.south.list[0]));
       historyQueryService.startExplore.mockReturnValue(of({ sessionId: 'sessionId', entries: [] }));
       const wizard = createMock(EditWorkflowModalComponent);
@@ -839,7 +870,7 @@ describe('EditHistoryQueryComponent', () => {
     ] as const;
 
     beforeEach(() => {
-      configure({ params: { historyQueryId: savedQuery.id } });
+      configure({ historyQueryId: savedQuery.id });
       southConnectorService.getSouthManifest.mockReturnValue(of(southManifestWithServerIdentity));
       northConnectorService.getNorthManifest.mockReturnValue(of(northManifestWithServerIdentity));
     });

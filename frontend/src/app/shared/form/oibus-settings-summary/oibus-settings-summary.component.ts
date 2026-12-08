@@ -10,7 +10,7 @@ import { compareSettings, SettingSummary, SettingView } from './settings-summary
  * settings that changed and shows what they were; the settings with an error are flagged.
  */
 @Component({
-  selector: 'oib-oibus-settings-summary',
+  selector: 'oi-oibus-settings-summary',
   templateUrl: './oibus-settings-summary.component.html',
   imports: [NgTemplateOutlet, TranslateDirective],
   changeDetection: ChangeDetectionStrategy.OnPush

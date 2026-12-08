@@ -66,7 +66,7 @@ type TestingSettingsForm = FormGroup<{
  * picked in the panel, whose options can be tweaked for the test.
  */
 @Component({
-  selector: 'oib-south-item-test',
+  selector: 'oi-south-item-test',
   templateUrl: './south-item-test.component.html',
   styleUrl: './south-item-test.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -235,7 +235,7 @@ class SouthItemTestComponent {
     });
 
     if (this.supportsHistorySettings()) {
-      // No initial value here: <oib-date-range-selector> seeds itself from its `defaultRange`
+      // No initial value here: <oi-date-range-selector> seeds itself from its `defaultRange`
       // input (last 10 minutes) and pushes the computed value up as soon as it initializes.
       form.addControl('history', this.fb.group({ dateRange: this.fb.control<DateRange | null>(null, Validators.required) }));
     }

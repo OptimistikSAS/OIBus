@@ -3,7 +3,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { rxResource, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule, NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 
 import { NgbDropdownItem, NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -39,7 +39,7 @@ import { SettingSummary, summarizeSettings } from '../../shared/form/oibus-setti
 import { ItemsMenuComponent } from '../../shared/items-menu/items-menu.component';
 import { ModalService } from '../../shared/modal.service';
 import { NotificationService } from '../../shared/notification.service';
-import { OibHelpComponent } from '../../shared/oib-help/oib-help.component';
+import { OiHelpComponent } from '../../shared/oi-help/oi-help.component';
 import { OIBusSouthTypeEnumPipe } from '../../shared/oibus-south-type-enum.pipe';
 import { PageLoader } from '../../shared/page-loader.service';
 import { pollMetrics } from '../../shared/polling';
@@ -73,6 +73,7 @@ import { toDisplayedServerTrust } from '../../shared/server-trust/server-trust';
 import { askServerTrust, reviewServerIdentity } from '../../shared/server-trust/server-trust-modal/server-trust-modal.component';
 import { ServerTrustPanelComponent } from '../../shared/server-trust/server-trust-panel/server-trust-panel.component';
 import { ITEM_LINK_PARAM, optionalParam, paramValue, QueryParam, UrlState } from '../../shared/url-state';
+import { SouthEditorService } from '../south-editor.service';
 
 /** Prefix of the query params of the items table, distinct from the ones of the logs of the connector, on the same page */
 const ITEM_PARAMS_PREFIX = 'items';
@@ -84,12 +85,11 @@ const ITEM_PARAMS = {
 };
 
 @Component({
-  selector: 'oib-south-detail',
+  selector: 'oi-south-detail',
   imports: [
     SectionAnchorDirective,
     SectionLinkComponent,
     TranslateDirective,
-    RouterLink,
     SouthMetricsComponent,
     ClipboardModule,
     LogsComponent,
@@ -98,7 +98,7 @@ const ITEM_PARAMS = {
     TranslatePipe,
     NgbTooltip,
     FormsModule,
-    OibHelpComponent,
+    OiHelpComponent,
     ReactiveFormsModule,
     NgbDropdownItem,
     ItemTableComponent,
@@ -129,6 +129,7 @@ export class SouthDetailComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly urlState = inject(UrlState);
+  private readonly southEditor = inject(SouthEditorService);
 
   readonly itemSectionHelpUrl = this.docsUrlService.resolve('guide/south-connectors/common-settings#item-section');
 
@@ -300,6 +301,14 @@ export class SouthDetailComponent {
   /** Whether the scan mode driving an item has an activation window that can never fire again. */
   isWindowExpired(scanMode: ScanModeDTO | null | undefined): boolean {
     return isScanModeWindowExpired(scanMode);
+  }
+
+  /** Opens the editor on the connector, displayed again once saved, with the trust in its server it may have changed */
+  edit() {
+    this.southEditor.open({ southId: this.southConnector()!.id }).subscribe(southConnector => {
+      this.refresh(southConnector);
+      this.serverTrustRefresh.update(refresh => refresh + 1);
+    });
   }
 
   /** Displays the connector reloaded after a change. */

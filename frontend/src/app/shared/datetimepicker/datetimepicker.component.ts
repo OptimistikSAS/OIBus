@@ -50,7 +50,7 @@ interface PickerTemplateContext {
  * Simple usage:
  *
  * ```
- * <oib-datetimepicker formControlName="from" timeZone="UTC"></oib-datetimepicker>
+ * <oi-datetimepicker formControlName="from" timeZone="UTC"></oi-datetimepicker>
  * ```
  *
  * If inputs need to be passed to the datepicker and/or to the timepicker, then two ng-template (one for the datepicker,
@@ -61,23 +61,23 @@ interface PickerTemplateContext {
  * Example usage:
  *
  * ```
- * <oib-datetimepicker formControlName="from">
+ * <oi-datetimepicker formControlName="from">
  *   <ng-template #date let-formControl>
- *     <oib-datepicker-container>
+ *     <oi-datepicker-container>
  *       <input [formControl]="formControl" [firstDayOfWeek]="7" class="form-control" ngbDatepicker />
- *     </oib-datepicker-container>
+ *     </oi-datepicker-container>
  *   </ng-template>
  *   <ng-template #time let-formControl>
  *     <ngb-timepicker [formControl]="formControl" [seconds]="true"></ngb-timepicker>
  *   </ng-template>
- * </oib-datetimepicker>
+ * </oi-datetimepicker>
  * ```
  *
  * The above example customizes the datepicker by setting its first day of week to 7 (Sunday), and customizes
  * the time picker by making it display seconds in addition to hours and minutes.
  */
 @Component({
-  selector: 'oib-datetimepicker',
+  selector: 'oi-datetimepicker',
   templateUrl: './datetimepicker.component.html',
   styleUrl: './datetimepicker.component.scss',
   providers: [
@@ -101,7 +101,7 @@ export class DatetimepickerComponent implements AfterViewInit, ControlValueAcces
   readonly timezone = input(this.currentUserService.getTimezone());
 
   /** id of the default date input, labelled by the label */
-  readonly dateInputId = `oib-datetimepicker-date-${nextId++}`;
+  readonly dateInputId = `oi-datetimepicker-date-${nextId++}`;
 
   readonly dateCtrl = this.fb.control<string | null>(null);
   readonly timeCtrl = this.fb.control<string | null>(null);

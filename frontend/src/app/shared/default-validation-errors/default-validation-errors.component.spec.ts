@@ -10,9 +10,9 @@ import { provideI18nTesting } from '../../../i18n/mock-i18n';
 import { DefaultValidationErrorsComponent } from './default-validation-errors.component';
 
 @Component({
-  selector: 'oib-test-default-validation-errors-component',
+  selector: 'oi-test-default-validation-errors-component',
   template: `
-    <oib-default-validation-errors />
+    <oi-default-validation-errors />
     <input aria-label="Field" [formControl]="control" />
     <val-errors [control]="control" [label]="label()" />
   `,

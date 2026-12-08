@@ -12,9 +12,8 @@ import { OI_FORM_VALIDATION_DIRECTIVES } from '../form-validation-directives';
 import { SelectOrCreateComponent } from '../select-or-create/select-or-create.component';
 
 @Component({
-  selector: 'oib-oibus-certificate-form-control',
+  selector: 'oi-oibus-certificate-form-control',
   templateUrl: './oibus-certificate-form-control.component.html',
-  styleUrl: './oibus-certificate-form-control.component.scss',
   viewProviders: [
     {
       provide: ControlContainer,

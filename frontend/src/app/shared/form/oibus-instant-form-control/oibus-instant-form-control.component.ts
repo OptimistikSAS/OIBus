@@ -9,9 +9,8 @@ import { DatetimepickerComponent } from '../../datetimepicker/datetimepicker.com
 import { OI_FORM_VALIDATION_DIRECTIVES } from '../form-validation-directives';
 
 @Component({
-  selector: 'oib-oibus-instant-form-control',
+  selector: 'oi-oibus-instant-form-control',
   templateUrl: './oibus-instant-form-control.component.html',
-  styleUrl: './oibus-instant-form-control.component.scss',
   viewProviders: [
     {
       provide: ControlContainer,

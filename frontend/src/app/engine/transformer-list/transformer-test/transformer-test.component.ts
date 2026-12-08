@@ -16,7 +16,7 @@ import { getMessageFromHttpErrorResponse } from '../../../shared/error-intercept
 import { FileSizePipe } from '../../../shared/file-size.pipe';
 import { addAttributeToForm, addEnablingConditions } from '../../../shared/form/dynamic-form.builder';
 import { OI_FORM_VALIDATION_DIRECTIVES } from '../../../shared/form/form-validation-directives';
-import { OibCodeBlockComponent } from '../../../shared/form/oib-code-block/oib-code-block.component';
+import { OiCodeBlockComponent } from '../../../shared/form/oi-code-block/oi-code-block.component';
 import { OIBusObjectFormControlComponent } from '../../../shared/form/oibus-object-form-control/oibus-object-form-control.component';
 import { trackControl } from '../../../shared/form/tracked-control';
 import { PaginationComponent } from '../../../shared/pagination/pagination.component';
@@ -25,7 +25,7 @@ import { ContentDisplayMode } from '../../../south/south-items/south-item-test/i
 const PAGE_SIZE = 10;
 
 @Component({
-  selector: 'oib-transformer-test',
+  selector: 'oi-transformer-test',
   templateUrl: './transformer-test.component.html',
   styleUrl: './transformer-test.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -34,7 +34,7 @@ const PAGE_SIZE = 10;
     TranslateDirective,
     TranslatePipe,
     OI_FORM_VALIDATION_DIRECTIVES,
-    OibCodeBlockComponent,
+    OiCodeBlockComponent,
     OIBusObjectFormControlComponent,
     NgbDropdownModule,
     PaginationComponent,

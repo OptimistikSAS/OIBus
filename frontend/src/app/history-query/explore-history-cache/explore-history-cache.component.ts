@@ -25,7 +25,7 @@ import { ObservableState, SaveButtonComponent } from '../../shared/save-button/s
 import { HISTORY_QUERY_STATUS_ICONS } from '../history-query-status';
 
 @Component({
-  selector: 'oib-explore-history-cache',
+  selector: 'oi-explore-history-cache',
   templateUrl: './explore-history-cache.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [

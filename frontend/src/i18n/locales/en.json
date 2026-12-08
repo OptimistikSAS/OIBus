@@ -493,6 +493,11 @@
       "ethernet-ip": "Read the tags of Rockwell® ControlLogix® and CompactLogix® PLCs over EtherNet/IP™",
       "sftp": "Read files from a remote SFTP server",
       "sqlite": "Query  SQLite™ databases"
+    },
+    "themes": {
+      "light": "Light",
+      "dark": "Dark",
+      "system": "Same as the system"
     }
   },
   "nav": {
@@ -506,7 +511,7 @@
     "version": "Version: {{ version }}",
     "account": {
       "logout": "Logout",
-      "settings": "Settings",
+      "settings": "User settings",
       "title": "Account"
     },
     "tooltips": {
@@ -529,6 +534,7 @@
       "last-name": "Last name",
       "timezone": "Timezone",
       "language": "Language",
+      "theme": "Theme",
       "change-password": "Change password",
       "saved": "The user settings have been saved"
     },
@@ -1598,7 +1604,7 @@
               "pub-sub-aes-128-ctr": "PubSub AES-128-CTR",
               "pub-sub-aes-256-ctr": "PubSub AES-256-CTR"
             },
-            "certificate-id": "Certificate",
+            "certificate-id": "OIBus client certificate",
             "trusted-certificate-id": "Trusted server certificate",
             "authentication": {
               "title": "Authentication",
@@ -2353,7 +2359,7 @@
               "pub-sub-aes-128-ctr": "PubSub AES-128-CTR",
               "pub-sub-aes-256-ctr": "PubSub AES-256-CTR"
             },
-            "certificate-id": "Certificate",
+            "certificate-id": "OIBus client certificate",
             "trusted-certificate-id": "Trusted server certificate",
             "authentication": {
               "title": "Authentication",

@@ -308,7 +308,8 @@ export default class ConfigTransferBuilderService {
         lastName: user.lastName,
         email: user.email,
         language: user.language as Language,
-        timezone: user.timezone
+        timezone: user.timezone,
+        theme: user.theme
       }
     }));
   }

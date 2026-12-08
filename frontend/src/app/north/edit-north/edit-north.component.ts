@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, forwardRef, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  forwardRef,
+  inject,
+  InjectionToken,
+  Injector,
+  signal
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
@@ -10,10 +20,10 @@ import {
   ValidatorFn,
   Validators
 } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
 
+import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { combineLatest, first, map, Observable, of, Subject, switchMap, tap } from 'rxjs';
+import { combineLatest, first, firstValueFrom, map, Observable, of, Subject, switchMap, tap } from 'rxjs';
 
 import { CertificateDTO } from '@oibus/shared/api/certificate.model';
 import { NorthConnectorCommandDTO, NorthConnectorDTO, NorthConnectorLightDTO } from '@oibus/shared/api/north-connector.model';
@@ -26,10 +36,10 @@ import { CertificateService } from '../../services/certificate.service';
 import { NorthConnectorService } from '../../services/north-connector.service';
 import { ScanModeService } from '../../services/scan-mode.service';
 import { TransformerService } from '../../services/transformer.service';
-import { BackNavigationDirective } from '../../shared/back-navigation.directives';
 import { ConfirmationService } from '../../shared/confirmation.service';
 import { ConnectorChoiceComponent, createConnectorChoiceForm } from '../../shared/connector-choice/connector-choice.component';
 import { DocsUrlService } from '../../shared/docs-url.service';
+import { DismissibleEditor, openEditorModal } from '../../shared/editor-modal';
 import { addAttributeToForm, addEnablingConditions, extractFormValue } from '../../shared/form/dynamic-form.builder';
 import { EnabledSelectorComponent } from '../../shared/form/enabled-selector/enabled-selector.component';
 import { OI_FORM_VALIDATION_DIRECTIVES } from '../../shared/form/form-validation-directives';
@@ -48,13 +58,12 @@ import { ModalService } from '../../shared/modal.service';
 import { ModalStepsComponent } from '../../shared/modal-steps/modal-steps.component';
 import { submitsOnEnter, WizardSteps } from '../../shared/modal-steps/wizard-steps';
 import { NotificationService } from '../../shared/notification.service';
-import { OibHelpComponent } from '../../shared/oib-help/oib-help.component';
+import { OiHelpComponent } from '../../shared/oi-help/oi-help.component';
 import { OIBusNorthTypeEnumPipe } from '../../shared/oibus-north-type-enum.pipe';
 import { ObservableState, SaveButtonComponent } from '../../shared/save-button/save-button.component';
 import { FormServerTrustService } from '../../shared/server-trust/form-server-trust.service';
 import { reviewServerIdentity } from '../../shared/server-trust/server-trust-modal/server-trust-modal.component';
 import { TestConnectionResultModalComponent } from '../../shared/test-connection-result-modal/test-connection-result-modal.component';
-import { CanComponentDeactivate } from '../../shared/unsaved-changes.guard';
 import { UnsavedChangesConfirmationService } from '../../shared/unsaved-changes-confirmation.service';
 import { toSourceCommand } from '../../shared/utils/utils';
 import { compareLists, formatTransformerSource, summarizeCaching, transformerName } from '../north-summary';
@@ -71,10 +80,30 @@ interface NorthConnectorChoice {
   type: string | null;
 }
 
-/** Whether the page opens on a new connector whose type is to choose: not given by the url, nor by a duplicated connector */
-function choosesConnector(route: ActivatedRoute): boolean {
-  const { paramMap, queryParamMap } = route.snapshot;
-  return !paramMap.get('northId') && !['duplicate', 'type'].some(key => queryParamMap.get(key));
+/** What the editor opens on: an existing connector to edit, or a new one, created from a duplicated connector, a type, or the choice of either */
+export interface NorthEdition {
+  /** The connector to edit */
+  northId?: string;
+  /** The connector a new one duplicates */
+  duplicateId?: string;
+  /** The type of a new connector */
+  type?: string;
+}
+
+/** What the north connector editor opens on, given by whoever opens it (see openNorthEditor) */
+export const NORTH_EDITION = new InjectionToken<NorthEdition>('NORTH_EDITION');
+
+/** Whether the editor opens on a new connector whose type is to choose: not given by the opener, nor by a duplicated connector */
+function choosesConnector(edition: NorthEdition): boolean {
+  return !edition.northId && !edition.duplicateId && !edition.type;
+}
+
+/**
+ * Opens the north connector editor in a modal, on an existing connector or a new one: the returned observable emits the saved
+ * connector, or completes without emitting when the modal is dismissed.
+ */
+export function openNorthEditor(modalService: ModalService, injector: Injector, edition: NorthEdition): Observable<NorthConnectorDTO> {
+  return openEditorModal(modalService, injector, EditNorthComponent, [{ provide: NORTH_EDITION, useValue: edition }]);
 }
 
 /** The connector as summed up in the Review step */
@@ -86,13 +115,12 @@ interface NorthConnectorSummary {
 }
 
 @Component({
-  selector: 'oib-edit-north',
+  selector: 'oi-edit-north',
   imports: [
     EnabledSelectorComponent,
     TranslateDirective,
     SaveButtonComponent,
-    BackNavigationDirective,
-    OibHelpComponent,
+    OiHelpComponent,
     OIBusNorthTypeEnumPipe,
     NorthTransformersComponent,
     ReactiveFormsModule,
@@ -105,7 +133,6 @@ interface NorthConnectorSummary {
     ConnectorChoiceComponent
   ],
   templateUrl: './edit-north.component.html',
-  styleUrl: './edit-north.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   viewProviders: [
     {
@@ -115,7 +142,7 @@ interface NorthConnectorSummary {
     }
   ]
 })
-export class EditNorthComponent implements CanComponentDeactivate {
+export class EditNorthComponent implements DismissibleEditor {
   private readonly northConnectorService = inject(NorthConnectorService);
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly confirmationService = inject(ConfirmationService);
@@ -124,8 +151,8 @@ export class EditNorthComponent implements CanComponentDeactivate {
   private readonly certificateService = inject(CertificateService);
   private readonly transformerService = inject(TransformerService);
   private readonly modalService = inject(ModalService);
-  private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
+  private readonly activeModal = inject(NgbActiveModal);
+  private readonly edition = inject(NORTH_EDITION);
   private readonly unsavedChangesConfirmation = inject(UnsavedChangesConfirmationService);
   private readonly docsUrlService = inject(DocsUrlService);
   private readonly translateService = inject(TranslateService);
@@ -137,7 +164,7 @@ export class EditNorthComponent implements CanComponentDeactivate {
   readonly cachingHelpUrl = this.docsUrlService.resolve('guide/north-connectors/common-settings#caching');
 
   readonly mode = signal<'create' | 'edit'>('create');
-  readonly choosesConnector = choosesConnector(this.route);
+  readonly choosesConnector = choosesConnector(this.edition);
   /** The existing connector or the type of a new connector, chosen in the first step */
   readonly connectorForm = createConnectorChoiceForm(this.fb, false);
   readonly northTypes = signal<Array<NorthType>>([]);
@@ -201,7 +228,8 @@ export class EditNorthComponent implements CanComponentDeactivate {
   readonly steps = new WizardSteps<NorthConnectorStep>(
     this.choosesConnector ? ['connector', ...NORTH_CONNECTOR_STEPS] : NORTH_CONNECTOR_STEPS,
     step => this.stepControls(step),
-    this.formEvent
+    this.formEvent,
+    this.choosesConnector
   );
   /** A new connector is saved from the last step, an edited one from any step */
   readonly canSave = computed(() => this.mode() === 'edit' || this.steps.isLast());
@@ -261,29 +289,26 @@ export class EditNorthComponent implements CanComponentDeactivate {
       this.certificateService.list().pipe(first()),
       this.transformerService.list(),
       this.northConnectorService.list(),
-      this.choosesConnector ? this.northConnectorService.getNorthTypes() : of([]),
-      this.route.paramMap,
-      this.route.queryParamMap
+      this.choosesConnector ? this.northConnectorService.getNorthTypes() : of([])
     ])
       .pipe(
-        switchMap(([scanModes, certificates, transformers, northConnectors, northTypes, params, queryParams]) => {
+        switchMap(([scanModes, certificates, transformers, northConnectors, northTypes]) => {
           this.loadedScanModes.set(scanModes.filter(scanMode => scanMode.id !== 'subscription'));
           this.loadedCertificates.set(certificates);
           this.transformers.set(transformers);
           this.existingNorthConnectors.set(northConnectors);
           this.northTypes.set(northTypes);
-          const paramNorthId = params.get('northId');
 
           // if there is a North ID, we are editing a North connector
-          if (paramNorthId) {
+          if (this.edition.northId) {
             this.mode.set('edit');
-            return this.northConnectorService.findById(paramNorthId).pipe(this.state.pendingUntilFinalization());
+            return this.northConnectorService.findById(this.edition.northId).pipe(this.state.pendingUntilFinalization());
           }
           this.mode.set('create');
-          // the connector is chosen in the first step, unless the url gives it
+          // the connector is chosen in the first step, unless the opener gives it
           const choice$: Observable<NorthConnectorChoice> = this.choosesConnector
             ? this.connectorChoice
-            : of({ duplicateId: queryParams.get('duplicate'), type: queryParams.get('type') });
+            : of({ duplicateId: this.edition.duplicateId ?? null, type: this.edition.type ?? null });
           return choice$.pipe(switchMap(choice => this.loadConnector(choice)));
         }),
         switchMap(northConnector => {
@@ -469,11 +494,16 @@ export class EditNorthComponent implements CanComponentDeactivate {
     this.form.set(form);
   }
 
-  canDeactivate(): Observable<boolean> | boolean {
+  canDismiss(): boolean | Promise<boolean> {
     if (this.form()?.dirty || this.connectorForm.dirty) {
-      return this.unsavedChangesConfirmation.confirmUnsavedChanges();
+      return firstValueFrom(this.unsavedChangesConfirmation.confirmUnsavedChanges(), { defaultValue: false });
     }
     return true;
+  }
+
+  /** Closes the editor, once the user confirms losing the unsaved changes */
+  cancel() {
+    this.activeModal.dismiss();
   }
 
   /** Creates or updates the connector, giving it as saved */
@@ -510,9 +540,7 @@ export class EditNorthComponent implements CanComponentDeactivate {
         switchMap(() => this.createOrUpdateNorthConnector(this.formNorthConnectorCommand)),
         this.state.pendingUntilFinalization()
       )
-      .subscribe(northConnector => {
-        this.router.navigate(['/north', northConnector.id]);
-      });
+      .subscribe(northConnector => this.activeModal.close(northConnector));
   }
 
   /** Pressing Enter in a field submits the form, whether the Save button shows or not */

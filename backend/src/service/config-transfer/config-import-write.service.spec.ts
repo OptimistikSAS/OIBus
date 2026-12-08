@@ -895,7 +895,7 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
 
   it('keeps every local user, with its password, when importing a configuration from OIAnalytics', async () => {
     await userRepository.create(
-      { login: 'local-operator', firstName: null, lastName: null, email: null, language: 'en', timezone: 'Europe/Paris' },
+      { login: 'local-operator', firstName: null, lastName: null, email: null, language: 'en', timezone: 'Europe/Paris', theme: 'light' },
       'local-password',
       'test'
     );

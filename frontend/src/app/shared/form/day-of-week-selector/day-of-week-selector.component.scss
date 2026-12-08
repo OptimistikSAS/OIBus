@@ -1,14 +1,12 @@
-@import '../../../../common';
-
-.oib-day-pill {
+.oi-day-pill {
   min-width: 3.25rem;
-  border: 1px solid $mediumGrey;
-  background-color: #fff;
-  color: #5f5e5a;
+  border: 1px solid var(--oib-color-border-input);
+  background-color: var(--oib-color-surface);
+  color: var(--oib-color-ink-500);
 
   &.active {
-    background-color: $electricBlue;
-    border-color: $electricBlue;
-    color: #fff;
+    background-color: var(--oib-color-accent);
+    border-color: var(--oib-color-accent);
+    color: var(--oib-color-on-accent);
   }
 }

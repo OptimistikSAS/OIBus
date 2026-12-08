@@ -11,9 +11,8 @@ import { OI_FORM_VALIDATION_DIRECTIVES } from '../../shared/form/form-validation
 import { NotificationService } from '../../shared/notification.service';
 
 @Component({
-  selector: 'oib-edit-engine-general-modal',
+  selector: 'oi-edit-engine-general-modal',
   templateUrl: './edit-engine-general-modal.component.html',
-  styleUrl: './edit-engine-general-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslatePipe, TranslateDirective, ReactiveFormsModule, OI_FORM_VALIDATION_DIRECTIVES]
 })

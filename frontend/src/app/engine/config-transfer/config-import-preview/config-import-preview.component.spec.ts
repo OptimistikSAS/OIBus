@@ -122,7 +122,7 @@ describe('ConfigImportPreviewComponent', () => {
     await tester.open('south:south1:item:item1');
     await expect.element(tester.root.getByText('item1.csv"', { exact: false })).toBeInTheDocument();
 
-    await tester.root.getByCss('oib-pagination').getByRole('link', { name: '2' }).click();
+    await tester.root.getByCss('oi-pagination').getByRole('link', { name: '2' }).click();
 
     await expect.element(tester.items).toHaveLength(5);
     await expect.element(tester.items.nth(0)).toMatchTextContent('Item 21');

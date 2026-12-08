@@ -124,6 +124,7 @@ export const toUserDTO = (user: User, getUserInfo: GetUserInfo): UserDTO => {
     email: user.email,
     language: user.language as Language,
     timezone: user.timezone,
+    theme: user.theme,
     friendlyName: computeUserInfo(user.id, user).friendlyName,
     createdBy: getUserInfo(user.createdBy),
     updatedBy: getUserInfo(user.updatedBy),

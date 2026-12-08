@@ -7,13 +7,13 @@ import { Locator, page } from 'vitest/browser';
 import { DefaultValidationErrorsComponent } from '../default-validation-errors/default-validation-errors.component';
 
 /**
- * OnPush host rendering a form control component in the `settings` group of its form, like `oib-oibus-object-form-control`
+ * OnPush host rendering a form control component in the `settings` group of its form, like `oi-oibus-object-form-control`
  * does, along with the default validation error messages.
  */
 @Component({
-  selector: 'oib-test-oibus-form-control-host',
+  selector: 'oi-test-oibus-form-control-host',
   template: `
-    <oib-default-validation-errors />
+    <oi-default-validation-errors />
     <form [formGroup]="form">
       <ng-container formGroupName="settings">
         <ng-container #anchor />
@@ -37,7 +37,7 @@ export interface OIBusFormControlTester<C> {
 }
 
 /**
- * Renders a form control component (`oib-oibus-*-form-control`) with the given inputs, in the `settings` group of the form
+ * Renders a form control component (`oi-oibus-*-form-control`) with the given inputs, in the `settings` group of the form
  * of an OnPush host, the group containing the given control under the attribute key.
  * Changes made by the test on the control (patching it, disabling it, marking the form as touched...) come from outside the
  * component, which checks that it renders them although it is OnPush.

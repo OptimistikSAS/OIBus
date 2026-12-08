@@ -1,13 +1,13 @@
-<div class="oib-padded-container">
-  <div class="oib-page-header">
+<div class="oi-padded-container">
+  <div class="oi-page-header">
     <h1>
       <span translate="configuration.oibus.manifest.transformers.list" id="title"></span>
       @if (allTransformers()?.length) {
         <span class="mx-1">({{ allTransformers()?.length }})</span>
       }
-      <oib-help [url]="helpUrl" />
+      <oi-help [url]="helpUrl" />
     </h1>
-    <div class="oib-page-actions">
+    <div class="oi-page-actions">
       <button
         type="button"
         class="btn btn-primary"
@@ -21,8 +21,8 @@
     </div>
   </div>
 
-  <section class="oib-panel">
-    <oib-list-filters
+  <section class="oi-panel">
+    <oi-list-filters
       [searchControl]="searchControl"
       searchPlaceholder="configuration.oibus.manifest.transformers.search"
       [shown]="filteredTransformers().length"
@@ -35,11 +35,11 @@
     />
 
     @if (!allTransformers()) {
-      <oib-loading-spinner />
+      <oi-loading-spinner />
     } @else {
       @let displayed = displayedTransformers();
       @if (displayed.content.length !== 0) {
-        <table class="mt-2 table table-sm table-hover oib-table" oibResizableColumns="transformers">
+        <table class="mt-2 table table-sm table-hover oi-table" oiResizableColumns="transformers">
           <thead>
             <tr>
               <th>
@@ -58,7 +58,7 @@
                   <span class="fa-solid {{ getSortIcon('updatedAt') }}" aria-hidden="true"></span>
                 </button>
               </th>
-              <th class="oib-actions-column-3"></th>
+              <th class="oi-actions-column-3"></th>
             </tr>
           </thead>
           <tbody>
@@ -81,17 +81,17 @@
                 <td>{{ transformer.outputType | oIBusOutputDataTypeEnum }}</td>
                 <td>{{ transformer.language | oIBusTransformerLanguageEnum }}</td>
                 <td>
-                  <oib-usage-summary [usages]="usagesOf(transformer)" [unavailable]="usagesUnavailable()" [name]="transformer.name" />
+                  <oi-usage-summary [usages]="usagesOf(transformer)" [unavailable]="usagesUnavailable()" [name]="transformer.name" />
                 </td>
                 <td>
-                  <oib-audit-info
+                  <oi-audit-info
                     [createdAt]="transformer.createdAt"
                     [createdBy]="transformer.createdBy.friendlyName"
                     [updatedAt]="transformer.updatedAt"
                     [updatedBy]="transformer.updatedBy.friendlyName"
                   />
                 </td>
-                <td class="oib-actions">
+                <td class="oi-actions">
                   <button
                     type="button"
                     class="btn btn-link edit-transformer"
@@ -125,16 +125,16 @@
           </tbody>
         </table>
         @if (displayed.totalPages > 1) {
-          <oib-pagination class="d-flex justify-content-end mt-2" [page]="displayed" (pageChanged)="changePage($event)" />
+          <oi-pagination class="d-flex justify-content-end mt-2" [page]="displayed" (pageChanged)="changePage($event)" />
         }
       } @else if (filtered()) {
         <div
-          class="oib-grey-container empty"
+          class="oi-grey-container empty"
           id="no-matching-transformer"
           translate="configuration.oibus.manifest.transformers.none-matching"
         ></div>
       } @else {
-        <div class="oib-grey-container empty" id="no-transformer" translate="configuration.oibus.manifest.transformers.none"></div>
+        <div class="oi-grey-container empty" id="no-transformer" translate="configuration.oibus.manifest.transformers.none"></div>
       }
     }
   </section>

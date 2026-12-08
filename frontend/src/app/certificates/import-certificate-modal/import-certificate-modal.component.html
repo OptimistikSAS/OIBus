@@ -32,7 +32,7 @@
     </div>
 
     @if (kind() === 'key-pair') {
-      <oib-key-pair-purposes [group]="form.controls.purposes" />
+      <oi-key-pair-purposes [group]="form.controls.purposes" />
     }
 
     <div class="row">
@@ -110,7 +110,7 @@
             [for]="source(field) === 'text' ? id + '-text' : id + '-file'"
             [translate]="label"
           ></label>
-          <div class="btn-group btn-group-sm oib-content-source" role="radiogroup" [attr.aria-labelledby]="id + '-label'">
+          <div class="btn-group btn-group-sm oi-content-source" role="radiogroup" [attr.aria-labelledby]="id + '-label'">
             <input
               type="radio"
               class="btn-check"
@@ -135,7 +135,7 @@
         </div>
         @if (source(field) === 'text') {
           <textarea
-            class="form-control font-monospace oib-pem-text"
+            class="form-control font-monospace oi-pem-text"
             rows="5"
             spellcheck="false"
             autocomplete="off"
@@ -167,7 +167,7 @@
 </div>
 <div class="modal-footer">
   <div class="btn-group">
-    <button type="submit" [oib-save-button]="state" form="form" [forceDisabled]="!canSave()"></button>
     <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-button"></button>
+    <button type="submit" [oi-save-button]="state" form="form" [forceDisabled]="!canSave()"></button>
   </div>
 </div>

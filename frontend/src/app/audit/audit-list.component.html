@@ -1,6 +1,6 @@
 <div>
-  <section class="oib-panel">
-    <form class="p-3 oib-search-form mb-3" id="audit-form" [formGroup]="searchForm" (ngSubmit)="triggerSearch()">
+  <section class="oi-panel">
+    <form class="p-3 oi-search-form mb-3" id="audit-form" [formGroup]="searchForm" (ngSubmit)="triggerSearch()">
       <div class="d-flex flex-wrap align-items-center gap-3">
         <div class="d-flex align-items-center gap-2">
           <label for="entity-type" class="col-form-label text-nowrap" translate="audit.search.entity-type"></label>
@@ -24,13 +24,13 @@
 
         <div class="d-flex align-items-center gap-2">
           <label for="start" class="col-form-label text-nowrap" translate="audit.search.start"></label>
-          <oib-datetimepicker formControlName="start" id="start" />
+          <oi-datetimepicker formControlName="start" id="start" />
         </div>
 
         <div class="d-flex align-items-center gap-2">
           <label for="end" class="col-form-label text-nowrap" translate="audit.search.end"></label>
           <div>
-            <oib-datetimepicker formControlName="end" id="end" />
+            <oi-datetimepicker formControlName="end" id="end" />
             <val-errors [control]="searchForm" />
           </div>
         </div>
@@ -52,16 +52,16 @@
     @if (page.totalElements !== 0) {
       @if (page.totalPages > 1) {
         <div class="d-flex justify-content-end mb-2">
-          <oib-pagination [page]="page" [navigate]="true" />
+          <oi-pagination [page]="page" [navigate]="true" />
         </div>
       }
-      <table class="table table-sm table-hover oib-table mb-0" oibResizableColumns="audit-list">
+      <table class="table table-sm table-hover oi-table mb-0" oiResizableColumns="audit-list">
         <thead>
           <tr>
             <th class="action-column" translate="audit.action-date"></th>
             <th class="user-column" translate="audit.user"></th>
             <th translate="audit.entity"></th>
-            <th class="oib-actions-column-1"></th>
+            <th class="oi-actions-column-1"></th>
           </tr>
         </thead>
         <tbody>
@@ -99,7 +99,7 @@
                   >
                 }
               </td>
-              <td class="oib-actions">
+              <td class="oi-actions">
                 <button
                   type="button"
                   class="btn btn-link"
@@ -115,7 +115,7 @@
         </tbody>
       </table>
     } @else {
-      <div class="oib-grey-container empty" id="no-audit-log" translate="audit.none"></div>
+      <div class="oi-grey-container empty" id="no-audit-log" translate="audit.none"></div>
     }
   </section>
 </div>

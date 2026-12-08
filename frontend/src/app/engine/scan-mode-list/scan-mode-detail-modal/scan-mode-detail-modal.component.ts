@@ -20,7 +20,7 @@ import { DisplayedExecution, executionFormat } from '../scan-mode-executions';
  * executions, what uses it, who created and updated it. Closed (rather than dismissed) to edit it.
  */
 @Component({
-  selector: 'oib-scan-mode-detail-modal',
+  selector: 'oi-scan-mode-detail-modal',
   templateUrl: './scan-mode-detail-modal.component.html',
   styleUrl: './scan-mode-detail-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

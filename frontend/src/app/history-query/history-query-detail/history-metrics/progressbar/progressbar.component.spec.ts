@@ -8,7 +8,7 @@ import { ProgressbarComponent } from './progressbar.component';
 class ProgressbarComponentTester {
   readonly fixture = TestBed.createComponent(ProgressbarComponent);
   readonly root = page.elementLocator(this.fixture.nativeElement);
-  readonly percent = this.root.getByCss('.oib-progressbar > span');
+  readonly percent = this.root.getByCss('.oi-progressbar > span');
   readonly bar = this.root.getByRole('progressbar');
   readonly barFill = this.root.getByCss('.progress-bar');
 

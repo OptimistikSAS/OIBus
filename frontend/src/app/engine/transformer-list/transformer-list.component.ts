@@ -20,7 +20,7 @@ import { FilterGroup, ListFiltersComponent, translatedChips } from '../../shared
 import { LoadingSpinnerComponent } from '../../shared/loading-spinner/loading-spinner.component';
 import { Modal, ModalService } from '../../shared/modal.service';
 import { NotificationService } from '../../shared/notification.service';
-import { OibHelpComponent } from '../../shared/oib-help/oib-help.component';
+import { OiHelpComponent } from '../../shared/oi-help/oi-help.component';
 import { OibusInputDataTypeEnumPipe } from '../../shared/oibus-input-data-type-enum.pipe';
 import { OibusOutputDataTypeEnumPipe } from '../../shared/oibus-output-data-type-enum.pipe';
 import { OIBusTransformerLanguageEnumPipe } from '../../shared/oibus-transformer-language-enum.pipe';
@@ -75,11 +75,11 @@ function toUsage(usage: TransformerUsage): Usage {
 }
 
 @Component({
-  selector: 'oib-transformer-list',
+  selector: 'oi-transformer-list',
   imports: [
     ResizableColumnsDirective,
     TranslateDirective,
-    OibHelpComponent,
+    OiHelpComponent,
     NgbTooltip,
     TranslatePipe,
     PaginationComponent,

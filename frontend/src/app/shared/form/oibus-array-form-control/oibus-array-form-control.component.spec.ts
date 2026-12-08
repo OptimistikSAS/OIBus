@@ -57,11 +57,11 @@ const arrayAttribute: OIBusArrayAttribute = {
 };
 
 @Component({
-  selector: 'oib-test-oibus-array-form-control-component',
-  template: `<oib-default-validation-errors />
+  selector: 'oi-test-oibus-array-form-control-component',
+  template: `<oi-default-validation-errors />
     <form [formGroup]="form">
       <ng-container formGroupName="settings">
-        <oib-oibus-array-form-control
+        <oi-oibus-array-form-control
           [control]="form.controls.settings.controls.items"
           [arrayAttribute]="arrayAttribute()"
           [parentGroup]="form"
@@ -316,7 +316,7 @@ describe('OIBusArrayFormControlComponent', () => {
       tester.component.layout.set('sections');
 
       await expect.element(tester.root.getByCss('.array-group-title')).toMatchTextContent(/^Item\s*\(2\)$/);
-      await expect.element(tester.root.getByCss('oib-box')).not.toBeInTheDocument();
+      await expect.element(tester.root.getByCss('oi-box')).not.toBeInTheDocument();
       await expect.element(tester.rows).toHaveLength(2);
     });
 

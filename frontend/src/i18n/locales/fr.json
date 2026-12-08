@@ -193,7 +193,7 @@
               "pub-sub-aes-128-ctr": "PubSub AES-128-CTR",
               "pub-sub-aes-256-ctr": "PubSub AES-256-CTR"
             },
-            "certificate-id": "Certificat",
+            "certificate-id": "Certificat client d'OIBus",
             "trusted-certificate-id": "Certificat serveur approuvé",
             "authentication": {
               "title": "Authentification",
@@ -948,7 +948,7 @@
               "pub-sub-aes-128-ctr": "PubSub AES-128-CTR",
               "pub-sub-aes-256-ctr": "PubSub AES-256-CTR"
             },
-            "certificate-id": "Certificat",
+            "certificate-id": "Certificat client d'OIBus",
             "trusted-certificate-id": "Certificat serveur approuvé",
             "authentication": {
               "title": "Authentification",
@@ -3104,6 +3104,11 @@
       "ethernet-ip": "Lire les tags des automates Rockwell® ControlLogix® et CompactLogix® via EtherNet/IP™",
       "sftp": "Lire des fichiers depuis un serveur SFTP distant",
       "sqlite": "Interroger des bases de données SQLite™"
+    },
+    "themes": {
+      "light": "Clair",
+      "dark": "Sombre",
+      "system": "Celui du système"
     }
   },
   "history-query": {
@@ -4183,7 +4188,7 @@
     "version": "Version : {{ version }}",
     "account": {
       "logout": "Déconnexion",
-      "settings": "Paramètres",
+      "settings": "Paramètres utilisateur",
       "title": "Compte"
     },
     "tooltips": {
@@ -4206,6 +4211,7 @@
       "last-name": "Nom",
       "timezone": "Fuseau horaire",
       "language": "Langue",
+      "theme": "Thème",
       "change-password": "Changer le mot de passe",
       "saved": "Les paramètres utilisateur ont été enregistrés"
     },

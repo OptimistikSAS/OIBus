@@ -14,7 +14,7 @@ class FileContentModalComponentTester {
   readonly root = page.elementLocator(this.fixture.nativeElement);
   readonly title = this.root.getByRole('heading');
   readonly details = this.root.getByCss('.modal-body > .mb-2');
-  readonly code = this.root.getByCss('oib-code-block');
+  readonly code = this.root.getByCss('oi-code-block');
   readonly closeButton = this.root.getByCss('.modal-footer').getByRole('button', { name: 'Close' });
 }
 

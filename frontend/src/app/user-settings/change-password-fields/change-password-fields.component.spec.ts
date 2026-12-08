@@ -13,7 +13,7 @@ import { ChangePasswordFieldsComponent, createChangePasswordForm, toChangePasswo
 @Component({
   template: `
     <form [formGroup]="form">
-      <oib-change-password-fields [form]="form" />
+      <oi-change-password-fields [form]="form" />
       <button type="submit">Submit</button>
     </form>
   `,

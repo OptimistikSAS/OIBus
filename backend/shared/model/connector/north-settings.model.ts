@@ -223,8 +223,8 @@ export interface NorthOPCUASettings {
   retryInterval: number;
   securityMode: NorthOPCUASettingsSecurityMode;
   securityPolicy?: NorthOPCUASettingsSecurityPolicy;
-  certificateId?: string | null;
   trustedCertificateId?: string | null;
+  certificateId?: string | null;
   authentication: NorthOPCUASettingsAuthentication;
 }
 

@@ -45,17 +45,17 @@
   </div>
 }
 @if (hasEntries() && !paginatedEntries()) {
-  <div class="oib-grey-container" id="preview-no-match" translate="south.workflows.preview-no-match"></div>
+  <div class="oi-grey-container" id="preview-no-match" translate="south.workflows.preview-no-match"></div>
 } @else if (paginatedEntries(); as entries) {
   <!-- Local (item-creating) workflow: each entry classified against the previous run. Status and
        identity key lead (leftmost) since they're what every row is scanned for, followed by one column
        per discovered field. A "missing" entry shows the previous run's snapshot, dimmed; a "changed"
        one highlights the cells that differ from it, with the previous value as a tooltip. -->
   <div class="table-responsive preview-table-container">
-    <table class="table table-sm table-hover oib-table preview-table" id="preview-entries-table" oibResizableColumns>
+    <table class="table table-sm table-hover oi-table preview-table" id="preview-entries-table" oiResizableColumns>
       <thead class="light">
         <tr>
-          <th class="oib-fixed-column" translate="south.workflows.preview-status-column"></th>
+          <th class="oi-fixed-column" translate="south.workflows.preview-status-column"></th>
           <th translate="south.workflows.preview-key-column"></th>
           @for (column of columns(); track column) {
             <th>{{ column }}</th>
@@ -98,10 +98,10 @@
       </tbody>
     </table>
   </div>
-  <oib-pagination class="d-flex justify-content-end" [page]="entries" (pageChanged)="changeEntriesPage($event)" />
+  <oi-pagination class="d-flex justify-content-end" [page]="entries" (pageChanged)="changeEntriesPage($event)" />
 } @else if (records().length > 0) {
   <!-- Remote (push-to-OIAnalytics) workflow: no diffing at all - just the raw records that would be sent. -->
-  <oib-workflow-records-preview id="preview-records" [records]="records()" [pageSize]="pageSize" />
+  <oi-workflow-records-preview id="preview-records" [records]="records()" [pageSize]="pageSize" />
 } @else {
-  <div class="oib-grey-container" id="preview-none" [translate]="'south.workflows.' + context() + '-none'"></div>
+  <div class="oi-grey-container" id="preview-none" [translate]="'south.workflows.' + context() + '-none'"></div>
 }

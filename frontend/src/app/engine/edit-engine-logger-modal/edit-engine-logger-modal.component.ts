@@ -20,7 +20,7 @@ type LevelDependentOutput = (typeof LEVEL_DEPENDENT_OUTPUTS)[number];
 const LOG_RETENTION_VALIDATORS = [Validators.required, Validators.min(1), Validators.max(3650)];
 
 @Component({
-  selector: 'oib-edit-engine-logger-modal',
+  selector: 'oi-edit-engine-logger-modal',
   templateUrl: './edit-engine-logger-modal.component.html',
   styleUrl: './edit-engine-logger-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

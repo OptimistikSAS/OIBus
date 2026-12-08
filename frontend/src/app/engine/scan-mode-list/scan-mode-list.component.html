@@ -1,13 +1,13 @@
-<div class="oib-padded-container">
-  <div class="oib-page-header">
+<div class="oi-padded-container">
+  <div class="oi-page-header">
     <h1>
       <span translate="engine.scan-mode.list" id="title"></span>
       @if (allScanModes()?.length) {
         <span class="mx-1">({{ allScanModes()?.length }})</span>
       }
-      <oib-help [url]="helpUrl" />
+      <oi-help [url]="helpUrl" />
     </h1>
-    <div class="oib-page-actions">
+    <div class="oi-page-actions">
       <button
         type="button"
         class="btn btn-primary"
@@ -21,8 +21,8 @@
     </div>
   </div>
 
-  <section class="oib-panel">
-    <oib-list-filters
+  <section class="oi-panel">
+    <oi-list-filters
       [searchControl]="searchControl"
       searchPlaceholder="engine.scan-mode.search"
       [shown]="filteredScanModes().length"
@@ -35,11 +35,11 @@
     />
 
     @if (!allScanModes()) {
-      <oib-loading-spinner />
+      <oi-loading-spinner />
     } @else {
       @let displayed = displayedScanModes();
       @if (displayed.content.length !== 0) {
-        <table class="mt-2 table table-sm table-hover oib-table" oibResizableColumns="scan-modes">
+        <table class="mt-2 table table-sm table-hover oi-table" oiResizableColumns="scan-modes">
           <thead>
             <tr>
               <th>
@@ -56,7 +56,7 @@
                   <span class="fa-solid {{ getSortIcon('updatedAt') }}" aria-hidden="true"></span>
                 </button>
               </th>
-              <th class="oib-actions-column-3"></th>
+              <th class="oi-actions-column-3"></th>
             </tr>
           </thead>
           <tbody>
@@ -107,17 +107,17 @@
                   }
                 </td>
                 <td>
-                  <oib-usage-summary [usages]="usagesOf(scanMode)" [unavailable]="usagesUnavailable()" [name]="scanMode.name" />
+                  <oi-usage-summary [usages]="usagesOf(scanMode)" [unavailable]="usagesUnavailable()" [name]="scanMode.name" />
                 </td>
                 <td>
-                  <oib-audit-info
+                  <oi-audit-info
                     [createdAt]="scanMode.createdAt"
                     [createdBy]="scanMode.createdBy.friendlyName"
                     [updatedAt]="scanMode.updatedAt"
                     [updatedBy]="scanMode.updatedBy.friendlyName"
                   />
                 </td>
-                <td class="oib-actions">
+                <td class="oi-actions">
                   <button
                     type="button"
                     class="btn btn-link edit-scan-mode"
@@ -156,12 +156,12 @@
           </tbody>
         </table>
         @if (displayed.totalPages > 1) {
-          <oib-pagination class="d-flex justify-content-end mt-2" [page]="displayed" (pageChanged)="changePage($event)" />
+          <oi-pagination class="d-flex justify-content-end mt-2" [page]="displayed" (pageChanged)="changePage($event)" />
         }
       } @else if (filtered()) {
-        <div class="oib-grey-container empty" id="no-matching-scan-mode" translate="engine.scan-mode.none-matching"></div>
+        <div class="oi-grey-container empty" id="no-matching-scan-mode" translate="engine.scan-mode.none-matching"></div>
       } @else {
-        <div class="oib-grey-container empty" id="no-scan-mode" translate="engine.scan-mode.none"></div>
+        <div class="oi-grey-container empty" id="no-scan-mode" translate="engine.scan-mode.none"></div>
       }
     }
   </section>

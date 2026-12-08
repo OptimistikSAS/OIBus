@@ -7,7 +7,7 @@ import { TranslateDirective } from '@ngx-translate/core';
  * all again. Useful when the filters come from a shared link, and are easy to miss.
  */
 @Component({
-  selector: 'oib-filter-summary',
+  selector: 'oi-filter-summary',
   templateUrl: './filter-summary.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslateDirective],

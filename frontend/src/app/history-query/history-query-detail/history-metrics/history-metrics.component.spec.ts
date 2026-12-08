@@ -26,7 +26,7 @@ class HistoryMetricsComponentTester {
 
   /** The metric with the given label */
   row(label: string) {
-    return this.root.getByCss('.oib-summary-entry').filter({ has: page.getByText(label, { exact: true }) });
+    return this.root.getByCss('.oi-summary-entry').filter({ has: page.getByText(label, { exact: true }) });
   }
 
   /** The value of the metric with the given label */

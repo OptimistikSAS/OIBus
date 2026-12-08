@@ -1,6 +1,7 @@
 import Joi from 'joi';
 import { DateTime } from 'luxon';
 
+import { THEMES } from '../../../../shared/model/common/types';
 import {
   getApplicableProxyKeys,
   isValidProxyUrl,
@@ -322,7 +323,10 @@ const userSchema: Joi.ObjectSchema = Joi.object({
   lastName: Joi.optional(),
   email: Joi.optional(),
   language: Joi.string().required(),
-  timezone: Joi.string().required()
+  timezone: Joi.string().required(),
+  theme: Joi.string()
+    .valid(...THEMES)
+    .required()
 });
 
 const passwordSchema = Joi.string().required().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH);

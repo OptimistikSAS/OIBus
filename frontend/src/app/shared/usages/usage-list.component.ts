@@ -7,7 +7,7 @@ import { Usage, USAGE_CATEGORIES } from './usage';
 
 /** What uses an element, by category (souths, norths, history queries, engine), each linking to its page, once loaded */
 @Component({
-  selector: 'oib-usage-list',
+  selector: 'oi-usage-list',
   templateUrl: './usage-list.component.html',
   styleUrl: './usage-list.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

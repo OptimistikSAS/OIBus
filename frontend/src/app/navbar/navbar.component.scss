@@ -1,29 +1,150 @@
-.oi-navbar-top {
-  height: var(--menu-height);
-  min-height: var(--menu-height);
-  background-color: var(--menu-background-color);
-  position: relative;
+// The navigation rail: navy, fixed on the left of every page. Its items are tiles, a glyph above a short label: a 14 % white veil
+// on hover, brand yellow with navy ink for the current page.
+.oi-rail {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 1030;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: var(--oib-rail-width);
+  padding: 8px 0;
+  background-color: var(--oib-color-navy-900);
+  --oib-focus-ring: var(--oib-color-brand-yellow);
+}
 
-  .nav-link {
-    color: white;
-    font-size: 13px;
-    padding-top: 8px;
-    padding-bottom: 8px;
-    &.active {
-      background-color: var(--menu-active-color);
-      color: black;
-      &:hover {
-        color: black;
-      }
-    }
-    &:hover {
-      color: var(--menu-active-color);
-    }
+.oi-rail-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 40px;
+  margin-bottom: 12px;
+  border-radius: var(--oib-radius-md);
+
+  &:focus-visible {
+    outline: 2px solid var(--oib-focus-ring);
+    outline-offset: 1px;
   }
 }
 
 .navbar-logo {
-  height: 24px;
-  margin: 5px;
-  padding-left: 5px;
+  max-width: 36px;
+  max-height: 32px;
+}
+
+.oi-rail-items {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.oi-rail-bottom {
+  margin-top: auto;
+}
+
+.oi-rail-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 56px;
+  min-height: 40px;
+  padding: 6px 1px;
+  border: 0;
+  border-radius: var(--oib-radius-md);
+  background-color: transparent;
+  color: #ffffff;
+  text-decoration: none;
+  transition: background-color var(--oib-duration-fast) var(--oib-ease-out);
+
+  .fa-solid {
+    font-size: 17px;
+    opacity: 0.8;
+  }
+
+  &:hover,
+  &[aria-expanded='true'] {
+    background-color: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    text-decoration: none;
+
+    .fa-solid {
+      opacity: 1;
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--oib-focus-ring);
+    outline-offset: 1px;
+  }
+
+  &.active {
+    background-color: var(--oib-color-brand-yellow);
+    color: var(--oib-on-yellow);
+
+    .fa-solid {
+      opacity: 1;
+    }
+  }
+
+  // the dropdown caret is not shown: the glyph says it opens a menu
+  &.dropdown-toggle::after {
+    display: none;
+  }
+}
+
+.oi-rail-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+
+.oi-account-header {
+  font-family: var(--oib-font-mono);
+  font-size: var(--oib-text-meta);
+  letter-spacing: var(--oib-tracking-meta);
+  text-transform: uppercase;
+}
+
+// The app bar, right of the rail: where the page is, shortened when needed, then what is running on its right
+.oi-appbar {
+  position: fixed;
+  top: 0;
+  left: var(--oib-rail-width);
+  right: 0;
+  z-index: 1029;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: var(--oib-appbar-height);
+  padding: 0 var(--oib-gutter-page);
+  background-color: var(--oib-color-surface);
+  border-bottom: 1px solid var(--oib-color-border);
+}
+
+.oi-appbar-start {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+// the version of OIBus and the user, as meta information
+.oi-appbar-end {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--oib-font-mono);
+  font-size: var(--oib-text-xs);
+  color: var(--oib-color-ink-500);
 }

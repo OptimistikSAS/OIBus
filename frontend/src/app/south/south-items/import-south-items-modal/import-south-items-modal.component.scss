@@ -1,37 +1,4 @@
-.text-truncate {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.table-responsive {
-  max-height: 60vh;
-  overflow-y: auto;
-}
-
-.oib-simple-table {
-  table-layout: fixed;
-  width: 100%;
-
-  th, td {
-    word-wrap: break-word;
-    overflow-wrap: break-word;
-  }
-}
-
-// Ensure modal doesn't get too wide
-.modal-dialog {
-  max-width: 90vw;
-}
-
-.error-icon {
-  color: red;
-}
-
-.valid-icon {
-  color: green;
-}
-
+// the widths of the columns of the preview of the import
 .name-column {
   width: 200px;
 }

@@ -1,75 +1,7 @@
-@import '../../common.scss';
-
-.oib-search-form {
-  .row {
-    align-items: center;
-  }
-}
-
-// Level icons used both in the filter chips and in the log table. Shape (not just color)
-// distinguishes each level so the indicator remains readable for colorblind users.
-.level-red {
-  color: $danger;
-}
-
-.level-yellow {
-  color: $yellow;
-}
-
-.level-green {
-  color: $green;
-}
-
-.level-blue {
-  color: #2478be;
-}
-
-.level-grey {
-  color: $blue;
-}
-
 .log-toggle-btn {
-  background-color: $veryLightGrey !important;
+  background-color: var(--oib-color-table-zebra) !important;
   font-weight: bold;
   border-radius: 1em;
-}
-
-// Filter chip buttons (levels and scope types)
-.filter-chip {
-  background: none;
-  // Subtle border gives clickability affordance even in resting state
-  border: 1px solid $gray-300;
-  border-radius: 0.375rem;
-  cursor: pointer;
-  line-height: 1;
-  transition:
-    opacity 0.15s ease,
-    border-color 0.15s ease,
-    background-color 0.15s ease;
-
-  &:hover {
-    background-color: $gray-100;
-    border-color: $gray-400;
-  }
-
-  &.active {
-    border-color: $gray-500;
-    background-color: $gray-100;
-  }
-
-  &.inactive {
-    opacity: 0.35;
-  }
-
-  .filter-chip-label {
-    font-weight: bold;
-    font-size: 0.875rem;
-  }
-}
-
-.filter-label {
-  font-size: 0.8rem;
-  white-space: nowrap;
 }
 
 // Owning connector/history query name, shown before each sub-group of selected item/group pills
@@ -91,112 +23,33 @@
   z-index: 2001;
 }
 
-// changes of the default display
-.oib-table-logs {
-  // table header
-  --bs-table-bg: $white;
-  --bs-table-color: $white;
-  // a light header, underlined, as the tables of the panels
-  thead {
-    color: $darkGrey;
-    background-color: transparent;
-    border-bottom: 1px solid $mediumGrey;
-    // case of table header
-    th {
-      padding-left: 1rem;
-      border-style: none;
-    }
-    // first case of the first line
-    th:first-child {
-      border-top-left-radius: 1rem;
-    }
-    // last case of the first line
-    th:last-child {
-      border-top-right-radius: 1rem;
-    }
-    // column widths: the table has a fixed layout (its columns can be resized), the message takes the remaining space
-    th.level-column {
-      width: 2.5rem;
-    }
-    th.date-column {
-      width: 13rem;
-    }
-    th.scope-type-column,
-    th.scope-column,
-    th.item-column,
-    th.group-column {
-      width: 9rem;
-    }
-    // the message takes half of the table when the logs are those of one connector
-    th.message-column.wide {
-      width: 50%;
-    }
-    // alternative case if oib-box-title is on top of table
-    .light {
-      background-color: $white;
-    }
+// The logs use the table of the lists (.oi-table), their messages wrapping instead of being cut
+.oi-table-logs {
+  // column widths: the table has a fixed layout (its columns can be resized), the message takes the remaining space
+  th.level-column {
+    width: 2.5rem;
   }
-  // body of the table
-  tbody {
-    padding: 0;
-    // case of table
-    td {
-      padding-left: 1rem;
-      border-bottom-width: 0px;
-      vertical-align: middle;
-    }
-    // line
-    tr {
-      max-width: 155rem;
-      // color of button in table in line
-      .btn {
-        color: $blue;
-      }
-      // hover settings
-      &:hover {
-        // color of button in line when hover the line
-        .btn {
-          color: $darkGrey;
-          // color of button when hover it
-          &:hover {
-            color: $yellow;
-          }
-        }
-      }
-      td:first-child {
-        width: 11rem;
-      }
-      td:nth-child(2) {
-        width: 2rem;
-      }
-      td:nth-child(3) {
-        width: 2rem;
-      }
-      td:nth-child(4) {
-        width: 12rem;
-      }
-      td:last-child {
-        text-align: left;
-        padding-right: 1em;
-        overflow-wrap: break-word;
-        max-width: 12rem; //idk why but with a little max-width the table isn't broken
-      }
-    }
-    // customised colours on the lines (one out of two)
-    tr:nth-child(even) {
-      background-color: $white;
-      // changes color when hover
-      &:hover {
-        background-color: $mediumGrey;
-      }
-    }
-    // customised colours on the lines (one out of two)
-    tr:nth-child(odd) {
-      background-color: $veryLightGrey;
-      // changes color when hover
-      &:hover {
-        background-color: $mediumGrey;
-      }
-    }
+  th.date-column {
+    width: 13rem;
+  }
+  th.scope-type-column,
+  th.scope-column,
+  th.item-column,
+  th.group-column {
+    width: 9rem;
+  }
+  // the message takes half of the table when the logs are those of one connector
+  th.message-column.wide {
+    width: 50%;
+  }
+
+  tbody td {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  // the message, as the text it is, not as the actions of a list
+  tbody tr td:last-child {
+    text-align: left;
   }
 }

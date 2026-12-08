@@ -74,7 +74,7 @@
   border-radius: var(--bs-border-radius-sm);
 }
 
-// `.oib-table` sizes and right-aligns its last column for action buttons and never wraps cells: here every column holds
+// `.oi-table` sizes and right-aligns its last column for action buttons and never wraps cells: here every column holds
 // data, so they share the width and long values (dates, addresses, emails) wrap instead of overflowing.
 .preview-table {
   thead th:last-child {

@@ -12,7 +12,7 @@ import { WindowService } from '../window.service';
 const REDIRECT_DELAY_SECONDS = 30;
 
 @Component({
-  selector: 'oib-port-redirect-modal',
+  selector: 'oi-port-redirect-modal',
   imports: [TranslateDirective, NgbProgressbarModule],
   templateUrl: './port-redirect-modal.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

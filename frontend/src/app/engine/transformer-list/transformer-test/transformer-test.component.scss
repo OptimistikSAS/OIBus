@@ -7,7 +7,7 @@
     color: $link-color;
 
     &:hover {
-      color: $darkGrey;
+      color: var(--oib-color-secondary-ink-strong);
     }
   }
 }
@@ -22,16 +22,16 @@
 }
 
 .grid-table > .grid-table-row:nth-child(even) > div {
-  background-color: $veryLightGrey;
+  background-color: var(--oib-color-table-zebra);
 }
 
 .grid-table-row:hover > div {
-  background-color: $mediumGrey !important;
+  background-color: var(--oib-color-border-strong) !important;
 }
 
 .result-placeholder {
   min-height: 8rem;
-  border: 1px dashed $mediumGrey;
+  border: 1px dashed var(--oib-color-border-strong);
   border-radius: 4px;
   gap: 0.5rem;
 }

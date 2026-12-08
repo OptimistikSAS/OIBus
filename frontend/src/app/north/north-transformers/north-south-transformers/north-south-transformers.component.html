@@ -1,5 +1,5 @@
 @if (loading()) {
-  <oib-loading-spinner />
+  <oi-loading-spinner />
 } @else {
   <div class="routing-row routing-indent-1">
     <input
@@ -200,7 +200,7 @@
       }
       @if (page.totalPages > 1) {
         <div class="routing-indent-2 mt-1">
-          <oib-pagination [page]="page" (pageChanged)="changePage(row, $event)" />
+          <oi-pagination [page]="page" (pageChanged)="changePage(row, $event)" />
         </div>
       }
     }

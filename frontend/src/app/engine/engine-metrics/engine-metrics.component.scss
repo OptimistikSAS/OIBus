@@ -1,10 +1,8 @@
-@import '../../../common';
-
 // Since when the metrics are counted, above them
-.oib-section-note {
+.oi-section-note {
   font-size: 0.8125rem;
   font-weight: 400;
-  color: $new-link-color;
+  color: var(--oib-color-ink-500);
 }
 
 // the key metrics side by side, two by two on narrow screens
@@ -16,7 +14,7 @@
   }
 }
 
-.oib-summary-group-title .form-check-label {
+.oi-summary-group-title .form-check-label {
   font-size: 0.8125rem;
   font-weight: 400;
 }

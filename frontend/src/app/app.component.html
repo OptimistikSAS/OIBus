@@ -1,10 +1,8 @@
-<div class="fixed-top">
-  <oib-navbar />
-  <oib-breadcrumb />
-</div>
-<oib-notification aria-live="polite" aria-atomic="true" />
-<main class="container-fluid oib-main-content">
+<!-- The navigation rail, and the app bar showing where the page is -->
+<oi-navbar><oi-breadcrumb /></oi-navbar>
+<oi-notification aria-live="polite" aria-atomic="true" />
+<main class="oi-main-content">
   <router-outlet />
 </main>
 
-<oib-default-validation-errors />
+<oi-default-validation-errors />

@@ -14,7 +14,7 @@ import { OI_FORM_VALIDATION_DIRECTIVES } from '../../shared/form/form-validation
  * more. The reason is optional.
  */
 @Component({
-  selector: 'oib-revoke-certificate-modal',
+  selector: 'oi-revoke-certificate-modal',
   templateUrl: './revoke-certificate-modal.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, TranslateDirective, TranslatePipe, OI_FORM_VALIDATION_DIRECTIVES]

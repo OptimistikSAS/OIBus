@@ -12,7 +12,7 @@
       [attr.aria-label]="'home.filters.' + side + '-name' | translate"
     />
   </div>
-  <oib-multi-select
+  <oi-multi-select
     class="connector-filter-types"
     formControlName="types"
     [id]="side + '-filter-types'"
@@ -20,9 +20,9 @@
     [placeholder]="'home.filters.all-types' | translate"
   >
     @for (option of types(); track option.type) {
-      <oib-multi-select-option [value]="option.type" [label]="option.label" />
+      <oi-multi-select-option [value]="option.type" [label]="option.label" />
     }
-  </oib-multi-select>
+  </oi-multi-select>
   <select
     class="form-select form-select-sm connector-filter-status"
     formControlName="status"
@@ -33,5 +33,5 @@
     <option ngValue="enabled" translate="common.enabled"></option>
     <option ngValue="disabled" translate="common.disabled"></option>
   </select>
-  <oib-filter-summary [shown]="shown()" [total]="connectors().length" [filtered]="filtered()" (resetFilters)="resetFilters()" />
+  <oi-filter-summary [shown]="shown()" [total]="connectors().length" [filtered]="filtered()" (resetFilters)="resetFilters()" />
 </form>

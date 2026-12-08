@@ -2,7 +2,7 @@ import { expect } from 'vitest';
 import { Locator, page } from 'vitest/browser';
 
 /**
- * The dropdown menu of an `oib-select-or-create`, given its button (located by its label), opened: its entries are
+ * The dropdown menu of an `oi-select-or-create`, given its button (located by its label), opened: its entries are
  * hidden while it is closed.
  */
 async function openMenu(select: Locator): Promise<Locator> {
@@ -16,14 +16,14 @@ async function openMenu(select: Locator): Promise<Locator> {
   return menu;
 }
 
-/** Opens the dropdown of an `oib-select-or-create`, given its button, and clicks the entry of the given name */
+/** Opens the dropdown of an `oi-select-or-create`, given its button, and clicks the entry of the given name */
 export async function chooseSelectOrCreateEntry(select: Locator, name: string): Promise<void> {
   const menu = await openMenu(select);
   await menu.getByRole('button', { name, exact: true }).click();
   await expect.element(select).toHaveAttribute('aria-expanded', 'false');
 }
 
-/** Opens the dropdown of an `oib-select-or-create`, given its button, and gives the names of its entries */
+/** Opens the dropdown of an `oi-select-or-create`, given its button, and gives the names of its entries */
 export async function selectOrCreateEntryNames(select: Locator): Promise<Array<string>> {
   const menu = await openMenu(select);
   return menu

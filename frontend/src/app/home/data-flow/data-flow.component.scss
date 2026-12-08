@@ -1,5 +1,3 @@
-@import '../../../common';
-
 // The sources on the left, the norths on the right, and the room of the links between them; the links are drawn over the whole flow
 .data-flow {
   position: relative;
@@ -19,14 +17,14 @@
 
 .data-flow-link {
   fill: none;
-  stroke: $new-link-color;
+  stroke: var(--oib-color-ink-500);
   stroke-width: 1.5;
   transition: opacity 0.15s;
 
   // joining a disabled connector: no data goes through
   &.inactive {
     stroke-dasharray: 4 4;
-    stroke: $mediumGrey;
+    stroke: var(--oib-color-border-strong);
   }
 
   &.dimmed {
@@ -47,7 +45,7 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: $new-link-color;
+  color: var(--oib-color-ink-500);
 }
 
 // the sources which are not connectors, after the souths
@@ -63,31 +61,19 @@
   justify-content: center;
   gap: 0.125rem;
   padding: 0.625rem 1rem;
-  border: 1px solid $lightGrey;
-  border-radius: 0.75rem;
-  background-color: $veryLightGrey;
-  color: $darkGrey;
   transition:
-    border-color 0.15s,
-    background-color 0.15s,
-    opacity 0.15s;
-
-  &:hover,
-  &:focus-visible,
-  &:has(:focus-visible) {
-    border-color: $new-link-color;
-    background-color: white;
-    color: $darkGrey;
-  }
+    border-color var(--oib-duration-fast) var(--oib-ease-out),
+    background-color var(--oib-duration-fast) var(--oib-ease-out),
+    opacity var(--oib-duration-fast) var(--oib-ease-out);
 
   &.warning {
-    border-color: $yellow;
+    border-color: var(--oib-color-brand-yellow);
   }
 
   &.disabled {
     border-style: dashed;
-    background-color: white;
-    color: $new-link-color;
+    background-color: var(--oib-color-surface);
+    color: var(--oib-color-ink-500);
   }
 
   &.dimmed {
@@ -98,8 +84,8 @@
 // the sources which are not connectors: no page to open
 .data-flow-node-other {
   border-style: dashed;
-  border-color: $mediumGrey;
-  background-color: white;
+  border-color: var(--oib-color-border-strong);
+  background-color: var(--oib-color-surface);
 }
 
 .data-flow-node-name {
@@ -128,7 +114,7 @@
   // above the link of the card
   z-index: 2;
   padding: 0.125rem 0.375rem;
-  color: $new-link-color;
+  color: var(--oib-color-ink-500);
   opacity: 0;
   transition: opacity 0.15s;
 
@@ -144,13 +130,13 @@
 
   &:hover,
   &:focus-visible {
-    color: $darkGrey;
+    color: var(--oib-color-secondary-ink-strong);
   }
 }
 
 .data-flow-node-detail {
   font-size: 0.8125rem;
-  color: $new-link-color;
+  color: var(--oib-color-ink-500);
 }
 
 .data-flow-node-note {
@@ -166,7 +152,7 @@
   &.errors {
     font-style: normal;
     font-weight: 600;
-    color: $darkGrey;
+    color: var(--oib-color-secondary-ink-strong);
   }
 }
 
@@ -178,7 +164,9 @@
   font-style: italic;
   color: var(--bs-secondary-color);
 
-  a {
+  // the action creating the first connector of the side, as a link
+  .btn-link {
+    align-self: flex-start;
     font-style: normal;
   }
 }
@@ -193,16 +181,16 @@
   z-index: 1;
   transform: translate(0.375rem, -50%);
   padding: 0 0.5rem;
-  border: 1px solid $lightGrey;
+  border: 1px solid var(--oib-color-border);
   border-radius: 1rem;
-  background-color: white;
+  background-color: var(--oib-color-surface);
   font-size: 0.75rem;
   line-height: 1.25rem;
   max-width: 12rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: $darkGrey;
+  color: var(--oib-color-secondary-ink-strong);
   cursor: default;
   transition: opacity 0.15s;
 

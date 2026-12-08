@@ -4,10 +4,10 @@
 </div>
 <div class="modal-body">
   @if (result(); as result) {
-    <oib-workflow-preview [result]="result" context="run-payload" [workflowName]="workflowName()" />
+    <oi-workflow-preview [result]="result" context="run-payload" [workflowName]="workflowName()" />
   } @else {
     <div class="text-center">
-      <oib-loading-spinner />
+      <oi-loading-spinner />
       <div translate="south.workflows.preview-loading"></div>
     </div>
   }

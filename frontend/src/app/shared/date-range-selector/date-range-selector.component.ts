@@ -9,6 +9,7 @@ import { ValidationErrorsComponent } from 'ngx-valdemort';
 import { Instant } from '@oibus/shared/common/types';
 
 import { DatetimepickerComponent } from '../datetimepicker/datetimepicker.component';
+import { RequiredFieldDirective } from '../form/required-field.directive';
 import { dateTimeRangeValidatorBuilder } from '../form/validators';
 
 export interface DateRange {
@@ -23,10 +24,17 @@ export interface PredefinedRange {
 }
 
 @Component({
-  selector: 'oib-date-range-selector',
+  selector: 'oi-date-range-selector',
   templateUrl: './date-range-selector.component.html',
   styleUrl: './date-range-selector.component.scss',
-  imports: [TranslateDirective, TranslatePipe, DatetimepickerComponent, ValidationErrorsComponent, ReactiveFormsModule],
+  imports: [
+    TranslateDirective,
+    TranslatePipe,
+    DatetimepickerComponent,
+    ValidationErrorsComponent,
+    ReactiveFormsModule,
+    RequiredFieldDirective
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [
     {

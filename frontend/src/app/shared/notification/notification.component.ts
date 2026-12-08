@@ -13,7 +13,7 @@ interface Action {
 }
 
 @Component({
-  selector: 'oib-notification',
+  selector: 'oi-notification',
   templateUrl: './notification.component.html',
   styleUrl: './notification.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

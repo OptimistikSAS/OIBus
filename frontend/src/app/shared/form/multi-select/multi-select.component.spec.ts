@@ -21,19 +21,19 @@ const users: Array<User> = [
 ];
 
 @Component({
-  selector: 'oib-test-multi-select-component',
+  selector: 'oi-test-multi-select-component',
   template: `
     <form [formGroup]="form">
-      <oib-multi-select
+      <oi-multi-select
         [placeholder]="placeholder()"
         [isSmall]="isSmall()"
         formControlName="users"
         (selectionChange)="changeEvents.push($event)"
       >
         @for (user of users; track user.id) {
-          <oib-multi-select-option [value]="user.id" [label]="user.name" />
+          <oi-multi-select-option [value]="user.id" [label]="user.name" />
         }
-      </oib-multi-select>
+      </oi-multi-select>
     </form>
   `,
   imports: [MultiSelectComponent, MultiSelectOptionDirective, ReactiveFormsModule],
@@ -48,13 +48,13 @@ class TestComponent {
 }
 
 @Component({
-  selector: 'oib-test-multi-select-compare-with-component',
+  selector: 'oi-test-multi-select-compare-with-component',
   template: `
-    <oib-multi-select [formControl]="control" [compareWith]="byId">
+    <oi-multi-select [formControl]="control" [compareWith]="byId">
       @for (user of users; track user.id) {
-        <oib-multi-select-option [value]="user" [label]="user.name" />
+        <oi-multi-select-option [value]="user" [label]="user.name" />
       }
-    </oib-multi-select>
+    </oi-multi-select>
   `,
   imports: [MultiSelectComponent, MultiSelectOptionDirective, ReactiveFormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush

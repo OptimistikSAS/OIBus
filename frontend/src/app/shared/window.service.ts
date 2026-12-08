@@ -58,4 +58,14 @@ export class WindowService {
   storeTimezone(timezone: Timezone) {
     storeTimezone(timezone);
   }
+
+  /** Whether the operating system prefers a dark theme, and its changes */
+  prefersDarkColorScheme(): MediaQueryList {
+    return window.matchMedia('(prefers-color-scheme: dark)');
+  }
+
+  /** The root element of the page, which carries its theme */
+  documentElement(): HTMLElement {
+    return document.documentElement;
+  }
 }

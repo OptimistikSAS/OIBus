@@ -20,7 +20,7 @@ class AuditHistoryModalComponentTester {
   readonly modeDropdown = this.root.getByCss('[ngbDropdownToggle]');
   readonly expandButtons = this.root.getByRole('button', { name: 'Show details' });
   readonly collapseButton = this.root.getByRole('button', { name: 'Hide details' });
-  readonly jsonDiff = this.root.getByCss('oib-audit-json-diff');
+  readonly jsonDiff = this.root.getByCss('oi-audit-json-diff');
 }
 
 describe('AuditHistoryModalComponent', () => {
@@ -101,12 +101,12 @@ describe('AuditHistoryModalComponent', () => {
 
     await tester.expandButtons.nth(1).click();
 
-    await expect.element(tester.rows.nth(1).getByCss('oib-audit-json-diff')).toBeInTheDocument();
+    await expect.element(tester.rows.nth(1).getByCss('oi-audit-json-diff')).toBeInTheDocument();
     await expect.element(tester.collapseButton).toHaveAttribute('aria-expanded', 'true');
 
     // expanding another row collapses the first one
     await tester.expandButtons.nth(0).click();
-    await expect.element(tester.rows.nth(0).getByCss('oib-audit-json-diff')).toBeInTheDocument();
+    await expect.element(tester.rows.nth(0).getByCss('oi-audit-json-diff')).toBeInTheDocument();
     await expect.element(tester.jsonDiff).toHaveLength(1);
 
     await tester.collapseButton.click();
@@ -124,12 +124,12 @@ describe('AuditHistoryModalComponent', () => {
 
     await tester.modeDropdown.click();
     await tester.root.getByRole('button', { name: 'Table' }).click();
-    await expect.element(tester.root.getByCss('oib-audit-diff')).toBeInTheDocument();
+    await expect.element(tester.root.getByCss('oi-audit-diff')).toBeInTheDocument();
     await expect.element(tester.modeDropdown).toHaveTextContent('Table');
 
     await tester.modeDropdown.click();
     await tester.root.getByRole('button', { name: 'JSON side by side' }).click();
-    await expect.element(tester.root.getByCss('oib-audit-json-side-by-side')).toBeInTheDocument();
+    await expect.element(tester.root.getByCss('oi-audit-json-side-by-side')).toBeInTheDocument();
 
     await tester.modeDropdown.click();
     await tester.root.getByRole('button', { name: 'JSON diff' }).click();

@@ -4,7 +4,7 @@
 }
 
 .preview-table {
-  // oib-table's fixed layout (and fixed-width last column) suits a known set of columns - these are
+  // oi-table's fixed layout (and fixed-width last column) suits a known set of columns - these are
   // whatever the discovered records carry, so let each size to its content and scroll horizontally.
   table-layout: auto;
   // the badge of the status never wraps
@@ -32,7 +32,7 @@
     overflow-wrap: anywhere;
   }
 
-  // oib-table right-aligns the last cell for its action buttons - this table has none, so its last
+  // oi-table right-aligns the last cell for its action buttons - this table has none, so its last
   // column is plain data, aligned like every other one.
   tbody tr td:last-child {
     text-align: left;

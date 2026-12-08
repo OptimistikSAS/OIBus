@@ -23,6 +23,7 @@ import { OIBusSouthTypeEnumPipe } from '../shared/oibus-south-type-enum.pipe';
 import { PaginationComponent } from '../shared/pagination/pagination.component';
 import { ResizableColumnsDirective } from '../shared/resizable-columns.directive';
 import { booleanListParam, listParam, nextSort, pageParam, paramValue, sortParam, textParam, toggled, UrlState } from '../shared/url-state';
+import { SouthEditorService } from './south-editor.service';
 
 const SORT_FIELDS = ['name', 'type', 'createdAt', 'updatedAt'] as const;
 type SouthSortField = (typeof SORT_FIELDS)[number];
@@ -40,7 +41,7 @@ const PARAMS = {
 const FIRST_PAGE = paramValue(PARAMS.page, 0);
 
 @Component({
-  selector: 'oib-south-list',
+  selector: 'oi-south-list',
   imports: [
     ResizableColumnsDirective,
     TranslateDirective,
@@ -65,6 +66,7 @@ export class SouthListComponent {
   private readonly modalService = inject(ModalService);
   private readonly southConnectorService = inject(SouthConnectorService);
   private readonly urlState = inject(UrlState);
+  private readonly southEditor = inject(SouthEditorService);
 
   readonly searchForm = inject(NonNullableFormBuilder).group({
     name: ''
@@ -112,6 +114,21 @@ export class SouthListComponent {
     const types = new Set([...(this.allSouths() ?? []).map(south => south.type), ...this.activeTypes()]);
     return Array.from(types).sort((a, b) => a.localeCompare(b));
   });
+
+  /** Opens the editor on a new connector: once saved, it is shown on its page */
+  createSouth() {
+    this.southEditor.open().subscribe();
+  }
+
+  /** Opens the editor on a new connector, copying the given one: once saved, it is shown on its page */
+  duplicateSouth(south: SouthConnectorListDTO) {
+    this.southEditor.open({ duplicateId: south.id }).subscribe();
+  }
+
+  /** Opens the editor on the given connector, the list being reloaded once it is saved */
+  editSouth(south: SouthConnectorListDTO) {
+    this.southEditor.open({ southId: south.id }).subscribe(() => this.southsResource.reload());
+  }
 
   /**
    * Delete a South connector by its ID

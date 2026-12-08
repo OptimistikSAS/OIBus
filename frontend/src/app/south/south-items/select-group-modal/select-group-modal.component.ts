@@ -10,7 +10,7 @@ import { ModalService } from '../../../shared/modal.service';
 import { openGroupModal, SouthItemGroups } from '../south-item-groups';
 
 @Component({
-  selector: 'oib-select-group-modal',
+  selector: 'oi-select-group-modal',
   templateUrl: './select-group-modal.component.html',
   styleUrl: './select-group-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

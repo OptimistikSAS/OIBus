@@ -10,14 +10,14 @@ import { prefetchCodeMirror } from './shared/code-mirror/code-mirror.loader';
 import { CurrentUserService } from './shared/current-user.service';
 import { DefaultValidationErrorsComponent } from './shared/default-validation-errors/default-validation-errors.component';
 import { ModalService } from './shared/modal.service';
-import { NavigationService } from './shared/navigation.service';
 import { NotificationComponent } from './shared/notification/notification.component';
+import { ThemeService } from './shared/theme.service';
 import { VersionCheckService } from './shared/version-check.service';
 import { VersionUpdateModalComponent } from './shared/version-update-modal/version-update-modal.component';
 import { WindowService } from './shared/window.service';
 
 @Component({
-  selector: 'oib-root',
+  selector: 'oi-root',
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -26,13 +26,13 @@ import { WindowService } from './shared/window.service';
 export class AppComponent implements OnInit, OnDestroy {
   private currentUserService = inject(CurrentUserService);
   private windowService = inject(WindowService);
-  private navigationService = inject(NavigationService);
   private versionCheckService = inject(VersionCheckService);
   private modalService = inject(ModalService);
+  // shows the page in the theme of the last user until the current one is known
+  private themeService = inject(ThemeService);
   private destroyRef = inject(DestroyRef);
 
   ngOnInit(): void {
-    this.navigationService.init();
     this.currentUserService
       .get()
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -41,6 +41,7 @@ export class AppComponent implements OnInit, OnDestroy {
 
         // Start version monitoring when user is authenticated
         if (user) {
+          this.themeService.use(user.theme);
           this.startVersionMonitoring();
           // the code editor is in many pages and modals: have it ready before one is opened
           prefetchCodeMirror();

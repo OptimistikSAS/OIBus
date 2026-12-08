@@ -1,15 +1,13 @@
-@import '../../../../common';
-
-// The global `.btn-link` rule (styles.scss) sets color to $white for the box-title header
-// buttons — reclaim this app's normal dark text color ($darkGrey) since this button sits on the
+// The global `.btn-link` rule (styles.scss) sets a white color for the box-title header
+// buttons — reclaim this app's normal dark text color since this button sits on the
 // white modal body, exactly like explore-tree.component.scss's own .explore-toggle/.explore-select.
 #clear-root-node {
-  color: $darkGrey;
+  color: var(--oib-color-secondary-ink-strong);
   text-decoration: none;
 
   &:hover,
   &:focus {
-    color: $darkGrey;
+    color: var(--oib-color-secondary-ink-strong);
   }
 }
 
@@ -20,22 +18,22 @@
 .cancel-eligibility-condition,
 .edit-field-process,
 .remove-field-process {
-  color: $darkGrey;
+  color: var(--oib-color-secondary-ink-strong);
 
   &:hover,
   &:focus {
-    color: $darkGrey;
+    color: var(--oib-color-secondary-ink-strong);
   }
 }
 
 // Save is the one action that actually commits an edit - given a distinct, affirmative color rather
 // than blending into the row's other icons, mirroring explore-tree.component.scss's own .explore-select.
 .save-eligibility-condition {
-  color: $electricBlue;
+  color: var(--oib-color-accent);
 
   &:hover,
   &:focus {
-    color: $electricBlue;
+    color: var(--oib-color-accent);
   }
 }
 

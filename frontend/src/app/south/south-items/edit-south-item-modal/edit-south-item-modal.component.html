@@ -2,7 +2,7 @@
   <h4 class="modal-title" [translate]="'south.edit-item-modal.' + mode() + '-title'"></h4>
   <button type="button" class="btn-close" [attr.aria-label]="'common.close' | translate" (click)="cancel()"></button>
 </div>
-<oib-modal-steps
+<oi-modal-steps
   [steps]="steps.steps"
   [(current)]="steps.current"
   [invalidSteps]="steps.invalid()"
@@ -14,7 +14,7 @@
     <form [formGroup]="form" (ngSubmit)="submit()" (keydown.enter)="onEnter($event)" id="form">
       <!-- 1. Settings: those of the connector type -->
       <div [hidden]="steps.current() !== 'settings'" id="step-settings">
-        <h5 class="oib-section-title" [translate]="itemSettingsAttribute()!.translationKey"></h5>
+        <h5 class="oi-section-title" [translate]="itemSettingsAttribute()!.translationKey"></h5>
         <!-- The query of a SQL item is written from what the database holds -->
         @if (canBrowseTables()) {
           <button type="button" class="btn btn-secondary btn-sm mb-2" id="browse-tables" (click)="browseTables()">
@@ -23,7 +23,7 @@
           </button>
         }
         <ng-container formGroupName="settings">
-          <oib-oibus-object-form-control
+          <oi-oibus-object-form-control
             [scanModes]="scanModes()"
             [certificates]="certificates()"
             [group]="form.controls.settings"
@@ -35,7 +35,7 @@
 
       <!-- 2. Name & schedule: what every item has, whatever its connector, set once its settings are tested -->
       <div [hidden]="steps.current() !== 'general'" id="step-general">
-        <h5 class="oib-section-title" translate="south.edit-item-modal.step.general"></h5>
+        <h5 class="oi-section-title" translate="south.edit-item-modal.step.general"></h5>
         <div class="row">
           <!-- Name -->
           <div class="col-md-8">
@@ -49,7 +49,7 @@
           <div class="col-md-4">
             <div class="form-group">
               <div class="form-label" id="item-status" translate="south.items.status"></div>
-              <oib-enabled-selector formControlName="enabled" inputId="item-enabled" labelledBy="item-status" />
+              <oi-enabled-selector formControlName="enabled" inputId="item-enabled" labelledBy="item-status" />
             </div>
           </div>
         </div>
@@ -113,7 +113,7 @@
                 <!-- Scan mode: the item's own, while it has no group -->
                 <div class="form-group">
                   <label for="scan-mode" class="form-label" translate="configuration.oibus.manifest.south.items.scan-mode"></label>
-                  <oib-select-or-create
+                  <oi-select-or-create
                     formControlName="scanModeId"
                     inputId="scan-mode"
                     [options]="scanModes()"
@@ -137,7 +137,7 @@
 
         <!-- Historian fields (for historian connectors) -->
         @if (hasHistorianCapabilities()) {
-          <h5 class="oib-section-title" translate="south.edit-item-modal.history-settings"></h5>
+          <h5 class="oi-section-title" translate="south.edit-item-modal.history-settings"></h5>
           <!-- Sync with group toggle (only when item is in a group) -->
           @if (groupId() !== null) {
             <div class="form-group">
@@ -239,7 +239,7 @@
 
         <!-- Caching strategy fields (for IoT-family connectors: OPC UA, Modbus, ADS, OPC classic, S7, MQTT) -->
         @if (isIotFamilySouthType()) {
-          <h5 class="oib-section-title" translate="south.edit-item-modal.caching"></h5>
+          <h5 class="oi-section-title" translate="south.edit-item-modal.caching"></h5>
           <div class="row">
             <!-- Caching Strategy -->
             <div class="col-md-4">
@@ -319,7 +319,7 @@
 
     <!-- 1. Settings, tried out right away: the test panel has its own form, so it sits outside the item one -->
     <div [hidden]="steps.current() !== 'settings'" class="mt-4" id="step-settings-test">
-      <oib-south-item-test
+      <oi-south-item-test
         type="south"
         [entityId]="southId()"
         [item]="formItem()"
@@ -330,8 +330,8 @@
 
     <!-- 3. North: where the data of the item is sent, tested through each North, and the transformers to attach with it -->
     <div [hidden]="steps.current() !== 'north'" id="step-north">
-      <h5 class="oib-section-title" translate="south.edit-item-modal.step.north"></h5>
-      <oib-south-item-norths
+      <h5 class="oi-section-title" translate="south.edit-item-modal.step.north"></h5>
+      <oi-south-item-norths
         [southId]="southId()"
         [item]="formItem()"
         [connectorCommand]="southConnectorCommand()!"
@@ -365,16 +365,16 @@
       } @else if (saved) {
         <div class="alert alert-secondary py-2" id="review-changes" role="status" translate="south.edit-item-modal.review-no-changes"></div>
       }
-      <h5 class="oib-section-title" translate="south.edit-item-modal.step.general"></h5>
-      <oib-oibus-settings-summary id="item-summary" [settings]="summary.general" [previous]="saved?.general ?? null" />
-      <h5 class="oib-section-title" [translate]="itemSettingsAttribute()!.translationKey"></h5>
-      <oib-oibus-settings-summary id="settings-summary" [settings]="summary.settings" [previous]="saved?.settings ?? null" />
+      <h5 class="oi-section-title" translate="south.edit-item-modal.step.general"></h5>
+      <oi-oibus-settings-summary id="item-summary" [settings]="summary.general" [previous]="saved?.general ?? null" />
+      <h5 class="oi-section-title" [translate]="itemSettingsAttribute()!.translationKey"></h5>
+      <oi-oibus-settings-summary id="settings-summary" [settings]="summary.settings" [previous]="saved?.settings ?? null" />
       @if (norths()?.attachmentSummaries(); as attachments) {
         @if (attachments.length > 0) {
-          <h5 class="oib-section-title" translate="south.edit-item-modal.north-transformers"></h5>
-          <dl class="oib-summary" id="north-transformers-summary">
+          <h5 class="oi-section-title" translate="south.edit-item-modal.north-transformers"></h5>
+          <dl class="oi-summary" id="north-transformers-summary">
             @for (attachment of attachments; track attachment.northId) {
-              <div class="oib-summary-entry">
+              <div class="oi-summary-entry">
                 <dt>{{ attachment.northName }}</dt>
                 <dd>{{ attachment.transformerName }} · {{ attachment.scope }}</dd>
               </div>
@@ -415,16 +415,16 @@
       </button>
     }
     <div class="btn-group">
+      <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-button"></button>
       @if (canSave()) {
         <button
           type="submit"
-          [oib-save-button]="state"
+          [oi-save-button]="state"
           form="form"
           [translationKey]="directSave ? 'common.save' : 'common.ok'"
           [iconClass]="directSave ? 'fa-floppy-disk' : 'fa-check'"
         ></button>
       }
-      <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-button"></button>
     </div>
   </div>
 </div>

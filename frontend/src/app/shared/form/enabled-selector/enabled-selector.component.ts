@@ -11,11 +11,11 @@ import { TranslateDirective } from '@ngx-translate/core';
  *
  * ```
  * <div class="form-label" id="south-status" translate="south.status"></div>
- * <oib-enabled-selector formControlName="enabled" inputId="south-enabled" labelledBy="south-status" />
+ * <oi-enabled-selector formControlName="enabled" inputId="south-enabled" labelledBy="south-status" />
  * ```
  */
 @Component({
-  selector: 'oib-enabled-selector',
+  selector: 'oi-enabled-selector',
   templateUrl: './enabled-selector.component.html',
   styleUrl: './enabled-selector.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

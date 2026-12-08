@@ -6,13 +6,13 @@ import { Title } from '@angular/platform-browser';
  * Directive that can be used to set the page title in a template
  */
 @Directive({
-  selector: 'oib-page-title'
+  selector: 'oi-page-title'
 })
 export class PageTitleDirective implements OnChanges {
   private readonly titleService = inject(Title);
 
   /**
-   * The mandatory i18n key to use for the title, for example `<oib-page-title />`
+   * The mandatory i18n key to use for the title, for example `<oi-page-title />`
    */
   readonly title = input<string>();
 

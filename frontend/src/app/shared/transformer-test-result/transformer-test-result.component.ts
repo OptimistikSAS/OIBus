@@ -14,7 +14,7 @@ type PipelinePanes = 'both' | 'raw' | 'output';
 
 /** Marks the actions a parent projects into the result, shown on the far right of the choice of the panes */
 @Directive({
-  selector: '[oibPipelineActions]'
+  selector: '[oiPipelineActions]'
 })
 export class PipelineActionsDirective {}
 
@@ -26,7 +26,7 @@ export class PipelineActionsDirective {}
  * a transformer.
  */
 @Component({
-  selector: 'oib-transformer-test-result',
+  selector: 'oi-transformer-test-result',
   templateUrl: './transformer-test-result.component.html',
   styleUrl: './transformer-test-result.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

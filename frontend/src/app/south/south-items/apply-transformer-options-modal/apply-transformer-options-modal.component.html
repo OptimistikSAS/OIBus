@@ -12,7 +12,7 @@
       }}
     </p>
 
-    <h5 class="oib-section-title" translate="south.items.norths.apply-modal.changes"></h5>
+    <h5 class="oi-section-title" translate="south.items.norths.apply-modal.changes"></h5>
     @if (changeCount(); as count) {
       <div class="alert alert-warning py-2" id="apply-change-count" role="status">
         {{ 'south.items.norths.apply-modal.change-count' | translate: { count } }}
@@ -25,10 +25,10 @@
         translate="south.items.norths.apply-modal.no-change"
       ></div>
     }
-    <oib-oibus-settings-summary id="apply-options" [settings]="options()" [previous]="savedOptions()" />
+    <oi-oibus-settings-summary id="apply-options" [settings]="options()" [previous]="savedOptions()" />
 
     <!-- Every item of the south the North sends through the transformer -->
-    <h5 class="oib-section-title" translate="south.items.norths.apply-modal.impacted"></h5>
+    <h5 class="oi-section-title" translate="south.items.norths.apply-modal.impacted"></h5>
     <p class="mb-2" id="apply-scope">
       @if (change.transformer.source.items.length > 0) {
         {{ 'south.items.norths.apply-modal.scope.items' | translate: { south: change.transformer.source.south.name } }}
@@ -46,7 +46,7 @@
     </div>
     <div class="d-flex flex-wrap gap-1 mb-3" id="apply-items" role="list">
       @for (item of shownItems(); track $index) {
-        <span class="badge text-bg-light border fw-normal" role="listitem">{{ item }}</span>
+        <span class="badge bg-body-tertiary text-body border fw-normal" role="listitem">{{ item }}</span>
       }
       @if (hiddenItemCount(); as hidden) {
         <span class="small text-body-secondary">{{ 'south.items.norths.apply-modal.more' | translate: { count: hidden } }}</span>
@@ -63,15 +63,15 @@
   </div>
   <div class="modal-footer">
     <div class="btn-group">
+      <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-button"></button>
       <button
         type="button"
-        [oib-save-button]="state"
+        [oi-save-button]="state"
         id="apply-button"
         translationKey="south.items.norths.apply-modal.confirm"
         iconClass="fa-check"
         (click)="apply()"
       ></button>
-      <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-button"></button>
     </div>
   </div>
 }

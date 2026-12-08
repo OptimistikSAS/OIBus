@@ -6,11 +6,11 @@
 
   <div class="modal-body">
     @if (item.description) {
-      <p class="oib-multiline-text mb-2" id="item-description">{{ item.description }}</p>
+      <p class="oi-multiline-text mb-2" id="item-description">{{ item.description }}</p>
     }
     <div class="text-body-secondary mb-3" id="item-audit-info">
       <i class="fa-solid fa-clock-rotate-left me-1" aria-hidden="true"></i>
-      <oib-audit-info
+      <oi-audit-info
         [createdAt]="item.createdAt"
         [createdBy]="item.createdBy.friendlyName"
         [updatedAt]="item.updatedAt"
@@ -20,7 +20,7 @@
 
     <!-- Cache: what the item last retrieved, in place of the metrics of the connector page -->
     <section id="item-cache">
-      <h5 class="oib-section-title" translate="south.items.view-item-modal.cache"></h5>
+      <h5 class="oi-section-title" translate="south.items.view-item-modal.cache"></h5>
       @if (loading()) {
         <div class="text-center py-4">
           <div class="spinner-border" role="status"></div>
@@ -33,32 +33,32 @@
         </div>
       } @else {
         @let lastValue = itemLastValue();
-        <dl class="oib-summary">
-          <div class="oib-summary-entry">
+        <dl class="oi-summary">
+          <div class="oi-summary-entry">
             <dt translate="south.items.view-item-modal.query-time"></dt>
             <dd>
               @if (lastValue?.queryTime; as queryTime) {
                 {{ queryTime | datetime: 'mediumWithSeconds' }}
               } @else {
-                <span class="oib-summary-empty" translate="south.items.view-item-modal.no-value"></span>
+                <span class="oi-summary-empty" translate="south.items.view-item-modal.no-value"></span>
               }
             </dd>
           </div>
-          <div class="oib-summary-entry">
+          <div class="oi-summary-entry">
             <dt translate="south.items.view-item-modal.tracked-instant"></dt>
             <dd>
               @if (lastValue?.trackedInstant; as trackedInstant) {
                 {{ trackedInstant | datetime: 'mediumWithSeconds' }}
               } @else {
-                <span class="oib-summary-empty">–</span>
+                <span class="oi-summary-empty">–</span>
               }
             </dd>
           </div>
-          <div class="oib-summary-entry oib-summary-wide">
+          <div class="oi-summary-entry oi-summary-wide">
             <dt translate="south.items.view-item-modal.value"></dt>
             <dd>
               @if (!hasValue()) {
-                <span class="oib-summary-empty" translate="south.items.view-item-modal.no-value"></span>
+                <span class="oi-summary-empty" translate="south.items.view-item-modal.no-value"></span>
               } @else if (isFileArray()) {
                 <div class="table-responsive">
                   <table class="table table-sm mb-0">
@@ -78,36 +78,36 @@
                     </tbody>
                   </table>
                 </div>
-                <div class="oib-summary-note">
+                <div class="oi-summary-note">
                   {{ 'south.items.view-item-modal.files-tracked' | translate: { count: fileArray().length } }}
                 </div>
               } @else {
-                <pre class="oib-summary-code">{{ lastValue!.value | json }}</pre>
+                <pre class="oi-summary-code">{{ lastValue!.value | json }}</pre>
               }
             </dd>
           </div>
 
           @if (groupLastValue(); as groupLastValue) {
-            <div class="oib-summary-group" id="group-cache">
-              <div class="oib-summary-group-title" translate="south.items.view-item-modal.group-section-title"></div>
-              <dl class="oib-summary">
-                <div class="oib-summary-entry">
+            <div class="oi-summary-group" id="group-cache">
+              <div class="oi-summary-group-title" translate="south.items.view-item-modal.group-section-title"></div>
+              <dl class="oi-summary">
+                <div class="oi-summary-entry">
                   <dt translate="south.items.view-item-modal.tracked-instant"></dt>
                   <dd>
                     @if (groupLastValue.trackedInstant; as trackedInstant) {
                       {{ trackedInstant | datetime: 'mediumWithSeconds' }}
                     } @else {
-                      <span class="oib-summary-empty">–</span>
+                      <span class="oi-summary-empty">–</span>
                     }
                   </dd>
                 </div>
-                <div class="oib-summary-entry oib-summary-wide">
+                <div class="oi-summary-entry oi-summary-wide">
                   <dt translate="south.items.view-item-modal.value"></dt>
                   <dd>
                     @if (groupHasValue()) {
-                      <pre class="oib-summary-code">{{ groupLastValue.value | json }}</pre>
+                      <pre class="oi-summary-code">{{ groupLastValue.value | json }}</pre>
                     } @else {
-                      <span class="oib-summary-empty" translate="south.items.view-item-modal.no-value"></span>
+                      <span class="oi-summary-empty" translate="south.items.view-item-modal.no-value"></span>
                     }
                   </dd>
                 </div>
@@ -120,17 +120,17 @@
 
     <!-- Settings: as summed up in the Review step of the edit modal -->
     @if (summary(); as summary) {
-      <h5 class="oib-section-title" translate="south.edit-item-modal.step.general"></h5>
-      <oib-oibus-settings-summary id="item-summary" [settings]="summary.general" />
-      <h5 class="oib-section-title" [translate]="itemSettingsAttribute()!.translationKey"></h5>
-      <oib-oibus-settings-summary id="settings-summary" [settings]="summary.settings" />
+      <h5 class="oi-section-title" translate="south.edit-item-modal.step.general"></h5>
+      <oi-oibus-settings-summary id="item-summary" [settings]="summary.general" />
+      <h5 class="oi-section-title" [translate]="itemSettingsAttribute()!.translationKey"></h5>
+      <oi-oibus-settings-summary id="settings-summary" [settings]="summary.settings" />
     }
 
     <!-- Test: the item as saved, raw or through the transformer of a North it is sent to -->
     @if (southConnector(); as southConnector) {
       <section class="mt-4" id="item-test">
-        <h5 class="oib-section-title" translate="south.test-item.title"></h5>
-        <oib-south-item-norths
+        <h5 class="oi-section-title" translate="south.test-item.title"></h5>
+        <oi-south-item-norths
           [rawEntry]="true"
           [southId]="southConnector.id"
           [item]="routedItem()!"
@@ -144,7 +144,7 @@
   </div>
 
   <div class="modal-footer">
-    <button type="button" class="btn btn-secondary" (click)="close()" translate="common.close"></button>
+    <button type="button" class="btn btn-cancel" (click)="close()" translate="common.close"></button>
     <button type="button" class="btn btn-primary" id="edit-item" (click)="edit()">
       <span class="fa-solid fa-pencil me-1" aria-hidden="true"></span>
       <span translate="common.edit"></span>

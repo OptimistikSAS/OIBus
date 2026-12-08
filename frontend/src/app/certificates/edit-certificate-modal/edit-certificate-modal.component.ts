@@ -20,9 +20,8 @@ const DEFAULT_KEY_SIZES: Record<CertificateKeyType, number> = { rsa: 4096, ec: 2
 const RSA_KEY_SIZE_VALIDATORS = [Validators.required, Validators.min(2048), Validators.max(16384)];
 
 @Component({
-  selector: 'oib-edit-certificate-modal',
+  selector: 'oi-edit-certificate-modal',
   templateUrl: './edit-certificate-modal.component.html',
-  styleUrl: './edit-certificate-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,

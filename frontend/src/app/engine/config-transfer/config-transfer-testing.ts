@@ -110,7 +110,15 @@ export const configImportPreview: ConfigImportPreviewDTO = {
       {
         ...audit,
         oIBusInternalId: 'user1',
-        settings: { login: 'jdoe', firstName: 'John', lastName: 'Doe', email: 'jdoe@example.com', language: 'en', timezone: 'Europe/Paris' }
+        settings: {
+          login: 'jdoe',
+          firstName: 'John',
+          lastName: 'Doe',
+          email: 'jdoe@example.com',
+          language: 'en',
+          timezone: 'Europe/Paris',
+          theme: 'light'
+        }
       }
     ],
     transformers: [

@@ -9,9 +9,8 @@ import { OI_FORM_VALIDATION_DIRECTIVES } from '../form-validation-directives';
 import { OIBUS_FORM_MODE } from '../oibus-form-mode.token';
 
 @Component({
-  selector: 'oib-oibus-secret-form-control',
+  selector: 'oi-oibus-secret-form-control',
   templateUrl: './oibus-secret-form-control.component.html',
-  styleUrl: './oibus-secret-form-control.component.scss',
   viewProviders: [
     {
       provide: ControlContainer,

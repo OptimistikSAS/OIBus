@@ -1,4 +1,4 @@
-.oib-content-source {
+.oi-content-source {
   // the global .btn-group style whitens the left border of every button which is not a first child, which a label
   // always is not (its radio button comes first): restore the outer left border of the group
   > .btn-check:first-child + .btn {
@@ -6,7 +6,7 @@
   }
 }
 
-.oib-pem-text {
+.oi-pem-text {
   font-size: 0.75rem;
   white-space: pre;
 }

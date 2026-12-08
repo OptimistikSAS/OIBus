@@ -48,7 +48,7 @@ function emptyPage<T>(): Page<T> {
 }
 
 @Component({
-  selector: 'oib-item-test-result',
+  selector: 'oi-item-test-result',
   templateUrl: './item-test-result.component.html',
   styleUrl: './item-test-result.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

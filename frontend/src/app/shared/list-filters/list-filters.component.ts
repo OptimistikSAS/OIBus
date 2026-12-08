@@ -34,7 +34,7 @@ export function translatedChips(values: ReadonlyArray<string>, labelPrefix: stri
  * its URL.
  */
 @Component({
-  selector: 'oib-list-filters',
+  selector: 'oi-list-filters',
   templateUrl: './list-filters.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, TranslateDirective, TranslatePipe, FilterSummaryComponent]

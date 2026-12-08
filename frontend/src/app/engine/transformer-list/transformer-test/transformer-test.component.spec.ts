@@ -30,11 +30,11 @@ class TransformerTestComponentTester {
   readonly error = this.root.getByRole('alert').filter({ hasText: '400' });
   readonly success = this.root.getByText('Test completed successfully');
   readonly viewDropdown = this.root.getByCss('#view-dropdown');
-  readonly outputEditor = this.root.getByCss('oib-code-block').nth(1).getByCss('.cm-content');
+  readonly outputEditor = this.root.getByCss('oi-code-block').nth(1).getByCss('.cm-content');
   readonly tableHeaders = this.root.getByCss('.grid-table-header > div');
   readonly tableRows = this.root.getByCss('.grid-table-row');
   readonly delimiter = this.root.getByLabelText('Delimiter');
-  readonly pagination = this.root.getByCss('oib-pagination');
+  readonly pagination = this.root.getByCss('oi-pagination');
 
   constructor(transformer: CustomTransformerCommandDTO | null = testData.transformers.command) {
     this.fixture.componentRef.setInput('transformer', transformer);

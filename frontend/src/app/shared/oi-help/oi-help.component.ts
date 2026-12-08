@@ -4,11 +4,11 @@ import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
 import { TranslatePipe } from '@ngx-translate/core';
 
 @Component({
-  selector: 'oib-help',
-  templateUrl: './oib-help.component.html',
+  selector: 'oi-help',
+  templateUrl: './oi-help.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [NgbTooltip, TranslatePipe]
 })
-export class OibHelpComponent {
+export class OiHelpComponent {
   readonly url = input.required<string>();
 }

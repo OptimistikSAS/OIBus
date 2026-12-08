@@ -14,10 +14,10 @@ import {
 
 import { TranslateDirective } from '@ngx-translate/core';
 
-import { OibHelpComponent } from '../oib-help/oib-help.component';
+import { OiHelpComponent } from '../oi-help/oi-help.component';
 
 @Directive({
-  selector: 'ng-template[oibBoxTitle]'
+  selector: 'ng-template[oiBoxTitle]'
 })
 export class BoxTitleDirective {
   readonly templateRef = inject<TemplateRef<void>>(TemplateRef);
@@ -29,10 +29,9 @@ export class BoxTitleDirective {
  * The content is always projected content.
  */
 @Component({
-  selector: 'oib-box',
+  selector: 'oi-box',
   templateUrl: './box.component.html',
-  styleUrl: './box.component.scss',
-  imports: [NgTemplateOutlet, TranslateDirective, OibHelpComponent],
+  imports: [NgTemplateOutlet, TranslateDirective, OiHelpComponent],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class BoxComponent {
@@ -52,7 +51,7 @@ export class BoxComponent {
       const alertWarningElement = contentElement.querySelector('.alert-warning');
       const emptyDivElements = contentElement.querySelectorAll('div');
       // Only match empty containers when that's the only thing in the box
-      const greyContainerElement = contentElement.querySelector(':scope > div > div.oib-grey-container');
+      const greyContainerElement = contentElement.querySelector(':scope > div > div.oi-grey-container');
       const normalContentElement = contentElement.querySelector('.row');
 
       if (tableElement || emptyDivElements.length <= 0 || alertWarningElement || greyContainerElement) {

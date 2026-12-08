@@ -11,7 +11,7 @@ import {
   Signal,
   signal
 } from '@angular/core';
-import { ControlValueAccessor, NG_VALUE_ACCESSOR, NgControl } from '@angular/forms';
+import { AbstractControl, ControlValueAccessor, NG_VALUE_ACCESSOR, NgControl, Validators } from '@angular/forms';
 
 import { NgbDropdown, NgbDropdownItem, NgbDropdownMenu, NgbDropdownToggle } from '@ng-bootstrap/ng-bootstrap';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -19,13 +19,13 @@ import { Observable, Subscription } from 'rxjs';
 
 import { FormControlValidationDirective } from '../form-control-validation.directive';
 
-/** An option of an `oib-select-or-create` */
+/** An option of an `oi-select-or-create` */
 export interface SelectOption {
   id: string;
   name: string;
 }
 
-/** Creates the options of an `oib-select-or-create`: certificates, scan modes… */
+/** Creates the options of an `oi-select-or-create`: certificates, scan modes… */
 export interface OptionCreator<T extends SelectOption> {
   /** The translation key of the entry creating an option */
   readonly createLabel: string;
@@ -49,11 +49,11 @@ export function withCreated<T extends SelectOption>(options: ReadonlyArray<T>, c
  *
  * ```
  * <label for="certificate" class="form-label" translate="..."></label>
- * <oib-select-or-create formControlName="certificateId" inputId="certificate" [options]="certificates()" [creator]="certificateCreator" />
+ * <oi-select-or-create formControlName="certificateId" inputId="certificate" [options]="certificates()" [creator]="certificateCreator" />
  * ```
  */
 @Component({
-  selector: 'oib-select-or-create',
+  selector: 'oi-select-or-create',
   templateUrl: './select-or-create.component.html',
   styleUrl: './select-or-create.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -90,6 +90,7 @@ export class SelectOrCreateComponent<T extends SelectOption> implements ControlV
 
   private onChange: (value: string | T | null) => void = () => {};
   private onTouched: () => void = () => {};
+  private control: AbstractControl | null = null;
   private controlEvents: Subscription | null = null;
 
   constructor() {
@@ -131,8 +132,14 @@ export class SelectOrCreateComponent<T extends SelectOption> implements ControlV
    */
   private refreshOnControlEvents(): void {
     this.controlEvents?.unsubscribe();
-    const control = this.injector.get(NgControl, null, { self: true })?.control;
+    const control = this.injector.get(NgControl, null, { self: true })?.control ?? null;
+    this.control = control;
     this.controlEvents = control?.events.subscribe(() => this.changeDetectorRef.markForCheck()) ?? null;
+  }
+
+  /** Whether an option must be selected, told to the assistive technologies (the label shows it with an asterisk) */
+  required(): boolean {
+    return !!this.control && !this.control.disabled && this.control.hasValidator(Validators.required);
   }
 
   onOpenChange(open: boolean): void {

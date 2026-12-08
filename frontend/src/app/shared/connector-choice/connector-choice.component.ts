@@ -55,7 +55,7 @@ function groupByCategory(types: Array<SouthType | NorthType>): Array<{ category:
  * category, to start from new settings.
  */
 @Component({
-  selector: 'oib-connector-choice',
+  selector: 'oi-connector-choice',
   templateUrl: './connector-choice.component.html',
   styleUrl: './connector-choice.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

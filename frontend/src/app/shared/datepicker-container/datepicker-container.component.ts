@@ -15,8 +15,9 @@ import { TranslatePipe } from '@ngx-translate/core';
  * </oi-datepicker-container>
  */
 @Component({
-  selector: 'oib-datepicker-container',
+  selector: 'oi-datepicker-container',
   templateUrl: './datepicker-container.component.html',
+  styleUrl: './datepicker-container.component.scss',
   host: {
     class: 'input-group'
   },

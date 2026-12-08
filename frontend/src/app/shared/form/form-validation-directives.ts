@@ -1,6 +1,7 @@
 import { ValidationErrorDirective, ValidationErrorsComponent } from 'ngx-valdemort';
 
 import { FormControlValidationDirective } from './form-control-validation.directive';
+import { RequiredFieldDirective } from './required-field.directive';
 import { ValErrorDelayDirective } from './val-error-delay.directive';
 
 /**
@@ -12,5 +13,6 @@ export const OI_FORM_VALIDATION_DIRECTIVES = [
   ValidationErrorDirective,
   ValErrorDelayDirective,
   ValidationErrorsComponent,
-  FormControlValidationDirective
+  FormControlValidationDirective,
+  RequiredFieldDirective
 ];

@@ -24,7 +24,7 @@ const enum ColumnSortState {
 }
 
 @Component({
-  selector: 'oib-cache-content',
+  selector: 'oi-cache-content',
   templateUrl: './cache-content.component.html',
   styleUrl: './cache-content.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

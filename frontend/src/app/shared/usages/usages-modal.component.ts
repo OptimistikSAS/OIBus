@@ -8,7 +8,7 @@ import { UsageListComponent } from './usage-list.component';
 
 /** What uses an element of the engine, each linking to its page */
 @Component({
-  selector: 'oib-usages-modal',
+  selector: 'oi-usages-modal',
   templateUrl: './usages-modal.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslateDirective, TranslatePipe, UsageListComponent]

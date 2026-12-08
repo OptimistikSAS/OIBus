@@ -1,23 +1,23 @@
-<div class="oib-padded-container">
-  <div class="oib-header-container">
+<div class="oi-padded-container">
+  <div class="oi-header-container">
     <div class="row mb-3">
       <div class="col">
         <h1 id="title" [translate]="'south.workflows.run-history-title'" [translateParams]="{ name: workflow()?.name || '' }"></h1>
       </div>
     </div>
 
-    <form class="p-3 oib-search-form oib-inner-form mb-4" id="run-search-form" [formGroup]="searchForm" (ngSubmit)="triggerSearch()">
+    <form class="p-3 oi-search-form oi-inner-form mb-4" id="run-search-form" [formGroup]="searchForm" (ngSubmit)="triggerSearch()">
       <!-- Main filter row: date pickers, and the search button pushed far right -->
       <div class="d-flex flex-wrap align-items-center gap-3">
         <div class="d-flex align-items-center gap-2">
           <label for="run-search-start" class="col-form-label text-nowrap" translate="south.workflows.run-search.start"></label>
-          <oib-datetimepicker formControlName="start" id="run-search-start" />
+          <oi-datetimepicker formControlName="start" id="run-search-start" />
         </div>
 
         <div class="d-flex align-items-center gap-2">
           <label for="run-search-end" class="col-form-label text-nowrap" translate="south.workflows.run-search.end"></label>
           <div>
-            <oib-datetimepicker formControlName="end" id="run-search-end" />
+            <oi-datetimepicker formControlName="end" id="run-search-end" />
             <val-errors [control]="searchForm" />
           </div>
         </div>
@@ -86,20 +86,20 @@
 
     @if (runs().totalElements !== 0) {
       <div class="d-flex justify-content-end mb-2">
-        <oib-pagination [page]="runs()" [navigate]="true" />
+        <oi-pagination [page]="runs()" [navigate]="true" />
       </div>
       <div class="table-container">
-        <table class="table table-sm table-hover oib-table" oibResizableColumns="workflow-run-history">
+        <table class="table table-sm table-hover oi-table" oiResizableColumns="workflow-run-history">
           <thead>
             <tr>
-              <th class="oib-fixed-column" translate="south.workflows.run-status-label"></th>
+              <th class="oi-fixed-column" translate="south.workflows.run-status-label"></th>
               <th translate="south.workflows.run-trigger-type"></th>
               <th translate="south.workflows.run-started-at"></th>
               <th translate="south.workflows.run-completed-at"></th>
               <th translate="south.workflows.run-triggered-by"></th>
               <th translate="south.workflows.run-discovered-count"></th>
               <th translate="south.workflows.run-error"></th>
-              <th class="oib-actions-column-1"></th>
+              <th class="oi-actions-column-1"></th>
             </tr>
           </thead>
           <tbody>
@@ -118,7 +118,7 @@
                 <td>{{ run.triggeredBy?.friendlyName || '-' }}</td>
                 <td>{{ run.discoveredCount }}</td>
                 <td class="small" [class.text-danger]="run.error">{{ run.error || 'Ø' }}</td>
-                <td class="oib-actions">
+                <td class="oi-actions">
                   @if (run.status !== 'RUNNING') {
                     <button
                       type="button"

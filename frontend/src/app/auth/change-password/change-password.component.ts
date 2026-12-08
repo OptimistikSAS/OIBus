@@ -20,7 +20,7 @@ import { PASSWORD_CHANGED_PARAM } from '../authentication.guard';
  * new password on a login page telling them it has been changed (a notification would not survive the reload).
  */
 @Component({
-  selector: 'oib-change-password',
+  selector: 'oi-change-password',
   templateUrl: './change-password.component.html',
   styleUrl: './change-password.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

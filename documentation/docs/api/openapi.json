@@ -22,6 +22,16 @@
 				"example": "Europe/Paris",
 				"description": "Represents a timezone as an IANA timezone string."
 			},
+			"Theme": {
+				"type": "string",
+				"enum": [
+					"light",
+					"dark",
+					"system"
+				],
+				"example": "light",
+				"description": "Type representing a color theme of the interface."
+			},
 			"UserInfo": {
 				"description": "Represents the user who performed an action, with a computed display name.",
 				"properties": {
@@ -107,6 +117,11 @@
 						"description": "The preferred timezone of the user.",
 						"example": "Europe/Paris"
 					},
+					"theme": {
+						"$ref": "#/components/schemas/Theme",
+						"description": "The color theme of the interface for the user: light, dark, or the one of their operating system.",
+						"example": "light"
+					},
 					"friendlyName": {
 						"type": "string",
 						"description": "The friendly display name of the user.",
@@ -130,6 +145,7 @@
 					"email",
 					"language",
 					"timezone",
+					"theme",
 					"friendlyName",
 					"mustChangePassword"
 				],
@@ -216,6 +232,11 @@
 						"$ref": "#/components/schemas/Timezone",
 						"description": "The preferred timezone of the user.",
 						"example": "Europe/Paris"
+					},
+					"theme": {
+						"$ref": "#/components/schemas/Theme",
+						"description": "The color theme of the interface for the user: light, dark, or the one of their operating system.",
+						"example": "light"
 					}
 				},
 				"required": [
@@ -224,7 +245,8 @@
 					"lastName",
 					"email",
 					"language",
-					"timezone"
+					"timezone",
+					"theme"
 				],
 				"type": "object",
 				"additionalProperties": false
@@ -12436,11 +12458,11 @@
 					"securityPolicy": {
 						"$ref": "#/components/schemas/SouthOPCUASettingsSecurityPolicy"
 					},
-					"certificateId": {
+					"trustedCertificateId": {
 						"type": "string",
 						"nullable": true
 					},
-					"trustedCertificateId": {
+					"certificateId": {
 						"type": "string",
 						"nullable": true
 					},
@@ -35128,11 +35150,11 @@
 					"securityPolicy": {
 						"$ref": "#/components/schemas/NorthOPCUASettingsSecurityPolicy"
 					},
-					"certificateId": {
+					"trustedCertificateId": {
 						"type": "string",
 						"nullable": true
 					},
-					"trustedCertificateId": {
+					"certificateId": {
 						"type": "string",
 						"nullable": true
 					},
@@ -52857,7 +52879,7 @@
 	},
 	"info": {
 		"title": "OIBus API",
-		"version": "3.9.8",
+		"version": "4.0.0",
 		"description": "OIBus API is a RESTful interface for managing industrial data flows. It allows you to configure connectors, schedule data collection, transform and route data, monitor system health, and secure communications. Designed for developers and system integrators, it enables seamless integration between industrial systems and enterprise applications.",
 		"license": {
 			"name": "EUPL"
