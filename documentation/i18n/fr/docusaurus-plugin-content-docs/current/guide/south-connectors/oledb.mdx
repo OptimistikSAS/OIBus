@@ -46,8 +46,28 @@ deux exécutions, et ajoute à la charge de la source. Une requête en échec fe
 ouvre une nouvelle.
 
 Le délai de requête est appliqué par le fournisseur quand il le prend en charge, et OIBus annule aussi une requête qui
-dure plus longtemps.
+dure plus longtemps. Il borne aussi les requêtes d'**Explorer**.
 :::
+
+## Explorer les tables {#exploring-tables}
+
+Cliquez sur **Explorer** pour parcourir les tables et les vues de la base de données et les colonnes de chaque table,
+avec leur type OLE DB, leur nullabilité et, lorsque le fournisseur la donne, leur clé primaire. OIBus les lit à travers
+les rowsets de schéma OLE DB, de la même façon quel que soit le fournisseur : un fournisseur qui ne les prend pas en
+charge ne peut pas être exploré. Cochez des tables ou des colonnes et cliquez sur **Ajouter dans un point** pour
+commencer un élément dont la requête lit les colonnes cochées (plusieurs tables sont jointes), suivi sur une colonne
+date/heure choisie automatiquement — voir [Tables SQL dans un élément](./common-settings.md#sql-tables-as-items) — ou
+sur **Synchroniser les métadonnées** pour envoyer les enregistrements d'une table à OIAnalytics.
+
+La requête écrit les noms des tables et des colonnes avec les guillemets d'identifiant et le séparateur de schéma du
+fournisseur, affichés par **Tester la connexion**. OIBus ne lie pas de paramètres de requête avec OLE DB : il écrit `@StartTime` et
+`@EndTime` dans la requête sous forme de texte. La requête les met donc entre guillemets (`'@StartTime'`), et l'instant
+de suivi utilise le type **Chaîne ISO** (`2024-01-15T10:30:00.000Z`), que SQL Server lit de la même façon quels que
+soient ses paramètres de langue. Une autre source peut demander un autre format de date : quand le test de l'élément
+échoue, adaptez sa requête et son instant de suivi (par exemple avec une conversion `TO_TIMESTAMP` pour Oracle).
+
+Une [synchronisation des points](./common-settings.md#items-synchronisation) sur ce connecteur exécute une requête de
+métadonnées et envoie ses lignes à OIAnalytics ; elle ne crée jamais d'éléments.
 
 <ItemSettings />
 

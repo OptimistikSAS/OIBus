@@ -9,13 +9,18 @@ import {
   SouthOLEDBSettings
 } from '../../../shared/model/connector/south-settings.model';
 import { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
-import { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
+import {
+  SouthConnectorExploreEntry,
+  SouthConnectorItemQueryResult,
+  SouthConnectorItemTestingSettings
+} from '../../../shared/model/domain/south-connector.model';
 
 import { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import { encryptionService } from '../../service/encryption.service';
 import {
   convertDateTimeToInstant,
+  extractDiscoveryQuery,
   formatInstant,
   getErrorMessage,
   getSqlQueryTimeVariablesUsage,
@@ -24,8 +29,17 @@ import {
   workUnitLogCtx
 } from '../../service/utils';
 import SouthConnector from '../south-connector';
-import { SouthHistoryQuery } from '../south-interface';
-import { loadOleDb, OleDbColumnType, OleDbConnection, OleDbQueryResult } from './oledb-loader';
+import { SouthConfigurationDiscovery, SouthExplore, SouthHistoryQuery } from '../south-interface';
+import { oleDbDialect } from '../sql-dialects';
+import {
+  discoverTables,
+  extractCombine,
+  extractNodeIds,
+  splitSchemaTable,
+  toColumnExploreEntry,
+  withTableSelect
+} from '../sql-table-discovery';
+import { loadOleDb, OleDbColumnType, OleDbConnection, OleDbQueryResult, OleDbTableColumn, OleDbTableReference } from './oledb-loader';
 
 // Upper bound of maxParallelRun, as in the manifest.
 const MAX_PARALLEL_RUN_CEILING = 8;
@@ -43,10 +57,15 @@ const MAX_PARALLEL_RUN_CEILING = 8;
  * An OLE DB connection runs one query at a time: the connector keeps a pool of connections, one per query running in
  * parallel (up to `maxParallelRun`), opened when needed and kept open between runs.
  */
-export default class SouthOLEDB extends SouthConnector<SouthOLEDBSettings, SouthOLEDBItemSettings> implements SouthHistoryQuery {
+export default class SouthOLEDB
+  extends SouthConnector<SouthOLEDBSettings, SouthOLEDBItemSettings>
+  implements SouthHistoryQuery, SouthExplore, SouthConfigurationDiscovery
+{
   // Every open connection of the pool, idle or running a query
   private readonly connections = new Set<OleDbConnection>();
   private idleConnections: Array<OleDbConnection> = [];
+  // Connections an explore may have left unusable, closed instead of given back to the pool (see `withConnection()`)
+  private readonly unusableConnections = new WeakSet<OleDbConnection>();
   private reconnectTimeout: NodeJS.Timeout | null = null;
   private disconnecting = false;
 
@@ -88,13 +107,18 @@ export default class SouthOLEDB extends SouthConnector<SouthOLEDBSettings, South
       this.logger.info(`Connected to ${this.describe(connection)} in ${DateTime.now().toMillis() - connectStart} ms`);
       await super.connect();
     } catch (error: unknown) {
+      // A connector not enabled is only connected to be explored (the engine starts the enabled ones): there is no
+      // reconnect loop to drive, the failure is the caller's to tell
+      if (!this.connector.enabled) {
+        throw error;
+      }
       this.logger.error(
         `Error while connecting to the OLE DB data source. Reconnecting in ${this.connector.settings.retryInterval} ms. ${getErrorMessage(error)}`
       );
       // Guarded together (not just the reschedule): disconnect() resets `disconnecting` to false at its own end, so
       // calling it re-entrantly while an outer disconnect()/stop() is still in flight would cut that outer call's
       // "disconnecting" state short.
-      if (!this.disconnecting && this.connector.enabled && !this.reconnectTimeout) {
+      if (!this.disconnecting && !this.reconnectTimeout) {
         await this.disconnect();
         this.reconnectTimeout = setTimeout(this.connect.bind(this), this.connector.settings.retryInterval);
       }
@@ -162,15 +186,136 @@ export default class SouthOLEDB extends SouthConnector<SouthOLEDBSettings, South
     const connection = await this.openConnection();
     this.logger.info(`Connected to ${this.describe(connection)} in ${DateTime.now().toMillis() - connectStart} ms`);
     await connection.disconnect();
-    const { provider, dataSource, database, serverVersion } = connection.info;
+    const { provider, dataSource, database, serverVersion, quotePrefix, quoteSuffix, schemaSeparator } = connection.info;
     return {
       items: [
         { key: 'Provider', value: provider },
         { key: 'Data source', value: dataSource },
         { key: 'Database', value: database },
-        { key: 'Version', value: serverVersion }
+        { key: 'Version', value: serverVersion },
+        // How the queries discovered from the Explore modal write the names of the tables and columns
+        { key: 'Identifier quotes', value: quotePrefix ? `${quotePrefix}name${quoteSuffix || quotePrefix}` : '' },
+        { key: 'Schema separator', value: schemaSeparator }
       ].filter(item => item.value)
     };
+  }
+
+  /**
+   * Browse the database for the interactive explore feature, through the OLE DB schema rowsets - the same way whatever
+   * the provider: the root level lists the tables and views ("schema.table" when the provider has schemas), expanding one
+   * lists its columns with their OLE DB type, nullability and primary-key membership. A provider without schema rowsets
+   * can't be explored: the error is its own.
+   *
+   * The schema requests are restricted to the catalog of the database the connection opens, so that a provider listing
+   * the tables of several databases doesn't mix up same-named tables. A provider whose database name matches no catalog
+   * (Oracle has none) gives nothing for it: the request is made again without restriction.
+   */
+  async explore(parentId: string | null): Promise<Array<SouthConnectorExploreEntry>> {
+    return await this.withConnection(connection => this.exploreWith(connection, parentId));
+  }
+
+  private async exploreWith(connection: OleDbConnection, parentId: string | null): Promise<Array<SouthConnectorExploreEntry>> {
+    return withTableSelect(
+      parentId,
+      parentId === null ? await this.exploreTables(connection) : await this.exploreColumns(connection, parentId),
+      oleDbDialect(connection.info)
+    );
+  }
+
+  /** Root level of `explore()`: the tables and views of the database. */
+  private async exploreTables(connection: OleDbConnection): Promise<Array<SouthConnectorExploreEntry>> {
+    const options = { timeout: this.connector.settings.requestTimeout };
+    const catalog = connection.info.database;
+    let tables = catalog ? await connection.tables({ ...options, catalog }) : [];
+    if (tables.length === 0) {
+      tables = await connection.tables(options);
+    }
+    return tables.map(table => {
+      const id = table.schema ? `${table.schema}.${table.name}` : table.name;
+      return { id, name: id, metadata: { type: table.type.toLowerCase() }, hasChildren: true };
+    });
+  }
+
+  /** One level down from `explore()`'s root: the columns of the "schema.table" being expanded. */
+  private async exploreColumns(connection: OleDbConnection, tableId: string): Promise<Array<SouthConnectorExploreEntry>> {
+    const { schema, table: name } = splitSchemaTable(tableId);
+    const options = { timeout: this.connector.settings.requestTimeout };
+    let table: OleDbTableReference = { schema: schema || undefined, name };
+    let columns: Array<OleDbTableColumn> = [];
+    if (connection.info.database) {
+      columns = await connection.columns({ ...table, catalog: connection.info.database }, options);
+      if (columns.length > 0) {
+        table = { ...table, catalog: connection.info.database };
+      }
+    }
+    if (columns.length === 0) {
+      columns = await connection.columns(table, options);
+    }
+    const primaryKeys = await connection.primaryKeys(table, options).catch((error: unknown): Array<string> => {
+      // The PRIMARY_KEYS rowset is optional in OLE DB: without it, the columns are listed without their primary key. The
+      // failure may also come from a lost link or a timeout: the connection is not given back to the pool.
+      this.unusableConnections.add(connection);
+      this.logger.debug(`Could not read the primary key of ${tableId}: ${getErrorMessage(error)}`);
+      return [];
+    });
+    return columns.map(column =>
+      toColumnExploreEntry(tableId, {
+        name: column.name,
+        type: column.type,
+        nullable: column.nullable,
+        primaryKey: primaryKeys.includes(column.name),
+        defaultValue: null
+      })
+    );
+  }
+
+  /**
+   * Retrieve step of a Configuration Workflow run: runs the workflow's own dedicated metadata query
+   * (`discoveryScope.query`) as is and returns its rows as the discovered records. The tables and columns checked in the
+   * Explore modal (`discoveryScope.nodeIds`) give one record per table instead, holding the item that reads it (see
+   * `discoverTables()`). Its query is written in the provider's own identifier quoting, and reads the time range of each
+   * run from the time column of the table, as an ISO 8601 string: the other SQL connectors bind `@StartTime` and
+   * `@EndTime`, OLE DB pastes them in the query as text, so they are quoted (`'@StartTime'`).
+   *
+   * The tables are explored on one connection, which runs their schema requests one after the other: checking many tables
+   * doesn't open as many connections.
+   */
+  async discover(scope: Record<string, unknown>): Promise<Array<OIBusRecord>> {
+    const nodeIds = extractNodeIds(scope);
+    if (nodeIds) {
+      const records = await this.withConnection(connection =>
+        discoverTables(parentId => this.exploreWith(connection, parentId), nodeIds, oleDbDialect(connection.info), extractCombine(scope))
+      );
+      return records.map(record =>
+        typeof record.query === 'string' ? { ...record, query: record.query.replace(/@(StartTime|EndTime)\b/g, "'@$1'") } : record
+      );
+    }
+    const query = extractDiscoveryQuery(scope);
+    return await this.withConnection(
+      async connection => (await connection.query(query, { timeout: this.connector.settings.requestTimeout })).records
+    );
+  }
+
+  /**
+   * Runs an explore or a discovery on a connection of the pool, alongside the queries of a running connector. The
+   * connection is closed when it fails, or when a failure it got past may have left it unusable (a schema request that
+   * timed out, a lost link): it is not given back to the pool.
+   */
+  private async withConnection<T>(run: (connection: OleDbConnection) => Promise<T>): Promise<T> {
+    const connection = await this.acquireConnection();
+    let result: T;
+    try {
+      result = await run(connection);
+    } catch (error: unknown) {
+      await this.closeConnection(connection);
+      throw error;
+    }
+    if (this.unusableConnections.has(connection)) {
+      await this.closeConnection(connection);
+    } else {
+      this.releaseConnection(connection);
+    }
+    return result;
   }
 
   /**

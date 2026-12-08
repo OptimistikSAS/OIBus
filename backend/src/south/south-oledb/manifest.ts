@@ -1,5 +1,7 @@
 import { SouthConnectorManifest } from '../../../shared/model/connector/south-manifest.model';
 
+import { SQL_TABLE_RECORD_FIELDS } from '../sql-table-discovery';
+
 const manifest: SouthConnectorManifest = {
   id: 'oledb',
   category: 'database',
@@ -8,6 +10,22 @@ const manifest: SouthConnectorManifest = {
     lastPoint: false,
     lastFile: false,
     history: true
+  },
+  explore: true,
+  discovery: {
+    kind: 'query',
+    recordFields: SQL_TABLE_RECORD_FIELDS,
+    // The item of each table checked in the Explore modal (see discoverTables())
+    defaults: {
+      identityKeyFields: ['id'],
+      itemFieldMapping: {
+        name: '{{name}}',
+        'settings.query': '{{query}}',
+        'settings.trackingInstant.trackInstant': '{{trackInstant}}',
+        'settings.trackingInstant.fieldName': '{{timeColumn}}',
+        'settings.trackingInstant.dateTimeInput.type': '{{dateTimeType}}'
+      }
+    }
   },
   settings: {
     type: 'object',

@@ -12,12 +12,30 @@ import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
 import testData from '../../tests/utils/test-data';
 import { createMock, type Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type * as OleDbLoaderType from './oledb-loader';
-import type { IOleDb, OleDbColumn, OleDbConnection, OleDbConnectionInfo, OleDbQueryResult } from './oledb-loader';
+import type {
+  IOleDb,
+  OleDbColumn,
+  OleDbConnection,
+  OleDbConnectionInfo,
+  OleDbQueryResult,
+  OleDbTable,
+  OleDbTableColumn,
+  OleDbTableReference
+} from './oledb-loader';
 import type SouthOLEDBClass from './south-oledb';
 
 const nodeRequire = createRequire(import.meta.url);
 
-const INFO: OleDbConnectionInfo = { provider: 'MSOLEDBSQL.1', dataSource: 'localhost', database: 'oibus', serverVersion: '16.00.1000' };
+const INFO: OleDbConnectionInfo = {
+  provider: 'MSOLEDBSQL.1',
+  dataSource: 'localhost',
+  database: 'oibus',
+  serverVersion: '16.00.1000',
+  quotePrefix: '"',
+  quoteSuffix: '"',
+  schemaSeparator: '.',
+  catalogSeparator: '.'
+};
 
 const trackingInstant: SouthOLEDBItemSettings['trackingInstant'] = {
   trackInstant: true,
@@ -105,11 +123,18 @@ describe('SouthOLEDB', () => {
   let connections: Array<Mocked<OleDbConnection>>;
   // The result of the queries of the connections opened next
   let nextQuery: (sql: string) => Promise<OleDbQueryResult>;
+  // The schema rowsets of the connections opened next
+  let nextTables: (options?: { catalog?: string }) => Promise<Array<OleDbTable>>;
+  let nextColumns: (table: OleDbTableReference) => Promise<Array<OleDbTableColumn>>;
+  let nextPrimaryKeys: (table: OleDbTableReference) => Promise<Array<string>>;
 
   const createConnection = () => {
     const connection = createMock<OleDbConnection>({
       info: INFO,
       query: (sql: string) => nextQuery(sql),
+      tables: (options?: { catalog?: string }) => nextTables(options),
+      columns: (table: OleDbTableReference) => nextColumns(table),
+      primaryKeys: (table: OleDbTableReference) => nextPrimaryKeys(table),
       disconnect: async () => undefined
     });
     connections.push(connection);
@@ -149,6 +174,9 @@ describe('SouthOLEDB', () => {
     logger = new PinoLogger();
     connections = [];
     nextQuery = async () => ({ columns: [], records: [] });
+    nextTables = async () => [];
+    nextColumns = async () => [];
+    nextPrimaryKeys = async () => [];
     addContentCallback = mock.fn(async () => undefined);
     Object.assign(oledbExports, createOleDbMocks());
     Object.assign(loaderExports, createLoaderMocks());
@@ -272,16 +300,17 @@ describe('SouthOLEDB', () => {
       assert.strictEqual(oledbExports.OleDbConnection.connect.mock.calls.length, 1);
     });
 
-    it('should not reconnect a disabled connector', async () => {
+    it('should fail the connection of a disabled connector, connected to be explored, without reconnecting', async () => {
       south = createSouth({ ...configuration, enabled: false });
       oledbExports.OleDbConnection.connect.mock.mockImplementation(async () => {
         throw new Error('connection failed');
       });
 
-      await south.connect();
+      await assert.rejects(south.connect(), new Error('connection failed'));
       mock.timers.tick(configuration.settings.retryInterval);
 
       assert.strictEqual(oledbExports.OleDbConnection.connect.mock.calls.length, 1);
+      assert.strictEqual(logger.error.mock.calls.length, 0);
     });
 
     it('should clear the reconnect timeout on disconnect', async () => {
@@ -320,7 +349,9 @@ describe('SouthOLEDB', () => {
           { key: 'Provider', value: 'MSOLEDBSQL.1' },
           { key: 'Data source', value: 'localhost' },
           { key: 'Database', value: 'oibus' },
-          { key: 'Version', value: '16.00.1000' }
+          { key: 'Version', value: '16.00.1000' },
+          { key: 'Identifier quotes', value: '"name"' },
+          { key: 'Schema separator', value: '.' }
         ]
       });
       assert.strictEqual(latestConnection().disconnect.mock.calls.length, 1);
@@ -330,7 +361,9 @@ describe('SouthOLEDB', () => {
     it('should leave out the info the provider does not give', async () => {
       oledbExports.OleDbConnection.connect.mock.mockImplementation(async () => {
         const connection = createConnection();
-        Object.assign(connection, { info: { ...INFO, database: '', serverVersion: '' } });
+        Object.assign(connection, {
+          info: { ...INFO, database: '', serverVersion: '', quotePrefix: '', quoteSuffix: '', schemaSeparator: '' }
+        });
         return connection;
       });
 
@@ -338,6 +371,19 @@ describe('SouthOLEDB', () => {
         { key: 'Provider', value: 'MSOLEDBSQL.1' },
         { key: 'Data source', value: 'localhost' }
       ]);
+    });
+
+    it('should close the identifier quotes with the opening one when the provider gives no closing one', async () => {
+      oledbExports.OleDbConnection.connect.mock.mockImplementation(async () => {
+        const connection = createConnection();
+        Object.assign(connection, { info: { ...INFO, quotePrefix: '`', quoteSuffix: '' } });
+        return connection;
+      });
+
+      assert.deepStrictEqual(
+        (await south.testConnection()).items.find(item => item.key === 'Identifier quotes'),
+        { key: 'Identifier quotes', value: '`name`' }
+      );
     });
 
     it('should throw when the connection fails', async () => {
@@ -612,5 +658,192 @@ describe('SouthOLEDB', () => {
     assert.strictEqual(createSouth(buildConfiguration({ maxParallelRun: 0 }))['getMaxParallelRun'](), 1);
     assert.strictEqual(createSouth(buildConfiguration({ maxParallelRun: 3 }))['getMaxParallelRun'](), 3);
     assert.strictEqual(createSouth(buildConfiguration({ maxParallelRun: 20 }))['getMaxParallelRun'](), 8);
+  });
+
+  describe('explore', () => {
+    const column = (name: string, ordinal: number, type: string, nullable = false): OleDbTableColumn => ({
+      name,
+      ordinal,
+      type,
+      typeCode: 0,
+      nullable
+    });
+    const withInfo = (info: Partial<OleDbConnectionInfo>) =>
+      oledbExports.OleDbConnection.connect.mock.mockImplementation(async () => {
+        const connection = createConnection();
+        Object.assign(connection, { info: { ...INFO, ...info } });
+        return connection;
+      });
+
+    beforeEach(() => {
+      nextTables = async () => [
+        { catalog: 'oibus', schema: 'dbo', name: 'logs', type: 'TABLE' },
+        { catalog: '', schema: '', name: 'last values', type: 'VIEW' }
+      ];
+      nextColumns = async () => [column('id', 1, 'Integer'), column('timestamp', 2, 'DBTimeStamp'), column('value', 3, 'Double', true)];
+      nextPrimaryKeys = async () => ['id'];
+    });
+
+    it('should list the tables and views with their query, on a connection given back to the pool', async () => {
+      assert.deepStrictEqual(await south.explore(null), [
+        { id: 'dbo.logs', name: 'dbo.logs', metadata: { type: 'table', select: 'SELECT * FROM "dbo"."logs"' }, hasChildren: true },
+        { id: 'last values', name: 'last values', metadata: { type: 'view', select: 'SELECT * FROM "last values"' }, hasChildren: true }
+      ]);
+      assert.deepStrictEqual(
+        latestConnection().tables.mock.calls.map(c => c.arguments),
+        [[{ catalog: 'oibus', timeout: 2000 }]]
+      );
+      assert.strictEqual(south['connections'].size, 1);
+      assert.deepStrictEqual(south['idleConnections'], [latestConnection()]);
+    });
+
+    it('should list the tables of every catalog when the database matches none, or is not reported', async () => {
+      const tables = nextTables;
+      nextTables = async options => (options?.catalog ? [] : tables());
+      assert.strictEqual((await south.explore(null)).length, 2);
+      assert.deepStrictEqual(
+        latestConnection().tables.mock.calls.map(c => c.arguments),
+        [[{ catalog: 'oibus', timeout: 2000 }], [{ timeout: 2000 }]]
+      );
+
+      south = createSouth();
+      withInfo({ database: '' });
+      assert.strictEqual((await south.explore(null)).length, 2);
+      assert.deepStrictEqual(
+        latestConnection().tables.mock.calls.map(c => c.arguments),
+        [[{ timeout: 2000 }]]
+      );
+    });
+
+    it('should write the table names as the provider quotes and separates them', async () => {
+      withInfo({ quotePrefix: '[', quoteSuffix: ']', schemaSeparator: ':' });
+      nextTables = async () => [{ catalog: '', schema: 'my]schema', name: 'logs', type: 'TABLE' }];
+      assert.strictEqual((await south.explore(null))[0].metadata.select, 'SELECT * FROM [my]]schema]:[logs]');
+
+      south = createSouth();
+      withInfo({ quotePrefix: '', quoteSuffix: '', schemaSeparator: '' });
+      nextTables = async () => [{ catalog: '', schema: 'dbo', name: 'logs', type: 'TABLE' }];
+      assert.strictEqual((await south.explore(null))[0].metadata.select, 'SELECT * FROM dbo.logs');
+    });
+
+    it('should list the columns of a table with their type, nullability and primary key', async () => {
+      assert.deepStrictEqual(await south.explore('dbo.logs'), [
+        { id: 'dbo.logs.id', name: 'id', metadata: { nullable: 'no', type: 'Integer', primaryKey: 'yes' }, hasChildren: false },
+        { id: 'dbo.logs.timestamp', name: 'timestamp', metadata: { nullable: 'no', type: 'DBTimeStamp' }, hasChildren: false },
+        { id: 'dbo.logs.value', name: 'value', metadata: { nullable: 'yes', type: 'Double' }, hasChildren: false }
+      ]);
+      const table = { catalog: 'oibus', schema: 'dbo', name: 'logs' };
+      assert.deepStrictEqual(latestConnection().columns.mock.calls[0].arguments, [table, { timeout: 2000 }]);
+      assert.deepStrictEqual(latestConnection().primaryKeys.mock.calls[0].arguments, [table, { timeout: 2000 }]);
+
+      await south.explore('last values');
+      assert.deepStrictEqual(latestConnection().columns.mock.calls[1].arguments[0], {
+        catalog: 'oibus',
+        schema: undefined,
+        name: 'last values'
+      });
+    });
+
+    it('should list the columns of a table out of the catalog of the database when it is in none', async () => {
+      const columns = nextColumns;
+      nextColumns = async table => (table.catalog ? [] : columns(table));
+
+      assert.strictEqual((await south.explore('dbo.logs')).length, 3);
+
+      const table = { schema: 'dbo', name: 'logs' };
+      assert.deepStrictEqual(
+        latestConnection().columns.mock.calls.map(c => c.arguments[0]),
+        [{ ...table, catalog: 'oibus' }, table]
+      );
+      assert.deepStrictEqual(latestConnection().primaryKeys.mock.calls[0].arguments[0], table);
+    });
+
+    it('should list the columns without primary key when the provider has no primary keys rowset', async () => {
+      nextPrimaryKeys = async () => {
+        throw new Error('The provider does not support the PRIMARY_KEYS rowset');
+      };
+
+      const entries = await south.explore('dbo.logs');
+
+      assert.ok(entries.every(entry => !('primaryKey' in entry.metadata)));
+      assert.ok(logger.debug.mock.calls.some(c => c.arguments[0].includes('Could not read the primary key of dbo.logs')));
+      // The failure may have left the connection unusable (a timeout, a lost link): it is not given back to the pool
+      assert.strictEqual(latestConnection().disconnect.mock.calls.length, 1);
+      assert.strictEqual(south['connections'].size, 0);
+    });
+
+    it('should close the connection of a failed schema request', async () => {
+      nextColumns = async () => {
+        throw new Error('Schema request timed out after 2000 ms');
+      };
+
+      await assert.rejects(south.explore('dbo.logs'), new Error('Schema request timed out after 2000 ms'));
+
+      assert.strictEqual(latestConnection().disconnect.mock.calls.length, 1);
+      assert.strictEqual(south['connections'].size, 0);
+    });
+  });
+
+  describe('discover', () => {
+    beforeEach(() => {
+      nextTables = async () => [
+        { catalog: 'oibus', schema: 'dbo', name: 'logs', type: 'TABLE' },
+        { catalog: 'oibus', schema: 'dbo', name: 'tags', type: 'TABLE' }
+      ];
+      nextColumns = async table =>
+        table.name === 'logs'
+          ? [
+              { name: 'timestamp', ordinal: 1, type: 'DBTimeStamp', typeCode: 135, nullable: false },
+              { name: 'value', ordinal: 2, type: 'Double', typeCode: 5, nullable: true }
+            ]
+          : [{ name: 'name', ordinal: 1, type: 'WChar', typeCode: 130, nullable: false }];
+    });
+
+    it('should give the item of each table checked, reading the time range of each run as a quoted ISO string', async () => {
+      assert.deepStrictEqual(await south.discover({ nodeIds: ['dbo.logs', 'dbo.tags'] }), [
+        {
+          id: 'dbo.logs',
+          name: 'dbo.logs',
+          query: `SELECT * FROM "dbo"."logs" WHERE "timestamp" > '@StartTime' AND "timestamp" <= '@EndTime'`,
+          plainQuery: 'SELECT * FROM "dbo"."logs"',
+          trackInstant: true,
+          timeColumn: 'timestamp',
+          dateTimeType: 'iso-string'
+        },
+        {
+          id: 'dbo.tags',
+          name: 'dbo.tags',
+          query: 'SELECT * FROM "dbo"."tags"',
+          plainQuery: 'SELECT * FROM "dbo"."tags"',
+          trackInstant: false,
+          timeColumn: null,
+          dateTimeType: null
+        }
+      ]);
+      assert.strictEqual(connections.length, 1, 'the tables are explored on one connection');
+      assert.deepStrictEqual(south['idleConnections'], [latestConnection()]);
+    });
+
+    it('should run the metadata query of the workflow as it is', async () => {
+      nextQuery = async () => ({ columns: [], records: [{ name: 'tag1' }, { name: 'tag2' }] });
+
+      assert.deepStrictEqual(await south.discover({ query: 'SELECT name FROM tags WHERE name > @StartTime' }), [
+        { name: 'tag1' },
+        { name: 'tag2' }
+      ]);
+      assert.deepStrictEqual(latestConnection().query.mock.calls[0].arguments, [
+        'SELECT name FROM tags WHERE name > @StartTime',
+        { timeout: 2000 }
+      ]);
+    });
+
+    it('should close the connection of a failed metadata query', async () => {
+      nextQuery = async () => {
+        throw new Error("Invalid object name 'tags'.");
+      };
+
+      await assert.rejects(south.discover({ query: 'SELECT name FROM tags' }), new Error("Invalid object name 'tags'."));
+      assert.strictEqual(south['connections'].size, 0);
+    });
   });
 });

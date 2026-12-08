@@ -8,6 +8,37 @@ export interface OleDbConnectionInfo {
   dataSource: string;
   database: string;
   serverVersion: string;
+  /** How the provider quotes identifiers (`"` and `"`, `[` and `]`...) and separates a schema from a table name - empty when not reported */
+  quotePrefix: string;
+  quoteSuffix: string;
+  schemaSeparator: string;
+  catalogSeparator: string;
+}
+
+export interface OleDbTable {
+  catalog: string;
+  schema: string;
+  name: string;
+  type: string;
+}
+
+export interface OleDbTableReference {
+  catalog?: string;
+  schema?: string;
+  name: string;
+}
+
+export interface OleDbTableColumn {
+  name: string;
+  ordinal: number;
+  /** The name of its OLE DB type (`Integer`, `WChar`, `DBTimeStamp`...) */
+  type: string;
+  typeCode: number;
+  nullable: boolean;
+}
+
+export interface OleDbSchemaOptions {
+  timeout?: number;
 }
 
 export type OleDbColumnType = 'string' | 'number' | 'boolean' | 'datetime' | 'datetimeoffset' | 'binary' | 'other';
@@ -28,6 +59,9 @@ export interface OleDbQueryResult {
 export interface OleDbConnection {
   readonly info: OleDbConnectionInfo;
   query(sql: string, options?: { timeout?: number }): Promise<OleDbQueryResult>;
+  tables(options?: OleDbSchemaOptions & { catalog?: string; schema?: string; types?: Array<string> }): Promise<Array<OleDbTable>>;
+  columns(table: OleDbTableReference, options?: OleDbSchemaOptions): Promise<Array<OleDbTableColumn>>;
+  primaryKeys(table: OleDbTableReference, options?: OleDbSchemaOptions): Promise<Array<string>>;
   disconnect(): Promise<void>;
 }
 
