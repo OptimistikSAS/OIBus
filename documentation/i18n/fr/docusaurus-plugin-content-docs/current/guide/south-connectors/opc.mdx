@@ -30,7 +30,7 @@ Windows livré avec lui.
 
 ## OPC Classic vs OPC UA {#opc-classic-vs-opc-ua}
 
-|                            | OPC Classic                                                                                                                   | OPC UA                                                                                             |
+|                            | OPC Classic                                                                                                                    | OPC UA                                                                                             |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
 | **Standard**               | Trois spécifications distinctes : **DA** (valeurs en direct), **HDA** (données historiques), **AE** (alarmes &amp; événements) | Norme unifiée unique : **DA** (valeurs en direct) + **HA** (accès historique) + alarmes            |
 | **Nom du mode historique** | **HDA** — Historical Data Access                                                                                               | **HA** — Historical Access (OPC UA Part 11). Même concept, nom différent — voir la note ci-dessous |
@@ -169,6 +169,35 @@ formulaire d'édition de l'élément.
 - ID de nœud : `Process.Vessel.Pressure`
 - Agrégat : `Minimum`
 - Rééchantillonnage : `1 second`
+
+## Explorer le serveur {#exploring-the-server}
+
+[**Explorer**](./common-settings.md#exploring-the-data-source) parcourt l'espace d'adressage du serveur, en mode DA ou
+HDA, une branche à la fois. Un nœud est une branche, un élément, ou les deux, et affiche ces champs :
+
+| Champ    | Contenu                                                        |
+| -------- | -------------------------------------------------------------- |
+| `nodeId` | L'identifiant d'élément du nœud, l'**ID de nœud** d'un élément |
+| `type`   | `Item` pour un nœud qui peut être lu, `Branch` sinon           |
+
+Une [synchronisation des points](./common-settings.md#items-synchronisation) enregistre chaque élément sous les nœuds
+sélectionnés, avec ces champs :
+
+| Champ    | Contenu                                                                           |
+| -------- | --------------------------------------------------------------------------------- |
+| `id`     | L'identifiant d'élément, qui identifie l'enregistrement d'une exécution à l'autre |
+| `nodeId` | L'identifiant d'élément                                                           |
+| `name`   | Le nom de l'élément                                                               |
+| `path`   | Les noms des nœuds depuis la racine jusqu'à l'élément, joints par `/`             |
+
+Les [valeurs par défaut de découverte](./common-settings.md#discovery-defaults) nomment chaque élément d'après son
+`path`, qui reste unique d'une branche à l'autre, contrairement au seul nom, et utilisent son identifiant d'élément
+comme **ID de nœud**. Les serveurs OPC Classic n'exposent de façon standard ni les parents d'un nœud ni ses
+métadonnées : une synchronisation parcourt une fois tout l'espace d'adressage pour trouver les nœuds sélectionnés et
+leur chemin.
+
+Les nœuds sélectionnés peuvent être ajoutés comme éléments, ou synchronisés, directement depuis la fenêtre
+**Explorer la source de données** — voir [Sélectionner des nœuds](./common-settings.md#selecting-nodes).
 
 ## Composants tiers {#third-party-components}
 

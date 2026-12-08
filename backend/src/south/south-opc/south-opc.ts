@@ -1,17 +1,22 @@
 import { DateTime } from 'luxon';
 
-import { OIBusContent, OIBusPointRecord } from '../../../shared/model/common/content.model';
+import { OIBusContent, OIBusPointRecord, OIBusRecord } from '../../../shared/model/common/content.model';
 import { Aggregate, Instant, Resampling } from '../../../shared/model/common/types';
 import { SouthItemSettings, SouthOPCItemSettings, SouthOPCSettings } from '../../../shared/model/connector/south-settings.model';
 import { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
-import { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
+import {
+  SouthConnectorExploreEntry,
+  SouthConnectorItemQueryResult,
+  SouthConnectorItemTestingSettings
+} from '../../../shared/model/domain/south-connector.model';
 
 import { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import { getErrorMessage, workUnitLogCtx } from '../../service/utils';
+import { toExploreError } from '../explore-error';
 import SouthConnector from '../south-connector';
-import { SouthHistoryQuery } from '../south-interface';
-import { loadOpcClassic, OpcConnection, OpcRawValue } from './opc-classic-loader';
+import { SouthConfigurationDiscovery, SouthExplore, SouthHistoryQuery } from '../south-interface';
+import { loadOpcClassic, OpcConnection, OpcNode, OpcRawValue } from './opc-classic-loader';
 
 const MAX_READ_VALUES = 3600;
 const INTERVAL_READ_DELAY_MS = 200;
@@ -31,8 +36,13 @@ const INTERVAL_READ_DELAY_MS = 200;
  * concurrency; this class only owns the connect/reconnect policy (`retryInterval`) for its own
  * connection.
  */
-export default class SouthOPC extends SouthConnector<SouthOPCSettings, SouthOPCItemSettings> implements SouthHistoryQuery {
+export default class SouthOPC
+  extends SouthConnector<SouthOPCSettings, SouthOPCItemSettings>
+  implements SouthHistoryQuery, SouthExplore, SouthConfigurationDiscovery
+{
   private connection: OpcConnection | null = null;
+  // The connection explore and discovery browse with, being opened or opened (see `browse()`)
+  private browseConnection: Promise<OpcConnection> | null = null;
   private reconnectTimeout: NodeJS.Timeout | null = null;
   private disconnecting = false;
 
@@ -64,13 +74,18 @@ export default class SouthOPC extends SouthConnector<SouthOPCSettings, SouthOPCI
       this.logger.info(`Connected to the OPC server ${vendorInfo} (v${productVersion}) in ${DateTime.now().toMillis() - connectStart} ms`);
       await super.connect();
     } catch (error: unknown) {
+      // A connector not enabled is only connected to be explored (the engine starts the enabled ones): there is no
+      // reconnect loop to drive, the failure is the caller's to tell
+      if (!this.connector.enabled) {
+        throw error;
+      }
       this.logger.error(
         `Error while connecting to the OPC server. Reconnecting in ${this.connector.settings.retryInterval} ms. ${getErrorMessage(error)}`
       );
       // Guarded together (not just the reschedule): disconnect() resets `disconnecting` to false at
       // its own end, so calling it re-entrantly while an outer disconnect()/stop() is still in
       // flight would cut that outer call's "disconnecting" state short.
-      if (!this.disconnecting && this.connector.enabled && !this.reconnectTimeout) {
+      if (!this.disconnecting && !this.reconnectTimeout) {
         await this.disconnect();
         this.reconnectTimeout = setTimeout(this.connect.bind(this), this.connector.settings.retryInterval);
       }
@@ -87,6 +102,119 @@ export default class SouthOPC extends SouthConnector<SouthOPCSettings, SouthOPCI
       throw new Error('OPC Classic library not available: the OPC south connector only runs on Windows');
     }
     return opcClassic.OpcConnection.connect(this.connector.settings.host, this.connector.settings.serverName, this.connector.settings.mode);
+  }
+
+  /**
+   * Browse the address space one level at a time for the interactive explore feature: the branches and items under
+   * `parentId`, or the root when null. A node can be both an item and a branch.
+   */
+  async explore(parentId: string | null): Promise<Array<SouthConnectorExploreEntry>> {
+    const nodes = await this.browse(parentId ?? '', false);
+    return nodes.map(node => ({
+      id: node.nodeId,
+      name: node.name,
+      metadata: { nodeId: node.nodeId, type: node.isItem ? 'Item' : 'Branch' },
+      hasChildren: node.hasChildren
+    }));
+  }
+
+  /**
+   * Retrieve step of a Configuration Workflow run: one record per item under the nodes of `scope.nodeIds` (picked in the
+   * Explore modal), or under `scope.rootNodeId`, or in the whole address space - a picked item is recorded itself, a picked
+   * branch walked. OPC Classic can neither read a node from its id nor browse up to its parents, so the whole address space
+   * is browsed at once (one recursive browse of the helper) and the picked nodes are looked up in it.
+   *
+   * Each record's `path` is the names of the nodes from the root down to the item, joined by "/": an item id is an opaque
+   * string of the server, the path names the item as the explore tree shows it. An item picked along with a branch holding
+   * it is recorded once, as picked.
+   */
+  async discover(scope: Record<string, unknown>): Promise<Array<OIBusRecord>> {
+    const nodeIds = Array.isArray(scope.nodeIds)
+      ? scope.nodeIds.filter((nodeId): nodeId is string => typeof nodeId === 'string')
+      : typeof scope.rootNodeId === 'string' && scope.rootNodeId
+        ? [scope.rootNodeId]
+        : null;
+    if (nodeIds?.length === 0) {
+      return [];
+    }
+    const tree = await this.browse('', true);
+    const records = new Map<string, OIBusRecord>();
+    if (nodeIds === null) {
+      collectItems(tree, '', records);
+      return Array.from(records.values());
+    }
+
+    const locatedNodes = locateNodes(tree);
+    for (const nodeId of nodeIds) {
+      const located = locatedNodes.get(nodeId);
+      if (!located) {
+        throw new Error(`Node "${nodeId}" not found on the OPC server`);
+      }
+      collectItems([located.node], located.parentPath, records);
+    }
+    return Array.from(records.values());
+  }
+
+  /**
+   * Browses with a connection of its own, never the one of an enabled connector: the helper runs the requests of a
+   * connection one after the other, so an explore would wait for the history query in progress, and the full browse of a
+   * discovery would hold back the scheduled reads. A connector not enabled (connected to be explored) reads nothing: its
+   * connection is used when it has one.
+   *
+   * That connection is opened at the first browse - once, the browses started meanwhile waiting for it - and kept for the
+   * next ones (an explore session expands one level at a time). It is dropped when a browse fails, so that the next one
+   * opens a new one, and closed with the connector.
+   */
+  private async browse(nodeId: string, recursive: boolean): Promise<Array<OpcNode>> {
+    if (this.connection && !this.connector.enabled) {
+      return await this.connection.browse(nodeId, recursive);
+    }
+    if (!this.browseConnection) {
+      this.browseConnection = this.openBrowseConnection();
+    }
+    const opening = this.browseConnection;
+    let connection: OpcConnection;
+    try {
+      connection = await opening;
+    } catch (error: unknown) {
+      if (this.browseConnection === opening) {
+        this.browseConnection = null;
+      }
+      throw toExploreError(error, 'connection');
+    }
+    try {
+      return await connection.browse(nodeId, recursive);
+    } catch (error: unknown) {
+      if (this.browseConnection === opening) {
+        await this.closeBrowseConnection();
+      }
+      throw error;
+    }
+  }
+
+  // Async, so that openConnection() failing at once (no OPC Classic library) rejects like a connection failure
+  private async openBrowseConnection(): Promise<OpcConnection> {
+    return await this.openConnection();
+  }
+
+  private async closeBrowseConnection(): Promise<void> {
+    if (!this.browseConnection) {
+      return;
+    }
+    const opening = this.browseConnection;
+    this.browseConnection = null;
+    let connection: OpcConnection;
+    try {
+      connection = await opening;
+    } catch {
+      // It was never opened: nothing to close, the browse waiting for it tells why
+      return;
+    }
+    try {
+      await connection.disconnect();
+    } catch (error: unknown) {
+      this.logger.error(`Error while disconnecting the browse connection: ${getErrorMessage(error)}`);
+    }
   }
 
   async testConnection(): Promise<OIBusConnectionTestResult> {
@@ -246,9 +374,39 @@ export default class SouthOPC extends SouthConnector<SouthOPCSettings, SouthOPCI
         this.logger.error(`Error while disconnecting from the OPC server: ${getErrorMessage(error)}`);
       }
     }
+    await this.closeBrowseConnection();
     await super.disconnect();
     this.disconnecting = false;
   }
+}
+
+/**
+ * Adds a record for each item of `nodes` and of their descendants (a recursive browse), unless one with the same id is
+ * already recorded. `parentPath` is the names of the nodes from the root down to the parent of `nodes`, joined by "/".
+ */
+function collectItems(nodes: Array<OpcNode>, parentPath: string, records: Map<string, OIBusRecord>): void {
+  for (const node of nodes) {
+    const path = parentPath ? `${parentPath}/${node.name}` : node.name;
+    if (node.isItem && !records.has(node.nodeId)) {
+      records.set(node.nodeId, { id: node.nodeId, name: node.name, path, nodeId: node.nodeId });
+    }
+    collectItems(node.nodes, path, records);
+  }
+}
+
+/** Each node of a recursive browse by its id, with the path of its parents - the first one met for a node met twice. */
+function locateNodes(
+  nodes: Array<OpcNode>,
+  parentPath = '',
+  located = new Map<string, { node: OpcNode; parentPath: string }>()
+): Map<string, { node: OpcNode; parentPath: string }> {
+  for (const node of nodes) {
+    if (!located.has(node.nodeId)) {
+      located.set(node.nodeId, { node, parentPath });
+    }
+    locateNodes(node.nodes, parentPath ? `${parentPath}/${node.name}` : node.name, located);
+  }
+  return located;
 }
 
 /**
