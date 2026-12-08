@@ -30,7 +30,7 @@ process shipped with it.
 
 ## OPC Classic vs OPC UA {#opc-classic-vs-opc-ua}
 
-|                          | OPC Classic                                                                                        | OPC UA                                                                                     |
+|                          | OPC Classic                                                                                         | OPC UA                                                                                     |
 | ------------------------ | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | **Standard**             | Three separate specs: **DA** (live values), **HDA** (historical data), **AE** (alarms &amp; events) | Single unified standard: **DA** (live values) + **HA** (historical access) + alarms        |
 | **Historical mode name** | **HDA** — Historical Data Access                                                                    | **HA** — Historical Access (OPC UA Part 11). Same concept, different name — see note below |
@@ -169,6 +169,34 @@ edit form.
 - Node ID: `Process.Vessel.Pressure`
 - Aggregate: `Minimum`
 - Resampling: `1 second`
+
+## Exploring the Server {#exploring-the-server}
+
+[**Explore**](./common-settings.md#exploring-the-data-source) browses the address space of the server, in DA or HDA
+mode, one branch at a time. A node is a branch, an item, or both, and shows these fields:
+
+| Field    | Content                                                |
+| -------- | ------------------------------------------------------ |
+| `nodeId` | The item ID of the node, the **Node ID** of an item    |
+| `type`   | `Item` for a node that can be read, `Branch` otherwise |
+
+An [items synchronisation](./common-settings.md#items-synchronisation) run records every item under the selected
+nodes, with these fields:
+
+| Field    | Content                                                              |
+| -------- | -------------------------------------------------------------------- |
+| `id`     | The item ID, identifying the record across runs                      |
+| `nodeId` | The item ID                                                          |
+| `name`   | The name of the item                                                 |
+| `path`   | The names of the nodes from the root down to the item, joined by `/` |
+
+The [discovery defaults](./common-settings.md#discovery-defaults) name each item after its `path`, which stays unique
+across branches, unlike the name alone, and use its item ID as **Node ID**. OPC Classic servers expose neither the
+parents of a node nor its metadata in a standard way: a synchronisation run browses the whole address space once to
+find the selected nodes and their path.
+
+Selected nodes can be added as items, or kept in sync, straight from the Explore modal — see
+[Selecting Nodes](./common-settings.md#selecting-nodes).
 
 ## Third-Party Components {#third-party-components}
 
