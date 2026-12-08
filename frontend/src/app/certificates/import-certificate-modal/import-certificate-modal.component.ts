@@ -31,7 +31,7 @@ const PASTED_FILE_NAMES: Record<ContentField, string> = {
 };
 
 @Component({
-  selector: 'oib-import-certificate-modal',
+  selector: 'oi-import-certificate-modal',
   templateUrl: './import-certificate-modal.component.html',
   styleUrl: './import-certificate-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -37,6 +37,7 @@ import { NotificationService } from '../../shared/notification.service';
 import { ServerTrustModalComponent } from '../../shared/server-trust/server-trust-modal/server-trust-modal.component';
 import { TestConnectionResultModalComponent } from '../../shared/test-connection-result-modal/test-connection-result-modal.component';
 import { emptyPage } from '../../shared/utils/page.utils';
+import { SouthEditorService } from '../south-editor.service';
 import EditSouthItemModalComponent from '../south-items/edit-south-item-modal/edit-south-item-modal.component';
 import { ImportSouthItemsModalComponent } from '../south-items/import-south-items-modal/import-south-items-modal.component';
 import ManageGroupsModalComponent from '../south-items/manage-groups-modal/manage-groups-modal.component';
@@ -85,16 +86,16 @@ class SouthDetailComponentTester {
   readonly stopButton = this.root.getByRole('button', { name: 'Stop south connector' });
   readonly startButton = this.root.getByRole('button', { name: 'Start south connector' });
   readonly copyCachePathButton = this.root.getByRole('button', { name: 'Copy cache path to clipboard' });
-  readonly metrics = this.root.getByCss('oib-south-metrics');
+  readonly metrics = this.root.getByCss('oi-south-metrics');
   readonly exploreButton = this.root.getByCss('#explore');
   readonly testConnectionButton = this.root.getByRole('button', { name: 'Test settings' });
-  readonly settings = this.root.getByCss('#south-settings .oib-summary-entry');
-  readonly serverTrustPanel = this.root.getByCss('oib-server-trust-panel');
+  readonly settings = this.root.getByCss('#south-settings .oi-summary-entry');
+  readonly serverTrustPanel = this.root.getByCss('oi-server-trust-panel');
   readonly serverNotTrusted = this.root.getByCss('#server-not-trusted-status');
   readonly reviewServerIdentityButton = this.root.getByRole('button', { name: 'Review and trust' });
 
   readonly items = this.root.getByCss('#south-items');
-  readonly itemsTitle = this.items.getByCss('.oib-section-title');
+  readonly itemsTitle = this.items.getByCss('.oi-section-title');
   readonly manageGroupsButton = this.root.getByCss('#manage-groups-button');
   readonly synchronisationsInfo = this.root.getByCss('#synchronisations-info');
 
@@ -120,7 +121,7 @@ class SouthDetailComponentTester {
   readonly itemNames = this.items.getByCss('tr.south-item td:nth-child(3)');
   readonly noItems = this.items.getByText('No items has been defined on this connector yet');
   readonly noMatch = this.items.getByText('No items match the search criteria');
-  readonly pagination = this.items.getByCss('oib-pagination');
+  readonly pagination = this.items.getByCss('oi-pagination');
 
   row(index: number) {
     return this.rows.nth(index);
@@ -161,6 +162,7 @@ describe('SouthDetailComponent', () => {
   let clipboard: MockObject<Clipboard>;
   let modalService: MockModalService<unknown>;
   let scanModeService: MockObject<ScanModeService>;
+  let southEditor: MockObject<SouthEditorService>;
 
   beforeEach(() => {
     southConnectorService = createMock(SouthConnectorService);
@@ -172,6 +174,7 @@ describe('SouthDetailComponent', () => {
     confirmationService = createMock(ConfirmationService);
     configurationWorkflowService = createMock(ConfigurationWorkflowService);
     clipboard = createMock(Clipboard);
+    southEditor = createMock(SouthEditorService);
 
     scanModeService.list.mockReturnValue(of(scanModes));
     certificateService.list.mockReturnValue(of([]));
@@ -198,7 +201,8 @@ describe('SouthDetailComponent', () => {
         { provide: NotificationService, useValue: notificationService },
         { provide: ConfirmationService, useValue: confirmationService },
         { provide: ConfigurationWorkflowService, useValue: configurationWorkflowService },
-        { provide: Clipboard, useValue: clipboard }
+        { provide: Clipboard, useValue: clipboard },
+        { provide: SouthEditorService, useValue: southEditor }
       ]
     });
     modalService = TestBed.inject(MockModalService);
@@ -225,6 +229,30 @@ describe('SouthDetailComponent', () => {
       await expect.element(tester.exploreButton).toBeVisible();
       expect(southConnectorService.findById).toHaveBeenCalledWith('southId1');
       expect(southConnectorService.getSouthManifest).toHaveBeenCalledWith('folder-scanner');
+    });
+
+    test('should edit the connector in the editor, displaying it again once saved', async () => {
+      southEditor.open.mockReturnValue(of({ ...southConnector, name: 'South 1 renamed', enabled: false }));
+      const tester = await createTester();
+      await expect.element(tester.title).toHaveTextContent('South 1');
+
+      await tester.editButton.click();
+
+      expect(southEditor.open).toHaveBeenCalledWith({ southId: 'southId1' });
+      await expect.element(tester.title).toHaveTextContent('South 1 renamed');
+      await expect.element(tester.root.getByCss('#south-status')).toHaveTextContent('Disabled');
+    });
+
+    test('should keep the connector displayed when the editor is dismissed', async () => {
+      southEditor.open.mockReturnValue(of());
+      const tester = await createTester();
+      await expect.element(tester.title).toHaveTextContent('South 1');
+
+      await tester.editButton.click();
+
+      expect(southEditor.open).toHaveBeenCalledWith({ southId: 'southId1' });
+      await expect.element(tester.title).toHaveTextContent('South 1');
+      expect(southConnectorService.findById).toHaveBeenCalledTimes(1);
     });
 
     test('should display the settings enabled by the other settings', async () => {

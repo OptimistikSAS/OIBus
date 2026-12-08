@@ -7,14 +7,14 @@ import { DateTime } from 'luxon';
 
 import { ALL_CSV_CHARACTERS, CsvCharacter } from '@oibus/shared/common/types';
 
+import { RequiredFieldDirective } from '../form/required-field.directive';
 import { convertCsvDelimiter } from '../utils/csv.utils';
 
 @Component({
-  selector: 'oib-export-item-modal',
+  selector: 'oi-export-item-modal',
   templateUrl: './export-item-modal.component.html',
-  styleUrl: './export-item-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, TranslateDirective, ReactiveFormsModule]
+  imports: [TranslatePipe, TranslateDirective, ReactiveFormsModule, RequiredFieldDirective]
 })
 export class ExportItemModalComponent {
   private readonly modal = inject(NgbActiveModal);

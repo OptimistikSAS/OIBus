@@ -17,11 +17,11 @@
       </div>
     }
     @if (certificate.description) {
-      <p class="oib-multiline-text mb-2" id="description">{{ certificate.description }}</p>
+      <p class="oi-multiline-text mb-2" id="description">{{ certificate.description }}</p>
     }
     <div class="text-body-secondary mb-3" id="audit-info">
       <i class="fa-solid fa-clock-rotate-left me-1" aria-hidden="true"></i>
-      <oib-audit-info
+      <oi-audit-info
         [createdAt]="certificate.createdAt"
         [createdBy]="certificate.createdBy.friendlyName"
         [updatedAt]="certificate.updatedAt"
@@ -30,25 +30,28 @@
     </div>
 
     <section>
-      <h5 class="oib-section-title" translate="common.general"></h5>
-      <dl class="oib-summary">
-        <div class="oib-summary-entry">
+      <h5 class="oi-section-title" translate="common.general"></h5>
+      <dl class="oi-summary">
+        <div class="oi-summary-entry">
           <dt translate="engine.certificate.kind.title"></dt>
           <dd [translate]="'engine.certificate.kind.' + displayKind(certificate)"></dd>
         </div>
-        <div class="oib-summary-entry">
+        <div class="oi-summary-entry">
           <dt translate="engine.certificate.purposes.title"></dt>
           <dd>
             @for (purpose of certificate.purposes; track purpose) {
-              <span class="badge rounded-pill text-bg-light border me-1" [translate]="'engine.certificate.purposes.' + purpose"></span>
+              <span
+                class="badge rounded-pill bg-body-tertiary text-body border me-1"
+                [translate]="'engine.certificate.purposes.' + purpose"
+              ></span>
             }
           </dd>
         </div>
-        <div class="oib-summary-entry">
+        <div class="oi-summary-entry">
           <dt translate="engine.certificate.key"></dt>
           <dd>{{ certificate | certificateKey }}</dd>
         </div>
-        <div class="oib-summary-entry">
+        <div class="oi-summary-entry">
           <dt translate="engine.certificate.expiry"></dt>
           <dd>
             @if (certificate.expiry) {
@@ -60,14 +63,14 @@
             ></span>
           </dd>
         </div>
-        <div class="oib-summary-entry oib-summary-wide">
+        <div class="oi-summary-entry oi-summary-wide">
           <dt translate="engine.certificate.fingerprint"></dt>
           <dd>
             <span class="font-monospace" id="fingerprint">{{ certificate.fingerprint }}</span>
             <button
               type="button"
-              class="btn btn-sm btn-subtle ms-2 px-1 py-0 oib-copy"
-              oibClipboardCopy
+              class="btn btn-sm btn-subtle ms-2 px-1 py-0 oi-copy"
+              oiClipboardCopy
               [string]="certificate.fingerprint"
               [ngbTooltip]="'engine.certificate.tooltips.copy-fingerprint' | translate"
               [attr.aria-label]="'engine.certificate.tooltips.copy-fingerprint' | translate"
@@ -77,11 +80,11 @@
           </dd>
         </div>
         @if (certificate.format === 'x509') {
-          <div class="oib-summary-entry oib-summary-wide">
+          <div class="oi-summary-entry oi-summary-wide">
             <dt translate="engine.certificate.subject"></dt>
             <dd id="subject">{{ certificate.subject }}</dd>
           </div>
-          <div class="oib-summary-entry oib-summary-wide">
+          <div class="oi-summary-entry oi-summary-wide">
             <dt translate="engine.certificate.issuer"></dt>
             <dd id="issuer">
               {{ certificate.issuer }}
@@ -90,7 +93,7 @@
               }
             </dd>
           </div>
-          <div class="oib-summary-entry oib-summary-wide">
+          <div class="oi-summary-entry oi-summary-wide">
             <dt translate="engine.certificate.subject-alt-names"></dt>
             <dd>
               @if (certificate.subjectAltNames.length) {
@@ -100,7 +103,7 @@
                   }
                 </ul>
               } @else {
-                <span class="oib-summary-empty" translate="engine.certificate.detail.none"></span>
+                <span class="oi-summary-empty" translate="engine.certificate.detail.none"></span>
               }
             </dd>
           </div>
@@ -110,7 +113,7 @@
 
     @if (certificate.format === 'x509') {
       <section class="mt-4">
-        <h5 class="oib-section-title" translate="engine.certificate.chain"></h5>
+        <h5 class="oi-section-title" translate="engine.certificate.chain"></h5>
         @if (certificate.chain.length) {
           <ol class="mb-0 ps-3" id="chain">
             @for (entry of certificate.chain; track $index) {
@@ -128,23 +131,23 @@
             }
           </ol>
         } @else {
-          <span class="oib-summary-empty" translate="engine.certificate.detail.no-chain"></span>
+          <span class="oi-summary-empty" translate="engine.certificate.detail.no-chain"></span>
         }
       </section>
     }
 
     <section class="mt-4" id="usages">
-      <h5 class="oib-section-title" translate="usages.title"></h5>
-      <oib-usage-list [usages]="usages()" (navigate)="close()" />
+      <h5 class="oi-section-title" translate="usages.title"></h5>
+      <oi-usage-list [usages]="usages()" (navigate)="close()" />
     </section>
 
     <section class="mt-4">
-      <div class="oib-section-title">
+      <div class="oi-section-title">
         <h5 [translate]="certificate.format === 'ssh' ? 'engine.certificate.host-key' : 'engine.certificate.certificate'"></h5>
         <button
           type="button"
-          class="btn btn-sm btn-subtle oib-copy"
-          oibClipboardCopy
+          class="btn btn-sm btn-subtle oi-copy"
+          oiClipboardCopy
           [string]="certificate.format === 'ssh' ? certificate.publicKey : certificate.certificate"
           [ngbTooltip]="'engine.certificate.tooltips.copy-certificate' | translate"
           [attr.aria-label]="'engine.certificate.tooltips.copy-certificate' | translate"
@@ -152,7 +155,7 @@
           <span class="fa-solid fa-copy" aria-hidden="true"></span>
         </button>
       </div>
-      <pre class="mb-0 small oib-pem">{{ certificate.format === 'ssh' ? certificate.publicKey : certificate.certificate }}</pre>
+      <pre class="mb-0 small oi-pem">{{ certificate.format === 'ssh' ? certificate.publicKey : certificate.certificate }}</pre>
     </section>
   </div>
 }

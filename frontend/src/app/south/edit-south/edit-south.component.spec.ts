@@ -1,7 +1,8 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, provideRouter, Router } from '@angular/router';
+import { provideRouter } from '@angular/router';
 
+import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
 import { firstValueFrom, Observable, of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
@@ -18,9 +19,8 @@ import { PresentedServerIdentity } from '@oibus/shared/domain/server-identity.mo
 
 import { provideI18nTesting } from '../../../i18n/mock-i18n';
 import { buildSouthItemGroup, buildSouthItemGroupCommand, buildWorkflow, buildWorkflowCommand } from '../../../test/builders';
-import { EmptyRouteComponent } from '../../../test/empty-route.component';
 import testData from '../../../test/test-data';
-import { createMock, MockObject, stubRoute } from '../../../test/vitest-create-mock';
+import { createMock, MockObject } from '../../../test/vitest-create-mock';
 import { CertificateService } from '../../services/certificate.service';
 import { ConfigurationWorkflowService } from '../../services/configuration-workflow.service';
 import { EngineService } from '../../services/engine.service';
@@ -42,7 +42,7 @@ import { SelectGroupModalComponent } from '../south-items/select-group-modal/sel
 import { SouthItemGroups } from '../south-items/south-item-groups';
 import EditWorkflowModalComponent from '../south-workflows/edit-workflow-modal/edit-workflow-modal.component';
 import ManageWorkflowsModalComponent from '../south-workflows/manage-workflows-modal/manage-workflows-modal.component';
-import { EditSouthComponent, SOUTH_CONNECTOR_STEPS, SouthConnectorStep } from './edit-south.component';
+import { EditSouthComponent, SOUTH_CONNECTOR_STEPS, SOUTH_EDITION, SouthConnectorStep } from './edit-south.component';
 
 const manifest = testData.south.manifest;
 /** A manifest with discovery: its items can be kept in sync with the data source by items synchronisations */
@@ -106,7 +106,7 @@ const itemCommands = [toItemCommand(itemB), toItemCommand(itemA), toItemCommand(
 class EditSouthComponentTester {
   readonly fixture = TestBed.createComponent(EditSouthComponent);
   readonly root = page.elementLocator(this.fixture.nativeElement);
-  readonly title = this.root.getByRole('heading', { level: 1 });
+  readonly title = this.root.getByRole('heading', { level: 4 });
   readonly name = this.root.getByCss('#south-name');
   readonly description = this.root.getByCss('#south-description');
   readonly enabled = this.root.getByCss('#south-enabled');
@@ -139,7 +139,7 @@ class EditSouthComponentTester {
     return this.root.getByRole('button', { name: new RegExp(`^${name}`) });
   }
 
-  readonly items = this.root.getByCss('section.oib-south-items');
+  readonly items = this.root.getByCss('section.oi-south-items');
   readonly manageGroupsButton = this.root.getByCss('#manage-groups-button');
   readonly synchronisationsInfo = this.root.getByCss('#synchronisations-info');
 
@@ -164,7 +164,7 @@ class EditSouthComponentTester {
   readonly itemNames = this.items.getByCss('tr.south-item td:nth-child(3)');
   readonly noItems = this.items.getByText('No items has been defined on this connector yet');
   readonly noMatch = this.items.getByText('No items match the search criteria');
-  readonly pagination = this.items.getByCss('oib-pagination');
+  readonly pagination = this.items.getByCss('oi-pagination');
 
   row(index: number) {
     return this.rows.nth(index);
@@ -203,6 +203,7 @@ describe('EditSouthComponent', () => {
   let notificationService: MockObject<NotificationService>;
   let confirmationService: MockObject<ConfirmationService>;
   let unsavedChangesService: MockObject<UnsavedChangesConfirmationService>;
+  let activeModal: MockObject<NgbActiveModal>;
   let modalService: MockModalService<unknown>;
 
   beforeEach(() => {
@@ -214,6 +215,7 @@ describe('EditSouthComponent', () => {
     notificationService = createMock(NotificationService);
     confirmationService = createMock(ConfirmationService);
     unsavedChangesService = createMock(UnsavedChangesConfirmationService);
+    activeModal = createMock(NgbActiveModal);
 
     configurationWorkflowService.list.mockReturnValue(of([]));
     scanModeService.list.mockReturnValue(of(scanModes));
@@ -227,7 +229,7 @@ describe('EditSouthComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         provideI18nTesting(),
-        provideRouter([{ path: 'south/:southId', component: EmptyRouteComponent }]),
+        provideRouter([]),
         provideModalTesting(),
         { provide: SouthConnectorService, useValue: southConnectorService },
         { provide: ConfigurationWorkflowService, useValue: configurationWorkflowService },
@@ -236,7 +238,9 @@ describe('EditSouthComponent', () => {
         { provide: EngineService, useValue: engineService },
         { provide: NotificationService, useValue: notificationService },
         { provide: ConfirmationService, useValue: confirmationService },
-        { provide: UnsavedChangesConfirmationService, useValue: unsavedChangesService }
+        { provide: UnsavedChangesConfirmationService, useValue: unsavedChangesService },
+        { provide: NgbActiveModal, useValue: activeModal },
+        { provide: SOUTH_EDITION, useValue: {} }
       ]
     });
   });
@@ -246,12 +250,12 @@ describe('EditSouthComponent', () => {
     mode: 'create' | 'edit' | 'duplicate',
     step: SouthConnectorStep = 'general'
   ): Promise<EditSouthComponentTester> {
-    const route = {
-      create: stubRoute({ queryParams: { type: 'folder-scanner' } }),
-      edit: stubRoute({ params: { southId: 'southId1' } }),
-      duplicate: stubRoute({ queryParams: { duplicate: 'southId1' } })
+    const edition = {
+      create: { type: 'folder-scanner' },
+      edit: { southId: 'southId1' },
+      duplicate: { duplicateId: 'southId1' }
     }[mode];
-    TestBed.overrideProvider(ActivatedRoute, { useValue: route });
+    TestBed.overrideProvider(SOUTH_EDITION, { useValue: edition });
     modalService = TestBed.inject(MockModalService);
     TestBed.createComponent(DefaultValidationErrorsComponent);
     const tester = new EditSouthComponentTester();
@@ -349,7 +353,6 @@ describe('EditSouthComponent', () => {
     /** Opens a new connector whose type the url does not give: the page opens on the connector step */
     async function createChoosingTester(): Promise<EditSouthComponentTester> {
       southConnectorService.getSouthTypes.mockReturnValue(of(southTypes));
-      TestBed.overrideProvider(ActivatedRoute, { useValue: stubRoute({}) });
       modalService = TestBed.inject(MockModalService);
       TestBed.createComponent(DefaultValidationErrorsComponent);
       const tester = new EditSouthComponentTester();
@@ -369,11 +372,15 @@ describe('EditSouthComponent', () => {
       await expect.element(tester.root.getByText('This field is required')).toBeVisible();
       await expect.element(tester.step('connector')).toHaveClass('modal-step-invalid');
       expect(southConnectorService.getSouthManifest).not.toHaveBeenCalled();
+      // the other steps cannot be opened before
+      await expect.element(tester.step('settings')).toBeDisabled();
+      await expect.element(tester.step('general')).toBeDisabled();
 
       // choosing the type opens the next step, without Next
       await tester.connectorCard('Folder scanner').click();
 
       await expect.element(tester.step('settings')).toHaveAttribute('aria-current', 'step');
+      await expect.element(tester.step('general')).toBeEnabled();
       await expect.element(tester.title).toHaveTextContent('Create Folder scanner south connector');
       expect(southConnectorService.getSouthManifest).toHaveBeenCalledWith('folder-scanner');
       expect(southConnectorService.findById).not.toHaveBeenCalled();
@@ -448,19 +455,18 @@ describe('EditSouthComponent', () => {
       await lastSavedCommand(tester);
 
       expect(southConnectorService.create).toHaveBeenCalled();
-      expect(tester.fixture.componentInstance.canDeactivate()).toBe(true);
+      expect(tester.fixture.componentInstance.canDismiss()).toBe(true);
       expect(unsavedChangesService.confirmUnsavedChanges).not.toHaveBeenCalled();
     });
 
     test('should ask for confirmation before leaving once a connector is chosen', async () => {
       const tester = await createChoosingTester();
-      expect(tester.fixture.componentInstance.canDeactivate()).toBe(true);
-      const confirmation = of(false);
-      unsavedChangesService.confirmUnsavedChanges.mockReturnValue(confirmation);
+      expect(tester.fixture.componentInstance.canDismiss()).toBe(true);
+      unsavedChangesService.confirmUnsavedChanges.mockReturnValue(of(false));
 
       await tester.connectorCard('Folder scanner').click();
 
-      expect(tester.fixture.componentInstance.canDeactivate()).toBe(confirmation);
+      await expect(tester.fixture.componentInstance.canDismiss()).resolves.toBe(false);
     });
   });
 
@@ -496,7 +502,7 @@ describe('EditSouthComponent', () => {
         ''
       );
       expect(notificationService.success).toHaveBeenCalledWith('south.created', { name: 'My south' });
-      await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/south/southId1'));
+      await vi.waitFor(() => expect(activeModal.close).toHaveBeenCalledWith(southConnector));
     });
 
     test('should not save an invalid connector', async () => {
@@ -569,7 +575,7 @@ describe('EditSouthComponent', () => {
       });
       expect(notificationService.success).toHaveBeenCalledWith('south.updated', { name: 'South 1' });
       expect(southConnectorService.findById).toHaveBeenCalledTimes(2);
-      await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/south/southId1'));
+      await vi.waitFor(() => expect(activeModal.close).toHaveBeenCalledWith(southConnector));
     });
 
     test('should duplicate a connector with new temp ids for its groups and workflows', async () => {
@@ -742,13 +748,12 @@ describe('EditSouthComponent', () => {
 
     test('should ask for confirmation before leaving with unsaved changes', async () => {
       const tester = await createTester('edit');
-      expect(tester.fixture.componentInstance.canDeactivate()).toBe(true);
-      const confirmation = of(false);
-      unsavedChangesService.confirmUnsavedChanges.mockReturnValue(confirmation);
+      expect(tester.fixture.componentInstance.canDismiss()).toBe(true);
+      unsavedChangesService.confirmUnsavedChanges.mockReturnValue(of(false));
 
       await tester.name.fill('South 1 renamed');
 
-      expect(tester.fixture.componentInstance.canDeactivate()).toBe(confirmation);
+      await expect(tester.fixture.componentInstance.canDismiss()).resolves.toBe(false);
     });
   });
 

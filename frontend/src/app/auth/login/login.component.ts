@@ -14,7 +14,7 @@ import { PASSWORD_CHANGED_PARAM, RequestedUrlService } from '../authentication.g
  * The login component, displaying the password-based auth form.
  */
 @Component({
-  selector: 'oib-login',
+  selector: 'oi-login',
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

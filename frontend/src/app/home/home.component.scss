@@ -1,5 +1,3 @@
-@import '../../common';
-
 // The data flow, and the engine in the top right corner; the engine above the flow on a narrow screen
 .home-layout {
   display: grid;
@@ -42,7 +40,7 @@
 .home-empty-text {
   max-width: 40rem;
   margin: 0.5rem auto 1.25rem;
-  color: $new-link-color;
+  color: var(--oib-color-ink-500);
 }
 
 .home-empty-actions {
@@ -80,20 +78,8 @@
   flex-direction: column;
   gap: 0.5rem;
   padding: 0.75rem 1rem;
-  border: 1px solid $lightGrey;
-  border-radius: 0.75rem;
-  background-color: $veryLightGrey;
-  color: $darkGrey;
-  transition:
-    border-color 0.15s,
-    background-color 0.15s;
-
-  &:hover,
-  &:focus-visible {
-    border-color: $new-link-color;
-    background-color: white;
-    color: $darkGrey;
-  }
+  // on the grey page, not on a white block
+  --oi-link-card-background: var(--oib-color-surface);
 }
 
 .home-engine-title {
@@ -102,7 +88,7 @@
   align-items: center;
   font-size: 0.8125rem;
   font-weight: 600;
-  color: $new-link-color;
+  color: var(--oib-color-ink-500);
 }
 
 .home-engine-metrics {

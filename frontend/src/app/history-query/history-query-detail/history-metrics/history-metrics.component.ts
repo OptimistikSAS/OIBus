@@ -15,7 +15,7 @@ import { ResizableColumnsDirective } from '../../../shared/resizable-columns.dir
 import { ProgressbarComponent } from './progressbar/progressbar.component';
 
 @Component({
-  selector: 'oib-history-metrics',
+  selector: 'oi-history-metrics',
   templateUrl: './history-metrics.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [

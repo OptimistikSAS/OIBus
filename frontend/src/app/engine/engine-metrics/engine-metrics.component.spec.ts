@@ -29,7 +29,7 @@ const metrics: EngineMetrics = {
 class EngineMetricsComponentTester {
   readonly fixture = TestBed.createComponent(EngineMetricsComponent);
   readonly root = page.elementLocator(this.fixture.nativeElement);
-  readonly rows = this.root.getByCss('.oib-summary-entry');
+  readonly rows = this.root.getByCss('.oi-summary-entry');
   readonly keyMetrics = this.root.getByCss('.key-metrics > div');
   readonly advancedToggle = this.root.getByRole('switch', { name: 'Advanced metrics' });
   readonly resetButton = this.root.getByRole('button', { name: 'Reset metrics' });

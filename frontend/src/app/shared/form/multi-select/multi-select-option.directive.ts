@@ -5,7 +5,7 @@ import { Directive, input } from '@angular/core';
  */
 @Directive({
   // eslint-disable-next-line @angular-eslint/directive-selector
-  selector: 'oib-multi-select-option'
+  selector: 'oi-multi-select-option'
 })
 export class MultiSelectOptionDirective<T> {
   readonly value = input.required<T>();

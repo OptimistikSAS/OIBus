@@ -76,7 +76,7 @@ function displayValue(value: unknown): string {
  * they are added as plain items. A new list of commands replaces the rows, and what was edited in them.
  */
 @Component({
-  selector: 'oib-discovered-items-review',
+  selector: 'oi-discovered-items-review',
   templateUrl: './discovered-items-review.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormsModule, TranslateDirective, TranslatePipe]

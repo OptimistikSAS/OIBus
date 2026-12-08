@@ -28,9 +28,9 @@ class TestCreator implements OptionCreator<SelectOption> {
 
 @Component({
   template: `
-    <oib-default-validation-errors />
+    <oi-default-validation-errors />
     <label for="option" translate>Option</label>
-    <oib-select-or-create
+    <oi-select-or-create
       [formControl]="control"
       inputId="option"
       [options]="options"
@@ -171,6 +171,16 @@ describe('SelectOrCreateComponent', () => {
     tester.fixture.componentInstance.control.disable();
 
     await expect.element(tester.select).toBeDisabled();
+  });
+
+  test('should tell the assistive technologies that an option must be selected', async () => {
+    await expect.element(tester.select).not.toHaveAttribute('aria-required');
+    const control = tester.fixture.componentInstance.control;
+
+    control.setValidators(Validators.required);
+    control.updateValueAndValidity();
+
+    await expect.element(tester.select).toHaveAttribute('aria-required', 'true');
   });
 
   test('should show that its control is invalid once touched', async () => {

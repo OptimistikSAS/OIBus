@@ -48,7 +48,7 @@ export interface SettingsSummaryContext {
 const SECRET_MASK = '••••••••';
 
 /**
- * Sums up settings edited with `oib-oibus-object-form-control`, from their manifest: the settings that the form leaves out of its
+ * Sums up settings edited with `oi-oibus-object-form-control`, from their manifest: the settings that the form leaves out of its
  * value (disabled by an enabling condition) are left out here too.
  */
 export function summarizeSettings(

@@ -53,6 +53,11 @@ const models: TsoaRoute.Models = {
         "type": {"dataType":"string","validators":{}},
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "Theme": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["light"]},{"dataType":"enum","enums":["dark"]},{"dataType":"enum","enums":["system"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "UserInfo": {
         "dataType": "refObject",
         "properties": {
@@ -81,6 +86,7 @@ const models: TsoaRoute.Models = {
             "email": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
             "language": {"ref":"Language","required":true},
             "timezone": {"ref":"Timezone","required":true},
+            "theme": {"ref":"Theme","required":true},
             "friendlyName": {"dataType":"string","required":true},
             "mustChangePassword": {"dataType":"boolean","required":true},
         },
@@ -108,6 +114,7 @@ const models: TsoaRoute.Models = {
             "email": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
             "language": {"ref":"Language","required":true},
             "timezone": {"ref":"Timezone","required":true},
+            "theme": {"ref":"Theme","required":true},
         },
         "additionalProperties": false,
     },
@@ -3025,8 +3032,8 @@ const models: TsoaRoute.Models = {
             "retryInterval": {"dataType":"double","required":true},
             "securityMode": {"ref":"SouthOPCUASettingsSecurityMode","required":true},
             "securityPolicy": {"ref":"SouthOPCUASettingsSecurityPolicy"},
-            "certificateId": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
             "trustedCertificateId": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
+            "certificateId": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
             "maxParallelRun": {"dataType":"double","required":true},
             "readTimeout": {"dataType":"double","required":true},
             "authentication": {"ref":"SouthOPCUASettingsAuthentication","required":true},
@@ -7452,8 +7459,8 @@ const models: TsoaRoute.Models = {
             "retryInterval": {"dataType":"double","required":true},
             "securityMode": {"ref":"NorthOPCUASettingsSecurityMode","required":true},
             "securityPolicy": {"ref":"NorthOPCUASettingsSecurityPolicy"},
-            "certificateId": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
             "trustedCertificateId": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
+            "certificateId": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
             "authentication": {"ref":"NorthOPCUASettingsAuthentication","required":true},
         },
         "additionalProperties": false,

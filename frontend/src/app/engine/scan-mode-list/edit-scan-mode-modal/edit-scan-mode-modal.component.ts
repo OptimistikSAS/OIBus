@@ -37,7 +37,7 @@ import { ObservableState, SaveButtonComponent } from '../../../shared/save-butto
 import { UnsavedChangesConfirmationService } from '../../../shared/unsaved-changes-confirmation.service';
 
 @Component({
-  selector: 'oib-edit-scan-mode-modal',
+  selector: 'oi-edit-scan-mode-modal',
   templateUrl: './edit-scan-mode-modal.component.html',
   styleUrl: './edit-scan-mode-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

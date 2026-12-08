@@ -1,13 +1,13 @@
-<div class="oib-padded-container">
-  <div class="oib-page-header">
+<div class="oi-padded-container">
+  <div class="oi-page-header">
     <h1 translate="history-query.list"></h1>
-    <div class="oib-page-actions">
+    <div class="oi-page-actions">
       <button
         type="button"
         class="btn btn-primary"
         id="create-history-query-button"
         [attr.aria-label]="'history-query.tooltips.add' | translate"
-        [routerLink]="['/history-queries', 'create']"
+        (click)="createHistoryQuery()"
       >
         <span class="fa-solid fa-plus me-1" aria-hidden="true"></span>
         <span translate="common.create"></span>
@@ -15,11 +15,11 @@
     </div>
   </div>
 
-  <section class="oib-panel">
+  <section class="oi-panel">
     <form class="mb-2" id="search-form" [formGroup]="searchForm">
       <label for="name" class="visually-hidden" translate="history-query.search-by-name"></label>
       <div class="d-flex align-items-center flex-wrap gap-3">
-        <div class="input-group oib-list-search">
+        <div class="input-group oi-list-search">
           <span class="input-group-text"><i class="fa-solid fa-search" aria-hidden="true"></i></span>
           <input
             type="text"
@@ -29,7 +29,7 @@
             [placeholder]="'history-query.search-by-name' | translate"
           />
         </div>
-        <oib-filter-summary
+        <oi-filter-summary
           [shown]="filteredHistoryQueries().length"
           [total]="allHistoryQueries()?.length ?? 0"
           [filtered]="filtered()"
@@ -108,18 +108,18 @@
     <div class="justify-content-end d-flex">
       <!-- only display it if there is more than 1 page -->
       @if (displayedHistoryQueries().totalPages > 1) {
-        <oib-pagination class="d-flex justify-content-end" [page]="displayedHistoryQueries()" (pageChanged)="changePage($event)" />
+        <oi-pagination class="d-flex justify-content-end" [page]="displayedHistoryQueries()" (pageChanged)="changePage($event)" />
       }
     </div>
 
     <!-- the loading spinner when queries are not yet loaded -->
     @if (!allHistoryQueries()) {
-      <oib-loading-spinner />
+      <oi-loading-spinner />
     } @else {
       <!-- the list of queries or a caption if empty -->
       @if (displayedHistoryQueries().content.length !== 0) {
         <div>
-          <table class="mt-2 table table-sm table-hover oib-table" oibResizableColumns="history-query-list">
+          <table class="mt-2 table table-sm table-hover oi-table" oiResizableColumns="history-query-list">
             <thead>
               <tr>
                 <th class="status-column"></th>
@@ -155,7 +155,7 @@
                     <span class="fa-solid {{ getSortIcon('updatedAt') }}"></span>
                   </button>
                 </th>
-                <th class="oib-actions-column-6"></th>
+                <th class="oi-actions-column-6"></th>
               </tr>
             </thead>
             <tbody>
@@ -184,7 +184,7 @@
                   <td>
                     <div>
                       {{ query.startTime | datetime: 'ff' }}
-                      <div class="fa-solid fa-arrow-right oib-fa-arrow" aria-hidden="true"></div>
+                      <div class="fa-solid fa-arrow-right oi-fa-arrow" aria-hidden="true"></div>
                       {{ query.endTime | datetime: 'ff' }}
                     </div>
                   </td>
@@ -201,14 +201,14 @@
                     >
                   </td>
                   <td>
-                    <oib-audit-info
+                    <oi-audit-info
                       [createdAt]="query.createdAt"
                       [createdBy]="query.createdBy.friendlyName"
                       [updatedAt]="query.updatedAt"
                       [updatedBy]="query.updatedBy.friendlyName"
                     />
                   </td>
-                  <td class="oib-actions">
+                  <td class="oi-actions">
                     @if (query.status === 'PENDING') {
                       <button
                         type="button"
@@ -292,25 +292,26 @@
                       <span class="fa-solid fa-search" aria-hidden="true"></span>
                     </a>
                     <!-- Edit button -->
-                    <a
+                    <button
+                      type="button"
                       class="btn btn-link edit-history-query"
                       id="edit-link"
                       [ngbTooltip]="'history-query.tooltips.edit' | translate"
                       [attr.aria-label]="'history-query.tooltips.edit' | translate"
-                      [routerLink]="[query.id, 'edit']"
+                      (click)="editHistoryQuery(query)"
                     >
                       <span class="fa-solid fa-pencil" aria-hidden="true"></span>
-                    </a>
+                    </button>
                     <!-- Duplicate button -->
-                    <a
+                    <button
+                      type="button"
                       class="btn btn-link duplicate-history-query"
                       [ngbTooltip]="'history-query.tooltips.duplicate' | translate"
                       [attr.aria-label]="'history-query.tooltips.duplicate' | translate"
-                      routerLink="create"
-                      [queryParams]="{ duplicate: query.id }"
+                      (click)="duplicateHistoryQuery(query)"
                     >
                       <span class="fa-solid fa-copy" aria-hidden="true"></span>
-                    </a>
+                    </button>
                     <!-- Delete button -->
                     <button
                       type="button"
@@ -338,7 +339,7 @@
           </table>
         </div>
       } @else {
-        <div class="oib-grey-container empty" translate="history-query.none"></div>
+        <div class="oi-grey-container empty" translate="history-query.none"></div>
       }
     }
   </section>

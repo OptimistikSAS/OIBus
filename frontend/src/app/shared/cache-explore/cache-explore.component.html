@@ -27,7 +27,7 @@
   </div>
 }
 
-<oib-cache-content
+<oi-cache-content
   id="cache"
   cacheType="cache"
   [cacheContentFiles]="localResult().cache"
@@ -35,7 +35,7 @@
   (operation)="handleOperation($event)"
   [state]="state()"
 />
-<oib-cache-content
+<oi-cache-content
   id="error"
   cacheType="error"
   [cacheContentFiles]="localResult().error"
@@ -43,7 +43,7 @@
   (operation)="handleOperation($event)"
   [state]="state()"
 />
-<oib-cache-content
+<oi-cache-content
   id="archive"
   cacheType="archive"
   [cacheContentFiles]="localResult().archive"

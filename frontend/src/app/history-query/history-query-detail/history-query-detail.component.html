@@ -1,17 +1,17 @@
 @if (southManifest() && northManifest() && historyQuery(); as historyQuery) {
-  <div class="oib-padded-container">
+  <div class="oi-padded-container">
     <div class="row justify-content-center">
       <div class="col-md-10 col-lg-8">
-        <div class="oib-page-header">
+        <div class="oi-page-header">
           <div>
             <h1 id="title">{{ historyQuery.name }}</h1>
-            <div class="oib-page-meta">
-              <span class="oib-status-badge" id="history-query-status">
+            <div class="oi-page-meta">
+              <span class="oi-status-badge" id="history-query-status">
                 <span [class]="statusIcon(historyQuery.status)" aria-hidden="true"></span>
                 <span [translate]="'enums.status.' + historyQuery.status"></span>
               </span>
               @if (southServerTrust()?.pending || northServerTrust()?.pending) {
-                <span class="oib-status-badge" id="server-not-trusted-status">
+                <span class="oi-status-badge" id="server-not-trusted-status">
                   <span class="fa-solid fa-shield-halved status-red" aria-hidden="true"></span>
                   <span translate="server-trust.not-trusted"></span>
                 </span>
@@ -23,15 +23,15 @@
                 {{ historyQuery.queryTimeRange.endTime | datetime: 'mediumWithSeconds' }}
               </span>
               <span class="d-flex align-items-center gap-1" id="history-query-connectors">
-                <img class="oib-type-image" [src]="'/' + southManifest()!.category + '.svg'" alt="" />
+                <img class="oi-type-image" [src]="'/' + southManifest()!.category + '.svg'" alt="" />
                 {{ historyQuery.southType | oIBusSouthTypeEnum }}
                 <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
-                <img class="oib-type-image" [src]="'/' + northManifest()!.category + '.svg'" alt="" />
+                <img class="oi-type-image" [src]="'/' + northManifest()!.category + '.svg'" alt="" />
                 {{ historyQuery.northType | oIBusNorthTypeEnum }}
               </span>
               <span class="d-flex align-items-center gap-1" id="history-query-audit-info">
                 <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
-                <oib-audit-info
+                <oi-audit-info
                   [createdAt]="historyQuery.createdAt"
                   [createdBy]="historyQuery.createdBy.friendlyName"
                   [updatedAt]="historyQuery.updatedAt"
@@ -53,10 +53,10 @@
               </span>
             </div>
             @if (historyQuery.description) {
-              <p class="oib-page-description" id="history-query-description">{{ historyQuery.description }}</p>
+              <p class="oi-page-description" id="history-query-description">{{ historyQuery.description }}</p>
             }
           </div>
-          <div class="oib-page-actions">
+          <div class="oi-page-actions">
             <button
               type="button"
               class="btn btn-subtle"
@@ -87,7 +87,7 @@
               type="button"
               class="btn btn-primary"
               id="edit-link"
-              routerLink="edit"
+              (click)="edit()"
               [attr.aria-label]="'history-query.tooltips.edit' | translate"
             >
               <i class="fa-solid fa-pencil me-1" aria-hidden="true"></i>
@@ -96,7 +96,7 @@
           </div>
         </div>
         @if (historyMetrics(); as historyMetrics) {
-          <oib-history-metrics
+          <oi-history-metrics
             [historyMetrics]="historyMetrics"
             [historyQuery]="historyQuery"
             [northManifest]="northManifest()!"
@@ -104,7 +104,7 @@
           />
         }
         @if (southServerTrust(); as southServerTrust) {
-          <oib-server-trust-panel
+          <oi-server-trust-panel
             id="south-server-trust"
             titleKey="server-trust.panel.south-title"
             [serverTrust]="southServerTrust"
@@ -112,7 +112,7 @@
           />
         }
         @if (northServerTrust(); as northServerTrust) {
-          <oib-server-trust-panel
+          <oi-server-trust-panel
             id="north-server-trust"
             titleKey="server-trust.panel.north-title"
             [serverTrust]="northServerTrust"
@@ -120,8 +120,8 @@
           />
         }
         <!-- South specific settings -->
-        <section class="oib-panel">
-          <div class="oib-section-title">
+        <section class="oi-panel">
+          <div class="oi-section-title">
             <h5
               translate="history-query.south.specific-settings"
               [translateParams]="{ type: southManifest()!.id | oIBusSouthTypeEnum }"
@@ -135,14 +135,14 @@
               (click)="test('south')"
             ></button>
           </div>
-          <oib-oibus-settings-summary id="south-settings" [settings]="southDisplayedSettings()" />
+          <oi-oibus-settings-summary id="south-settings" [settings]="southDisplayedSettings()" />
         </section>
         <!-- Items -->
-        <section class="oib-panel oib-south-items" id="history-query-items" oibSectionAnchor="items">
-          <div class="oib-section-title">
+        <section class="oi-panel oi-south-items" id="history-query-items" oiSectionAnchor="items">
+          <div class="oi-section-title">
             <h5>
               <span translate="south.items.title"></span>
-              <oib-section-link fragment="items" />
+              <oi-section-link fragment="items" />
               <!-- rendered once the item table below has its inputs: an embedded view is refreshed after the bindings of its parent -->
               <ng-container [ngTemplateOutlet]="itemCount" />
               <ng-template #itemCount>
@@ -152,22 +152,22 @@
               </ng-template>
             </h5>
             @if (southManifest()!.explore) {
-              <oib-explore-button (explore)="explore()" />
+              <oi-explore-button (explore)="explore()" />
             }
             <button type="button" class="btn btn-primary btn-sm" id="add-item" (click)="addItem()">
               <span class="fa-solid fa-plus me-1" aria-hidden="true"></span>
               <span translate="common.add"></span>
             </button>
-            <oib-items-menu
+            <oi-items-menu
               [itemCount]="historyQuery.items.length"
               (importItems)="importItems()"
               (exportItems)="exportItems()"
               (deleteAllItems)="deleteAllItems()"
             />
-            <oib-help [url]="itemSectionHelpUrl" />
+            <oi-help [url]="itemSectionHelpUrl" />
           </div>
           <div class="mb-3">
-            <oib-item-table
+            <oi-item-table
               #itemTable
               [items]="items()"
               translationPrefix="history-query.items"
@@ -178,7 +178,7 @@
               (disableSelected)="disableSelectedItems()"
               (deleteSelected)="deleteSelectedItems()"
             >
-              <ng-template oibItemTableHeaders>
+              <ng-template oiItemTableHeaders>
                 @for (setting of displaySettings(); track setting) {
                   @if (setting.type === 'string-select') {
                     <th>{{ setting.translationKey + '.title' | translate }}</th>
@@ -187,12 +187,12 @@
                   }
                 }
               </ng-template>
-              <ng-template [oibItemTableCells]="items()" let-item>
+              <ng-template [oiItemTableCells]="items()" let-item>
                 @for (setting of displaySettings(); track setting) {
                   <td>{{ getFieldValue(item.settings, setting.key) }}</td>
                 }
               </ng-template>
-              <ng-template [oibItemTableActions]="items()" let-item>
+              <ng-template [oiItemTableActions]="items()" let-item>
                 <button
                   type="button"
                   class="btn btn-link edit-south-item"
@@ -230,12 +230,12 @@
                   <span class="fa-solid fa-history" aria-hidden="true"></span>
                 </button>
               </ng-template>
-            </oib-item-table>
+            </oi-item-table>
           </div>
         </section>
         <!-- North specific settings -->
-        <section class="oib-panel">
-          <div class="oib-section-title">
+        <section class="oi-panel">
+          <div class="oi-section-title">
             <h5
               translate="history-query.north.specific-settings"
               [translateParams]="{ type: northManifest()!.id | oIBusNorthTypeEnum }"
@@ -249,11 +249,11 @@
               (click)="test('north')"
             ></button>
           </div>
-          <oib-oibus-settings-summary id="north-settings" [settings]="northDisplayedSettings()" />
+          <oi-oibus-settings-summary id="north-settings" [settings]="northDisplayedSettings()" />
         </section>
         <!-- Cache -->
-        <section class="oib-panel">
-          <div class="oib-section-title">
+        <section class="oi-panel">
+          <div class="oi-section-title">
             <h5 translate="north.caching.title"></h5>
             <a class="btn btn-subtle btn-sm" id="explore-cache" [routerLink]="['/history-queries', historyQuery.id, 'cache']">
               <span class="fa-solid fa-magnifying-glass me-1" aria-hidden="true"></span>
@@ -266,11 +266,11 @@
               <span translate="engine.scan-mode.window-never-fires"></span>
             </div>
           }
-          <oib-oibus-settings-summary id="history-query-caching" [settings]="cachingSummary()" />
+          <oi-oibus-settings-summary id="history-query-caching" [settings]="cachingSummary()" />
         </section>
         <!-- Transformers -->
-        <section class="oib-panel">
-          <oib-history-query-transformers
+        <section class="oi-panel">
+          <oi-history-query-transformers
             layout="section"
             [southType]="historyQuery.southType"
             [historyQuery]="historyQuery"
@@ -283,20 +283,20 @@
           />
         </section>
         <!-- Metrics history -->
-        <section class="oib-panel" oibSectionAnchor="metrics-history">
-          <div class="oib-section-title">
+        <section class="oi-panel" oiSectionAnchor="metrics-history">
+          <div class="oi-section-title">
             <h5 id="metrics-history-title">
-              <span translate="metrics-history.title"></span><oib-section-link fragment="metrics-history" />
+              <span translate="metrics-history.title"></span><oi-section-link fragment="metrics-history" />
             </h5>
           </div>
-          <oib-connector-metrics-history owner="history-query" [ownerId]="historyQueryId()" />
+          <oi-connector-metrics-history owner="history-query" [ownerId]="historyQueryId()" />
         </section>
         <!-- Logs -->
-        <section class="oib-panel" oibSectionAnchor="logs">
-          <div class="oib-section-title">
-            <h5 id="logs-title"><span translate="logs.title"></span><oib-section-link fragment="logs" /></h5>
+        <section class="oi-panel" oiSectionAnchor="logs">
+          <div class="oi-section-title">
+            <h5 id="logs-title"><span translate="logs.title"></span><oi-section-link fragment="logs" /></h5>
           </div>
-          <oib-logs [scopeId]="historyQueryId()" scopeType="history-query" [embedded]="true" />
+          <oi-logs [scopeId]="historyQueryId()" scopeType="history-query" [embedded]="true" />
         </section>
       </div>
     </div>

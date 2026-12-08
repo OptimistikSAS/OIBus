@@ -15,7 +15,7 @@ import { METRICS_RANGE_PRESET_KEYS, MetricsRange, MetricsRangePreset, resolveMet
  * refresh button reads the range again, up to now.
  */
 @Component({
-  selector: 'oib-metrics-range',
+  selector: 'oi-metrics-range',
   template: `
     <form class="d-flex flex-wrap align-items-center gap-3" [formGroup]="form" (ngSubmit)="apply()">
       <div class="d-flex align-items-center gap-2">
@@ -29,12 +29,12 @@ import { METRICS_RANGE_PRESET_KEYS, MetricsRange, MetricsRangePreset, resolveMet
       @if (custom()) {
         <div class="d-flex align-items-center gap-2">
           <label [for]="id() + '-start'" class="col-form-label text-nowrap" translate="chart.range.start"></label>
-          <oib-datetimepicker formControlName="start" [id]="id() + '-start'" />
+          <oi-datetimepicker formControlName="start" [id]="id() + '-start'" />
         </div>
         <div class="d-flex align-items-center gap-2">
           <label [for]="id() + '-end'" class="col-form-label text-nowrap" translate="chart.range.end"></label>
           <div>
-            <oib-datetimepicker formControlName="end" [id]="id() + '-end'" />
+            <oi-datetimepicker formControlName="end" [id]="id() + '-end'" />
             <val-errors [control]="form" />
           </div>
         </div>

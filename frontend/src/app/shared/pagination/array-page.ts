@@ -2,7 +2,7 @@ import { Page } from '@oibus/shared/common/types';
 
 /**
  * An immutable Page implementation backed by an array.
- * Changing the page creates a new page, so that a component displaying it (e.g. an OnPush `oib-pagination`) is refreshed.
+ * Changing the page creates a new page, so that a component displaying it (e.g. an OnPush `oi-pagination`) is refreshed.
  */
 export class ArrayPage<T> implements Page<T> {
   readonly content: Array<T>;

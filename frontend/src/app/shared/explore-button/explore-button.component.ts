@@ -7,7 +7,7 @@ import { TranslateDirective } from '@ngx-translate/core';
  * too. The page shows this button only for a connector that explores its data source.
  */
 @Component({
-  selector: 'oib-explore-button',
+  selector: 'oi-explore-button',
   templateUrl: './explore-button.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslateDirective]

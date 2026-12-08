@@ -4,7 +4,7 @@
     type="button"
     id="test-item"
     class="btn btn-sm"
-    [class.btn-primary]="!isTestRunning()"
+    [class.btn-action]="!isTestRunning()"
     [class.btn-outline-danger]="isTestRunning()"
     (click)="isTestRunning() ? cancelTesting() : testItem()"
   >
@@ -19,7 +19,7 @@
 </ng-template>
 
 @if (showTitle()) {
-  <div class="oib-section-title">
+  <div class="oi-section-title">
     <h5 translate="south.test-item.title"></h5>
   </div>
 }
@@ -42,7 +42,7 @@
     <div [class.d-none]="settingsCollapsed()">
       @if (supportsHistorySettings()) {
         <div class="form-group" formGroupName="history" id="history">
-          <oib-date-range-selector
+          <oi-date-range-selector
             #dateRangeSelector
             formControlName="dateRange"
             [startLabel]="'south.test-item.query-start'"
@@ -119,7 +119,7 @@
 
         @if (optionsEditMode()) {
           <div class="mt-2" formGroupName="options">
-            <oib-oibus-object-form-control
+            <oi-oibus-object-form-control
               [scanModes]="[]"
               [certificates]="[]"
               [group]="form.controls.options"
@@ -173,13 +173,13 @@
       &middot;
       {{ 'south.test-item.query-duration' | translate: { duration: testResult.queryDuration } }}
     </div>
-    <oib-transformer-test-result
+    <oi-transformer-test-result
       class="d-block mt-2"
       [raw]="testResult.raw"
       [hasTransformer]="!!selectedTransformer()"
       [output]="testResult.transformed"
     >
-      <ng-container oibPipelineActions [ngTemplateOutlet]="runButton" />
-    </oib-transformer-test-result>
+      <ng-container oiPipelineActions [ngTemplateOutlet]="runButton" />
+    </oi-transformer-test-result>
   </div>
 }

@@ -193,7 +193,7 @@
               "pub-sub-aes-128-ctr": "PubSub AES-128-CTR",
               "pub-sub-aes-256-ctr": "PubSub AES-256-CTR"
             },
-            "certificate-id": "证书",
+            "certificate-id": "OIBus 客户端证书",
             "trusted-certificate-id": "受信任的服务器证书",
             "authentication": {
               "title": "认证",
@@ -948,7 +948,7 @@
               "pub-sub-aes-128-ctr": "PubSub AES-128-CTR",
               "pub-sub-aes-256-ctr": "PubSub AES-256-CTR"
             },
-            "certificate-id": "证书",
+            "certificate-id": "OIBus 客户端证书",
             "trusted-certificate-id": "受信任的服务器证书",
             "authentication": {
               "title": "认证",
@@ -3104,6 +3104,11 @@
       "ethernet-ip": "通过 EtherNet/IP™ 读取 Rockwell® ControlLogix® 和 CompactLogix® PLC 的标签",
       "sftp": "从远程 SFTP 服务器读取文件",
       "sqlite": "查询 SQLite™ 数据库"
+    },
+    "themes": {
+      "light": "浅色",
+      "dark": "深色",
+      "system": "跟随系统"
     }
   },
   "history-query": {
@@ -4183,7 +4188,7 @@
     "version": "版本：{{ version }}",
     "account": {
       "logout": "注销",
-      "settings": "设置",
+      "settings": "用户设置",
       "title": "账户"
     },
     "tooltips": {
@@ -4206,6 +4211,7 @@
       "last-name": "姓氏",
       "timezone": "时区",
       "language": "语言",
+      "theme": "主题",
       "change-password": "修改密码",
       "saved": "用户设置已保存"
     },

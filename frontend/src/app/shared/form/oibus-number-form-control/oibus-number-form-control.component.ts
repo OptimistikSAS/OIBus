@@ -8,9 +8,8 @@ import { OIBusNumberAttribute } from '@oibus/shared/connector/form.model';
 import { OI_FORM_VALIDATION_DIRECTIVES } from '../form-validation-directives';
 
 @Component({
-  selector: 'oib-oibus-number-form-control',
+  selector: 'oi-oibus-number-form-control',
   templateUrl: './oibus-number-form-control.component.html',
-  styleUrl: './oibus-number-form-control.component.scss',
   viewProviders: [
     {
       provide: ControlContainer,

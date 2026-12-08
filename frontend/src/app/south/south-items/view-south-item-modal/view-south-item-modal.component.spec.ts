@@ -49,7 +49,7 @@ class ViewSouthItemModalComponentTester {
   /** The value of an entry of the cache, by its label */
   cached(label: string) {
     return this.cache
-      .getByCss('.oib-summary-entry')
+      .getByCss('.oi-summary-entry')
       .filter({ has: page.getByText(label, { exact: true }) })
       .getByRole('definition');
   }
@@ -57,7 +57,7 @@ class ViewSouthItemModalComponentTester {
   /** The value of a setting, by its label */
   setting(label: string) {
     return this.root
-      .getByCss('#item-summary .oib-summary-entry')
+      .getByCss('#item-summary .oi-summary-entry')
       .filter({ has: page.getByText(label, { exact: true }) })
       .getByRole('definition');
   }

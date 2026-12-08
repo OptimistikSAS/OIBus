@@ -20,7 +20,7 @@ export type AuditDiffMode = 'table' | 'json-diff' | 'json-side-by-side';
  * Modal displaying the full audit history (create/update/delete trail) of a single entity.
  */
 @Component({
-  selector: 'oib-audit-history-modal',
+  selector: 'oi-audit-history-modal',
   templateUrl: './audit-history-modal.component.html',
   styleUrl: './audit-history-modal.component.scss',
   imports: [

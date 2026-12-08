@@ -12,9 +12,8 @@ import { inMemoryTypeahead } from '../typeahead';
 import { OI_TYPEAHEAD_DIRECTIVES } from '../typeahead-directives';
 
 @Component({
-  selector: 'oib-oibus-timezone-form-control',
+  selector: 'oi-oibus-timezone-form-control',
   templateUrl: './oibus-timezone-form-control.component.html',
-  styleUrl: './oibus-timezone-form-control.component.scss',
   viewProviders: [
     {
       provide: ControlContainer,

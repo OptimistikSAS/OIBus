@@ -40,7 +40,7 @@ function allowedAddressForm(fb: NonNullableFormBuilder, allowedAddress: AllowedA
   });
 }
 
-/** The form of a list of allowed addresses, for an `oib-allowed-addresses` component */
+/** The form of a list of allowed addresses, for an `oi-allowed-addresses` component */
 export function allowedAddressesForm(fb: NonNullableFormBuilder): AllowedAddressesForm {
   return fb.array<AllowedAddressForm>([], { validators: uniqueAddressesValidator });
 }
@@ -76,7 +76,7 @@ export function toAllowedAddresses(form: AllowedAddressesForm): Array<AllowedAdd
  * whose validation errors are displayed when that form is submitted.
  */
 @Component({
-  selector: 'oib-allowed-addresses',
+  selector: 'oi-allowed-addresses',
   templateUrl: './allowed-addresses.component.html',
   styleUrl: './allowed-addresses.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

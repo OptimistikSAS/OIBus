@@ -1,6 +1,6 @@
 <p class="text-muted" translate="history-query.modal.create-details"></p>
 <div class="row g-4">
-  <oib-connector-choice
+  <oi-connector-choice
     class="col-md-6"
     id="south-connector"
     side="south"
@@ -10,7 +10,7 @@
     [types]="connectors()?.southTypes ?? []"
     (picked)="onPicked()"
   />
-  <oib-connector-choice
+  <oi-connector-choice
     class="col-md-6"
     id="north-connector"
     side="north"

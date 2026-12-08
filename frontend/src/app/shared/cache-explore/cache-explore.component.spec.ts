@@ -13,7 +13,7 @@ import { ObservableState } from '../save-button/save-button.component';
 import { CacheExploreComponent } from './cache-explore.component';
 
 @Component({
-  template: `<oib-cache-explore
+  template: `<oi-cache-explore
     [entity]="{ id: 'north-1', type: 'north' }"
     [cacheContent]="cacheSearchResult"
     [state]="state"
@@ -75,14 +75,14 @@ class CacheExploreComponentTester {
   readonly dirtyWarning = this.root.getByCss('#unsaved-changes');
   readonly saveButton = this.root.getByRole('button', { name: 'Save changes' });
   readonly discardButton = this.root.getByRole('button', { name: 'Discard changes' });
-  readonly cacheContents = this.root.getByCss('oib-cache-content');
+  readonly cacheContents = this.root.getByCss('oi-cache-content');
   readonly cache = this.root.getByCss('#cache');
   readonly error = this.root.getByCss('#error');
   readonly archive = this.root.getByCss('#archive');
   readonly spinner = this.root.getByCss('.fa-spinner');
 
   folderTitle(folder: 'cache' | 'error' | 'archive') {
-    return this[folder].getByCss('.oib-section-title');
+    return this[folder].getByCss('.oi-section-title');
   }
 }
 

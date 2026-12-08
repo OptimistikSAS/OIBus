@@ -57,10 +57,10 @@ class NorthTransformerTestComponentTester {
   readonly outdated = this.root.getByCss('#outdated-result');
   readonly runAgainButton = this.root.getByRole('button', { name: 'Run again' });
   readonly durations = this.root.getByCss('#test-durations');
-  readonly result = this.root.getByCss('oib-transformer-test-result');
+  readonly result = this.root.getByCss('oi-transformer-test-result');
   readonly summaryChip = this.root.getByCss('#expand-settings');
   readonly hideSettingsButton = this.root.getByCss('#hide-settings');
-  readonly dateRangeSelector = this.root.getByCss('oib-date-range-selector');
+  readonly dateRangeSelector = this.root.getByCss('oi-date-range-selector');
 
   constructor(itemSource: TransformerTestItemSource = { kind: 'none' }, transformerInput: StandardTransformerDTO | null = transformer) {
     this.fixture.componentRef.setInput('transformer', transformerInput);

@@ -31,7 +31,7 @@ describe('OIBusInstantFormControlComponent', () => {
   });
 
   test('should display the value of the control and update it', async () => {
-    const picker = tester.root.getByCss('oib-datetimepicker');
+    const picker = tester.root.getByCss('oi-datetimepicker');
     await expect.element(picker).toHaveDisplayedDate('02/10/2019 16:15');
 
     await picker.fillWithDate('03/10/2019', '05', '06');
@@ -42,6 +42,6 @@ describe('OIBusInstantFormControlComponent', () => {
   test('should display a value patched from outside', async () => {
     control.setValue('2025-06-07T08:09:00.000Z');
 
-    await expect.element(tester.root.getByCss('oib-datetimepicker')).toHaveDisplayedDate('07/06/2025 10:09');
+    await expect.element(tester.root.getByCss('oi-datetimepicker')).toHaveDisplayedDate('07/06/2025 10:09');
   });
 });

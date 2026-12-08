@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { NgbProgressbarModule } from '@ng-bootstrap/ng-bootstrap';
 
 @Component({
-  selector: 'oib-progressbar',
+  selector: 'oi-progressbar',
   imports: [NgbProgressbarModule, PercentPipe],
   templateUrl: './progressbar.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

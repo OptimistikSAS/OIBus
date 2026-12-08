@@ -31,9 +31,8 @@ function isServerCertificate(certificate: CertificateDTO): boolean {
 }
 
 @Component({
-  selector: 'oib-edit-engine-web-server-modal',
+  selector: 'oi-edit-engine-web-server-modal',
   templateUrl: './edit-engine-web-server-modal.component.html',
-  styleUrl: './edit-engine-web-server-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,

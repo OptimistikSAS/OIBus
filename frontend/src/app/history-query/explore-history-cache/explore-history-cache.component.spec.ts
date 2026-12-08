@@ -26,7 +26,7 @@ class ExploreHistoryCacheComponentTester {
   readonly filenameContains = this.root.getByLabelText('Filename contains');
   readonly maxNumberOfFiles = this.root.getByLabelText('Maximum number of files');
   readonly searchButton = this.root.getByRole('button', { name: 'Search' });
-  readonly cacheExplore = this.root.getByCss('oib-cache-explore');
+  readonly cacheExplore = this.root.getByCss('oi-cache-explore');
 
   /** Emits an output of the cache explorer, as it does when the user views a file or saves the cache modifications */
   emitFromCacheExplore(output: 'viewCommand' | 'updateCommand', value: unknown) {

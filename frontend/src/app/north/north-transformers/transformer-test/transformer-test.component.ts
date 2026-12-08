@@ -31,7 +31,8 @@ import { TransformerService } from '../../../services/transformer.service';
 import { DateRange, DateRangeSelectorComponent } from '../../../shared/date-range-selector/date-range-selector.component';
 import { getMessageFromHttpErrorResponse } from '../../../shared/error-interceptor.service';
 import { FieldProcessSamplesService } from '../../../shared/field-process-modal/field-process-samples.service';
-import { OibCodeBlockComponent } from '../../../shared/form/oib-code-block/oib-code-block.component';
+import { OiCodeBlockComponent } from '../../../shared/form/oi-code-block/oi-code-block.component';
+import { RequiredFieldDirective } from '../../../shared/form/required-field.directive';
 import { inMemoryTypeahead } from '../../../shared/form/typeahead';
 import { OI_TYPEAHEAD_DIRECTIVES } from '../../../shared/form/typeahead-directives';
 import {
@@ -57,16 +58,17 @@ interface TestItem {
  * Raw input → transformer output.
  */
 @Component({
-  selector: 'oib-north-transformer-test',
+  selector: 'oi-north-transformer-test',
   templateUrl: './transformer-test.component.html',
   styleUrl: './transformer-test.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     NgTemplateOutlet,
     ReactiveFormsModule,
+    RequiredFieldDirective,
     TranslateDirective,
     TranslatePipe,
-    OibCodeBlockComponent,
+    OiCodeBlockComponent,
     TransformerTestResultComponent,
     PipelineActionsDirective,
     DateRangeSelectorComponent,
@@ -147,7 +149,7 @@ export class NorthTransformerTestComponent {
     inputSource: this.fb.control<'paste' | 'item'>('item'),
     inputData: this.fb.control<string>(''),
     item: this.fb.control<TestItem | null>(null, Validators.required),
-    // No initial value here: <oib-date-range-selector> seeds itself from its `defaultRange` input
+    // No initial value here: <oi-date-range-selector> seeds itself from its `defaultRange` input
     // (last 10 minutes) and pushes the computed value up as soon as it initializes.
     dateRange: this.fb.control<DateRange | null>(null)
   });

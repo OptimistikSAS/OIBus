@@ -1,36 +1,36 @@
 @let metrics = homeMetrics();
-<div class="oib-padded-container">
-  <oib-home-attention [norths]="norths() ?? []" [metrics]="metrics" />
+<div class="oi-padded-container">
+  <oi-home-attention [norths]="norths() ?? []" [metrics]="metrics" />
   <div class="home-layout">
     @if (souths(); as souths) {
       @if (norths(); as norths) {
         @if (empty()) {
           <!-- a new OIBus: an invitation to create the first connectors -->
-          <section class="oib-panel home-empty" id="home-empty">
+          <section class="oi-panel home-empty" id="home-empty">
             <h2 class="home-empty-title" translate="home.empty.title"></h2>
             <p class="home-empty-text" translate="home.empty.text"></p>
             <div class="home-empty-actions">
-              <a class="btn btn-primary" id="create-south" routerLink="/south/create">
+              <button type="button" class="btn btn-primary" id="create-south" (click)="createSouth()">
                 <span class="fa-solid fa-plus me-1" aria-hidden="true"></span>
                 <span translate="home.empty.create-south"></span>
-              </a>
-              <a class="btn btn-secondary" id="create-north" routerLink="/north/create">
+              </button>
+              <button type="button" class="btn btn-secondary" id="create-north" (click)="createNorth()">
                 <span class="fa-solid fa-plus me-1" aria-hidden="true"></span>
                 <span translate="home.empty.create-north"></span>
-              </a>
+              </button>
             </div>
           </section>
         } @else {
-          <section class="oib-panel home-flow">
-            <div class="oib-section-title">
+          <section class="oi-panel home-flow">
+            <div class="oi-section-title">
               <h5 translate="home.data-flow.title"></h5>
             </div>
             <!-- the filters of each side, above its column -->
             <div class="home-flow-filters">
-              <oib-connector-filter side="south" [params]="SOUTH_FILTER_PARAMS" [connectors]="souths" />
-              <oib-connector-filter side="north" [params]="NORTH_FILTER_PARAMS" [connectors]="norths" />
+              <oi-connector-filter side="south" [params]="SOUTH_FILTER_PARAMS" [connectors]="souths" />
+              <oi-connector-filter side="north" [params]="NORTH_FILTER_PARAMS" [connectors]="norths" />
             </div>
-            <oib-data-flow
+            <oi-data-flow
               [souths]="souths"
               [norths]="norths"
               [links]="dataFlow()"
@@ -47,13 +47,13 @@
     }
     <aside class="home-side">
       <!-- the engine, in a corner: what the OIBus process uses, with a link to the engine page -->
-      <a class="home-engine" id="engine-card" routerLink="/engine">
+      <a class="home-engine oi-link-card" id="engine-card" routerLink="/engine">
         <span class="home-engine-title">
           <span translate="home.engine.title"></span>
           <span class="fa-solid fa-chevron-right" aria-hidden="true"></span>
         </span>
         @if (metrics?.engine; as engineMetrics) {
-          <dl class="oib-key-metrics home-engine-metrics">
+          <dl class="oi-key-metrics home-engine-metrics">
             <div>
               <dt translate="home.engine.cpu"></dt>
               <dd id="engine-cpu">{{ engineMetrics.processCpuUsageInstant | percent: '1.0-1' }}</dd>
@@ -73,7 +73,7 @@
           </dl>
         }
       </a>
-      <oib-home-history-queries />
+      <oi-home-history-queries />
     </aside>
   </div>
 </div>

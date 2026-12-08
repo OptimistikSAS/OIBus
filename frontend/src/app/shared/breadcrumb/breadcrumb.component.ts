@@ -17,7 +17,7 @@ interface BreadcrumbItem {
 }
 
 @Component({
-  selector: 'oib-breadcrumb',
+  selector: 'oi-breadcrumb',
   imports: [RouterLink, TranslateDirective],
   templateUrl: './breadcrumb.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -67,15 +67,6 @@ export class BreadcrumbComponent {
         translateKey: true
       });
 
-      if (url.includes('/create')) {
-        breadcrumbs.push({
-          label: 'common.create',
-          route: null,
-          translateKey: true
-        });
-        return of(breadcrumbs);
-      }
-
       if (params['northId']) {
         return this.northConnectorService.findById(params['northId']).pipe(
           switchMap(northConnector => {
@@ -94,12 +85,6 @@ export class BreadcrumbComponent {
                   if (url.includes('/cache')) {
                     result.push({
                       label: 'common.cache',
-                      route: null,
-                      translateKey: true
-                    });
-                  } else if (url.includes('/edit')) {
-                    result.push({
-                      label: 'common.edit',
                       route: null,
                       translateKey: true
                     });
@@ -132,15 +117,6 @@ export class BreadcrumbComponent {
         translateKey: true
       });
 
-      if (url.includes('/create')) {
-        breadcrumbs.push({
-          label: 'common.create',
-          route: null,
-          translateKey: true
-        });
-        return of(breadcrumbs);
-      }
-
       if (params['southId']) {
         return this.southConnectorService.findById(params['southId']).pipe(
           switchMap(southConnector => {
@@ -154,15 +130,6 @@ export class BreadcrumbComponent {
                 route: `/south/${params['southId']}`
               }
             ];
-
-            if (url.includes('/edit')) {
-              result.push({
-                label: 'common.edit',
-                route: null,
-                translateKey: true
-              });
-              return of(result);
-            }
 
             if (url.includes('/workflows/') && params['workflowId']) {
               return this.configurationWorkflowService.get(params['southId'], params['workflowId']).pipe(
@@ -204,15 +171,6 @@ export class BreadcrumbComponent {
         translateKey: true
       });
 
-      if (url.includes('/create')) {
-        breadcrumbs.push({
-          label: 'common.create',
-          route: null,
-          translateKey: true
-        });
-        return of(breadcrumbs);
-      }
-
       if (params['historyQueryId']) {
         return this.historyQueryService.findById(params['historyQueryId']).pipe(
           map(historyQuery => {
@@ -228,12 +186,6 @@ export class BreadcrumbComponent {
               if (url.includes('/cache')) {
                 result.push({
                   label: 'common.cache',
-                  route: null,
-                  translateKey: true
-                });
-              } else if (url.includes('/edit')) {
-                result.push({
-                  label: 'common.edit',
                   route: null,
                   translateKey: true
                 });
@@ -318,14 +270,6 @@ export class BreadcrumbComponent {
       breadcrumbs.push({
         label: 'nav.about',
         route: '/about',
-        translateKey: true
-      });
-    }
-    // Handle user settings route
-    else if (url.startsWith('/user-settings')) {
-      breadcrumbs.push({
-        label: 'nav.account.settings',
-        route: '/user-settings',
         translateKey: true
       });
     }

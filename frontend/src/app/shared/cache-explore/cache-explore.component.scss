@@ -1,8 +1,6 @@
-@import '../../../common';
-
 .snapshot-date {
   margin-bottom: 0.75rem;
-  color: $new-link-color;
+  color: var(--oib-color-ink-500);
 }
 
 // the unsaved changes stick to the top of the page, under the menu bar, so that they can be saved from any folder
@@ -17,9 +15,9 @@
   gap: 0.5rem 1rem;
   margin-bottom: 1rem;
   padding: 0.5rem 0.75rem 0.5rem 1rem;
-  border: 1px solid $yellow;
-  border-radius: 1rem;
-  background-color: tint-color($yellow, 88%);
-  color: $darkGrey;
+  border: 1px solid var(--oib-color-warning-border);
+  border-radius: var(--oib-radius-md);
+  background-color: var(--oib-color-warning-tint);
+  color: var(--oib-color-warning-ink);
   font-weight: 600;
 }

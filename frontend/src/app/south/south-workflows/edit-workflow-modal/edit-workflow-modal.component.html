@@ -3,7 +3,7 @@
   <button type="button" class="btn-close" [attr.aria-label]="'common.close' | translate" (click)="cancel()"></button>
 </div>
 @if (steps().length > 1) {
-  <oib-modal-steps
+  <oi-modal-steps
     [steps]="steps()"
     [current]="step()"
     (currentChange)="goToStep($event)"
@@ -31,7 +31,7 @@
     <!-- Explore: the nodes to use, checked in the data source -->
     @if (exploring()) {
       <div [hidden]="step() !== 'explore'" id="step-explore">
-        <oib-explore-step
+        <oi-explore-step
           [workflows]="treeWorkflows()"
           [syncTargetId]="syncTargetId()"
           [originalNodeIds]="originalNodeIds()"
@@ -71,10 +71,10 @@
           }
           @if (showSqlExploreTree()) {
             <div class="border rounded p-2 mb-2" id="discovery-explore-tree">
-              <oib-explore-tree #inlineExploreTree maxHeight="12rem" />
+              <oi-explore-tree #inlineExploreTree maxHeight="12rem" />
             </div>
           }
-          <oib-code-block
+          <oi-code-block
             id="discovery-query"
             language="sql"
             height="20rem"
@@ -98,7 +98,7 @@
           @if (queryTestError(); as queryTestError) {
             <div class="alert alert-danger mt-2 mb-0" id="discovery-query-test-error">{{ queryTestError }}</div>
           } @else if (queryTestResult(); as queryTestResult) {
-            <oib-transformer-test-result class="d-block mt-2" id="discovery-query-test-result" [raw]="queryTestResult" />
+            <oi-transformer-test-result class="d-block mt-2" id="discovery-query-test-result" [raw]="queryTestResult" />
           }
         } @else {
           <div class="text-muted small" id="discovery-scope-unsupported" translate="south.workflows.discovery-scope-unsupported"></div>
@@ -133,7 +133,7 @@
               <tr>
                 <th translate="south.workflows.field-processes-field"></th>
                 <th translate="south.workflows.field-processes-operations"></th>
-                <th class="oib-actions-column-2"></th>
+                <th class="oi-actions-column-2"></th>
               </tr>
             </thead>
             <tbody>
@@ -148,7 +148,7 @@
                       <span>{{ 'field-process.operation.' + operation.type | translate }}</span>
                     }
                   </td>
-                  <td class="oib-actions">
+                  <td class="oi-actions">
                     <button
                       type="button"
                       class="btn btn-link edit-field-process"
@@ -205,7 +205,7 @@
               <tr>
                 <th translate="south.workflows.added-fields-field"></th>
                 <th translate="south.workflows.added-fields-value"></th>
-                <th class="oib-actions-column-2"></th>
+                <th class="oi-actions-column-2"></th>
               </tr>
             </thead>
             <tbody>
@@ -215,7 +215,7 @@
                   <td>
                     <code>{{ addedField.value }}</code>
                   </td>
-                  <td class="oib-actions">
+                  <td class="oi-actions">
                     <button
                       type="button"
                       class="btn btn-link edit-added-field"
@@ -320,7 +320,7 @@
                 <th translate="south.workflows.eligibility-filter-field"></th>
                 <th translate="south.workflows.eligibility-filter-operator"></th>
                 <th translate="south.workflows.eligibility-filter-value"></th>
-                <th class="oib-actions-column-2"></th>
+                <th class="oi-actions-column-2"></th>
               </tr>
             </thead>
             <tbody>
@@ -357,7 +357,7 @@
                         />
                       }
                     </td>
-                    <td class="oib-actions">
+                    <td class="oi-actions">
                       <button
                         type="button"
                         class="btn btn-link save-eligibility-condition"
@@ -379,7 +379,7 @@
                     <td>{{ condition.field }}</td>
                     <td>{{ 'south.workflows.operator.' + condition.operator | translate }}</td>
                     <td>{{ condition.value }}</td>
-                    <td class="oib-actions">
+                    <td class="oi-actions">
                       <button
                         type="button"
                         class="btn btn-link edit-eligibility-condition"
@@ -467,7 +467,7 @@
         }
       </div>
       @if (previewResultRecords().length > 0) {
-        <oib-workflow-records-preview
+        <oi-workflow-records-preview
           [records]="previewResultRecords()"
           [processable]="true"
           [processedFields]="processedFields()"
@@ -563,7 +563,7 @@
           } @else if (preview.error) {
             <span class="text-danger small" id="items-preview-error">{{ preview.error }}</span>
           } @else if (previewResultRecords().length > 0) {
-            <oib-workflow-records-preview [records]="previewResultRecords()" />
+            <oi-workflow-records-preview [records]="previewResultRecords()" />
           } @else if (preview.result) {
             <div class="text-muted small" id="items-records-none" translate="south.workflows.wizard.discovered-records-none"></div>
           }
@@ -599,7 +599,7 @@
              remote, see buildForm()'s own comment) or while "Push to OIAnalytics" is picked - that mode is
              already explained by the mode section above, so nothing needs to be shown here in that case. -->
       @if (!pushToOIAnalytics() && flow() !== 'items') {
-        <oib-item-field-mapping-form
+        <oi-item-field-mapping-form
           [fields]="activeMappableFields()"
           [(values)]="itemFieldMappingValues"
           [manifest]="currentManifest()!"
@@ -628,7 +628,7 @@
       <!-- Scan mode -->
       <div class="form-group">
         <label class="form-label" for="workflow-scan-mode" translate="south.workflows.scan-mode"></label>
-        <oib-select-or-create
+        <oi-select-or-create
           formControlName="scanModeId"
           inputId="workflow-scan-mode"
           [options]="workflowScanModes()"
@@ -657,7 +657,7 @@
         <dd class="col-sm-9">{{ form.controls.name.value }}</dd>
         @if (form.controls.description.value.trim()) {
           <dt class="col-sm-3" translate="south.workflows.description"></dt>
-          <dd class="col-sm-9 oib-multiline-text" id="review-description">{{ form.controls.description.value }}</dd>
+          <dd class="col-sm-9 oi-multiline-text" id="review-description">{{ form.controls.description.value }}</dd>
         }
         <dt class="col-sm-3" translate="south.workflows.discovery-scope"></dt>
         <dd class="col-sm-9">
@@ -762,14 +762,14 @@
       </div>
       <!-- What a run would do: the entries classified against the previous run, or the records pushed -->
       @if (workflowProblems().length === 0 && reviewPreview()?.result; as result) {
-        <oib-workflow-preview [result]="result" [workflowName]="form.controls.name.value" />
+        <oi-workflow-preview [result]="result" [workflowName]="form.controls.name.value" />
       }
     </div>
 
     <!-- Add as items: how the nodes are mapped to items, and the items they give -->
     <div [hidden]="step() !== 'add-items'" id="step-add-items">
       @if (flow() === 'items') {
-        <oib-add-items-step
+        <oi-add-items-step
           [active]="step() === 'add-items'"
           [nodeIds]="discoveryNodeIds()"
           [coveringWorkflowNames]="exploreStep()?.coveringWorkflowNames() ?? []"
@@ -831,6 +831,7 @@
       }
     </div>
     <div class="btn-group">
+      <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-button"></button>
       @if (step() === 'add-items') {
         <button
           type="button"
@@ -844,13 +845,12 @@
       } @else if (canSave()) {
         <button
           type="submit"
-          [oib-save-button]="state"
+          [oi-save-button]="state"
           form="workflow-form"
           [translationKey]="directSave ? 'common.save' : 'common.ok'"
           [iconClass]="directSave ? 'fa-floppy-disk' : 'fa-check'"
         ></button>
       }
-      <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-button"></button>
     </div>
   }
 </div>

@@ -37,7 +37,7 @@ class ScanModeListComponentTester {
   readonly noMatch = this.root.getByCss('#no-matching-scan-mode');
   readonly filterCount = this.root.getByCss('.filter-count');
   readonly resetFilters = this.root.getByRole('button', { name: 'Reset filters' });
-  readonly pagination = this.root.getByCss('oib-pagination');
+  readonly pagination = this.root.getByCss('oi-pagination');
 
   row(scanMode: Pick<ScanModeDTO, 'id'>) {
     return this.root.getByTestId(`scan-mode-${scanMode.id}`);

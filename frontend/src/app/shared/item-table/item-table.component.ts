@@ -60,7 +60,7 @@ const PAGE_SIZE = 20;
  * that the page can act on the selected items and clear the selection once done.
  */
 @Component({
-  selector: 'oib-item-table',
+  selector: 'oi-item-table',
   templateUrl: './item-table.component.html',
   styleUrl: './item-table.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

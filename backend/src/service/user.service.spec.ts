@@ -23,6 +23,7 @@ const expectedUserDTO = (user: User, friendlyName: string) => ({
   email: user.email,
   language: user.language,
   timezone: user.timezone,
+  theme: user.theme,
   friendlyName,
   createdBy: getUserInfo(user.createdBy),
   updatedBy: getUserInfo(user.updatedBy),

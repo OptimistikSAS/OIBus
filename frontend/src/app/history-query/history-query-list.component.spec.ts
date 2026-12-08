@@ -8,7 +8,6 @@ import { page } from 'vitest/browser';
 import { HistoryQueryLightDTO } from '@oibus/shared/api/history-query.model';
 
 import { provideI18nTesting } from '../../i18n/mock-i18n';
-import { EmptyRouteComponent } from '../../test/empty-route.component';
 import testData from '../../test/test-data';
 import { createMock, MockObject } from '../../test/vitest-create-mock';
 import { HistoryQueryService } from '../services/history-query.service';
@@ -17,6 +16,7 @@ import { ConfirmationService } from '../shared/confirmation.service';
 import { provideCurrentUser } from '../shared/current-user-testing';
 import { MockModalService, provideModalTesting } from '../shared/mock-modal.service.testing';
 import { NotificationService } from '../shared/notification.service';
+import { HistoryQueryEditorService } from './history-query-editor.service';
 import { HistoryQueryListComponent } from './history-query-list.component';
 
 class HistoryQueryListComponentTester {
@@ -27,7 +27,7 @@ class HistoryQueryListComponentTester {
   readonly nameFilter = this.root.getByLabelText('Name');
   readonly clearButton = this.root.getByRole('button', { name: 'Clear' });
   readonly none = this.root.getByText('No History query');
-  readonly pagination = this.root.getByCss('oib-pagination');
+  readonly pagination = this.root.getByCss('oi-pagination');
 
   cell(row: number, column: number) {
     return this.rows.nth(row).getByRole('cell').nth(column);
@@ -61,11 +61,14 @@ describe('HistoryQueryListComponent', () => {
   let historyQueryService: MockObject<HistoryQueryService>;
   let confirmationService: MockObject<ConfirmationService>;
   let notificationService: MockObject<NotificationService>;
+  let historyQueryEditor: MockObject<HistoryQueryEditorService>;
 
   beforeEach(() => {
     historyQueryService = createMock(HistoryQueryService);
     confirmationService = createMock(ConfirmationService);
     notificationService = createMock(NotificationService);
+    historyQueryEditor = createMock(HistoryQueryEditorService);
+    historyQueryEditor.open.mockReturnValue(of(testData.historyQueries.list[0]));
 
     historyQueryService.list.mockReturnValue(of(queries));
     historyQueryService.start.mockReturnValue(of(undefined));
@@ -77,11 +80,12 @@ describe('HistoryQueryListComponent', () => {
       providers: [
         provideI18nTesting(),
         provideCurrentUser(),
-        provideRouter([{ path: 'history-queries/create', component: EmptyRouteComponent }]),
+        provideRouter([]),
         provideModalTesting(),
         { provide: HistoryQueryService, useValue: historyQueryService },
         { provide: NotificationService, useValue: notificationService },
-        { provide: ConfirmationService, useValue: confirmationService }
+        { provide: ConfirmationService, useValue: confirmationService },
+        { provide: HistoryQueryEditorService, useValue: historyQueryEditor }
       ]
     });
   });
@@ -218,12 +222,31 @@ describe('HistoryQueryListComponent', () => {
     await tester.expectNames('My second History Query', 'Another query');
   });
 
-  test('should navigate to the creation page', async () => {
+  test('should create a history query in the editor', async () => {
     const tester = new HistoryQueryListComponentTester();
 
     await tester.createButton.click();
 
-    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/history-queries/create'));
+    expect(historyQueryEditor.open).toHaveBeenCalledWith();
+  });
+
+  test('should edit a history query in the editor, reloading the list once it is saved', async () => {
+    const tester = new HistoryQueryListComponentTester();
+    await expect.element(tester.rows).toHaveLength(3);
+    historyQueryService.list.mockClear();
+
+    await tester.rows.nth(1).getByRole('button', { name: 'Edit history query' }).click();
+
+    expect(historyQueryEditor.open).toHaveBeenCalledWith({ historyQueryId: running.id });
+    await vi.waitFor(() => expect(historyQueryService.list).toHaveBeenCalled());
+  });
+
+  test('should duplicate a history query in the editor', async () => {
+    const tester = new HistoryQueryListComponentTester();
+
+    await tester.rows.nth(1).getByRole('button', { name: 'Duplicate history query' }).click();
+
+    expect(historyQueryEditor.open).toHaveBeenCalledWith({ duplicateId: running.id });
   });
 
   test('should open the audit history modal with the history query entity type and id', async () => {

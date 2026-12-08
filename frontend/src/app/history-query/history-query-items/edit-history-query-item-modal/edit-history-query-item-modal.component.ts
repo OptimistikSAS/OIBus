@@ -49,9 +49,8 @@ type ItemForm = FormGroup<{
 }>;
 
 @Component({
-  selector: 'oib-edit-history-query-item-modal',
+  selector: 'oi-edit-history-query-item-modal',
   templateUrl: './edit-history-query-item-modal.component.html',
-  styleUrl: './edit-history-query-item-modal.component.scss',
   imports: [
     EnabledSelectorComponent,
     ReactiveFormsModule,

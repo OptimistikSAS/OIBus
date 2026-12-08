@@ -31,7 +31,7 @@ function hasShownError(control: AbstractControl): boolean {
 }
 
 /**
- * The navigation between the steps of a wizard (shown with `oib-modal-steps`): the next step opens once the current one is
+ * The navigation between the steps of a wizard (shown with `oi-modal-steps`): the next step opens once the current one is
  * valid, and a save attempt with errors opens the first step that has some.
  */
 export class WizardSteps<S extends string> {
@@ -57,14 +57,29 @@ export class WizardSteps<S extends string> {
   });
 
   /**
+   * The steps which cannot be opened yet: when the first step is a choice the others depend on (the connector to create), all
+   * the others until a valid choice is made
+   */
+  readonly locked = computed(() => {
+    if (!this.firstStepUnlocksOthers) {
+      return [];
+    }
+    this.formEvents();
+    const controls = this.controlsOf(this.steps[0]);
+    return controls.length === 0 || controls.some(control => control.invalid) ? this.steps.slice(1) : [];
+  });
+
+  /**
    * @param steps the steps, in order
    * @param controlsOf the controls edited in a step
    * @param formEvents changes on every change of the form, so that the invalid steps are kept up to date
+   * @param firstStepUnlocksOthers whether the other steps stay locked until the first one is valid
    */
   constructor(
     readonly steps: ReadonlyArray<S>,
     private readonly controlsOf: (step: S) => Array<AbstractControl>,
-    private readonly formEvents: Signal<unknown>
+    private readonly formEvents: Signal<unknown>,
+    private readonly firstStepUnlocksOthers = false
   ) {
     this.current = signal<S>(steps[0]);
   }

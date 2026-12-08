@@ -34,7 +34,7 @@ class EditHistoryQueryTransformerModalComponentTester {
   readonly specificItems = this.root.getByRole('radio', { name: 'Specific items' });
   readonly itemSearch = this.root.getByPlaceholder('Search items...');
   readonly itemOptions = page.getByCss('.item-dropdown-menu button');
-  readonly selectedItems = this.root.getByCss('oib-pill');
+  readonly selectedItems = this.root.getByCss('oi-pill');
   readonly selectAllResults = this.root.getByRole('button', { name: 'Select all results' });
   readonly removeAll = this.root.getByRole('button', { name: 'Remove all' });
   readonly saveButton = this.root.getByRole('button', { name: 'Save' });

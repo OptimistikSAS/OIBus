@@ -46,14 +46,14 @@ interface LoadedHistory {
  * changes of its configuration as markers
  */
 @Component({
-  selector: 'oib-connector-metrics-history',
+  selector: 'oi-connector-metrics-history',
   template: `
-    <oib-metrics-range [range]="range()" [loading]="loading()" [id]="owner() + '-metrics-range'" (rangeChange)="range.set($event)" />
+    <oi-metrics-range [range]="range()" [loading]="loading()" [id]="owner() + '-metrics-range'" (rangeChange)="range.set($event)" />
     @if (timeRange(); as timeRange) {
       <div class="row mt-3">
         @for (chart of charts(); track chart.key) {
           <div class="col-lg-6">
-            <oib-time-series-chart
+            <oi-time-series-chart
               [title]="chart.title"
               [data]="chart.data"
               [unit]="chart.unit"
@@ -65,7 +65,7 @@ interface LoadedHistory {
         }
       </div>
     } @else if (!loading()) {
-      <div class="oib-grey-container empty mt-3" translate="chart.no-data"></div>
+      <div class="oi-grey-container empty mt-3" translate="chart.no-data"></div>
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -41,7 +41,7 @@
         }
         @if (serverIdentity) {
           <h6 class="mt-3" translate="server-trust.test-connection.identity-title"></h6>
-          <oib-server-identity [identity]="serverIdentity.identity" [previous]="serverTrust()?.trusted ?? null" />
+          <oi-server-identity [identity]="serverIdentity.identity" [previous]="serverTrust()?.trusted ?? null" />
           @if (serverIdentity.status === 'trusted') {
             <span class="badge text-bg-success mt-2" id="server-trusted" translate="server-trust.test-connection.trusted"></span>
           } @else if (serverTrust()) {
@@ -65,6 +65,7 @@
 </div>
 <div class="modal-footer">
   <div class="btn-group">
+    <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.close" id="cancel-button"></button>
     @let presented = testResult()?.serverIdentity;
     @if (!loading() && presented && presented.status !== 'trusted' && serverTrust()) {
       <button
@@ -76,6 +77,5 @@
         translate="server-trust.test-connection.trust"
       ></button>
     }
-    <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.close" id="cancel-button"></button>
   </div>
 </div>

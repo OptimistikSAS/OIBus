@@ -1,7 +1,5 @@
-@import '../../../common';
-
 .legend-container {
-  background-color: $veryLightGrey;
+  background-color: var(--oib-color-table-zebra);
   border-radius: 0.5rem;
   height: 2.25rem;
 }

@@ -4,7 +4,7 @@
 </div>
 <div class="modal-body">
   <form id="engine-web-server-form" [formGroup]="form" (ngSubmit)="save()">
-    <h5 class="oib-section-title" translate="engine.web-server-settings.connection"></h5>
+    <h5 class="oi-section-title" translate="engine.web-server-settings.connection"></h5>
     <div class="form-group">
       <label class="form-label" for="port" translate="engine.general-settings.port"></label>
       <input formControlName="port" type="number" id="port" class="form-control" />
@@ -19,7 +19,7 @@
       </select>
       <val-errors controlName="authTokenDuration" />
     </div>
-    <h5 class="oib-section-title" translate="engine.web-server-settings.https"></h5>
+    <h5 class="oi-section-title" translate="engine.web-server-settings.https"></h5>
     <div class="form-group">
       <div class="form-check form-switch">
         <input formControlName="httpsEnabled" id="https-enabled" type="checkbox" class="form-check-input" />
@@ -29,7 +29,7 @@
     @if (httpsEnabled()) {
       <div class="form-group">
         <label class="form-label" for="certificate-id" translate="engine.web-server-settings.certificate"></label>
-        <oib-select-or-create
+        <oi-select-or-create
           formControlName="certificateId"
           inputId="certificate-id"
           [options]="certificates()"
@@ -41,14 +41,14 @@
         }
       </div>
     }
-    <h5 class="oib-section-title" translate="engine.allowed-addresses.title"></h5>
+    <h5 class="oi-section-title" translate="engine.allowed-addresses.title"></h5>
     @if (ignoreAllowedAddresses()) {
       <div class="alert alert-info" role="alert" translate="engine.allowed-addresses.ignored"></div>
     }
     <div class="form-text mb-2" translate="engine.web-server-settings.allowed-addresses-hint"></div>
-    <oib-allowed-addresses arrayName="allowedAddresses" idPrefix="web-server" />
+    <oi-allowed-addresses arrayName="allowedAddresses" idPrefix="web-server" />
 
-    <h5 class="oib-section-title" translate="engine.web-server-settings.content-endpoint"></h5>
+    <h5 class="oi-section-title" translate="engine.web-server-settings.content-endpoint"></h5>
     <div class="form-group">
       <div class="form-check form-switch">
         <input formControlName="contentEndpointEnabled" id="enable-content-endpoint" type="checkbox" class="form-check-input" />
@@ -62,12 +62,13 @@
     </div>
     @if (contentEndpointEnabled()) {
       <div class="form-text mb-2" translate="engine.web-server-settings.content-endpoint-allowed-addresses-hint"></div>
-      <oib-allowed-addresses arrayName="contentEndpointAllowedAddresses" idPrefix="content-endpoint" />
+      <oi-allowed-addresses arrayName="contentEndpointAllowedAddresses" idPrefix="content-endpoint" />
     }
   </form>
 </div>
 <div class="modal-footer">
   <div class="btn-group">
+    <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-web-server-button"></button>
     <button
       type="submit"
       form="engine-web-server-form"
@@ -75,6 +76,5 @@
       translate="common.save"
       id="save-web-server-button"
     ></button>
-    <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-web-server-button"></button>
   </div>
 </div>

@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { EMPTY } from 'rxjs';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
@@ -10,6 +11,9 @@ import { SouthConnectorListDTO } from '@oibus/shared/api/south-connector.model';
 
 import { provideI18nTesting } from '../../../i18n/mock-i18n';
 import testData from '../../../test/test-data';
+import { createMock, MockObject } from '../../../test/vitest-create-mock';
+import { NorthEditorService } from '../../north/north-editor.service';
+import { SouthEditorService } from '../../south/south-editor.service';
 import { DataFlowComponent } from './data-flow.component';
 
 class DataFlowComponentTester {
@@ -66,8 +70,22 @@ describe('DataFlowComponent', () => {
     }
   };
 
+  let southEditor: MockObject<SouthEditorService>;
+  let northEditor: MockObject<NorthEditorService>;
+
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideRouter([]), provideI18nTesting()] });
+    southEditor = createMock(SouthEditorService);
+    northEditor = createMock(NorthEditorService);
+    southEditor.open.mockReturnValue(EMPTY);
+    northEditor.open.mockReturnValue(EMPTY);
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideI18nTesting(),
+        { provide: SouthEditorService, useValue: southEditor },
+        { provide: NorthEditorService, useValue: northEditor }
+      ]
+    });
   });
 
   test('should link the sources to the norths taking their data, with the number of items taken', async () => {
@@ -300,8 +318,10 @@ describe('DataFlowComponent', () => {
     const tester = new DataFlowComponentTester([], [], [], null);
 
     await expect.element(tester.noSouth).toHaveTextContent('No South connectorCreate one');
-    await expect.element(tester.noSouth.getByRole('link')).toHaveAttribute('href', '/south/create');
+    await tester.noSouth.getByRole('button', { name: 'Create one' }).click();
+    expect(southEditor.open).toHaveBeenCalledWith();
     await expect.element(tester.noNorth).toHaveTextContent('No North connectorCreate one');
-    await expect.element(tester.noNorth.getByRole('link')).toHaveAttribute('href', '/north/create');
+    await tester.noNorth.getByRole('button', { name: 'Create one' }).click();
+    expect(northEditor.open).toHaveBeenCalledWith();
   });
 });

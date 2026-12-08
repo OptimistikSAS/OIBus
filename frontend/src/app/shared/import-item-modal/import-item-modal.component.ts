@@ -7,15 +7,15 @@ import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 
 import { ALL_CSV_CHARACTERS, CsvCharacter } from '@oibus/shared/common/types';
 
+import { RequiredFieldDirective } from '../form/required-field.directive';
 import { CsvValidationError, MqttTopicValidationError, validateCsvHeaders, validateCsvMqttTopics } from '../form/validators';
 import { convertCsvDelimiter } from '../utils/csv.utils';
 
 @Component({
-  selector: 'oib-import-item-modal',
+  selector: 'oi-import-item-modal',
   templateUrl: './import-item-modal.component.html',
-  styleUrl: './import-item-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, TranslateDirective, ReactiveFormsModule]
+  imports: [TranslatePipe, TranslateDirective, ReactiveFormsModule, RequiredFieldDirective]
 })
 export class ImportItemModalComponent {
   private readonly modal = inject(NgbActiveModal);

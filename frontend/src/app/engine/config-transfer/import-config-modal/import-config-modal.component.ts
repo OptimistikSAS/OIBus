@@ -21,9 +21,8 @@ const MAX_FILE_SIZE_MB = 100;
 const MAX_FILE_SIZE = MAX_FILE_SIZE_MB * 1024 * 1024;
 
 @Component({
-  selector: 'oib-import-config-modal',
+  selector: 'oi-import-config-modal',
   templateUrl: './import-config-modal.component.html',
-  styleUrl: './import-config-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslatePipe, TranslateDirective, SaveButtonComponent, AsyncPipe, ConfigImportPreviewComponent]
 })

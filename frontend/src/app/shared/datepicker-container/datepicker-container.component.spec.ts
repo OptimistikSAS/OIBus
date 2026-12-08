@@ -11,11 +11,11 @@ import { noAnimation } from '../test-utils';
 import { DatepickerContainerComponent } from './datepicker-container.component';
 
 @Component({
-  selector: 'oib-test-datepicker-container-component',
+  selector: 'oi-test-datepicker-container-component',
   template: `
-    <oib-datepicker-container class="foo">
+    <oi-datepicker-container class="foo">
       <input class="form-control" [formControl]="dateCtrl" ngbDatepicker aria-label="Date" />
-    </oib-datepicker-container>
+    </oi-datepicker-container>
   `,
   imports: [DatepickerContainerComponent, ReactiveFormsModule, NgbInputDatepicker],
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -30,7 +30,7 @@ class TestComponentTester {
   readonly toggle = this.root.getByRole('button', { name: 'Open calendar' });
   readonly input = this.root.getByLabelText('Date');
   readonly datepicker = page.getByCss('ngb-datepicker');
-  readonly container = this.root.getByCss('oib-datepicker-container');
+  readonly container = this.root.getByCss('oi-datepicker-container');
 }
 
 describe('DatepickerContainerComponent', () => {

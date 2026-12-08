@@ -53,7 +53,7 @@ class MonitoringComponentTester {
   }
 
   legend(key: string, chart: string) {
-    return this.section(key).getByCss('.oib-chart').filter({ hasText: chart }).getByCss('.u-legend .u-series .u-label');
+    return this.section(key).getByCss('.oi-chart').filter({ hasText: chart }).getByCss('.u-legend .u-series .u-label');
   }
 
   legendLabels(key: string, chart: string) {
@@ -136,7 +136,7 @@ describe('MonitoringComponent', () => {
     expect(tester.legendLabels('north', 'Cache size')).toEqual(['Time', 'North 1']);
     expect(tester.legendLabels('history-queries', 'Progress')).toEqual(['Time', 'historyId1']);
     await expect
-      .element(tester.root.getByCss('.oib-chart-marker').first())
+      .element(tester.root.getByCss('.oi-chart-marker').first())
       .toHaveAttribute('title', expect.stringContaining('Create North connector: North 1 (by OIAnalytics,'));
   });
 

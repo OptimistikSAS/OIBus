@@ -34,7 +34,7 @@ const auditEntry = (createdAt: string): AuditLogDTO => ({
 });
 
 @Component({
-  template: `<oib-connector-metrics-history [owner]="owner()" ownerId="southId1" />`,
+  template: `<oi-connector-metrics-history [owner]="owner()" ownerId="southId1" />`,
   imports: [ConnectorMetricsHistoryComponent],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -46,7 +46,7 @@ class ConnectorMetricsHistoryComponentTester {
   readonly fixture = TestBed.createComponent(TestComponent);
   readonly root = page.elementLocator(this.fixture.nativeElement);
   readonly chartTitles = this.root.getByRole('heading');
-  readonly markers = this.root.getByCss('.oib-chart-marker');
+  readonly markers = this.root.getByCss('.oi-chart-marker');
   readonly preset = this.root.getByLabelText('Time range');
   readonly empty = this.root.getByText('No data over this time range');
 

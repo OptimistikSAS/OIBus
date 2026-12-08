@@ -13,7 +13,7 @@ import { provideNgbConfigTesting } from '../form/oi-ngb-testing';
 import { DatetimepickerComponent } from './datetimepicker.component';
 
 @Component({
-  selector: 'oib-test-datetimepicker-component',
+  selector: 'oi-test-datetimepicker-component',
   template: '',
   imports: [ReactiveFormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -29,7 +29,7 @@ class TestComponent {
 class TestComponentTester {
   readonly fixture = TestBed.createComponent(TestComponent);
   readonly componentInstance = this.fixture.componentInstance;
-  readonly datetimepicker = page.getByCss('oib-datetimepicker');
+  readonly datetimepicker = page.getByCss('oi-datetimepicker');
   readonly date = this.datetimepicker.getByCss('input').nth(0);
   readonly hour = this.datetimepicker.getByCss('input').nth(1);
   readonly minute = this.datetimepicker.getByCss('input').nth(2);
@@ -53,7 +53,7 @@ describe('DatetimepickerComponent', () => {
         TestComponent,
         `
         <form [formGroup]="form">
-          <oib-datetimepicker formControlName="from"></oib-datetimepicker>
+          <oi-datetimepicker formControlName="from"></oi-datetimepicker>
         </form>`
       );
       TestBed.overrideComponent(TestComponent, {
@@ -130,7 +130,7 @@ describe('DatetimepickerComponent', () => {
     beforeEach(() => {
       TestBed.overrideTemplate(
         TestComponent,
-        `<form [formGroup]="form"><oib-datetimepicker label="history-query.query-time-range.start" formControlName="from" /></form>`
+        `<form [formGroup]="form"><oi-datetimepicker label="history-query.query-time-range.start" formControlName="from" /></form>`
       );
       TestBed.overrideComponent(TestComponent, { add: { imports: [DatetimepickerComponent] } });
       tester = new TestComponentTester();
@@ -149,7 +149,7 @@ describe('DatetimepickerComponent', () => {
         TestComponent,
         `
         <form [formGroup]="form">
-          <oib-datetimepicker timezone="UTC" formControlName="from"></oib-datetimepicker>
+          <oi-datetimepicker timezone="UTC" formControlName="from"></oi-datetimepicker>
         </form>`
       );
       TestBed.overrideComponent(TestComponent, {
@@ -179,16 +179,16 @@ describe('DatetimepickerComponent', () => {
         TestComponent,
         `
         <form [formGroup]="form">
-          <oib-datetimepicker formControlName="from">
+          <oi-datetimepicker formControlName="from">
             <ng-template #date let-formControl>
-              <oib-datepicker-container>
+              <oi-datepicker-container>
                 <input [formControl]="formControl" [firstDayOfWeek]="7" class="form-control" ngbDatepicker />
-              </oib-datepicker-container>
+              </oi-datepicker-container>
             </ng-template>
             <ng-template #time let-formControl>
               <ngb-timepicker [formControl]="formControl" [seconds]="true"></ngb-timepicker>
             </ng-template>
-          </oib-datetimepicker>
+          </oi-datetimepicker>
         </form>`
       );
       TestBed.overrideComponent(TestComponent, {

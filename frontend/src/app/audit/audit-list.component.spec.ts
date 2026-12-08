@@ -25,8 +25,8 @@ class AuditListComponentTester {
   readonly rows = this.root.getByCss('tbody tr');
   readonly entityTypeSelect = this.root.getByLabelText('Entity type');
   readonly actionSelect = this.root.getByLabelText('Action', { exact: true });
-  readonly start = this.root.getByCss('oib-datetimepicker#start');
-  readonly end = this.root.getByCss('oib-datetimepicker#end');
+  readonly start = this.root.getByCss('oi-datetimepicker#start');
+  readonly end = this.root.getByCss('oi-datetimepicker#end');
   readonly searchButton = this.root.getByRole('button', { name: 'Search' });
   readonly viewDetailsButtons = this.root.getByRole('button', { name: 'View audit trail entry details' });
   readonly nextPage = this.root.getByRole('link', { name: '2', exact: true });

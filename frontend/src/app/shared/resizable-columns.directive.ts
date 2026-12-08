@@ -3,7 +3,7 @@ import { afterNextRender, DestroyRef, Directive, ElementRef, inject, input } fro
 import { TranslateService } from '@ngx-translate/core';
 
 /** Header cells whose width is fixed by the design: the row actions, the statuses, and any column opting out. */
-const FIXED_COLUMNS = '[class*="oib-actions-column"], .status-column, .oib-fixed-column';
+const FIXED_COLUMNS = '[class*="oi-actions-column"], .status-column, .oi-fixed-column';
 /** Narrowest width a column can be resized to, in pixels. */
 export const MIN_COLUMN_WIDTH = 48;
 /** Width change of one arrow key press on a resize handle, in pixels. */
@@ -16,21 +16,21 @@ const STORAGE_KEY_PREFIX = 'oibus.column-widths.';
  *
  * Moving a border only changes the two sides of it: the column on its left, and the columns on its right, the nearest one
  * first, so that the table keeps the width of its container. The row actions and status columns keep their width (as any
- * header with the `oib-fixed-column` class).
+ * header with the `oi-fixed-column` class).
  *
  * The widths are kept as shares of the space of the resizable columns, so they follow the size of the window. Give a key
- * to remember them in the browser: `<table class="table oib-table" oibResizableColumns="south-list">`.
+ * to remember them in the browser: `<table class="table oi-table" oiResizableColumns="south-list">`.
  */
 @Directive({
-  selector: 'table[oibResizableColumns]',
-  host: { class: 'oib-resizable-columns' }
+  selector: 'table[oiResizableColumns]',
+  host: { class: 'oi-resizable-columns' }
 })
 export class ResizableColumnsDirective {
   private readonly table: HTMLTableElement = inject(ElementRef).nativeElement;
   private readonly translateService = inject(TranslateService);
 
   /** Key under which the widths are remembered in the browser; empty to forget them when the table is destroyed. */
-  readonly storageKey = input('', { alias: 'oibResizableColumns' });
+  readonly storageKey = input('', { alias: 'oiResizableColumns' });
 
   /** The header cells the widths apply to: they are reset when the columns change. */
   private headers: Array<HTMLTableCellElement> = [];
@@ -65,7 +65,7 @@ export class ResizableColumnsDirective {
     const resizable = this.resizableHeaders();
     resizable.forEach((header, index) => {
       // the last resizable column has no resizable column on its right to give or take its width
-      const handle = header.querySelector<HTMLElement>(':scope > .oib-column-resizer');
+      const handle = header.querySelector<HTMLElement>(':scope > .oi-column-resizer');
       if (index === resizable.length - 1) {
         handle?.remove();
       } else if (!handle) {
@@ -81,7 +81,7 @@ export class ResizableColumnsDirective {
 
   private createHandle(header: HTMLTableCellElement): HTMLElement {
     const handle = document.createElement('span');
-    handle.className = 'oib-column-resizer';
+    handle.className = 'oi-column-resizer';
     handle.tabIndex = 0;
     handle.setAttribute('role', 'separator');
     handle.setAttribute('aria-orientation', 'vertical');
@@ -106,7 +106,7 @@ export class ResizableColumnsDirective {
     const startWidths = this.currentWidths();
     const index = this.resizableHeaders().indexOf(header);
     const ownerDocument = this.table.ownerDocument;
-    ownerDocument.body.classList.add('oib-column-resizing');
+    ownerDocument.body.classList.add('oi-column-resizing');
     handle.classList.add('active');
 
     const onMove = (moveEvent: PointerEvent) => this.applyWidths(this.resize(startWidths, index, moveEvent.clientX - startX));
@@ -114,7 +114,7 @@ export class ResizableColumnsDirective {
       ownerDocument.removeEventListener('pointermove', onMove);
       ownerDocument.removeEventListener('pointerup', onEnd);
       ownerDocument.removeEventListener('pointercancel', onEnd);
-      ownerDocument.body.classList.remove('oib-column-resizing');
+      ownerDocument.body.classList.remove('oi-column-resizing');
       handle.classList.remove('active');
       this.saveShares();
     };
@@ -203,7 +203,7 @@ export class ResizableColumnsDirective {
     const total = widths.reduce((sum, width) => sum + width, 0);
     this.resizableHeaders().forEach((header, index) => {
       const value = total > 0 ? Math.round((widths[index] / total) * 100) : 0;
-      header.querySelector(':scope > .oib-column-resizer')?.setAttribute('aria-valuenow', `${value}`);
+      header.querySelector(':scope > .oi-column-resizer')?.setAttribute('aria-valuenow', `${value}`);
     });
   }
 
