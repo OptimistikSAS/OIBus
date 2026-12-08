@@ -40,9 +40,8 @@ const SORT_ICONS: Record<ColumnSortState, string> = {
 };
 
 @Component({
-  selector: 'oib-manage-groups-modal',
+  selector: 'oi-manage-groups-modal',
   templateUrl: './manage-groups-modal.component.html',
-  styleUrl: './manage-groups-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ResizableColumnsDirective, TranslateDirective, TranslatePipe, NgbTooltip, ReactiveFormsModule]
 })

@@ -1,6 +1,6 @@
 <div class="form-group">
   <label [for]="inputId()" class="form-label" [translate]="certificateAttribute().translationKey"></label>
-  <oib-select-or-create
+  <oi-select-or-create
     [formControlName]="certificateAttribute().key"
     [inputId]="inputId()"
     [options]="offeredCertificates()"

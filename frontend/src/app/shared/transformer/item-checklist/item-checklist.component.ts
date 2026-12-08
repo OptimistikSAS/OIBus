@@ -33,7 +33,7 @@ const toItemLight = (item: ItemLightDTO): ItemLightDTO => ({
  * header selecting (or unselecting) all the matching items.
  */
 @Component({
-  selector: 'oib-item-checklist',
+  selector: 'oi-item-checklist',
   templateUrl: './item-checklist.component.html',
   styleUrl: './item-checklist.component.scss',
   imports: [FormsModule, TranslateDirective, TranslatePipe],

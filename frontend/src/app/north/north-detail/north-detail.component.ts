@@ -34,12 +34,13 @@ import { toDisplayedServerTrust } from '../../shared/server-trust/server-trust';
 import { askServerTrust, reviewServerIdentity } from '../../shared/server-trust/server-trust-modal/server-trust-modal.component';
 import { ServerTrustPanelComponent } from '../../shared/server-trust/server-trust-panel/server-trust-panel.component';
 import { TestConnectionResultModalComponent } from '../../shared/test-connection-result-modal/test-connection-result-modal.component';
+import { NorthEditorService } from '../north-editor.service';
 import { NorthMetricsComponent } from '../north-metrics/north-metrics.component';
 import { summarizeCaching } from '../north-summary';
 import { NorthTransformersComponent } from '../north-transformers/north-transformers.component';
 
 @Component({
-  selector: 'oib-north-detail',
+  selector: 'oi-north-detail',
   imports: [
     SectionAnchorDirective,
     SectionLinkComponent,
@@ -71,6 +72,7 @@ export class NorthDetailComponent {
   private readonly modalService = inject(ModalService);
   private readonly route = inject(ActivatedRoute);
   private readonly translateService = inject(TranslateService);
+  private readonly northEditor = inject(NorthEditorService);
 
   readonly scanModes = toSignal(
     this.scanModeService.list().pipe(map(scanModes => scanModes.filter(scanMode => scanMode.id !== 'subscription'))),
@@ -138,6 +140,14 @@ export class NorthDetailComponent {
   );
   /** The trust shown on the page (see toDisplayedServerTrust) */
   readonly serverTrust = computed(() => toDisplayedServerTrust(this.polledServerTrust(), this.northConnector()?.enabled ?? false));
+
+  /** Opens the editor on the connector, displayed again once saved, with the trust in its server it may have changed */
+  edit() {
+    this.northEditor.open({ northId: this.northConnector()!.id }).subscribe(northConnector => {
+      this.northConnectorResource.set(northConnector);
+      this.serverTrustRefresh.update(refresh => refresh + 1);
+    });
+  }
 
   updateInMemoryTransformers(_transformers: Array<TransformerDTOWithOptions> | null) {
     this.northConnectorService.findById(this.northConnector()!.id).subscribe(northConnector => {

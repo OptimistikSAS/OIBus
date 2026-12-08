@@ -63,7 +63,7 @@ import {
 import SouthItemTestComponent from '../south-item-test/south-item-test.component';
 
 @Component({
-  selector: 'oib-edit-south-item-modal',
+  selector: 'oi-edit-south-item-modal',
   templateUrl: './edit-south-item-modal.component.html',
   styleUrl: './edit-south-item-modal.component.scss',
   imports: [

@@ -5,7 +5,7 @@
       type="button"
       id="run-transformer-test"
       class="btn btn-sm"
-      [class.btn-primary]="!isTestRunning()"
+      [class.btn-action]="!isTestRunning()"
       [class.btn-outline-danger]="isTestRunning()"
       [disabled]="!isTestRunning() && !canRunTest()"
       (click)="isTestRunning() ? cancelTest() : runTest()"
@@ -20,7 +20,7 @@
     </button>
   </ng-template>
 
-  <div class="oib-section-title">
+  <div class="oi-section-title">
     <h5 translate="north.transformers.test.title"></h5>
   </div>
 
@@ -91,17 +91,11 @@
           for="transformer-test-input-data"
           translate="configuration.oibus.manifest.transformers.test-transformer-modal.input-data"
         ></label>
-        <oib-code-block
-          id="transformer-test-input-data"
-          formControlName="inputData"
-          [language]="'json'"
-          [readOnly]="false"
-          height="15rem"
-        />
+        <oi-code-block id="transformer-test-input-data" formControlName="inputData" [language]="'json'" [readOnly]="false" height="15rem" />
       } @else if (supportsHistory()) {
         <hr class="my-2" />
         <div class="form-group" id="history">
-          <oib-date-range-selector
+          <oi-date-range-selector
             #dateRangeSelector
             formControlName="dateRange"
             [startLabel]="'south.test-item.query-start'"
@@ -158,9 +152,9 @@
           {{ 'south.test-item.query-duration' | translate: { duration: testResult.queryDuration } }}
         </div>
       }
-      <oib-transformer-test-result class="d-block mt-2" [raw]="testResult.raw" [hasTransformer]="true" [output]="testResult.transformed">
-        <ng-container oibPipelineActions [ngTemplateOutlet]="runButton" />
-      </oib-transformer-test-result>
+      <oi-transformer-test-result class="d-block mt-2" [raw]="testResult.raw" [hasTransformer]="true" [output]="testResult.transformed">
+        <ng-container oiPipelineActions [ngTemplateOutlet]="runButton" />
+      </oi-transformer-test-result>
     </div>
   }
 }

@@ -7,10 +7,10 @@
   @if (elementsError.totalElements > 0) {
     <div>
       <h6>
-        <i class="fa-solid fa-times me-2 error-icon" aria-hidden="true"></i>
+        <i class="fa-solid fa-times me-2 status-red" aria-hidden="true"></i>
         <span translate="south.items.import.error-title"></span>
       </h6>
-      <table class="mb-2 table table-sm table-hover oib-simple-table" oibResizableColumns>
+      <table class="mb-2 table table-sm table-hover oi-simple-table" oiResizableColumns>
         <thead class="light">
           <tr>
             <th class="name-column" translate="south.items.name"></th>
@@ -33,7 +33,7 @@
     </div>
     <div class="d-flex flex-row-reverse">
       <div [class]="elementsError.totalPages > 1 ? 'ms-2' : ''">
-        <oib-pagination [page]="elementsError" (pageChanged)="changePageError($event)" />
+        <oi-pagination [page]="elementsError" (pageChanged)="changePageError($event)" />
       </div>
     </div>
   }
@@ -41,11 +41,11 @@
   @if (elementsNew.totalElements > 0) {
     <div>
       <h6>
-        <i class="fa-solid fa-check me-2 valid-icon" aria-hidden="true"></i>
+        <i class="fa-solid fa-check me-2 status-green" aria-hidden="true"></i>
         <span translate="south.items.import.valid-title"></span>
       </h6>
-      <div class="table-responsive">
-        <table class="table table-sm table-hover oib-simple-table" oibResizableColumns>
+      <div class="table-responsive oi-import-preview">
+        <table class="table table-sm table-hover oi-simple-table" oiResizableColumns>
           <thead class="light">
             <tr>
               <th class="name-column" translate="south.items.name"></th>
@@ -77,13 +77,14 @@
     </div>
     <div class="d-flex flex-row-reverse">
       <div [class]="elementsNew.totalPages > 1 ? 'ms-2' : ''">
-        <oib-pagination [page]="elementsNew" (pageChanged)="changePageNew($event)" />
+        <oi-pagination [page]="elementsNew" (pageChanged)="changePageNew($event)" />
       </div>
     </div>
   }
 </div>
 <div class="modal-footer">
   <div class="btn-group">
+    <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-button"></button>
     <button
       [disabled]="newElementList().length === 0"
       type="button"
@@ -92,6 +93,5 @@
       translate="common.ok"
       id="save-button"
     ></button>
-    <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-button"></button>
   </div>
 </div>

@@ -55,7 +55,7 @@ export function toChangePasswordCommand(form: ChangePasswordForm): ChangePasswor
  * `createChangePasswordForm`)
  */
 @Component({
-  selector: 'oib-change-password-fields',
+  selector: 'oi-change-password-fields',
   templateUrl: './change-password-fields.component.html',
   styleUrl: './change-password-fields.component.scss',
   viewProviders: [{ provide: ControlContainer, useExisting: FormGroupDirective }],

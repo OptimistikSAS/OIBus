@@ -5,12 +5,12 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 
 import { provideI18nTesting } from '../../../i18n/mock-i18n';
-import { OibHelpComponent } from './oib-help.component';
+import { OiHelpComponent } from './oi-help.component';
 
 @Component({
-  selector: 'oib-test-oib-help-component',
-  template: `<oib-help url="/documentation/guide/x" />`,
-  imports: [OibHelpComponent],
+  selector: 'oi-test-oi-help-component',
+  template: `<oi-help url="/documentation/guide/x" />`,
+  imports: [OiHelpComponent],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 class TestComponent {}
@@ -21,7 +21,7 @@ class TestComponentTester {
   readonly helpLink = this.root.getByRole('link', { name: 'Help' });
 }
 
-describe('OibHelpComponent', () => {
+describe('OiHelpComponent', () => {
   let tester: TestComponentTester;
 
   beforeEach(() => {

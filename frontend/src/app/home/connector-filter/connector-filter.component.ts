@@ -16,7 +16,7 @@ import { connectorFilterOf, ConnectorFilterParams, ConnectorFilterStatus, isFilt
  * the URL of the page (see UrlState, provided by the page)
  */
 @Component({
-  selector: 'oib-connector-filter',
+  selector: 'oi-connector-filter',
   templateUrl: './connector-filter.component.html',
   styleUrl: './connector-filter.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -123,7 +123,7 @@
                             />
                           }
                         </div>
-                        <oib-pagination [page]="southPage" (pageChanged)="changePage(southKey + ':items', $event)" />
+                        <oi-pagination [page]="southPage" (pageChanged)="changePage(southKey + ':items', $event)" />
                       } @else {
                         <ng-container *ngTemplateOutlet="empty" />
                       }
@@ -407,7 +407,7 @@
                             />
                           }
                         </div>
-                        <oib-pagination [page]="historyPage" (pageChanged)="changePage(historyKey + ':items', $event)" />
+                        <oi-pagination [page]="historyPage" (pageChanged)="changePage(historyKey + ':items', $event)" />
                       } @else {
                         <ng-container *ngTemplateOutlet="empty" />
                       }
@@ -481,7 +481,7 @@
     @if (isExpanded('scan-modes')) {
       <div class="preview-content">
         @if (cfg.scanModes.length > 0) {
-          <table class="table table-sm oib-table preview-table mb-0" oibResizableColumns>
+          <table class="table table-sm oi-table preview-table mb-0" oiResizableColumns>
             <thead class="light">
               <tr>
                 <th translate="engine.config-transfer.import.preview.name"></th>
@@ -521,7 +521,7 @@
     @if (isExpanded('certificates')) {
       <div class="preview-content">
         @if (cfg.certificates.length > 0) {
-          <table class="table table-sm oib-table preview-table mb-0" oibResizableColumns>
+          <table class="table table-sm oi-table preview-table mb-0" oiResizableColumns>
             <thead class="light">
               <tr>
                 <th translate="engine.config-transfer.import.preview.name"></th>
@@ -608,7 +608,7 @@
     @if (isExpanded('users')) {
       <div class="preview-content">
         @if (cfg.users.length > 0) {
-          <table class="table table-sm oib-table preview-table mb-0" oibResizableColumns>
+          <table class="table table-sm oi-table preview-table mb-0" oiResizableColumns>
             <thead class="light">
               <tr>
                 <th translate="engine.config-transfer.import.preview.login"></th>

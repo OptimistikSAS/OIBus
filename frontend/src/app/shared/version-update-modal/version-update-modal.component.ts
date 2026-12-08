@@ -11,7 +11,7 @@ const COUNTDOWN_SECONDS = 60;
 const UPDATE_INTERVAL_MS = 100; // Update every 100ms for smooth progress bar
 
 @Component({
-  selector: 'oib-version-update-modal',
+  selector: 'oi-version-update-modal',
   imports: [NgbProgressbarModule, TranslateDirective],
   templateUrl: './version-update-modal.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -14,7 +14,7 @@
     <!-- Scan Mode (Schedule) -->
     <div class="form-group">
       <label for="group-scan-mode" class="form-label" translate="south.items.scan-mode"></label>
-      <oib-select-or-create
+      <oi-select-or-create
         formControlName="scanModeId"
         inputId="group-scan-mode"
         [options]="scanModes()"
@@ -128,13 +128,13 @@
 </div>
 <div class="modal-footer">
   <div class="btn-group">
+    <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-button"></button>
     <button
       type="submit"
-      [oib-save-button]="state"
+      [oi-save-button]="state"
       form="group-form"
       [translationKey]="directSave ? 'common.save' : 'common.ok'"
       [iconClass]="directSave ? 'fa-floppy-disk' : 'fa-check'"
     ></button>
-    <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-button"></button>
   </div>
 </div>

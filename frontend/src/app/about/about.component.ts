@@ -9,7 +9,7 @@ import { LoadingSpinnerComponent } from '../shared/loading-spinner/loading-spinn
 import { NotificationService } from '../shared/notification.service';
 
 @Component({
-  selector: 'oib-about',
+  selector: 'oi-about',
   imports: [TranslateDirective, ClipboardModule, LoadingSpinnerComponent],
   templateUrl: './about.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

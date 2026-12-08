@@ -23,9 +23,11 @@ import { SouthConnectorListDTO } from '@oibus/shared/api/south-connector.model';
 import { OIBusNorthType } from '@oibus/shared/connector/north-manifest.model';
 import { OIBusSouthType } from '@oibus/shared/connector/south-manifest.model';
 
+import { NorthEditorService } from '../../north/north-editor.service';
 import { FileSizePipe } from '../../shared/file-size.pipe';
 import { OIBusNorthTypeEnumPipe } from '../../shared/oibus-north-type-enum.pipe';
 import { OIBusSouthTypeEnumPipe } from '../../shared/oibus-south-type-enum.pipe';
+import { SouthEditorService } from '../../south/south-editor.service';
 import { ConnectorFilter, matchesFilter, NO_CONNECTOR_FILTER } from '../connector-filter/connector-filter';
 
 /** Where the data of a north comes from: a south, or the sources which are not connectors (the OIBus API, OIAnalytics) */
@@ -79,7 +81,7 @@ const enabledFirst = <T extends { name: string; enabled: boolean }>(connectors: 
  * each north which takes its data through one of its transformers, with the number of items of the south it takes
  */
 @Component({
-  selector: 'oib-data-flow',
+  selector: 'oi-data-flow',
   imports: [
     TranslateDirective,
     TranslatePipe,
@@ -96,6 +98,8 @@ const enabledFirst = <T extends { name: string; enabled: boolean }>(connectors: 
 })
 export class DataFlowComponent {
   private readonly translateService = inject(TranslateService);
+  private readonly southEditor = inject(SouthEditorService);
+  private readonly northEditor = inject(NorthEditorService);
 
   /** Every south, the disabled ones shown as such */
   readonly souths = input.required<Array<SouthConnectorListDTO>>();
@@ -189,6 +193,16 @@ export class DataFlowComponent {
   private readonly activeNodes = computed(
     () => new Set(this.allLinks().flatMap(link => (link.inactive ? [] : [link.sourceKey, link.northKey])))
   );
+
+  /** Opens the editor on a new south connector: once saved, it is shown on its page */
+  createSouth() {
+    this.southEditor.open().subscribe();
+  }
+
+  /** Opens the editor on a new north connector: once saved, it is shown on its page */
+  createNorth() {
+    this.northEditor.open().subscribe();
+  }
 
   constructor() {
     // The links join the nodes where the browser lays them out: they are drawn again once the nodes are rendered, when their

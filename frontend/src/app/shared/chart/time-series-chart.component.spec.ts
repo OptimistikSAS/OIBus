@@ -14,7 +14,7 @@ const T1 = Date.parse('2026-01-01T00:10:00.000Z');
 
 @Component({
   template: `<div class="chart-host">
-    <oib-time-series-chart title="Cache size" [data]="data()" unit="bytes" [range]="range" [markers]="markers()" [steps]="true" />
+    <oi-time-series-chart title="Cache size" [data]="data()" unit="bytes" [range]="range" [markers]="markers()" [steps]="true" />
   </div>`,
   styles: '.chart-host { width: 600px; }',
   imports: [TimeSeriesChartComponent],

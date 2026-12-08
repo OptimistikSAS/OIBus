@@ -10,7 +10,7 @@ import { EnabledSelectorComponent } from './enabled-selector.component';
 
 @Component({
   template: `<div id="status">Status</div>
-    <oib-enabled-selector [formControl]="control" inputId="test-enabled" labelledBy="status" />`,
+    <oi-enabled-selector [formControl]="control" inputId="test-enabled" labelledBy="status" />`,
   imports: [EnabledSelectorComponent, ReactiveFormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush
 })

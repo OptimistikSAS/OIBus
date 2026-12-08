@@ -7,12 +7,12 @@ import { ActivatedRoute } from '@angular/router';
  * name of the section (e.g. `/south/id#logs`), once the section is displayed. See SectionLinkComponent for the link.
  */
 @Directive({
-  selector: '[oibSectionAnchor]',
-  host: { '[attr.data-section]': 'oibSectionAnchor()' }
+  selector: '[oiSectionAnchor]',
+  host: { '[attr.data-section]': 'oiSectionAnchor()' }
 })
 export class SectionAnchorDirective {
   /** The name of the section, as the fragment of the URL */
-  readonly oibSectionAnchor = input.required<string>();
+  readonly oiSectionAnchor = input.required<string>();
 
   constructor() {
     const element: HTMLElement = inject(ElementRef).nativeElement;
@@ -24,7 +24,7 @@ export class SectionAnchorDirective {
         // the name of the section is set: the current fragment is given as soon as the directive is created)
         afterNextRender(
           () => {
-            if (fragment && fragment === this.oibSectionAnchor()) {
+            if (fragment && fragment === this.oiSectionAnchor()) {
               element.scrollIntoView({ block: 'start' });
             }
           },

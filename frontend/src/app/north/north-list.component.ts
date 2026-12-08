@@ -24,6 +24,7 @@ import { PaginationComponent } from '../shared/pagination/pagination.component';
 import { ResizableColumnsDirective } from '../shared/resizable-columns.directive';
 import { ObservableState } from '../shared/save-button/save-button.component';
 import { booleanListParam, listParam, nextSort, pageParam, paramValue, sortParam, textParam, toggled, UrlState } from '../shared/url-state';
+import { NorthEditorService } from './north-editor.service';
 
 const SORT_FIELDS = ['name', 'type', 'createdAt', 'updatedAt'] as const;
 type NorthSortField = (typeof SORT_FIELDS)[number];
@@ -42,7 +43,7 @@ const PARAMS = {
 const FIRST_PAGE = paramValue(PARAMS.page, 0);
 
 @Component({
-  selector: 'oib-north-list',
+  selector: 'oi-north-list',
   imports: [
     ResizableColumnsDirective,
     ReactiveFormsModule,
@@ -69,6 +70,7 @@ export class NorthListComponent {
   private readonly northConnectorService = inject(NorthConnectorService);
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly urlState = inject(UrlState);
+  private readonly northEditor = inject(NorthEditorService);
 
   readonly allNorths = signal<Array<NorthConnectorLightDTO> | null>(null);
   // one pending state per connector, rendered through the async pipe
@@ -128,6 +130,21 @@ export class NorthListComponent {
     const types = new Set([...(this.allNorths() ?? []).map(north => north.type), ...this.activeTypes()]);
     return Array.from(types).sort((a, b) => a.localeCompare(b));
   });
+
+  /** Opens the editor on a new connector: once saved, it is shown on its page */
+  createNorth() {
+    this.northEditor.open().subscribe();
+  }
+
+  /** Opens the editor on a new connector, copying the given one: once saved, it is shown on its page */
+  duplicateNorth(north: NorthConnectorLightDTO) {
+    this.northEditor.open({ duplicateId: north.id }).subscribe();
+  }
+
+  /** Opens the editor on the given connector, the list being reloaded once it is saved */
+  editNorth(north: NorthConnectorLightDTO) {
+    this.northEditor.open({ northId: north.id }).subscribe(() => this.loadNorths());
+  }
 
   /**
    * Delete a North connector by its ID

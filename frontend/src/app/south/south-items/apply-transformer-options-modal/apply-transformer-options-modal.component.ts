@@ -31,7 +31,7 @@ export interface TransformerOptionsChange {
  * saved.
  */
 @Component({
-  selector: 'oib-apply-transformer-options-modal',
+  selector: 'oi-apply-transformer-options-modal',
   templateUrl: './apply-transformer-options-modal.component.html',
   imports: [TranslateDirective, TranslatePipe, OIBusSettingsSummaryComponent, SaveButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush

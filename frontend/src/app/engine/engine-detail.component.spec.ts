@@ -23,6 +23,7 @@ import { fakeModal, MockModalService, provideModalTesting } from '../shared/mock
 import { NotificationService } from '../shared/notification.service';
 import { METRICS_REFRESH_INTERVAL_MS } from '../shared/polling';
 import { PortRedirectModalComponent } from '../shared/port-redirect-modal/port-redirect-modal.component';
+import { ThemeService } from '../shared/theme.service';
 import { WindowService } from '../shared/window.service';
 import { ImportConfigModalComponent } from './config-transfer/import-config-modal/import-config-modal.component';
 import { EditEngineGeneralModalComponent } from './edit-engine-general-modal/edit-engine-general-modal.component';
@@ -35,7 +36,7 @@ class EngineDetailComponentTester {
   readonly fixture = TestBed.createComponent(EngineDetailComponent);
   readonly root = page.elementLocator(this.fixture.nativeElement);
   readonly title = this.root.getByRole('heading', { level: 1 });
-  readonly settingRows = this.root.getByCss('.engine-settings .oib-summary-entry');
+  readonly settingRows = this.root.getByCss('.engine-settings .oi-summary-entry');
   readonly actionsToggle = this.root.getByCss('#advanced-actions');
   readonly restartButton = this.root.getByCss('#restart');
   readonly exportConfigButton = this.root.getByCss('#export-config');
@@ -46,7 +47,7 @@ class EngineDetailComponentTester {
   async openActions() {
     await this.actionsToggle.click();
   }
-  readonly engineMetrics = this.root.getByCss('oib-engine-metrics');
+  readonly engineMetrics = this.root.getByCss('oi-engine-metrics');
   readonly engineCpu = this.root.getByCss('#engine-cpu');
   readonly registrationStatus = this.root.getByCss('#registration-status');
   readonly certificateCounts = this.root.getByCss('.certificate-count');
@@ -105,6 +106,8 @@ describe('EngineDetailComponent', () => {
         provideModalTesting(),
         { provide: EngineService, useValue: engineService },
         { provide: WindowService, useValue: windowService },
+        // the window is mocked: the charts get the light theme
+        { provide: ThemeService, useValue: createMock(ThemeService, { dark: signal(false) }) },
         { provide: ConfirmationService, useValue: confirmationService },
         { provide: NotificationService, useValue: notificationService },
         { provide: ScanModeService, useValue: scanModeService },

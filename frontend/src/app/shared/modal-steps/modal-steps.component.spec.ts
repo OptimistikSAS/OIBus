@@ -10,10 +10,11 @@ import { ModalStepsComponent } from './modal-steps.component';
 type ItemModalStep = 'general' | 'settings' | 'review';
 
 @Component({
-  template: `<oib-modal-steps
+  template: `<oi-modal-steps
     [steps]="steps"
     [(current)]="current"
     [invalidSteps]="invalidSteps()"
+    [lockedSteps]="lockedSteps()"
     labelPrefix="south.edit-item-modal.step."
     ariaLabel="south.edit-item-modal.steps"
   />`,
@@ -24,6 +25,7 @@ class TestModalStepsWrapper {
   readonly steps: Array<ItemModalStep> = ['general', 'settings', 'review'];
   readonly current = signal<ItemModalStep>('general');
   readonly invalidSteps = signal<Array<ItemModalStep>>([]);
+  readonly lockedSteps = signal<Array<ItemModalStep>>([]);
 }
 
 class ModalStepsComponentTester {
@@ -68,5 +70,15 @@ describe('ModalStepsComponent', () => {
 
     await expect.element(tester.invalidSettings).toHaveClass('modal-step-invalid');
     await expect.element(tester.general).not.toHaveClass('modal-step-invalid');
+  });
+
+  test('should not open the locked steps', async () => {
+    const tester = new ModalStepsComponentTester();
+
+    tester.fixture.componentInstance.lockedSteps.set(['settings', 'review']);
+
+    await expect.element(tester.settings).toBeDisabled();
+    await expect.element(tester.general).toBeEnabled();
+    expect(tester.fixture.componentInstance.current()).toBe('general');
   });
 });

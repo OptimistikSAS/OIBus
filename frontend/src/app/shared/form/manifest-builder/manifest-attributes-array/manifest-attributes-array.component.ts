@@ -16,7 +16,7 @@ import { trackControl } from '../../tracked-control';
 import type { ManifestAttributeEditorModalComponent } from '../manifest-attribute-editor-modal/manifest-attribute-editor-modal.component';
 
 @Component({
-  selector: 'oib-manifest-attributes-array',
+  selector: 'oi-manifest-attributes-array',
   templateUrl: './manifest-attributes-array.component.html',
   styleUrl: './manifest-attributes-array.component.scss',
   viewProviders: [

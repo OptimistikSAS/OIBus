@@ -131,7 +131,7 @@ export interface SouthExploreApi {
  * (the default), it is pure read-only browsing.
  */
 @Component({
-  selector: 'oib-explore-tree',
+  selector: 'oi-explore-tree',
   templateUrl: './explore-tree.component.html',
   styleUrl: './explore-tree.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

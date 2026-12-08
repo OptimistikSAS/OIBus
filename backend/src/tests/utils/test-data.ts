@@ -290,6 +290,7 @@ const users: Array<User> = [
     email: null,
     language: 'en',
     timezone: 'Europe/Paris',
+    theme: 'light',
     mustChangePassword: false,
     createdBy: '',
     updatedBy: '',
@@ -304,6 +305,7 @@ const users: Array<User> = [
     email: 'email',
     language: 'fr',
     timezone: 'Europe/Paris',
+    theme: 'dark',
     mustChangePassword: false,
     createdBy: '',
     updatedBy: '',
@@ -317,7 +319,8 @@ const userCommand: UserCommandDTO = {
   lastName: 'last name',
   email: 'another-user@mail.com',
   language: 'en',
-  timezone: 'Europe/Paris'
+  timezone: 'Europe/Paris',
+  theme: 'system'
 };
 
 const certificates: Array<Certificate> = [

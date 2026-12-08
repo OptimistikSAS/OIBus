@@ -1,15 +1,15 @@
 @if (registration(); as reg) {
-  <div class="oib-padded-container">
+  <div class="oi-padded-container">
     <div class="row justify-content-center">
       <div class="col-md-10 col-lg-8">
-        <div class="oib-page-header">
+        <div class="oi-page-header">
           <div>
             <h1 id="title">
               <span translate="oia-module.title"></span>
-              <oib-help [url]="helpUrl" />
+              <oi-help [url]="helpUrl" />
             </h1>
-            <div class="oib-page-meta">
-              <span class="oib-status-badge" id="registration-status">
+            <div class="oi-page-meta">
+              <span class="oi-status-badge" id="registration-status">
                 @switch (reg.status) {
                   @case ('REGISTERED') {
                     <span class="fa-solid fa-check-circle status-green" aria-hidden="true"></span>
@@ -24,7 +24,7 @@
                 <span [translate]="'oia-module.registration.status.' + reg.status"></span>
               </span>
               @if (serverTrust()?.pending) {
-                <span class="oib-status-badge" id="server-not-trusted-status">
+                <span class="oi-status-badge" id="server-not-trusted-status">
                   <span class="fa-solid fa-shield-halved status-red" aria-hidden="true"></span>
                   <span translate="server-trust.not-trusted"></span>
                 </span>
@@ -44,7 +44,7 @@
               }
             </div>
           </div>
-          <div class="oib-page-actions">
+          <div class="oi-page-actions">
             <button
               type="button"
               class="btn btn-subtle"
@@ -65,7 +65,7 @@
         </div>
 
         @if (reg.status === 'NOT_REGISTERED') {
-          <section class="oib-panel text-center py-4" id="not-registered">
+          <section class="oi-panel text-center py-4" id="not-registered">
             <p translate="oia-module.registration.not-registered"></p>
             <button type="button" class="btn btn-primary" id="register-button" (click)="register()">
               <span class="fa-solid fa-link me-1" aria-hidden="true"></span>
@@ -73,8 +73,8 @@
             </button>
           </section>
         } @else if (reg.status === 'PENDING') {
-          <section class="oib-panel" id="registration-pending">
-            <div class="oib-section-title">
+          <section class="oi-panel" id="registration-pending">
+            <div class="oi-section-title">
               <h5 translate="oia-module.registration.activation"></h5>
             </div>
             <p translate="oia-module.registration.pending"></p>
@@ -84,7 +84,7 @@
                 type="button"
                 class="btn btn-subtle btn-sm"
                 id="copy-activation-code"
-                oibClipboardCopy
+                oiClipboardCopy
                 [string]="reg.activationCode"
                 [ngbTooltip]="'oia-module.registration.copy-activation-code' | translate"
                 [attr.aria-label]="'oia-module.registration.copy-activation-code' | translate"
@@ -94,7 +94,7 @@
             </div>
             @if (reg.activationExpirationDate) {
               <p
-                class="oib-summary-note text-center mb-0 mt-2"
+                class="oi-summary-note text-center mb-0 mt-2"
                 id="activation-expiration-date"
                 translate="oia-module.registration.expiration-date"
                 [translateParams]="{ date: reg.activationExpirationDate | datetime: 'ff' }"
@@ -104,7 +104,7 @@
         }
 
         @if (serverTrust(); as serverTrust) {
-          <oib-server-trust-panel
+          <oi-server-trust-panel
             [serverTrust]="serverTrust"
             titleKey="oia-module.registration.server-trust.title"
             refusedKey="oia-module.registration.server-trust.refused"
@@ -113,8 +113,8 @@
         }
 
         @if (reg.status !== 'NOT_REGISTERED') {
-          <section class="oib-panel" id="registration-settings">
-            <div class="oib-section-title">
+          <section class="oi-panel" id="registration-settings">
+            <div class="oi-section-title">
               <h5 translate="oia-module.registration.section.connection"></h5>
               @if (reg.status === 'REGISTERED') {
                 <button
@@ -129,13 +129,13 @@
                 </button>
               }
             </div>
-            <dl class="oib-summary">
-              <div class="oib-summary-entry">
+            <dl class="oi-summary">
+              <div class="oi-summary-entry">
                 <dt translate="oia-module.registration.host"></dt>
                 <dd>{{ reg.host }}</dd>
               </div>
               @if (usesTls()) {
-                <div class="oib-summary-entry">
+                <div class="oi-summary-entry">
                   <dt translate="oia-module.registration.certificate-validation.title"></dt>
                   <dd
                     id="summary-certificate-validation"
@@ -143,78 +143,78 @@
                   ></dd>
                 </div>
               }
-              <div class="oib-summary-entry">
+              <div class="oi-summary-entry">
                 <dt translate="oia-module.registration.proxy"></dt>
                 @if (reg.proxy.enabled) {
                   <dd id="summary-proxy">
                     {{ reg.proxy.url }}
                     @if (reg.proxy.username) {
-                      <div class="oib-summary-note">{{ reg.proxy.username }}</div>
+                      <div class="oi-summary-note">{{ reg.proxy.username }}</div>
                     }
                     <!-- Validation of the certificate of the proxy, with TLS only -->
                     @if (proxyUsesTls()) {
-                      <div class="oib-summary-note" id="summary-proxy-certificate-validation">
+                      <div class="oi-summary-note" id="summary-proxy-certificate-validation">
                         {{ 'configuration.oibus.manifest.proxy.certificate-validation.title' | translate }}:
                         {{ 'configuration.oibus.manifest.proxy.certificate-validation.' + reg.proxy.certificateValidation | translate }}
                       </div>
                     }
                   </dd>
                 } @else {
-                  <dd class="oib-summary-empty" id="summary-proxy" translate="common.disabled"></dd>
+                  <dd class="oi-summary-empty" id="summary-proxy" translate="common.disabled"></dd>
                 }
               </div>
-              <div class="oib-summary-entry">
+              <div class="oi-summary-entry">
                 <dt translate="oia-module.registration.api-gateway"></dt>
                 @if (reg.useApiGateway) {
                   <dd id="summary-api-gateway">
                     {{ reg.apiGatewayBaseEndpoint }}
                     @if (reg.apiGatewayHeaderKey) {
-                      <div class="oib-summary-note">{{ reg.apiGatewayHeaderKey }}</div>
+                      <div class="oi-summary-note">{{ reg.apiGatewayHeaderKey }}</div>
                     }
                   </dd>
                 } @else {
-                  <dd class="oib-summary-empty" id="summary-api-gateway" translate="common.disabled"></dd>
+                  <dd class="oi-summary-empty" id="summary-api-gateway" translate="common.disabled"></dd>
                 }
               </div>
             </dl>
 
-            <div class="oib-section-title">
+            <div class="oi-section-title">
               <h5 translate="oia-module.registration.section.intervals"></h5>
             </div>
-            <dl class="oib-summary">
-              <div class="oib-summary-entry">
+            <dl class="oi-summary">
+              <div class="oi-summary-entry">
                 <dt translate="oia-module.commands.refresh-interval"></dt>
                 <dd>{{ reg.commandRefreshInterval }} {{ 'common.unit.s' | translate }}</dd>
               </div>
-              <div class="oib-summary-entry">
+              <div class="oi-summary-entry">
                 <dt translate="oia-module.commands.command-retry-interval"></dt>
                 <dd>{{ reg.commandRetryInterval }} {{ 'common.unit.s' | translate }}</dd>
               </div>
-              <div class="oib-summary-entry">
+              <div class="oi-summary-entry">
                 <dt translate="oia-module.commands.message-retry-interval"></dt>
                 <dd>{{ reg.messageRetryInterval }} {{ 'common.unit.s' | translate }}</dd>
               </div>
             </dl>
 
-            <div class="oib-section-title">
+            <div class="oi-section-title">
               <h5 translate="oia-module.registration.permissions.title"></h5>
             </div>
-            <dl class="oib-summary" id="summary-permissions">
+            <dl class="oi-summary" id="summary-permissions">
               @for (group of permissionGroups(); track group.key) {
-                <div class="oib-summary-entry">
+                <div class="oi-summary-entry">
                   <dt [translate]="'oia-module.registration.permissions.group.' + group.key"></dt>
                   <dd [id]="'summary-permissions-' + group.key">
                     @for (permission of group.allowed; track permission) {
                       <span
-                        class="badge rounded-pill text-bg-light border me-1"
+                        class="badge rounded-pill bg-body-tertiary text-body border me-1"
                         [translate]="'oia-module.registration.permissions.permission.' + permission + '.label'"
                       ></span>
                     } @empty {
-                      <span class="oib-summary-empty" translate="oia-module.registration.permissions.none-allowed"></span>
+                      <span class="oi-summary-empty" translate="oia-module.registration.permissions.none-allowed"></span>
                     }
                     @if (group.remoteUpdateDisabled) {
                       <div
-                        class="oib-summary-note"
+                        class="oi-summary-note"
                         id="summary-remote-update-disabled"
                         translate="oia-module.registration.permissions.remote-update-disabled"
                       ></div>
@@ -227,28 +227,28 @@
         }
 
         @if (reg.status === 'REGISTERED') {
-          <section class="oib-panel" id="commands">
-            <div class="oib-section-title">
+          <section class="oi-panel" id="commands">
+            <div class="oi-section-title">
               <h5 translate="oia-module.commands.title"></h5>
             </div>
             @let commandPage = commands();
-            <form class="p-3 oib-search-form mb-3" id="search-form" [formGroup]="searchForm" (ngSubmit)="searchCommands()">
+            <form class="p-3 oi-search-form mb-3" id="search-form" [formGroup]="searchForm" (ngSubmit)="searchCommands()">
               <div class="d-flex flex-wrap align-items-center gap-3">
                 <div class="d-flex align-items-center gap-2 command-filter">
                   <label for="status" class="col-form-label text-nowrap" translate="oia-module.commands.status"></label>
-                  <oib-multi-select class="flex-grow-1" formControlName="status" id="status">
+                  <oi-multi-select class="flex-grow-1" formControlName="status" id="status">
                     @for (status of statusList; track status) {
-                      <oib-multi-select-option [value]="status" [label]="status | oibusCommandStatusEnum" />
+                      <oi-multi-select-option [value]="status" [label]="status | oibusCommandStatusEnum" />
                     }
-                  </oib-multi-select>
+                  </oi-multi-select>
                 </div>
                 <div class="d-flex align-items-center gap-2 command-filter">
                   <label for="types" class="col-form-label text-nowrap" translate="oia-module.commands.type"></label>
-                  <oib-multi-select class="flex-grow-1" formControlName="types" id="types">
+                  <oi-multi-select class="flex-grow-1" formControlName="types" id="types">
                     @for (type of typeList; track type) {
-                      <oib-multi-select-option [value]="type" [label]="type | oibusCommandTypeEnum" />
+                      <oi-multi-select-option [value]="type" [label]="type | oibusCommandTypeEnum" />
                     }
-                  </oib-multi-select>
+                  </oi-multi-select>
                 </div>
                 <div class="ms-auto flex-shrink-0">
                   <button type="submit" class="btn btn-primary" id="search-button">
@@ -261,17 +261,17 @@
             @if (commandPage.totalElements !== 0) {
               @if (commandPage.totalPages > 1) {
                 <div class="d-flex justify-content-end mb-2">
-                  <oib-pagination [page]="commandPage" [navigate]="true" />
+                  <oi-pagination [page]="commandPage" [navigate]="true" />
                 </div>
               }
-              <table class="table table-sm table-hover oib-table mb-0" oibResizableColumns="oia-commands">
+              <table class="table table-sm table-hover oi-table mb-0" oiResizableColumns="oia-commands">
                 <thead>
                   <tr>
                     <th translate="oia-module.commands.creation-date"></th>
                     <th translate="oia-module.commands.command"></th>
                     <th translate="oia-module.commands.status"></th>
                     <th translate="oia-module.commands.completion-date"></th>
-                    <th class="oib-actions-column-2"></th>
+                    <th class="oi-actions-column-2"></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -293,7 +293,7 @@
                           <span>{{ command.completedDate | datetime: 'ff' }}</span>
                         }
                       </td>
-                      <td class="oib-actions">
+                      <td class="oi-actions">
                         <!-- Details button -->
                         @if (['COMPLETED', 'ERRORED'].includes(command.status)) {
                           <button
@@ -328,7 +328,7 @@
                 </tbody>
               </table>
             } @else {
-              <div class="oib-grey-container empty" id="no-command" translate="oia-module.commands.none"></div>
+              <div class="oi-grey-container empty" id="no-command" translate="oia-module.commands.none"></div>
             }
           </section>
         }

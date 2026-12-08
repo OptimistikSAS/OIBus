@@ -8,7 +8,6 @@ import { page } from 'vitest/browser';
 import { NorthConnectorLightDTO } from '@oibus/shared/api/north-connector.model';
 
 import { provideI18nTesting } from '../../i18n/mock-i18n';
-import { EmptyRouteComponent } from '../../test/empty-route.component';
 import testData from '../../test/test-data';
 import { createMock, MockObject } from '../../test/vitest-create-mock';
 import { NorthConnectorService } from '../services/north-connector.service';
@@ -16,6 +15,7 @@ import { AuditHistoryModalComponent } from '../shared/audit-history-modal/audit-
 import { ConfirmationService } from '../shared/confirmation.service';
 import { MockModalService, provideModalTesting } from '../shared/mock-modal.service.testing';
 import { NotificationService } from '../shared/notification.service';
+import { NorthEditorService } from './north-editor.service';
 import { NorthListComponent } from './north-list.component';
 
 class NorthListComponentTester {
@@ -25,7 +25,7 @@ class NorthListComponentTester {
   readonly createButton = this.root.getByRole('button', { name: 'Create a new north connector' });
   readonly nameFilter = this.root.getByLabelText('Name');
   readonly empty = this.root.getByText('No north connector matches the search');
-  readonly pagination = this.root.getByCss('oib-pagination');
+  readonly pagination = this.root.getByCss('oi-pagination');
 
   row(index: number) {
     return this.rows.nth(index);
@@ -49,11 +49,14 @@ describe('NorthListComponent', () => {
   let notificationService: MockObject<NotificationService>;
   let confirmationService: MockObject<ConfirmationService>;
   let modalService: MockModalService<AuditHistoryModalComponent>;
+  let northEditor: MockObject<NorthEditorService>;
 
   beforeEach(() => {
     northConnectorService = createMock(NorthConnectorService);
     notificationService = createMock(NotificationService);
     confirmationService = createMock(ConfirmationService);
+    northEditor = createMock(NorthEditorService);
+    northEditor.open.mockReturnValue(of(testData.north.list[0]));
 
     northConnectorService.list.mockReturnValue(of(testData.north.listLight));
     northConnectorService.start.mockReturnValue(of(undefined));
@@ -62,11 +65,12 @@ describe('NorthListComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         provideI18nTesting(),
-        provideRouter([{ path: 'north/create', component: EmptyRouteComponent }]),
+        provideRouter([]),
         provideModalTesting(),
         { provide: NorthConnectorService, useValue: northConnectorService },
         { provide: NotificationService, useValue: notificationService },
-        { provide: ConfirmationService, useValue: confirmationService }
+        { provide: ConfirmationService, useValue: confirmationService },
+        { provide: NorthEditorService, useValue: northEditor }
       ]
     });
     modalService = TestBed.inject(MockModalService);
@@ -81,11 +85,26 @@ describe('NorthListComponent', () => {
     await expect.element(tester.cell(0, 3)).toHaveTextContent('my file writer');
     await expect.element(tester.cell(1, 1)).toHaveTextContent('North 2');
     await expect.element(tester.row(0).getByRole('link', { name: 'View north connector details' })).toHaveAttribute('href', '/northId1');
-    await expect.element(tester.row(0).getByRole('link', { name: 'Edit north connector' })).toHaveAttribute('href', '/northId1/edit');
-    await expect
-      .element(tester.row(0).getByRole('link', { name: 'Duplicate north connector' }))
-      .toHaveAttribute('href', '/create?duplicate=northId1');
     await expect.element(tester.pagination).not.toBeInTheDocument();
+  });
+
+  test('should edit a connector in the editor, reloading the list once it is saved', async () => {
+    const tester = new NorthListComponentTester();
+    await expect.element(tester.rows).toHaveLength(testData.north.listLight.length);
+    northConnectorService.list.mockClear();
+
+    await tester.row(0).getByRole('button', { name: 'Edit north connector' }).click();
+
+    expect(northEditor.open).toHaveBeenCalledWith({ northId: 'northId1' });
+    await vi.waitFor(() => expect(northConnectorService.list).toHaveBeenCalled());
+  });
+
+  test('should duplicate a connector in the editor', async () => {
+    const tester = new NorthListComponentTester();
+
+    await tester.row(0).getByRole('button', { name: 'Duplicate north connector' }).click();
+
+    expect(northEditor.open).toHaveBeenCalledWith({ duplicateId: 'northId1' });
   });
 
   test('should display an empty list', async () => {
@@ -157,12 +176,12 @@ describe('NorthListComponent', () => {
     expect(northConnectorService.delete).not.toHaveBeenCalled();
   });
 
-  test('should navigate to the creation page', async () => {
+  test('should create a connector in the editor', async () => {
     const tester = new NorthListComponentTester();
 
     await tester.createButton.click();
 
-    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/north/create'));
+    expect(northEditor.open).toHaveBeenCalledWith();
   });
 
   test('should open the audit history modal with the north connector entity type and id', async () => {

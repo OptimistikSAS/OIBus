@@ -26,9 +26,8 @@ function samePassphraseValidator(passphraseForm: AbstractControl): ValidationErr
 }
 
 @Component({
-  selector: 'oib-export-certificate-modal',
+  selector: 'oi-export-certificate-modal',
   templateUrl: './export-certificate-modal.component.html',
-  styleUrl: './export-certificate-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslatePipe, ReactiveFormsModule, TranslateDirective, OI_FORM_VALIDATION_DIRECTIVES, SaveButtonComponent, NgbCollapse]
 })

@@ -12,7 +12,7 @@ import { DatetimePipe } from '../../datetime.pipe';
  * changed.
  */
 @Component({
-  selector: 'oib-server-identity',
+  selector: 'oi-server-identity',
   templateUrl: './server-identity.component.html',
   styleUrl: './server-identity.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

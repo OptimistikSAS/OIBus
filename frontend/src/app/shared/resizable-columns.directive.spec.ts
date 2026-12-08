@@ -12,7 +12,7 @@ import { KEYBOARD_RESIZE_STEP, MIN_COLUMN_WIDTH, ResizableColumnsDirective } fro
 @Component({
   template: `
     <div class="table-host">
-      <table [oibResizableColumns]="storageKey()">
+      <table [oiResizableColumns]="storageKey()">
         <thead>
           <tr>
             <th class="status-column"></th>
@@ -21,7 +21,7 @@ import { KEYBOARD_RESIZE_STEP, MIN_COLUMN_WIDTH, ResizableColumnsDirective } fro
             @if (showDescription()) {
               <th>Description</th>
             }
-            <th class="oib-actions-column-2"></th>
+            <th class="oi-actions-column-2"></th>
           </tr>
         </thead>
         <tbody>
@@ -51,7 +51,7 @@ import { KEYBOARD_RESIZE_STEP, MIN_COLUMN_WIDTH, ResizableColumnsDirective } fro
       padding: 0;
     }
     .status-column,
-    .oib-actions-column-2 {
+    .oi-actions-column-2 {
       width: 50px;
     }
   `,
@@ -106,9 +106,9 @@ describe('ResizableColumnsDirective', () => {
   test('should add a handle between the resizable columns only', async () => {
     // not on the status nor the actions columns, nor on the last resizable column (the actions are on its right)
     await expect.poll(() => tester.handles.elements().length).toBe(2);
-    expect(tester.headers[1].querySelector('.oib-column-resizer')).not.toBeNull();
-    expect(tester.headers[2].querySelector('.oib-column-resizer')).not.toBeNull();
-    expect(tester.headers[3].querySelector('.oib-column-resizer')).toBeNull();
+    expect(tester.headers[1].querySelector('.oi-column-resizer')).not.toBeNull();
+    expect(tester.headers[2].querySelector('.oi-column-resizer')).not.toBeNull();
+    expect(tester.headers[3].querySelector('.oi-column-resizer')).toBeNull();
     // the translated header keeps its handle
     expect(tester.headers[1].textContent).toBe('Yes');
     expect(tester.widths()).toEqual([50, 233, 233, 233, 50]);
@@ -120,7 +120,7 @@ describe('ResizableColumnsDirective', () => {
     tester.drag(0, 100);
 
     expect(tester.widths()).toEqual([50, 333, 133, 233, 50]);
-    expect(document.body.classList).not.toContain('oib-column-resizing');
+    expect(document.body.classList).not.toContain('oi-column-resizing');
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).map((share: number) => Math.round(share * 700))).toEqual([333, 133, 233]);
   });
 

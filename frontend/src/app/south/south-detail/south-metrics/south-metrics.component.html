@@ -1,11 +1,11 @@
 @if (manifestOrSouthConnectorTypeManifest()) {
   <!-- A section of the connector page -->
   @let metrics = connectorMetrics();
-  <section class="oib-panel">
-    <div class="oib-section-title">
+  <section class="oi-panel">
+    <div class="oi-section-title">
       <h5 translate="common.metrics" id="title"></h5>
       <span
-        class="oib-section-note"
+        class="oi-section-note"
         translate="south.monitoring.since"
         [translateParams]="{ date: metrics.metricsStart | datetime: 'mediumWithSeconds' }"
       ></span>
@@ -14,50 +14,50 @@
         <span translate="south.monitoring.reset-metrics"></span>
       </button>
     </div>
-    <dl class="oib-summary">
+    <dl class="oi-summary">
       <!-- number of values for point connectors -->
       @if (metrics.numberOfValuesRetrieved) {
-        <div class="oib-summary-entry">
+        <div class="oi-summary-entry">
           <dt translate="south.monitoring.number-of-values"></dt>
           <dd>{{ metrics.numberOfValuesRetrieved }}</dd>
         </div>
       }
       <!-- number of files for file connectors -->
       @if (metrics.numberOfFilesRetrieved) {
-        <div class="oib-summary-entry">
+        <div class="oi-summary-entry">
           <dt translate="south.monitoring.number-of-files"></dt>
           <dd>{{ metrics.numberOfFilesRetrieved }}</dd>
         </div>
       }
       @if (metrics.lastConnection !== null) {
-        <div class="oib-summary-entry">
+        <div class="oi-summary-entry">
           <dt translate="south.monitoring.last-connection"></dt>
           <dd>{{ metrics.lastConnection | datetime: 'mediumWithSeconds' }}</dd>
         </div>
       }
       @if (metrics.lastRunStart !== null) {
-        <div class="oib-summary-entry">
+        <div class="oi-summary-entry">
           <dt translate="south.monitoring.last-run-start"></dt>
           <dd>{{ metrics.lastRunStart | datetime: 'mediumWithSeconds' }}</dd>
         </div>
       }
       @if (metrics.lastRunDuration !== null) {
-        <div class="oib-summary-entry">
+        <div class="oi-summary-entry">
           <dt translate="south.monitoring.last-run-duration"></dt>
           <dd>{{ metrics.lastRunDuration | duration: 'short' }}</dd>
         </div>
       }
       @if (metrics.lastFileRetrieved !== null) {
-        <div class="oib-summary-entry oib-summary-wide">
+        <div class="oi-summary-entry oi-summary-wide">
           <dt translate="south.monitoring.last-file"></dt>
           <dd>{{ metrics.lastFileRetrieved }}</dd>
         </div>
       }
       @if (metrics.lastValueRetrieved; as lastValue) {
-        <div class="oib-summary-entry oib-summary-wide">
+        <div class="oi-summary-entry oi-summary-wide">
           <dt translate="south.monitoring.last-value"></dt>
           <dd>
-            <pre class="oib-summary-code">{{ lastValue | json }}</pre>
+            <pre class="oi-summary-code">{{ lastValue | json }}</pre>
           </dd>
         </div>
       }

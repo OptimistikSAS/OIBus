@@ -1,7 +1,7 @@
 import argon2 from 'argon2';
 import { Database } from 'better-sqlite3';
 
-import { Language, Page } from '../../../shared/model/common/types';
+import { Language, Page, Theme } from '../../../shared/model/common/types';
 import { UserSearchParam } from '../../../shared/model/domain/user.model';
 
 import { User, UserCommand } from '../../model/user.model';
@@ -11,7 +11,7 @@ import { generateRandomId } from '../../service/utils';
 const USERS_TABLE = 'users';
 const PAGE_SIZE = 50;
 const USER_COLUMNS =
-  'id, login, first_name, last_name, email, language, timezone, must_change_password, created_by, updated_by, created_at, updated_at';
+  'id, login, first_name, last_name, email, language, timezone, theme, must_change_password, created_by, updated_by, created_at, updated_at';
 
 const DEFAULT_USER: UserCommand = {
   login: 'admin',
@@ -19,7 +19,8 @@ const DEFAULT_USER: UserCommand = {
   lastName: null,
   email: null,
   language: 'en',
-  timezone: 'Europe/Paris'
+  timezone: 'Europe/Paris',
+  theme: 'light'
 };
 const DEFAULT_PASSWORD = 'pass';
 
@@ -122,8 +123,8 @@ export default class UserRepository {
     mustChangePassword = false
   ): User {
     const insertQuery =
-      `INSERT INTO ${USERS_TABLE} (id, login, password, first_name, last_name, email, language, timezone, must_change_password, created_by, updated_by, created_at, updated_at) ` +
-      `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
+      `INSERT INTO ${USERS_TABLE} (id, login, password, first_name, last_name, email, language, timezone, theme, must_change_password, created_by, updated_by, created_at, updated_at) ` +
+      `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
 
     const insertResult = this.database
       .prepare(insertQuery)
@@ -136,6 +137,7 @@ export default class UserRepository {
         command.email,
         command.language,
         command.timezone,
+        command.theme,
         +mustChangePassword,
         createdBy,
         createdBy
@@ -186,10 +188,10 @@ export default class UserRepository {
 
   update(id: string, command: UserCommand, updatedBy: string): void {
     const before = this.findById(id);
-    const queryUpdate = `UPDATE ${USERS_TABLE} SET login = ?, first_name = ?, last_name = ?, email = ?, language = ?, timezone = ? WHERE id = ?;`;
+    const queryUpdate = `UPDATE ${USERS_TABLE} SET login = ?, first_name = ?, last_name = ?, email = ?, language = ?, timezone = ?, theme = ? WHERE id = ?;`;
     this.database
       .prepare(queryUpdate)
-      .run(command.login, command.firstName, command.lastName, command.email, command.language, command.timezone, id);
+      .run(command.login, command.firstName, command.lastName, command.email, command.language, command.timezone, command.theme, id);
     const after = this.findById(id);
     this.auditService.record(
       'user',
@@ -244,6 +246,7 @@ export default class UserRepository {
       email: result.email || null,
       language: result.language as Language,
       timezone: result.timezone,
+      theme: result.theme as Theme,
       mustChangePassword: Boolean(result.must_change_password)
     };
   }

@@ -37,7 +37,7 @@ import PreviewWorkflowModalComponent from '../preview-workflow-modal/preview-wor
  * so there's no reason to hide it behind a toggle.
  */
 @Component({
-  selector: 'oib-workflow-run-history',
+  selector: 'oi-workflow-run-history',
   imports: [
     ResizableColumnsDirective,
     TranslateDirective,

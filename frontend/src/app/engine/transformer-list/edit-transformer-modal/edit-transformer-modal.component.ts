@@ -15,7 +15,7 @@ import { TransformerService } from '../../../services/transformer.service';
 import { ConfirmationService } from '../../../shared/confirmation.service';
 import { OI_FORM_VALIDATION_DIRECTIVES } from '../../../shared/form/form-validation-directives';
 import { ManifestAttributesArrayComponent } from '../../../shared/form/manifest-builder/manifest-attributes-array/manifest-attributes-array.component';
-import { OibCodeBlockComponent } from '../../../shared/form/oib-code-block/oib-code-block.component';
+import { OiCodeBlockComponent } from '../../../shared/form/oi-code-block/oi-code-block.component';
 import { OibusInputDataTypeEnumPipe } from '../../../shared/oibus-input-data-type-enum.pipe';
 import { OibusOutputDataTypeEnumPipe } from '../../../shared/oibus-output-data-type-enum.pipe';
 import { OIBusTransformerLanguageEnumPipe } from '../../../shared/oibus-transformer-language-enum.pipe';
@@ -24,7 +24,7 @@ import { UnsavedChangesConfirmationService } from '../../../shared/unsaved-chang
 import { TransformerTestComponent } from '../transformer-test/transformer-test.component';
 
 @Component({
-  selector: 'oib-edit-transformer-modal',
+  selector: 'oi-edit-transformer-modal',
   templateUrl: './edit-transformer-modal.component.html',
   styleUrl: './edit-transformer-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -32,7 +32,7 @@ import { TransformerTestComponent } from '../transformer-test/transformer-test.c
     ReactiveFormsModule,
     TranslateDirective,
     OI_FORM_VALIDATION_DIRECTIVES,
-    OibCodeBlockComponent,
+    OiCodeBlockComponent,
     SaveButtonComponent,
     OibusInputDataTypeEnumPipe,
     OibusOutputDataTypeEnumPipe,

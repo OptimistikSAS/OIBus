@@ -30,6 +30,7 @@ import { PaginationComponent } from '../shared/pagination/pagination.component';
 import { ResizableColumnsDirective } from '../shared/resizable-columns.directive';
 import { ObservableState } from '../shared/save-button/save-button.component';
 import { listParam, nextSort, pageParam, paramValue, sortParam, textParam, toggled, UrlState } from '../shared/url-state';
+import { HistoryQueryEditorService } from './history-query-editor.service';
 import { HISTORY_QUERY_STATUS_ICONS } from './history-query-status';
 
 const SORT_FIELDS = ['name', 'interval', 'southType', 'northType', 'createdAt', 'updatedAt'] as const;
@@ -50,7 +51,7 @@ const PARAMS = {
 const FIRST_PAGE = paramValue(PARAMS.page, 0);
 
 @Component({
-  selector: 'oib-history-query-list',
+  selector: 'oi-history-query-list',
   imports: [
     ResizableColumnsDirective,
     TranslateDirective,
@@ -81,6 +82,7 @@ export class HistoryQueryListComponent {
   private readonly historyQueryService = inject(HistoryQueryService);
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly urlState = inject(UrlState);
+  private readonly historyQueryEditor = inject(HistoryQueryEditorService);
 
   private readonly historyQueries = rxResource({ stream: () => this.historyQueryService.list() });
   /** The loaded history queries, null while loading */
@@ -152,6 +154,21 @@ export class HistoryQueryListComponent {
       this.states.set(historyQueryId, state);
     }
     return state;
+  }
+
+  /** Opens the editor on a new history query: once saved, it is shown on its page */
+  createHistoryQuery() {
+    this.historyQueryEditor.open().subscribe();
+  }
+
+  /** Opens the editor on a new history query, copying the given one: once saved, it is shown on its page */
+  duplicateHistoryQuery(historyQuery: HistoryQueryLightDTO) {
+    this.historyQueryEditor.open({ duplicateId: historyQuery.id }).subscribe();
+  }
+
+  /** Opens the editor on the given history query, the list being reloaded once it is saved */
+  editHistoryQuery(historyQuery: HistoryQueryLightDTO) {
+    this.historyQueryEditor.open({ historyQueryId: historyQuery.id }).subscribe(() => this.historyQueries.reload());
   }
 
   delete(historyQuery: HistoryQueryLightDTO) {

@@ -3,16 +3,10 @@
  * `min-width: 0` is what actually lets a flex child shrink below its content width, without which
  * `text-truncate` has no effect and the icons get pushed out of the cell's clipped box.
  */
-.oib-schedule-label {
+.oi-schedule-label {
   min-width: 0;
 }
 
 .group-column {
   width: 14rem;
-}
-
-.sort-button {
-  background: none;
-  border: none;
-  font-weight: bold;
 }

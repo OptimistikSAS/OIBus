@@ -14,9 +14,8 @@ import { FileSizePipe } from '../../shared/file-size.pipe';
 import { NotificationService } from '../../shared/notification.service';
 
 @Component({
-  selector: 'oib-north-metrics',
+  selector: 'oi-north-metrics',
   templateUrl: './north-metrics.component.html',
-  styleUrl: './north-metrics.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslateDirective, DatetimePipe, DurationPipe, FileSizePipe]
 })

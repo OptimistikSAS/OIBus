@@ -23,7 +23,7 @@ import { FilterGroup, ListFiltersComponent, translatedChips } from '../../shared
 import { LoadingSpinnerComponent } from '../../shared/loading-spinner/loading-spinner.component';
 import { ModalService } from '../../shared/modal.service';
 import { NotificationService } from '../../shared/notification.service';
-import { OibHelpComponent } from '../../shared/oib-help/oib-help.component';
+import { OiHelpComponent } from '../../shared/oi-help/oi-help.component';
 import { PaginationComponent } from '../../shared/pagination/pagination.component';
 import { pollMetrics, visibleTimer } from '../../shared/polling';
 import { ResizableColumnsDirective } from '../../shared/resizable-columns.directive';
@@ -87,11 +87,11 @@ function toUsage(usage: ScanModeUsage): Usage {
 }
 
 @Component({
-  selector: 'oib-scan-mode-list',
+  selector: 'oi-scan-mode-list',
   imports: [
     ResizableColumnsDirective,
     TranslateDirective,
-    OibHelpComponent,
+    OiHelpComponent,
     NgbTooltip,
     TranslatePipe,
     PaginationComponent,

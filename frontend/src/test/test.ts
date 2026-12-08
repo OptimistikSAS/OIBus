@@ -72,7 +72,7 @@ declare module 'vitest/browser' {
     getByCss(selector: string): Locator;
 
     /**
-     * Fill the date and time inputs in an oib-datetimepicker.
+     * Fill the date and time inputs in an oi-datetimepicker.
      * await page.getByCss('#start').fillWithDate('2024-12-25', '10', '30', '00');
      */
     fillWithDate(this: BrowserPage | Locator, date: LocalDate, hour?: string, minute?: string, second?: string): Promise<void>;
@@ -81,7 +81,7 @@ declare module 'vitest/browser' {
 
 interface CustomMatchers<R = unknown> {
   /**
-   * Check the date displayed by an oib-datetimepicker.
+   * Check the date displayed by an oi-datetimepicker.
    * expect(page.getByCss('#start')).toHaveDisplayedDate('2024-12-25 10:30:00');
    */
   toHaveDisplayedDate: (date: string) => R;

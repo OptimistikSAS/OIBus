@@ -8,6 +8,7 @@
       [class.modal-step-current]="current() === step"
       [class.modal-step-invalid]="invalid"
       [attr.aria-current]="current() === step ? 'step' : null"
+      [disabled]="lockedSteps().includes(step)"
       (click)="current.set(step)"
     >
       <span class="modal-step-number">

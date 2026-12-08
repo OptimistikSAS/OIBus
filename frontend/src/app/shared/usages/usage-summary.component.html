@@ -9,7 +9,7 @@
       (click)="showUsages()"
     >
       @for (entry of counts(); track entry.category) {
-        <span class="badge rounded-pill text-bg-light border">
+        <span class="badge rounded-pill bg-body-tertiary text-body border">
           <span [translate]="'usages.categories.' + entry.category"></span>
           <span class="ms-1">{{ entry.count }}</span>
         </span>

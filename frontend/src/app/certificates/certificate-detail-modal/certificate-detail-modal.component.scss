@@ -1,13 +1,11 @@
-@import '../../../common';
-
 // the certificate or the host key, in a light frame as the code of a transformer
-.oib-pem {
+.oi-pem {
   max-height: 12rem;
   overflow: auto;
   padding: 0.75rem 1rem;
-  border: 1px solid $lightGrey;
+  border: 1px solid var(--oib-color-border);
   border-radius: 0.5rem;
-  background-color: $veryLightGrey;
+  background-color: var(--oib-color-table-zebra);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

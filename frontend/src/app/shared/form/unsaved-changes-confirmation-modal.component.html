@@ -6,7 +6,7 @@
   <p>{{ 'common.unsaved-changes-message' | translate }}</p>
 </div>
 <div class="modal-footer">
-  <button type="button" class="btn btn-secondary" (click)="continueEditing()">
+  <button type="button" class="btn btn-cancel" (click)="continueEditing()">
     {{ 'common.continue-editing' | translate }}
   </button>
   <button type="button" class="btn btn-danger" (click)="leaveWithoutSaving()">

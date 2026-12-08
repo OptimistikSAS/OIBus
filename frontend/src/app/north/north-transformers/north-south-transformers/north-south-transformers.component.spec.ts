@@ -114,7 +114,7 @@ describe('NorthSouthTransformersComponent', () => {
   test('should wait for the south to be loaded', async () => {
     const tester = new NorthSouthTransformersComponentTester([], false, null);
 
-    await expect.element(tester.root.getByCss('oib-loading-spinner')).toBeInTheDocument();
+    await expect.element(tester.root.getByCss('oi-loading-spinner')).toBeInTheDocument();
 
     tester.fixture.componentRef.setInput('southConnector', southConnector);
     await expect.element(tester.groups).toHaveLength(2);

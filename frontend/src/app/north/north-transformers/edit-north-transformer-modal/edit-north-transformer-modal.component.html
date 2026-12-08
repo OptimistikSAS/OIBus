@@ -2,7 +2,7 @@
   <h4 class="modal-title" translate="north.transformers.choose-transformer-modal.title"></h4>
   <button type="button" class="btn-close" [attr.aria-label]="'common.close' | translate" (click)="cancel()"></button>
 </div>
-<oib-modal-steps
+<oi-modal-steps
   [steps]="steps.steps"
   [(current)]="steps.current"
   [invalidSteps]="steps.invalid()"
@@ -18,7 +18,7 @@
         <div class="row">
           @if (presetSource()) {
             <div [class]="form.controls.source.value.dataSourceType === 'oibus-api' ? 'col-8' : 'col-12'">
-              <h5 class="oib-section-title" translate="north.transformers.source"></h5>
+              <h5 class="oi-section-title" translate="north.transformers.source"></h5>
               <div class="transformer-source" id="transformer-source">
                 @if (form.controls.source.value.south; as south) {
                   @if (south.enabled) {
@@ -44,7 +44,7 @@
             </div>
           } @else {
             <div [class]="form.controls.source.value.dataSourceType === 'oibus-api' ? 'col-8' : 'col-12'">
-              <h5 class="oib-section-title"><label class="mb-0" for="source" translate="north.transformers.source"></label></h5>
+              <h5 class="oi-section-title"><label class="mb-0" for="source" translate="north.transformers.source"></label></h5>
               <select formControlName="source" class="form-select mb-2 mr-sm-2" id="source" [compareWith]="compareSource">
                 <option [ngValue]="{ dataSourceType: null, south: null }"></option>
 
@@ -158,7 +158,7 @@
             </div>
           }
           @if ((selectionType() === 'items' || excludeItems()) && southConnector(); as southConnector) {
-            <oib-item-checklist
+            <oi-item-checklist
               [items]="southConnector.items"
               [groups]="southConnector.groups"
               [scanModes]="scanModes()"
@@ -211,7 +211,7 @@
         }
 
         <!-- 3. The transformer: configured from scratch, or copied from another North or history query -->
-        <h5 class="oib-section-title" translate="north.transformers.list.transformer"></h5>
+        <h5 class="oi-section-title" translate="north.transformers.list.transformer"></h5>
         @if (mode() === 'create') {
           <div class="d-flex flex-wrap gap-1 mb-2" role="group" [attr.aria-label]="'north.transformers.list.transformer' | translate">
             <button
@@ -269,7 +269,7 @@
                     @if (transformer.type === 'custom') {
                       <span class="badge text-bg-secondary" translate="configuration.oibus.manifest.transformers.custom"></span>
                     }
-                    <span class="badge text-bg-light border">{{
+                    <span class="badge bg-body-tertiary text-body border">{{
                       'enums.oibus-output-data-type.' + transformer.outputType | translate
                     }}</span>
                   </span>
@@ -300,7 +300,7 @@
         } @else {
           <div class="row mb-2">
             <div class="col-12">
-              <oib-select-existing-transformer
+              <oi-select-existing-transformer
                 [sourceKind]="creationMode() === 'from-north' ? 'north' : 'history-query'"
                 [supportedOutputTypes]="supportedOutputTypes()"
                 [dataType]="sourceDataType()"
@@ -316,9 +316,9 @@
       <div [hidden]="steps.current() !== 'options'" id="step-options">
         @if (manifest(); as manifest) {
           @if (manifest.attributes.length) {
-            <h5 class="oib-section-title" translate="north.transformers.modal.step.options"></h5>
+            <h5 class="oi-section-title" translate="north.transformers.modal.step.options"></h5>
             <ng-container formGroupName="options">
-              <oib-oibus-object-form-control
+              <oi-oibus-object-form-control
                 [scanModes]="scanModes()"
                 [certificates]="certificates()"
                 [group]="form.controls.options"
@@ -338,7 +338,7 @@
     <!-- 2. Options, tried out right away: the test panel has its own form, so it sits outside the transformer one -->
     <div [hidden]="steps.current() !== 'options'" class="mt-4" id="step-options-test">
       @if (form.controls.transformer.value) {
-        <oib-north-transformer-test
+        <oi-north-transformer-test
           [transformer]="form.controls.transformer.value"
           [options]="form.controls.options.value"
           [itemSource]="transformerTestSource()"
@@ -376,11 +376,11 @@
           translate="north.transformers.modal.review-no-changes"
         ></div>
       }
-      <h5 class="oib-section-title" translate="north.transformers.modal.step.source"></h5>
-      <oib-oibus-settings-summary id="source-summary" [settings]="summary.source" [previous]="saved?.source ?? null" />
+      <h5 class="oi-section-title" translate="north.transformers.modal.step.source"></h5>
+      <oi-oibus-settings-summary id="source-summary" [settings]="summary.source" [previous]="saved?.source ?? null" />
       @if (summary.options.length) {
-        <h5 class="oib-section-title" translate="north.transformers.modal.step.options"></h5>
-        <oib-oibus-settings-summary id="options-summary" [settings]="summary.options" [previous]="saved?.options ?? null" />
+        <h5 class="oi-section-title" translate="north.transformers.modal.step.options"></h5>
+        <oi-oibus-settings-summary id="options-summary" [settings]="summary.options" [previous]="saved?.options ?? null" />
       }
     </div>
   }
@@ -400,15 +400,15 @@
     }
   </div>
   <div class="btn-group">
+    <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-button"></button>
     @if (canSave()) {
       <button
         type="submit"
-        [oib-save-button]="state"
+        [oi-save-button]="state"
         form="choose-transformer-form"
         [translationKey]="directSave() ? 'common.save' : 'common.ok'"
         [iconClass]="directSave() ? 'fa-floppy-disk' : 'fa-check'"
       ></button>
     }
-    <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-button"></button>
   </div>
 </div>

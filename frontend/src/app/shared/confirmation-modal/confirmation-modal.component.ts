@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
@@ -6,7 +7,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 @Component({
   templateUrl: './confirmation-modal.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe],
+  imports: [TranslatePipe, NgTemplateOutlet],
   styleUrl: './confirmation-modal.component.scss'
 })
 export class ConfirmationModalComponent {

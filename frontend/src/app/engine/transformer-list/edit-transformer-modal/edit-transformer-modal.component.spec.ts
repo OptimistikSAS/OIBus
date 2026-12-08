@@ -27,7 +27,7 @@ class EditTransformerModalComponentTester {
   readonly language = this.root.getByLabelText('Language');
   readonly languageDisclaimer = this.root.getByText('Select a programming language first.');
   readonly editor = this.root.getByCss('#custom-code .cm-content');
-  readonly testPanel = this.root.getByCss('oib-transformer-test');
+  readonly testPanel = this.root.getByCss('oi-transformer-test');
   readonly saveButton = this.root.getByRole('button', { name: 'Save' });
   readonly cancelButton = this.root.getByRole('button', { name: 'Cancel' });
 }

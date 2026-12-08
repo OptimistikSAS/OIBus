@@ -1,29 +1,170 @@
-$blue: #86a2b2;
-$electricBlue: #009ee0;
-$yellow: #fabb00;
-$orange: #ffd65d;
-$lightOrange: #ffde7d;
-$veryLightGrey: #f1f4f8;
-$lightGrey: #e1e8ec;
-$mediumGrey: #d2dce2;
-$darkGrey: #2c3c45;
-$new-link-color: #5b7c8f;
+// The values of the design system (see design-tokens.scss for the CSS custom properties), as SCSS variables: the names the
+// component styles use, then Bootstrap's own, so that its components are built with them.
 
-$orange: #f5bb51;
-$lightOrange: #ffdb81;
+// --- names used by the component styles, mapped onto the design system ---
+$blue: #8291a7; // blue-grey: the outline of secondary actions, muted glyphs
+$electricBlue: #1578a4; // accent: creates, saves, selects, focuses
+$yellow: #fabb00; // brand: the logo mark and "you are here"
+$orange: #e3a900; // brand yellow, one step darker
+$lightOrange: #fef3d0; // brand yellow tint
+$veryLightGrey: #f1f4f8; // zebra rows, quiet bands
+$lightGrey: #e3e5e7; // rules inside a block
+$mediumGrey: #d5dbe2; // rules that must show on a zebra band, light borders
+$darkGrey: #283539; // navy: the rail, structural text
+$new-link-color: #5f6770; // secondary ink
 $selectedColor: $lightOrange;
 $simpleLinkColor: $darkGrey;
-$simpleLinkHoverColor: $orange;
+$simpleLinkHoverColor: $electricBlue;
 
-$font-family-base: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-$body-color: #333333;
-$link-color: #627187;
+// --- Bootstrap ---
+$primary: $electricBlue;
+$secondary: #4a5768;
+$success: #0e7a4f;
+$info: $electricBlue;
+$warning: $yellow;
+$danger: #c62828;
+$light: #f4f5f6;
+$dark: $darkGrey;
+$green: $success;
+$red: $danger;
+
+$font-family-sans-serif: Roboto, Helvetica, Arial, sans-serif;
+$font-family-monospace: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+$font-family-base: $font-family-sans-serif;
+$font-size-base: 1rem; // 13.5px, set on html in styles.scss
+$font-weight-semibold: 500;
+$headings-font-weight: 700;
+$body-color: #16181a;
+$body-secondary-color: #5f6770;
+$border-color: #e3e5e7;
+$link-color: #12698f;
 $link-decoration: none;
-$link-hover-color: $orange;
-$link-hover-decoration: none;
+$link-hover-color: #115e80;
+$link-hover-decoration: underline;
 $toast-font-size: inherit;
 
+$border-radius: 8px;
+$border-radius-sm: 6px;
+$border-radius-lg: 10px;
+$border-radius-xl: 10px;
+$border-radius-pill: 999px;
+$enable-shadows: false;
+$box-shadow: none;
+$box-shadow-sm: none;
+
+$focus-ring-width: 2px;
+$focus-ring-opacity: 1;
+$focus-ring-color: rgba($electricBlue, 0.25);
+
+$input-btn-padding-y: 0.5rem;
+$input-btn-padding-x: 0.875rem;
+$input-btn-padding-y-sm: 0.25rem;
+$input-btn-padding-x-sm: 0.625rem;
+$input-btn-font-size-sm: 12.5px;
+$input-border-color: var(--oib-color-border-input);
+$input-focus-border-color: $electricBlue;
+$input-focus-box-shadow: 0 0 0 3px rgba($electricBlue, 0.18);
+$input-placeholder-color: var(--oib-color-ink-placeholder);
+$input-disabled-bg: var(--oib-color-surface-sunken);
+$form-select-focus-box-shadow: $input-focus-box-shadow;
+$form-check-input-border: 1px solid var(--oib-color-border-input);
+$form-check-input-checked-bg-color: $electricBlue;
+$form-check-input-checked-border-color: $electricBlue;
+$form-check-input-focus-box-shadow: $input-focus-box-shadow;
+$form-switch-color: #858d95;
+$form-label-margin-bottom: 4px;
+$form-label-font-size: 12.5px;
+$form-label-font-weight: 500;
+$form-label-color: var(--oib-color-ink-700);
+$form-text-font-size: 12.5px;
+$form-text-color: var(--oib-color-ink-500);
+$form-feedback-invalid-color: $danger;
+$btn-font-weight: 500;
+$btn-focus-box-shadow: 0 0 0 2px rgba($electricBlue, 0.35);
+
+$component-active-bg: $electricBlue;
+$component-active-color: #ffffff;
+
+$table-cell-padding-y: 0.5rem;
+$table-cell-padding-x: 0.75rem;
+$table-cell-padding-y-sm: 0.25rem;
+$table-color: var(--oib-color-ink-900);
+$table-striped-bg: var(--oib-color-table-zebra);
+$table-hover-bg: var(--oib-color-table-row-hover);
+$table-border-color: var(--oib-color-border);
+$table-th-font-weight: 700;
+
+$modal-content-border-width: 0;
+$modal-content-border-radius: 10px;
+$modal-content-box-shadow-xs: var(--oib-shadow-dialog);
+$modal-content-box-shadow-sm-up: $modal-content-box-shadow-xs;
+$modal-backdrop-bg: #16181a;
+$modal-backdrop-opacity: 0.34;
+$modal-header-border-color: var(--oib-color-border);
+$modal-footer-border-color: var(--oib-color-border);
+$modal-header-padding: 18px 24px 12px;
+$modal-inner-padding: 16px 24px;
+$modal-md: 600px;
+$modal-lg: 800px;
+
+$dropdown-border-width: 0;
+$dropdown-border-radius: 10px;
+$dropdown-box-shadow: var(--oib-shadow-popover);
+$dropdown-link-hover-bg: var(--oib-color-surface-hover);
+$dropdown-link-active-bg: var(--oib-color-accent-tint);
+$dropdown-link-active-color: var(--oib-color-accent-ink);
+$popover-border-color: var(--oib-color-border-card);
+$popover-border-radius: 10px;
+$popover-box-shadow: var(--oib-shadow-popover);
+$tooltip-bg: var(--oib-color-tooltip);
+$tooltip-color: #ffffff;
+$tooltip-border-radius: 6px;
+$tooltip-font-size: 12.5px;
+$tooltip-padding-y: 4px;
+$tooltip-padding-x: 8px;
+$tooltip-opacity: 1;
+
+$badge-font-size: 12px;
+$badge-font-weight: 500;
+$badge-padding-y: 0.25em;
+$badge-padding-x: 0.6em;
+$badge-border-radius: 999px;
+
+$alert-border-radius: 8px;
+$alert-padding-y: 10px;
+$alert-padding-x: 14px;
+$toast-border-radius: 8px;
+$progress-border-radius: 999px;
+
+$pagination-border-radius: 6px;
+$pagination-active-bg: $yellow;
+$pagination-active-color: $darkGrey;
+$pagination-active-border-color: $yellow;
+
 $enable-validation-icons: false;
+
+// The dark theme (data-bs-theme="dark" on the page, see ThemeService): the values of the dark tokens (design-tokens.scss), for
+// the variables Bootstrap computes colors from
+$body-color-dark: #e4eaed;
+$body-bg-dark: #1c2529;
+$body-secondary-color-dark: #9baab1;
+$body-secondary-bg-dark: #2a363c;
+$body-tertiary-color-dark: #8c9ba0;
+$body-tertiary-bg-dark: #12181b;
+$body-emphasis-color-dark: #e4eaed;
+$border-color-dark: #46585f;
+$border-color-translucent-dark: rgba(110, 131, 140, 0.4);
+$headings-color-dark: inherit;
+$link-color-dark: #4daed5;
+$link-hover-color-dark: #6fc0e0;
+$form-select-indicator-color-dark: #c2ccd1;
+$form-switch-color-dark: #ffffff;
+$form-valid-color-dark: #5cc594;
+$form-valid-border-color-dark: #3fa97a;
+$form-invalid-color-dark: #ec8484;
+$form-invalid-border-color-dark: #d13b3b;
+// the light ones: the tertiary ground of the badges and blocks (bg-body-tertiary)
+$body-tertiary-bg: #f4f5f6;
 
 @import 'bootstrap/scss/functions';
 @import 'bootstrap/scss/variables';

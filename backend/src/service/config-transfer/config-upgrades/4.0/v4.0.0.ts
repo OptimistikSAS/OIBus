@@ -2406,6 +2406,10 @@ export const upgrade: ConfigUpgrade = {
     groupProxySettings(config);
     forEachNorth(config, null, north => addFolderMaxSizes((north.settings as JsonObject).caching as JsonObject | undefined));
     forEachHistoryQuery(config, null, settings => addFolderMaxSizes(settings.caching as JsonObject | undefined));
+    // the users keep the light theme they had (mirrors `addUserTheme` in the entity migration)
+    for (const user of asObjects(config.users)) {
+      setMissing(user.settings as JsonObject, 'theme', 'light');
+    }
 
     return config;
   }

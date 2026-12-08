@@ -27,9 +27,8 @@ export interface ServerTrustOptions {
 }
 
 @Component({
-  selector: 'oib-test-connection-result-modal',
+  selector: 'oi-test-connection-result-modal',
   templateUrl: './test-connection-result-modal.component.html',
-  styleUrl: './test-connection-result-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslatePipe, TranslateDirective, ServerIdentityComponent]
 })

@@ -57,14 +57,14 @@ class SouthItemTestComponentTester {
   readonly root = page.elementLocator(this.fixture.nativeElement);
   // runs the test, and cancels it while it runs
   readonly testButton = this.root.getByCss('#test-item');
-  readonly dateRange = this.root.getByCss('oib-date-range-selector');
+  readonly dateRange = this.root.getByCss('oi-date-range-selector');
   readonly transformerSelect = this.root.getByLabelText('Transformer', { exact: true });
   readonly pipelineTransformer = this.root.getByCss('.pipeline-transformer');
   readonly optionsSummary = this.root.getByCss('.pipeline-options');
   readonly info = this.root.getByCss('.alert-primary');
   readonly error = this.root.getByCss('.alert-danger');
   readonly durations = this.root.getByText(/Connection: \d+ ms/);
-  readonly result = this.root.getByCss('oib-transformer-test-result');
+  readonly result = this.root.getByCss('oi-transformer-test-result');
   readonly hideSettingsButton = this.root.getByRole('button', { name: 'Hide settings' });
   readonly settingsSummary = this.root.getByCss('#expand-settings');
   readonly outdatedNotice = this.root.getByCss('#outdated-result');

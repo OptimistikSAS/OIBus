@@ -14,9 +14,8 @@ import { DurationPipe } from '../../../shared/duration.pipe';
 import { NotificationService } from '../../../shared/notification.service';
 
 @Component({
-  selector: 'oib-south-metrics',
+  selector: 'oi-south-metrics',
   templateUrl: './south-metrics.component.html',
-  styleUrl: './south-metrics.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslateDirective, DatetimePipe, DurationPipe, JsonPipe]
 })

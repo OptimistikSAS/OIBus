@@ -1,6 +1,6 @@
 <!-- On the edit pages, a section of the page under a section title; elsewhere (e.g. the detail pages), a box -->
 @if (layout() === 'section') {
-  <div class="oib-section-title">
+  <div class="oi-section-title">
     <h5 translate="history-query.transformers.title" id="title"></h5>
     <button
       type="button"
@@ -8,12 +8,12 @@
       (click)="addTransformer($event)"
       translate="history-query.transformers.add"
     ></button>
-    <oib-help [url]="helpUrl" />
+    <oi-help [url]="helpUrl" />
   </div>
   <ng-container [ngTemplateOutlet]="list" />
 } @else {
-  <oib-box>
-    <ng-template oibBoxTitle>
+  <oi-box>
+    <ng-template oiBoxTitle>
       <div class="d-flex justify-content-between align-items-center">
         <div>
           <span translate="history-query.transformers.title" id="title"></span>
@@ -21,27 +21,27 @@
         <div>
           <button
             type="button"
-            class="btn btn-primary btn-sm oib-box-btn"
+            class="btn btn-primary btn-sm oi-box-btn"
             (click)="addTransformer($event)"
             translate="history-query.transformers.add"
           ></button>
-          <oib-help [url]="helpUrl" />
+          <oi-help [url]="helpUrl" />
         </div>
       </div>
     </ng-template>
     <ng-container [ngTemplateOutlet]="list" />
-  </oib-box>
+  </oi-box>
 }
 
 <ng-template #list>
   @if (transformersWithOptions().length) {
     <div class="mb-3 px-2">
-      <table class="table table-sm table-hover oib-table" oibResizableColumns="history-query-transformers">
+      <table class="table table-sm table-hover oi-table" oiResizableColumns="history-query-transformers">
         <thead class="light">
           <tr>
             <th translate="north.transformers.source"></th>
             <th translate="history-query.transformers.transformer"></th>
-            <th class="oib-actions-column-3"></th>
+            <th class="oi-actions-column-3"></th>
           </tr>
         </thead>
         <tbody>
@@ -66,7 +66,7 @@
                   <span>{{ transformerWithOptions.transformer.name }}</span>
                 }
               </td>
-              <td class="oib-actions">
+              <td class="oi-actions">
                 <button
                   type="button"
                   class="btn btn-link edit-transformer"
@@ -107,7 +107,7 @@
     <p class="text-muted" id="no-transformer" translate="history-query.transformers.none"></p>
   } @else {
     <div>
-      <div class="mb-3 oib-grey-container" id="no-transformer" translate="history-query.transformers.none"></div>
+      <div class="mb-3 oi-grey-container" id="no-transformer" translate="history-query.transformers.none"></div>
     </div>
   }
 </ng-template>

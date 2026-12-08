@@ -59,7 +59,7 @@ const toItemLight = (item: SouthConnectorItemDTO): ItemLightDTO => ({
  * North transformers section, through the outputs.
  */
 @Component({
-  selector: 'oib-north-south-transformers',
+  selector: 'oi-north-south-transformers',
   templateUrl: './north-south-transformers.component.html',
   styleUrl: '../routing-rows.scss',
   imports: [FormsModule, TranslateDirective, TranslatePipe, NgbTooltip, LoadingSpinnerComponent, PaginationComponent],

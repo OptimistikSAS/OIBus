@@ -18,9 +18,8 @@ import {
  * change page instead, which can't be left without changing it.
  */
 @Component({
-  selector: 'oib-change-password-modal',
+  selector: 'oi-change-password-modal',
   templateUrl: './change-password-modal.component.html',
-  styleUrl: './change-password-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslatePipe, TranslateDirective, NgbCollapse, ReactiveFormsModule, ChangePasswordFieldsComponent]
 })

@@ -76,7 +76,7 @@ function isTrustedCertificate(certificate: CertificateDTO): boolean {
 }
 
 @Component({
-  selector: 'oib-register-oibus-modal',
+  selector: 'oi-register-oibus-modal',
   templateUrl: './register-oibus-modal.component.html',
   styleUrl: './register-oibus-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

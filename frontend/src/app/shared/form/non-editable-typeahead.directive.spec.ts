@@ -11,7 +11,7 @@ import { NonEditableTypeaheadDirective } from './non-editable-typeahead.directiv
 import { provideNgbConfigTesting } from './oi-ngb-testing';
 
 @Component({
-  selector: 'oib-test-non-editable-typeahead-component',
+  selector: 'oi-test-non-editable-typeahead-component',
   template: `
     <input aria-label="Non editable" [ngbTypeahead]="search" [formControl]="nonEditable" [editable]="false" />
     <input aria-label="Editable" [ngbTypeahead]="search" [formControl]="editable" />

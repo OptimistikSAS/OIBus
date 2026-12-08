@@ -101,7 +101,7 @@ class EditNorthTransformerModalComponentTester {
   readonly optionsStep = this.root.getByCss('#modal-step-options');
   readonly okButton = this.root.getByRole('button', { name: 'OK' });
   readonly cancelButton = this.root.getByRole('button', { name: 'Cancel' });
-  readonly testPanel = this.root.getByCss('oib-north-transformer-test');
+  readonly testPanel = this.root.getByCss('oi-north-transformer-test');
 
   prepareForCreation(supportedOutputTypes: Array<string> = ['mqtt']) {
     this.component.prepareForCreation(

@@ -19,7 +19,7 @@ import { BreadcrumbComponent } from './breadcrumb.component';
 
 /** The breadcrumb is displayed by the root component, above the router outlet */
 @Component({
-  template: `<oib-breadcrumb /><router-outlet />`,
+  template: `<oi-breadcrumb /><router-outlet />`,
   imports: [BreadcrumbComponent, RouterOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -28,19 +28,13 @@ class TestComponent {}
 const routes: Routes = [
   '',
   'north',
-  'north/create',
   'north/:northId',
-  'north/:northId/edit',
   'north/:northId/cache',
   'south',
-  'south/create',
   'south/:southId',
-  'south/:southId/edit',
   'south/:southId/workflows/:workflowId/history',
   'history-queries',
-  'history-queries/create',
   'history-queries/:historyQueryId',
-  'history-queries/:historyQueryId/edit',
   'history-queries/:historyQueryId/cache',
   'engine',
   'engine/edit',
@@ -49,8 +43,7 @@ const routes: Routes = [
   'engine/transformers',
   'certificates',
   'monitoring/logs',
-  'about',
-  'user-settings'
+  'about'
 ].map(path => ({ path, component: EmptyRouteComponent }));
 
 class BreadcrumbComponentTester {
@@ -115,22 +108,16 @@ describe('BreadcrumbComponent', () => {
 
   test.each([
     { url: '/north', expected: ['North'] },
-    { url: '/north/create', expected: ['North', 'Create'] },
     { url: `/north/${north.id}`, expected: ['North', `${north.name} (console)`] },
-    { url: `/north/${north.id}/edit`, expected: ['North', `${north.name} (console)`, 'Edit'] },
     { url: `/north/${north.id}/cache`, expected: ['North', `${north.name} (console)`, 'Cache'] },
     { url: '/south', expected: ['South'] },
-    { url: '/south/create', expected: ['South', 'Create'] },
     { url: `/south/${south.id}`, expected: ['South', `${south.name} (${south.type})`] },
-    { url: `/south/${south.id}/edit`, expected: ['South', `${south.name} (${south.type})`, 'Edit'] },
     {
       url: `/south/${south.id}/workflows/workflow-1/history`,
       expected: ['South', `${south.name} (${south.type})`, 'Reactor discovery', 'Run history']
     },
     { url: '/history-queries', expected: ['History'] },
-    { url: '/history-queries/create', expected: ['History', 'Create'] },
     { url: `/history-queries/${historyQuery.id}`, expected: ['History', historyQuery.name] },
-    { url: `/history-queries/${historyQuery.id}/edit`, expected: ['History', historyQuery.name, 'Edit'] },
     { url: `/history-queries/${historyQuery.id}/cache`, expected: ['History', historyQuery.name, 'Cache'] },
     { url: '/engine', expected: ['Engine'] },
     { url: '/engine/edit', expected: ['Engine', 'Edit engine settings'] },
@@ -139,8 +126,7 @@ describe('BreadcrumbComponent', () => {
     { url: '/engine/transformers', expected: ['Engine', 'Custom Transformers'] },
     { url: '/certificates', expected: ['Engine', 'Certificates'] },
     { url: '/monitoring/logs', expected: ['Monitoring'] },
-    { url: '/about', expected: ['About'] },
-    { url: '/user-settings', expected: ['Settings'] }
+    { url: '/about', expected: ['About'] }
   ])('should show the breadcrumb of $url', async ({ url, expected }) => {
     await createAt(url);
 
@@ -167,8 +153,8 @@ describe('BreadcrumbComponent', () => {
     await createAt('/north');
     await expectBreadcrumbTexts(['North']);
 
-    await TestBed.inject(Router).navigateByUrl('/south/create');
-    await expectBreadcrumbTexts(['South', 'Create']);
+    await TestBed.inject(Router).navigateByUrl(`/south/${south.id}`);
+    await expectBreadcrumbTexts(['South', `${south.name} (${south.type})`]);
 
     await TestBed.inject(Router).navigateByUrl('/');
     await expect.element(tester.breadcrumbItems).toHaveLength(0);
@@ -221,7 +207,7 @@ describe('BreadcrumbComponent', () => {
   });
 
   test('should link the breadcrumb to the list', async () => {
-    await createAt('/north/create');
+    await createAt(`/north/${north.id}`);
 
     await tester.breadcrumbLinks.nth(0).click();
 

@@ -33,7 +33,7 @@ class TransformerListComponentTester {
   readonly noTransformer = this.root.getByText('No Custom Transformer', { exact: true });
   readonly noMatch = this.root.getByCss('#no-matching-transformer');
   readonly resetFilters = this.root.getByRole('button', { name: 'Reset filters' });
-  readonly pagination = this.root.getByCss('oib-pagination');
+  readonly pagination = this.root.getByCss('oi-pagination');
   readonly nameSort = this.root.getByRole('button', { name: 'Name' });
   readonly updatedAtSort = this.root.getByRole('button', { name: 'Updated on' });
 

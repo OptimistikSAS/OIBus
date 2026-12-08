@@ -18,7 +18,7 @@ const usages: Array<Usage> = [
 ];
 
 @Component({
-  template: `<oib-usage-summary [usages]="usages()" [unavailable]="unavailable()" name="Every minute" />`,
+  template: `<oi-usage-summary [usages]="usages()" [unavailable]="unavailable()" name="Every minute" />`,
   imports: [UsageSummaryComponent],
   changeDetection: ChangeDetectionStrategy.OnPush
 })

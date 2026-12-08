@@ -37,7 +37,7 @@ Configuration worth knowing (`vitest-base.config.ts`):
 | Helper                                                         | Location                                                                | Purpose                                                         |
 | -------------------------------------------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------- |
 | `getByCss(selector)`                                           | `src/test/test.ts`                                                      | Locator extension to query by CSS selector                      |
-| `fillWithDate(date, h, m, s)` / `toHaveDisplayedDate(text)`    | `src/test/test.ts`                                                      | Fill / assert an `oib-datetimepicker`                           |
+| `fillWithDate(date, h, m, s)` / `toHaveDisplayedDate(text)`    | `src/test/test.ts`                                                      | Fill / assert an `oi-datetimepicker`                           |
 | `createMock(Type, overrides?)` / `MockObject<T>`               | `src/test/vitest-create-mock.ts`                                        | Mock where every method is a `vi.fn()`; overrides set fields    |
 | `stubRoute({ params, queryParams })`                           | `src/test/vitest-create-mock.ts`                                        | Stub `ActivatedRoute` (observables and snapshot)                |
 | `testData`                                                     | `src/test/test-data.ts`                                                 | Fixtures typed with the API DTOs                                |
@@ -157,7 +157,7 @@ And in components (enforced by ESLint):
   refreshed when it changes. A template that reads control state directly (`control.value`, `control.enabled`…)
   changed from outside the component (a sibling control, a parent patching the form) reads it through
   `trackControl()` (`src/app/shared/form/tracked-control.ts`).
-- an object passed to an `OnPush` child (e.g. a page given to `oib-pagination`) must be replaced, not mutated.
+- an object passed to an `OnPush` child (e.g. a page given to `oi-pagination`) must be replaced, not mutated.
 
 ### Routed components
 

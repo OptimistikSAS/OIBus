@@ -23,7 +23,7 @@
         </div>
       }
       <div class="pipeline-actions ms-auto">
-        <ng-content select="[oibPipelineActions]" />
+        <ng-content select="[oiPipelineActions]" />
       </div>
     </div>
   }
@@ -51,7 +51,7 @@
           </div>
         }
       </div>
-      <oib-item-test-result
+      <oi-item-test-result
         #rawView
         [compact]="true"
         (availableDisplayModes)="rawModes.set($event)"
@@ -81,7 +81,7 @@
             </div>
           }
         </div>
-        <oib-item-test-result
+        <oi-item-test-result
           #outputView
           [compact]="true"
           (availableDisplayModes)="outputModes.set($event)"

@@ -6,10 +6,10 @@ import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
-import { ModalService } from './modal.service';
+import { dismissModalsGuard, ModalService } from './modal.service';
 import { noAnimation } from './test-utils';
 
-@Component({ selector: 'oib-test-modal-component', template: 'Hello', changeDetection: ChangeDetectionStrategy.OnPush })
+@Component({ selector: 'oi-test-modal-component', template: 'Hello', changeDetection: ChangeDetectionStrategy.OnPush })
 class TestModalComponent {
   readonly activeModal = inject(NgbActiveModal);
 }
@@ -69,5 +69,66 @@ describe('ModalService', () => {
 
     await expect(firstValueFrom(modal.result)).rejects.toBe('not confirmed');
     await expect.element(dialog).not.toBeInTheDocument();
+  });
+
+  describe('dismissAll', () => {
+    test('should dismiss the open modals, the last opened first', async () => {
+      const first = modalService.open(TestModalComponent);
+      const second = modalService.open(TestModalComponent);
+      const dismissed: Array<string> = [];
+      first.result.subscribe({ complete: () => dismissed.push('first') });
+      second.result.subscribe({ complete: () => dismissed.push('second') });
+
+      await expect(modalService.dismissAll()).resolves.toBe(true);
+
+      await vi.waitFor(() => expect(dismissed).toEqual(['second', 'first']));
+      await expect.element(dialog).not.toBeInTheDocument();
+    });
+
+    test('should ask each modal once before dismissing it', async () => {
+      const beforeDismiss = vi.fn(() => Promise.resolve(true));
+      const modal = modalService.open(TestModalComponent, { beforeDismiss });
+
+      await expect(modalService.dismissAll()).resolves.toBe(true);
+
+      expect(beforeDismiss).toHaveBeenCalledTimes(1);
+      await expect(firstValueFrom(modal.result, { defaultValue: 'dismissed' })).resolves.toBe('dismissed');
+    });
+
+    test('should leave open the modal refusing to be dismissed, and the ones under it', async () => {
+      const under = vi.fn(() => true);
+      let refuse = true;
+      modalService.open(TestModalComponent, { beforeDismiss: under });
+      modalService.open(TestModalComponent, { beforeDismiss: () => !refuse });
+
+      await expect(modalService.dismissAll()).resolves.toBe(false);
+
+      expect(under).not.toHaveBeenCalled();
+      expect(document.querySelectorAll('ngb-modal-window')).toHaveLength(2);
+      // let the modals be dismissed after the test
+      refuse = false;
+    });
+
+    test('should not ask the modals already closed', async () => {
+      const beforeDismiss = vi.fn(() => true);
+      const modal = modalService.open(TestModalComponent, { beforeDismiss });
+      modal.componentInstance.activeModal.close('result');
+      await firstValueFrom(modal.result);
+
+      await expect(modalService.dismissAll()).resolves.toBe(true);
+
+      expect(beforeDismiss).not.toHaveBeenCalled();
+    });
+
+    test('should let a page be left only once its modals are dismissed', async () => {
+      let refuse = true;
+      modalService.open(TestModalComponent, { beforeDismiss: () => !refuse });
+
+      const canLeave = TestBed.runInInjectionContext(() => dismissModalsGuard(null!, null!));
+
+      await expect(canLeave).resolves.toBe(false);
+      refuse = false;
+      await expect(TestBed.runInInjectionContext(() => dismissModalsGuard(null!, null!))).resolves.toBe(true);
+    });
   });
 });

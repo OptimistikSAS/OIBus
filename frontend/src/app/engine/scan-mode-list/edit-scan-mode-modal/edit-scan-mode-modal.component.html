@@ -69,7 +69,7 @@
         <label class="form-label" for="interval-value" translate="engine.scan-mode.interval"></label>
         <div class="input-group">
           <input type="number" min="1" step="1" formControlName="value" id="interval-value" class="form-control" />
-          <select formControlName="unit" id="interval-unit" class="form-select oib-interval-unit">
+          <select formControlName="unit" id="interval-unit" class="form-select oi-interval-unit">
             @for (unit of intervalUnits; track unit) {
               <option [ngValue]="unit">{{ 'engine.scan-mode.interval-unit.' + unit | translate }}</option>
             }
@@ -106,7 +106,7 @@
     </div>
 
     @if (value.activationWindowEnabled) {
-      <div class="oib-grey-container" id="activation-window-section" formGroupName="activationWindow">
+      <div class="oi-grey-container" id="activation-window-section" formGroupName="activationWindow">
         <!-- Date range -->
         <div class="form-group">
           <div class="fw-bold mb-2">
@@ -115,16 +115,11 @@
           </div>
           <div class="row g-2">
             <div class="col">
-              <oib-datetimepicker
-                formControlName="start"
-                id="window-start"
-                label="engine.scan-mode.date-range-from"
-                [timezone]="timezone"
-              />
+              <oi-datetimepicker formControlName="start" id="window-start" label="engine.scan-mode.date-range-from" [timezone]="timezone" />
               @if (value.activationWindow.start) {
                 <button
                   type="button"
-                  class="btn btn-link btn-sm px-0 oib-clear-bound"
+                  class="btn btn-link btn-sm px-0 oi-clear-bound"
                   id="clear-window-start"
                   (click)="clearWindowBound('start')"
                   translate="engine.scan-mode.clear-bound"
@@ -132,11 +127,11 @@
               }
             </div>
             <div class="col">
-              <oib-datetimepicker formControlName="end" id="window-end" label="engine.scan-mode.date-range-to" [timezone]="timezone" />
+              <oi-datetimepicker formControlName="end" id="window-end" label="engine.scan-mode.date-range-to" [timezone]="timezone" />
               @if (value.activationWindow.end) {
                 <button
                   type="button"
-                  class="btn btn-link btn-sm px-0 oib-clear-bound"
+                  class="btn btn-link btn-sm px-0 oi-clear-bound"
                   id="clear-window-end"
                   (click)="clearWindowBound('end')"
                   translate="engine.scan-mode.clear-bound"
@@ -152,7 +147,7 @@
             <span translate="engine.scan-mode.days-of-week"></span>
             <span class="text-muted fw-normal ms-1" translate="engine.scan-mode.days-of-week-hint"></span>
           </div>
-          <oib-day-of-week-selector formControlName="daysOfWeek" id="days-of-week" />
+          <oi-day-of-week-selector formControlName="daysOfWeek" id="days-of-week" />
         </div>
 
         <!-- Time of day -->
@@ -170,12 +165,12 @@
               <label class="form-label" for="time-end" translate="engine.scan-mode.time-end"></label>
               <input type="time" formControlName="timeEnd" id="time-end" class="form-control" />
               @if (isOvernight()) {
-                <span class="oib-overnight-badge" id="overnight-badge" [ngbTooltip]="'engine.scan-mode.tooltips.overnight' | translate"
+                <span class="oi-overnight-badge" id="overnight-badge" [ngbTooltip]="'engine.scan-mode.tooltips.overnight' | translate"
                   >+1</span
                 >
               }
             </div>
-            <div class="col-auto text-muted pb-2 oib-window-timezone" id="window-timezone">{{ timezone }}</div>
+            <div class="col-auto text-muted pb-2 oi-window-timezone" id="window-timezone">{{ timezone }}</div>
           </div>
           <val-errors [control]="form.controls.activationWindow" />
         </div>
@@ -200,7 +195,7 @@
 </div>
 <div class="modal-footer">
   <div class="btn-group">
-    <button type="submit" [oib-save-button]="state" form="form"></button>
     <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-button"></button>
+    <button type="submit" [oi-save-button]="state" form="form"></button>
   </div>
 </div>

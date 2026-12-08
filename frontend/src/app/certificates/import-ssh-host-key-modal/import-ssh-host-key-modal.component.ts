@@ -16,7 +16,7 @@ import { UnsavedChangesConfirmationService } from '../../shared/unsaved-changes-
  * Adds the host key of an SSH server to the store, as a trusted entry: from a `.pub` file or a line of a `known_hosts` file
  */
 @Component({
-  selector: 'oib-import-ssh-host-key-modal',
+  selector: 'oi-import-ssh-host-key-modal',
   templateUrl: './import-ssh-host-key-modal.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, TranslateDirective, TranslatePipe, OI_FORM_VALIDATION_DIRECTIVES, SaveButtonComponent]

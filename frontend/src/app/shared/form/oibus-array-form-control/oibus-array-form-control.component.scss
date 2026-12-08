@@ -1,9 +1,7 @@
-@import '../../../../common';
-
 .btn-link-bold {
-  color: $darkGrey;
+  color: var(--oib-color-secondary-ink-strong);
   &:hover {
-    color: $yellow;
+    color: var(--oib-color-accent);
   }
 }
 
@@ -14,8 +12,8 @@
 // An array in the sections layout: a frame holding its title, its actions and its elements, set apart from the fields around it
 .array-group {
   margin: 0.75rem 0 1rem;
-  border: 1px solid $mediumGrey;
-  border-radius: 0.75rem;
+  border: 1px solid var(--oib-color-border-strong);
+  border-radius: var(--oib-radius-md);
 
   .table {
     margin-bottom: 0;
@@ -29,7 +27,7 @@
     th {
       font-size: 0.8125rem;
       font-weight: 600;
-      color: $new-link-color;
+      color: var(--oib-color-ink-500);
     }
   }
 }
@@ -43,8 +41,8 @@
   align-items: center;
   gap: 0.5rem;
   padding: 0.5rem 0.75rem;
-  background-color: $veryLightGrey;
-  border-bottom: 1px solid $mediumGrey;
+  background-color: var(--oib-color-table-zebra);
+  border-bottom: 1px solid var(--oib-color-border-strong);
   // the frame does not clip its content, which would hide the menu of the actions
   border-radius: 0.75rem 0.75rem 0 0;
 }
@@ -53,5 +51,5 @@
   margin-right: auto;
   font-size: 0.9375rem;
   font-weight: 700;
-  color: $darkGrey;
+  color: var(--oib-color-secondary-ink-strong);
 }

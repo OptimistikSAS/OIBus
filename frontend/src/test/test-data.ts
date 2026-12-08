@@ -2151,6 +2151,7 @@ const userList: Array<UserDTO> = [
     email: null,
     language: 'en',
     timezone: 'Europe/Paris',
+    theme: 'light',
     friendlyName: 'Admin',
     mustChangePassword: false,
     createdBy: {
@@ -2172,6 +2173,7 @@ const userList: Array<UserDTO> = [
     email: 'email',
     language: 'fr',
     timezone: 'Europe/Paris',
+    theme: 'dark',
     friendlyName: 'first name last name (secondUser)',
     mustChangePassword: false,
     createdBy: {
@@ -2193,7 +2195,8 @@ const userCommand: UserCommandDTO = {
   lastName: 'last name',
   email: 'another-user@mail.com',
   language: 'en',
-  timezone: 'Europe/Paris'
+  timezone: 'Europe/Paris',
+  theme: 'system'
 };
 
 const customTransformerList: Array<CustomTransformerDTO> = [

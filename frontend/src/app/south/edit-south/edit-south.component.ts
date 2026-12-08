@@ -1,10 +1,20 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, forwardRef, inject, signal, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  forwardRef,
+  inject,
+  InjectionToken,
+  Injector,
+  signal,
+  viewChild
+} from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormControl, FormGroup, NonNullableFormBuilder, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
 
-import { NgbDropdownItem, NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
+import { NgbActiveModal, NgbDropdownItem, NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { combineLatest, first, firstValueFrom, map, Observable, of, Subject, switchMap, tap } from 'rxjs';
 
@@ -25,10 +35,10 @@ import { CertificateService } from '../../services/certificate.service';
 import { ConfigurationWorkflowService } from '../../services/configuration-workflow.service';
 import { ScanModeService } from '../../services/scan-mode.service';
 import { SouthConnectorService } from '../../services/south-connector.service';
-import { BackNavigationDirective } from '../../shared/back-navigation.directives';
 import { ConfirmationService } from '../../shared/confirmation.service';
 import { ConnectorChoiceComponent, createConnectorChoiceForm } from '../../shared/connector-choice/connector-choice.component';
 import { DocsUrlService } from '../../shared/docs-url.service';
+import { DismissibleEditor, openEditorModal } from '../../shared/editor-modal';
 import { ExploreButtonComponent } from '../../shared/explore-button/explore-button.component';
 import { ExportItemModalComponent } from '../../shared/export-item-modal/export-item-modal.component';
 import { findItemIndex } from '../../shared/find-item-index';
@@ -53,13 +63,12 @@ import { ModalService } from '../../shared/modal.service';
 import { ModalStepsComponent } from '../../shared/modal-steps/modal-steps.component';
 import { submitsOnEnter, WizardSteps } from '../../shared/modal-steps/wizard-steps';
 import { NotificationService } from '../../shared/notification.service';
-import { OibHelpComponent } from '../../shared/oib-help/oib-help.component';
+import { OiHelpComponent } from '../../shared/oi-help/oi-help.component';
 import { OIBusSouthTypeEnumPipe } from '../../shared/oibus-south-type-enum.pipe';
 import { ObservableState, SaveButtonComponent } from '../../shared/save-button/save-button.component';
 import { FormServerTrustService } from '../../shared/server-trust/form-server-trust.service';
 import { reviewServerIdentity } from '../../shared/server-trust/server-trust-modal/server-trust-modal.component';
 import { TestConnectionResultModalComponent } from '../../shared/test-connection-result-modal/test-connection-result-modal.component';
-import { CanComponentDeactivate } from '../../shared/unsaved-changes.guard';
 import { UnsavedChangesConfirmationService } from '../../shared/unsaved-changes-confirmation.service';
 import EditSouthItemModalComponent from '../south-items/edit-south-item-modal/edit-south-item-modal.component';
 import { ImportSouthItemsModalComponent } from '../south-items/import-south-items-modal/import-south-items-modal.component';
@@ -88,10 +97,30 @@ interface SouthConnectorChoice {
   type: string | null;
 }
 
-/** Whether the page opens on a new connector whose type is to choose: not given by the url, nor by a duplicated connector */
-function choosesConnector(route: ActivatedRoute): boolean {
-  const { paramMap, queryParamMap } = route.snapshot;
-  return !paramMap.get('southId') && !['duplicate', 'type'].some(key => queryParamMap.get(key));
+/** What the editor opens on: an existing connector to edit, or a new one, created from a duplicated connector, a type, or the choice of either */
+export interface SouthEdition {
+  /** The connector to edit */
+  southId?: string;
+  /** The connector a new one duplicates */
+  duplicateId?: string;
+  /** The type of a new connector */
+  type?: string;
+}
+
+/** What the south connector editor opens on, given by whoever opens it (see openSouthEditor) */
+export const SOUTH_EDITION = new InjectionToken<SouthEdition>('SOUTH_EDITION');
+
+/** Whether the editor opens on a new connector whose type is to choose: not given by the opener, nor by a duplicated connector */
+function choosesConnector(edition: SouthEdition): boolean {
+  return !edition.southId && !edition.duplicateId && !edition.type;
+}
+
+/**
+ * Opens the south connector editor in a modal, on an existing connector or a new one: the returned observable emits the saved
+ * connector, or completes without emitting when the modal is dismissed.
+ */
+export function openSouthEditor(modalService: ModalService, injector: Injector, edition: SouthEdition): Observable<SouthConnectorDTO> {
+  return openEditorModal(modalService, injector, EditSouthComponent, [{ provide: SOUTH_EDITION, useValue: edition }]);
 }
 
 /** The connector as summed up in the Review step */
@@ -116,15 +145,14 @@ type SouthConnectorForm = FormGroup<{
 }>;
 
 @Component({
-  selector: 'oib-edit-south',
+  selector: 'oi-edit-south',
   imports: [
     EnabledSelectorComponent,
     NgTemplateOutlet,
     TranslateDirective,
     ...formDirectives,
     SaveButtonComponent,
-    BackNavigationDirective,
-    OibHelpComponent,
+    OiHelpComponent,
     OIBusSouthTypeEnumPipe,
     OIBusObjectFormControlComponent,
     TranslatePipe,
@@ -149,7 +177,7 @@ type SouthConnectorForm = FormGroup<{
     }
   ]
 })
-export class EditSouthComponent implements CanComponentDeactivate {
+export class EditSouthComponent implements DismissibleEditor {
   private readonly southConnectorService = inject(SouthConnectorService);
   private readonly configurationWorkflowService = inject(ConfigurationWorkflowService);
   private readonly fb = inject(NonNullableFormBuilder);
@@ -159,8 +187,8 @@ export class EditSouthComponent implements CanComponentDeactivate {
   private readonly certificateService = inject(CertificateService);
   private readonly modalService = inject(ModalService);
   private readonly translateService = inject(TranslateService);
-  private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
+  private readonly activeModal = inject(NgbActiveModal);
+  private readonly edition = inject(SOUTH_EDITION);
   private readonly unsavedChangesConfirmation = inject(UnsavedChangesConfirmationService);
   private readonly docsUrlService = inject(DocsUrlService);
   private readonly destroyRef = inject(DestroyRef);
@@ -171,7 +199,7 @@ export class EditSouthComponent implements CanComponentDeactivate {
   readonly itemSectionHelpUrl = this.docsUrlService.resolve('guide/south-connectors/common-settings#item-section');
 
   readonly mode = signal<'create' | 'edit'>('create');
-  readonly choosesConnector = choosesConnector(this.route);
+  readonly choosesConnector = choosesConnector(this.edition);
   /** The existing connector or the type of a new connector, chosen in the first step */
   readonly connectorForm = createConnectorChoiceForm(this.fb, false);
   readonly southTypes = signal<Array<SouthType>>([]);
@@ -202,7 +230,8 @@ export class EditSouthComponent implements CanComponentDeactivate {
   readonly steps = new WizardSteps<SouthConnectorStep>(
     this.choosesConnector ? ['connector', ...SOUTH_CONNECTOR_STEPS] : SOUTH_CONNECTOR_STEPS,
     step => this.stepControls(step),
-    this.formEvent
+    this.formEvent,
+    this.choosesConnector
   );
   /** A new connector is saved from the last step, an edited one from any step */
   readonly canSave = computed(() => this.mode() === 'edit' || this.steps.isLast());
@@ -297,27 +326,24 @@ export class EditSouthComponent implements CanComponentDeactivate {
       this.scanModeService.list().pipe(first()),
       this.certificateService.list().pipe(first()),
       this.southConnectorService.list(),
-      this.choosesConnector ? this.southConnectorService.getSouthTypes() : of([]),
-      this.route.paramMap,
-      this.route.queryParamMap
+      this.choosesConnector ? this.southConnectorService.getSouthTypes() : of([])
     ])
       .pipe(
-        switchMap(([scanModes, certificates, southConnectors, southTypes, params, queryParams]) => {
+        switchMap(([scanModes, certificates, southConnectors, southTypes]) => {
           this.loadedScanModes.set(scanModes);
           this.loadedCertificates.set(certificates);
           this.existingSouthConnectors.set(southConnectors);
           this.southTypes.set(southTypes);
 
-          const paramSouthId = params.get('southId');
-          if (paramSouthId) {
+          if (this.edition.southId) {
             this.mode.set('edit');
-            return this.southConnectorService.findById(paramSouthId).pipe(this.state.pendingUntilFinalization());
+            return this.southConnectorService.findById(this.edition.southId).pipe(this.state.pendingUntilFinalization());
           }
           this.mode.set('create');
-          // the connector is chosen in the first step, unless the url gives it
+          // the connector is chosen in the first step, unless the opener gives it
           const choice$: Observable<SouthConnectorChoice> = this.choosesConnector
             ? this.connectorChoice
-            : of({ duplicateId: queryParams.get('duplicate'), type: queryParams.get('type') });
+            : of({ duplicateId: this.edition.duplicateId ?? null, type: this.edition.type ?? null });
           return choice$.pipe(switchMap(choice => this.loadConnector(choice)));
         }),
         switchMap(southConnector => {
@@ -483,11 +509,16 @@ export class EditSouthComponent implements CanComponentDeactivate {
     }
   }
 
-  canDeactivate(): Observable<boolean> | boolean {
+  canDismiss(): boolean | Promise<boolean> {
     if (this.form()?.dirty || this.connectorForm.dirty) {
-      return this.unsavedChangesConfirmation.confirmUnsavedChanges();
+      return firstValueFrom(this.unsavedChangesConfirmation.confirmUnsavedChanges(), { defaultValue: false });
     }
     return true;
+  }
+
+  /** Closes the editor, once the user confirms losing the unsaved changes */
+  cancel() {
+    this.activeModal.dismiss();
   }
 
   /** Creates or updates the connector, giving it as saved */
@@ -524,9 +555,7 @@ export class EditSouthComponent implements CanComponentDeactivate {
         switchMap(() => this.createOrUpdateSouthConnector(this.formSouthConnectorCommand)),
         this.state.pendingUntilFinalization()
       )
-      .subscribe(southConnector => {
-        this.router.navigate(['/south', southConnector.id]);
-      });
+      .subscribe(southConnector => this.activeModal.close(southConnector));
   }
 
   /** Pressing Enter in a field submits the form, whether the Save button shows or not */

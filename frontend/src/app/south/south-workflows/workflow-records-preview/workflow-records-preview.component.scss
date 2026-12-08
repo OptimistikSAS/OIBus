@@ -1,5 +1,3 @@
-@import '../../../../common';
-
 .records-table-container {
   max-height: 20rem;
 }
@@ -33,10 +31,10 @@
 // The global `.btn-link` rule (styles.scss) is white, for the dark box titles: the button of a processed field stands out,
 // the others are muted (`.text-muted`)
 .process-field {
-  color: $electricBlue;
+  color: var(--oib-color-accent);
 
   &:hover,
   &:focus {
-    color: $darkGrey;
+    color: var(--oib-color-secondary-ink-strong);
   }
 }

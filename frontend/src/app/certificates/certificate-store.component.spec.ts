@@ -179,7 +179,7 @@ describe('CertificateStoreComponent', () => {
     certificateService.list.mockReturnValue(new Subject<Array<CertificateDTO>>());
     const tester = await createTester();
 
-    await expect.element(tester.root.getByCss('oib-loading-spinner')).toBeInTheDocument();
+    await expect.element(tester.root.getByCss('oi-loading-spinner')).toBeInTheDocument();
   });
 
   test('should sort by update date, and show who updated each certificate', async () => {
@@ -229,7 +229,7 @@ describe('CertificateStoreComponent', () => {
     const tester = await createTester();
     await expect.element(tester.rows).toHaveLength(20);
 
-    await tester.root.getByCss('oib-pagination').getByRole('link', { name: '2' }).click();
+    await tester.root.getByCss('oi-pagination').getByRole('link', { name: '2' }).click();
 
     await vi.waitFor(() => expect(queryParams()).toEqual({ page: '1' }));
     await expect.element(tester.rows).toHaveLength(5);

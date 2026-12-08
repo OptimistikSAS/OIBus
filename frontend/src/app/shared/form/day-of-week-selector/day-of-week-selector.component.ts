@@ -19,11 +19,11 @@ interface DayOption {
  * Usage:
  *
  * ```
- * <oib-day-of-week-selector formControlName="daysOfWeek" />
+ * <oi-day-of-week-selector formControlName="daysOfWeek" />
  * ```
  */
 @Component({
-  selector: 'oib-day-of-week-selector',
+  selector: 'oi-day-of-week-selector',
   templateUrl: './day-of-week-selector.component.html',
   styleUrl: './day-of-week-selector.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

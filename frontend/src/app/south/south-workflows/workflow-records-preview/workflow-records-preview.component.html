@@ -54,6 +54,6 @@
     </table>
   </div>
   @if (page().totalPages > 1) {
-    <oib-pagination class="d-flex justify-content-end" [page]="page()" (pageChanged)="changePage($event)" />
+    <oi-pagination class="d-flex justify-content-end" [page]="page()" (pageChanged)="changePage($event)" />
   }
 }

@@ -7,12 +7,24 @@
 </div>
 <div class="modal-footer">
   <div class="btn-group">
-    <!-- Confirming what destroys something stands out in red, declining being the quiet action -->
-    <button type="button" class="btn" [class]="danger() ? 'btn-danger' : 'btn-cancel'" (click)="activeModal.close()" id="yes-button">
-      {{ yes() }}
-    </button>
-    <button type="button" class="btn" [class]="danger() ? 'btn-cancel' : 'btn-primary'" (click)="activeModal.dismiss()" id="no-button">
-      {{ no() }}
-    </button>
+    <ng-template #yesButton>
+      <button type="button" class="btn" [class]="danger() ? 'btn-danger' : 'btn-cancel'" (click)="activeModal.close()" id="yes-button">
+        {{ yes() }}
+      </button>
+    </ng-template>
+    <ng-template #noButton>
+      <button type="button" class="btn" [class]="danger() ? 'btn-cancel' : 'btn-primary'" (click)="activeModal.dismiss()" id="no-button">
+        {{ no() }}
+      </button>
+    </ng-template>
+    <!-- The quiet action comes first: confirming what destroys something stands out in red, declining being the quiet action;
+    otherwise declining is the main action -->
+    @if (danger()) {
+      <ng-container [ngTemplateOutlet]="noButton" />
+      <ng-container [ngTemplateOutlet]="yesButton" />
+    } @else {
+      <ng-container [ngTemplateOutlet]="yesButton" />
+      <ng-container [ngTemplateOutlet]="noButton" />
+    }
   </div>
 </div>

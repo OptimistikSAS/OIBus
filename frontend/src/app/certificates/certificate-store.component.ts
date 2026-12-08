@@ -25,7 +25,7 @@ import { FilterChip, FilterGroup, ListFiltersComponent, translatedChips } from '
 import { LoadingSpinnerComponent } from '../shared/loading-spinner/loading-spinner.component';
 import { ModalService } from '../shared/modal.service';
 import { NotificationService } from '../shared/notification.service';
-import { OibHelpComponent } from '../shared/oib-help/oib-help.component';
+import { OiHelpComponent } from '../shared/oi-help/oi-help.component';
 import { PaginationComponent } from '../shared/pagination/pagination.component';
 import { ResizableColumnsDirective } from '../shared/resizable-columns.directive';
 import {
@@ -87,13 +87,13 @@ const FILTERS: ReadonlyArray<FilterName> = ['purpose', 'format', 'status', 'vali
  * and their validity
  */
 @Component({
-  selector: 'oib-certificate-store',
+  selector: 'oi-certificate-store',
   imports: [
     ResizableColumnsDirective,
     TranslateDirective,
     TranslatePipe,
     DatetimePipe,
-    OibHelpComponent,
+    OiHelpComponent,
     NgbTooltip,
     PaginationComponent,
     CertificateKeyPipe,

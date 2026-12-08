@@ -11,19 +11,19 @@ import { MultiSelectOptionDirective } from './multi-select-option.directive';
  * Usage:
  *
  * ```
- * <oib-multi-select formControlName="users" placeholder="Choose a user">
+ * <oi-multi-select formControlName="users" placeholder="Choose a user">
  *   @for (user of users; track user.id) {
- *    <oib-multi-select-option [value]="user.id" [label]="user.name">
+ *    <oi-multi-select-option [value]="user.id" [label]="user.name">
  *   }
- *   </oib-multi-select-option>
- * </oib-multi-select>
+ *   </oi-multi-select-option>
+ * </oi-multi-select>
  * ```
  *
  * An `isSmall` input allows to create the small Bootstrap version (`custom-select-sm`).
  * This input is optional and `false` by default.
  */
 @Component({
-  selector: 'oib-multi-select',
+  selector: 'oi-multi-select',
   templateUrl: './multi-select.component.html',
   styleUrl: './multi-select.component.scss',
   providers: [

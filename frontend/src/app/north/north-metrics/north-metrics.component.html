@@ -1,11 +1,11 @@
 @if (manifestOrNorthConnectorTypeManifest()) {
   <!-- A section of the connector page -->
   @let metrics = connectorMetrics();
-  <section class="oib-panel">
-    <div class="oib-section-title">
+  <section class="oi-panel">
+    <div class="oi-section-title">
       <h5 translate="common.metrics" id="title"></h5>
       <span
-        class="oib-section-note"
+        class="oi-section-note"
         translate="north.monitoring.since"
         [translateParams]="{ date: metrics.metricsStart | datetime: 'mediumWithSeconds' }"
       ></span>
@@ -14,61 +14,61 @@
         <span translate="north.monitoring.reset-metrics"></span>
       </button>
     </div>
-    <dl class="oib-summary">
+    <dl class="oi-summary">
       @if (metrics.lastConnection; as lastConnection) {
-        <div class="oib-summary-entry">
+        <div class="oi-summary-entry">
           <dt translate="north.monitoring.last-connection"></dt>
           <dd>{{ lastConnection | datetime: 'mediumWithSeconds' }}</dd>
         </div>
       }
       @if (metrics.lastRunStart; as lastRunStart) {
-        <div class="oib-summary-entry">
+        <div class="oi-summary-entry">
           <dt translate="north.monitoring.last-run"></dt>
           <dd>{{ lastRunStart | datetime: 'mediumWithSeconds' }}</dd>
         </div>
       }
       @if (metrics.lastRunDuration !== null) {
-        <div class="oib-summary-entry">
+        <div class="oi-summary-entry">
           <dt translate="north.monitoring.last-run-duration"></dt>
           <dd>{{ metrics.lastRunDuration | duration: 'short' }}</dd>
         </div>
       }
       <!-- the sizes of the cache, the errors and the archive now, and what went through them since the metrics started -->
-      <div class="oib-summary-entry">
+      <div class="oi-summary-entry">
         <dt translate="north.monitoring.cache-size-title"></dt>
         <dd>
           {{ metrics.currentCacheSize | fileSize }}
           <div
-            class="oib-summary-note"
+            class="oi-summary-note"
             translate="north.monitoring.cache-size-note"
             [translateParams]="{ totalCached: metrics.contentCachedSize | fileSize, totalSent: metrics.contentSentSize | fileSize }"
           ></div>
         </dd>
       </div>
-      <div class="oib-summary-entry">
+      <div class="oi-summary-entry">
         <dt translate="north.monitoring.error-size-title"></dt>
         <dd>
           {{ metrics.currentErrorSize | fileSize }}
           <div
-            class="oib-summary-note"
+            class="oi-summary-note"
             translate="north.monitoring.error-size-note"
             [translateParams]="{ totalSize: metrics.contentErroredSize | fileSize }"
           ></div>
         </dd>
       </div>
-      <div class="oib-summary-entry">
+      <div class="oi-summary-entry">
         <dt translate="north.monitoring.archive-size-title"></dt>
         <dd>
           {{ metrics.currentArchiveSize | fileSize }}
           <div
-            class="oib-summary-note"
+            class="oi-summary-note"
             translate="north.monitoring.archive-size-note"
             [translateParams]="{ totalSize: metrics.contentArchivedSize | fileSize }"
           ></div>
         </dd>
       </div>
       @if (metrics.lastContentSent; as lastContentSent) {
-        <div class="oib-summary-entry oib-summary-wide">
+        <div class="oi-summary-entry oi-summary-wide">
           <dt translate="north.monitoring.last-content-sent"></dt>
           <dd>{{ lastContentSent }}</dd>
         </div>

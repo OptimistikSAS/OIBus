@@ -27,15 +27,15 @@
     <div class="border rounded p-3">
       <div class="d-flex">
         <div class="flex-grow-1">
-          <oib-datetimepicker formControlName="startTime" [label]="startLabel()" />
+          <oi-datetimepicker formControlName="startTime" [label]="startLabel()" />
           <val-errors controlName="startTime" />
         </div>
         <!-- Wrapper skips past the label row, then centers the icon inside exactly one form-control height -->
         <div class="range-arrow">
-          <i class="fa-solid fa-arrow-right oib-fa-arrow" aria-hidden="true"></i>
+          <i class="fa-solid fa-arrow-right oi-fa-arrow" aria-hidden="true"></i>
         </div>
         <div class="flex-grow-1">
-          <oib-datetimepicker formControlName="endTime" [label]="endLabel()" />
+          <oi-datetimepicker formControlName="endTime" [label]="endLabel()" />
           <val-errors controlName="endTime" />
         </div>
       </div>

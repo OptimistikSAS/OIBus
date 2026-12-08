@@ -34,10 +34,12 @@ import { NotificationService } from '../../shared/notification.service';
 import { METRICS_REFRESH_INTERVAL_MS } from '../../shared/polling';
 import { ServerTrustModalComponent } from '../../shared/server-trust/server-trust-modal/server-trust-modal.component';
 import { TestConnectionResultModalComponent } from '../../shared/test-connection-result-modal/test-connection-result-modal.component';
+import { ThemeService } from '../../shared/theme.service';
 import { emptyPage } from '../../shared/utils/page.utils';
 import { WindowService } from '../../shared/window.service';
 import EditWorkflowModalComponent from '../../south/south-workflows/edit-workflow-modal/edit-workflow-modal.component';
 import { ExploreWizardResult } from '../../south/south-workflows/edit-workflow-modal/explore-wizard';
+import { HistoryQueryEditorService } from '../history-query-editor.service';
 import { EditHistoryQueryItemModalComponent } from '../history-query-items/edit-history-query-item-modal/edit-history-query-item-modal.component';
 import { ImportHistoryQueryItemsModalComponent } from '../history-query-items/import-history-query-items-modal/import-history-query-items-modal.component';
 import { HistoryQueryDetailComponent } from './history-query-detail.component';
@@ -46,7 +48,7 @@ class HistoryQueryDetailComponentTester {
   readonly fixture = TestBed.createComponent(HistoryQueryDetailComponent);
   readonly root = page.elementLocator(this.fixture.nativeElement);
   readonly title = this.root.getByRole('heading', { level: 1 });
-  readonly metrics = this.root.getByCss('oib-history-metrics');
+  readonly metrics = this.root.getByCss('oi-history-metrics');
   readonly items = this.root.getByCss('tr.south-item');
   readonly exploreButton = this.root.getByRole('button', { name: 'Explore' });
   readonly testNorthButton = this.root.getByCss('#test-connection-north');
@@ -60,7 +62,7 @@ class HistoryQueryDetailComponentTester {
   readonly exportButton = this.root.getByCss('#export-items');
   readonly importButton = this.root.getByCss('#import-button');
   readonly deleteAllButton = this.root.getByCss('#delete-all');
-  readonly searchItems = this.root.getByCss('oib-item-table').getByRole('textbox', { name: 'Search' });
+  readonly searchItems = this.root.getByCss('oi-item-table').getByRole('textbox', { name: 'Search' });
   readonly statusFilter = this.root.getByRole('combobox', { name: 'Status' });
   readonly selectAllButton = this.root.getByRole('button', { name: 'Select all' });
   readonly unselectAllButton = this.root.getByRole('button', { name: 'Unselect all' });
@@ -101,6 +103,7 @@ describe('HistoryQueryDetailComponent', () => {
   let northConnectorService: MockObject<NorthConnectorService>;
   let notificationService: MockObject<NotificationService>;
   let confirmationService: MockObject<ConfirmationService>;
+  let historyQueryEditor: MockObject<HistoryQueryEditorService>;
 
   beforeEach(() => {
     historyQuery = structuredClone(testData.historyQueries.list[0]);
@@ -114,6 +117,7 @@ describe('HistoryQueryDetailComponent', () => {
     const logService = createMock(LogService);
     notificationService = createMock(NotificationService);
     confirmationService = createMock(ConfirmationService);
+    historyQueryEditor = createMock(HistoryQueryEditorService);
 
     historyQueryService.findById.mockImplementation(() => of(historyQuery));
     historyQueryService.getMetrics.mockReturnValue(of(testData.historyQueries.metrics));
@@ -144,7 +148,10 @@ describe('HistoryQueryDetailComponent', () => {
         { provide: LogService, useValue: logService },
         { provide: NotificationService, useValue: notificationService },
         { provide: ConfirmationService, useValue: confirmationService },
-        { provide: WindowService, useValue: createMock(WindowService, { languageToUse: () => 'en' }) }
+        { provide: HistoryQueryEditorService, useValue: historyQueryEditor },
+        { provide: WindowService, useValue: createMock(WindowService, { languageToUse: () => 'en' }) },
+        // the window is mocked: the charts get the light theme
+        { provide: ThemeService, useValue: createMock(ThemeService, { dark: signal(false) }) }
       ]
     });
   });
@@ -163,6 +170,19 @@ describe('HistoryQueryDetailComponent', () => {
     await expect.element(tester.items).toHaveLength(2);
     await expect.element(tester.itemName(0)).toHaveTextContent('item1');
     await expect.element(tester.itemName(1)).toHaveTextContent('item2');
+  });
+
+  test('should edit the history query in the editor, displaying it again once saved', async () => {
+    const saved: HistoryQueryDTO = { ...historyQuery, name: 'renamed query' };
+    historyQueryEditor.open.mockReturnValue(of(saved));
+    const tester = new HistoryQueryDetailComponentTester();
+    await expect.element(tester.title).toHaveTextContent(historyQuery.name);
+
+    await tester.root.getByRole('button', { name: 'Edit history query' }).click();
+
+    expect(historyQueryEditor.open).toHaveBeenCalledWith({ historyQueryId: historyQuery.id });
+    await expect.element(tester.title).toHaveTextContent('renamed query');
+    expect(historyQueryService.findById).toHaveBeenCalledTimes(1);
   });
 
   test('should show the explore button only when the south manifest supports exploration', async () => {

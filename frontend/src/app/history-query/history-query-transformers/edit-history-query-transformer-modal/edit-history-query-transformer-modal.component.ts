@@ -22,6 +22,7 @@ import { addAttributeToForm, addEnablingConditions } from '../../../shared/form/
 import { FormControlValidationDirective } from '../../../shared/form/form-control-validation.directive';
 import { OIBUS_FORM_MODE } from '../../../shared/form/oibus-form-mode.token';
 import { OIBusObjectFormControlComponent } from '../../../shared/form/oibus-object-form-control/oibus-object-form-control.component';
+import { RequiredFieldDirective } from '../../../shared/form/required-field.directive';
 import { PillComponent } from '../../../shared/pill/pill.component';
 import { ObservableState, SaveButtonComponent } from '../../../shared/save-button/save-button.component';
 import { SelectExistingTransformerComponent } from '../../../shared/transformer/select-existing-transformer/select-existing-transformer.component';
@@ -29,11 +30,12 @@ import { UnsavedChangesConfirmationService } from '../../../shared/unsaved-chang
 import { getAssociatedInputType, isTransformerApplicable } from '../../../shared/utils/utils';
 
 @Component({
-  selector: 'oib-edit-history-query-transformer-modal',
+  selector: 'oi-edit-history-query-transformer-modal',
   templateUrl: './edit-history-query-transformer-modal.component.html',
   styleUrl: './edit-history-query-transformer-modal.component.scss',
   imports: [
     ReactiveFormsModule,
+    RequiredFieldDirective,
     FormsModule,
     TranslateDirective,
     SaveButtonComponent,

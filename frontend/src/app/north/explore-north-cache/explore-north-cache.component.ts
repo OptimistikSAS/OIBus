@@ -22,7 +22,7 @@ import { OIBusNorthTypeEnumPipe } from '../../shared/oibus-north-type-enum.pipe'
 import { ObservableState, SaveButtonComponent } from '../../shared/save-button/save-button.component';
 
 @Component({
-  selector: 'oib-explore-north-cache',
+  selector: 'oi-explore-north-cache',
   templateUrl: './explore-north-cache.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [

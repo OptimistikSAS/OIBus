@@ -12,7 +12,7 @@ import { ObservableState } from '../save-button/save-button.component';
 import { CacheContentComponent } from './cache-content/cache-content.component';
 
 @Component({
-  selector: 'oib-cache-explore',
+  selector: 'oi-cache-explore',
   templateUrl: './cache-explore.component.html',
   styleUrl: './cache-explore.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

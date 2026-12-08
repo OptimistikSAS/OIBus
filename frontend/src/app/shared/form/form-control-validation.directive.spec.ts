@@ -8,7 +8,7 @@ import { page, userEvent } from 'vitest/browser';
 import { FormControlValidationDirective } from './form-control-validation.directive';
 
 @Component({
-  selector: 'oib-test-form-control-validation-component',
+  selector: 'oi-test-form-control-validation-component',
   template: `
     <form [formGroup]="personForm" (ngSubmit)="submit()">
       <div class="form-group">

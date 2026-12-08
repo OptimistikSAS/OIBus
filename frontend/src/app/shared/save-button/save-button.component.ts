@@ -31,9 +31,8 @@ export class ObservableState {
 
 @Component({
   // eslint-disable-next-line @angular-eslint/component-selector
-  selector: 'button[oib-save-button]',
+  selector: 'button[oi-save-button]',
   templateUrl: './save-button.component.html',
-  styleUrl: './save-button.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'btn btn-primary',
@@ -48,7 +47,7 @@ export class SaveButtonComponent {
   readonly translationKey = input('common.save');
   readonly iconClass = input('fa-floppy-disk');
   readonly id = input('save-button');
-  readonly state = input.required<ObservableState>({ alias: 'oib-save-button' });
+  readonly state = input.required<ObservableState>({ alias: 'oi-save-button' });
   protected readonly isPending = toSignal(toObservable(this.state).pipe(switchMap(state => state.isPending)));
   readonly forceDisabled = input(false);
 

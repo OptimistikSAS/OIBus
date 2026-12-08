@@ -1,5 +1,3 @@
-@import '../../../common';
-
 .version-update-progress-container {
   margin-top: 1rem;
   position: relative;
@@ -9,9 +7,9 @@
     width: 100%;
     height: 100%;
 
-    // Override Bootstrap's progress bar color to gray
+    // the progress in neutral grey, not in the accent
     ::ng-deep .progress-bar {
-      background-color: #6c757d !important; // Gray color
+      background-color: var(--oib-color-neutral) !important;
     }
   }
 

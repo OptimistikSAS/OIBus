@@ -14,6 +14,7 @@ import { AppComponent } from './app.component';
 import { EngineService } from './services/engine.service';
 import { CurrentUserService } from './shared/current-user.service';
 import { MockModalService, provideModalTesting } from './shared/mock-modal.service.testing';
+import { ThemeService } from './shared/theme.service';
 import { VersionCheckService } from './shared/version-check.service';
 import { VersionUpdateModalComponent } from './shared/version-update-modal/version-update-modal.component';
 import { WindowService } from './shared/window.service';
@@ -29,6 +30,7 @@ describe('AppComponent', () => {
   let windowService: MockObject<WindowService>;
   let currentUserService: MockObject<CurrentUserService>;
   let versionCheckService: MockObject<VersionCheckService>;
+  let themeService: MockObject<ThemeService>;
   let versionChange$: Subject<{ oldVersion: string; newVersion: string }>;
 
   // language en and timezone Europe/Paris, same as the ones used by the window service by default
@@ -41,6 +43,7 @@ describe('AppComponent', () => {
     windowService.timezoneToUse.mockReturnValue('Europe/Paris');
     currentUserService = createMock(CurrentUserService);
     versionCheckService = createMock(VersionCheckService, { versionChange$ });
+    themeService = createMock(ThemeService);
 
     TestBed.configureTestingModule({
       providers: [
@@ -50,7 +53,8 @@ describe('AppComponent', () => {
         { provide: WindowService, useValue: windowService },
         { provide: CurrentUserService, useValue: currentUserService },
         { provide: EngineService, useValue: createMock(EngineService, { info$: of(testData.engine.oIBusInfo) }) },
-        { provide: VersionCheckService, useValue: versionCheckService }
+        { provide: VersionCheckService, useValue: versionCheckService },
+        { provide: ThemeService, useValue: themeService }
       ]
     });
   });
@@ -66,6 +70,11 @@ describe('AppComponent', () => {
     test('should display the navbar and the main content', async () => {
       await expect.element(tester.navbar).toBeVisible();
       await expect.element(tester.main).toBeInTheDocument();
+    });
+
+    test('should show the theme of the user', async () => {
+      await tester.fixture.whenStable();
+      expect(themeService.use).toHaveBeenCalledWith(currentUser.theme);
     });
 
     test('should not reload when the language and the timezone are the used ones', async () => {

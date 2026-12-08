@@ -6,11 +6,11 @@
 @if (shown) {
   <div class="modal-body">
     @if (shown.description) {
-      <p class="oib-multiline-text mb-2" id="description">{{ shown.description }}</p>
+      <p class="oi-multiline-text mb-2" id="description">{{ shown.description }}</p>
     }
     <div class="text-body-secondary mb-3" id="audit-info">
       <i class="fa-solid fa-clock-rotate-left me-1" aria-hidden="true"></i>
-      <oib-audit-info
+      <oi-audit-info
         [createdAt]="shown.createdAt"
         [createdBy]="shown.createdBy.friendlyName"
         [updatedAt]="shown.updatedAt"
@@ -19,10 +19,10 @@
     </div>
 
     <section>
-      <h5 class="oib-section-title" translate="engine.scan-mode.schedule"></h5>
-      <dl class="oib-summary">
+      <h5 class="oi-section-title" translate="engine.scan-mode.schedule"></h5>
+      <dl class="oi-summary">
         <!-- the schedule, under the name of its type (Cron, Interval) -->
-        <div class="oib-summary-entry">
+        <div class="oi-summary-entry">
           <dt [translate]="'engine.scan-mode.type-' + shown.type"></dt>
           <dd>
             <span class="font-monospace" id="schedule">{{ shown | scanModeSchedule }}</span>
@@ -31,7 +31,7 @@
             }
           </dd>
         </div>
-        <div class="oib-summary-entry">
+        <div class="oi-summary-entry">
           <dt translate="engine.scan-mode.activation-window"></dt>
           <dd id="activation-window">
             @if (shown.activationWindow) {
@@ -47,7 +47,7 @@
             }
           </dd>
         </div>
-        <div class="oib-summary-entry oib-summary-wide">
+        <div class="oi-summary-entry oi-summary-wide">
           <dt translate="engine.scan-mode.next-executions"></dt>
           <dd>
             @let executions = nextExecutions()();
@@ -64,7 +64,7 @@
                 }
               </ul>
             } @else {
-              <span class="oib-summary-empty" translate="engine.scan-mode.no-next-execution"></span>
+              <span class="oi-summary-empty" translate="engine.scan-mode.no-next-execution"></span>
             }
           </dd>
         </div>
@@ -72,9 +72,9 @@
     </section>
 
     <section class="mt-4" id="usages">
-      <h5 class="oib-section-title" translate="usages.title"></h5>
+      <h5 class="oi-section-title" translate="usages.title"></h5>
       @let loadedUsages = usages()();
-      <oib-usage-list [usages]="loadedUsages.usages" [unavailable]="loadedUsages.unavailable" (navigate)="close()" />
+      <oi-usage-list [usages]="loadedUsages.usages" [unavailable]="loadedUsages.unavailable" (navigate)="close()" />
     </section>
   </div>
 }

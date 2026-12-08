@@ -18,9 +18,9 @@ interface CacheFile {
 }
 
 @Component({
-  selector: 'oib-test-cache-content-component',
+  selector: 'oi-test-cache-content-component',
   template: `
-    <oib-cache-content
+    <oi-cache-content
       [cacheType]="cacheType()"
       [cacheContentFiles]="files()"
       [size]="size()"
@@ -43,10 +43,10 @@ class CacheContentComponentTester {
   readonly fixture = TestBed.createComponent(TestComponent);
   readonly host = this.fixture.componentInstance;
   readonly root = page.elementLocator(this.fixture.nativeElement);
-  readonly title = this.root.getByCss('.oib-section-title');
+  readonly title = this.root.getByCss('.oi-section-title');
   readonly rows = this.root.getByCss('tbody tr');
   readonly filenames = this.root.getByCss('tbody td.filename');
-  readonly emptyContainer = this.root.getByCss('.oib-grey-container');
+  readonly emptyContainer = this.root.getByCss('.oi-grey-container');
   readonly selectAllButton = this.root.getByRole('button', { name: 'Select all' });
   readonly unselectAllButton = this.root.getByRole('button', { name: 'Unselect all' });
   readonly selectedCounter = this.root.getByCss('#mass-actions-dropdown');

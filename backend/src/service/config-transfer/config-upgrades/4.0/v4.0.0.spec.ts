@@ -377,6 +377,19 @@ describe('4.0.0 config upgrade', () => {
     assert.strictEqual(((mqtt.groups as Array<JsonObject>)[0].historySettings as JsonObject).emptyIntervalStrategy, null);
   });
 
+  it('gives the users the light theme they had, keeping one already set', () => {
+    const config: JsonObject = {
+      users: [{ settings: { login: 'admin' } }, { settings: { login: 'other', theme: 'dark' } }]
+    };
+
+    upgrade.apply(config);
+
+    assert.deepStrictEqual(
+      (config.users as Array<JsonObject>).map(user => (user.settings as JsonObject).theme),
+      ['light', 'dark']
+    );
+  });
+
   it('gives the error and archive folders of the norths and history queries the max size of the cache', () => {
     const caching = (): JsonObject => ({ throttling: { maxSize: 30 }, error: {}, archive: {} });
     const config: JsonObject = {

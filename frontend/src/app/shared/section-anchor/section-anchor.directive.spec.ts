@@ -11,11 +11,11 @@ import { SectionLinkComponent } from './section-link.component';
 
 @Component({
   template: `
-    <section oibSectionAnchor="items">
-      <h5>Items <oib-section-link fragment="items" /></h5>
+    <section oiSectionAnchor="items">
+      <h5>Items <oi-section-link fragment="items" /></h5>
     </section>
-    <section oibSectionAnchor="logs">
-      <h5>Logs <oib-section-link fragment="logs" /></h5>
+    <section oiSectionAnchor="logs">
+      <h5>Logs <oi-section-link fragment="logs" /></h5>
     </section>
   `,
   imports: [SectionAnchorDirective, SectionLinkComponent],

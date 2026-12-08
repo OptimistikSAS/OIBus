@@ -1,10 +1,8 @@
-@import '../../../../common';
-
 // A nested object in the sections layout: indented under a light title rather than wrapped in a box
 .object-group {
   margin: 0.5rem 0 1rem;
   padding-left: 0.75rem;
-  border-left: 2px solid $mediumGrey;
+  border-left: 2px solid var(--oib-color-border-strong);
 }
 
 .object-group-title {

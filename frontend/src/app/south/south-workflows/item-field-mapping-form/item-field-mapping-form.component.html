@@ -28,7 +28,7 @@
     </div>
   }
   @for (section of itemMappingSections(); track section.id) {
-    <h5 class="oib-section-title" [translate]="section.titleKey"></h5>
+    <h5 class="oi-section-title" [translate]="section.titleKey"></h5>
     <table class="table table-sm" [id]="'item-field-mapping-' + section.id">
       <tbody>
         @for (field of section.fields; track field.path) {

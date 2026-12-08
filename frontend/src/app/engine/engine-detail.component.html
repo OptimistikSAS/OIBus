@@ -1,12 +1,12 @@
 @if (engineSettings(); as settings) {
-  <div class="oib-padded-container">
+  <div class="oi-padded-container">
     <div class="row justify-content-center mb-2">
       <div class="col-md-10 col-lg-8">
-        <div class="oib-page-header">
+        <div class="oi-page-header">
           <h1 translate="engine.title"></h1>
         </div>
-        <section class="oib-panel">
-          <div class="oib-section-title">
+        <section class="oi-panel">
+          <div class="oi-section-title">
             <h5 translate="engine.general-settings.title"></h5>
             <button
               type="button"
@@ -32,7 +32,7 @@
             <div ngbDropdown class="d-inline-block" placement="bottom-end">
               <button
                 type="button"
-                class="btn btn-subtle btn-sm oib-menu-toggle"
+                class="btn btn-subtle btn-sm oi-menu-toggle"
                 id="advanced-actions"
                 ngbDropdownToggle
                 [ngbTooltip]="'engine.advanced-actions' | translate"
@@ -77,13 +77,13 @@
               </div>
             </div>
           </div>
-          <dl class="oib-summary engine-settings">
-            <div class="oib-summary-entry">
+          <dl class="oi-summary engine-settings">
+            <div class="oi-summary-entry">
               <dt translate="engine.general-settings.name"></dt>
               <dd>{{ settings.general.name }}</dd>
             </div>
             @if (settings.general.description) {
-              <div class="oib-summary-entry">
+              <div class="oi-summary-entry">
                 <dt translate="engine.general-settings.description"></dt>
                 <dd>{{ settings.general.description }}</dd>
               </div>
@@ -91,11 +91,11 @@
           </dl>
           <!-- The pages of what the engine is linked to, and of the resources shared by the connectors -->
           <div class="engine-links">
-            <a class="engine-link" id="oianalytics-module" routerLink="oianalytics">
+            <a class="engine-link oi-link-card" id="oianalytics-module" routerLink="oianalytics">
               <span class="engine-link-title" translate="engine.oianalytics"></span>
               <span class="engine-link-value">
                 @if (registration(); as reg) {
-                  <span class="oib-status-badge" id="registration-status">
+                  <span class="oi-status-badge" id="registration-status">
                     @switch (reg.status) {
                       @case ('REGISTERED') {
                         <span class="fa-solid fa-check-circle status-green" aria-hidden="true"></span>
@@ -118,12 +118,12 @@
               }
               <span class="fa-solid fa-chevron-right engine-link-arrow" aria-hidden="true"></span>
             </a>
-            <a class="engine-link" id="certificate-store-link" routerLink="/certificates">
+            <a class="engine-link oi-link-card" id="certificate-store-link" routerLink="/certificates">
               <span class="engine-link-title" translate="engine.general-settings.certificate-store"></span>
               <span class="engine-link-value">
                 <span id="certificate-count">{{ certificateTotal() }}</span>
                 @if (certificatesToRenew(); as toRenew) {
-                  <span class="oib-status-badge" id="certificates-to-renew">
+                  <span class="oi-status-badge" id="certificates-to-renew">
                     <span class="fa-solid fa-triangle-exclamation status-yellow" aria-hidden="true"></span>
                     <span translate="engine.general-settings.certificates-to-renew" [translateParams]="{ count: toRenew }"></span>
                   </span>
@@ -146,13 +146,13 @@
               </span>
               <span class="fa-solid fa-chevron-right engine-link-arrow" aria-hidden="true"></span>
             </a>
-            <a class="engine-link" id="scan-modes-link" routerLink="scan-modes">
+            <a class="engine-link oi-link-card" id="scan-modes-link" routerLink="scan-modes">
               <span class="engine-link-title" translate="engine.scan-mode.list"></span>
               <span class="engine-link-value" id="scan-mode-count">{{ scanModeCount() }}</span>
               <span class="engine-link-detail" translate="engine.general-settings.scan-modes-description"></span>
               <span class="fa-solid fa-chevron-right engine-link-arrow" aria-hidden="true"></span>
             </a>
-            <a class="engine-link" id="transformers-link" routerLink="transformers">
+            <a class="engine-link oi-link-card" id="transformers-link" routerLink="transformers">
               <span class="engine-link-title" translate="configuration.oibus.manifest.transformers.list"></span>
               <span class="engine-link-value" id="transformer-count">{{ transformerCount() }}</span>
               <span class="engine-link-detail" translate="engine.general-settings.transformers-description"></span>
@@ -160,11 +160,11 @@
             </a>
           </div>
           @if (metrics(); as metrics) {
-            <oib-engine-metrics class="d-block mt-4" [metrics]="metrics" />
+            <oi-engine-metrics class="d-block mt-4" [metrics]="metrics" />
           }
         </section>
-        <section class="oib-panel">
-          <div class="oib-section-title">
+        <section class="oi-panel">
+          <div class="oi-section-title">
             <h5 translate="engine.logger.title"></h5>
             <button
               type="button"
@@ -187,21 +187,21 @@
               <i class="fa-solid fa-history" aria-hidden="true"></i>
             </button>
           </div>
-          <dl class="oib-summary engine-settings">
+          <dl class="oi-summary engine-settings">
             <!-- only the loggers which log something -->
             @for (logger of activeLoggers(); track logger.key) {
-              <div class="oib-summary-entry">
+              <div class="oi-summary-entry">
                 <dt [translate]="'engine.logger.' + logger.key + '.level'"></dt>
                 <dd>{{ logger.level | logLevelsEnum }}</dd>
               </div>
             } @empty {
-              <div class="oib-summary-entry oib-summary-wide">
+              <div class="oi-summary-entry oi-summary-wide">
                 <dt translate="engine.logger.loggers"></dt>
-                <dd class="oib-summary-empty" id="no-logger" translate="engine.logger.all-silent"></dd>
+                <dd class="oi-summary-empty" id="no-logger" translate="engine.logger.all-silent"></dd>
               </div>
             }
             @if (logRetention().length > 0) {
-              <div class="oib-summary-entry oib-summary-wide">
+              <div class="oi-summary-entry oi-summary-wide">
                 <dt translate="engine.logger.database.retention"></dt>
                 <dd class="d-flex align-items-center flex-wrap gap-2">
                   <span id="log-retention">
@@ -219,7 +219,7 @@
                 </dd>
               </div>
             }
-            <div class="oib-summary-entry oib-summary-wide">
+            <div class="oi-summary-entry oi-summary-wide">
               <dt translate="engine.logger.audit-retention-duration"></dt>
               <dd class="d-flex align-items-center flex-wrap gap-2">
                 <span id="audit-retention-duration">{{ settings.auditRetentionDuration || 0 }} {{ 'common.unit.days' | translate }}</span>
@@ -229,7 +229,7 @@
                 </a>
               </dd>
             </div>
-            <div class="oib-summary-entry oib-summary-wide">
+            <div class="oi-summary-entry oi-summary-wide">
               <dt translate="engine.logger.metrics-retention-duration"></dt>
               <dd class="d-flex align-items-center flex-wrap gap-2">
                 <span id="metrics-retention-duration"
@@ -243,13 +243,13 @@
             </div>
           </dl>
         </section>
-        <section class="oib-panel">
-          <div class="oib-section-title">
+        <section class="oi-panel">
+          <div class="oi-section-title">
             <h5 translate="engine.network.title"></h5>
           </div>
           <div class="d-flex flex-column gap-4">
-            <div class="oib-summary-group" id="web-server">
-              <div class="oib-summary-group-title d-flex align-items-center gap-1">
+            <div class="oi-summary-group" id="web-server">
+              <div class="oi-summary-group-title d-flex align-items-center gap-1">
                 <span class="me-auto" translate="engine.web-server-settings.title"></span>
                 <button
                   type="button"
@@ -272,8 +272,8 @@
                   <i class="fa-solid fa-history" aria-hidden="true"></i>
                 </button>
               </div>
-              <dl class="oib-summary engine-settings">
-                <div class="oib-summary-entry">
+              <dl class="oi-summary engine-settings">
+                <div class="oi-summary-entry">
                   <dt translate="engine.web-server-settings.protocol"></dt>
                   @if (settings.webServer.https.enabled) {
                     <dd id="web-server-protocol">
@@ -286,16 +286,16 @@
                     <dd id="web-server-protocol">HTTP</dd>
                   }
                 </div>
-                <div class="oib-summary-entry">
+                <div class="oi-summary-entry">
                   <dt translate="engine.general-settings.port"></dt>
                   <dd>{{ settings.webServer.port }}</dd>
                 </div>
-                <div class="oib-summary-entry">
+                <div class="oi-summary-entry">
                   <dt translate="engine.web-server-settings.auth-token-duration"></dt>
                   <dd [translate]="authTokenDurationLabelKey(settings.webServer.authTokenDuration)"></dd>
                 </div>
                 @if (settings.webServer.allowedAddresses.length) {
-                  <div class="oib-summary-entry">
+                  <div class="oi-summary-entry">
                     <dt translate="engine.allowed-addresses.title"></dt>
                     <ng-container
                       *ngTemplateOutlet="
@@ -305,7 +305,7 @@
                     />
                   </div>
                 }
-                <div class="oib-summary-entry">
+                <div class="oi-summary-entry">
                   <dt translate="engine.web-server-settings.content-endpoint"></dt>
                   <dd id="content-endpoint">
                     <span [translate]="settings.webServer.contentEndpoint.enabled ? 'common.enabled' : 'common.disabled'"></span>
@@ -316,7 +316,7 @@
                   </dd>
                 </div>
                 @if (settings.webServer.contentEndpoint.enabled && settings.webServer.contentEndpoint.allowedAddresses.length) {
-                  <div class="oib-summary-entry">
+                  <div class="oi-summary-entry">
                     <dt translate="engine.web-server-settings.content-endpoint-allowed-addresses"></dt>
                     <ng-container
                       *ngTemplateOutlet="
@@ -331,8 +331,8 @@
                 }
               </dl>
             </div>
-            <div class="oib-summary-group" id="proxy-server">
-              <div class="oib-summary-group-title d-flex align-items-center gap-1">
+            <div class="oi-summary-group" id="proxy-server">
+              <div class="oi-summary-group-title d-flex align-items-center gap-1">
                 <span class="me-auto" translate="engine.proxy-settings.title"></span>
                 <button
                   type="button"
@@ -355,8 +355,8 @@
                   <i class="fa-solid fa-history" aria-hidden="true"></i>
                 </button>
               </div>
-              <dl class="oib-summary engine-settings">
-                <div class="oib-summary-entry">
+              <dl class="oi-summary engine-settings">
+                <div class="oi-summary-entry">
                   <dt translate="engine.proxy-settings.title"></dt>
                   @if (settings.proxyServer.enabled) {
                     <dd id="proxy-status">
@@ -374,7 +374,7 @@
                   }
                 </div>
                 @if (settings.proxyServer.enabled) {
-                  <div class="oib-summary-entry">
+                  <div class="oi-summary-entry">
                     <dt translate="engine.proxy-settings.protocol"></dt>
                     @if (settings.proxyServer.https.enabled) {
                       <dd id="proxy-protocol">
@@ -388,13 +388,13 @@
                     }
                   </div>
                   @if (settings.proxyServer.forward.enabled) {
-                    <div class="oib-summary-entry">
+                    <div class="oi-summary-entry">
                       <dt translate="engine.proxy-settings.forward-proxy"></dt>
                       <dd id="forward-proxy">{{ settings.proxyServer.forward.url }}</dd>
                     </div>
                   }
                   @if (settings.proxyServer.allowedAddresses.length) {
-                    <div class="oib-summary-entry">
+                    <div class="oi-summary-entry">
                       <dt translate="engine.allowed-addresses.title"></dt>
                       <ng-container
                         *ngTemplateOutlet="

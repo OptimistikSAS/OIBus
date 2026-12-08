@@ -1,5 +1,3 @@
-@import '../../common';
-
 // The pages of what the engine is linked to (OIAnalytics) and of the resources shared by the connectors, as cards
 .engine-links {
   display: grid;
@@ -14,21 +12,6 @@
   flex-direction: column;
   gap: 0.25rem;
   padding: 0.75rem 2.5rem 0.75rem 1rem;
-  border: 1px solid $lightGrey;
-  border-radius: 0.75rem;
-  background-color: $veryLightGrey;
-  color: $darkGrey;
-  transition:
-    border-color 0.15s,
-    background-color 0.15s;
-
-  &:hover,
-  &:focus-visible {
-    border-color: $new-link-color;
-    background-color: white;
-    color: $darkGrey;
-  }
-
   &:hover .engine-link-arrow,
   &:focus-visible .engine-link-arrow {
     transform: translate(0.2rem, -50%);
@@ -38,7 +21,7 @@
 .engine-link-title {
   font-size: 0.8125rem;
   font-weight: 600;
-  color: $new-link-color;
+  color: var(--oib-color-ink-500);
 }
 
 .engine-link-value {
@@ -61,7 +44,7 @@
   top: 50%;
   right: 1rem;
   transform: translateY(-50%);
-  color: $new-link-color;
+  color: var(--oib-color-ink-500);
   transition: transform 0.15s;
 }
 

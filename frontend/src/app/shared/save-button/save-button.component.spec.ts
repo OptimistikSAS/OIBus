@@ -10,10 +10,10 @@ import { provideI18nTesting } from '../../../i18n/mock-i18n';
 import { ObservableState, SaveButtonComponent } from './save-button.component';
 
 @Component({
-  selector: 'oib-test-save-button-component',
+  selector: 'oi-test-save-button-component',
   template: `
     <form [formGroup]="form" id="test-form" (ngSubmit)="save()">
-      <button type="submit" [oib-save-button]="state" form="test-form" [forceDisabled]="forceDisabled()"></button>
+      <button type="submit" [oi-save-button]="state" form="test-form" [forceDisabled]="forceDisabled()"></button>
     </form>
   `,
   imports: [ReactiveFormsModule, SaveButtonComponent],
@@ -113,7 +113,7 @@ describe('SaveButton', () => {
         TestComponent,
         `
         <form [formGroup]="form" (ngSubmit)="save()">
-            <button type="submit" [oib-save-button]="state" id="foo"></button>
+            <button type="submit" [oi-save-button]="state" id="foo"></button>
         </form>
       `
       );

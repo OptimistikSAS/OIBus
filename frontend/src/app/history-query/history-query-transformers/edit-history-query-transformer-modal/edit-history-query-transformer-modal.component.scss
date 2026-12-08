@@ -1,11 +1,11 @@
 @import '../../../../common';
 
 .btn-link.select-all-results {
-  color: #fabb00;
+  color: var(--oib-color-accent-ink);
   text-decoration: none;
 
   &:hover {
-    color: #2c3c45;
+    color: var(--oib-color-accent-hover);
   }
 }
 
@@ -22,4 +22,23 @@
 .selected {
   color: $component-active-color;
   background-color: $component-active-bg;
+}
+
+// Whether an item is enabled: a dot in the colour of its state
+%item-dot {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  margin-top: auto;
+  margin-bottom: auto;
+}
+
+.green-dot {
+  @extend %item-dot;
+  background-color: var(--oib-color-success);
+}
+
+.grey-dot {
+  @extend %item-dot;
+  background-color: var(--oib-color-neutral);
 }

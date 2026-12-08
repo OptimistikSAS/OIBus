@@ -4,7 +4,7 @@ import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 
 @Component({
-  selector: 'oib-reset-cache-history-query-modal',
+  selector: 'oi-reset-cache-history-query-modal',
   templateUrl: './reset-cache-history-query-modal.component.html',
   styleUrl: './reset-cache-history-query-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -54,11 +54,11 @@ const objectAttribute: OIBusObjectAttribute = {
 };
 
 @Component({
-  selector: 'oib-test-oibus-object-form-control-host-component',
+  selector: 'oi-test-oibus-object-form-control-host-component',
   template: `
     <form [formGroup]="form">
       <ng-container formGroupName="settings">
-        <oib-oibus-object-form-control
+        <oi-oibus-object-form-control
           [scanModes]="scanModes"
           [certificates]="certificates"
           [group]="form.controls.settings"
@@ -248,7 +248,7 @@ describe('OIBusObjectFormControlComponent', () => {
 
     await expect.element(tester.enabled).toBeInTheDocument();
     // the root object is titled by the page, the nested one by a light group title rather than a box
-    await expect.element(tester.root.getByCss('oib-box')).not.toBeInTheDocument();
+    await expect.element(tester.root.getByCss('oi-box')).not.toBeInTheDocument();
     await expect.element(tester.root.getByText('Settings', { exact: true })).not.toBeInTheDocument();
     await expect.element(tester.root.getByCss('.object-group-title')).toHaveTextContent('Tracking instant');
   });
@@ -320,7 +320,7 @@ describe('OIBusObjectFormControlComponent', () => {
       'object',
       'array'
     ]) {
-      await expect.element(tester.root.getByCss(`oib-oibus-${selector}-form-control`).first()).toBeInTheDocument();
+      await expect.element(tester.root.getByCss(`oi-oibus-${selector}-form-control`).first()).toBeInTheDocument();
     }
     // the nested object is rendered in its own form group
     await tester.root.getByLabelText(ENABLED_LABEL).click();

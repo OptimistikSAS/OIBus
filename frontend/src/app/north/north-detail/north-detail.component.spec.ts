@@ -1,7 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, provideRouter, Router } from '@angular/router';
-import { RouterTestingHarness } from '@angular/router/testing';
+import { ActivatedRoute, provideRouter } from '@angular/router';
 
 import { firstValueFrom, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -13,7 +12,6 @@ import { NorthConnectorManifest } from '@oibus/shared/connector/north-manifest.m
 
 import { provideI18nTesting } from '../../../i18n/mock-i18n';
 import { buildEngineSettings } from '../../../test/builders';
-import { EmptyRouteComponent } from '../../../test/empty-route.component';
 import testData from '../../../test/test-data';
 import { createMock, MockObject, stubRoute } from '../../../test/vitest-create-mock';
 import { CertificateService } from '../../services/certificate.service';
@@ -33,6 +31,7 @@ import { METRICS_REFRESH_INTERVAL_MS } from '../../shared/polling';
 import { ServerTrustModalComponent } from '../../shared/server-trust/server-trust-modal/server-trust-modal.component';
 import { TestConnectionResultModalComponent } from '../../shared/test-connection-result-modal/test-connection-result-modal.component';
 import { emptyPage } from '../../shared/utils/page.utils';
+import { NorthEditorService } from '../north-editor.service';
 import { NorthDetailComponent } from './north-detail.component';
 
 const manifest: NorthConnectorManifest = {
@@ -80,19 +79,19 @@ class NorthDetailComponentTester {
   readonly fixture = TestBed.createComponent(NorthDetailComponent);
   readonly root = page.elementLocator(this.fixture.nativeElement);
   readonly title = this.root.getByRole('heading', { level: 1 });
-  readonly settings = this.root.getByCss('#north-settings .oib-summary-entry');
+  readonly settings = this.root.getByCss('#north-settings .oi-summary-entry');
   readonly editButton = this.root.getByRole('button', { name: 'Edit north connector' });
   readonly auditButton = this.root.getByRole('button', { name: 'View north connector audit history' });
   readonly stopButton = this.root.getByRole('button', { name: 'Stop north connector' });
   readonly startButton = this.root.getByRole('button', { name: 'Start north connector' });
   readonly testConnectionButton = this.root.getByRole('button', { name: 'Test settings' });
   readonly copyCachePath = this.root.getByRole('button', { name: 'Copy cache path to clipboard' });
-  readonly metrics = this.root.getByCss('oib-north-metrics');
+  readonly metrics = this.root.getByCss('oi-north-metrics');
   // the transformers of the sources: without south, only the one of the OIBus API data source
-  readonly transformers = this.root.getByCss('oib-north-transformers').getByRole('button', { name: 'Delete transformer' });
+  readonly transformers = this.root.getByCss('oi-north-transformers').getByRole('button', { name: 'Delete transformer' });
   readonly status = this.root.getByCss('#north-status');
-  readonly caching = this.root.getByCss('#north-caching .oib-summary-entry');
-  readonly serverTrustPanel = this.root.getByCss('oib-server-trust-panel');
+  readonly caching = this.root.getByCss('#north-caching .oi-summary-entry');
+  readonly serverTrustPanel = this.root.getByCss('oi-server-trust-panel');
   readonly serverNotTrusted = this.root.getByCss('#server-not-trusted-status');
   readonly reviewServerIdentityButton = this.root.getByRole('button', { name: 'Review and trust' });
 }
@@ -100,12 +99,14 @@ class NorthDetailComponentTester {
 describe('NorthDetailComponent', () => {
   let northConnectorService: MockObject<NorthConnectorService>;
   let notificationService: MockObject<NotificationService>;
+  let northEditor: MockObject<NorthEditorService>;
   let modalService: MockModalService<AuditHistoryModalComponent | TestConnectionResultModalComponent | ServerTrustModalComponent>;
   let northConnector: NorthConnectorDTO;
 
   beforeEach(() => {
     northConnectorService = createMock(NorthConnectorService);
     notificationService = createMock(NotificationService);
+    northEditor = createMock(NorthEditorService);
     const scanModeService = createMock(ScanModeService, { created: signal([]) });
     const certificateService = createMock(CertificateService, { created: signal([]) });
     const transformerService = createMock(TransformerService);
@@ -136,10 +137,7 @@ describe('NorthDetailComponent', () => {
       providers: [
         provideI18nTesting(),
         provideMetricsHistoryTesting(),
-        provideRouter([
-          { path: 'north/:northId', component: NorthDetailComponent },
-          { path: 'north/:northId/edit', component: EmptyRouteComponent }
-        ]),
+        provideRouter([]),
         provideModalTesting(),
         provideCurrentUser(),
         { provide: ActivatedRoute, useValue: stubRoute({ params: { northId: 'northId1' } }) },
@@ -151,7 +149,8 @@ describe('NorthDetailComponent', () => {
         { provide: LogService, useValue: logService },
         { provide: EngineService, useValue: engineService },
         { provide: NotificationService, useValue: notificationService },
-        { provide: ConfirmationService, useValue: confirmationService }
+        { provide: ConfirmationService, useValue: confirmationService },
+        { provide: NorthEditorService, useValue: northEditor }
       ]
     });
     modalService = TestBed.inject(MockModalService);
@@ -240,13 +239,28 @@ describe('NorthDetailComponent', () => {
     expect(fakeModal.prepare).toHaveBeenCalledWith('north_connector', 'northId1');
   });
 
-  test('should navigate to the edition', async () => {
-    const harness = await RouterTestingHarness.create('/north/northId1');
-    const editButton = page.elementLocator(harness.routeNativeElement!).getByRole('button', { name: 'Edit north connector' });
+  test('should edit the connector in the editor, displaying it again once saved', async () => {
+    northEditor.open.mockReturnValue(of({ ...northConnector, name: 'North 1 renamed', enabled: false }));
+    const tester = new NorthDetailComponentTester();
+    await expect.element(tester.title).toHaveTextContent('North 1');
 
-    await editButton.click();
+    await tester.editButton.click();
 
-    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/north/northId1/edit'));
+    expect(northEditor.open).toHaveBeenCalledWith({ northId: 'northId1' });
+    await expect.element(tester.title).toHaveTextContent('North 1 renamed');
+    await expect.element(tester.status).toHaveTextContent('Disabled');
+  });
+
+  test('should keep the connector displayed when the editor is dismissed', async () => {
+    northEditor.open.mockReturnValue(of());
+    const tester = new NorthDetailComponentTester();
+    await expect.element(tester.title).toHaveTextContent('North 1');
+
+    await tester.editButton.click();
+
+    expect(northEditor.open).toHaveBeenCalledWith({ northId: 'northId1' });
+    await expect.element(tester.title).toHaveTextContent('North 1');
+    expect(northConnectorService.findById).toHaveBeenCalledTimes(1);
   });
 
   test('should copy the cache path', async () => {

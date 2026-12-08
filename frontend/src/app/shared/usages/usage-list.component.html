@@ -12,7 +12,7 @@
       <ul class="usage-cards">
         @for (usage of entry.usages; track $index) {
           <!-- the whole card links to the page of what uses the element, its name only naming the link -->
-          <li class="usage-card">
+          <li class="usage-card oi-link-card">
             <a class="usage-name stretched-link" [routerLink]="usage.link" (click)="navigate.emit()">{{ usage.name }}</a>
             @if (usage.details.length) {
               <span class="usage-details">
@@ -27,6 +27,6 @@
       </ul>
     </div>
   } @empty {
-    <span class="oib-summary-empty" translate="usages.none"></span>
+    <span class="oi-summary-empty" translate="usages.none"></span>
   }
 }

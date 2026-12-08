@@ -77,7 +77,7 @@
       } @else {
         <div class="row mb-2">
           <div class="col-12">
-            <oib-select-existing-transformer
+            <oi-select-existing-transformer
               [sourceKind]="creationMode() === 'from-north' ? 'north' : 'history-query'"
               [supportedOutputTypes]="supportedOutputTypes()"
               [dataType]="sourceDataType()"
@@ -180,12 +180,12 @@
             @if (selectedItems().length > 0) {
               <div class="mt-2">
                 @for (item of selectedItems(); track item.id) {
-                  <oib-pill type="secondary" [removable]="true" (removed)="removeItem(item)">
+                  <oi-pill type="secondary" [removable]="true" (removed)="removeItem(item)">
                     <div class="d-inline-flex align-items-center">
                       <div [class]="item.enabled ? 'green-dot me-1' : 'grey-dot me-1'"></div>
                       {{ item.name }}
                     </div>
-                  </oib-pill>
+                  </oi-pill>
                 }
               </div>
             }
@@ -194,7 +194,7 @@
       </div>
       @if (manifest(); as manifest) {
         <div class="row" formGroupName="options">
-          <oib-oibus-object-form-control
+          <oi-oibus-object-form-control
             [scanModes]="scanModes()"
             [certificates]="certificates()"
             [group]="form.controls.options"
@@ -207,7 +207,7 @@
     @if (selectedTransformer(); as selectedTransformer) {
       <!-- the test panel has its own form, so it sits outside the transformer one -->
       <div class="mt-4">
-        <oib-north-transformer-test
+        <oi-north-transformer-test
           [transformer]="selectedTransformer"
           [options]="selectedOptions()"
           [itemSource]="transformerTestSource()"
@@ -219,13 +219,13 @@
 </div>
 <div class="modal-footer">
   <div class="btn-group">
+    <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-button"></button>
     <button
       type="submit"
-      [oib-save-button]="state"
+      [oi-save-button]="state"
       form="choose-transformer-form"
       [translationKey]="directSave() ? 'common.save' : 'common.ok'"
       [iconClass]="directSave() ? 'fa-floppy-disk' : 'fa-check'"
     ></button>
-    <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-button"></button>
   </div>
 </div>

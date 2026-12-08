@@ -1,127 +1,67 @@
-<oib-page-title [title]="info()?.oibusName" />
-<nav class="navbar navbar-dark navbar-expand oi-navbar-top">
-  <a class="navbar-brand" routerLink="/">
+<oi-page-title [title]="info()?.oibusName" />
+<!-- The navigation rail, on the left of every page: the current page in brand yellow -->
+<nav class="oi-rail" [attr.aria-label]="'nav.menu' | translate">
+  <a class="oi-rail-logo" routerLink="/" [attr.aria-label]="'nav.home' | translate">
     <img src="/logo-oibus.png" alt="logo" class="navbar-logo" />
   </a>
-  <div id="navbar" class="navbar-collapse collapse">
-    @if (menuUser(); as user) {
-      <ul class="navbar-nav me-auto d-none d-md-flex">
-        <li class="nav-item">
-          <a class="nav-link" routerLink="/engine" translate="nav.engine"></a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link" routerLink="/north" translate="nav.north-list"></a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link" routerLink="/south" translate="nav.south-list"></a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link" routerLink="/history-queries" translate="nav.history-queries"></a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link" routerLink="/monitoring" translate="nav.monitoring"></a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link" routerLink="/about" translate="nav.about"></a>
-        </li>
-        <li class="nav-item" ngbDropdown>
-          <a
-            class="nav-link"
-            ngbDropdownToggle
-            role="button"
-            href="#"
-            (click)="$event.preventDefault()"
-            id="accountDropDown"
-            [attr.aria-label]="'nav.account.title' | translate"
-            ><span class="fa-solid fa-user" aria-hidden="true"></span
-          ></a>
-          <div ngbDropdownMenu aria-labelledby="accountDropDown">
-            <a class="dropdown-item" routerLink="/user-settings" translate="nav.account.settings"></a>
-            <a
-              class="dropdown-item"
-              role="button"
-              tabindex="0"
-              (click)="logout(); $event.preventDefault()"
-              (keyup.enter)="logout()"
-              translate="nav.account.logout"
-            ></a>
-          </div>
-        </li>
+  @if (menuUser(); as user) {
+    <ul class="oi-rail-items">
+      @for (item of items; track item.route) {
         <li class="nav-item">
           <a
-            class="nav-link"
-            [ngbTooltip]="'nav.tooltips.documentation' | translate"
-            [attr.aria-label]="'nav.tooltips.documentation' | translate"
-            [href]="docsHomeUrl"
-            target="_blank"
-            ><span class="fa-solid fa-question" aria-hidden="true"></span
-          ></a>
-        </li>
-      </ul>
-      <ul class="navbar-nav d-none d-md-flex me-2">
-        <li>
-          @if (info(); as info) {
-            <span class="navbar-text" id="navbar-version" translate="nav.version" [translateParams]="{ version: info.version }"></span>
-          }
-        </li>
-        <li class="mx-1">
-          <span class="navbar-text">/</span>
-        </li>
-        <li>
-          <span class="navbar-text" id="user-login"> {{ user.login }} </span>
-        </li>
-      </ul>
-      <ul class="navbar-nav ms-auto d-md-none">
-        <li class="nav-item" ngbDropdown>
-          <a
-            class="nav-link"
-            ngbDropdownToggle
-            role="button"
-            href="#"
-            (click)="$event.preventDefault()"
-            id="mainMobileDropDown"
-            [attr.aria-label]="'nav.menu' | translate"
+            class="oi-rail-item"
+            [routerLink]="item.route"
+            [class.active]="currentItem() === item"
+            [attr.aria-current]="currentItem() === item ? 'page' : null"
+            [id]="'nav-' + item.id"
           >
-            <span class="fa-solid fa-ellipsis-h fa-fw" aria-hidden="true"></span>
+            <span [class]="'fa-solid ' + item.icon" aria-hidden="true"></span>
+            <span class="oi-rail-label" [translate]="item.label"></span>
           </a>
-          <div ngbDropdownMenu aria-labelledby="mainMobileDropDown" class="dropdown-menu-right">
-            <a class="dropdown-item" routerLink="/" translate="nav.home"></a>
-            <a class="dropdown-item" routerLink="/engine" translate="nav.engine"></a>
-            <a class="dropdown-item" routerLink="/north" translate="nav.north-list"></a>
-            <a class="dropdown-item" routerLink="/south" translate="nav.south-list"></a>
-            <a class="dropdown-item" routerLink="/history-queries" translate="nav.history-queries"></a>
-            <a class="dropdown-item" routerLink="/monitoring" translate="nav.monitoring"></a>
-            <a class="dropdown-item" routerLink="/about" translate="nav.about"></a>
-          </div>
         </li>
-        <li class="nav-item" ngbDropdown>
-          <a
-            class="nav-link"
-            ngbDropdownToggle
-            role="button"
-            id="accountMobileDropDown"
-            tabindex="0"
-            [attr.aria-label]="'nav.account.title' | translate"
-            ><span class="fa-solid fa-user fa-fw" aria-hidden="true"></span
-          ></a>
-          <div ngbDropdownMenu aria-labelledby="accountMobileDropDown" class="dropdown-menu-right">
-            <a class="dropdown-item" routerLink="/user-settings" translate="nav.account.settings"></a>
-            <a
-              class="dropdown-item"
-              role="button"
-              tabindex="0"
-              (click)="logout(); $event.preventDefault()"
-              (keyup.enter)="logout()"
-              translate="nav.account.logout"
-            ></a>
-          </div>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link" [href]="docsHomeUrl" target="_blank" [attr.aria-label]="'nav.tooltips.documentation' | translate"
-            ><span class="fa-solid fa-question" aria-hidden="true"></span
-          ></a>
-        </li>
-      </ul>
-    }
-  </div>
+      }
+    </ul>
+    <ul class="oi-rail-items oi-rail-bottom">
+      <li class="nav-item">
+        <a
+          class="oi-rail-item"
+          [ngbTooltip]="'nav.tooltips.documentation' | translate"
+          placement="end"
+          [attr.aria-label]="'nav.tooltips.documentation' | translate"
+          [href]="docsHomeUrl"
+          target="_blank"
+          ><span class="fa-solid fa-circle-question" aria-hidden="true"></span
+        ></a>
+      </li>
+      <li class="nav-item" ngbDropdown placement="end-bottom">
+        <button
+          type="button"
+          class="oi-rail-item"
+          ngbDropdownToggle
+          id="accountDropDown"
+          [attr.aria-label]="'nav.account.title' | translate"
+        >
+          <span class="fa-solid fa-user" aria-hidden="true"></span>
+        </button>
+        <div ngbDropdownMenu aria-labelledby="accountDropDown">
+          <div class="dropdown-header oi-account-header">{{ user.login }}</div>
+          <button type="button" ngbDropdownItem (click)="openSettings()" translate="nav.account.settings"></button>
+          <button type="button" ngbDropdownItem (click)="logout()" translate="nav.account.logout"></button>
+        </div>
+      </li>
+    </ul>
+  }
 </nav>
+<!-- The app bar, white above the page: where the page is (given by the application), and what is running on its right -->
+<header class="oi-appbar">
+  <div class="oi-appbar-start"><ng-content /></div>
+  @if (menuUser(); as user) {
+    <div class="oi-appbar-end">
+      @if (info(); as info) {
+        <span id="navbar-version" translate="nav.version" [translateParams]="{ version: info.version }"></span>
+        <span aria-hidden="true">·</span>
+      }
+      <span id="user-login">{{ user.login }}</span>
+    </div>
+  }
+</header>

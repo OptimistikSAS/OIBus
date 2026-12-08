@@ -9,6 +9,7 @@ import { ValidationErrorsComponent } from 'ngx-valdemort';
 import { OIBUS_ATTRIBUTE_TYPES, OIBusAttribute, OIBusAttributeType } from '@oibus/shared/connector/form.model';
 
 import { ObservableState, SaveButtonComponent } from '../../../save-button/save-button.component';
+import { RequiredFieldDirective } from '../../required-field.directive';
 import { ValErrorDelayDirective } from '../../val-error-delay.directive';
 import { ManifestAttributesArrayComponent } from '../manifest-attributes-array/manifest-attributes-array.component';
 
@@ -29,12 +30,13 @@ const DISPLAYABLE_TYPES: ReadonlyArray<OIBusAttributeType> = [
 const TYPES_WITH_INFO: ReadonlyArray<OIBusAttributeType> = ['secret', 'instant', 'certificate'];
 
 @Component({
-  selector: 'oib-manifest-attribute-editor-modal',
+  selector: 'oi-manifest-attribute-editor-modal',
   templateUrl: './manifest-attribute-editor-modal.component.html',
   styleUrl: './manifest-attribute-editor-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ReactiveFormsModule,
+    RequiredFieldDirective,
     TranslateDirective,
     SaveButtonComponent,
     ValErrorDelayDirective,
@@ -480,7 +482,7 @@ export class ManifestAttributeEditorModalComponent {
       return type === 'submit' || type === 'button';
     }
 
-    return target.closest('button[oib-save-button]') !== null;
+    return target.closest('button[oi-save-button]') !== null;
   }
 
   /**

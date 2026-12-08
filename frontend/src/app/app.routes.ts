@@ -2,7 +2,8 @@ import { inject } from '@angular/core';
 import { Router, Routes } from '@angular/router';
 
 import { authenticationGuard, passwordChangeGuard } from './auth/authentication.guard';
-import { UnsavedChangesGuard } from './shared/unsaved-changes.guard';
+import { queryParam, redirectToEditor } from './shared/editor-redirect';
+import { dismissModalsGuard } from './shared/modal.service';
 
 export const ROUTES: Routes = [
   { path: 'login', loadComponent: () => import('./auth/login/login.component').then(m => m.LoginComponent) },
@@ -13,7 +14,8 @@ export const ROUTES: Routes = [
   },
   {
     path: '',
-    canActivateChild: [authenticationGuard],
+    // leaving a page dismisses its modals first, an editor asking not to lose its unsaved changes
+    canActivateChild: [dismissModalsGuard, authenticationGuard],
     children: [
       {
         path: '',
@@ -39,16 +41,19 @@ export const ROUTES: Routes = [
         path: 'north',
         loadComponent: () => import('./north/north-list.component').then(m => m.NorthListComponent)
       },
+      // the connectors are created and edited in a modal: their former pages open it, or the page of the connector to edit
       {
         path: 'north/create',
-        loadComponent: () => import('./north/edit-north/edit-north.component').then(m => m.EditNorthComponent),
-        canDeactivate: [UnsavedChangesGuard]
+        redirectTo: redirectToEditor('/north', (injector, queryParams) =>
+          import('./north/north-editor.service').then(m =>
+            injector
+              .get(m.NorthEditorService)
+              .open({ duplicateId: queryParam(queryParams, 'duplicate'), type: queryParam(queryParams, 'type') })
+              .subscribe()
+          )
+        )
       },
-      {
-        path: 'north/:northId/edit',
-        loadComponent: () => import('./north/edit-north/edit-north.component').then(m => m.EditNorthComponent),
-        canDeactivate: [UnsavedChangesGuard]
-      },
+      { path: 'north/:northId/edit', redirectTo: 'north/:northId' },
       {
         path: 'north/:northId/cache',
         loadComponent: () => import('./north/explore-north-cache/explore-north-cache.component').then(m => m.ExploreNorthCacheComponent)
@@ -61,16 +66,19 @@ export const ROUTES: Routes = [
         path: 'south',
         loadComponent: () => import('./south/south-list.component').then(m => m.SouthListComponent)
       },
+      // the connectors are created and edited in a modal: their former pages open it, or the page of the connector to edit
       {
         path: 'south/create',
-        loadComponent: () => import('./south/edit-south/edit-south.component').then(m => m.EditSouthComponent),
-        canDeactivate: [UnsavedChangesGuard]
+        redirectTo: redirectToEditor('/south', (injector, queryParams) =>
+          import('./south/south-editor.service').then(m =>
+            injector
+              .get(m.SouthEditorService)
+              .open({ duplicateId: queryParam(queryParams, 'duplicate'), type: queryParam(queryParams, 'type') })
+              .subscribe()
+          )
+        )
       },
-      {
-        path: 'south/:southId/edit',
-        loadComponent: () => import('./south/edit-south/edit-south.component').then(m => m.EditSouthComponent),
-        canDeactivate: [UnsavedChangesGuard]
-      },
+      { path: 'south/:southId/edit', redirectTo: 'south/:southId' },
       {
         path: 'south/:southId/workflows/:workflowId/history',
         loadComponent: () =>
@@ -84,18 +92,25 @@ export const ROUTES: Routes = [
         path: 'history-queries',
         loadComponent: () => import('./history-query/history-query-list.component').then(m => m.HistoryQueryListComponent)
       },
+      // the history queries are created and edited in a modal: their former pages open it, or the page of the query to edit
       {
         path: 'history-queries/create',
-        loadComponent: () =>
-          import('./history-query/edit-history-query/edit-history-query.component').then(m => m.EditHistoryQueryComponent),
-        canDeactivate: [UnsavedChangesGuard]
+        redirectTo: redirectToEditor('/history-queries', (injector, queryParams) =>
+          import('./history-query/history-query-editor.service').then(m =>
+            injector
+              .get(m.HistoryQueryEditorService)
+              .open({
+                duplicateId: queryParam(queryParams, 'duplicate'),
+                southId: queryParam(queryParams, 'southId'),
+                northId: queryParam(queryParams, 'northId'),
+                southType: queryParam(queryParams, 'southType'),
+                northType: queryParam(queryParams, 'northType')
+              })
+              .subscribe()
+          )
+        )
       },
-      {
-        path: 'history-queries/:historyQueryId/edit',
-        loadComponent: () =>
-          import('./history-query/edit-history-query/edit-history-query.component').then(m => m.EditHistoryQueryComponent),
-        canDeactivate: [UnsavedChangesGuard]
-      },
+      { path: 'history-queries/:historyQueryId/edit', redirectTo: 'history-queries/:historyQueryId' },
       {
         path: 'history-queries/:historyQueryId/cache',
         loadComponent: () =>
@@ -136,12 +151,8 @@ export const ROUTES: Routes = [
         path: 'about',
         loadComponent: () => import('./about/about.component').then(m => m.AboutComponent)
       },
-      {
-        path: 'user-settings',
-        loadComponent: () =>
-          import('./user-settings/edit-user-settings/edit-user-settings.component').then(m => m.EditUserSettingsComponent),
-        canDeactivate: [UnsavedChangesGuard]
-      }
+      // the settings of the user are edited in a modal, opened from the account menu
+      { path: 'user-settings', redirectTo: '' }
     ]
   }
 ];

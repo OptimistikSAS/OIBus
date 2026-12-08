@@ -16,7 +16,7 @@ import { WorkflowPreviewComponent } from '../workflow-preview/workflow-preview.c
  * a workflow as edited is previewed in the Review step of its wizard instead.
  */
 @Component({
-  selector: 'oib-preview-workflow-modal',
+  selector: 'oi-preview-workflow-modal',
   templateUrl: './preview-workflow-modal.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslatePipe, TranslateDirective, LoadingSpinnerComponent, WorkflowPreviewComponent]

@@ -10,7 +10,7 @@
   -->
   <form id="engine-logger-form" [formGroup]="form" (ngSubmit)="save()">
     <!-- Local retention: the logs of the Logs page, the audit trail and the metrics history -->
-    <h5 class="oib-section-title" translate="engine.logger.retention"></h5>
+    <h5 class="oi-section-title" translate="engine.logger.retention"></h5>
     <div class="form-text mb-2" translate="engine.logger.retention-hint"></div>
     <ng-container formGroupName="logParameters">
       <ng-container formGroupName="database">
@@ -80,7 +80,7 @@
     <div formGroupName="logParameters">
       <!-- OIAnalytics -->
       <ng-container formGroupName="oia">
-        <h5 class="oib-section-title" translate="engine.logger.oia.title"></h5>
+        <h5 class="oi-section-title" translate="engine.logger.oia.title"></h5>
         <div class="form-text mb-2" translate="engine.logger.oia.hint"></div>
         <div class="row">
           <div class="col-4">
@@ -116,7 +116,7 @@
 
       <!-- File -->
       <ng-container formGroupName="file">
-        <h5 class="oib-section-title" translate="engine.logger.file.title"></h5>
+        <h5 class="oi-section-title" translate="engine.logger.file.title"></h5>
         <div class="form-text mb-2" translate="engine.logger.file.hint"></div>
         <div class="row">
           <div class="col-4">
@@ -156,7 +156,7 @@
 
       <!-- Loki -->
       <ng-container formGroupName="loki">
-        <h5 class="oib-section-title" translate="engine.logger.loki.title"></h5>
+        <h5 class="oi-section-title" translate="engine.logger.loki.title"></h5>
         <div class="form-text mb-2" translate="engine.logger.loki.hint"></div>
         <div class="row">
           <div class="col-4">
@@ -228,7 +228,7 @@
 
       <!-- Syslog -->
       <ng-container formGroupName="syslog">
-        <h5 class="oib-section-title" translate="engine.logger.syslog.title"></h5>
+        <h5 class="oi-section-title" translate="engine.logger.syslog.title"></h5>
         <div class="form-text mb-2" translate="engine.logger.syslog.hint"></div>
         <div class="row">
           <div class="col-4">
@@ -284,7 +284,7 @@
 
       <!-- Console -->
       <ng-container formGroupName="console">
-        <h5 class="oib-section-title" translate="engine.logger.console.title"></h5>
+        <h5 class="oi-section-title" translate="engine.logger.console.title"></h5>
         <div class="form-text mb-2" translate="engine.logger.console.hint"></div>
         <div class="row">
           <div class="col-4">
@@ -307,7 +307,7 @@
 </div>
 <div class="modal-footer">
   <div class="btn-group">
-    <button type="submit" form="engine-logger-form" class="btn btn-primary" translate="common.save" id="save-logger-button"></button>
     <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-logger-button"></button>
+    <button type="submit" form="engine-logger-form" class="btn btn-primary" translate="common.save" id="save-logger-button"></button>
   </div>
 </div>

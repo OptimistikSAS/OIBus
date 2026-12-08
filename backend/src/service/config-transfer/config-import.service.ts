@@ -763,7 +763,8 @@ export default class ConfigImportService {
           lastName: user.settings.lastName,
           email: user.settings.email,
           language: user.settings.language,
-          timezone: user.settings.timezone
+          timezone: user.settings.timezone,
+          theme: user.settings.theme
         },
         hashedPassword,
         importedBy,

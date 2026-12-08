@@ -34,7 +34,7 @@ const attribute = (key: string, type: 'string' | 'number' = 'string'): OIBusAttr
       };
 
 @Component({
-  template: `<oib-manifest-attributes-array
+  template: `<oi-manifest-attributes-array
     label="Attributes"
     [control]="control"
     [contextPath]="['root']"

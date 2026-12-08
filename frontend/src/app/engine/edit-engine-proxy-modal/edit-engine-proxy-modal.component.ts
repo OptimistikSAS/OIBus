@@ -47,7 +47,7 @@ function isTrustedCertificate(certificate: CertificateDTO): boolean {
 }
 
 @Component({
-  selector: 'oib-edit-engine-proxy-modal',
+  selector: 'oi-edit-engine-proxy-modal',
   templateUrl: './edit-engine-proxy-modal.component.html',
   styleUrl: './edit-engine-proxy-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

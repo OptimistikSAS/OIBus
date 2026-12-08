@@ -21,12 +21,12 @@ import { ConfirmationService } from '../../shared/confirmation.service';
 import { DocsUrlService } from '../../shared/docs-url.service';
 import { Modal, ModalService } from '../../shared/modal.service';
 import { NotificationService } from '../../shared/notification.service';
-import { OibHelpComponent } from '../../shared/oib-help/oib-help.component';
+import { OiHelpComponent } from '../../shared/oi-help/oi-help.component';
 import { ResizableColumnsDirective } from '../../shared/resizable-columns.directive';
 import { EditHistoryQueryTransformerModalComponent } from './edit-history-query-transformer-modal/edit-history-query-transformer-modal.component';
 
 @Component({
-  selector: 'oib-history-query-transformers',
+  selector: 'oi-history-query-transformers',
   imports: [
     ResizableColumnsDirective,
     NgTemplateOutlet,
@@ -35,12 +35,11 @@ import { EditHistoryQueryTransformerModalComponent } from './edit-history-query-
     ReactiveFormsModule,
     TranslatePipe,
     BoxTitleDirective,
-    OibHelpComponent,
+    OiHelpComponent,
     NgbTooltip
   ],
   templateUrl: './history-query-transformers.component.html',
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  styleUrl: './history-query-transformers.component.scss'
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class HistoryQueryTransformersComponent {
   private readonly confirmationService = inject(ConfirmationService);

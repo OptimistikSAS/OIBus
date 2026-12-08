@@ -1,0 +1,206 @@
+// The tokens of the OIAnalytics design system (v0.12), shared by OIBus: the values the styles read, as CSS custom properties.
+// common.scss gives Bootstrap the same values as SCSS variables. Where the validated OIAnalytics screens differ from the token
+// file (page ground, danger red, danger tint), the screens win.
+:root {
+  // brand
+  --oib-color-brand-yellow: #fabb00;
+  --oib-color-brand-yellow-hover: #e3a900;
+  --oib-color-brand-yellow-press: #ce9a00;
+  --oib-color-brand-yellow-tint: #fef3d0;
+  --oib-color-navy-900: #283539;
+  --oib-color-navy-800: #2c3c45;
+  --oib-color-navy-700: #3a4c56;
+  --oib-color-navy-ink: #d5dde4;
+  --oib-color-navy-ink-dim: #9aaab7;
+  --oib-on-yellow: var(--oib-color-navy-900);
+
+  // interactive: blue creates, adds, saves; the tinted blue runs, tests, searches; the outline supports
+  --oib-color-accent: #1578a4;
+  --oib-color-accent-hover: #136d96;
+  --oib-color-accent-press: #115e80;
+  --oib-color-accent-tint: #e7f1f6;
+  --oib-color-accent-ink: #12698f;
+  --oib-color-on-accent: #ffffff;
+  --oib-color-action: #e7f1f6;
+  --oib-color-action-hover: #d4e7f0;
+  --oib-color-action-press: #c2dce8;
+  --oib-color-action-ink: #0f5f82;
+  --oib-color-secondary-border: #8291a7;
+  --oib-color-secondary-border-hover: #64748e;
+  --oib-color-secondary-border-press: #4a5768;
+  --oib-color-secondary-ink: #4a5768;
+  --oib-color-secondary-ink-strong: #283539;
+  --oib-color-secondary-hover: #eef1f6;
+  --oib-color-secondary-press: #dfe4ec;
+  --oib-color-secondary-ink-disabled: #a9b2bf;
+
+  // ink and surfaces
+  --oib-color-ink-900: #16181a;
+  --oib-color-ink-700: #3d444b;
+  --oib-color-ink-500: #5f6770;
+  --oib-color-ink-400: #8b939a;
+  --oib-color-ink-placeholder: #626a72;
+  --oib-color-page: #e9ecef;
+  --oib-color-surface: #ffffff;
+  --oib-color-surface-sunken: #f4f5f6;
+  --oib-color-surface-zebra: #fafbfb;
+  --oib-color-surface-hover: #f2f3f5;
+  --oib-color-border: #e3e5e7;
+  // the rules which must show on a zebra band, and the light outlines
+  --oib-color-border-strong: #d5dbe2;
+  --oib-color-border-card: #8e979d;
+  --oib-color-border-input: #858d95;
+  --oib-color-toggle-off: #858d95;
+  --oib-color-tooltip: #283539;
+  --oib-color-table-zebra: #f1f4f8;
+  --oib-color-table-row-hover: #e2e9f2;
+  --oib-color-table-sorted: var(--oib-color-accent-ink);
+
+  // code: the editors and their syntax
+  --oib-color-code-keyword: #8a3ab9;
+  --oib-color-code-string: #0e7a4f;
+  --oib-color-code-literal: #12698f;
+  --oib-color-code-property: #a3570f;
+  --oib-color-code-selection: #d4e7f0;
+  --oib-color-code-active-line: #f4f7fa;
+
+  // states: badges, dots, alerts, toasts and field messages (only danger has buttons)
+  --oib-color-success: #0e7a4f;
+  --oib-color-success-tint: #dceee4;
+  --oib-color-success-ink: #0b5c3c;
+  --oib-color-warning: #fabb00;
+  --oib-color-warning-tint: #fef3d0;
+  --oib-color-warning-ink: #7a5a00;
+  --oib-color-warning-border: #b07f00;
+  --oib-color-danger: #c62828;
+  --oib-color-danger-hover: #a32020;
+  --oib-color-danger-press: #8c1d1d;
+  --oib-color-danger-tint: #fdecec;
+  --oib-color-danger-ink: #a32020;
+  --oib-color-info: #1578a4;
+  --oib-color-info-tint: #e7f1f6;
+  --oib-color-info-ink: #115e80;
+  --oib-color-neutral: #5b6570;
+  --oib-color-neutral-tint: #eef0f2;
+  --oib-color-neutral-ink: #3d444b;
+
+  // layers that float: the only shadows
+  --oib-shadow-popover: 0 8px 28px rgba(16, 22, 28, 0.28);
+  --oib-shadow-dialog: 0 18px 48px rgba(16, 22, 28, 0.3);
+  --oib-scrim: rgba(22, 24, 26, 0.34);
+  --oib-focus-ring: #1578a4;
+
+  // type
+  --oib-font-sans: Roboto, Helvetica, Arial, sans-serif;
+  --oib-font-mono: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --oib-text-meta: 11px;
+  --oib-text-xs: 12px;
+  --oib-text-sm: 12.5px;
+  --oib-text-base: 13.5px;
+  --oib-text-lg: 15px;
+  --oib-text-xl: 17px;
+  --oib-text-2xl: 19px;
+  --oib-tracking-meta: 0.1em;
+
+  // spacing and layout
+  --oib-space-1: 4px;
+  --oib-space-2: 8px;
+  --oib-space-3: 12px;
+  --oib-space-4: 16px;
+  --oib-space-5: 24px;
+  --oib-gutter-page: 20px;
+  --oib-gutter-page-top: 16px;
+  --oib-gap-page: 12px;
+  --oib-gutter-card: 16px;
+  --oib-rail-width: 60px;
+  --oib-appbar-height: 40px;
+  --oib-control-height: 36px;
+  --oib-control-height-compact: 28px;
+
+  // radii: 8 by default, 6 inside an 8 box, 10 for the floating layers, a pill when roundness is the meaning
+  --oib-radius-sm: 6px;
+  --oib-radius-md: 8px;
+  --oib-radius-lg: 10px;
+  --oib-radius-pill: 999px;
+
+  // motion
+  --oib-duration-fast: 120ms;
+  --oib-duration-slow: 200ms;
+  --oib-ease-out: cubic-bezier(0.2, 0, 0.2, 1);
+}
+
+// The dark theme of the design system (v0.12), set by ThemeService on the page: no new hue, the navy family walks down and
+// the ink up. The rail keeps its navy, the page goes under it. Fills keep the accent with white ink, while the accent text and
+// rules move to a lighter blue, readable on a dark ground.
+[data-bs-theme='dark'] {
+  --oib-color-brand-yellow-tint: #33290a;
+
+  --oib-color-accent-hover: #106083;
+  --oib-color-accent-press: #0c4e68;
+  --oib-color-accent-tint: #14323d;
+  --oib-color-accent-ink: #4daed5;
+  --oib-color-action: #14323d;
+  --oib-color-action-hover: #1b4150;
+  --oib-color-action-press: #1e4856;
+  --oib-color-action-ink: #6fc0e0;
+  --oib-color-secondary-border: #64748e;
+  --oib-color-secondary-border-hover: #8291a7;
+  --oib-color-secondary-border-press: #9aa8ba;
+  --oib-color-secondary-ink: #a9b7c7;
+  --oib-color-secondary-ink-strong: #d6dee7;
+  --oib-color-secondary-hover: #26313a;
+  --oib-color-secondary-press: #2e3b45;
+  --oib-color-secondary-ink-disabled: #5e6c74;
+
+  // never pure white on a dark ground
+  --oib-color-ink-900: #e4eaed;
+  --oib-color-ink-700: #c2ccd1;
+  --oib-color-ink-500: #9baab1;
+  --oib-color-ink-400: #8c9ba0;
+  --oib-color-ink-placeholder: #9baab1;
+  --oib-color-page: #0c1113;
+  --oib-color-surface: #1c2529;
+  --oib-color-surface-sunken: #12181b;
+  --oib-color-surface-zebra: #202a2f;
+  --oib-color-surface-hover: #2a363c;
+  --oib-color-border: #46585f;
+  --oib-color-border-strong: #6e838c;
+  --oib-color-border-card: #5f757e;
+  --oib-color-border-input: #6e838c;
+  --oib-color-toggle-off: #6e838c;
+  --oib-color-tooltip: #3b4b52;
+  --oib-color-table-zebra: #202a2f;
+  --oib-color-table-row-hover: #2a363c;
+  --oib-color-table-sorted: #4daed5;
+
+  --oib-color-code-keyword: #c792ea;
+  --oib-color-code-string: #5cc594;
+  --oib-color-code-literal: #4daed5;
+  --oib-color-code-property: #f0a23c;
+  --oib-color-code-selection: #1b4150;
+  --oib-color-code-active-line: #202a2f;
+
+  --oib-color-success: #3fa97a;
+  --oib-color-success-tint: #163024;
+  --oib-color-success-ink: #5cc594;
+  --oib-color-warning-tint: #33290a;
+  --oib-color-warning-ink: #f0c24a;
+  --oib-color-warning-border: #c99a1a;
+  --oib-color-danger: #d13b3b;
+  --oib-color-danger-tint: #34191a;
+  --oib-color-danger-ink: #ec8484;
+  --oib-color-info: #4daed5;
+  --oib-color-info-tint: #14323d;
+  --oib-color-info-ink: #6fc0e0;
+  --oib-color-neutral: #8c9ba0;
+  --oib-color-neutral-tint: #26313a;
+  --oib-color-neutral-ink: #c2ccd1;
+
+  // a shadow does not show on a dark ground: the floating layers lean on their border, the scrim recedes the view
+  --oib-shadow-popover: 0 8px 28px rgba(0, 0, 0, 0.55);
+  --oib-shadow-dialog: 0 18px 48px rgba(0, 0, 0, 0.65);
+  --oib-scrim: rgba(6, 9, 11, 0.72);
+  --oib-focus-ring: #4daed5;
+
+  color-scheme: dark;
+}

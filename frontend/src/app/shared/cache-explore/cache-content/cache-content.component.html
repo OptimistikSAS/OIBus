@@ -1,13 +1,13 @@
 @let currentCacheType = cacheType();
 @let files = cacheContentFiles();
-<section class="oib-panel oib-cache-content">
-  <div class="oib-section-title">
+<section class="oi-panel oi-cache-content">
+  <div class="oi-section-title">
     <h5>
       <span [translate]="'explore-cache.' + currentCacheType + '.title'"></span>
       @if (files.length) {
         <span class="mx-1">({{ files.length }})</span>
       }
-      <span class="oib-section-note folder-size ms-1">{{ size() | fileSize }}</span>
+      <span class="oi-section-note folder-size ms-1">{{ size() | fileSize }}</span>
     </h5>
   </div>
 
@@ -82,14 +82,14 @@
       </div>
 
       @if (pages().totalPages > 1) {
-        <oib-pagination [page]="pages()" (pageChanged)="currentPage.set($event)" />
+        <oi-pagination [page]="pages()" (pageChanged)="currentPage.set($event)" />
       }
     </div>
 
-    <table class="table table-sm table-hover oib-table mb-0" oibResizableColumns="cache-content">
+    <table class="table table-sm table-hover oi-table mb-0" oiResizableColumns="cache-content">
       <thead>
         <tr>
-          <th class="select-column oib-fixed-column"></th>
+          <th class="select-column oi-fixed-column"></th>
           <th class="date-column">
             <button type="button" class="sort-button" (click)="toggleColumnSort('createdAt')">
               <span translate="explore-cache.file-date" class="me-2"></span>
@@ -108,7 +108,7 @@
               <span class="fa-solid {{ sortIcon('contentSize') }}" aria-hidden="true"></span>
             </button>
           </th>
-          <th [class]="currentCacheType === 'archive' ? 'oib-actions-column-3' : 'oib-actions-column-4'"></th>
+          <th [class]="currentCacheType === 'archive' ? 'oi-actions-column-3' : 'oi-actions-column-4'"></th>
         </tr>
       </thead>
       <tbody>
@@ -130,7 +130,7 @@
               <span [ngbTooltip]="file.metadata.contentFile" placement="top-start">{{ file.metadata.contentFile }}</span>
             </td>
             <td>{{ file.metadata.contentSize | fileSize }}</td>
-            <td class="oib-actions">
+            <td class="oi-actions">
               <button
                 type="button"
                 class="btn btn-link"
@@ -216,6 +216,6 @@
       </tbody>
     </table>
   } @else {
-    <div class="oib-grey-container empty" [translate]="'explore-cache.' + currentCacheType + '.none'"></div>
+    <div class="oi-grey-container empty" [translate]="'explore-cache.' + currentCacheType + '.none'"></div>
   }
 </section>

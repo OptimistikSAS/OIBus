@@ -55,7 +55,7 @@
     } @else if (preview(); as preview) {
       <div id="import-preview" class="mt-3">
         <h6 translate="engine.config-transfer.import.preview.title"></h6>
-        <oib-config-import-preview [preview]="preview" />
+        <oi-config-import-preview [preview]="preview" />
       </div>
     }
   } @else {
@@ -104,16 +104,16 @@
 <div class="modal-footer">
   @if (!result()) {
     <div class="btn-group">
+      <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-button"></button>
       <button
         type="button"
-        [oib-save-button]="state"
+        [oi-save-button]="state"
         id="import-button"
         [forceDisabled]="!canImport()"
         translationKey="engine.config-transfer.import.button"
         iconClass="fa-upload"
         (click)="import()"
       ></button>
-      <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-button"></button>
     </div>
   } @else {
     <button

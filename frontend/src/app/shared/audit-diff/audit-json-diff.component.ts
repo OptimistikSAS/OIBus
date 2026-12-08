@@ -14,7 +14,7 @@ function toPrettyJson(state: Record<string, unknown> | null): string {
  * a DELETE action (renders fully red).
  */
 @Component({
-  selector: 'oib-audit-json-diff',
+  selector: 'oi-audit-json-diff',
   templateUrl: './audit-json-diff.component.html',
   styleUrl: './audit-json-diff.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -36,7 +36,7 @@ export class AuditJsonDiffComponent {
       if (!codeMirror) {
         return;
       }
-      const [{ basicSetup, EditorState, EditorView, json }, { unifiedMergeView }] = codeMirror;
+      const [{ basicSetup, EditorState, EditorView, json, oibusEditorTheme }, { unifiedMergeView }] = codeMirror;
       const container = this.editorContainer().nativeElement;
       const originalText = toPrettyJson(this.previousState());
       const newText = toPrettyJson(this.newState());
@@ -47,6 +47,7 @@ export class AuditJsonDiffComponent {
           doc: newText,
           extensions: [
             basicSetup,
+            oibusEditorTheme,
             EditorView.editable.of(false),
             json(),
             unifiedMergeView({ original: originalText, mergeControls: false, gutter: true })

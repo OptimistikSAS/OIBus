@@ -24,23 +24,23 @@ import {
 } from '../../code-mirror/code-mirror.loader';
 
 @Component({
-  selector: 'oib-code-block',
-  templateUrl: './oib-code-block.component.html',
-  styleUrl: './oib-code-block.component.scss',
+  selector: 'oi-code-block',
+  templateUrl: './oi-code-block.component.html',
+  styleUrl: './oi-code-block.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     // height of the editor container
-    '[style.--oib-code-block-height]': 'height()'
+    '[style.--oi-code-block-height]': 'height()'
   },
   providers: [
     {
       provide: NG_VALUE_ACCESSOR,
-      useExisting: forwardRef(() => OibCodeBlockComponent),
+      useExisting: forwardRef(() => OiCodeBlockComponent),
       multi: true
     }
   ]
 })
-export class OibCodeBlockComponent implements OnDestroy, ControlValueAccessor {
+export class OiCodeBlockComponent implements OnDestroy, ControlValueAccessor {
   readonly _editorContainer = viewChild.required<ElementRef<HTMLDivElement>>('editorContainer');
   readonly key = input('');
   readonly language = input('');
@@ -70,7 +70,7 @@ export class OibCodeBlockComponent implements OnDestroy, ControlValueAccessor {
         return;
       }
       const [core, languages] = codeMirror;
-      const { basicSetup, Compartment, EditorState, EditorView } = core;
+      const { basicSetup, Compartment, EditorState, EditorView, oibusEditorTheme } = core;
       const container = this._editorContainer().nativeElement;
       const isEditable = !this.readOnly() && !this.disabled();
       const languageExtension = this.getLanguageExtension(this.currentLanguage(), core, languages);
@@ -82,6 +82,7 @@ export class OibCodeBlockComponent implements OnDestroy, ControlValueAccessor {
           doc: this.pendingValue ?? '',
           extensions: [
             basicSetup,
+            oibusEditorTheme,
             // Make the editor fill its container height
             EditorView.theme({ '&': { height: '100%' }, '.cm-scroller': { overflow: 'auto' } }),
             this.languageCompartment.of(languageExtension),

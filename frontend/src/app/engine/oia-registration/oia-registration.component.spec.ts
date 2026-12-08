@@ -46,7 +46,7 @@ class OIARegistrationComponentTester {
   readonly commandRows = this.root.getByCss('tbody tr');
   readonly noCommand = this.root.getByText('No command');
   readonly searchButton = this.root.getByRole('button', { name: 'Search' });
-  readonly pagination = this.root.getByCss('oib-pagination');
+  readonly pagination = this.root.getByCss('oi-pagination');
 
   commandCell(row: number, column: number) {
     return this.commandRows.nth(row).getByCss('td').nth(column);

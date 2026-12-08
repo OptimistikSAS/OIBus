@@ -49,7 +49,7 @@ export function checkedPurposes(group: KeyPairPurposesForm): Array<CertificatePu
  * The purposes of a certificate presented by OIBus: as a server (HTTPS), as a client (OPC UA, TLS client, Azure...), or both
  */
 @Component({
-  selector: 'oib-key-pair-purposes',
+  selector: 'oi-key-pair-purposes',
   template: `
     <fieldset class="form-group" [formGroup]="group()">
       <legend class="form-label fs-6" translate="engine.certificate.purposes.title"></legend>

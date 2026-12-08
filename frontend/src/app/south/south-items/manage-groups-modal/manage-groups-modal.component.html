@@ -8,7 +8,7 @@
     <div class="ms-3">
       <button
         type="button"
-        class="btn btn-primary btn-sm oib-box-btn me-2"
+        class="btn btn-primary btn-sm oi-box-btn me-2"
         id="add-group"
         [attr.aria-label]="'south.groups.create-title' | translate"
         (click)="onAddGroup()"
@@ -17,14 +17,14 @@
       </button>
       <button
         type="button"
-        class="btn btn-secondary btn-sm oib-box-btn me-2"
+        class="btn btn-secondary btn-sm oi-box-btn me-2"
         id="export-groups"
         (click)="exportGroups()"
         [disabled]="groups().length === 0"
       >
         <span translate="south.groups.export.button"></span>
       </button>
-      <label class="btn btn-secondary btn-sm oib-box-btn mb-0 me-2" id="import-groups">
+      <label class="btn btn-secondary btn-sm oi-box-btn mb-0 me-2" id="import-groups">
         <span translate="south.groups.import.button"></span>
         <input type="file" accept=".csv" hidden (change)="onImportFileSelected($event)" />
       </label>
@@ -51,7 +51,7 @@
   }
 
   @if (groups().length === 0) {
-    <div class="oib-grey-container" translate="south.groups.none"></div>
+    <div class="oi-grey-container" translate="south.groups.none"></div>
   } @else {
     <div class="d-flex align-items-center gap-2 my-2">
       <input
@@ -75,9 +75,9 @@
 
     @let displayed = displayedGroups();
     @if (displayed.length === 0) {
-      <div class="oib-grey-container" translate="south.groups.none-match"></div>
+      <div class="oi-grey-container" translate="south.groups.none-match"></div>
     } @else {
-      <table class="table table-sm table-hover oib-table" oibResizableColumns>
+      <table class="table table-sm table-hover oi-table" oiResizableColumns>
         <thead class="light">
           <tr>
             <th>
@@ -106,7 +106,7 @@
                 <span class="fa-solid {{ sortIcon('itemCount') }}" aria-hidden="true"></span>
               </button>
             </th>
-            <th class="oib-actions-column-2"></th>
+            <th class="oi-actions-column-2"></th>
           </tr>
         </thead>
         <tbody>
@@ -131,7 +131,7 @@
                 </td>
               }
               <td>{{ getItemCount(group.id!) }}</td>
-              <td class="oib-actions">
+              <td class="oi-actions">
                 <button
                   type="button"
                   class="btn btn-link edit-group"

@@ -89,7 +89,7 @@ const AUDIT_ACTION_ICONS: Record<AuditAction, string> = {
  * in the shared `AuditHistoryModalComponent`.
  */
 @Component({
-  selector: 'oib-audit-list',
+  selector: 'oi-audit-list',
   imports: [
     ResizableColumnsDirective,
     ReactiveFormsModule,

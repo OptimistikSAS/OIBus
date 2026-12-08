@@ -1,7 +1,7 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideBrowserGlobalErrorListeners, provideZonelessChangeDetection } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withRouterConfig } from '@angular/router';
 
 import { AppComponent } from './app/app.component';
 import { ROUTES } from './app/app.routes';
@@ -14,7 +14,8 @@ bootstrapApplication(AppComponent, {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideZonelessChangeDetection(),
-    provideRouter(ROUTES),
+    // a page left with Back and then kept (an editor with unsaved changes) stays where it was in the history of the browser
+    provideRouter(ROUTES, withRouterConfig({ canceledNavigationResolution: 'computed' })),
     provideI18n(),
     provideDatepicker(),
     provideHttpClient(withInterceptors([authenticationInterceptor, errorInterceptor]))

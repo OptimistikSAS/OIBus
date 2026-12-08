@@ -3,11 +3,11 @@ import { ChangeDetectionStrategy, Component, input, model } from '@angular/core'
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 
 /**
- * The steps of a wizard modal, shown between its header and body: every step can be opened at any time, the current one
- * stands out, and those with errors are flagged.
+ * The steps of a wizard modal, shown between its header and body: every step which is not locked can be opened at any time,
+ * the current one stands out, and those with errors are flagged.
  */
 @Component({
-  selector: 'oib-modal-steps',
+  selector: 'oi-modal-steps',
   templateUrl: './modal-steps.component.html',
   styleUrl: './modal-steps.component.scss',
   imports: [TranslateDirective, TranslatePipe],
@@ -24,4 +24,6 @@ export class ModalStepsComponent<S extends string> {
   /** Prefix of the step button ids, completed by the step */
   readonly idPrefix = input('modal-step-');
   readonly invalidSteps = input<ReadonlyArray<S>>([]);
+  /** The steps which cannot be opened yet, e.g. until the connector to create is chosen */
+  readonly lockedSteps = input<ReadonlyArray<S>>([]);
 }

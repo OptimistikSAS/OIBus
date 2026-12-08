@@ -4,7 +4,7 @@ import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
 import { TranslatePipe } from '@ngx-translate/core';
 
 @Component({
-  selector: 'oib-pill',
+  selector: 'oi-pill',
   templateUrl: './pill.component.html',
   styleUrl: './pill.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

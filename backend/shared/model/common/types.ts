@@ -39,6 +39,22 @@ export const LANGUAGES = ['fr', 'en', 'zh'] as const;
 export type Language = (typeof LANGUAGES)[number];
 
 /**
+ * The color themes of the interface: light, dark, or the one of the operating system.
+ */
+export const THEMES = ['light', 'dark', 'system'] as const;
+
+/**
+ * Type representing a color theme of the interface.
+ * @example "light"
+ */
+export type Theme = (typeof THEMES)[number];
+
+/**
+ * Color theme of a user who has not chosen one.
+ */
+export const DEFAULT_THEME: Theme = 'light';
+
+/**
  * Represents the user who performed an action, with a computed display name.
  */
 export interface UserInfo {

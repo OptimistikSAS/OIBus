@@ -9,11 +9,11 @@ import { provideCurrentUser } from '../current-user-testing';
 import { PipelineActionsDirective, TransformerTestResultComponent } from './transformer-test-result.component';
 
 @Component({
-  selector: 'oib-test-transformer-test-result-actions',
+  selector: 'oi-test-transformer-test-result-actions',
   template: `
-    <oib-transformer-test-result [raw]="raw" [hasTransformer]="hasTransformer()">
-      <button type="button" oibPipelineActions id="action">Action</button>
-    </oib-transformer-test-result>
+    <oi-transformer-test-result [raw]="raw" [hasTransformer]="hasTransformer()">
+      <button type="button" oiPipelineActions id="action">Action</button>
+    </oi-transformer-test-result>
   `,
   imports: [TransformerTestResultComponent, PipelineActionsDirective],
   changeDetection: ChangeDetectionStrategy.OnPush
