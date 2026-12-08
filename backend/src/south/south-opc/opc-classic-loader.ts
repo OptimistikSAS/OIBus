@@ -31,9 +31,23 @@ export interface OpcHdaReadOptions {
   intervalReadDelay?: number;
 }
 
+/**
+ * A node of the address space: an item (`isItem`), a branch (`hasChildren`) or both. `nodeId` is passed back as the server
+ * returned it to browse the children of a branch, or to read an item. `nodes` holds the children of a recursive browse only.
+ */
+export interface OpcNode {
+  name: string;
+  nodeId: string;
+  isItem: boolean;
+  hasChildren: boolean;
+  nodes: Array<OpcNode>;
+}
+
 export interface OpcConnection {
   readonly serverInfo: OpcServerInfo;
   read(startTime: string, endTime: string, nodeIds: Array<string>, options?: OpcHdaReadOptions): Promise<Array<OpcRawValue>>;
+  /** The children of `nodeId` (`''` for the root), and their own descendants with `recursive` */
+  browse(nodeId: string, recursive: boolean): Promise<Array<OpcNode>>;
   disconnect(): Promise<void>;
 }
 
