@@ -60,6 +60,32 @@ export const ORACLE_DIALECT: SqlDialect = {
 };
 
 /**
+ * The OLE DB types holding a date and a time (as `@oibus/oledb` names them): read from an ISO 8601 string with its `Z`,
+ * which SQL Server reads the same way whatever its language settings (unlike `yyyy-MM-dd HH:mm:ss` for a `datetime`).
+ */
+const OLE_DB_DATE_TIME_TYPES = ['Date', 'DBDate', 'DBTimeStamp', 'DBTimeStampOffset', 'Filetime'];
+
+/**
+ * The tables of an OLE DB data source (`schema.table`, see `explore()`), written as its provider writes identifiers:
+ * quoted with its quote characters (an embedded closing one doubled), the schema separated with its separator. A
+ * provider reporting no quote character gets its names as they are.
+ */
+export function oleDbDialect(literals: { quotePrefix: string; quoteSuffix: string; schemaSeparator: string }): SqlDialect {
+  const prefix = literals.quotePrefix;
+  const suffix = literals.quoteSuffix || prefix;
+  const quote = (identifier: string): string =>
+    prefix ? `${prefix}${identifier.replaceAll(suffix, suffix + suffix)}${suffix}` : identifier;
+  return {
+    quoteTable: tableId => {
+      const { schema, table } = splitSchemaTable(tableId);
+      return schema ? `${quote(schema)}${literals.schemaSeparator || '.'}${quote(table)}` : quote(table);
+    },
+    quoteColumn: quote,
+    dateTimeType: columnType => (OLE_DB_DATE_TIME_TYPES.includes(columnType) ? 'iso-string' : null)
+  };
+}
+
+/**
  * The tables and columns of SQLite. Its names are quoted for PRAGMA and COUNT statements too, which can't take a bind
  * variable. SQLite has no date type: a column declared as one (DATETIME, TIMESTAMP...) usually holds ISO 8601 text.
  */
