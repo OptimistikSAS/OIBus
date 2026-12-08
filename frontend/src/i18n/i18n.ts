@@ -1,3 +1,6 @@
+import { registerLocaleData } from '@angular/common';
+import localeFr from '@angular/common/locales/fr';
+import localeZh from '@angular/common/locales/zh';
 import { inject, LOCALE_ID, provideEnvironmentInitializer } from '@angular/core';
 
 import { provideTranslateService, TranslateLoader, TranslateService } from '@ngx-translate/core';
@@ -29,10 +32,20 @@ export function storeTimezone(timezone: Timezone) {
 }
 
 /**
+ * Registers the formats (numbers, percentages...) of the languages other than English, which Angular includes: without them,
+ * the pipes formatting a number fail in these languages.
+ */
+export function registerLocales() {
+  registerLocaleData(localeFr);
+  registerLocaleData(localeZh);
+}
+
+/**
  * Returns the necessary providers for i18n from ngx-translate.
  * Gets the locale to use from local storage on startup.
  */
 export const provideI18n = () => {
+  registerLocales();
   return [
     provideTranslateService({
       // Pass an explicit provider instead of provideTranslateLoader(ModuleTranslateLoader): the helper
