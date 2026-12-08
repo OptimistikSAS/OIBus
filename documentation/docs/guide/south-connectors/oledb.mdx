@@ -44,7 +44,27 @@ Each query running in parallel uses its own connection, kept open between runs, 
 query that fails closes its connection: the next run opens a new one.
 
 The request timeout is applied by the provider when it supports it, and OIBus also cancels a query running longer.
+It also bounds the requests of **Explore**.
 :::
+
+## Exploring Tables {#exploring-tables}
+
+Click **Explore** to browse the tables and views of the database and the columns of each table, with their OLE DB type,
+nullability and, where the provider gives it, primary key. OIBus reads them through the OLE DB schema rowsets, the same
+way whatever the provider: a provider that does not support them cannot be explored. Check tables or columns and click
+**Add in an item** to start an item whose query reads the checked columns (several tables are joined), tracked on a
+date/time column picked automatically — see [SQL Tables in an Item](./common-settings.md#sql-tables-as-items) — or
+**Metadata sync** to push the records of a table to OIAnalytics.
+
+The query writes the names of the tables and columns with the identifier quotes and the schema separator of the
+provider, shown by **Test connection**. OIBus does not bind query parameters with OLE DB: it writes `@StartTime` and
+`@EndTime` into the query as text. The query therefore quotes them (`'@StartTime'`), and the tracking instant uses the **ISO String**
+type (`2024-01-15T10:30:00.000Z`), which SQL Server reads the same way whatever its language settings. Another source
+may need another date format: when the test of the item fails, adapt its query and its tracking instant (for instance
+with a `TO_TIMESTAMP` conversion for Oracle).
+
+An [items synchronisation](./common-settings.md#items-synchronisation) on this connector runs a metadata query and
+pushes its rows to OIAnalytics; it never creates items.
 
 <ItemSettings />
 
