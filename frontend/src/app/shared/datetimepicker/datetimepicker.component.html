@@ -10,7 +10,7 @@
   </div>
 </div>
 <ng-template #defaultDateTemplate let-formControl>
-  <oib-datepicker-container #container>
+  <oi-datepicker-container #container>
     <input
       [id]="dateInputId"
       [formControl]="formControl"
@@ -20,7 +20,7 @@
       placement="bottom-end"
       [positionTarget]="container.toggleButton().nativeElement"
     />
-  </oib-datepicker-container>
+  </oi-datepicker-container>
 </ng-template>
 <ng-template #defaultTimeTemplate let-formControl>
   <ngb-timepicker [seconds]="displaySeconds()" [formControl]="formControl" />

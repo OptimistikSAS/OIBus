@@ -1,6 +1,6 @@
 <div>
   <!-- on the Logs tab of the Monitoring page, the search and the logs found are a panel; embedded, they are in a section of the page already -->
-  <div [class.oib-panel]="standalone()">
+  <div [class.oi-panel]="standalone()">
     <div>
       <div ngbAccordion class="mb-4">
         <div ngbAccordionItem="searchArea" #searchArea="ngbAccordionItem" [collapsed]="embedded()">
@@ -21,18 +21,18 @@
           <div ngbAccordionCollapse>
             <div ngbAccordionBody>
               <ng-template>
-                <form class="p-3 oib-search-form" id="logs-form" [formGroup]="searchForm" (ngSubmit)="triggerSearch()">
+                <form class="p-3 oi-search-form" id="logs-form" [formGroup]="searchForm" (ngSubmit)="triggerSearch()">
                   <!-- Main filter row: date pickers, scope typeahead(s), message, and buttons pushed far right -->
                   <div class="d-flex flex-wrap align-items-center gap-3">
                     <div class="d-flex align-items-center gap-2">
                       <label for="start" class="col-form-label text-nowrap" translate="logs.search.start"></label>
-                      <oib-datetimepicker formControlName="start" id="start" />
+                      <oi-datetimepicker formControlName="start" id="start" />
                     </div>
 
                     <div class="d-flex align-items-center gap-2">
                       <label for="end" class="col-form-label text-nowrap" translate="logs.search.end"></label>
                       <div>
-                        <oib-datetimepicker formControlName="end" id="end" />
+                        <oi-datetimepicker formControlName="end" id="end" />
                         <val-errors [control]="searchForm" />
                       </div>
                     </div>
@@ -243,15 +243,15 @@
 
       @if (logs().totalElements !== 0) {
         <div class="d-flex justify-content-end mb-2">
-          <oib-pagination [page]="logs()" [navigate]="true" [pageParam]="paramName('page')" />
+          <oi-pagination [page]="logs()" [navigate]="true" [pageParam]="paramName('page')" />
         </div>
       }
       @if (logs().totalElements !== 0) {
         <div class="table-container">
-          <table class="table table-sm table-hover oib-table-logs" oibResizableColumns="logs">
+          <table class="table table-sm oi-table oi-table-logs" oiResizableColumns="logs">
             <thead>
               <tr>
-                <th class="level-column oib-fixed-column"><span class="visually-hidden" translate="logs.level"></span></th>
+                <th class="level-column oi-fixed-column"><span class="visually-hidden" translate="logs.level"></span></th>
                 <th class="date-column" translate="logs.date"></th>
                 @if (standalone()) {
                   <th class="scope-type-column" translate="logs.scope-type"></th>

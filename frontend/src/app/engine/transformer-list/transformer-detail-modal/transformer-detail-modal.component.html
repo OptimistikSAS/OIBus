@@ -6,11 +6,11 @@
 @if (shown) {
   <div class="modal-body">
     @if (shown.description) {
-      <p class="oib-multiline-text mb-2" id="description">{{ shown.description }}</p>
+      <p class="oi-multiline-text mb-2" id="description">{{ shown.description }}</p>
     }
     <div class="text-body-secondary mb-3" id="audit-info">
       <i class="fa-solid fa-clock-rotate-left me-1" aria-hidden="true"></i>
-      <oib-audit-info
+      <oi-audit-info
         [createdAt]="shown.createdAt"
         [createdBy]="shown.createdBy.friendlyName"
         [updatedAt]="shown.updatedAt"
@@ -19,25 +19,25 @@
     </div>
 
     <section>
-      <h5 class="oib-section-title" translate="common.general"></h5>
-      <dl class="oib-summary">
-        <div class="oib-summary-entry">
+      <h5 class="oi-section-title" translate="common.general"></h5>
+      <dl class="oi-summary">
+        <div class="oi-summary-entry">
           <dt translate="configuration.oibus.manifest.transformers.edit-transformer-modal.input-type"></dt>
           <dd>{{ shown.inputType | oIBusInputDataTypeEnum }}</dd>
         </div>
-        <div class="oib-summary-entry">
+        <div class="oi-summary-entry">
           <dt translate="configuration.oibus.manifest.transformers.edit-transformer-modal.output-type"></dt>
           <dd>{{ shown.outputType | oIBusOutputDataTypeEnum }}</dd>
         </div>
-        <div class="oib-summary-entry">
+        <div class="oi-summary-entry">
           <dt translate="configuration.oibus.manifest.transformers.edit-transformer-modal.language"></dt>
           <dd>{{ shown.language | oIBusTransformerLanguageEnum }}</dd>
         </div>
-        <div class="oib-summary-entry">
+        <div class="oi-summary-entry">
           <dt translate="configuration.oibus.manifest.transformers.edit-transformer-modal.timeout"></dt>
           <dd id="timeout">{{ shown.timeout }} ms</dd>
         </div>
-        <div class="oib-summary-entry oib-summary-wide">
+        <div class="oi-summary-entry oi-summary-wide">
           <dt translate="configuration.oibus.manifest.transformers.edit-transformer-modal.custom-manifest"></dt>
           <dd>
             @if (shown.manifest.attributes.length) {
@@ -50,7 +50,7 @@
                 }
               </ul>
             } @else {
-              <span class="oib-summary-empty" translate="configuration.oibus.manifest.transformers.no-options"></span>
+              <span class="oi-summary-empty" translate="configuration.oibus.manifest.transformers.no-options"></span>
             }
           </dd>
         </div>
@@ -58,18 +58,18 @@
     </section>
 
     <section class="mt-4" id="usages">
-      <h5 class="oib-section-title" translate="usages.title"></h5>
+      <h5 class="oi-section-title" translate="usages.title"></h5>
       @let loadedUsages = usages()();
-      <oib-usage-list [usages]="loadedUsages.usages" [unavailable]="loadedUsages.unavailable" (navigate)="close()" />
+      <oi-usage-list [usages]="loadedUsages.usages" [unavailable]="loadedUsages.unavailable" (navigate)="close()" />
     </section>
 
     <section class="mt-4">
-      <div class="oib-section-title">
+      <div class="oi-section-title">
         <h5 translate="configuration.oibus.manifest.transformers.edit-transformer-modal.custom-code"></h5>
         <button
           type="button"
-          class="btn btn-sm btn-subtle oib-copy"
-          oibClipboardCopy
+          class="btn btn-sm btn-subtle oi-copy"
+          oiClipboardCopy
           [string]="shown.customCode"
           [ngbTooltip]="'configuration.oibus.manifest.transformers.copy-code' | translate"
           [attr.aria-label]="'configuration.oibus.manifest.transformers.copy-code' | translate"
@@ -77,7 +77,7 @@
           <span class="fa-solid fa-copy" aria-hidden="true"></span>
         </button>
       </div>
-      <pre class="mb-0 small oib-code" id="code">{{ shown.customCode }}</pre>
+      <pre class="mb-0 small oi-code" id="code">{{ shown.customCode }}</pre>
     </section>
   </div>
 }

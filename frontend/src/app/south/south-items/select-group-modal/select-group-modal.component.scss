@@ -6,20 +6,7 @@
   }
 
   &:hover {
-    background-color: #d2dce2 !important;
+    background-color: var(--oib-color-table-row-hover) !important;
     cursor: pointer;
-  }
-}
-
-// Standard ngbDropdown items
-:host ::ng-deep {
-  [ngbDropdownMenu] {
-    button[ngbDropdownItem] {
-      &:hover,
-      &:focus {
-        background-color: #d2dce2;
-        outline: none;
-      }
-    }
   }
 }

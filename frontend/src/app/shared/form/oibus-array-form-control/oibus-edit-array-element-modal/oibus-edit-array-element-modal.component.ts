@@ -15,7 +15,7 @@ import { OIBusObjectFormControlComponent } from '../../oibus-object-form-control
 import type { ArrayElement } from '../oibus-array-form-control.component';
 
 @Component({
-  selector: 'oib-oibus-edit-array-element-modal',
+  selector: 'oi-oibus-edit-array-element-modal',
   templateUrl: './oibus-edit-array-element-modal.component.html',
   // Remove circular dependencies between OIBusObjectFormControlComponent and OIBusEditArrayElementModalComponent with forwardRef
   imports: [TranslatePipe, ReactiveFormsModule, TranslateDirective, SaveButtonComponent, forwardRef(() => OIBusObjectFormControlComponent)],

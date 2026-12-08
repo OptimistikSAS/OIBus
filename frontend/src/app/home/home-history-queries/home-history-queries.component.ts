@@ -12,7 +12,7 @@ import { pollMetrics } from '../../shared/polling';
 
 /** The history queries running, refreshed as the metrics of the home page, with a link to the page of the history queries */
 @Component({
-  selector: 'oib-home-history-queries',
+  selector: 'oi-home-history-queries',
   imports: [TranslateDirective, TranslatePipe, RouterLink, DatetimePipe, OIBusSouthTypeEnumPipe, OIBusNorthTypeEnumPipe],
   templateUrl: './home-history-queries.component.html',
   styleUrl: './home-history-queries.component.scss',

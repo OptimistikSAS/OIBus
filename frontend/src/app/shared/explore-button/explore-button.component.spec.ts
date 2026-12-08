@@ -8,7 +8,7 @@ import { provideI18nTesting } from '../../../i18n/mock-i18n';
 import { ExploreButtonComponent } from './explore-button.component';
 
 @Component({
-  template: `<oib-explore-button [sync]="sync()" (explore)="events.push('explore')" />`,
+  template: `<oi-explore-button [sync]="sync()" (explore)="events.push('explore')" />`,
   imports: [ExploreButtonComponent]
 })
 class TestComponent {

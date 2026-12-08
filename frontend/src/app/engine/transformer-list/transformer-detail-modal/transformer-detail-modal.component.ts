@@ -18,7 +18,7 @@ import { UsageListComponent } from '../../../shared/usages/usage-list.component'
  * created and updated it. Closed (rather than dismissed) to edit it.
  */
 @Component({
-  selector: 'oib-transformer-detail-modal',
+  selector: 'oi-transformer-detail-modal',
   templateUrl: './transformer-detail-modal.component.html',
   styleUrl: './transformer-detail-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

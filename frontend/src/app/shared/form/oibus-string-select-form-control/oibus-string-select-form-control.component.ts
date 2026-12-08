@@ -8,9 +8,8 @@ import { OIBusStringSelectAttribute } from '@oibus/shared/connector/form.model';
 import { OI_FORM_VALIDATION_DIRECTIVES } from '../form-validation-directives';
 
 @Component({
-  selector: 'oib-oibus-string-select-form-control',
+  selector: 'oi-oibus-string-select-form-control',
   templateUrl: './oibus-string-select-form-control.component.html',
-  styleUrl: './oibus-string-select-form-control.component.scss',
   viewProviders: [
     {
       provide: ControlContainer,

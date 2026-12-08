@@ -48,7 +48,7 @@ export interface PreviewEntryRow {
  * Review step of the workflow wizard, and for the payload of a past run.
  */
 @Component({
-  selector: 'oib-workflow-preview',
+  selector: 'oi-workflow-preview',
   templateUrl: './workflow-preview.component.html',
   styleUrl: './workflow-preview.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

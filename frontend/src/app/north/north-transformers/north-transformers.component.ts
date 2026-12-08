@@ -39,7 +39,7 @@ import { DocsUrlService } from '../../shared/docs-url.service';
 import { addAttributeToForm, addEnablingConditions } from '../../shared/form/dynamic-form.builder';
 import { ModalService } from '../../shared/modal.service';
 import { NotificationService } from '../../shared/notification.service';
-import { OibHelpComponent } from '../../shared/oib-help/oib-help.component';
+import { OiHelpComponent } from '../../shared/oi-help/oi-help.component';
 import { OIBusSouthTypeEnumPipe } from '../../shared/oibus-south-type-enum.pipe';
 import { getAssociatedInputType } from '../../shared/utils/utils';
 import { transformerName, transformerOptionsSummary } from '../north-summary';
@@ -80,7 +80,7 @@ export interface SourceRow {
 }
 
 @Component({
-  selector: 'oib-north-transformers',
+  selector: 'oi-north-transformers',
   imports: [
     NgTemplateOutlet,
     TranslateDirective,
@@ -88,7 +88,7 @@ export interface SourceRow {
     FormsModule,
     TranslatePipe,
     BoxTitleDirective,
-    OibHelpComponent,
+    OiHelpComponent,
     NgbTooltip,
     OIBusSouthTypeEnumPipe,
     NorthSouthTransformersComponent

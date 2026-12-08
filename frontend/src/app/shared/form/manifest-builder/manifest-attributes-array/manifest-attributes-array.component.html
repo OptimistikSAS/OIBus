@@ -1,5 +1,5 @@
-<oib-box class="mt-1">
-  <ng-template oibBoxTitle>
+<oi-box class="mt-1">
+  <ng-template oiBoxTitle>
     <div class="d-flex justify-content-between align-items-center">
       <div>{{ label() }}</div>
       <div>
@@ -19,16 +19,16 @@
 
   @if (paginatedValues().totalPages > 1) {
     <div>
-      <oib-pagination class="d-flex justify-content-end" [page]="paginatedValues()" (pageChanged)="pageNumber.set($event)" />
+      <oi-pagination class="d-flex justify-content-end" [page]="paginatedValues()" (pageChanged)="pageNumber.set($event)" />
     </div>
   }
   @if (paginatedValues().content.length > 0) {
-    <table class="table table-sm table-hover oib-table table-fixed" oibResizableColumns>
+    <table class="table table-sm table-hover oi-table table-fixed" oiResizableColumns>
       <thead class="light">
         <tr>
           <th translate="configuration.oibus.manifest.transformers.attributes.key"></th>
           <th translate="configuration.oibus.manifest.transformers.attributes.type.title"></th>
-          <th class="oib-actions-column-3"></th>
+          <th class="oi-actions-column-3"></th>
         </tr>
       </thead>
       <tbody>
@@ -36,7 +36,7 @@
           <tr>
             <td class="text-truncate">{{ element.key }}</td>
             <td class="text-truncate">{{ 'configuration.oibus.manifest.transformers.attributes.type.' + element.type | translate }}</td>
-            <td class="oib-actions">
+            <td class="oi-actions">
               <button
                 type="button"
                 class="btn btn-link edit-button"
@@ -72,4 +72,4 @@
   } @else {
     <div class="oi-details" translate="configuration.oibus.manifest.transformers.attributes.none"></div>
   }
-</oib-box>
+</oi-box>

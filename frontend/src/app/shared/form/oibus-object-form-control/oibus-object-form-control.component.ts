@@ -45,13 +45,13 @@ type FormRow = FieldsRow | { wrapInRow: false; attribute: OIBusObjectAttribute |
  * host itself is in, which is the case of this recursive component from the second level of nesting.
  */
 @Directive({
-  selector: '[oibObjectFormGroup]',
+  selector: '[oiObjectFormGroup]',
   providers: [{ provide: ControlContainer, useExisting: FormGroupName }]
 })
 class ObjectFormGroupDirective {}
 
 @Component({
-  selector: 'oib-oibus-object-form-control',
+  selector: 'oi-oibus-object-form-control',
   templateUrl: './oibus-object-form-control.component.html',
   styleUrl: './oibus-object-form-control.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

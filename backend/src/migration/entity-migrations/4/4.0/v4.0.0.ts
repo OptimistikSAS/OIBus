@@ -162,7 +162,8 @@ export const STEPS: Array<(knex: Knex) => Promise<void>> = [
   groupProxySettings,
   addRegistrationProxyTrust,
   addMetricsRetention,
-  replaceMaxNumberOfLogsByLogRetention
+  replaceMaxNumberOfLogsByLogRetention,
+  addUserTheme
 ];
 
 export async function up(knex: Knex): Promise<void> {
@@ -189,6 +190,7 @@ export async function down(knex: Knex): Promise<void> {
   await knex(REGISTRATIONS_TABLE).where('certificate_validation', 'trusted').update({ accept_unauthorized: 1 });
   await dropColumns(knex, REGISTRATIONS_TABLE, ['proxy_certificate_validation', 'proxy_trusted_certificate_id']);
   await dropColumns(knex, REGISTRATIONS_TABLE, ['certificate_validation', 'trusted_certificate_id']);
+  await dropColumns(knex, USERS_TABLE, ['theme']);
   await dropColumns(knex, USERS_TABLE, ['must_change_password']);
   await dropColumns(knex, REGISTRATIONS_TABLE, [
     'refresh_token',
@@ -2477,6 +2479,15 @@ export async function flagDefaultPasswords(knex: Knex): Promise<void> {
       await knex(USERS_TABLE).where('id', user.id).update({ must_change_password: true });
     }
   }
+}
+
+/**
+ * Each user chooses the color theme of the interface: the existing users keep the light one they had.
+ */
+export async function addUserTheme(knex: Knex): Promise<void> {
+  await knex.schema.alterTable(USERS_TABLE, table => {
+    table.enum('theme', ['light', 'dark', 'system']).notNullable().defaultTo('light');
+  });
 }
 
 /** Name of the certificate imported in the store for the OPC UA connectors */

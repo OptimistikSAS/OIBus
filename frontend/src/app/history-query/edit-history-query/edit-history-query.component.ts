@@ -7,6 +7,8 @@ import {
   effect,
   forwardRef,
   inject,
+  InjectionToken,
+  Injector,
   LOCALE_ID,
   signal,
   viewChild
@@ -22,9 +24,8 @@ import {
   ValidatorFn,
   Validators
 } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
 
-import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
+import { NgbActiveModal, NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { DateTime } from 'luxon';
 import { combineLatest, first, firstValueFrom, Observable, of, Subject, switchMap, tap } from 'rxjs';
@@ -51,12 +52,12 @@ import { NorthConnectorService } from '../../services/north-connector.service';
 import { ScanModeService } from '../../services/scan-mode.service';
 import { SouthConnectorService } from '../../services/south-connector.service';
 import { TransformerService } from '../../services/transformer.service';
-import { BackNavigationDirective } from '../../shared/back-navigation.directives';
 import { ConfirmationService } from '../../shared/confirmation.service';
 import { CurrentUserService } from '../../shared/current-user.service';
 import { DateRange, DateRangeSelectorComponent } from '../../shared/date-range-selector/date-range-selector.component';
 import { formatDateTime } from '../../shared/datetime.pipe';
 import { DocsUrlService } from '../../shared/docs-url.service';
+import { DismissibleEditor, openEditorModal } from '../../shared/editor-modal';
 import { ExportItemModalComponent } from '../../shared/export-item-modal/export-item-modal.component';
 import { findItemIndex } from '../../shared/find-item-index';
 import { addAttributeToForm, addEnablingConditions, extractFormValue } from '../../shared/form/dynamic-form.builder';
@@ -79,13 +80,12 @@ import { ModalService } from '../../shared/modal.service';
 import { ModalStepsComponent } from '../../shared/modal-steps/modal-steps.component';
 import { submitsOnEnter, WizardSteps } from '../../shared/modal-steps/wizard-steps';
 import { NotificationService } from '../../shared/notification.service';
-import { OibHelpComponent } from '../../shared/oib-help/oib-help.component';
+import { OiHelpComponent } from '../../shared/oi-help/oi-help.component';
 import { OIBusNorthTypeEnumPipe } from '../../shared/oibus-north-type-enum.pipe';
 import { OIBusSouthTypeEnumPipe } from '../../shared/oibus-south-type-enum.pipe';
 import { ObservableState, SaveButtonComponent } from '../../shared/save-button/save-button.component';
 import { FormServerTrustService } from '../../shared/server-trust/form-server-trust.service';
 import { TestConnectionResultModalComponent } from '../../shared/test-connection-result-modal/test-connection-result-modal.component';
-import { CanComponentDeactivate } from '../../shared/unsaved-changes.guard';
 import { UnsavedChangesConfirmationService } from '../../shared/unsaved-changes-confirmation.service';
 import { openExploreWizard } from '../../south/south-workflows/edit-workflow-modal/edit-workflow-modal.component';
 import {
@@ -107,12 +107,45 @@ export const HISTORY_QUERY_STEPS = ['south', 'items', 'transformers', 'north', '
 /** A new history query starts with the connectors it is created from */
 export type HistoryQueryStep = (typeof HISTORY_QUERY_STEPS)[number] | 'connectors';
 
-/** Whether the page opens on a new history query whose connectors are to choose: not given by the url, nor by a duplicated query */
-function choosesConnectors(route: ActivatedRoute): boolean {
-  const { paramMap, queryParamMap } = route.snapshot;
+/**
+ * What the editor opens on: an existing history query to edit, or a new one, created from a duplicated history query, from existing
+ * connectors or types of connectors, or from the choice of them
+ */
+export interface HistoryQueryEdition {
+  /** The history query to edit */
+  historyQueryId?: string;
+  /** The history query a new one duplicates */
+  duplicateId?: string;
+  /** The existing south connector a new history query is created from */
+  southId?: string;
+  /** The existing north connector a new history query is created from */
+  northId?: string;
+  /** The type of the south connector of a new history query */
+  southType?: string;
+  /** The type of the north connector of a new history query */
+  northType?: string;
+}
+
+/** What the history query editor opens on, given by whoever opens it (see openHistoryQueryEditor) */
+export const HISTORY_QUERY_EDITION = new InjectionToken<HistoryQueryEdition>('HISTORY_QUERY_EDITION');
+
+/** Whether the editor opens on a new history query whose connectors are to choose: not given by the opener, nor by a duplicated query */
+function choosesConnectors(edition: HistoryQueryEdition): boolean {
   return (
-    !paramMap.get('historyQueryId') && !['duplicate', 'southId', 'northId', 'southType', 'northType'].some(key => queryParamMap.get(key))
+    !edition.historyQueryId && !edition.duplicateId && !edition.southId && !edition.northId && !edition.southType && !edition.northType
   );
+}
+
+/**
+ * Opens the history query editor in a modal, on an existing history query or a new one: the returned observable emits the saved
+ * history query, or completes without emitting when the modal is dismissed.
+ */
+export function openHistoryQueryEditor(
+  modalService: ModalService,
+  injector: Injector,
+  edition: HistoryQueryEdition
+): Observable<HistoryQueryDTO> {
+  return openEditorModal(modalService, injector, EditHistoryQueryComponent, [{ provide: HISTORY_QUERY_EDITION, useValue: edition }]);
 }
 
 /** The history query as summed up in the Review step */
@@ -161,14 +194,13 @@ type HistoryQueryForm = FormGroup<{
 }>;
 
 @Component({
-  selector: 'oib-edit-history-query',
+  selector: 'oi-edit-history-query',
   imports: [
     NgTemplateOutlet,
     TranslateDirective,
     SaveButtonComponent,
     DateRangeSelectorComponent,
-    BackNavigationDirective,
-    OibHelpComponent,
+    OiHelpComponent,
     OIBusNorthTypeEnumPipe,
     OIBusSouthTypeEnumPipe,
     ReactiveFormsModule,
@@ -195,7 +227,7 @@ type HistoryQueryForm = FormGroup<{
     }
   ]
 })
-export class EditHistoryQueryComponent implements CanComponentDeactivate {
+export class EditHistoryQueryComponent implements DismissibleEditor {
   private readonly historyQueryService = inject(HistoryQueryService);
   private readonly northConnectorService = inject(NorthConnectorService);
   private readonly southConnectorService = inject(SouthConnectorService);
@@ -205,8 +237,8 @@ export class EditHistoryQueryComponent implements CanComponentDeactivate {
   private readonly transformerService = inject(TransformerService);
   private readonly certificateService = inject(CertificateService);
   private readonly modalService = inject(ModalService);
-  private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
+  private readonly activeModal = inject(NgbActiveModal);
+  private readonly edition = inject(HISTORY_QUERY_EDITION);
   private readonly unsavedChangesConfirmation = inject(UnsavedChangesConfirmationService);
   private readonly confirmationService = inject(ConfirmationService);
   private readonly docsUrlService = inject(DocsUrlService);
@@ -255,11 +287,12 @@ export class EditHistoryQueryComponent implements CanComponentDeactivate {
   /** The last change of the form (value, status, touched...) */
   private readonly formEvent = signal<unknown>(null);
 
-  readonly choosesConnectors = choosesConnectors(this.route);
+  readonly choosesConnectors = choosesConnectors(this.edition);
   readonly steps = new WizardSteps<HistoryQueryStep>(
     this.choosesConnectors ? ['connectors', ...HISTORY_QUERY_STEPS] : HISTORY_QUERY_STEPS,
     step => this.stepControls(step),
-    this.formEvent
+    this.formEvent,
+    this.choosesConnectors
   );
   private readonly connectorsStep = viewChild(HistoryQueryConnectorsComponent);
   /** The connectors chosen in the first step, given to the page, which loads them */
@@ -340,41 +373,36 @@ export class EditHistoryQueryComponent implements CanComponentDeactivate {
       this.scanModeService.list().pipe(first()),
       this.certificateService.list().pipe(first()),
       this.transformerService.list(),
-      this.historyQueryService.list(),
-      this.route.paramMap,
-      this.route.queryParamMap
+      this.historyQueryService.list()
     ])
       .pipe(
         takeUntilDestroyed(),
-        switchMap(([scanModes, certificates, transformers, historyQueries, params, queryParams]) => {
+        switchMap(([scanModes, certificates, transformers, historyQueries]) => {
           this.loadedScanModes.set(scanModes.filter(scanMode => scanMode.id !== 'subscription'));
           this.loadedCertificates.set(certificates);
           this.transformers.set(transformers);
           this.existingHistoryQueries = historyQueries;
 
-          const paramHistoryQueryId = params.get('historyQueryId');
-          const paramDuplicateHistoryQueryId = queryParams.get('duplicate');
-
           // if there is a History ID, we are editing a History Query
-          if (paramHistoryQueryId) {
+          if (this.edition.historyQueryId) {
             this.mode.set('edit');
-            this.historyId = paramHistoryQueryId;
-            return combineLatest([this.historyQueryService.findById(paramHistoryQueryId), of(null), of(null)]);
+            this.historyId = this.edition.historyQueryId;
+            return combineLatest([this.historyQueryService.findById(this.edition.historyQueryId), of(null), of(null)]);
           }
           this.mode.set('create');
           this.historyId = 'create';
-          if (paramDuplicateHistoryQueryId) {
-            this.duplicateId = paramDuplicateHistoryQueryId;
-            return combineLatest([this.historyQueryService.findById(paramDuplicateHistoryQueryId), of(null), of(null)]);
+          if (this.edition.duplicateId) {
+            this.duplicateId = this.edition.duplicateId;
+            return combineLatest([this.historyQueryService.findById(this.edition.duplicateId), of(null), of(null)]);
           }
-          // the connectors are chosen in the first step, unless the url gives them
+          // the connectors are chosen in the first step, unless the opener gives them
           const choice$: Observable<ConnectorChoice> = this.choosesConnectors
             ? this.connectorChoice
             : of({
-                southId: queryParams.get('southId'),
-                northId: queryParams.get('northId'),
-                southType: queryParams.get('southType'),
-                northType: queryParams.get('northType')
+                southId: this.edition.southId ?? null,
+                northId: this.edition.northId ?? null,
+                southType: this.edition.southType ?? null,
+                northType: this.edition.northType ?? null
               });
           return choice$.pipe(switchMap(choice => this.loadConnectors(choice)));
         }),
@@ -809,11 +837,16 @@ export class EditHistoryQueryComponent implements CanComponentDeactivate {
     }
   }
 
-  canDeactivate(): Observable<boolean> | boolean {
+  canDismiss(): boolean | Promise<boolean> {
     if (this.form()?.dirty) {
-      return this.unsavedChangesConfirmation.confirmUnsavedChanges();
+      return firstValueFrom(this.unsavedChangesConfirmation.confirmUnsavedChanges(), { defaultValue: false });
     }
     return true;
+  }
+
+  /** Closes the editor, once the user confirms losing the unsaved changes */
+  cancel() {
+    this.activeModal.dismiss();
   }
 
   createOrUpdateHistoryQuery(command: HistoryQueryCommandDTO, resetCache: boolean): void {
@@ -840,9 +873,7 @@ export class EditHistoryQueryComponent implements CanComponentDeactivate {
         })
       );
     }
-    createOrUpdate.pipe(this.state.pendingUntilFinalization()).subscribe(historyQuery => {
-      this.router.navigate(['/history-queries', historyQuery.id]);
-    });
+    createOrUpdate.pipe(this.state.pendingUntilFinalization()).subscribe(historyQuery => this.activeModal.close(historyQuery));
   }
 
   save() {

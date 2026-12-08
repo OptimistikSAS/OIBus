@@ -7,8 +7,8 @@ import { describe, expect, test } from 'vitest';
 import { PageTitleDirective } from './page-title.directive';
 
 @Component({
-  selector: 'oib-test',
-  template: '<oib-page-title [title]="title()" />',
+  selector: 'oi-test',
+  template: '<oi-page-title [title]="title()" />',
   imports: [PageTitleDirective],
   changeDetection: ChangeDetectionStrategy.OnPush
 })

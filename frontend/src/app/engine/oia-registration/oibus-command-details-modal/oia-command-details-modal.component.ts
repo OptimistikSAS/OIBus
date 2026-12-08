@@ -11,7 +11,7 @@ import { DatetimePipe } from '../../../shared/datetime.pipe';
 import { OibusCommandTypeEnumPipe } from '../../../shared/oibus-command-type-enum.pipe';
 
 @Component({
-  selector: 'oib-oia-command-details-modal',
+  selector: 'oi-oia-command-details-modal',
   templateUrl: './oia-command-details-modal.component.html',
   styleUrl: './oia-command-details-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

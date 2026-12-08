@@ -35,7 +35,7 @@ const buildItem = (name: string, enabled: boolean, group: string, createdAt = '2
 
 @Component({
   template: `
-    <oib-item-table
+    <oi-item-table
       [items]="items()"
       translationPrefix="south.items"
       [showDates]="showDates()"
@@ -50,10 +50,10 @@ const buildItem = (name: string, enabled: boolean, group: string, createdAt = '2
       (deleteSelected)="deleteSelected()"
       (itemHover)="hovered.set($event)"
     >
-      <ng-template oibItemTableFilters>
+      <ng-template oiItemTableFilters>
         <button type="button" id="only-group-a" (click)="onlyGroupA()">Only group A</button>
       </ng-template>
-      <ng-template oibItemTableHeaders let-sortIcon="sortIcon" let-toggleSort="toggleSort">
+      <ng-template oiItemTableHeaders let-sortIcon="sortIcon" let-toggleSort="toggleSort">
         <th>
           <button type="button" class="group-sort" (click)="toggleSort('group')">
             Group
@@ -61,16 +61,16 @@ const buildItem = (name: string, enabled: boolean, group: string, createdAt = '2
           </button>
         </th>
       </ng-template>
-      <ng-template [oibItemTableCells]="items()" let-item>
+      <ng-template [oiItemTableCells]="items()" let-item>
         <td class="group-cell">{{ item.group }}</td>
       </ng-template>
-      <ng-template oibItemTableMassActions>
+      <ng-template oiItemTableMassActions>
         <button type="button" ngbDropdownItem (click)="moveSelected()">Move</button>
       </ng-template>
-      <ng-template [oibItemTableActions]="items()" let-item>
+      <ng-template [oiItemTableActions]="items()" let-item>
         <button type="button" [attr.aria-label]="'Edit ' + item.name" (click)="edit(item)">Edit</button>
       </ng-template>
-    </oib-item-table>
+    </oi-item-table>
   `,
   imports: [ItemTableComponent, ...ITEM_TABLE_TEMPLATES, NgbDropdownItem],
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -140,7 +140,7 @@ describe('ItemTableComponent', () => {
   test('should display the items with the columns of the page and the actions', async () => {
     await tester.expectItems('item b', 'item a', 'item c');
     await expect.element(tester.row('item a')).toMatchTextContent(/Disabled\s*item a\s*A/);
-    await expect.element(tester.row('item a').getByCss('oib-audit-info')).toBeVisible();
+    await expect.element(tester.row('item a').getByCss('oi-audit-info')).toBeVisible();
     expect(tester.headers.elements().map(header => header.textContent!.trim())).toEqual(['', 'Status', 'Name', 'Group', 'Updated', '']);
 
     await tester.row('item c').getByRole('button', { name: 'Edit item c' }).click();

@@ -35,7 +35,7 @@ function toReviewLink(review: ServerIdentityReviewDTO): Array<string> {
  * its server until a user reviews its identity, and the North connectors with data in error. Nothing shows when all is fine.
  */
 @Component({
-  selector: 'oib-home-attention',
+  selector: 'oi-home-attention',
   imports: [TranslateDirective, RouterLink, DatetimePipe, FileSizePipe],
   templateUrl: './home-attention.component.html',
   styleUrl: './home-attention.component.scss',

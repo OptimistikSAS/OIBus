@@ -8,7 +8,7 @@ import { page } from 'vitest/browser';
 import { ClipboardCopyDirective } from './clipboard-copy-directive';
 
 @Component({
-  template: `<button type="button" oibClipboardCopy [string]="value()">Copy</button>`,
+  template: `<button type="button" oiClipboardCopy [string]="value()">Copy</button>`,
   imports: [ClipboardCopyDirective],
   changeDetection: ChangeDetectionStrategy.OnPush
 })

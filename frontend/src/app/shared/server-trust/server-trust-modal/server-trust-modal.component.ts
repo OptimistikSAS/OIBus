@@ -24,7 +24,7 @@ export type ServerTrustDecision = 'trust' | 'skip';
  * dismissed when cancelled.
  */
 @Component({
-  selector: 'oib-server-trust-modal',
+  selector: 'oi-server-trust-modal',
   templateUrl: './server-trust-modal.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslatePipe, TranslateDirective, ServerIdentityComponent]

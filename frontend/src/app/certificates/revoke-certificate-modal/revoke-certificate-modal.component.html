@@ -32,6 +32,7 @@
 </div>
 <div class="modal-footer">
   <div class="btn-group">
+    <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-button"></button>
     <button type="submit" class="btn btn-danger" form="revoke-form" id="revoke-button" [disabled]="pending()">
       @if (pending()) {
         <span aria-hidden="true" class="fa-solid fa-spinner fa-spin me-2"></span>
@@ -40,6 +41,5 @@
       }
       <span translate="engine.certificate.revoke.button"></span>
     </button>
-    <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-button"></button>
   </div>
 </div>

@@ -1,17 +1,17 @@
 @if (southConnector(); as southConnector) {
   @if (manifest(); as manifest) {
-    <div class="oib-padded-container">
+    <div class="oi-padded-container">
       <div class="row justify-content-center">
         <div class="col-md-10 col-lg-8">
-          <div class="oib-page-header">
+          <div class="oi-page-header">
             <div>
               <h1 id="title">{{ southConnector.name }}</h1>
-              <div class="oib-page-meta">
+              <div class="oi-page-meta">
                 <span class="d-flex align-items-center gap-1" id="south-type">
-                  <img class="oib-type-image" [src]="'/' + manifest.category + '.svg'" alt="" />
+                  <img class="oi-type-image" [src]="'/' + manifest.category + '.svg'" alt="" />
                   {{ southConnector.type | oIBusSouthTypeEnum }}
                 </span>
-                <span class="oib-status-badge" id="south-status">
+                <span class="oi-status-badge" id="south-status">
                   @if (southConnector.enabled) {
                     <span class="fa-solid fa-check-circle status-green" aria-hidden="true"></span>
                     <span translate="south.enabled"></span>
@@ -21,14 +21,14 @@
                   }
                 </span>
                 @if (serverTrust()?.pending) {
-                  <span class="oib-status-badge" id="server-not-trusted-status">
+                  <span class="oi-status-badge" id="server-not-trusted-status">
                     <span class="fa-solid fa-shield-halved status-red" aria-hidden="true"></span>
                     <span translate="server-trust.not-trusted"></span>
                   </span>
                 }
                 <span class="d-flex align-items-center gap-1" id="south-audit-info">
                   <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
-                  <oib-audit-info
+                  <oi-audit-info
                     [createdAt]="southConnector.createdAt"
                     [createdBy]="southConnector.createdBy.friendlyName"
                     [updatedAt]="southConnector.updatedAt"
@@ -50,10 +50,10 @@
                 </span>
               </div>
               @if (southConnector.description) {
-                <p class="oib-page-description" id="south-description">{{ southConnector.description }}</p>
+                <p class="oi-page-description" id="south-description">{{ southConnector.description }}</p>
               }
             </div>
-            <div class="oib-page-actions">
+            <div class="oi-page-actions">
               <button
                 type="button"
                 class="btn btn-subtle"
@@ -78,7 +78,7 @@
                 type="button"
                 class="btn btn-primary"
                 id="edit-link"
-                routerLink="edit"
+                (click)="edit()"
                 [attr.aria-label]="'south.tooltips.edit' | translate"
               >
                 <i class="fa-solid fa-pencil me-1" aria-hidden="true"></i>
@@ -88,14 +88,14 @@
           </div>
           <!-- South metrics -->
           @if (connectorMetrics(); as connectorMetrics) {
-            <oib-south-metrics [connectorMetrics]="connectorMetrics" [manifest]="manifest" [southConnector]="southConnector" />
+            <oi-south-metrics [connectorMetrics]="connectorMetrics" [manifest]="manifest" [southConnector]="southConnector" />
           }
           @if (serverTrust(); as serverTrust) {
-            <oib-server-trust-panel [serverTrust]="serverTrust" (review)="reviewServerIdentity($event)" />
+            <oi-server-trust-panel [serverTrust]="serverTrust" (review)="reviewServerIdentity($event)" />
           }
           <!-- Specific settings -->
-          <section class="oib-panel">
-            <div class="oib-section-title">
+          <section class="oi-panel">
+            <div class="oi-section-title">
               <h5
                 translate="south.specific-settings"
                 [translateParams]="{ type: manifest.id | oIBusSouthTypeEnum }"
@@ -109,14 +109,14 @@
                 (click)="testConnection()"
               ></button>
             </div>
-            <oib-oibus-settings-summary id="south-settings" [settings]="displayedSettings()" />
+            <oi-oibus-settings-summary id="south-settings" [settings]="displayedSettings()" />
           </section>
           <!-- Items -->
-          <section class="oib-panel oib-south-items" id="south-items" oibSectionAnchor="items">
-            <div class="oib-section-title">
+          <section class="oi-panel oi-south-items" id="south-items" oiSectionAnchor="items">
+            <div class="oi-section-title">
               <h5>
                 <span translate="south.items.title"></span>
-                <oib-section-link fragment="items" />
+                <oi-section-link fragment="items" />
                 <!-- rendered once the item table below has its inputs: an embedded view is refreshed after the bindings of its parent -->
                 <ng-container [ngTemplateOutlet]="itemCount" />
                 <ng-template #itemCount>
@@ -126,13 +126,13 @@
                 </ng-template>
               </h5>
               @if (manifest.explore) {
-                <oib-explore-button [sync]="!!manifest.discovery" (explore)="explore()" />
+                <oi-explore-button [sync]="!!manifest.discovery" (explore)="explore()" />
               }
               <button type="button" class="btn btn-primary btn-sm" id="add-item" (click)="addItem()">
                 <span class="fa-solid fa-plus me-1" aria-hidden="true"></span>
                 <span translate="common.add"></span>
               </button>
-              <oib-items-menu
+              <oi-items-menu
                 [itemCount]="southConnector.items.length"
                 [groupCount]="southConnector.groups.length"
                 (manageGroups)="manageGroups()"
@@ -140,7 +140,7 @@
                 (exportItems)="exportItems()"
                 (deleteAllItems)="deleteAllItems()"
               />
-              <oib-help [url]="itemSectionHelpUrl" />
+              <oi-help [url]="itemSectionHelpUrl" />
             </div>
 
             @if (workflowCount(); as workflowCount) {
@@ -241,7 +241,7 @@
                   </div>
                 }
               </ng-template>
-              <oib-item-table
+              <oi-item-table
                 #itemTable
                 [items]="items()"
                 translationPrefix="south.items"
@@ -257,7 +257,7 @@
                 (deleteSelected)="deleteSelectedItems()"
                 (itemHover)="tooltipItem.set($event)"
               >
-                <ng-template oibItemTableFilters>
+                <ng-template oiItemTableFilters>
                   <select
                     class="form-select form-select-sm w-auto"
                     [attr.aria-label]="'south.items.group' | translate"
@@ -280,7 +280,7 @@
                     }
                   </select>
                 </ng-template>
-                <ng-template oibItemTableHeaders let-sortIcon="sortIcon" let-toggleSort="toggleSort">
+                <ng-template oiItemTableHeaders let-sortIcon="sortIcon" let-toggleSort="toggleSort">
                   <th class="group-column">
                     <button type="button" class="sort-button" (click)="toggleSort('group')">
                       <span translate="south.items.group-and-schedule" class="me-2"></span>
@@ -288,13 +288,13 @@
                     </button>
                   </th>
                 </ng-template>
-                <ng-template [oibItemTableCells]="items()" let-item>
+                <ng-template [oiItemTableCells]="items()" let-item>
                   <td>
                     <!-- Flex row so a long schedule label truncates on its own while the warning
                          icons stay pinned and visible rather than being clipped with it. -->
                     <span class="d-flex align-items-center" [ngbTooltip]="scheduleTooltip" container="body" tooltipClass="schedule-tooltip">
                       @if (!item.group) {
-                        <span class="text-truncate oib-schedule-label">
+                        <span class="text-truncate oi-schedule-label">
                           <span translate="south.items.group-none"></span>
                           <span class="text-muted ms-1"
                             >({{
@@ -309,7 +309,7 @@
                           ></i>
                         }
                       } @else {
-                        <span class="text-truncate oib-schedule-label">
+                        <span class="text-truncate oi-schedule-label">
                           {{ item.group.standardSettings.name }}
                           <span class="text-muted">({{ item.group.standardSettings.scanMode.name }})</span>
                         </span>
@@ -326,13 +326,13 @@
                     </span>
                   </td>
                 </ng-template>
-                <ng-template oibItemTableMassActions>
+                <ng-template oiItemTableMassActions>
                   <button type="button" ngbDropdownItem (click)="moveSelectedItemsToGroup()">
                     <span class="fa-solid fa-folder me-2" aria-hidden="true"></span>
                     <span translate="south.items.move-to-group"></span>
                   </button>
                 </ng-template>
-                <ng-template [oibItemTableActions]="items()" let-item>
+                <ng-template [oiItemTableActions]="items()" let-item>
                   <!-- View button -->
                   <button
                     type="button"
@@ -384,24 +384,24 @@
                     <span class="fa-solid fa-history" aria-hidden="true"></span>
                   </button>
                 </ng-template>
-              </oib-item-table>
+              </oi-item-table>
             </div>
           </section>
           <!-- Metrics history -->
-          <section class="oib-panel" oibSectionAnchor="metrics-history">
-            <div class="oib-section-title">
+          <section class="oi-panel" oiSectionAnchor="metrics-history">
+            <div class="oi-section-title">
               <h5 id="metrics-history-title">
-                <span translate="metrics-history.title"></span><oib-section-link fragment="metrics-history" />
+                <span translate="metrics-history.title"></span><oi-section-link fragment="metrics-history" />
               </h5>
             </div>
-            <oib-connector-metrics-history owner="south" [ownerId]="southConnector.id" />
+            <oi-connector-metrics-history owner="south" [ownerId]="southConnector.id" />
           </section>
           <!-- Logs -->
-          <section class="oib-panel" oibSectionAnchor="logs">
-            <div class="oib-section-title">
-              <h5 id="logs-title"><span translate="logs.title"></span><oib-section-link fragment="logs" /></h5>
+          <section class="oi-panel" oiSectionAnchor="logs">
+            <div class="oi-section-title">
+              <h5 id="logs-title"><span translate="logs.title"></span><oi-section-link fragment="logs" /></h5>
             </div>
-            <oib-logs [scopeId]="southConnector.id" scopeType="south" [embedded]="true" />
+            <oi-logs [scopeId]="southConnector.id" scopeType="south" [embedded]="true" />
           </section>
         </div>
       </div>

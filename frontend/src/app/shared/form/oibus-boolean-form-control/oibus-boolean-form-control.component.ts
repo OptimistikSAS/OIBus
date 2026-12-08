@@ -8,9 +8,8 @@ import { OIBusBooleanAttribute } from '@oibus/shared/connector/form.model';
 import { OI_FORM_VALIDATION_DIRECTIVES } from '../form-validation-directives';
 
 @Component({
-  selector: 'oib-oibus-boolean-form-control',
+  selector: 'oi-oibus-boolean-form-control',
   templateUrl: './oibus-boolean-form-control.component.html',
-  styleUrl: './oibus-boolean-form-control.component.scss',
   viewProviders: [
     {
       provide: ControlContainer,

@@ -8,7 +8,6 @@ import { page } from 'vitest/browser';
 import { SouthConnectorListDTO } from '@oibus/shared/api/south-connector.model';
 
 import { provideI18nTesting } from '../../i18n/mock-i18n';
-import { EmptyRouteComponent } from '../../test/empty-route.component';
 import testData from '../../test/test-data';
 import { createMock, MockObject } from '../../test/vitest-create-mock';
 import { SouthConnectorService } from '../services/south-connector.service';
@@ -16,6 +15,7 @@ import { AuditHistoryModalComponent } from '../shared/audit-history-modal/audit-
 import { ConfirmationService } from '../shared/confirmation.service';
 import { MockModalService, provideModalTesting } from '../shared/mock-modal.service.testing';
 import { NotificationService } from '../shared/notification.service';
+import { SouthEditorService } from './south-editor.service';
 import { SouthListComponent } from './south-list.component';
 
 // South 1 (folder-scanner, enabled), South 2 (mssql, disabled), South 3 (opcua, enabled)
@@ -35,7 +35,7 @@ class SouthListComponentTester {
   readonly clearEnabledStates = this.root.getByCss('#clear-enabled-states-button');
   readonly clearTypes = this.root.getByCss('#clear-types-button');
   readonly empty = this.root.getByText('No south connector matches the search');
-  readonly pagination = this.root.getByCss('oib-pagination');
+  readonly pagination = this.root.getByCss('oi-pagination');
   readonly filterCount = this.root.getByCss('.filter-count');
   readonly resetFilters = this.root.getByRole('button', { name: 'Reset filters' });
 
@@ -61,11 +61,14 @@ describe('SouthListComponent', () => {
   let notificationService: MockObject<NotificationService>;
   let confirmationService: MockObject<ConfirmationService>;
   let modalService: MockModalService<AuditHistoryModalComponent>;
+  let southEditor: MockObject<SouthEditorService>;
 
   beforeEach(() => {
     southConnectorService = createMock(SouthConnectorService);
     confirmationService = createMock(ConfirmationService);
     notificationService = createMock(NotificationService);
+    southEditor = createMock(SouthEditorService);
+    southEditor.open.mockReturnValue(of(testData.south.list[0]));
 
     southConnectorService.list.mockReturnValue(of(southConnectors));
     southConnectorService.start.mockReturnValue(of(undefined));
@@ -76,11 +79,12 @@ describe('SouthListComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         provideI18nTesting(),
-        provideRouter([{ path: 'south/create', component: EmptyRouteComponent }]),
+        provideRouter([]),
         provideModalTesting(),
         { provide: SouthConnectorService, useValue: southConnectorService },
         { provide: ConfirmationService, useValue: confirmationService },
-        { provide: NotificationService, useValue: notificationService }
+        { provide: NotificationService, useValue: notificationService },
+        { provide: SouthEditorService, useValue: southEditor }
       ]
     });
     modalService = TestBed.inject(MockModalService);
@@ -94,11 +98,26 @@ describe('SouthListComponent', () => {
     await expect.element(tester.row(0)).toMatchTextContent('Folder scanner');
     await expect.element(tester.row(0)).toMatchTextContent('my folder scanner');
     await expect.element(tester.row(2)).toMatchTextContent('South 3');
-    await expect.element(tester.row(0).getByRole('link', { name: 'Edit south connector' })).toHaveAttribute('href', '/southId1/edit');
     await expect.element(tester.row(0).getByRole('link', { name: 'View south connector details' })).toHaveAttribute('href', '/southId1');
-    await expect
-      .element(tester.row(0).getByRole('link', { name: 'Duplicate south connector' }))
-      .toHaveAttribute('href', '/create?duplicate=southId1');
+  });
+
+  test('should edit a connector in the editor, reloading the list once it is saved', async () => {
+    const tester = new SouthListComponentTester();
+    await expect.element(tester.rows).toHaveLength(southConnectors.length);
+    southConnectorService.list.mockClear();
+
+    await tester.row(0).getByRole('button', { name: 'Edit south connector' }).click();
+
+    expect(southEditor.open).toHaveBeenCalledWith({ southId: 'southId1' });
+    await vi.waitFor(() => expect(southConnectorService.list).toHaveBeenCalled());
+  });
+
+  test('should duplicate a connector in the editor', async () => {
+    const tester = new SouthListComponentTester();
+
+    await tester.row(0).getByRole('button', { name: 'Duplicate south connector' }).click();
+
+    expect(southEditor.open).toHaveBeenCalledWith({ duplicateId: 'southId1' });
   });
 
   test('should display a caption when there is no connector', async () => {
@@ -154,12 +173,12 @@ describe('SouthListComponent', () => {
     expect(southConnectorService.delete).not.toHaveBeenCalled();
   });
 
-  test('should navigate to the creation page', async () => {
+  test('should create a connector in the editor', async () => {
     const tester = new SouthListComponentTester();
 
     await tester.createButton.click();
 
-    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/south/create'));
+    expect(southEditor.open).toHaveBeenCalledWith();
   });
 
   test('should open the audit history modal with the south connector entity type and id', async () => {
@@ -288,7 +307,7 @@ describe('SouthListComponent', () => {
       southConnectorService.list.mockReturnValue(loadedSouths);
       const tester = await createTester('/?type=opcua');
 
-      await expect.element(tester.root.getByCss('oib-loading-spinner')).toBeInTheDocument();
+      await expect.element(tester.root.getByCss('oi-loading-spinner')).toBeInTheDocument();
       await expect.element(tester.filterCount).not.toBeInTheDocument();
 
       loadedSouths.next(southConnectors);

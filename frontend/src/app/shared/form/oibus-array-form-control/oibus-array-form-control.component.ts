@@ -36,7 +36,7 @@ import { OIBusEditArrayElementModalComponent } from './oibus-edit-array-element-
 export type ArrayElement = Record<string, unknown>;
 
 @Component({
-  selector: 'oib-oibus-array-form-control',
+  selector: 'oi-oibus-array-form-control',
   templateUrl: './oibus-array-form-control.component.html',
   styleUrl: './oibus-array-form-control.component.scss',
   viewProviders: [

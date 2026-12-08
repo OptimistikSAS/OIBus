@@ -33,7 +33,7 @@ export function sameConnectorChoice(choice: ConnectorChoice, other: ConnectorCho
  * settings it duplicates, or a type to start from new settings.
  */
 @Component({
-  selector: 'oib-history-query-connectors',
+  selector: 'oi-history-query-connectors',
   templateUrl: './history-query-connectors.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslateDirective, ConnectorChoiceComponent]

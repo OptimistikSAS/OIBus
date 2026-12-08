@@ -41,6 +41,7 @@ import {
   SettingSummary,
   summarizeSettings
 } from '../../../shared/form/oibus-settings-summary/settings-summary';
+import { RequiredFieldDirective } from '../../../shared/form/required-field.directive';
 import { ValErrorDelayDirective } from '../../../shared/form/val-error-delay.directive';
 import { ModalStepsComponent } from '../../../shared/modal-steps/modal-steps.component';
 import { submitsOnEnter, WizardSteps } from '../../../shared/modal-steps/wizard-steps';
@@ -103,11 +104,12 @@ interface TransformerSourceOption {
 }
 
 @Component({
-  selector: 'oib-edit-north-transformer-modal',
+  selector: 'oi-edit-north-transformer-modal',
   templateUrl: './edit-north-transformer-modal.component.html',
   styleUrls: ['./edit-north-transformer-modal.component.scss', '../routing-rows.scss'],
   imports: [
     ReactiveFormsModule,
+    RequiredFieldDirective,
     FormsModule,
     TranslateDirective,
     SaveButtonComponent,

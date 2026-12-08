@@ -8,7 +8,7 @@ import { provideI18nTesting } from '../../../i18n/mock-i18n';
 import { BoxComponent, BoxTitleDirective } from './box.component';
 
 @Component({
-  template: `<oib-box boxTitle="common.yes">This is the content</oib-box>`,
+  template: `<oi-box boxTitle="common.yes">This is the content</oi-box>`,
   imports: [BoxComponent],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -17,7 +17,7 @@ class TestBoxWrapper {}
 class BoxComponentTester {
   readonly fixture = TestBed.createComponent(TestBoxWrapper);
   readonly root = page.elementLocator(this.fixture.nativeElement);
-  readonly title = this.root.getByCss('.oib-box-title');
+  readonly title = this.root.getByCss('.oi-box-title');
   readonly content = this.root.getByCss('.box-content');
   readonly image = this.root.getByRole('img');
   readonly helpLink = this.root.getByRole('link', { name: 'Help' });
@@ -42,10 +42,10 @@ describe('BoxComponent', () => {
   test('should display template title', async () => {
     TestBed.overrideTemplate(
       TestBoxWrapper,
-      `<oib-box boxTitle="common.yes">
-        <ng-template oibBoxTitle>Hello from template</ng-template>
+      `<oi-box boxTitle="common.yes">
+        <ng-template oiBoxTitle>Hello from template</ng-template>
         This is the content
-      </oib-box>`
+      </oi-box>`
     );
     TestBed.overrideComponent(TestBoxWrapper, { add: { imports: [BoxTitleDirective] } });
 
@@ -57,7 +57,7 @@ describe('BoxComponent', () => {
   test('should display an image and a help link', async () => {
     TestBed.overrideTemplate(
       TestBoxWrapper,
-      `<oib-box boxTitle="common.yes" imagePath="/assets/south/mqtt.svg" helpUrl="https://oibus.dev">Content</oib-box>`
+      `<oi-box boxTitle="common.yes" imagePath="/assets/south/mqtt.svg" helpUrl="https://oibus.dev">Content</oi-box>`
     );
 
     const tester = new BoxComponentTester();
@@ -69,16 +69,16 @@ describe('BoxComponent', () => {
     ['a table', '<table><tbody><tr><td>cell</td></tr></tbody></table>'],
     ['a warning', '<div class="alert-warning">Warning</div>'],
     ['only text', 'Just text'],
-    ['a grey container', '<div><div class="oib-grey-container">Empty</div></div>']
+    ['a grey container', '<div><div class="oi-grey-container">Empty</div></div>']
   ])('should remove the padding when the content contains %s', async (_name, content) => {
-    TestBed.overrideTemplate(TestBoxWrapper, `<oib-box boxTitle="common.yes">${content}</oib-box>`);
+    TestBed.overrideTemplate(TestBoxWrapper, `<oi-box boxTitle="common.yes">${content}</oi-box>`);
 
     const tester = new BoxComponentTester();
     await expect.element(tester.content).toHaveClass('p-0 box-content');
   });
 
   test('should keep the padding for regular content', async () => {
-    TestBed.overrideTemplate(TestBoxWrapper, `<oib-box boxTitle="common.yes"><div class="row">Form</div></oib-box>`);
+    TestBed.overrideTemplate(TestBoxWrapper, `<oi-box boxTitle="common.yes"><div class="row">Form</div></oi-box>`);
 
     const tester = new BoxComponentTester();
     await expect.element(tester.content).toHaveClass('mb-3 px-3 py-1 box-content');

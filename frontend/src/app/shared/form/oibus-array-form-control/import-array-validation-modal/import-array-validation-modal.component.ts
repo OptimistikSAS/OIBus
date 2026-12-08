@@ -13,7 +13,7 @@ import { emptyPage } from '../../../utils/page.utils';
 const PAGE_SIZE = 20;
 
 @Component({
-  selector: 'oib-import-array-validation-modal',
+  selector: 'oi-import-array-validation-modal',
   templateUrl: './import-array-validation-modal.component.html',
   styleUrl: './import-array-validation-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

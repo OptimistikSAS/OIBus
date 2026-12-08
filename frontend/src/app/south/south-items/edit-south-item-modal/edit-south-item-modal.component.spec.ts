@@ -101,7 +101,7 @@ class EditSouthItemModalComponentTester {
 
   /** A setting in the Review step, by its label */
   reviewedEntry(label: string) {
-    return this.root.getByCss('#step-review .oib-summary-entry').filter({ has: page.getByText(label, { exact: true }) });
+    return this.root.getByCss('#step-review .oi-summary-entry').filter({ has: page.getByText(label, { exact: true }) });
   }
 
   /** The value of a setting in the Review step, by its label */
@@ -490,10 +490,10 @@ describe('EditSouthItemModalComponent', () => {
       await tester.step('review').click();
 
       await expect.element(tester.reviewChanges).toHaveTextContent('Settings changed since the item was saved: 2');
-      await expect.element(tester.reviewedEntry('Name')).toHaveClass('oib-summary-changed');
+      await expect.element(tester.reviewedEntry('Name')).toHaveClass('oi-summary-changed');
       await expect.element(tester.reviewed('Name')).toHaveTextContent(`renamed Was ${savedItem1.name}`);
       await expect.element(tester.reviewed('Max read interval')).toHaveTextContent('60 s Was 3600 s');
-      await expect.element(tester.reviewedEntry('Read delay')).not.toHaveClass('oib-summary-changed');
+      await expect.element(tester.reviewedEntry('Read delay')).not.toHaveClass('oi-summary-changed');
     });
 
     test('should not compare a new item with anything', async () => {
@@ -503,7 +503,7 @@ describe('EditSouthItemModalComponent', () => {
 
       await expect.element(tester.reviewed('Name')).toHaveTextContent(`${savedItem1.name}-copy`);
       await expect.element(tester.reviewChanges).not.toBeInTheDocument();
-      await expect.element(tester.reviewedEntry('Name')).not.toHaveClass('oib-summary-changed');
+      await expect.element(tester.reviewedEntry('Name')).not.toHaveClass('oi-summary-changed');
     });
 
     test('should list the steps to fix, and open them', async () => {
@@ -512,7 +512,7 @@ describe('EditSouthItemModalComponent', () => {
       await tester.step('review').click();
 
       await expect.element(tester.reviewErrors.getByText('Fix these steps before saving:')).toBeInTheDocument();
-      await expect.element(tester.reviewedEntry('Name')).toHaveClass('oib-summary-invalid');
+      await expect.element(tester.reviewedEntry('Name')).toHaveClass('oi-summary-invalid');
       await tester.reviewErrors.getByRole('button', { name: 'Name & schedule' }).click();
       await expect.element(tester.step('general')).toHaveAttribute('aria-current', 'step');
     });

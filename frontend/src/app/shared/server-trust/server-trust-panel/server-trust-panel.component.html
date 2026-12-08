@@ -1,6 +1,6 @@
 @let serverTrust = this.serverTrust();
-<section class="oib-panel server-trust-panel">
-  <div class="oib-section-title">
+<section class="oi-panel server-trust-panel">
+  <div class="oi-section-title">
     <h5 [translate]="titleKey()"></h5>
   </div>
   @if (serverTrust.pending; as pending) {
@@ -26,6 +26,6 @@
         [translateParams]="{ user: identity.trustedBy.friendlyName, date: identity.trustedAt | datetime: 'ff' }"
       ></span>
     </p>
-    <oib-server-identity [identity]="identity" />
+    <oi-server-identity [identity]="identity" />
   }
 </section>

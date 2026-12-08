@@ -565,8 +565,8 @@ export interface SouthOPCUASettings {
   retryInterval: number;
   securityMode: SouthOPCUASettingsSecurityMode;
   securityPolicy?: SouthOPCUASettingsSecurityPolicy;
-  certificateId?: string | null;
   trustedCertificateId?: string | null;
+  certificateId?: string | null;
   maxParallelRun: number;
   readTimeout: number;
   authentication: SouthOPCUASettingsAuthentication;

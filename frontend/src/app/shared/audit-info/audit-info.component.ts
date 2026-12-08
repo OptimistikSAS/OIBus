@@ -11,9 +11,8 @@ import { DatetimePipe } from '../datetime.pipe';
  * have been collapsed into a single "updated on" column.
  */
 @Component({
-  selector: 'oib-audit-info',
+  selector: 'oi-audit-info',
   templateUrl: './audit-info.component.html',
-  styleUrl: './audit-info.component.scss',
   imports: [NgbTooltip, TranslateDirective, TranslatePipe, DatetimePipe],
   changeDetection: ChangeDetectionStrategy.OnPush
 })

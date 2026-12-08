@@ -12,7 +12,7 @@
       [translate]="'server-trust.status-message.' + presented.status"
     ></div>
     <p translate="server-trust.modal.compare" [translateParams]="{ type: presented.identity.type }"></p>
-    <oib-server-identity [identity]="presented.identity" [previous]="trusted()" />
+    <oi-server-identity [identity]="presented.identity" [previous]="trusted()" />
     <p class="mt-3 mb-0" id="server-trust-store-hint" [translate]="'server-trust.store-hint.' + presented.identity.type"></p>
     @if (mode() !== 'review') {
       <p class="mt-3 mb-0 text-body-secondary" [translate]="'server-trust.modal.skip-hint.' + mode()"></p>
@@ -21,6 +21,7 @@
 </div>
 <div class="modal-footer">
   <div class="btn-group">
+    <button type="button" class="btn btn-cancel" id="cancel-button" (click)="cancel()" translate="common.cancel"></button>
     <button
       type="button"
       class="btn btn-primary"
@@ -37,6 +38,5 @@
         [translate]="'server-trust.modal.skip.' + mode()"
       ></button>
     }
-    <button type="button" class="btn btn-cancel" id="cancel-button" (click)="cancel()" translate="common.cancel"></button>
   </div>
 </div>

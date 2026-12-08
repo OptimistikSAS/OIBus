@@ -50,7 +50,7 @@ function orFallback<T>(values: Observable<T>, fallback: T): Observable<T> {
 const LOGGERS = ['database', 'oia', 'file', 'loki', 'syslog', 'console'] as const;
 
 @Component({
-  selector: 'oib-engine-detail',
+  selector: 'oi-engine-detail',
   imports: [
     TranslateDirective,
     AsyncPipe,

@@ -17,7 +17,7 @@ export interface NodeSynchronisation {
  * synchronisation they are added to. What is done with the checked nodes is up to the wizard.
  */
 @Component({
-  selector: 'oib-explore-step',
+  selector: 'oi-explore-step',
   templateUrl: './explore-step.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslateDirective, ExploreTreeComponent]

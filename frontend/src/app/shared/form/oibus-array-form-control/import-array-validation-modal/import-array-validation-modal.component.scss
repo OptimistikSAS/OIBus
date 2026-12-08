@@ -1,17 +1,4 @@
-.error-icon {
-  color: red;
-}
-
-.valid-icon {
-  color: green;
-}
-
-.text-truncate {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
+// the widths of the columns of the preview of the import
 .name-column {
   width: 200px;
   max-width: 200px;
@@ -28,26 +15,4 @@
 
 .field-cell {
   max-width: 250px;
-}
-
-.table-responsive {
-  max-height: 60vh;
-  overflow-y: auto;
-}
-
-.oib-simple-table {
-  table-layout: fixed;
-  width: 100%;
-
-  th, td {
-    word-wrap: break-word;
-    overflow-wrap: break-word;
-  }
-}
-
-// Ensure modal doesn't get too wide and is centered horizontally
-.modal-dialog {
-  max-width: 90vw;
-  margin-left: auto;
-  margin-right: auto;
 }

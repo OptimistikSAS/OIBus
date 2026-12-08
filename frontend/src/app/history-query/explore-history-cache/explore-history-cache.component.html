@@ -1,12 +1,12 @@
 @if (historyQuery(); as historyQuery) {
-  <div class="oib-padded-container">
+  <div class="oi-padded-container">
     <div class="row justify-content-center">
       <div class="col-md-10 col-lg-8">
-        <div class="oib-page-header">
+        <div class="oi-page-header">
           <div>
             <h1 id="title" translate="explore-cache.title" [translateParams]="{ name: historyQuery.name }"></h1>
-            <div class="oib-page-meta">
-              <span class="oib-status-badge" id="history-query-status">
+            <div class="oi-page-meta">
+              <span class="oi-status-badge" id="history-query-status">
                 <span [class]="statusIcon(historyQuery.status)" aria-hidden="true"></span>
                 <span [translate]="'enums.status.' + historyQuery.status"></span>
               </span>
@@ -19,19 +19,19 @@
           </div>
         </div>
 
-        <section class="oib-panel">
-          <div class="oib-section-title">
+        <section class="oi-panel">
+          <div class="oi-section-title">
             <h5 translate="common.search"></h5>
           </div>
           <form [formGroup]="form" (ngSubmit)="submit()" id="cache-form">
             <div class="row g-3">
               <div class="col-lg-6">
                 <label for="start-date" class="form-label" translate="explore-cache.search.start"></label>
-                <oib-datetimepicker formControlName="start" id="start-date" />
+                <oi-datetimepicker formControlName="start" id="start-date" />
               </div>
               <div class="col-lg-6">
                 <label for="end-date" class="form-label" translate="explore-cache.search.end"></label>
-                <oib-datetimepicker formControlName="end" id="end-date" />
+                <oi-datetimepicker formControlName="end" id="end-date" />
                 <val-errors [control]="form" />
               </div>
               <div class="col-lg-6">
@@ -50,7 +50,7 @@
             <div class="d-flex justify-content-end mt-3">
               <button
                 type="submit"
-                [oib-save-button]="state"
+                [oi-save-button]="state"
                 class="btn btn-primary"
                 id="search-button"
                 iconClass="fa-search"
@@ -61,7 +61,7 @@
         </section>
 
         @if (cacheContent(); as cacheContent) {
-          <oib-cache-explore
+          <oi-cache-explore
             [cacheContent]="cacheContent"
             [entity]="{ id: historyQuery.id, type: 'history' }"
             [state]="state"

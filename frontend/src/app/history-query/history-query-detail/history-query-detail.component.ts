@@ -48,7 +48,7 @@ import { ITEM_TABLE_TEMPLATES } from '../../shared/item-table/item-table-templat
 import { ItemsMenuComponent } from '../../shared/items-menu/items-menu.component';
 import { ModalService } from '../../shared/modal.service';
 import { NotificationService } from '../../shared/notification.service';
-import { OibHelpComponent } from '../../shared/oib-help/oib-help.component';
+import { OiHelpComponent } from '../../shared/oi-help/oi-help.component';
 import { OIBusNorthTypeEnumPipe } from '../../shared/oibus-north-type-enum.pipe';
 import { OIBusSouthTypeEnumPipe } from '../../shared/oibus-south-type-enum.pipe';
 import { pollMetrics } from '../../shared/polling';
@@ -62,6 +62,7 @@ import { ServerTrustPanelComponent } from '../../shared/server-trust/server-trus
 import { TestConnectionResultModalComponent } from '../../shared/test-connection-result-modal/test-connection-result-modal.component';
 import { ITEM_LINK_PARAM, UrlState } from '../../shared/url-state';
 import { openExploreWizard } from '../../south/south-workflows/edit-workflow-modal/edit-workflow-modal.component';
+import { HistoryQueryEditorService } from '../history-query-editor.service';
 import { EditHistoryQueryItemModalComponent } from '../history-query-items/edit-history-query-item-modal/edit-history-query-item-modal.component';
 import { toHistoryQueryItemCommand } from '../history-query-items/history-query-item-command';
 import { ImportHistoryQueryItemsModalComponent } from '../history-query-items/import-history-query-items-modal/import-history-query-items-modal.component';
@@ -70,7 +71,7 @@ import { HistoryQueryTransformersComponent } from '../history-query-transformers
 import { HistoryMetricsComponent } from './history-metrics/history-metrics.component';
 
 @Component({
-  selector: 'oib-history-query-detail',
+  selector: 'oi-history-query-detail',
   imports: [
     SectionAnchorDirective,
     SectionLinkComponent,
@@ -86,7 +87,7 @@ import { HistoryMetricsComponent } from './history-metrics/history-metrics.compo
     TranslatePipe,
     NgbTooltip,
     HistoryQueryTransformersComponent,
-    OibHelpComponent,
+    OiHelpComponent,
     DatetimePipe,
     ItemTableComponent,
     ...ITEM_TABLE_TEMPLATES,
@@ -117,6 +118,7 @@ export class HistoryQueryDetailComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly translateService = inject(TranslateService);
   private readonly docsUrlService = inject(DocsUrlService);
+  private readonly historyQueryEditor = inject(HistoryQueryEditorService);
 
   readonly itemSectionHelpUrl = this.docsUrlService.resolve('guide/south-connectors/common-settings#item-section');
 
@@ -244,6 +246,14 @@ export class HistoryQueryDetailComponent {
   /** Whether a scan mode's activation window can never fire again. */
   isWindowExpired(scanMode: ScanModeDTO | null | undefined): boolean {
     return isScanModeWindowExpired(scanMode);
+  }
+
+  /** Opens the editor on the history query, displayed again once saved, with the trust in its servers (their settings may have changed) */
+  edit() {
+    this.historyQueryEditor.open({ historyQueryId: this.historyQuery()!.id }).subscribe(historyQuery => {
+      this.historyQueryResource.set(historyQuery);
+      this.serverTrustRefresh.update(refresh => refresh + 1);
+    });
   }
 
   updateInMemoryTransformers(_transformers: Array<HistoryTransformerDTOWithOptions> | null) {

@@ -12,6 +12,7 @@ import { SouthConnectorManifest } from '@oibus/shared/connector/south-manifest.m
 
 import { extractErrorMessage } from '../../../shared/extract-error-message';
 import { isDisplayableAttribute } from '../../../shared/form/dynamic-form.builder';
+import { RequiredFieldDirective } from '../../../shared/form/required-field.directive';
 import { CsvValidationError, validateCsvHeaders } from '../../../shared/form/validators';
 import { PaginationComponent } from '../../../shared/pagination/pagination.component';
 import { ResizableColumnsDirective } from '../../../shared/resizable-columns.directive';
@@ -27,11 +28,19 @@ export interface HistoryQueryItemsCheckResult {
 }
 
 @Component({
-  selector: 'oib-import-history-query-items-modal',
+  selector: 'oi-import-history-query-items-modal',
   templateUrl: './import-history-query-items-modal.component.html',
   styleUrl: './import-history-query-items-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ResizableColumnsDirective, TranslateDirective, PaginationComponent, TranslatePipe, NgbTooltip, ReactiveFormsModule]
+  imports: [
+    ResizableColumnsDirective,
+    TranslateDirective,
+    PaginationComponent,
+    TranslatePipe,
+    NgbTooltip,
+    ReactiveFormsModule,
+    RequiredFieldDirective
+  ]
 })
 export class ImportHistoryQueryItemsModalComponent {
   private readonly modal = inject(NgbActiveModal);

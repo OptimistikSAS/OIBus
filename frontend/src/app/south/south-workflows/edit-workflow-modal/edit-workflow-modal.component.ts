@@ -53,7 +53,7 @@ import { ExploreTreeComponent } from '../../../shared/explore-tree/explore-tree.
 import { extractErrorMessage } from '../../../shared/extract-error-message';
 import { FieldProcessModalComponent } from '../../../shared/field-process-modal/field-process-modal.component';
 import { OI_FORM_VALIDATION_DIRECTIVES } from '../../../shared/form/form-validation-directives';
-import { OibCodeBlockComponent } from '../../../shared/form/oib-code-block/oib-code-block.component';
+import { OiCodeBlockComponent } from '../../../shared/form/oi-code-block/oi-code-block.component';
 import { SelectOrCreateComponent, withCreated } from '../../../shared/form/select-or-create/select-or-create.component';
 import { trackControl } from '../../../shared/form/tracked-control';
 import { ModalService } from '../../../shared/modal.service';
@@ -101,7 +101,7 @@ interface PreviewState {
 const PREVIEW_RECORD_LIMIT = 20;
 
 @Component({
-  selector: 'oib-edit-workflow-modal',
+  selector: 'oi-edit-workflow-modal',
   templateUrl: './edit-workflow-modal.component.html',
   styleUrl: './edit-workflow-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -114,7 +114,7 @@ const PREVIEW_RECORD_LIMIT = 20;
     OI_FORM_VALIDATION_DIRECTIVES,
     SaveButtonComponent,
     ExploreTreeComponent,
-    OibCodeBlockComponent,
+    OiCodeBlockComponent,
     TransformerTestResultComponent,
     WorkflowPreviewComponent,
     WorkflowRecordsPreviewComponent,

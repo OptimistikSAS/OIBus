@@ -2676,7 +2676,7 @@ describe('EditWorkflowModalComponent', () => {
 
         await addAsItems(tester);
 
-        const sections = tester.root.getByCss('#step-add-items h5.oib-section-title');
+        const sections = tester.root.getByCss('#step-add-items h5.oi-section-title');
         await expect.element(sections).toHaveLength(2);
         await expect.element(sections.nth(0)).toHaveTextContent('Name & schedule');
         const general = tester.root.getByCss('#item-field-mapping-general');

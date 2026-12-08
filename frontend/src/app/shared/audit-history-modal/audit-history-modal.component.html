@@ -23,7 +23,7 @@
   }
   @if (loading()) {
     <div class="text-center">
-      <oib-loading-spinner />
+      <oi-loading-spinner />
       <div translate="audit.history-modal.loading"></div>
     </div>
   } @else if (history().length === 0) {
@@ -67,13 +67,13 @@
             <div class="mt-2">
               @switch (mode()) {
                 @case ('table') {
-                  <oib-audit-diff [previousState]="row.previousState" [newState]="row.newState" />
+                  <oi-audit-diff [previousState]="row.previousState" [newState]="row.newState" />
                 }
                 @case ('json-side-by-side') {
-                  <oib-audit-json-side-by-side [previousState]="row.previousState" [newState]="row.newState" />
+                  <oi-audit-json-side-by-side [previousState]="row.previousState" [newState]="row.newState" />
                 }
                 @default {
-                  <oib-audit-json-diff [previousState]="row.previousState" [newState]="row.newState" />
+                  <oi-audit-json-diff [previousState]="row.previousState" [newState]="row.newState" />
                 }
               }
             </div>

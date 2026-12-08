@@ -1,3 +1,5 @@
+import { Theme } from '../../shared/model/common/types';
+
 import { BaseEntity } from './types';
 
 export interface User extends BaseEntity {
@@ -7,6 +9,7 @@ export interface User extends BaseEntity {
   email: string | null;
   language: string;
   timezone: string;
+  theme: Theme;
   /** Set on the default account while it has the default password, cleared once the password is changed. */
   mustChangePassword: boolean;
 }

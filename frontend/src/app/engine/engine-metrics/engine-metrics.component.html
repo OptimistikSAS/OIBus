@@ -1,7 +1,7 @@
 <!-- A group of the engine page, among its general settings: the key metrics, or all of them with their minimum and maximum -->
 @let metrics = this.metrics();
-<div class="oib-summary-group">
-  <div class="oib-summary-group-title d-flex align-items-center flex-wrap gap-2">
+<div class="oi-summary-group">
+  <div class="oi-summary-group-title d-flex align-items-center flex-wrap gap-2">
     <span class="me-auto" translate="engine.monitoring.title" id="title"></span>
     <div class="form-check form-switch mb-0">
       <input
@@ -16,7 +16,7 @@
     </div>
   </div>
   @if (!advanced()) {
-    <dl class="oib-key-metrics key-metrics">
+    <dl class="oi-key-metrics key-metrics">
       <div>
         <dt translate="engine.monitoring.cpu"></dt>
         <dd id="engine-cpu">{{ metrics.processCpuUsageInstant | percent: '1.0-1' }}</dd>
@@ -38,7 +38,7 @@
     <!-- since when the metrics are counted: resetting them restarts their average, minimum and maximum -->
     <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
       <span
-        class="oib-section-note"
+        class="oi-section-note"
         translate="engine.monitoring.since"
         [translateParams]="{ date: metrics.metricsStart | datetime: 'mediumWithSeconds' }"
       ></span>
@@ -47,40 +47,40 @@
         <span translate="engine.monitoring.reset-metrics"></span>
       </button>
     </div>
-    <dl class="oib-summary">
-      <div class="oib-summary-entry">
+    <dl class="oi-summary">
+      <div class="oi-summary-entry">
         <dt translate="engine.monitoring.cpu-usage-instant"></dt>
         <dd>{{ metrics.processCpuUsageInstant | percent: '.2' }}</dd>
       </div>
-      <div class="oib-summary-entry">
+      <div class="oi-summary-entry">
         <dt translate="engine.monitoring.cpu-usage-average"></dt>
         <dd>{{ metrics.processCpuUsageAverage | percent: '.2' }}</dd>
       </div>
-      <div class="oib-summary-entry">
+      <div class="oi-summary-entry">
         <dt translate="engine.monitoring.uptime"></dt>
         <dd>{{ metrics.processUptime | duration }}</dd>
       </div>
-      <div class="oib-summary-entry">
+      <div class="oi-summary-entry">
         <dt translate="engine.monitoring.free-memory"></dt>
         <dd>{{ metrics.freeMemory / metrics.totalMemory | percent }}</dd>
       </div>
-      <div class="oib-summary-entry">
+      <div class="oi-summary-entry">
         <dt translate="engine.monitoring.rss"></dt>
         <dd>{{ [metrics.minRss, metrics.currentRss, metrics.maxRss] | fileSize }}</dd>
       </div>
-      <div class="oib-summary-entry">
+      <div class="oi-summary-entry">
         <dt translate="engine.monitoring.heap-total"></dt>
         <dd>{{ [metrics.minHeapTotal, metrics.currentHeapTotal, metrics.maxHeapTotal] | fileSize }}</dd>
       </div>
-      <div class="oib-summary-entry">
+      <div class="oi-summary-entry">
         <dt translate="engine.monitoring.heap-used"></dt>
         <dd>{{ [metrics.minHeapUsed, metrics.currentHeapUsed, metrics.maxHeapUsed] | fileSize }}</dd>
       </div>
-      <div class="oib-summary-entry">
+      <div class="oi-summary-entry">
         <dt translate="engine.monitoring.external"></dt>
         <dd>{{ [metrics.minExternal, metrics.currentExternal, metrics.maxExternal] | fileSize }}</dd>
       </div>
-      <div class="oib-summary-entry">
+      <div class="oi-summary-entry">
         <dt translate="engine.monitoring.array-buffer"></dt>
         <dd>
           {{ [metrics.minArrayBuffers, metrics.currentArrayBuffers, metrics.maxArrayBuffers] | fileSize }}

@@ -112,7 +112,7 @@
             translate="configuration.oibus.manifest.transformers.edit-transformer-modal.select-language"
           ></span>
         } @else {
-          <oib-code-block
+          <oi-code-block
             id="custom-code"
             formControlName="customCode"
             [language]="customTransformerValue ? customTransformerValue.language : language()!"
@@ -124,7 +124,7 @@
       <div class="row mt-3">
         <!-- Manifest Builder -->
         <div class="form-group">
-          <oib-manifest-attributes-array
+          <oi-manifest-attributes-array
             [label]="'configuration.oibus.manifest.transformers.choose-transformer-modal.options' | translate"
             [control]="form.controls.attributes!"
           />
@@ -134,13 +134,13 @@
 
     <div class="d-flex justify-content-end mt-3">
       <div class="btn-group">
-        <button type="submit" [oib-save-button]="state" form="form"></button>
         <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-button"></button>
+        <button type="submit" [oi-save-button]="state" form="form"></button>
       </div>
     </div>
 
     @if (transformerCommand()) {
-      <oib-transformer-test [transformer]="transformerCommand()" />
+      <oi-transformer-test [transformer]="transformerCommand()" />
     }
   </div>
 }

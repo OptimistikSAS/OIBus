@@ -4,8 +4,8 @@ $containerMinHeight: 30vh;
 
 #test-result-container {
   min-height: $containerMinHeight;
-  outline: solid 1px $mediumGrey;
-  background-color: var(--bs-white);
+  outline: solid 1px var(--oib-color-border-strong);
+  background-color: var(--oib-color-surface);
 
   // Compact mode (raw/output side by side in the transformer-test pipeline): fixed height
   // rather than shrink-to-content, so both boxes line up regardless of which has more content.
@@ -46,11 +46,11 @@ $containerMinHeight: 30vh;
 }
 
 .grid-table > .grid-table-row:nth-child(even) > div {
-  background-color: $veryLightGrey;
+  background-color: var(--oib-color-table-zebra);
 }
 
 .grid-table-row:hover > div {
-  background-color: $mediumGrey !important;
+  background-color: var(--oib-color-border-strong) !important;
 }
 
 .break-word {

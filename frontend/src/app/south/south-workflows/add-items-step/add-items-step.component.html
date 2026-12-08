@@ -3,7 +3,7 @@
     <span [translate]="'south.add-discovered-items.covered'" [translateParams]="{ names: coveringWorkflowNames().join(', ') }"></span>
   </div>
 }
-<oib-item-field-mapping-form
+<oi-item-field-mapping-form
   [fields]="fields()"
   [(values)]="values"
   [manifest]="manifest()"
@@ -44,6 +44,6 @@
   } @else if (discovery.commands && discovery.commands.length === 0) {
     <div class="alert alert-info" id="discovered-items-empty" translate="south.add-discovered-items.none"></div>
   } @else if (discovery.commands) {
-    <oib-discovered-items-review [commands]="discovery.commands" [manifest]="manifest()" [existingItems]="existingItems()" />
+    <oi-discovered-items-review [commands]="discovery.commands" [manifest]="manifest()" [existingItems]="existingItems()" />
   }
 }

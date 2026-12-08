@@ -12,7 +12,7 @@ import { emptyPage, toPage } from '../utils/page.utils';
 import { PaginationComponent } from './pagination.component';
 
 @Component({
-  template: `<oib-pagination [page]="currentPage()" (pageChanged)="newPage.set($event)" [navigate]="navigate()" />`,
+  template: `<oi-pagination [page]="currentPage()" (pageChanged)="newPage.set($event)" [navigate]="navigate()" />`,
   imports: [PaginationComponent],
   changeDetection: ChangeDetectionStrategy.OnPush
 })

@@ -4,7 +4,7 @@
 </div>
 <div class="modal-body">
   <form [formGroup]="form" (ngSubmit)="save()" id="form">
-    <h5 class="oib-section-title" translate="oia-module.registration.section.connection"></h5>
+    <h5 class="oi-section-title" translate="oia-module.registration.section.connection"></h5>
     <div class="row">
       <!-- Host -->
       <div class="col-6">
@@ -35,7 +35,7 @@
         <div class="col-6">
           <div class="form-group">
             <label class="form-label" for="trusted-certificate-id" translate="oia-module.registration.trusted-certificate-id"></label>
-            <oib-select-or-create
+            <oi-select-or-create
               formControlName="trustedCertificateId"
               inputId="trusted-certificate-id"
               [options]="trustedCertificates()"
@@ -50,7 +50,7 @@
 
     <!-- Proxy, shown as the proxy of the connectors -->
     <ng-container formGroupName="proxySettings">
-      <oib-oibus-object-form-control
+      <oi-oibus-object-form-control
         [scanModes]="[]"
         [certificates]="certificates()"
         [group]="form.controls.proxySettings"
@@ -100,7 +100,7 @@
       </div>
     }
 
-    <h5 class="oib-section-title" translate="oia-module.registration.section.intervals"></h5>
+    <h5 class="oi-section-title" translate="oia-module.registration.section.intervals"></h5>
     <div class="row">
       <!-- Command refresh interval -->
       <div class="col-4">
@@ -137,7 +137,7 @@
       </div>
     </div>
     <!-- Command permissions -->
-    <h5 class="oib-section-title" translate="oia-module.registration.permissions.title"></h5>
+    <h5 class="oi-section-title" translate="oia-module.registration.permissions.title"></h5>
     <div formGroupName="commandPermissions">
       <div class="alert alert-info" translate="oia-module.registration.permissions.info"></div>
       @if (ignoreRemoteUpdate()) {
@@ -160,7 +160,7 @@
               (change)="setGroupPermissions(group, !group.allAllowed)"
             />
             <label
-              class="form-check-label oib-group-title"
+              class="form-check-label oi-group-title"
               [for]="'permission-group-' + group.key"
               [translate]="'oia-module.registration.permissions.group.' + group.key"
             ></label>
@@ -233,8 +233,8 @@
             <div [translate]="'oia-module.registration.server-trust.status-message.' + presented.status"></div>
             <div class="mt-1" translate="server-trust.test-connection.not-tested"></div>
           </div>
-          <h5 class="oib-section-title" translate="oia-module.registration.server-trust.title"></h5>
-          <oib-server-identity [identity]="presented.identity" />
+          <h5 class="oi-section-title" translate="oia-module.registration.server-trust.title"></h5>
+          <oi-server-identity [identity]="presented.identity" />
           <p class="mt-3" translate="server-trust.modal.compare" [translateParams]="{ type: presented.identity.type }"></p>
           <button
             type="button"
@@ -257,8 +257,9 @@
 </div>
 <div class="modal-footer">
   <div class="btn-group">
+    <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-button"></button>
     <button
-      [oib-save-button]="testState"
+      [oi-save-button]="testState"
       type="button"
       class="btn btn-secondary"
       (click)="testConnection()"
@@ -267,7 +268,6 @@
       iconClass=""
       id="test-connection-button"
     ></button>
-    <button type="submit" [oib-save-button]="state" form="form"></button>
-    <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-button"></button>
+    <button type="submit" [oi-save-button]="state" form="form"></button>
   </div>
 </div>

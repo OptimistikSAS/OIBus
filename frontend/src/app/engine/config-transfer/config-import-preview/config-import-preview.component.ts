@@ -35,7 +35,7 @@ const LOGGER_OUTPUTS = ['console', 'file', 'database', 'loki', 'oia', 'syslog'] 
  * with thousands of items stays cheap to display.
  */
 @Component({
-  selector: 'oib-config-import-preview',
+  selector: 'oi-config-import-preview',
   templateUrl: './config-import-preview.component.html',
   styleUrl: './config-import-preview.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

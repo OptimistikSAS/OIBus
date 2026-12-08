@@ -1,5 +1,3 @@
-@import '../../../common';
-
 // The addresses and their description, in two columns headed like the other fields of the form, the remove button on the
 // right of each row. The validation message of an address wraps under it.
 .allowed-addresses {
@@ -16,11 +14,11 @@
     // as tall as the inputs, to center the icon on them
     height: calc(1.5em + 0.75rem + 2px);
     padding: 0 0.25rem;
-    color: $blue;
+    color: var(--oib-color-secondary-border);
 
     &:hover,
     &:focus-visible {
-      color: $darkGrey;
+      color: var(--oib-color-secondary-ink-strong);
     }
   }
 }

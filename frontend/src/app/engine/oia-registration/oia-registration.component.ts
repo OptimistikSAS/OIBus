@@ -31,7 +31,7 @@ import { MultiSelectComponent } from '../../shared/form/multi-select/multi-selec
 import { MultiSelectOptionDirective } from '../../shared/form/multi-select/multi-select-option.directive';
 import { Modal, ModalService } from '../../shared/modal.service';
 import { NotificationService } from '../../shared/notification.service';
-import { OibHelpComponent } from '../../shared/oib-help/oib-help.component';
+import { OiHelpComponent } from '../../shared/oi-help/oi-help.component';
 import { OibusCommandStatusEnumPipe } from '../../shared/oibus-command-status-enum.pipe';
 import { OibusCommandTypeEnumPipe } from '../../shared/oibus-command-type-enum.pipe';
 import { PageLoader } from '../../shared/page-loader.service';
@@ -58,7 +58,7 @@ const COMMAND_STATUS_ICONS: Record<OIBusCommandStatus, string> = {
 };
 
 @Component({
-  selector: 'oib-oia-module',
+  selector: 'oi-oia-module',
   imports: [
     ResizableColumnsDirective,
     ReactiveFormsModule,
@@ -72,7 +72,7 @@ const COMMAND_STATUS_ICONS: Record<OIBusCommandStatus, string> = {
     NgbTooltip,
     TranslatePipe,
     ServerTrustPanelComponent,
-    OibHelpComponent,
+    OiHelpComponent,
     ClipboardCopyDirective
   ],
   templateUrl: './oia-registration.component.html',

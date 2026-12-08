@@ -8,7 +8,7 @@ import { provideI18nTesting } from '../../../i18n/mock-i18n';
 import { ItemsMenuComponent } from './items-menu.component';
 
 @Component({
-  template: `<oib-items-menu
+  template: `<oi-items-menu
     [itemCount]="itemCount()"
     [groupCount]="groupCount()"
     (manageGroups)="events.push('groups')"

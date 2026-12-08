@@ -7,7 +7,7 @@
       "projectType": "application",
       "root": "",
       "sourceRoot": "src",
-      "prefix": "oib",
+      "prefix": "oi",
       "architect": {
         "build": {
           "builder": "@angular/build:application",

@@ -6,11 +6,11 @@ import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { FileCacheContent } from '@oibus/shared/domain/engine.model';
 
 import { FileSizePipe } from '../../../file-size.pipe';
-import { OibCodeBlockComponent } from '../../../form/oib-code-block/oib-code-block.component';
+import { OiCodeBlockComponent } from '../../../form/oi-code-block/oi-code-block.component';
 
 @Component({
-  selector: 'oib-file-content-modal',
-  imports: [TranslatePipe, TranslateDirective, OibCodeBlockComponent, FileSizePipe],
+  selector: 'oi-file-content-modal',
+  imports: [TranslatePipe, TranslateDirective, OiCodeBlockComponent, FileSizePipe],
   templateUrl: './file-content-modal.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './file-content-modal.component.scss'
@@ -18,7 +18,7 @@ import { OibCodeBlockComponent } from '../../../form/oib-code-block/oib-code-blo
 export class FileContentModalComponent {
   private readonly modal = inject(NgbActiveModal);
 
-  readonly codeBlock = viewChild.required<OibCodeBlockComponent>('codeBlock');
+  readonly codeBlock = viewChild.required<OiCodeBlockComponent>('codeBlock');
   readonly filename = signal('');
   readonly fileCacheContent = signal<FileCacheContent | null>(null);
 

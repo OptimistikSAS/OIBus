@@ -1,13 +1,14 @@
-<div class="oib-padded-container">
+<div class="oi-padded-container">
   <div class="row justify-content-center">
     <div class="col-md-10 col-lg-8">
-      <div class="oib-page-header">
+      <div class="oi-page-header">
         <div class="d-flex align-items-center gap-3">
-          <img src="/oibus_white.svg" alt="" class="about-logo" />
+          <img src="/oibus_white.svg" alt="" class="about-logo oi-light-only" />
+          <img src="/oibus_dark.svg" alt="" class="about-logo oi-dark-only" />
           <div>
             <h1 translate="about.title"></h1>
             <p class="about-description" translate="about.description"></p>
-            <div class="oib-page-meta">
+            <div class="oi-page-meta">
               <span id="license">
                 <span translate="about.license"></span>
                 <span translate="common.colon-separator"></span>
@@ -16,7 +17,7 @@
             </div>
           </div>
         </div>
-        <div class="oib-page-actions">
+        <div class="oi-page-actions">
           @if (oibusInfo()) {
             <button
               type="button"
@@ -37,53 +38,53 @@
       </div>
 
       @if (oibusInfo(); as oibusInfo) {
-        <section class="oib-panel">
-          <div class="oib-section-title">
+        <section class="oi-panel">
+          <div class="oi-section-title">
             <h5 translate="about.instance"></h5>
           </div>
-          <dl class="oib-summary">
-            <div class="oib-summary-entry" id="name">
+          <dl class="oi-summary">
+            <div class="oi-summary-entry" id="name">
               <dt translate="about.name"></dt>
               <dd>{{ oibusInfo.oibusName }}</dd>
             </div>
-            <div class="oib-summary-entry" id="oibus-id">
+            <div class="oi-summary-entry" id="oibus-id">
               <dt translate="about.id"></dt>
               <dd>{{ oibusInfo.oibusId }}</dd>
             </div>
-            <div class="oib-summary-entry" id="version">
+            <div class="oi-summary-entry" id="version">
               <dt translate="about.version"></dt>
               <dd>{{ oibusInfo.version }}</dd>
             </div>
-            <div class="oib-summary-entry" id="launcher-version">
+            <div class="oi-summary-entry" id="launcher-version">
               <dt translate="about.launcher-version"></dt>
               <dd>{{ oibusInfo.launcherVersion }}</dd>
             </div>
           </dl>
         </section>
 
-        <section class="oib-panel">
-          <div class="oib-section-title">
+        <section class="oi-panel">
+          <div class="oi-section-title">
             <h5 translate="about.system"></h5>
           </div>
-          <dl class="oib-summary">
-            <div class="oib-summary-entry" id="hostname">
+          <dl class="oi-summary">
+            <div class="oi-summary-entry" id="hostname">
               <dt translate="about.hostname"></dt>
               <dd>{{ oibusInfo.hostname }}</dd>
             </div>
-            <div class="oib-summary-entry" id="operating-system">
+            <div class="oi-summary-entry" id="operating-system">
               <dt translate="about.operating-system"></dt>
               <dd>{{ oibusInfo.operatingSystem }}</dd>
             </div>
-            <div class="oib-summary-entry" id="architecture">
+            <div class="oi-summary-entry" id="architecture">
               <dt translate="about.architecture"></dt>
               <dd>{{ oibusInfo.architecture }}</dd>
             </div>
-            <div class="oib-summary-entry" id="process-id">
+            <div class="oi-summary-entry" id="process-id">
               <dt translate="about.process-id"></dt>
               <dd>{{ oibusInfo.processId }}</dd>
             </div>
             @if (launchOptions(); as launchOptions) {
-              <div class="oib-summary-entry" id="launch-options">
+              <div class="oi-summary-entry" id="launch-options">
                 <dt translate="about.launch-options"></dt>
                 <dd>
                   <code>{{ launchOptions }}</code>
@@ -93,23 +94,23 @@
           </dl>
         </section>
 
-        <section class="oib-panel">
-          <div class="oib-section-title">
+        <section class="oi-panel">
+          <div class="oi-section-title">
             <h5 translate="about.folders"></h5>
           </div>
-          <dl class="oib-summary">
-            <div class="oib-summary-entry oib-summary-wide" id="executable">
+          <dl class="oi-summary">
+            <div class="oi-summary-entry oi-summary-wide" id="executable">
               <dt translate="about.executable"></dt>
               <dd>{{ oibusInfo.binaryDirectory }}</dd>
             </div>
-            <div class="oib-summary-entry oib-summary-wide" id="data-folder">
+            <div class="oi-summary-entry oi-summary-wide" id="data-folder">
               <dt translate="about.data-folder"></dt>
               <dd>{{ oibusInfo.dataDirectory }}</dd>
             </div>
           </dl>
         </section>
       } @else {
-        <oib-loading-spinner />
+        <oi-loading-spinner />
       }
 
       <p class="about-copyright" id="copyright" translate="about.copyright" [translateParams]="{ nowYear: copyrightYear }"></p>

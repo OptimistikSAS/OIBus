@@ -1,13 +1,13 @@
-<div class="oib-padded-container">
-  <div class="oib-page-header">
+<div class="oi-padded-container">
+  <div class="oi-page-header">
     <h1 translate="north.list"></h1>
-    <div class="oib-page-actions">
+    <div class="oi-page-actions">
       <button
         type="button"
         class="btn btn-primary"
         id="create-modal"
         [attr.aria-label]="'north.tooltips.add' | translate"
-        [routerLink]="['/north', 'create']"
+        (click)="createNorth()"
       >
         <span class="fa-solid fa-plus me-1" aria-hidden="true"></span>
         <span translate="common.create"></span>
@@ -15,15 +15,15 @@
     </div>
   </div>
 
-  <section class="oib-panel">
+  <section class="oi-panel">
     <form class="mb-2" id="search-form" [formGroup]="searchForm">
       <label for="name" class="visually-hidden" translate="north.search-by-name"></label>
       <div class="d-flex align-items-center flex-wrap gap-3">
-        <div class="input-group oib-list-search">
+        <div class="input-group oi-list-search">
           <span class="input-group-text"><i class="fa-solid fa-search" aria-hidden="true"></i></span>
           <input type="text" class="form-control" id="name" formControlName="name" [placeholder]="'north.search-by-name' | translate" />
         </div>
-        <oib-filter-summary
+        <oi-filter-summary
           [shown]="filteredNorths().length"
           [total]="allNorths()?.length ?? 0"
           [filtered]="filtered()"
@@ -86,18 +86,18 @@
     <div class="justify-content-end d-flex">
       <!-- only display it if there is more than 1 page -->
       @if (displayedNorths().totalPages > 1) {
-        <oib-pagination class="d-flex justify-content-end" [page]="displayedNorths()" (pageChanged)="changePage($event)" />
+        <oi-pagination class="d-flex justify-content-end" [page]="displayedNorths()" (pageChanged)="changePage($event)" />
       }
     </div>
 
     <!-- the loading spinner when north are not yet loaded -->
     @if (!allNorths()) {
-      <oib-loading-spinner />
+      <oi-loading-spinner />
     } @else {
       <!-- the list of north or a caption if empty -->
       @if (displayedNorths().content.length !== 0) {
         <div>
-          <table class="mt-2 table table-sm table-hover oib-table" oibResizableColumns="north-list">
+          <table class="mt-2 table table-sm table-hover oi-table" oiResizableColumns="north-list">
             <thead>
               <tr>
                 <th class="status-column"></th>
@@ -120,7 +120,7 @@
                     <span class="fa-solid {{ getSortIcon('updatedAt') }}" aria-hidden="true"></span>
                   </button>
                 </th>
-                <th class="oib-actions-column-6"></th>
+                <th class="oi-actions-column-6"></th>
               </tr>
             </thead>
             <tbody>
@@ -141,14 +141,14 @@
                   <td>{{ north.type | oIBusNorthTypeEnum }}</td>
                   <td>{{ north.description }}</td>
                   <td>
-                    <oib-audit-info
+                    <oi-audit-info
                       [createdAt]="north.createdAt"
                       [createdBy]="north.createdBy.friendlyName"
                       [updatedAt]="north.updatedAt"
                       [updatedBy]="north.updatedBy.friendlyName"
                     />
                   </td>
-                  <td class="oib-actions">
+                  <td class="oi-actions">
                     <button
                       type="button"
                       class="btn btn-link"
@@ -179,25 +179,26 @@
                       <span class="fa-solid fa-search" aria-hidden="true"></span>
                     </a>
                     <!-- Edit button -->
-                    <a
+                    <button
+                      type="button"
                       class="btn btn-link edit-north"
                       id="edit-link"
                       [ngbTooltip]="'north.tooltips.edit' | translate"
                       [attr.aria-label]="'north.tooltips.edit' | translate"
-                      [routerLink]="[north.id, 'edit']"
+                      (click)="editNorth(north)"
                     >
                       <span class="fa-solid fa-pencil" aria-hidden="true"></span>
-                    </a>
+                    </button>
                     <!-- Duplicate button -->
-                    <a
+                    <button
+                      type="button"
                       class="btn btn-link duplicate-north"
                       [ngbTooltip]="'north.tooltips.duplicate' | translate"
                       [attr.aria-label]="'north.tooltips.duplicate' | translate"
-                      routerLink="create"
-                      [queryParams]="{ duplicate: north.id }"
+                      (click)="duplicateNorth(north)"
                     >
                       <span class="fa-solid fa-copy" aria-hidden="true"></span>
-                    </a>
+                    </button>
                     <!-- Delete button -->
                     <button
                       type="button"
@@ -225,7 +226,7 @@
           </table>
         </div>
       } @else {
-        <div class="oib-grey-container empty" translate="north.none"></div>
+        <div class="oi-grey-container empty" translate="north.none"></div>
       }
     }
   </section>

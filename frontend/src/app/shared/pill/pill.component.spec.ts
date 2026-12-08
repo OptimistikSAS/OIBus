@@ -8,7 +8,7 @@ import { provideI18nTesting } from '../../../i18n/mock-i18n';
 import { PillComponent } from './pill.component';
 
 @Component({
-  template: `<oib-pill [type]="type()" [removable]="removable()" (removed)="removedCount.set(removedCount() + 1)">Pill content</oib-pill>`,
+  template: `<oi-pill [type]="type()" [removable]="removable()" (removed)="removedCount.set(removedCount() + 1)">Pill content</oi-pill>`,
   imports: [PillComponent],
   changeDetection: ChangeDetectionStrategy.OnPush
 })

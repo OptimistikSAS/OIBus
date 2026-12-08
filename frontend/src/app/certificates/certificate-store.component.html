@@ -1,13 +1,13 @@
-<div class="oib-padded-container">
-  <div class="oib-page-header">
+<div class="oi-padded-container">
+  <div class="oi-page-header">
     <h1>
       <span translate="engine.certificate.list" id="title"></span>
       @if (allCertificates()?.length) {
         <span class="mx-1">({{ allCertificates()?.length }})</span>
       }
-      <oib-help [url]="helpUrl" />
+      <oi-help [url]="helpUrl" />
     </h1>
-    <div class="oib-page-actions">
+    <div class="oi-page-actions">
       <button type="button" class="btn btn-primary" id="add-certificate" (click)="addCertificate()">
         <span class="fa-solid fa-plus me-1" aria-hidden="true"></span>
         <span translate="common.add"></span>
@@ -15,8 +15,8 @@
     </div>
   </div>
 
-  <section class="oib-panel">
-    <oib-list-filters
+  <section class="oi-panel">
+    <oi-list-filters
       [searchControl]="searchControl"
       searchPlaceholder="engine.certificate.search"
       [shown]="filteredCertificates().length"
@@ -29,11 +29,11 @@
     />
 
     @if (!allCertificates()) {
-      <oib-loading-spinner />
+      <oi-loading-spinner />
     } @else {
       @let displayed = displayedCertificates();
       @if (displayed.content.length !== 0) {
-        <table class="mt-2 table table-sm table-hover oib-table" oibResizableColumns="certificate-store">
+        <table class="mt-2 table table-sm table-hover oi-table" oiResizableColumns="certificate-store">
           <thead>
             <tr>
               <th>
@@ -59,7 +59,7 @@
                   <span class="fa-solid {{ getSortIcon('updatedAt') }}" aria-hidden="true"></span>
                 </button>
               </th>
-              <th class="oib-actions-column-6"></th>
+              <th class="oi-actions-column-6"></th>
             </tr>
           </thead>
           <tbody>
@@ -102,7 +102,7 @@
                 <td>
                   @for (purpose of certificate.purposes; track purpose) {
                     <span
-                      class="badge rounded-pill text-bg-light border me-1"
+                      class="badge rounded-pill bg-body-tertiary text-body border me-1"
                       [translate]="'engine.certificate.purposes.' + purpose"
                     ></span>
                   }
@@ -137,17 +137,17 @@
                   ></span>
                 </td>
                 <td>
-                  <oib-usage-summary [usages]="usages().get(certificate.id) ?? []" [name]="certificate.name" />
+                  <oi-usage-summary [usages]="usages().get(certificate.id) ?? []" [name]="certificate.name" />
                 </td>
                 <td>
-                  <oib-audit-info
+                  <oi-audit-info
                     [createdAt]="certificate.createdAt"
                     [createdBy]="certificate.createdBy.friendlyName"
                     [updatedAt]="certificate.updatedAt"
                     [updatedBy]="certificate.updatedBy.friendlyName"
                   />
                 </td>
-                <td class="oib-actions">
+                <td class="oi-actions">
                   <button
                     type="button"
                     class="btn btn-link"
@@ -219,12 +219,12 @@
           </tbody>
         </table>
         @if (displayed.totalPages > 1) {
-          <oib-pagination class="d-flex justify-content-end mt-2" [page]="displayed" (pageChanged)="changePage($event)" />
+          <oi-pagination class="d-flex justify-content-end mt-2" [page]="displayed" (pageChanged)="changePage($event)" />
         }
       } @else if (filtered()) {
-        <div class="oib-grey-container empty" id="no-matching-certificate" translate="engine.certificate.none-matching"></div>
+        <div class="oi-grey-container empty" id="no-matching-certificate" translate="engine.certificate.none-matching"></div>
       } @else {
-        <div class="oib-grey-container empty" id="no-certificate" translate="engine.certificate.none"></div>
+        <div class="oi-grey-container empty" id="no-certificate" translate="engine.certificate.none"></div>
       }
     }
   </section>

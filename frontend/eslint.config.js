@@ -56,7 +56,7 @@ export default [
           'error',
           {
             type: 'element',
-            prefix: 'oib',
+            prefix: 'oi',
             style: 'kebab-case'
           }
         ],
@@ -64,7 +64,7 @@ export default [
           'error',
           {
             type: 'attribute',
-            prefix: 'oib',
+            prefix: 'oi',
             style: 'camelCase'
           }
         ],

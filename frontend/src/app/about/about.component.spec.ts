@@ -20,7 +20,7 @@ class AboutComponentTester {
   readonly officialSite = this.root.getByRole('link', { name: 'Official site' });
   readonly license = this.root.getByCss('#license');
   readonly copyright = this.root.getByCss('#copyright');
-  readonly spinner = this.root.getByCss('oib-loading-spinner');
+  readonly spinner = this.root.getByCss('oi-loading-spinner');
   readonly copyInfo = this.root.getByRole('button', { name: 'Copy system information' });
   readonly name = this.root.getByCss('#name');
   readonly oibusId = this.root.getByCss('#oibus-id');

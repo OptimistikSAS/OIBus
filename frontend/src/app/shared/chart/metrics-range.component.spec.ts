@@ -16,7 +16,7 @@ const NOW = '2026-01-02T12:00:00.000Z';
 const realNow = Settings.now;
 
 @Component({
-  template: `<oib-metrics-range [range]="range()" [loading]="loading()" (rangeChange)="changes.push($event)" />`,
+  template: `<oi-metrics-range [range]="range()" [loading]="loading()" (rangeChange)="changes.push($event)" />`,
   imports: [MetricsRangeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -31,8 +31,8 @@ class MetricsRangeComponentTester {
   readonly host = this.fixture.componentInstance;
   readonly root = page.elementLocator(this.fixture.nativeElement);
   readonly preset = this.root.getByLabelText('Time range');
-  readonly start = this.root.getByCss('oib-datetimepicker').nth(0);
-  readonly end = this.root.getByCss('oib-datetimepicker').nth(1);
+  readonly start = this.root.getByCss('oi-datetimepicker').nth(0);
+  readonly end = this.root.getByCss('oi-datetimepicker').nth(1);
   readonly refresh = this.root.getByRole('button', { name: 'Refresh' });
 }
 

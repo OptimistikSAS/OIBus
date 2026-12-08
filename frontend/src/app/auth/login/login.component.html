@@ -1,10 +1,11 @@
-<div class="oib-padded-container">
+<div class="oi-padded-container">
   <h1 class="visually-hidden" translate="login.title"></h1>
 
   <div class="row">
     <div class="col-xs-12 col-sm-8 offset-sm-2 col-md-6 offset-md-3 col-lg-4 offset-lg-4">
-      <div class="oib-inner-form bg-light p-5">
-        <img src="/oibus_white.svg" alt="" class="img-fluid mb-5" />
+      <div class="oi-inner-form bg-body-tertiary p-5">
+        <img src="/oibus_white.svg" alt="" class="img-fluid mb-5 oi-light-only" />
+        <img src="/oibus_dark.svg" alt="" class="img-fluid mb-5 oi-dark-only" />
         <form [formGroup]="form" (ngSubmit)="login()">
           @if (passwordChanged && !loginError()) {
             <div class="alert alert-success" role="status" translate="login.password-changed"></div>

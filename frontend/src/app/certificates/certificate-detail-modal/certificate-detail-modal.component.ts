@@ -17,7 +17,7 @@ import { CertificateKeyPipe } from '../certificate-key.pipe';
  * fingerprint and key, its validity, what uses it, who added and who revoked it. Closed (rather than dismissed) to edit it.
  */
 @Component({
-  selector: 'oib-certificate-detail-modal',
+  selector: 'oi-certificate-detail-modal',
   templateUrl: './certificate-detail-modal.component.html',
   styleUrl: './certificate-detail-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

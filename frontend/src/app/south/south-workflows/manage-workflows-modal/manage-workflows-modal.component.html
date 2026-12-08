@@ -10,7 +10,7 @@
       <div class="fw-bold" [translate]="isDatabase ? 'south.explore.home-explore-sql' : 'south.explore.home-explore'"></div>
       <div class="text-muted small" [translate]="isDatabase ? 'south.explore.home-hint-sql' : 'south.explore.home-hint'"></div>
     </div>
-    <button type="button" class="btn btn-primary btn-sm" id="explore" (click)="onExplore()">
+    <button type="button" class="btn btn-action btn-sm" id="explore" (click)="onExplore()">
       <span [translate]="isDatabase ? 'south.explore.home-go-sql' : 'south.explore.home-go'"></span>
     </button>
   </div>
@@ -59,9 +59,9 @@
 
     @let displayed = displayedWorkflows();
     @if (displayed.length === 0) {
-      <div class="oib-grey-container" translate="south.workflows.none-match"></div>
+      <div class="oi-grey-container" translate="south.workflows.none-match"></div>
     } @else {
-      <table class="table table-sm table-hover oib-table" oibResizableColumns>
+      <table class="table table-sm table-hover oi-table" oiResizableColumns>
         <thead class="light">
           <tr>
             <th translate="south.workflows.name"></th>
@@ -69,13 +69,13 @@
             <th translate="south.workflows.scan-mode"></th>
             <th translate="south.workflows.mode"></th>
             <th translate="south.workflows.enabled"></th>
-            <th class="oib-actions-column-5"></th>
+            <th class="oi-actions-column-5"></th>
           </tr>
         </thead>
         <tbody>
           @for (workflow of displayed; track workflow.id) {
             <tr>
-              <td><oib-described-name [name]="workflow.name" [description]="workflow.description" /></td>
+              <td><oi-described-name [name]="workflow.name" [description]="workflow.description" /></td>
               <td class="text-muted">
                 @let scope = getScope(workflow);
                 <span [translate]="scope.key" [translateParams]="scope.params"></span>
@@ -102,7 +102,7 @@
                   <span class="text-muted workflow-not-scheduled">-</span>
                 }
               </td>
-              <td class="oib-actions">
+              <td class="oi-actions">
                 <!-- Run now/run history only exist for a persisted workflow of a persisted connector (direct mode) -->
                 @if (directSave()) {
                   <button

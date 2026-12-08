@@ -35,7 +35,7 @@ const FLAT_STRING_SELECT_PATHS = ['recoveryStrategy', 'emptyIntervalStrategy', '
  * connector. Used by the Items step of a synchronisation, and by the Add as items step of the explore wizard.
  */
 @Component({
-  selector: 'oib-item-field-mapping-form',
+  selector: 'oi-item-field-mapping-form',
   templateUrl: './item-field-mapping-form.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [NgTemplateOutlet, FormsModule, TranslateDirective, TranslatePipe, NgbDropdownModule]

@@ -12,7 +12,7 @@
     </div>
     @if (proxyEnabled()) {
       <!-- How clients reach the proxy server -->
-      <h5 class="oib-section-title" translate="engine.proxy-settings.connection"></h5>
+      <h5 class="oi-section-title" translate="engine.proxy-settings.connection"></h5>
       <div class="row">
         <div class="col-2">
           <div class="form-group">
@@ -37,7 +37,7 @@
         </div>
       </div>
 
-      <h5 class="oib-section-title" translate="engine.proxy-settings.https"></h5>
+      <h5 class="oi-section-title" translate="engine.proxy-settings.https"></h5>
       <div class="form-group">
         <div class="form-check form-switch">
           <input formControlName="httpsEnabled" id="proxy-https-enabled" type="checkbox" class="form-check-input" />
@@ -48,7 +48,7 @@
       @if (httpsEnabled()) {
         <div class="form-group">
           <label class="form-label" for="proxy-certificate-id" translate="engine.proxy-settings.certificate"></label>
-          <oib-select-or-create
+          <oi-select-or-create
             formControlName="certificateId"
             inputId="proxy-certificate-id"
             [options]="serverCertificates()"
@@ -62,7 +62,7 @@
       }
 
       <!-- The upstream proxy the requests are forwarded to -->
-      <h5 class="oib-section-title" translate="engine.proxy-settings.forward-proxy"></h5>
+      <h5 class="oi-section-title" translate="engine.proxy-settings.forward-proxy"></h5>
       <div class="form-group">
         <div class="form-check form-switch">
           <input formControlName="forwardProxyEnabled" id="forward-proxy-enabled" type="checkbox" class="form-check-input" />
@@ -118,7 +118,7 @@
                     for="forward-proxy-trusted-certificate-id"
                     translate="engine.proxy-settings.trusted-certificate-id"
                   ></label>
-                  <oib-select-or-create
+                  <oi-select-or-create
                     formControlName="forwardProxyTrustedCertificateId"
                     inputId="forward-proxy-trusted-certificate-id"
                     [options]="trustedCertificates()"
@@ -135,7 +135,7 @@
         }
         <div class="d-flex align-items-center gap-2 mb-2">
           <button
-            [oib-save-button]="testState"
+            [oi-save-button]="testState"
             type="button"
             class="btn btn-secondary"
             (click)="testUpstreamProxy()"
@@ -166,7 +166,7 @@
             <div class="mt-1" translate="server-trust.test-connection.not-tested"></div>
           </div>
           <h6 translate="engine.proxy-settings.server-trust.title"></h6>
-          <oib-server-identity [identity]="presented.identity" />
+          <oi-server-identity [identity]="presented.identity" />
           <p class="mt-3" translate="server-trust.modal.compare" [translateParams]="{ type: presented.identity.type }"></p>
           <button
             type="button"
@@ -181,18 +181,18 @@
         }
       }
 
-      <h5 class="oib-section-title" translate="engine.allowed-addresses.title"></h5>
+      <h5 class="oi-section-title" translate="engine.allowed-addresses.title"></h5>
       @if (ignoreAllowedAddresses()) {
         <div class="alert alert-info" role="alert" translate="engine.allowed-addresses.ignored"></div>
       }
       <div class="form-text mb-2" translate="engine.proxy-settings.allowed-addresses-hint"></div>
-      <oib-allowed-addresses arrayName="allowedAddresses" idPrefix="proxy" />
+      <oi-allowed-addresses arrayName="allowedAddresses" idPrefix="proxy" />
     }
   </form>
 </div>
 <div class="modal-footer">
   <div class="btn-group">
-    <button type="submit" form="engine-proxy-form" class="btn btn-primary" translate="common.save" id="save-proxy-button"></button>
     <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-proxy-button"></button>
+    <button type="submit" form="engine-proxy-form" class="btn btn-primary" translate="common.save" id="save-proxy-button"></button>
   </div>
 </div>

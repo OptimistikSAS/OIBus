@@ -17,7 +17,7 @@
     </div>
 
     @if (!trusted()) {
-      <oib-key-pair-purposes [group]="form.controls.purposes" />
+      <oi-key-pair-purposes [group]="form.controls.purposes" />
     }
 
     <!-- Regenerate certificate -->
@@ -125,7 +125,7 @@
 </div>
 <div class="modal-footer">
   <div class="btn-group">
-    <button type="submit" [oib-save-button]="state" form="form"></button>
     <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-button"></button>
+    <button type="submit" [oi-save-button]="state" form="form"></button>
   </div>
 </div>

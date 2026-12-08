@@ -2,7 +2,7 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { Directive, inject, input } from '@angular/core';
 
 @Directive({
-  selector: '[oibClipboardCopy]',
+  selector: '[oiClipboardCopy]',
   host: {
     '(click)': 'onClick()'
   }

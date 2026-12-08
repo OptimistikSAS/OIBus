@@ -15,7 +15,7 @@ import { ServerIdentityComponent } from '../server-identity/server-identity.comp
  * review and trust.
  */
 @Component({
-  selector: 'oib-server-trust-panel',
+  selector: 'oi-server-trust-panel',
   templateUrl: './server-trust-panel.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslateDirective, RouterLink, DatetimePipe, ServerIdentityComponent]

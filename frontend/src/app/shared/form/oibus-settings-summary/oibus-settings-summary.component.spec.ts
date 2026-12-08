@@ -117,7 +117,7 @@ const settingsAttribute: OIBusObjectAttribute = {
 };
 
 @Component({
-  template: `<oib-oibus-settings-summary [settings]="settings()" [previous]="previous()" />`,
+  template: `<oi-oibus-settings-summary [settings]="settings()" [previous]="previous()" />`,
   imports: [OIBusSettingsSummaryComponent],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -153,7 +153,7 @@ class OIBusSettingsSummaryComponentTester {
   readonly root = page.elementLocator(this.fixture.nativeElement);
 
   entry(label: string) {
-    return this.root.getByCss('.oib-summary-entry').filter({ has: page.getByText(label, { exact: true }) });
+    return this.root.getByCss('.oi-summary-entry').filter({ has: page.getByText(label, { exact: true }) });
   }
 
   /** The value shown for a label */
@@ -197,15 +197,15 @@ describe('OIBusSettingsSummaryComponent', () => {
   test('should mark what changed since a previous version, and show what it was', async () => {
     const tester = new OIBusSettingsSummaryComponentTester();
     const component = tester.fixture.componentInstance;
-    await expect.element(tester.entry('Min age')).not.toHaveClass('oib-summary-changed');
+    await expect.element(tester.entry('Min age')).not.toHaveClass('oi-summary-changed');
 
     component.previous.set(component.summarize({ ...component.value(), minAge: 500, trackingInstant: { trackInstant: false } }));
 
-    await expect.element(tester.entry('Min age')).toHaveClass('oib-summary-changed');
+    await expect.element(tester.entry('Min age')).toHaveClass('oi-summary-changed');
     await expect.element(tester.setting('Min age')).toHaveTextContent('1000 ms Was 500 ms');
     await expect.element(tester.entry('Min age').getByText('Changed')).toBeInTheDocument();
-    await expect.element(tester.entry('Track instant').getByCss('.oib-summary-previous')).toHaveTextContent('Was No');
-    await expect.element(tester.entry('Mode')).not.toHaveClass('oib-summary-changed');
+    await expect.element(tester.entry('Track instant').getByCss('.oi-summary-previous')).toHaveTextContent('Was No');
+    await expect.element(tester.entry('Mode')).not.toHaveClass('oi-summary-changed');
   });
 
   test('should leave out the settings turned off by an attribute of another group, when asked', () => {
@@ -261,7 +261,7 @@ describe('OIBusSettingsSummaryComponent', () => {
 
     tester.fixture.componentInstance.invalidPaths.set(['trackingInstant.trackInstant']);
 
-    await expect.element(tester.entry('Track instant')).toHaveClass('oib-summary-invalid');
-    await expect.element(tester.entry('Mode')).not.toHaveClass('oib-summary-invalid');
+    await expect.element(tester.entry('Track instant')).toHaveClass('oi-summary-invalid');
+    await expect.element(tester.entry('Mode')).not.toHaveClass('oi-summary-invalid');
   });
 });

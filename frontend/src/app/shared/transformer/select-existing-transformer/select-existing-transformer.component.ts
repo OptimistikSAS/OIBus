@@ -27,9 +27,8 @@ interface SelectableAttachment {
  * transformer instead of starting from scratch.
  */
 @Component({
-  selector: 'oib-select-existing-transformer',
+  selector: 'oi-select-existing-transformer',
   templateUrl: './select-existing-transformer.component.html',
-  styleUrl: './select-existing-transformer.component.scss',
   imports: [FormsModule, TranslateDirective],
   changeDetection: ChangeDetectionStrategy.OnPush
 })

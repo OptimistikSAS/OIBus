@@ -1,8 +1,9 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, provideRouter, Router } from '@angular/router';
+import { provideRouter } from '@angular/router';
 
-import { firstValueFrom, isObservable, of, throwError } from 'rxjs';
+import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
+import { firstValueFrom, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
@@ -11,9 +12,8 @@ import { NorthConnectorManifest, NorthType } from '@oibus/shared/connector/north
 
 import { provideI18nTesting } from '../../../i18n/mock-i18n';
 import { buildEngineSettings } from '../../../test/builders';
-import { EmptyRouteComponent } from '../../../test/empty-route.component';
 import testData from '../../../test/test-data';
-import { createMock, MockObject, stubRoute } from '../../../test/vitest-create-mock';
+import { createMock, MockObject } from '../../../test/vitest-create-mock';
 import { CertificateService } from '../../services/certificate.service';
 import { EngineService } from '../../services/engine.service';
 import { NorthConnectorService } from '../../services/north-connector.service';
@@ -29,7 +29,7 @@ import { FormServerTrustService } from '../../shared/server-trust/form-server-tr
 import { ServerTrustModalComponent } from '../../shared/server-trust/server-trust-modal/server-trust-modal.component';
 import { TestConnectionResultModalComponent } from '../../shared/test-connection-result-modal/test-connection-result-modal.component';
 import { UnsavedChangesConfirmationService } from '../../shared/unsaved-changes-confirmation.service';
-import { EditNorthComponent, NorthConnectorStep } from './edit-north.component';
+import { EditNorthComponent, NORTH_EDITION, NorthConnectorStep, NorthEdition } from './edit-north.component';
 
 const manifest: NorthConnectorManifest = {
   ...testData.north.manifest,
@@ -76,7 +76,7 @@ const { presented } = testData.serverTrust;
 class EditNorthComponentTester {
   readonly fixture = TestBed.createComponent(EditNorthComponent);
   readonly root = page.elementLocator(this.fixture.nativeElement);
-  readonly title = this.root.getByRole('heading', { level: 1 });
+  readonly title = this.root.getByRole('heading', { level: 4 });
   readonly name = this.root.getByLabelText('Name', { exact: true });
   readonly description = this.root.getByLabelText('Description', { exact: true });
   readonly outputFolder = this.root.getByLabelText('Output folder');
@@ -84,11 +84,13 @@ class EditNorthComponentTester {
   readonly scanMode = this.root.getByLabelText('Schedule');
   readonly numberOfElements = this.root.getByLabelText('Number of elements');
   // the transformers of the sources: without south, only the one of the OIBus API data source
-  readonly deleteTransformerButtons = this.root.getByCss('oib-north-transformers').getByRole('button', { name: 'Delete transformer' });
+  readonly deleteTransformerButtons = this.root.getByCss('oi-north-transformers').getByRole('button', { name: 'Delete transformer' });
   readonly saveButton = this.root.getByRole('button', { name: 'Save' });
   readonly testButton = this.root.getByRole('button', { name: 'Test settings' });
   readonly nextButton = this.root.getByRole('button', { name: 'Next' });
   readonly backButton = this.root.getByRole('button', { name: 'Back' });
+  readonly cancelButton = this.root.getByRole('button', { name: 'Cancel' });
+  readonly closeButton = this.root.getByRole('button', { name: 'Close' });
   readonly reviewErrors = this.root.getByCss('#review-errors');
   readonly reviewChanges = this.root.getByCss('#review-changes');
   readonly transformerChanges = this.root.getByCss('#transformer-changes');
@@ -117,9 +119,10 @@ describe('EditNorthComponent', () => {
   let northConnectorService: MockObject<NorthConnectorService>;
   let notificationService: MockObject<NotificationService>;
   let unsavedChangesConfirmationService: MockObject<UnsavedChangesConfirmationService>;
+  let activeModal: MockObject<NgbActiveModal>;
   let northConnector: NorthConnectorDTO;
 
-  function configure(route: { params?: Record<string, string>; queryParams?: Record<string, string> }) {
+  function configure(edition: NorthEdition) {
     const engineService = createMock(EngineService);
     engineService.getInfo.mockReturnValue(of(testData.engine.oIBusInfo));
     const engineSettings = buildEngineSettings();
@@ -130,9 +133,10 @@ describe('EditNorthComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         provideI18nTesting(),
-        provideRouter([{ path: 'north/:northId', component: EmptyRouteComponent }]),
+        provideRouter([]),
         provideModalTesting(),
-        { provide: ActivatedRoute, useValue: stubRoute(route) },
+        { provide: NORTH_EDITION, useValue: edition },
+        { provide: NgbActiveModal, useValue: activeModal },
         { provide: NorthConnectorService, useValue: northConnectorService },
         { provide: ScanModeService, useValue: scanModeService },
         { provide: CertificateService, useValue: certificateService },
@@ -162,6 +166,7 @@ describe('EditNorthComponent', () => {
     confirmationService = createMock(ConfirmationService);
     notificationService = createMock(NotificationService);
     unsavedChangesConfirmationService = createMock(UnsavedChangesConfirmationService);
+    activeModal = createMock(NgbActiveModal);
 
     northConnector = structuredClone(testData.north.list[0]);
     northConnectorService.getNorthManifest.mockReturnValue(of(manifest));
@@ -178,7 +183,7 @@ describe('EditNorthComponent', () => {
   });
 
   describe('create mode', () => {
-    beforeEach(() => configure({ queryParams: { type: 'file-writer' } }));
+    beforeEach(() => configure({ type: 'file-writer' }));
 
     test('should display an empty form with default values', async () => {
       const tester = new EditNorthComponentTester();
@@ -304,7 +309,7 @@ describe('EditNorthComponent', () => {
         ''
       );
       expect(notificationService.success).toHaveBeenCalledWith('north.created', { name: 'New north' });
-      await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/north/northId1'));
+      await vi.waitFor(() => expect(activeModal.close).toHaveBeenCalledWith(northConnector));
     });
 
     test('should test the connection with the settings only', async () => {
@@ -327,19 +332,37 @@ describe('EditNorthComponent', () => {
     test('should ask for confirmation before leaving a modified form', async () => {
       const tester = new EditNorthComponentTester();
       await expect.element(tester.name).toBeInTheDocument();
-      expect(tester.fixture.componentInstance.canDeactivate()).toBe(true);
+      expect(tester.fixture.componentInstance.canDismiss()).toBe(true);
 
       await tester.goTo('general');
       await tester.name.fill('New north');
 
-      const result = tester.fixture.componentInstance.canDeactivate();
-      expect(isObservable(result) && (await firstValueFrom(result))).toBe(true);
+      await expect(tester.fixture.componentInstance.canDismiss()).resolves.toBe(true);
       expect(unsavedChangesConfirmationService.confirmUnsavedChanges).toHaveBeenCalled();
+    });
+
+    test('should not leave a modified form when the confirmation is cancelled', async () => {
+      const tester = new EditNorthComponentTester();
+      await tester.goTo('general');
+      await tester.name.fill('New north');
+      unsavedChangesConfirmationService.confirmUnsavedChanges.mockReturnValue(of(false));
+
+      await expect(tester.fixture.componentInstance.canDismiss()).resolves.toBe(false);
+    });
+
+    test('should dismiss the editor with its Cancel and close buttons', async () => {
+      const tester = new EditNorthComponentTester();
+
+      await tester.cancelButton.click();
+      expect(activeModal.dismiss).toHaveBeenCalledTimes(1);
+
+      await tester.closeButton.click();
+      expect(activeModal.dismiss).toHaveBeenCalledTimes(2);
     });
   });
 
   describe('edit mode', () => {
-    beforeEach(() => configure({ params: { northId: 'northId1' } }));
+    beforeEach(() => configure({ northId: 'northId1' }));
 
     test('should display the north connector without mutating it', async () => {
       const tester = new EditNorthComponentTester();
@@ -427,7 +450,7 @@ describe('EditNorthComponent', () => {
       expect(command.transformers[0]).toEqual(expect.objectContaining({ id: 'northTransformerId1', transformerId: 'transformerId1' }));
       expect(notificationService.success).toHaveBeenCalledWith('north.updated', { name: 'North 1' });
       expect(northConnectorService.findById).toHaveBeenCalledTimes(2);
-      await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/north/northId1'));
+      await vi.waitFor(() => expect(activeModal.close).toHaveBeenCalledWith(northConnector));
     });
 
     test('should test the connection of the edited connector', async () => {
@@ -445,7 +468,7 @@ describe('EditNorthComponent', () => {
   });
 
   describe('duplicate mode', () => {
-    beforeEach(() => configure({ queryParams: { duplicate: 'northId1' } }));
+    beforeEach(() => configure({ duplicateId: 'northId1' }));
 
     test('should create a copy of the duplicated connector', async () => {
       const tester = new EditNorthComponentTester();
@@ -493,11 +516,14 @@ describe('EditNorthComponent', () => {
       await expect.element(tester.root.getByText('This field is required')).toBeVisible();
       await expect.element(tester.step('connector')).toHaveClass('modal-step-invalid');
       expect(northConnectorService.getNorthManifest).not.toHaveBeenCalled();
+      // the other steps cannot be opened before
+      await expect.element(tester.step('settings')).toBeDisabled();
 
       // choosing the type opens the next step, without Next
       await tester.connectorCard('File writer').click();
 
       await expect.element(tester.step('settings')).toHaveAttribute('aria-current', 'step');
+      await expect.element(tester.step('general')).toBeEnabled();
       await expect.element(tester.title).toHaveTextContent('Create File writer north connector');
       expect(northConnectorService.getNorthManifest).toHaveBeenCalledWith('file-writer');
       expect(northConnectorService.findById).not.toHaveBeenCalled();
@@ -581,20 +607,19 @@ describe('EditNorthComponent', () => {
       await tester.saveButton.click();
 
       expect(northConnectorService.create).toHaveBeenCalled();
-      expect(tester.fixture.componentInstance.canDeactivate()).toBe(true);
+      expect(tester.fixture.componentInstance.canDismiss()).toBe(true);
       expect(unsavedChangesConfirmationService.confirmUnsavedChanges).not.toHaveBeenCalled();
     });
 
     test('should ask for confirmation before leaving once a connector is chosen', async () => {
       const tester = new EditNorthComponentTester();
       await expect.element(tester.step('connector')).toHaveAttribute('aria-current', 'step');
-      expect(tester.fixture.componentInstance.canDeactivate()).toBe(true);
-      const confirmation = of(false);
-      unsavedChangesConfirmationService.confirmUnsavedChanges.mockReturnValue(confirmation);
+      expect(tester.fixture.componentInstance.canDismiss()).toBe(true);
+      unsavedChangesConfirmationService.confirmUnsavedChanges.mockReturnValue(of(false));
 
       await tester.connectorCard('Console').click();
 
-      expect(tester.fixture.componentInstance.canDeactivate()).toBe(confirmation);
+      await expect(tester.fixture.componentInstance.canDismiss()).resolves.toBe(false);
     });
   });
 
@@ -611,7 +636,7 @@ describe('EditNorthComponent', () => {
 
     describe('create mode', () => {
       beforeEach(() => {
-        configure({ queryParams: { type: 'sftp' } });
+        configure({ type: 'sftp' });
         modalService = TestBed.inject(MockModalService);
       });
 
@@ -696,7 +721,7 @@ describe('EditNorthComponent', () => {
 
     describe('edit mode', () => {
       beforeEach(() => {
-        configure({ params: { northId: 'northId1' } });
+        configure({ northId: 'northId1' });
         modalService = TestBed.inject(MockModalService);
       });
 
@@ -796,7 +821,7 @@ describe('EditNorthComponent', () => {
 
     test('should not retrieve the identity of the server when the connector does not check it', async () => {
       northConnectorService.getNorthManifest.mockReturnValue(of(manifest));
-      configure({ params: { northId: 'northId1' } });
+      configure({ northId: 'northId1' });
       TestBed.inject(MockModalService).mockClosedModal(testModal);
       const tester = new EditNorthComponentTester();
       await expect.element(tester.name).toHaveValue('North 1');

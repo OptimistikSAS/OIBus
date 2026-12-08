@@ -26,7 +26,7 @@ export function addMethodsOf(purpose: CertificatePurpose): ReadonlyArray<Certifi
  * presenting it as a server, or as a client), then how it is added
  */
 @Component({
-  selector: 'oib-add-certificate-modal',
+  selector: 'oi-add-certificate-modal',
   templateUrl: './add-certificate-modal.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, TranslateDirective, TranslatePipe]

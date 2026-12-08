@@ -83,12 +83,16 @@ describe('ConfirmationModalComponent and ConfirmationService', () => {
     confirmationService.confirm({ message: 'Really?' });
     await expect.element(yesButton).toHaveClass('btn-cancel');
     await expect.element(noButton).toHaveClass('btn-primary');
+    // the quiet action comes first
+    expect(yesButton.element().compareDocumentPosition(noButton.element()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   test('should show the confirmation of what destroys something in red, "No" being the quiet action', async () => {
     confirmationService.confirm({ message: 'Really?', danger: true });
     await expect.element(yesButton).toHaveClass('btn-danger');
     await expect.element(noButton).toHaveClass('btn-cancel');
+    // the quiet action comes first
+    expect(noButton.element().compareDocumentPosition(yesButton.element()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   test('should not confirm when closed from its header', async () => {

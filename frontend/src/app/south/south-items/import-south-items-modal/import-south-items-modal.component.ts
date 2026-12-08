@@ -12,6 +12,7 @@ import { SouthConnectorManifest } from '@oibus/shared/connector/south-manifest.m
 
 import { extractErrorMessage } from '../../../shared/extract-error-message';
 import { isDisplayableAttribute } from '../../../shared/form/dynamic-form.builder';
+import { RequiredFieldDirective } from '../../../shared/form/required-field.directive';
 import { CsvValidationError, MqttTopicValidationError, validateCsvHeaders, validateCsvMqttTopics } from '../../../shared/form/validators';
 import { PaginationComponent } from '../../../shared/pagination/pagination.component';
 import { ResizableColumnsDirective } from '../../../shared/resizable-columns.directive';
@@ -26,11 +27,19 @@ export interface SouthItemsCheckResult {
 }
 
 @Component({
-  selector: 'oib-import-south-items-modal',
+  selector: 'oi-import-south-items-modal',
   templateUrl: './import-south-items-modal.component.html',
   styleUrl: './import-south-items-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ResizableColumnsDirective, TranslateDirective, PaginationComponent, TranslatePipe, NgbTooltip, ReactiveFormsModule]
+  imports: [
+    ResizableColumnsDirective,
+    TranslateDirective,
+    PaginationComponent,
+    TranslatePipe,
+    NgbTooltip,
+    ReactiveFormsModule,
+    RequiredFieldDirective
+  ]
 })
 export class ImportSouthItemsModalComponent {
   private modal = inject(NgbActiveModal);

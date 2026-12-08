@@ -12,7 +12,7 @@ import { FileSizePipe } from '../../shared/file-size.pipe';
 import { NotificationService } from '../../shared/notification.service';
 
 @Component({
-  selector: 'oib-engine-metrics',
+  selector: 'oi-engine-metrics',
   imports: [TranslateDirective, PercentPipe, FileSizePipe, DatetimePipe, DurationPipe],
   templateUrl: './engine-metrics.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
