@@ -158,10 +158,22 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   et unité.
 - **OLE DB** : seul l'instant maximum est suivi, et les enregistrements sont envoyés tels que le fournisseur les
   renvoie.
-- **South REST** : les réponses JSON non typées sont écrites, et le chemin de l'hôte est conservé.
+- **South REST** : les réponses JSON non typées sont écrites, et le chemin de l'hôte est conservé. La réponse est mise en
+  cache telle que le serveur l'a envoyée, dans son propre jeu de caractères, et un fichier téléchargé est nommé d'après
+  le `filename*` encodé de son en-tête `Content-Disposition` (RFC 5987) quand le serveur en donne un.
+- **Test d'un élément** : un fichier de plus de 1 Mo (téléchargé par le South REST, ou transmis à un transformateur par
+  les Souths Folder scanner, FTP et SFTP) est testé à partir de son premier mégaoctet seulement, au lieu d'être lu ou
+  téléchargé en entier.
 - **Installeur Windows** : les services et processus OIBus sont arrêtés avant le remplacement des fichiers lors d'une
   mise à niveau, et l'installeur attend que le service tourne avant de signaler un échec.
 - **Logs** : une erreur d'un transport de logs n'arrête plus OIBus.
+- **Envois de fichiers** : deux fichiers de même nom envoyés en même temps (au
+  [point d'accès de contenu](./engine/engine-settings.mdx#content-endpoints) ou pour importer des éléments, une
+  configuration ou un certificat) ne s'écrasent plus. Un fichier envoyé est limité à 1 Gio (la limite du point d'accès
+  de contenu se règle dans les paramètres du serveur web), et est stocké dans le dossier de données au lieu du dossier
+  temporaire du système.
+- **Lanceur** : `oibus-launcher --reset-password --config <dossier de données>` réinitialise le mot de passe de
+  l'utilisateur admin, comme documenté, au lieu de démarrer OIBus.
 
 ## Avant la mise à niveau {#before-upgrading}
 
@@ -242,4 +254,9 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   `webServer.contentEndpoint.enabled`. Le proxy de l'enregistrement (`/api/oianalytics/register` et
   `/api/oianalytics/registration`) et des connecteurs REST, OIAnalytics, Amazon S3, Azure Blob et Azure Data Explorer est
   un objet `proxy` (`enabled`, `url`, `username`, `password`, `certificateValidation`, `trustedCertificateId`), au lieu
-  des champs `useProxy`, `proxyUrl`, `proxyUsername` et `proxyPassword`.
+  des champs `useProxy`, `proxyUrl`, `proxyUsername` et `proxyPassword`. Les paramètres du moteur (`PUT /api/engine`)
+  exigent les paramètres de transformation (`transformation`), qui se mettent aussi à jour seuls avec
+  `PUT /api/engine/transformation`, un transformateur personnalisé (`POST /api/transformers` et
+  `PUT /api/transformers/{transformerId}`) exige sa taille maximale en entrée (`maxInputSize`), et un connecteur North
+  (`POST /api/north` et `PUT /api/north/{northId}`) les champs `maxQueuedContents` et `maxQueuedContentSize` de ses
+  paramètres `caching.throttling`.

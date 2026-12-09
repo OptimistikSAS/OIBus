@@ -156,7 +156,11 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
 - **OIAnalytics**: the OIAnalytics North only accepts files and OIAnalytics values, the scope of the Azure AD client
   secret authentication can be set, and the OIAnalytics South writes the value and unit columns.
 - **OLE DB**: only the max instant is tracked, and the records are sent as the provider returns them.
-- **REST South**: untyped JSON responses are written, and the host path is kept.
+- **REST South**: untyped JSON responses are written, and the host path is kept. The response is cached as the server
+  sent it, in its own charset, and a downloaded file is named after the encoded `filename*` of its `Content-Disposition`
+  header (RFC 5987) when the server gives one.
+- **Item test**: a file larger than 1 MB (downloaded by the REST South, or given to a transformer by the Folder scanner,
+  FTP and SFTP Souths) is tested from its first megabyte only, instead of being read or downloaded whole.
 - **Windows installer**: the OIBus services and processes are stopped before the files are replaced on upgrade, and
   the installer waits for the service to run before reporting a failure.
 - **Logs**: an error of a log transport no longer stops OIBus.
@@ -254,4 +258,7 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   (`/api/oianalytics/register` and `/api/oianalytics/registration`) and of the REST, OIAnalytics, Amazon S3, Azure Blob
   and Azure Data Explorer connectors is a `proxy` object (`enabled`, `url`, `username`, `password`,
   `certificateValidation`, `trustedCertificateId`), instead of the `useProxy`, `proxyUrl`, `proxyUsername` and
-  `proxyPassword` fields.
+  `proxyPassword` fields. The engine settings (`PUT /api/engine`) require the `transformation` settings, also updated
+  alone with `PUT /api/engine/transformation`, a custom transformer (`POST /api/transformers` and
+  `PUT /api/transformers/{transformerId}`) requires its `maxInputSize`, and a North connector (`POST /api/north` and
+  `PUT /api/north/{northId}`) the `maxQueuedContents` and `maxQueuedContentSize` of its `caching.throttling` settings.

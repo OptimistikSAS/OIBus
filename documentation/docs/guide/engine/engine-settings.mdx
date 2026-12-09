@@ -200,12 +200,12 @@ If you use a [North OIAnalytics](../north-connectors/oianalytics.md) with [OIAna
 The [transformers](./transformers.mdx) of the North connectors and history queries read their content in memory. These
 settings bound the memory they use, across all North connectors and history queries:
 
-| Setting                                 | Default | Description                                                                                                                                                                              |
-| --------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Large file size**                     | 16 MiB  | A file of this size or more is a large file. Apart from the files of type **Any file**, which are streamed into the cache, a transformer reads the whole file in memory                  |
-| **Large files transformed at once**     | 2       | The large files transformed at the same time: the others wait for their turn                                                                                                             |
-| **Custom transformers running at once** | 3       | The runs of [custom transformers](./transformers.mdx#custom-transformers) at the same time: the others wait for their turn                                                               |
-| **Custom transformer memory**           | 256 MiB | The memory of the sandbox of each run of a custom transformer: a run needing more fails. It must be at least twice the largest content a custom transformer accepts, set in its settings |
+| Setting                                 | Default | Range                       | Description                                                                                                                                                                              |
+| --------------------------------------- | ------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Large file size**                     | 16 MiB  | 1 MiB – 1048576 MiB (1 TiB) | A file of this size or more is a large file. Apart from the files of type **Any file**, which are streamed into the cache, a transformer reads the whole file in memory                  |
+| **Large files transformed at once**     | 2       | 1 – 64                      | The large files transformed at the same time: the others wait for their turn                                                                                                             |
+| **Custom transformers running at once** | 3       | 1 – 64                      | The runs of [custom transformers](./transformers.mdx#custom-transformers) at the same time: the others wait for their turn                                                               |
+| **Custom transformer memory**           | 256 MiB | 32 MiB – 16384 MiB (16 GiB) | The memory of the sandbox of each run of a custom transformer: a run needing more fails. It must be at least twice the largest content a custom transformer accepts, set in its settings |
 
 A change applies without restart to the transformations starting next: those running finish with the previous limits.
 Raise the memory or the number of runs at once only if the machine has the memory for them: the custom transformers
