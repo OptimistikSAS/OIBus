@@ -221,7 +221,8 @@ export default class WebServer {
     );
 
     // Static files for web client
-    this.app.use(express.static(path.join(__dirname, '../../../frontend/browser'), { setHeaders: setFrontendCacheHeaders }));
+    const frontendFolder = path.join(__dirname, '../../../frontend/browser');
+    this.app.use(express.static(frontendFolder, { setHeaders: setFrontendCacheHeaders }));
 
     // Static files for the embedded documentation site
     this.app.use('/documentation', express.static(path.join(__dirname, '../../../documentation')));
@@ -345,7 +346,10 @@ export default class WebServer {
         // Pass an explicit callback: without one, a missing index.html can surface as a raw,
         // unhandled error event outside this request's next(err) chain instead of going
         // through our own error-handling middleware below.
-        return res.sendFile(path.join(__dirname, '../../../frontend/browser', 'index.html'), err => {
+        // The folder is given as root: send refuses a path with a segment starting with a dot, and only checks the part
+        // after the root (as for express.static). Otherwise OIBus run from a checkout under a folder starting with a dot
+        // (such as .claude/worktrees) could not serve the frontend; the binaries serve it from /snapshot
+        return res.sendFile('index.html', { root: frontendFolder }, err => {
           if (err) next(err);
         });
       }
