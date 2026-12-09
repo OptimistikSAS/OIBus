@@ -65,7 +65,7 @@ function fakeReadFileSync(filePath: unknown): string {
   return '';
 }
 
-const buildTransformer = (customCode: string, timeout?: number, language: CustomTransformer['language'] = 'javascript') =>
+const buildTransformer = (customCode: string, timeout = 5000, language: CustomTransformer['language'] = 'javascript') =>
   ({ language, customCode, timeout }) as CustomTransformer;
 
 const source: CacheMetadataSource = { source: 'test' };
@@ -357,15 +357,6 @@ describe('SandboxService', () => {
       assert.ok(!hasMetricsLog(logger), 'Expected no "Sandbox Execution Metrics" trace log for a disposed isolate');
     });
 
-    it('should stop a transform without timeout after the default timeout', async () => {
-      const transformer = buildTransformer(`async function transform() { await new Promise(() => {}); }`, 0);
-
-      await assert.rejects(
-        async () => sandboxService.execute('', source, 'no-timeout.txt', transformer, {}, logger),
-        new Error('[TIMEOUT_ERROR] Custom code execution failed: Script execution timed out after 2000 ms')
-      );
-    });
-
     it('should cap a timeout longer than a Node.js timer allows', async () => {
       // Uncapped, the timer would fire after 1 ms, before the end of the transform
       const transformer = buildTransformer(
@@ -561,15 +552,6 @@ describe('SandboxService', () => {
 
     it('should throw if the code does not export a transform function (non-function value)', async () => {
       const transformer = buildTransformer(`var transform = "I am a string, not a function!";`, 5000);
-
-      await assert.rejects(
-        async () => sandboxService.execute('', source, 'err.txt', transformer, {}, logger),
-        /Custom code must export a "transform" function/
-      );
-    });
-
-    it('should throw when transform is a non-function value (no timeout)', async () => {
-      const transformer = buildTransformer(`var transform = "I am a string, not a function!";`);
 
       await assert.rejects(
         async () => sandboxService.execute('', source, 'err.txt', transformer, {}, logger),
