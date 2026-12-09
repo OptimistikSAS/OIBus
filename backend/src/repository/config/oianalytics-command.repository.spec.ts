@@ -1,18 +1,18 @@
 import assert from 'node:assert/strict';
 import { after, afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 
-import { HistoryQueryCommandDTO, HistoryQueryItemCommandDTO } from '../../../shared/model/api/history-query.model';
-import { NorthConnectorCommandDTO } from '../../../shared/model/api/north-connector.model';
-import { SouthConnectorCommandDTO, SouthConnectorItemCommandDTO } from '../../../shared/model/api/south-connector.model';
-import { CustomTransformerCommandDTO, TransformerTestRequest } from '../../../shared/model/api/transformer.model';
+import type { HistoryQueryCommandDTO, HistoryQueryItemCommandDTO } from '../../../shared/model/api/history-query.model';
+import type { NorthConnectorCommandDTO } from '../../../shared/model/api/north-connector.model';
+import type { SouthConnectorCommandDTO, SouthConnectorItemCommandDTO } from '../../../shared/model/api/south-connector.model';
+import type { CustomTransformerCommandDTO, TransformerTestRequest } from '../../../shared/model/api/transformer.model';
 import { createPageFromArray } from '../../../shared/model/common/types';
-import { SouthItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
-import { CacheSearchParam } from '../../../shared/model/domain/engine.model';
-import { SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
+import type { SouthItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
+import type { CacheSearchParam } from '../../../shared/model/domain/engine.model';
+import type { SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
 
-import {
+import type {
   OIAnalyticsFetchCreateCertificateCommandDTO,
   OIAnalyticsFetchCreateCustomTransformerCommandDTO,
   OIAnalyticsFetchCreateHistoryQueryCommandDTO,

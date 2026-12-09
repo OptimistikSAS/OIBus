@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, rmdirSync, rmSync } from 'node:f
 import path from 'node:path';
 
 import Database from 'better-sqlite3';
-import { Knex } from 'knex';
+import type { Knex } from 'knex';
 
 const CRYPTO_TABLE = 'crypto';
 

@@ -1,15 +1,10 @@
 import { appendFileSync, openSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 
-import {
-  ConnectorManifest,
-  OIBUS_PLATFORMS,
-  OIBusAttribute,
-  OIBusEnablingCondition,
-  OIBusObjectAttribute
-} from '../shared/model/connector/form.model';
-import { SouthConnectorManifest } from '../shared/model/connector/south-manifest.model';
-import { TransformerManifest } from '../shared/model/connector/transformer-manifest.model';
+import type { ConnectorManifest, OIBusAttribute, OIBusEnablingCondition, OIBusObjectAttribute } from '../shared/model/connector/form.model';
+import { OIBUS_PLATFORMS } from '../shared/model/connector/form.model';
+import type { SouthConnectorManifest } from '../shared/model/connector/south-manifest.model';
+import type { TransformerManifest } from '../shared/model/connector/transformer-manifest.model';
 
 const SOUTH_SETTINGS_DESTINATION_PATH = 'shared/model/connector/south-settings.model.ts';
 const NORTH_SETTINGS_DESTINATION_PATH = 'shared/model/connector/north-settings.model.ts';

@@ -1,4 +1,4 @@
-import { Knex } from 'knex';
+import type { Knex } from 'knex';
 
 /**
  * Consolidate the per-connector `south_item_cache_{connectorId}` tables into a

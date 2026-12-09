@@ -18,7 +18,7 @@ import type { OIBusPointRecord } from '../../../shared/model/common/content.mode
 import type { Instant } from '../../../shared/model/common/types';
 import type { SouthOPCUAItemSettings, SouthOPCUASettings } from '../../../shared/model/connector/south-settings.model';
 import type { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
-import { SouthConnectorExploreEntry } from '../../../shared/model/domain/south-connector.model';
+import type { SouthConnectorExploreEntry } from '../../../shared/model/domain/south-connector.model';
 
 import HistoryQueryStoppedError from '../../engine/history-query-stopped-error';
 import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';

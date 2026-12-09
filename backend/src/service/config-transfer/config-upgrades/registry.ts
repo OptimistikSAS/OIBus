@@ -1,6 +1,6 @@
 import { upgrade as v3_9_2 } from './3.9/v3.9.2';
 import { upgrade as v4_0_0 } from './4.0/v4.0.0';
-import { ConfigUpgrade } from './config-upgrade';
+import type { ConfigUpgrade } from './config-upgrade';
 import { compareVersions } from './version-compare';
 
 /**

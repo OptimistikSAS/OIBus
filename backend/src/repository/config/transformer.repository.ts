@@ -1,13 +1,13 @@
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 
-import { Page } from '../../../shared/model/common/types';
-import { OIBusObjectAttribute } from '../../../shared/model/connector/form.model';
-import { InputType, OutputType } from '../../../shared/model/connector/transformer-manifest.model';
-import { TransformerLanguage, TransformerSearchParam, TransformerUsage } from '../../../shared/model/domain/transformer.model';
+import type { Page } from '../../../shared/model/common/types';
+import type { OIBusObjectAttribute } from '../../../shared/model/connector/form.model';
+import type { InputType, OutputType } from '../../../shared/model/connector/transformer-manifest.model';
+import type { TransformerLanguage, TransformerSearchParam, TransformerUsage } from '../../../shared/model/domain/transformer.model';
 
-import { CustomTransformer, StandardTransformer, Transformer } from '../../model/transformer.model';
+import type { CustomTransformer, StandardTransformer, Transformer } from '../../model/transformer.model';
 import { NotFoundError } from '../../model/types';
-import AuditService from '../../service/audit.service';
+import type AuditService from '../../service/audit.service';
 import { generateRandomId } from '../../service/utils';
 import FileToFileTransformer from '../../transformers/file/file-to-file/file-to-file-transformer';
 import FileToModbusTransformer from '../../transformers/file/file-to-modbus/file-to-modbus-transformer';
@@ -25,10 +25,12 @@ const TRANSFORMERS_TABLE = 'transformers';
 const PAGE_SIZE = 10;
 
 export default class TransformerRepository {
-  constructor(
-    private readonly database: Database,
-    private readonly auditService: AuditService
-  ) {
+  private readonly database: Database;
+  private readonly auditService: AuditService;
+
+  constructor(database: Database, auditService: AuditService) {
+    this.database = database;
+    this.auditService = auditService;
     this.createStandardTransformers();
   }
 

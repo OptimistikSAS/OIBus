@@ -1,4 +1,4 @@
-import { TransformerManifest } from '../../../../shared/model/connector/transformer-manifest.model';
+import type { TransformerManifest } from '../../../../shared/model/connector/transformer-manifest.model';
 
 import { modbusMappingAttributes } from '../../record-list/record-list-to-modbus/manifest';
 import { fileInputAttribute } from '../file-input';

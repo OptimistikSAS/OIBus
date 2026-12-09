@@ -3,7 +3,7 @@
  * never imported statically — these types mirror the part of its API used by the OPC south connector, and the module
  * itself is required lazily, only when a connection is opened.
  */
-import { Instant } from '../../../shared/model/common/types';
+import type { Instant } from '../../../shared/model/common/types';
 
 export type OpcMode = 'da' | 'hda';
 

@@ -6,12 +6,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import type { OIBusAttribute } from '../../shared/model/connector/form.model';
 import {
   isEnabledOnPlatform,
   OIBUS_ATTRIBUTE_TYPES,
   OIBUS_ATTRIBUTE_VALIDATOR_TYPES,
-  OIBUS_PLATFORMS,
-  OIBusAttribute
+  OIBUS_PLATFORMS
 } from '../../shared/model/connector/form.model';
 
 const baseDisplayProperties = { row: 0, columns: 1, displayInViewMode: false };

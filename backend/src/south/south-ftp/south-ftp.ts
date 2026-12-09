@@ -2,21 +2,23 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { Writable } from 'node:stream';
 
-import { AccessOptions, Client as FTPClient, FileInfo } from 'basic-ftp';
+import type { AccessOptions, FileInfo } from 'basic-ftp';
+import { Client as FTPClient } from 'basic-ftp';
 import { DateTime } from 'luxon';
 
-import { OIBusContent, OIBusPointRecord } from '../../../shared/model/common/content.model';
-import { SouthFTPItemSettings, SouthFTPSettings, SouthItemSettings } from '../../../shared/model/connector/south-settings.model';
-import { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
-import { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
+import type { OIBusContent, OIBusPointRecord } from '../../../shared/model/common/content.model';
+import type { SouthFTPItemSettings, SouthFTPSettings, SouthItemSettings } from '../../../shared/model/connector/south-settings.model';
+import type { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
+import type { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
 
-import { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
-import { Instant, OIBusTestingError } from '../../model/types';
-import SouthCacheRepository from '../../repository/cache/south-cache.repository';
+import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
+import type { Instant } from '../../model/types';
+import { OIBusTestingError } from '../../model/types';
+import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import { encryptionService } from '../../service/encryption.service';
 import { checkAge, getErrorMessage, workUnitLogCtx } from '../../service/utils';
 import SouthConnector from '../south-connector';
-import { SouthDirectQuery } from '../south-interface';
+import type { SouthDirectQuery } from '../south-interface';
 
 /**
  * Class SouthFTP - Retrieve files from a remote FTP instance

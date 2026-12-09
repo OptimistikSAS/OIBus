@@ -1,12 +1,13 @@
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 
-import { AllowedAddress, AuthTokenDuration } from '../../../shared/model/domain/engine.model';
-import { DEFAULT_LOG_RETENTION, LogLevel, LogRetention } from '../../../shared/model/domain/logs.model';
-import { ServerCertificateValidation } from '../../../shared/model/domain/server-identity.model';
+import type { AllowedAddress, AuthTokenDuration } from '../../../shared/model/domain/engine.model';
+import type { LogLevel, LogRetention } from '../../../shared/model/domain/logs.model';
+import { DEFAULT_LOG_RETENTION } from '../../../shared/model/domain/logs.model';
+import type { ServerCertificateValidation } from '../../../shared/model/domain/server-identity.model';
 
 import { version } from '../../../package.json';
-import { AuditEntityType } from '../../model/audit.model';
-import {
+import type { AuditEntityType } from '../../model/audit.model';
+import type {
   EngineGeneralCommand,
   EngineLoggerCommand,
   EngineProxyCommand,
@@ -14,7 +15,8 @@ import {
   EngineSettingsCommand,
   EngineWebServerCommand
 } from '../../model/engine.model';
-import AuditService, { redactAuditSnapshots } from '../../service/audit.service';
+import type AuditService from '../../service/audit.service';
+import { redactAuditSnapshots } from '../../service/audit.service';
 import { generateRandomId } from '../../service/utils';
 
 const ENGINES_TABLE = 'engines';
@@ -145,14 +147,19 @@ const DEFAULT_ENGINE_SETTINGS: Omit<
  * Repository used for Engine settings
  */
 export default class EngineRepository {
+  private readonly database: Database;
+  private readonly auditService: AuditService;
+
   constructor(
-    private readonly database: Database,
-    private readonly auditService: AuditService,
+    database: Database,
+    auditService: AuditService,
     launcherVersion: string,
     defaultPort = DEFAULT_ENGINE_SETTINGS.webServer.port,
     defaultName = DEFAULT_ENGINE_SETTINGS.general.name,
     defaultHttps = DEFAULT_ENGINE_SETTINGS.webServer.https.enabled
   ) {
+    this.database = database;
+    this.auditService = auditService;
     this.createDefault(
       {
         ...DEFAULT_ENGINE_SETTINGS,

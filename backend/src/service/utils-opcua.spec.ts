@@ -4,25 +4,21 @@ import os from 'node:os';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import { DateTime } from 'luxon';
+import type { ClientSession, DataValue, ReadProcessedDetails, UserIdentityInfoX509, Variant } from 'node-opcua';
 import {
-  ClientSession,
   DataType,
-  DataValue,
   InMemoryCertificateKeyPairProvider,
   MessageSecurityMode,
   OPCUAClient,
-  ReadProcessedDetails,
   StatusCodes,
   TimestampsToReturn,
-  UserIdentityInfoX509,
-  UserTokenType,
-  Variant
+  UserTokenType
 } from 'node-opcua';
-import { HistoryReadValueIdOptions } from 'node-opcua-types/source/_generated_opcua_types';
+import type { HistoryReadValueIdOptions } from 'node-opcua-types';
 
-import { NorthOPCUASettings } from '../../shared/model/connector/north-settings.model';
-import { SouthOPCUAItemSettings, SouthOPCUASettings } from '../../shared/model/connector/south-settings.model';
-import { ServerIdentity } from '../../shared/model/domain/server-identity.model';
+import type { NorthOPCUASettings } from '../../shared/model/connector/north-settings.model';
+import type { SouthOPCUAItemSettings, SouthOPCUASettings } from '../../shared/model/connector/south-settings.model';
+import type { ServerIdentity } from '../../shared/model/domain/server-identity.model';
 
 import type { CertificateKeyPair } from '../model/certificate.model';
 import { OPCUA_CERTIFICATE_KEY_TYPES } from '../model/certificate.model';
@@ -30,7 +26,8 @@ import { NotFoundError } from '../model/types';
 import PinoLogger from '../tests/__mocks__/service/logger/logger.mock';
 import { createTestCertificate, type TestCertificate } from '../tests/utils/certificate-utils';
 import testData from '../tests/utils/test-data';
-import { createMock, Mocked } from '../tests/utils/test-utils';
+import type { Mocked } from '../tests/utils/test-utils';
+import { createMock } from '../tests/utils/test-utils';
 import type CertificateService from './certificate.service';
 import { encryptionService } from './encryption.service';
 import ServerIdentityVerifier from './server-identity-verifier';

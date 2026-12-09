@@ -1,4 +1,4 @@
-import { DateTimeType, Timezone } from '../common/types';
+import type { DateTimeType, Timezone } from '../common/types';
 
 export const FIELD_OPERATION_TYPES = [
   'convert',

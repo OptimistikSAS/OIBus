@@ -11,7 +11,8 @@ import { NotFoundError, OIBusTestingError, OIBusValidationError } from '../model
 import type HistoryQueryService from '../service/history-query.service';
 import type SouthService from '../service/south.service';
 import testData from '../tests/utils/test-data';
-import { createMock, createMockServices, fixTsoaModuleResolution, Mocked, mockModule } from '../tests/utils/test-utils';
+import type { Mocked } from '../tests/utils/test-utils';
+import { createMock, createMockServices, fixTsoaModuleResolution, mockModule } from '../tests/utils/test-utils';
 import { createInjectServicesMiddleware } from './middlewares/services.middleware';
 import type * as Routes from './routes';
 

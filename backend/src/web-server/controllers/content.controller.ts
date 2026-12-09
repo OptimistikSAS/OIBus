@@ -2,10 +2,10 @@ import fs from 'node:fs/promises';
 
 import { Body, Controller, Post, Query, Request, Route, SuccessResponse, Tags, UploadedFile } from 'tsoa';
 
-import { OIBusFileContent } from '../../../shared/model/common/content.model';
+import type { OIBusFileContent } from '../../../shared/model/common/content.model';
 
 import { OIBusValidationError } from '../../model/types';
-import { CustomExpressRequest } from '../express';
+import type { CustomExpressRequest } from '../express';
 
 @Route('/api/content')
 @Tags('Content')

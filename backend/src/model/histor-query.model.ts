@@ -1,12 +1,12 @@
-import { OIBusNorthType } from '../../shared/model/connector/north-manifest.model';
-import { NorthSettings } from '../../shared/model/connector/north-settings.model';
-import { OIBusSouthType } from '../../shared/model/connector/south-manifest.model';
-import { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
-import { HistoryQueryStatus } from '../../shared/model/domain/history-query.model';
+import type { OIBusNorthType } from '../../shared/model/connector/north-manifest.model';
+import type { NorthSettings } from '../../shared/model/connector/north-settings.model';
+import type { OIBusSouthType } from '../../shared/model/connector/south-manifest.model';
+import type { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
+import type { HistoryQueryStatus } from '../../shared/model/domain/history-query.model';
 
-import { ScanMode } from './scan-mode.model';
-import { HistoryTransformerWithOptions } from './transformer.model';
-import { BaseEntity, Instant } from './types';
+import type { ScanMode } from './scan-mode.model';
+import type { HistoryTransformerWithOptions } from './transformer.model';
+import type { BaseEntity, Instant } from './types';
 
 export interface HistoryQueryEntityLight extends BaseEntity {
   name: string;

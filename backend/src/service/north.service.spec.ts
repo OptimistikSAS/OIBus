@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
-import { NorthConnectorCommandDTO } from '../../shared/model/api/north-connector.model';
-import { TransformerDTO } from '../../shared/model/api/transformer.model';
+import type { NorthConnectorCommandDTO } from '../../shared/model/api/north-connector.model';
+import type { TransformerDTO } from '../../shared/model/api/transformer.model';
 import { OIBUS_NORTH_TYPES } from '../../shared/model/connector/north-manifest.model';
-import { NorthSettings } from '../../shared/model/connector/north-settings.model';
-import { ServerIdentity, SshHostKeyServerIdentityDetails } from '../../shared/model/domain/server-identity.model';
+import type { NorthSettings } from '../../shared/model/connector/north-settings.model';
+import type { ServerIdentity, SshHostKeyServerIdentityDetails } from '../../shared/model/domain/server-identity.model';
 
 import type DataStreamEngine from '../engine/data-stream-engine';
-import { Certificate } from '../model/certificate.model';
+import type { Certificate } from '../model/certificate.model';
 import type { NorthConnectorEntity, NorthConnectorEntityLight } from '../model/north-connector.model';
 import type { SouthConnectorItemEntityLight, SouthItemGroupEntity } from '../model/south-connector.model';
-import { NorthTransformerWithOptions } from '../model/transformer.model';
+import type { NorthTransformerWithOptions } from '../model/transformer.model';
 import { NotFoundError, OIBusValidationError } from '../model/types';
 import type NorthConnectorRepository from '../repository/config/north-connector.repository';
 import type OIAnalyticsRegistrationRepository from '../repository/config/oianalytics-registration.repository';

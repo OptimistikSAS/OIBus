@@ -1,28 +1,28 @@
 import crypto from 'node:crypto';
 
 import argon2 from 'argon2';
-import { Database } from 'better-sqlite3';
-import Joi from 'joi';
+import type { Database } from 'better-sqlite3';
+import type Joi from 'joi';
 
-import { TransformerSourceCommandDTO } from '../../../shared/model/api/transformer.model';
-import { OIBusObjectAttribute } from '../../../shared/model/connector/form.model';
-import { NorthSettings } from '../../../shared/model/connector/north-settings.model';
-import { SouthItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
-import {
+import type { TransformerSourceCommandDTO } from '../../../shared/model/api/transformer.model';
+import type { OIBusObjectAttribute } from '../../../shared/model/connector/form.model';
+import type { NorthSettings } from '../../../shared/model/connector/north-settings.model';
+import type { SouthItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
+import type {
   ConfigExportDTO,
   ConfigImportEntityValidationError,
   ConfigImportPreviewDTO,
   ConfigImportResponseDTO,
   OIBusConfigurationDTO
 } from '../../../shared/model/oia/config-transfer.model';
-import { OIAnalyticsNorthCommandDTO, OIAnalyticsSouthCommandDTO } from '../../../shared/model/oia/oianalytics-configuration.model';
+import type { OIAnalyticsNorthCommandDTO, OIAnalyticsSouthCommandDTO } from '../../../shared/model/oia/oianalytics-configuration.model';
 
 import { version as currentOIBusVersion } from '../../../package.json';
-import { HistoryQueryEntity, HistoryQueryItemEntity } from '../../model/histor-query.model';
-import { NorthConnectorEntity } from '../../model/north-connector.model';
-import { ScanMode } from '../../model/scan-mode.model';
-import { SouthConnectorEntity, SouthConnectorItemEntity, SouthItemGroupEntityLight } from '../../model/south-connector.model';
-import {
+import type { HistoryQueryEntity, HistoryQueryItemEntity } from '../../model/histor-query.model';
+import type { NorthConnectorEntity } from '../../model/north-connector.model';
+import type { ScanMode } from '../../model/scan-mode.model';
+import type { SouthConnectorEntity, SouthConnectorItemEntity, SouthItemGroupEntityLight } from '../../model/south-connector.model';
+import type {
   CustomTransformer,
   HistoryTransformerWithOptions,
   NorthTransformerWithOptions,
@@ -30,22 +30,22 @@ import {
   Transformer,
   TransformerSource
 } from '../../model/transformer.model';
-import CertificateRepository from '../../repository/config/certificate.repository';
-import ConfigurationWorkflowRepository from '../../repository/config/configuration-workflow.repository';
-import EngineRepository from '../../repository/config/engine.repository';
-import HistoryQueryRepository from '../../repository/config/history-query.repository';
-import NorthConnectorRepository from '../../repository/config/north-connector.repository';
-import ScanModeRepository from '../../repository/config/scan-mode.repository';
-import SouthConnectorRepository from '../../repository/config/south-connector.repository';
-import TransformerRepository from '../../repository/config/transformer.repository';
-import UserRepository from '../../repository/config/user.repository';
-import JoiValidator from '../../web-server/controllers/validators/joi.validator';
+import type CertificateRepository from '../../repository/config/certificate.repository';
+import type ConfigurationWorkflowRepository from '../../repository/config/configuration-workflow.repository';
+import type EngineRepository from '../../repository/config/engine.repository';
+import type HistoryQueryRepository from '../../repository/config/history-query.repository';
+import type NorthConnectorRepository from '../../repository/config/north-connector.repository';
+import type ScanModeRepository from '../../repository/config/scan-mode.repository';
+import type SouthConnectorRepository from '../../repository/config/south-connector.repository';
+import type TransformerRepository from '../../repository/config/transformer.repository';
+import type UserRepository from '../../repository/config/user.repository';
+import type JoiValidator from '../../web-server/controllers/validators/joi.validator';
 import { toEngineSettingsCommand } from '../engine-command.utils';
 import { northManifestList } from '../north-manifests';
 import { southManifestList } from '../south-manifests';
 import { AddressAllowList } from '../utils';
 import { CONFIG_SCHEMA, EXPORT_FILE_SCHEMA, RESERVED_SCAN_MODE_ID } from './config-schema';
-import { ConfigUpgrade, JsonObject } from './config-upgrades/config-upgrade';
+import type { ConfigUpgrade, JsonObject } from './config-upgrades/config-upgrade';
 import { getUpgradesBetween } from './config-upgrades/registry';
 import { compareVersions } from './config-upgrades/version-compare';
 
@@ -56,11 +56,11 @@ import { compareVersions } from './config-upgrades/version-compare';
  * written when it is raised.
  */
 export class ConfigImportError extends Error {
-  constructor(
-    message: string,
-    readonly validationErrors: Array<ConfigImportEntityValidationError> = []
-  ) {
+  readonly validationErrors: Array<ConfigImportEntityValidationError>;
+
+  constructor(message: string, validationErrors: Array<ConfigImportEntityValidationError> = []) {
     super(message);
+    this.validationErrors = validationErrors;
     this.name = 'ConfigImportError';
   }
 }
@@ -106,21 +106,45 @@ const SECTION_SCOPES: Record<string, (entry: JsonObject) => { scope: string; ent
  * Nothing is written unless every step succeeds.
  */
 export default class ConfigImportService {
+  private validator: JoiValidator;
+  private database?: Database;
+  private scanModeRepository?: ScanModeRepository;
+  private certificateRepository?: CertificateRepository;
+  private transformerRepository?: TransformerRepository;
+  private southConnectorRepository?: SouthConnectorRepository;
+  private northConnectorRepository?: NorthConnectorRepository;
+  private historyQueryRepository?: HistoryQueryRepository;
+  private userRepository?: UserRepository;
+  private configurationWorkflowRepository?: ConfigurationWorkflowRepository;
+  private engineRepository?: EngineRepository;
+
   constructor(
-    private validator: JoiValidator,
+    validator: JoiValidator,
     // The remaining constructor params are only used by `importConfiguration` (the transactional
     // wipe+recreate write path) — `validateAndUpgrade` alone needs none of them.
-    private database?: Database,
-    private scanModeRepository?: ScanModeRepository,
-    private certificateRepository?: CertificateRepository,
-    private transformerRepository?: TransformerRepository,
-    private southConnectorRepository?: SouthConnectorRepository,
-    private northConnectorRepository?: NorthConnectorRepository,
-    private historyQueryRepository?: HistoryQueryRepository,
-    private userRepository?: UserRepository,
-    private configurationWorkflowRepository?: ConfigurationWorkflowRepository,
-    private engineRepository?: EngineRepository
-  ) {}
+    database?: Database,
+    scanModeRepository?: ScanModeRepository,
+    certificateRepository?: CertificateRepository,
+    transformerRepository?: TransformerRepository,
+    southConnectorRepository?: SouthConnectorRepository,
+    northConnectorRepository?: NorthConnectorRepository,
+    historyQueryRepository?: HistoryQueryRepository,
+    userRepository?: UserRepository,
+    configurationWorkflowRepository?: ConfigurationWorkflowRepository,
+    engineRepository?: EngineRepository
+  ) {
+    this.validator = validator;
+    this.database = database;
+    this.scanModeRepository = scanModeRepository;
+    this.certificateRepository = certificateRepository;
+    this.transformerRepository = transformerRepository;
+    this.southConnectorRepository = southConnectorRepository;
+    this.northConnectorRepository = northConnectorRepository;
+    this.historyQueryRepository = historyQueryRepository;
+    this.userRepository = userRepository;
+    this.configurationWorkflowRepository = configurationWorkflowRepository;
+    this.engineRepository = engineRepository;
+  }
 
   /**
    * Runs steps 1–3 of the pipeline (see the class doc) and returns the upgraded, validated

@@ -1,6 +1,6 @@
-import { BaseEntity, Instant } from '../common/types';
-import { ProxySettings } from '../connector/proxy.model';
-import {
+import type { BaseEntity, Instant } from '../common/types';
+import type { ProxySettings } from '../connector/proxy.model';
+import type {
   AllowedAddress,
   AuthTokenDuration,
   CommandPermission,
@@ -14,10 +14,10 @@ import {
   WebServerHttpsSettings,
   WebServerProtocol
 } from '../domain/engine.model';
-import { LogLevel, LogRetention } from '../domain/logs.model';
-import { ServerCertificateValidation } from '../domain/server-identity.model';
-import { DataSourceType } from '../domain/transformer.model';
-import { ServerTrustCommandDTO } from './server-identity.model';
+import type { LogLevel, LogRetention } from '../domain/logs.model';
+import type { ServerCertificateValidation } from '../domain/server-identity.model';
+import type { DataSourceType } from '../domain/transformer.model';
+import type { ServerTrustCommandDTO } from './server-identity.model';
 
 /**
  * Engine settings Data Transfer Object.

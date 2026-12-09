@@ -17,7 +17,7 @@ import {
   UploadedFile
 } from 'tsoa';
 
-import {
+import type {
   HistoryQueryCommandBodyDTO,
   HistoryQueryCommandDTO,
   HistoryQueryDTO,
@@ -25,21 +25,21 @@ import {
   HistoryQueryItemDTO,
   HistoryQueryLightDTO
 } from '../../../shared/model/api/history-query.model';
-import { ServerTrustStateDTO, TrustServerIdentityCommandDTO } from '../../../shared/model/api/server-identity.model';
-import {
+import type { ServerTrustStateDTO, TrustServerIdentityCommandDTO } from '../../../shared/model/api/server-identity.model';
+import type {
   SouthConnectorItemCommandDTO,
   SouthConnectorItemTestResult,
   SouthExploreBrowseCommand,
   SouthExploreBrowseResult,
   SouthExploreStartResult
 } from '../../../shared/model/api/south-connector.model';
-import { HistoryTransformerDTOWithOptions } from '../../../shared/model/api/transformer.model';
-import { Page } from '../../../shared/model/common/types';
-import { OIBusNorthType } from '../../../shared/model/connector/north-manifest.model';
-import { NorthSettings } from '../../../shared/model/connector/north-settings.model';
-import { OIBusSouthType } from '../../../shared/model/connector/south-manifest.model';
-import { SouthItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
-import {
+import type { HistoryTransformerDTOWithOptions } from '../../../shared/model/api/transformer.model';
+import type { Page } from '../../../shared/model/common/types';
+import type { OIBusNorthType } from '../../../shared/model/connector/north-manifest.model';
+import type { NorthSettings } from '../../../shared/model/connector/north-settings.model';
+import type { OIBusSouthType } from '../../../shared/model/connector/south-manifest.model';
+import type { SouthItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
+import type {
   CacheContentUpdateCommand,
   CacheSearchResult,
   DataFolderType,
@@ -47,18 +47,19 @@ import {
   HistoryQueryMetrics,
   OIBusConnectionTestResult
 } from '../../../shared/model/domain/engine.model';
-import { HistoryQueryItemSearchParam } from '../../../shared/model/domain/history-query.model';
-import { PresentedServerIdentity } from '../../../shared/model/domain/server-identity.model';
-import { SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
+import type { HistoryQueryItemSearchParam } from '../../../shared/model/domain/history-query.model';
+import type { PresentedServerIdentity } from '../../../shared/model/domain/server-identity.model';
+import type { SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
 
-import { HistoryTransformerWithOptions } from '../../model/transformer.model';
+import type { HistoryTransformerWithOptions } from '../../model/transformer.model';
 import { OIBusTestingError, OIBusValidationError } from '../../model/types';
-import HistoryQueryService, { toHistoryQueryDTO, toHistoryQueryItemDTO, toHistoryQueryLightDTO } from '../../service/history-query.service';
-import OIBusService from '../../service/oibus.service';
+import type HistoryQueryService from '../../service/history-query.service';
+import { toHistoryQueryDTO, toHistoryQueryItemDTO, toHistoryQueryLightDTO } from '../../service/history-query.service';
+import type OIBusService from '../../service/oibus.service';
 import { toServerTrustStateDTO } from '../../service/server-trust.utils';
-import SouthService from '../../service/south.service';
+import type SouthService from '../../service/south.service';
 import { itemToFlattenedCSV } from '../../service/utils';
-import { CustomExpressRequest } from '../express';
+import type { CustomExpressRequest } from '../express';
 
 /**
  * @interface HistoryDiscoveredItemsRequest

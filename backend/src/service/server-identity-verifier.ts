@@ -1,4 +1,4 @@
-import { PresentedServerIdentity, ServerIdentity, ServerIdentityTrustStatus } from '../../shared/model/domain/server-identity.model';
+import type { PresentedServerIdentity, ServerIdentity, ServerIdentityTrustStatus } from '../../shared/model/domain/server-identity.model';
 
 import type { ILogger } from '../model/logger.model';
 import { describeServerIdentity, getServerIdentityTrustStatus } from './utils-server-identity';
@@ -11,7 +11,11 @@ import { describeServerIdentity, getServerIdentityTrustStatus } from './utils-se
 export default class ServerIdentityVerifier {
   private pending: PresentedServerIdentity | null = null;
 
-  constructor(private readonly getLogger: () => ILogger) {}
+  private readonly getLogger: () => ILogger;
+
+  constructor(getLogger: () => ILogger) {
+    this.getLogger = getLogger;
+  }
 
   /**
    * Whether the connection can go on with a server presenting this identity: the trusted identity only (the entry of the

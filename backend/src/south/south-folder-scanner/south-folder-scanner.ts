@@ -7,29 +7,30 @@ import { encryptionService } from '../../service/encryption.service';
 import SouthConnector from '../south-connector';
 
 const execFile = promisify(execFileCb);
-import { Stats } from 'node:fs';
+import type { Stats } from 'node:fs';
 
 import { DateTime } from 'luxon';
 
-import { OIBusContent, OIBusPointRecord } from '../../../shared/model/common/content.model';
-import {
+import type { OIBusContent, OIBusPointRecord } from '../../../shared/model/common/content.model';
+import type {
   SouthFolderScannerItemSettings,
   SouthFolderScannerSettings,
   SouthItemSettings
 } from '../../../shared/model/connector/south-settings.model';
-import { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
-import {
+import type { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
+import type {
   SouthConnectorExploreEntry,
   SouthConnectorExploreFieldKind,
   SouthConnectorItemQueryResult,
   SouthConnectorItemTestingSettings
 } from '../../../shared/model/domain/south-connector.model';
 
-import { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
-import { Instant, OIBusTestingError } from '../../model/types';
-import SouthCacheRepository from '../../repository/cache/south-cache.repository';
+import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
+import type { Instant } from '../../model/types';
+import { OIBusTestingError } from '../../model/types';
+import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import { checkAge, getErrorMessage, sanitizeCommandError, workUnitLogCtx } from '../../service/utils';
-import { SouthDirectQuery, SouthExplore } from '../south-interface';
+import type { SouthDirectQuery, SouthExplore } from '../south-interface';
 
 /**
  * Class SouthFolderScanner - Retrieve files from a local or remote folder

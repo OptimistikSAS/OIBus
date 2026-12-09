@@ -1,11 +1,11 @@
 import { Body, Controller, Delete, Get, Path, Post, Put, Query, Request, Route, SuccessResponse, Tags } from 'tsoa';
 
-import { ChangePasswordCommand, UserCommandDTO, UserDTO } from '../../../shared/model/api/user.model';
-import { Page } from '../../../shared/model/common/types';
-import { UserSearchParam } from '../../../shared/model/domain/user.model';
+import type { ChangePasswordCommand, UserCommandDTO, UserDTO } from '../../../shared/model/api/user.model';
+import type { Page } from '../../../shared/model/common/types';
+import type { UserSearchParam } from '../../../shared/model/domain/user.model';
 
 import { toUserDTO } from '../../service/user.service';
-import { CustomExpressRequest } from '../express';
+import type { CustomExpressRequest } from '../express';
 
 interface UserWithPassword {
   user: UserCommandDTO;

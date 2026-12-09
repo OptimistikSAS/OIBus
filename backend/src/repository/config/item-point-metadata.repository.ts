@@ -1,6 +1,6 @@
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 
-import { ItemPointMetadataEntity, ItemPointMetadataWrite } from '../../model/item-point-metadata.model';
+import type { ItemPointMetadataEntity, ItemPointMetadataWrite } from '../../model/item-point-metadata.model';
 import { generateRandomId } from '../../service/utils';
 
 const ITEM_POINT_METADATA_TABLE = 'item_point_metadata';
@@ -11,7 +11,11 @@ const ITEM_POINT_METADATA_TABLE = 'item_point_metadata';
  * `AuditService` wiring; a run's aggregate counts are its own review trail.
  */
 export default class ItemPointMetadataRepository {
-  constructor(private readonly database: Database) {}
+  private readonly database: Database;
+
+  constructor(database: Database) {
+    this.database = database;
+  }
 
   findById(id: string): ItemPointMetadataEntity | null {
     const result = this.database.prepare(`SELECT * FROM ${ITEM_POINT_METADATA_TABLE} WHERE id = ?;`).get(id) as

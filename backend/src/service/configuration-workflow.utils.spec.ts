@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { ConfigurationWorkflowCommandDTO } from '../../shared/model/api/configuration-workflow.model';
-import { OIBusRecord } from '../../shared/model/common/content.model';
+import type { ConfigurationWorkflowCommandDTO } from '../../shared/model/api/configuration-workflow.model';
+import type { OIBusRecord } from '../../shared/model/common/content.model';
 
-import { RecordFilterCondition } from '../model/configuration-workflow.model';
+import type { RecordFilterCondition } from '../model/configuration-workflow.model';
 import { OIBusValidationError } from '../model/types';
 import LoggerMock from '../tests/__mocks__/service/logger/logger.mock';
 import {

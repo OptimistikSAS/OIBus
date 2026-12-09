@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
-import { CertificateCommandDTO } from '../../shared/model/api/certificate.model';
-import { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
-import { CertificateUsage } from '../../shared/model/domain/certificate.model';
+import type { CertificateCommandDTO } from '../../shared/model/api/certificate.model';
+import type { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
+import type { CertificateUsage } from '../../shared/model/domain/certificate.model';
 
 import type { Certificate, CertificateImportCommand } from '../model/certificate.model';
 import { NotFoundError, OIBusValidationError } from '../model/types';

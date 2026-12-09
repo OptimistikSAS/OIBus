@@ -1,17 +1,20 @@
-import { LogDTO } from '../../shared/model/api/logs.model';
-import { Page } from '../../shared/model/common/types';
-import { Group, Item, LogSearchParam, Scope } from '../../shared/model/domain/logs.model';
+import type { LogDTO } from '../../shared/model/api/logs.model';
+import type { Page } from '../../shared/model/common/types';
+import type { Group, Item, LogSearchParam, Scope } from '../../shared/model/domain/logs.model';
 
-import { OIBusLog } from '../model/logs.model';
+import type { OIBusLog } from '../model/logs.model';
 import { NotFoundError } from '../model/types';
-import LogRepository from '../repository/logs/log.repository';
-import JoiValidator from '../web-server/controllers/validators/joi.validator';
+import type LogRepository from '../repository/logs/log.repository';
+import type JoiValidator from '../web-server/controllers/validators/joi.validator';
 
 export default class LogService {
-  constructor(
-    protected readonly validator: JoiValidator,
-    private logRepository: LogRepository
-  ) {}
+  protected readonly validator: JoiValidator;
+  private logRepository: LogRepository;
+
+  constructor(validator: JoiValidator, logRepository: LogRepository) {
+    this.validator = validator;
+    this.logRepository = logRepository;
+  }
 
   search(searchParams: LogSearchParam): Page<OIBusLog> {
     return this.logRepository.search(searchParams);

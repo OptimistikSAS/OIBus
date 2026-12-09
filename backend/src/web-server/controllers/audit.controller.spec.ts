@@ -3,11 +3,12 @@ import { before, beforeEach, describe, it } from 'node:test';
 
 import { createPageFromArray } from '../../../shared/model/common/types';
 
-import { AuditLog, AuditSearchParam } from '../../model/audit.model';
+import type { AuditLog, AuditSearchParam } from '../../model/audit.model';
 import type AuditService from '../../service/audit.service';
 import type UserService from '../../service/user.service';
-import { createMock, createMockServices, fixTsoaModuleResolution, Mocked, reloadModule } from '../../tests/utils/test-utils';
-import { CustomExpressRequest } from '../express';
+import type { Mocked } from '../../tests/utils/test-utils';
+import { createMock, createMockServices, fixTsoaModuleResolution, reloadModule } from '../../tests/utils/test-utils';
+import type { CustomExpressRequest } from '../express';
 import type { AuditController as AuditControllerShape } from './audit.controller';
 
 const nodeRequire = require;

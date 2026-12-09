@@ -1,23 +1,23 @@
 import { DateTime } from 'luxon';
 import mqtt from 'mqtt';
-import { IConnackPacket, QoS } from 'mqtt-packet';
+import type { IConnackPacket, QoS } from 'mqtt-packet';
 
-import { OIBusContent } from '../../../shared/model/common/content.model';
-import { Instant } from '../../../shared/model/common/types';
-import { SouthItemSettings, SouthMQTTItemSettings, SouthMQTTSettings } from '../../../shared/model/connector/south-settings.model';
-import { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
-import { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
-import { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
+import type { OIBusContent } from '../../../shared/model/common/content.model';
+import type { Instant } from '../../../shared/model/common/types';
+import type { SouthItemSettings, SouthMQTTItemSettings, SouthMQTTSettings } from '../../../shared/model/connector/south-settings.model';
+import type { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
+import type { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
+import type { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
 
-import { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
-import SouthCacheRepository from '../../repository/cache/south-cache.repository';
+import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
+import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import type CertificateService from '../../service/certificate.service';
 import { toServerNotTrustedError } from '../../service/server-trust.utils';
 import { getErrorMessage, workUnitLogCtx } from '../../service/utils';
 import { createConnectionOptions, getItem, getMQTTProbeTarget } from '../../service/utils-mqtt';
 import { TlsServerTrust } from '../../service/utils-tls';
 import SouthConnector from '../south-connector';
-import { SouthSubscription } from '../south-interface';
+import type { SouthSubscription } from '../south-interface';
 
 /**
  * Class SouthMQTT - Subscribe to a data topic from a MQTT broker
@@ -35,6 +35,8 @@ export default class SouthMQTT extends SouthConnector<SouthMQTTSettings, SouthMQ
   }> = [];
   private disconnecting = false;
 
+  private readonly certificateService: CertificateService;
+
   constructor(
     connector: SouthConnectorEntity<SouthMQTTSettings, SouthMQTTItemSettings>,
     engineAddContentCallback: (
@@ -45,19 +47,21 @@ export default class SouthMQTT extends SouthConnector<SouthMQTTSettings, SouthMQ
     ) => Promise<void>,
     southCacheRepository: SouthCacheRepository,
     cacheFolderPath: string,
-    private readonly certificateService: CertificateService
+    certificateService: CertificateService
   ) {
     super(connector, engineAddContentCallback, southCacheRepository, cacheFolderPath);
+    this.certificateService = certificateService;
+    this.tlsServerTrust = new TlsServerTrust(
+      () => this.connector.settings,
+      () => this.formServerIdentity,
+      this.certificateService,
+      () => getMQTTProbeTarget(this.connector.settings),
+      (presented, status) => this.serverIdentityVerifier.refuse(presented, status)
+    );
   }
 
   /** The validation of the certificate of the broker (see `TlsServerTrust`) */
-  private readonly tlsServerTrust = new TlsServerTrust(
-    () => this.connector.settings,
-    () => this.formServerIdentity,
-    this.certificateService,
-    () => getMQTTProbeTarget(this.connector.settings),
-    (presented, status) => this.serverIdentityVerifier.refuse(presented, status)
-  );
+  private readonly tlsServerTrust: TlsServerTrust;
 
   override async retrieveServerIdentity(): Promise<ServerIdentity | null> {
     return await this.tlsServerTrust.retrieveServerIdentity();

@@ -17,12 +17,14 @@ export default class FileCleanupService {
   private readonly rolledFileRegExp: RegExp;
   private cleanUpInterval: NodeJS.Timeout | null = null;
 
-  constructor(
-    logFolder: string,
-    private logger: ILogger,
-    private readonly filename: string,
-    private readonly numberOfFiles: number
-  ) {
+  private logger: ILogger;
+  private readonly filename: string;
+  private readonly numberOfFiles: number;
+
+  constructor(logFolder: string, logger: ILogger, filename: string, numberOfFiles: number) {
+    this.logger = logger;
+    this.filename = filename;
+    this.numberOfFiles = numberOfFiles;
     this.logFolder = path.resolve(logFolder);
     // pino-roll v4 produces rolled files of the form "<base>.<N><ext>".
     // For filename "journal.log" → "journal.1.log", "journal.2.log", …

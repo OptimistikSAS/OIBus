@@ -3,9 +3,9 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
-import { SouthMQTTItemSettings, SouthMQTTSettings } from '../../shared/model/connector/south-settings.model';
+import type { SouthMQTTItemSettings, SouthMQTTSettings } from '../../shared/model/connector/south-settings.model';
 
-import { SouthConnectorItemEntity } from '../model/south-connector.model';
+import type { SouthConnectorItemEntity } from '../model/south-connector.model';
 import PinoLogger from '../tests/__mocks__/service/logger/logger.mock';
 import { encryptionService } from './encryption.service';
 import * as utils from './utils-mqtt';

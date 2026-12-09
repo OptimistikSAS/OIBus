@@ -1,37 +1,38 @@
 import { DateTime } from 'luxon';
 
-import { OIBusContent } from '../../../shared/model/common/content.model';
-import { Instant } from '../../../shared/model/common/types';
-import {
+import type { OIBusContent } from '../../../shared/model/common/content.model';
+import type { Instant } from '../../../shared/model/common/types';
+import type {
   SouthItemSettings,
   SouthOIAnalyticsItemSettings,
   SouthOIAnalyticsSettings
 } from '../../../shared/model/connector/south-settings.model';
-import { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
-import { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
-import { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
+import type { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
+import type { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
+import type { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
 
-import { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
-import SouthCacheRepository from '../../repository/cache/south-cache.repository';
-import OIAnalyticsRegistrationRepository from '../../repository/config/oianalytics-registration.repository';
+import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
+import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
+import type OIAnalyticsRegistrationRepository from '../../repository/config/oianalytics-registration.repository';
 import type CertificateService from '../../service/certificate.service';
-import { HTTPRequest, ReqOptions, ReqResponse } from '../../service/http-request.utils';
+import type { ReqOptions, ReqResponse } from '../../service/http-request.utils';
+import { HTTPRequest } from '../../service/http-request.utils';
 import { toServerNotTrustedError } from '../../service/server-trust.utils';
 import { formatQueryParams, workUnitLogCtx } from '../../service/utils';
+import type { OIATimeValues } from '../../service/utils-oianalytics';
 import {
   buildHttpOptions,
   getHost,
   getOIAnalyticsProbeTarget,
   getOIAnalyticsTlsSettings,
   getUrl,
-  OIATimeValues,
   parseData,
   testOIAnalyticsConnection,
   toRegistrationNotTrustedError
 } from '../../service/utils-oianalytics';
 import { TlsServerTrust } from '../../service/utils-tls';
 import SouthConnector from '../south-connector';
-import { SouthHistoryQuery } from '../south-interface';
+import type { SouthHistoryQuery } from '../south-interface';
 
 /**
  * Class SouthOIAnalytics - Retrieve data from OIAnalytics REST API
@@ -40,6 +41,9 @@ export default class SouthOIAnalytics
   extends SouthConnector<SouthOIAnalyticsSettings, SouthOIAnalyticsItemSettings>
   implements SouthHistoryQuery
 {
+  private readonly certificateService: CertificateService;
+  private readonly oIAnalyticsRegistrationRepository: OIAnalyticsRegistrationRepository;
+
   constructor(
     connector: SouthConnectorEntity<SouthOIAnalyticsSettings, SouthOIAnalyticsItemSettings>,
     engineAddContentCallback: (
@@ -50,37 +54,40 @@ export default class SouthOIAnalytics
     ) => Promise<void>,
     southCacheRepository: SouthCacheRepository,
     cacheFolderPath: string,
-    private readonly certificateService: CertificateService,
-    private readonly oIAnalyticsRegistrationRepository: OIAnalyticsRegistrationRepository
+    certificateService: CertificateService,
+    oIAnalyticsRegistrationRepository: OIAnalyticsRegistrationRepository
   ) {
     super(connector, engineAddContentCallback, southCacheRepository, cacheFolderPath);
+    this.certificateService = certificateService;
+    this.oIAnalyticsRegistrationRepository = oIAnalyticsRegistrationRepository;
+    this.tlsServerTrust = new TlsServerTrust(
+      () =>
+        getOIAnalyticsTlsSettings(
+          this.connector.settings.useOiaModule,
+          this.oIAnalyticsRegistrationRepository.get()!,
+          this.connector.settings.specificSettings
+        ),
+      () => (this.connector.settings.useOiaModule ? null : this.formServerIdentity),
+      this.certificateService,
+      () =>
+        this.connector.settings.useOiaModule
+          ? null
+          : getOIAnalyticsProbeTarget(
+              false,
+              this.oIAnalyticsRegistrationRepository.get()!,
+              this.connector.settings.specificSettings,
+              this.connector.settings.timeout * 1000,
+              this.certificateService
+            ),
+      (presented, status) => this.serverIdentityVerifier.refuse(presented, status)
+    );
   }
 
   /**
    * The validation of the certificate of OIAnalytics (see `TlsServerTrust`): as the registration of OIBus validates it when
    * the connector uses it (the identity of OIAnalytics is then reviewed from the registration), or as its specific settings do
    */
-  private readonly tlsServerTrust = new TlsServerTrust(
-    () =>
-      getOIAnalyticsTlsSettings(
-        this.connector.settings.useOiaModule,
-        this.oIAnalyticsRegistrationRepository.get()!,
-        this.connector.settings.specificSettings
-      ),
-    () => (this.connector.settings.useOiaModule ? null : this.formServerIdentity),
-    this.certificateService,
-    () =>
-      this.connector.settings.useOiaModule
-        ? null
-        : getOIAnalyticsProbeTarget(
-            false,
-            this.oIAnalyticsRegistrationRepository.get()!,
-            this.connector.settings.specificSettings,
-            this.connector.settings.timeout * 1000,
-            this.certificateService
-          ),
-    (presented, status) => this.serverIdentityVerifier.refuse(presented, status)
-  );
+  private readonly tlsServerTrust: TlsServerTrust;
 
   override async retrieveServerIdentity(): Promise<ServerIdentity | null> {
     return await this.tlsServerTrust.retrieveServerIdentity();

@@ -1,34 +1,43 @@
-import { NorthConnectorCommandDTO, NorthConnectorLightDTO, NorthConnectorTypedDTO } from '../../shared/model/api/north-connector.model';
-import { NorthConnectorManifest, OIBusNorthType } from '../../shared/model/connector/north-manifest.model';
+import type {
+  NorthConnectorCommandDTO,
+  NorthConnectorLightDTO,
+  NorthConnectorTypedDTO
+} from '../../shared/model/api/north-connector.model';
+import type { NorthConnectorManifest, OIBusNorthType } from '../../shared/model/connector/north-manifest.model';
 
 import { encryptionService } from './encryption.service';
 import { northManifestList } from './north-manifests';
 export { northManifestList } from './north-manifests';
-import { SouthItemGroupLightDTO } from '../../shared/model/api/south-connector.model';
-import { TransformerSourceCommandDTO, TransformerSourceDTO } from '../../shared/model/api/transformer.model';
-import { OIBusRecordListContent } from '../../shared/model/common/content.model';
-import { GetUserInfo } from '../../shared/model/common/types';
-import { NorthSettings } from '../../shared/model/connector/north-settings.model';
-import { NorthConnectorMetrics, OIBusConnectionTestResult } from '../../shared/model/domain/engine.model';
-import { PresentedServerIdentity, ServerIdentity, ServerTrust, ServerTrustState } from '../../shared/model/domain/server-identity.model';
+import type { SouthItemGroupLightDTO } from '../../shared/model/api/south-connector.model';
+import type { TransformerSourceCommandDTO, TransformerSourceDTO } from '../../shared/model/api/transformer.model';
+import type { OIBusRecordListContent } from '../../shared/model/common/content.model';
+import type { GetUserInfo } from '../../shared/model/common/types';
+import type { NorthSettings } from '../../shared/model/connector/north-settings.model';
+import type { NorthConnectorMetrics, OIBusConnectionTestResult } from '../../shared/model/domain/engine.model';
+import type {
+  PresentedServerIdentity,
+  ServerIdentity,
+  ServerTrust,
+  ServerTrustState
+} from '../../shared/model/domain/server-identity.model';
 
 import type DataStreamEngine from '../engine/data-stream-engine';
-import { CacheMetadataSource } from '../model/engine.model';
-import { NorthConnectorEntity, NorthConnectorEntityLight } from '../model/north-connector.model';
-import { ScanMode } from '../model/scan-mode.model';
-import { SouthConnectorItemEntityLight, SouthItemGroupEntity, SouthItemGroupEntityLight } from '../model/south-connector.model';
-import { NorthTransformerWithOptions, TransformerSource } from '../model/transformer.model';
+import type { CacheMetadataSource } from '../model/engine.model';
+import type { NorthConnectorEntity, NorthConnectorEntityLight } from '../model/north-connector.model';
+import type { ScanMode } from '../model/scan-mode.model';
+import type { SouthConnectorItemEntityLight, SouthItemGroupEntity, SouthItemGroupEntityLight } from '../model/south-connector.model';
+import type { NorthTransformerWithOptions, TransformerSource } from '../model/transformer.model';
 import { NotFoundError, OIBusValidationError } from '../model/types';
 import type NorthConnector from '../north/north-connector';
 import { buildNorth, createNorthOrchestrator } from '../north/north-connector-factory';
-import NorthConnectorRepository from '../repository/config/north-connector.repository';
-import OIAnalyticsRegistrationRepository from '../repository/config/oianalytics-registration.repository';
-import ScanModeRepository from '../repository/config/scan-mode.repository';
-import SouthConnectorRepository from '../repository/config/south-connector.repository';
-import SouthItemGroupRepository from '../repository/config/south-item-group.repository';
-import LogRepository from '../repository/logs/log.repository';
-import NorthConnectorMetricsRepository from '../repository/metrics/north-connector-metrics.repository';
-import JoiValidator from '../web-server/controllers/validators/joi.validator';
+import type NorthConnectorRepository from '../repository/config/north-connector.repository';
+import type OIAnalyticsRegistrationRepository from '../repository/config/oianalytics-registration.repository';
+import type ScanModeRepository from '../repository/config/scan-mode.repository';
+import type SouthConnectorRepository from '../repository/config/south-connector.repository';
+import type SouthItemGroupRepository from '../repository/config/south-item-group.repository';
+import type LogRepository from '../repository/logs/log.repository';
+import type NorthConnectorMetricsRepository from '../repository/metrics/north-connector-metrics.repository';
+import type JoiValidator from '../web-server/controllers/validators/joi.validator';
 import type CertificateService from './certificate.service';
 import type OIAnalyticsMessageService from './oia/oianalytics-message.service';
 import { toScanModeDTO } from './scan-mode.service';
@@ -44,25 +53,52 @@ import {
   trustFormIdentityInStore
 } from './server-trust.utils';
 import { toSouthConnectorLightDTO, toSouthItemLightDTO } from './south.service';
-import TransformerService, { toTransformerDTO } from './transformer.service';
+import type TransformerService from './transformer.service';
+import { toTransformerDTO } from './transformer.service';
 import { checkScanMode } from './utils';
-import { TrustedStoreEntry } from './utils-server-identity';
+import type { TrustedStoreEntry } from './utils-server-identity';
 
 export default class NorthService {
+  protected readonly validator: JoiValidator;
+  private northConnectorRepository: NorthConnectorRepository;
+  private southConnectorRepository: SouthConnectorRepository;
+  private southItemGroupRepository: SouthItemGroupRepository;
+  private northMetricsRepository: NorthConnectorMetricsRepository;
+  private scanModeRepository: ScanModeRepository;
+  private logRepository: LogRepository;
+  private readonly certificateService: CertificateService;
+  private readonly oIAnalyticsRegistrationRepository: OIAnalyticsRegistrationRepository;
+  private oIAnalyticsMessageService: OIAnalyticsMessageService;
+  private readonly transformerService: TransformerService;
+  private readonly engine: DataStreamEngine;
+
   constructor(
-    protected readonly validator: JoiValidator,
-    private northConnectorRepository: NorthConnectorRepository,
-    private southConnectorRepository: SouthConnectorRepository,
-    private southItemGroupRepository: SouthItemGroupRepository,
-    private northMetricsRepository: NorthConnectorMetricsRepository,
-    private scanModeRepository: ScanModeRepository,
-    private logRepository: LogRepository,
-    private readonly certificateService: CertificateService,
-    private readonly oIAnalyticsRegistrationRepository: OIAnalyticsRegistrationRepository,
-    private oIAnalyticsMessageService: OIAnalyticsMessageService,
-    private readonly transformerService: TransformerService,
-    private readonly engine: DataStreamEngine
-  ) {}
+    validator: JoiValidator,
+    northConnectorRepository: NorthConnectorRepository,
+    southConnectorRepository: SouthConnectorRepository,
+    southItemGroupRepository: SouthItemGroupRepository,
+    northMetricsRepository: NorthConnectorMetricsRepository,
+    scanModeRepository: ScanModeRepository,
+    logRepository: LogRepository,
+    certificateService: CertificateService,
+    oIAnalyticsRegistrationRepository: OIAnalyticsRegistrationRepository,
+    oIAnalyticsMessageService: OIAnalyticsMessageService,
+    transformerService: TransformerService,
+    engine: DataStreamEngine
+  ) {
+    this.validator = validator;
+    this.northConnectorRepository = northConnectorRepository;
+    this.southConnectorRepository = southConnectorRepository;
+    this.southItemGroupRepository = southItemGroupRepository;
+    this.northMetricsRepository = northMetricsRepository;
+    this.scanModeRepository = scanModeRepository;
+    this.logRepository = logRepository;
+    this.certificateService = certificateService;
+    this.oIAnalyticsRegistrationRepository = oIAnalyticsRegistrationRepository;
+    this.oIAnalyticsMessageService = oIAnalyticsMessageService;
+    this.transformerService = transformerService;
+    this.engine = engine;
+  }
 
   listManifest(): Array<NorthConnectorManifest> {
     return northManifestList;

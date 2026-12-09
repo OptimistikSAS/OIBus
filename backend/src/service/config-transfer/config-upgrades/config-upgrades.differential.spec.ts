@@ -5,7 +5,7 @@ import { after, before, describe, it } from 'node:test';
 
 import Database from 'better-sqlite3';
 
-import { ConfigExportDTO, OIBusConfigurationDTO } from '../../../../shared/model/oia/config-transfer.model';
+import type { ConfigExportDTO, OIBusConfigurationDTO } from '../../../../shared/model/oia/config-transfer.model';
 
 import { migrateEntities } from '../../../migration/migration-service';
 import {
@@ -15,7 +15,7 @@ import {
 } from '../../../tests/config-transfer-fixtures/config-transfer-fixture';
 import { loadSqliteDump } from '../../../tests/utils/sqlite-dump';
 import { CONFIG_SCHEMA } from '../config-schema';
-import { JsonObject } from './config-upgrade';
+import type { JsonObject } from './config-upgrade';
 import { getUpgradesBetween } from './registry';
 
 const fixtureVersions = fs

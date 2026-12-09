@@ -1,16 +1,16 @@
 import { DateTime } from 'luxon';
 
-import { ScanModeCommandDTO, ScanModeNextExecutionsDTO, ValidatedCronExpression } from '../../shared/model/api/scan-mode.model';
-import { Instant } from '../../shared/model/common/types';
-import { ScanModeUsage } from '../../shared/model/domain/scan-mode.model';
+import type { ScanModeCommandDTO, ScanModeNextExecutionsDTO, ValidatedCronExpression } from '../../shared/model/api/scan-mode.model';
+import type { Instant } from '../../shared/model/common/types';
+import type { ScanModeUsage } from '../../shared/model/domain/scan-mode.model';
 
-import DataStreamEngine from '../engine/data-stream-engine';
-import { ScanMode } from '../model/scan-mode.model';
+import type DataStreamEngine from '../engine/data-stream-engine';
+import type { ScanMode } from '../model/scan-mode.model';
 import { NotFoundError, OIBusValidationError } from '../model/types';
-import SouthCacheRepository from '../repository/cache/south-cache.repository';
-import ScanModeRepository from '../repository/config/scan-mode.repository';
-import SouthConnectorRepository from '../repository/config/south-connector.repository';
-import JoiValidator from '../web-server/controllers/validators/joi.validator';
+import type SouthCacheRepository from '../repository/cache/south-cache.repository';
+import type ScanModeRepository from '../repository/config/scan-mode.repository';
+import type SouthConnectorRepository from '../repository/config/south-connector.repository';
+import type JoiValidator from '../web-server/controllers/validators/joi.validator';
 import { scanModeSchema } from '../web-server/controllers/validators/oibus-validation-schema';
 import type OIAnalyticsMessageService from './oia/oianalytics-message.service';
 import { hasScheduleChanged, nextScanModeExecutions } from './scan-mode.utils';
@@ -18,14 +18,28 @@ import { nextCronTick, validateCronExpression } from './utils';
 export { toScanModeDTO } from './scan-mode-dto.utils';
 
 export default class ScanModeService {
+  protected readonly validator: JoiValidator;
+  private scanModeRepository: ScanModeRepository;
+  private southConnectorRepository: SouthConnectorRepository;
+  private southCacheRepository: SouthCacheRepository;
+  private oIAnalyticsMessageService: OIAnalyticsMessageService;
+  private dataStreamEngine: DataStreamEngine;
+
   constructor(
-    protected readonly validator: JoiValidator,
-    private scanModeRepository: ScanModeRepository,
-    private southConnectorRepository: SouthConnectorRepository,
-    private southCacheRepository: SouthCacheRepository,
-    private oIAnalyticsMessageService: OIAnalyticsMessageService,
-    private dataStreamEngine: DataStreamEngine
-  ) {}
+    validator: JoiValidator,
+    scanModeRepository: ScanModeRepository,
+    southConnectorRepository: SouthConnectorRepository,
+    southCacheRepository: SouthCacheRepository,
+    oIAnalyticsMessageService: OIAnalyticsMessageService,
+    dataStreamEngine: DataStreamEngine
+  ) {
+    this.validator = validator;
+    this.scanModeRepository = scanModeRepository;
+    this.southConnectorRepository = southConnectorRepository;
+    this.southCacheRepository = southCacheRepository;
+    this.oIAnalyticsMessageService = oIAnalyticsMessageService;
+    this.dataStreamEngine = dataStreamEngine;
+  }
 
   list(): Array<ScanMode> {
     return this.scanModeRepository.findAll();

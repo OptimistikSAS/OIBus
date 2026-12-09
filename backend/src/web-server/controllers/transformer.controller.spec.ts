@@ -1,23 +1,24 @@
 import assert from 'node:assert/strict';
 import { before, beforeEach, describe, it, mock } from 'node:test';
 
-import {
+import type {
   CustomTransformerCommandDTO,
   InputTemplate,
   TransformerTestRequest,
   TransformerTestResponse
 } from '../../../shared/model/api/transformer.model';
-import { OIBusDataType } from '../../../shared/model/common/content.model';
+import type { OIBusDataType } from '../../../shared/model/common/content.model';
 import { createPageFromArray } from '../../../shared/model/common/types';
-import { InputType, TransformerManifest } from '../../../shared/model/connector/transformer-manifest.model';
-import { TransformerSearchParam } from '../../../shared/model/domain/transformer.model';
+import type { InputType, TransformerManifest } from '../../../shared/model/connector/transformer-manifest.model';
+import type { TransformerSearchParam } from '../../../shared/model/domain/transformer.model';
 
 import type { CustomTransformer } from '../../model/transformer.model';
 import type TransformerService from '../../service/transformer.service';
 import type UserService from '../../service/user.service';
 import testData from '../../tests/utils/test-data';
-import { createMock, createMockServices, fixTsoaModuleResolution, Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
-import { CustomExpressRequest } from '../express';
+import type { Mocked } from '../../tests/utils/test-utils';
+import { createMock, createMockServices, fixTsoaModuleResolution, mockModule, reloadModule } from '../../tests/utils/test-utils';
+import type { CustomExpressRequest } from '../express';
 import type { TransformerController as TransformerControllerShape } from './transformer.controller';
 
 const nodeRequire = require;

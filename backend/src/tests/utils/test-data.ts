@@ -1,5 +1,5 @@
-import { CertificateCommandDTO } from '../../../shared/model/api/certificate.model';
-import {
+import type { CertificateCommandDTO } from '../../../shared/model/api/certificate.model';
+import type {
   EngineGeneralCommandDTO,
   EngineLoggerCommandDTO,
   EngineProxyCommandDTO,
@@ -8,40 +8,40 @@ import {
   OIBusInfo,
   RegistrationSettingsCommandDTO
 } from '../../../shared/model/api/engine.model';
-import { HistoryQueryCommandDTO, HistoryQueryItemCommandDTO } from '../../../shared/model/api/history-query.model';
-import { NorthConnectorCommandDTO } from '../../../shared/model/api/north-connector.model';
-import { ScanModeCommandDTO } from '../../../shared/model/api/scan-mode.model';
-import { SouthConnectorCommandDTO, SouthConnectorItemCommandDTO } from '../../../shared/model/api/south-connector.model';
-import { CustomTransformerCommandDTO, CustomTransformerDTO } from '../../../shared/model/api/transformer.model';
-import { UserCommandDTO } from '../../../shared/model/api/user.model';
-import { OIBusContent } from '../../../shared/model/common/content.model';
-import { NorthConnectorManifest } from '../../../shared/model/connector/north-manifest.model';
-import { NorthSettings } from '../../../shared/model/connector/north-settings.model';
+import type { HistoryQueryCommandDTO, HistoryQueryItemCommandDTO } from '../../../shared/model/api/history-query.model';
+import type { NorthConnectorCommandDTO } from '../../../shared/model/api/north-connector.model';
+import type { ScanModeCommandDTO } from '../../../shared/model/api/scan-mode.model';
+import type { SouthConnectorCommandDTO, SouthConnectorItemCommandDTO } from '../../../shared/model/api/south-connector.model';
+import type { CustomTransformerCommandDTO, CustomTransformerDTO } from '../../../shared/model/api/transformer.model';
+import type { UserCommandDTO } from '../../../shared/model/api/user.model';
+import type { OIBusContent } from '../../../shared/model/common/content.model';
+import type { NorthConnectorManifest } from '../../../shared/model/connector/north-manifest.model';
+import type { NorthSettings } from '../../../shared/model/connector/north-settings.model';
 import { DEFAULT_PROXY_SETTINGS } from '../../../shared/model/connector/proxy.model';
-import { SouthConnectorManifest } from '../../../shared/model/connector/south-manifest.model';
-import { SouthItemSettings, SouthMSSQLItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
-import {
+import type { SouthConnectorManifest } from '../../../shared/model/connector/south-manifest.model';
+import type { SouthItemSettings, SouthMSSQLItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
+import type {
   EngineMetrics,
   HistoryQueryMetrics,
   NorthConnectorMetrics,
   SouthConnectorMetrics
 } from '../../../shared/model/domain/engine.model';
-import { SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
+import type { SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
 import { OIBUS_COMMAND_TYPES } from '../../../shared/model/oia/command.model';
 
-import { Certificate } from '../../model/certificate.model';
-import { EngineSettings } from '../../model/engine.model';
-import { HistoryQueryEntity, HistoryQueryEntityLight } from '../../model/histor-query.model';
-import { OIBusLog } from '../../model/logs.model';
-import { NorthConnectorEntity } from '../../model/north-connector.model';
-import { OIBusCommand } from '../../model/oianalytics-command.model';
-import { OIAnalyticsMessage } from '../../model/oianalytics-message.model';
-import { OIAnalyticsRegistration, OIAnalyticsRegistrationEditCommand } from '../../model/oianalytics-registration.model';
-import { ScanMode } from '../../model/scan-mode.model';
-import { SouthConnectorEntity, SouthConnectorListEntity } from '../../model/south-connector.model';
-import { Transformer } from '../../model/transformer.model';
-import { User } from '../../model/user.model';
-import { OIAnalyticsFetchCommandDTO } from '../../service/oia/oianalytics.model';
+import type { Certificate } from '../../model/certificate.model';
+import type { EngineSettings } from '../../model/engine.model';
+import type { HistoryQueryEntity, HistoryQueryEntityLight } from '../../model/histor-query.model';
+import type { OIBusLog } from '../../model/logs.model';
+import type { NorthConnectorEntity } from '../../model/north-connector.model';
+import type { OIBusCommand } from '../../model/oianalytics-command.model';
+import type { OIAnalyticsMessage } from '../../model/oianalytics-message.model';
+import type { OIAnalyticsRegistration, OIAnalyticsRegistrationEditCommand } from '../../model/oianalytics-registration.model';
+import type { ScanMode } from '../../model/scan-mode.model';
+import type { SouthConnectorEntity, SouthConnectorListEntity } from '../../model/south-connector.model';
+import type { Transformer } from '../../model/transformer.model';
+import type { User } from '../../model/user.model';
+import type { OIAnalyticsFetchCommandDTO } from '../../service/oia/oianalytics.model';
 
 const constants = {
   dates: {

@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict';
 import { before, beforeEach, describe, it, mock } from 'node:test';
 
-import { RegistrationSettingsCommandDTO } from '../../../shared/model/api/engine.model';
-import { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
+import type { RegistrationSettingsCommandDTO } from '../../../shared/model/api/engine.model';
+import type { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
 
 import { OIBusTestingError, OIBusValidationError } from '../../model/types';
 import type CertificateService from '../../service/certificate.service';
 import type OIAnalyticsRegistrationService from '../../service/oia/oianalytics-registration.service';
 import testData from '../../tests/utils/test-data';
-import { createMock, createMockServices, fixTsoaModuleResolution, Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
-import { CustomExpressRequest } from '../express';
+import type { Mocked } from '../../tests/utils/test-utils';
+import { createMock, createMockServices, fixTsoaModuleResolution, mockModule, reloadModule } from '../../tests/utils/test-utils';
+import type { CustomExpressRequest } from '../express';
 import type { OIAnalyticsRegistrationController as OIAnalyticsRegistrationControllerShape } from './oianalytics-registration.controller';
 
 const nodeRequire = require;

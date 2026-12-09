@@ -1,18 +1,18 @@
-import { ReadStream } from 'node:fs';
+import type { ReadStream } from 'node:fs';
 import net from 'node:net';
 
 import { client } from 'jsmodbus';
-import ModbusTCPClient from 'jsmodbus/dist/modbus-tcp-client';
+import type ModbusTCPClient from 'jsmodbus/dist/modbus-tcp-client';
 
-import { NorthModbusSettings } from '../../../shared/model/connector/north-settings.model';
-import { CacheMetadata, OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
+import type { NorthModbusSettings } from '../../../shared/model/connector/north-settings.model';
+import type { CacheMetadata, OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
 
 import { OIBusError } from '../../model/engine.model';
-import { NorthConnectorEntity } from '../../model/north-connector.model';
+import type { NorthConnectorEntity } from '../../model/north-connector.model';
 import type CacheService from '../../service/cache/cache.service';
 import { streamToString } from '../../service/utils';
 import { connectSocket } from '../../service/utils-modbus';
-import { OIBusModbusValue } from '../../transformers/connector-types.model';
+import type { OIBusModbusValue } from '../../transformers/connector-types.model';
 import NorthConnector from '../north-connector';
 
 /**

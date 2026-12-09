@@ -1,15 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { CacheMetadata } from '../../../shared/model/domain/engine.model';
+import type { CacheMetadata } from '../../../shared/model/domain/engine.model';
 
-import {
-  applyNorthCacheContentSize,
-  applyNorthConnect,
-  applyNorthRunEnd,
-  applyNorthRunStart,
-  NorthMetricsState
-} from './north-metrics-accumulator';
+import type { NorthMetricsState } from './north-metrics-accumulator';
+import { applyNorthCacheContentSize, applyNorthConnect, applyNorthRunEnd, applyNorthRunStart } from './north-metrics-accumulator';
 
 /** A zeroed state, fresh for each test. */
 function emptyState(): NorthMetricsState {

@@ -1,18 +1,18 @@
-import { RecordAddedField, RecordFieldProcess, RecordFilterCondition } from '../../shared/model/domain/configuration-workflow.model';
+import type { RecordAddedField, RecordFieldProcess, RecordFilterCondition } from '../../shared/model/domain/configuration-workflow.model';
 
-import { ScanMode } from './scan-mode.model';
-import { BaseEntity } from './types';
+import type { ScanMode } from './scan-mode.model';
+import type { BaseEntity } from './types';
 
 // Re-exported so existing backend-internal consumers don't need to know this type actually lives in
 // the shared model — it's a plain data shape with no reason to differ between the two layers, unlike
 // most entities here (which typically resolve shared DTO ids into full backend objects).
-export {
-  RECORD_FILTER_OPERATORS,
+export type {
   RecordAddedField,
   RecordFieldProcess,
   RecordFilterCondition,
   RecordFilterOperator
 } from '../../shared/model/domain/configuration-workflow.model';
+export { RECORD_FILTER_OPERATORS } from '../../shared/model/domain/configuration-workflow.model';
 
 /**
  * A Configuration Workflow discovers a data source, decides which of what it found actually warrants

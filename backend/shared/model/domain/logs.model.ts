@@ -1,4 +1,4 @@
-import { Instant } from '../common/types';
+import type { Instant } from '../common/types';
 
 /**
  * List of possible scope types.

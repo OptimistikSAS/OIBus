@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { Knex } from 'knex';
+import type { Knex } from 'knex';
 import { DateTime } from 'luxon';
 
 import { PREFIXING_NORTH_TYPES } from '../../../../service/config-transfer/config-upgrades/4.0/v4.0.0';

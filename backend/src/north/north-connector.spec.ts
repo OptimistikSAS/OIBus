@@ -13,7 +13,8 @@ import type { TransformerFileToFileSettings } from '../../shared/model/connector
 import type { CacheContentUpdateCommand, CacheMetadata } from '../../shared/model/domain/engine.model';
 import type { ServerIdentity } from '../../shared/model/domain/server-identity.model';
 
-import { CacheMetadataSource, CacheMetadataSourceOriginSouth, OIBusError } from '../model/engine.model';
+import type { CacheMetadataSource, CacheMetadataSourceOriginSouth } from '../model/engine.model';
+import { OIBusError } from '../model/engine.model';
 import type { NorthConnectorEntity } from '../model/north-connector.model';
 import type { SouthConnectorEntityLight, SouthConnectorItemEntityLight, SouthItemGroupEntity } from '../model/south-connector.model';
 import type { NorthTransformerWithOptions, SourceOriginSouth } from '../model/transformer.model';

@@ -5,7 +5,7 @@ import perfHooks from 'node:perf_hooks';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import type DataStreamEngine from '../../engine/data-stream-engine';
-import { HistoryQueryMetricsPeriod, NorthMetricsPeriod, SouthMetricsPeriod } from '../../model/metrics-history.model';
+import type { HistoryQueryMetricsPeriod, NorthMetricsPeriod, SouthMetricsPeriod } from '../../model/metrics-history.model';
 import type OIAnalyticsCommandRepository from '../../repository/config/oianalytics-command.repository';
 import type OIAnalyticsMessageRepository from '../../repository/config/oianalytics-message.repository';
 import type OIAnalyticsRegistrationRepository from '../../repository/config/oianalytics-registration.repository';

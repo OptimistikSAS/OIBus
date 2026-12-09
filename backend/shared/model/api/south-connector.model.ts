@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/no-empty-object-type */
-import { OIBusContent } from '../common/content.model';
-import { BaseEntity } from '../common/types';
-import { OIBusSouthType } from '../connector/south-manifest.model';
-import {
+import type { OIBusContent } from '../common/content.model';
+import type { BaseEntity } from '../common/types';
+import type { OIBusSouthType } from '../connector/south-manifest.model';
+import type {
   SouthADSItemSettings,
   SouthADSSettings,
   SouthBACnetItemSettings,
@@ -50,7 +50,7 @@ import {
   SouthSQLiteItemSettings,
   SouthSQLiteSettings
 } from '../connector/south-settings.model';
-import {
+import type {
   SouthCachingStrategy,
   SouthCachingThresholdType,
   SouthConnectorExploreEntry,
@@ -59,9 +59,9 @@ import {
   SouthHistoryRecoveryStrategy,
   SouthItemLastValue
 } from '../domain/south-connector.model';
-import { ConfigurationWorkflowCommandDTO } from './configuration-workflow.model';
-import { ScanModeDTO } from './scan-mode.model';
-import { ServerTrustCommandDTO, ServerTrustDTO } from './server-identity.model';
+import type { ConfigurationWorkflowCommandDTO } from './configuration-workflow.model';
+import type { ScanModeDTO } from './scan-mode.model';
+import type { ServerTrustCommandDTO, ServerTrustDTO } from './server-identity.model';
 
 /**
  * Lightweight Data Transfer Object for a South connector.

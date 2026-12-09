@@ -1,18 +1,22 @@
-import { ReadStream } from 'node:fs';
+import type { ReadStream } from 'node:fs';
 import { Readable } from 'node:stream';
 
-import { CacheMetadata } from '../../shared/model/domain/engine.model';
+import type { CacheMetadata } from '../../shared/model/domain/engine.model';
 
-import { CacheMetadataSource } from '../model/engine.model';
+import type { CacheMetadataSource } from '../model/engine.model';
 import type { ILogger } from '../model/logger.model';
-import { Transformer } from '../model/transformer.model';
+import type { Transformer } from '../model/transformer.model';
 
 export default abstract class OIBusTransformer {
-  constructor(
-    protected logger: ILogger,
-    protected transformer: Transformer,
-    protected _options: object
-  ) {}
+  protected logger: ILogger;
+  protected transformer: Transformer;
+  protected _options: object;
+
+  constructor(logger: ILogger, transformer: Transformer, _options: object) {
+    this.logger = logger;
+    this.transformer = transformer;
+    this._options = _options;
+  }
   abstract transform(
     data: ReadStream | Readable,
     source: CacheMetadataSource,

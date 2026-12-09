@@ -1,4 +1,4 @@
-import { Instant } from '../../model/types';
+import type { Instant } from '../../model/types';
 
 /**
  * Compact time values payload accepted by the OIAnalytics `/api/oianalytics/oibus/time-values/compact` endpoints.

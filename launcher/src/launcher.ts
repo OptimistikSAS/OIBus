@@ -2,7 +2,8 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { ChildProcessWithoutNullStreams } from 'child_process';
+
+import type { ChildProcessWithoutNullStreams } from 'child_process';
 
 import { version } from '../package.json';
 import { createFolder, filesExists, replaceConfigArgumentWithAbsolutePath } from './utils';
@@ -17,14 +18,18 @@ export default class Launcher {
   private stopping = false;
   private readonly args: Array<string>;
 
-  constructor(
-    private workDir: string,
-    private updateDir: string,
-    private backupDir: string,
-    private config: string,
-    private version: boolean,
-    processArgs: Array<string>
-  ) {
+  private workDir: string;
+  private updateDir: string;
+  private backupDir: string;
+  private config: string;
+  private version: boolean;
+
+  constructor(workDir: string, updateDir: string, backupDir: string, config: string, version: boolean, processArgs: Array<string>) {
+    this.workDir = workDir;
+    this.updateDir = updateDir;
+    this.backupDir = backupDir;
+    this.config = config;
+    this.version = version;
     // The first argument is the binary being used. We must remove it since it's not used by the OIBus binary
     this.args = replaceConfigArgumentWithAbsolutePath(processArgs, this.config);
   }

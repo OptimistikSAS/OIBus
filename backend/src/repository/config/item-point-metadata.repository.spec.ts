@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
 
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 
-import { ItemPointMetadataWrite } from '../../model/item-point-metadata.model';
+import type { ItemPointMetadataWrite } from '../../model/item-point-metadata.model';
 import { emptyDatabase, initDatabase } from '../../tests/utils/database-utils';
 import testData from '../../tests/utils/test-data';
 import { createAuditServiceMock } from '../../tests/utils/test-utils';

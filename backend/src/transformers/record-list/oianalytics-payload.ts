@@ -1,9 +1,11 @@
-import { TransformerRecordListToOianalyticsSettings } from '../../../shared/model/connector/transformer-settings.model';
+import type { TransformerRecordListToOianalyticsSettings } from '../../../shared/model/connector/transformer-settings.model';
 
 import type { ILogger } from '../../model/logger.model';
-import { PointValueLike, toCompactTimeValues } from '../../service/oia/compact-time-values';
+import type { PointValueLike } from '../../service/oia/compact-time-values';
+import { toCompactTimeValues } from '../../service/oia/compact-time-values';
 import { createFieldProcess, createStringFieldProcess } from '../field-process';
-import { readInstant, readPointId, readValue, Row } from './point-record';
+import type { Row } from './point-record';
+import { readInstant, readPointId, readValue } from './point-record';
 
 /** The options of an OIAnalytics payload: where to read its references, timestamps and values */
 export type OIAnalyticsPayloadSettings = Pick<TransformerRecordListToOianalyticsSettings, 'reference' | 'timestamp' | 'value'>;

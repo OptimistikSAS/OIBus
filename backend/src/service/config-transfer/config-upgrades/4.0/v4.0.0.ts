@@ -1,6 +1,7 @@
 import path from 'node:path';
 
-import { AllowedAddress, getAllowedAddressFamily } from '../../../../../shared/model/domain/engine.model';
+import type { AllowedAddress } from '../../../../../shared/model/domain/engine.model';
+import { getAllowedAddressFamily } from '../../../../../shared/model/domain/engine.model';
 
 import fileToFileManifest from '../../../../transformers/file/file-to-file/manifest';
 import fileToMqttManifest from '../../../../transformers/file/file-to-mqtt/manifest';
@@ -13,25 +14,17 @@ import recordListToOianalyticsManifest from '../../../../transformers/record-lis
 import recordListToOpcuaManifest from '../../../../transformers/record-list/record-list-to-opcua/manifest';
 import { generateRandomId } from '../../../utils';
 import { describeCertificate, purposesFromExtendedKeyUsages } from '../../../utils-certificate';
-import {
-  ConfigUpgrade,
-  forEachHistoryQuery,
-  forEachHistoryQueryItem,
-  forEachNorth,
-  forEachSouth,
-  forEachSouthItem,
-  JsonObject
-} from '../config-upgrade';
+import type { ConfigUpgrade, JsonObject } from '../config-upgrade';
+import { forEachHistoryQuery, forEachHistoryQueryItem, forEachNorth, forEachSouth, forEachSouthItem } from '../config-upgrade';
 import { expressionToOperations } from './expression-operations';
+import type { Passthrough, RoutingPlan } from './passthrough-transformers';
 import {
   FILE_PASSTHROUGH,
   IGNORE_FUNCTION_NAME,
   ISO_FUNCTION_NAME,
-  Passthrough,
   passthroughFor,
   planRouting,
   planSourceRouting,
-  RoutingPlan,
   SETPOINT_PASSTHROUGH,
   southContentType
 } from './passthrough-transformers';

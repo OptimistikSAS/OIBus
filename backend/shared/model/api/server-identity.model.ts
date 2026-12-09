@@ -1,5 +1,5 @@
-import { Instant, UserInfo } from '../common/types';
-import { PresentedServerIdentity, ServerIdentity } from '../domain/server-identity.model';
+import type { Instant, UserInfo } from '../common/types';
+import type { PresentedServerIdentity, ServerIdentity } from '../domain/server-identity.model';
 
 /**
  * An identity trusted for a connector: the entry of the certificate store its settings select, with who added it to the

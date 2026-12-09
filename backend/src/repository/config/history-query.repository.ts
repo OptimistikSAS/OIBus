@@ -1,19 +1,21 @@
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 
-import { Page } from '../../../shared/model/common/types';
-import { OIBusObjectAttribute } from '../../../shared/model/connector/form.model';
-import { OIBusNorthType } from '../../../shared/model/connector/north-manifest.model';
-import { NorthSettings } from '../../../shared/model/connector/north-settings.model';
-import { OIBusSouthType } from '../../../shared/model/connector/south-manifest.model';
-import { SouthItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
-import { HistoryQueryItemSearchParam, HistoryQueryStatus } from '../../../shared/model/domain/history-query.model';
+import type { Page } from '../../../shared/model/common/types';
+import type { OIBusObjectAttribute } from '../../../shared/model/connector/form.model';
+import type { OIBusNorthType } from '../../../shared/model/connector/north-manifest.model';
+import type { NorthSettings } from '../../../shared/model/connector/north-settings.model';
+import type { OIBusSouthType } from '../../../shared/model/connector/south-manifest.model';
+import type { SouthItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
+import type { HistoryQueryItemSearchParam, HistoryQueryStatus } from '../../../shared/model/domain/history-query.model';
 
-import { HistoryQueryEntity, HistoryQueryEntityLight, HistoryQueryItemEntity } from '../../model/histor-query.model';
-import { ScanMode } from '../../model/scan-mode.model';
-import { SouthConnectorItemEntityLight } from '../../model/south-connector.model';
-import { HistoryTransformerWithOptions } from '../../model/transformer.model';
-import { Instant, NotFoundError } from '../../model/types';
-import AuditService, { redactAuditSnapshots } from '../../service/audit.service';
+import type { HistoryQueryEntity, HistoryQueryEntityLight, HistoryQueryItemEntity } from '../../model/histor-query.model';
+import type { ScanMode } from '../../model/scan-mode.model';
+import type { SouthConnectorItemEntityLight } from '../../model/south-connector.model';
+import type { HistoryTransformerWithOptions } from '../../model/transformer.model';
+import type { Instant } from '../../model/types';
+import { NotFoundError } from '../../model/types';
+import type AuditService from '../../service/audit.service';
+import { redactAuditSnapshots } from '../../service/audit.service';
 import { encryptionService } from '../../service/encryption.service';
 import { northManifestList } from '../../service/north-manifests';
 import { toTrustSettingsUpdate } from '../../service/server-trust.utils';
@@ -31,10 +33,13 @@ const SCAN_MODE = 'scan_modes';
 const PAGE_SIZE = 50;
 
 export default class HistoryQueryRepository {
-  constructor(
-    private readonly database: Database,
-    private readonly auditService: AuditService
-  ) {}
+  private readonly database: Database;
+  private readonly auditService: AuditService;
+
+  constructor(database: Database, auditService: AuditService) {
+    this.database = database;
+    this.auditService = auditService;
+  }
 
   findAllHistoriesLight(): Array<HistoryQueryEntityLight> {
     const query =

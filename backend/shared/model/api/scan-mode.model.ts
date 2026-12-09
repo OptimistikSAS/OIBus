@@ -1,5 +1,5 @@
-import { BaseEntity, Instant } from '../common/types';
-import { ActivationWindow, ScanModeInterval, ScanModeType } from '../domain/scan-mode.model';
+import type { BaseEntity, Instant } from '../common/types';
+import type { ActivationWindow, ScanModeInterval, ScanModeType } from '../domain/scan-mode.model';
 
 /**
  * Data Transfer Object for a scan mode.

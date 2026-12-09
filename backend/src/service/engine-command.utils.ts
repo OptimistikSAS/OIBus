@@ -1,12 +1,12 @@
-import {
+import type {
   EngineLoggerCommandDTO,
   EngineProxyCommandDTO,
   EngineSettingsCommandDTO,
   EngineWebServerCommandDTO
 } from '../../shared/model/api/engine.model';
-import { AllowedAddress } from '../../shared/model/domain/engine.model';
+import type { AllowedAddress } from '../../shared/model/domain/engine.model';
 
-import { EngineLoggerCommand, EngineProxyCommand, EngineSettingsCommand, EngineWebServerCommand } from '../model/engine.model';
+import type { EngineLoggerCommand, EngineProxyCommand, EngineSettingsCommand, EngineWebServerCommand } from '../model/engine.model';
 
 /*
  * Maps the engine settings API commands to what the engine repository persists. Secrets are never taken from the

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 
-import { Knex } from 'knex';
+import type { Knex } from 'knex';
 
 import { runCustomTransformerRow } from '../../../../tests/utils/custom-transformer-test-utils';
 import { buildSchemaBefore, createMigrationFileCloneHarness } from '../../../../tests/utils/migration-test-utils';

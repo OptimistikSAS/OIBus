@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 
-import { Instant } from '../../shared/model/common/types';
-import {
+import type { Instant } from '../../shared/model/common/types';
+import type {
   ServerIdentity,
   ServerIdentityTrustStatus,
   ServerTrust,

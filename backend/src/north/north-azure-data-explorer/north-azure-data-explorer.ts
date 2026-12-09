@@ -1,15 +1,17 @@
-import { ReadStream } from 'node:fs';
+import type { ReadStream } from 'node:fs';
 
-import { ClientCertificateCredential, ClientSecretCredential, DefaultAzureCredential, TokenCredential } from '@azure/identity';
+import type { TokenCredential } from '@azure/identity';
+import { ClientCertificateCredential, ClientSecretCredential, DefaultAzureCredential } from '@azure/identity';
 import { Client, KustoConnectionStringBuilder } from 'azure-kusto-data';
-import { DataFormat, dataFormatMappingKind, IngestClient, IngestionProperties } from 'azure-kusto-ingest';
-import { HttpsProxyAgent } from 'https-proxy-agent';
+import type { DataFormat } from 'azure-kusto-ingest';
+import { dataFormatMappingKind, IngestClient, IngestionProperties } from 'azure-kusto-ingest';
+import type { HttpsProxyAgent } from 'https-proxy-agent';
 
-import { NorthAzureDataExplorerSettings } from '../../../shared/model/connector/north-settings.model';
-import { CacheMetadata, OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
+import type { NorthAzureDataExplorerSettings } from '../../../shared/model/connector/north-settings.model';
+import type { CacheMetadata, OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
 
 import { AZURE_CERTIFICATE_KEY_TYPES } from '../../model/certificate.model';
-import { NorthConnectorEntity } from '../../model/north-connector.model';
+import type { NorthConnectorEntity } from '../../model/north-connector.model';
 import type CacheService from '../../service/cache/cache.service';
 import type CertificateService from '../../service/certificate.service';
 import { encryptionService } from '../../service/encryption.service';
@@ -25,12 +27,15 @@ export default class NorthAzureDataExplorer extends NorthConnector<NorthAzureDat
   private kustoClient: Client | null = null;
   private ingestClient: IngestClient | null = null;
 
+  private readonly certificateService: CertificateService;
+
   constructor(
     connector: NorthConnectorEntity<NorthAzureDataExplorerSettings>,
     cacheService: CacheService,
-    private readonly certificateService: CertificateService
+    certificateService: CertificateService
   ) {
     super(connector, cacheService);
+    this.certificateService = certificateService;
   }
 
   supportedTypes(): Array<string> {

@@ -1,27 +1,21 @@
-import { ReadStream } from 'node:fs';
+import type { ReadStream } from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { URL } from 'node:url';
 
-import { UndiciHeaders } from 'undici/types/dispatcher';
+import type { UndiciHeaders } from 'undici/types/dispatcher';
 
-import { NorthRESTSettings } from '../../../shared/model/connector/north-settings.model';
-import { CacheMetadata, OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
-import { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
+import type { NorthRESTSettings } from '../../../shared/model/connector/north-settings.model';
+import type { CacheMetadata, OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
+import type { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
 
 import { OIBusError } from '../../model/engine.model';
-import { NorthConnectorEntity } from '../../model/north-connector.model';
+import type { NorthConnectorEntity } from '../../model/north-connector.model';
 import type CacheService from '../../service/cache/cache.service';
 import type CertificateService from '../../service/certificate.service';
 import { encryptionService } from '../../service/encryption.service';
-import {
-  HTTPRequest,
-  ReqAuthOptions,
-  ReqOptions,
-  ReqProxyOptions,
-  ReqResponse,
-  retryableHttpStatusCodes
-} from '../../service/http-request.utils';
+import type { ReqAuthOptions, ReqOptions, ReqProxyOptions, ReqResponse } from '../../service/http-request.utils';
+import { HTTPRequest, retryableHttpStatusCodes } from '../../service/http-request.utils';
 import { toReqProxyOptions, toTlsProbeProxy } from '../../service/proxy.utils';
 import { toServerNotTrustedError } from '../../service/server-trust.utils';
 import { TlsServerTrust } from '../../service/utils-tls';
@@ -41,33 +35,33 @@ async function* multipartStream(boundary: string, filename: string, dataStream: 
  * Class Console - display values and file path into the console
  */
 export default class NorthREST extends NorthConnector<NorthRESTSettings> {
-  constructor(
-    configuration: NorthConnectorEntity<NorthRESTSettings>,
-    cacheService: CacheService,
-    private readonly certificateService: CertificateService
-  ) {
+  private readonly certificateService: CertificateService;
+
+  constructor(configuration: NorthConnectorEntity<NorthRESTSettings>, cacheService: CacheService, certificateService: CertificateService) {
     super(configuration, cacheService);
+    this.certificateService = certificateService;
+    this.tlsServerTrust = new TlsServerTrust(
+      () => this.connector.settings,
+      () => this.formServerIdentity,
+      this.certificateService,
+      () => {
+        const { host, proxy, timeout } = this.connector.settings;
+        if (!/^https:\/\//i.test(host)) {
+          return null;
+        }
+        return {
+          url: host,
+          defaultPort: 443,
+          proxy: toTlsProbeProxy(proxy, this.certificateService),
+          timeoutMs: timeout * 1000
+        };
+      },
+      (presented, status) => this.serverIdentityVerifier.refuse(presented, status)
+    );
   }
 
   /** The validation of the certificate of the server (see `TlsServerTrust`) */
-  private readonly tlsServerTrust = new TlsServerTrust(
-    () => this.connector.settings,
-    () => this.formServerIdentity,
-    this.certificateService,
-    () => {
-      const { host, proxy, timeout } = this.connector.settings;
-      if (!/^https:\/\//i.test(host)) {
-        return null;
-      }
-      return {
-        url: host,
-        defaultPort: 443,
-        proxy: toTlsProbeProxy(proxy, this.certificateService),
-        timeoutMs: timeout * 1000
-      };
-    },
-    (presented, status) => this.serverIdentityVerifier.refuse(presented, status)
-  );
+  private readonly tlsServerTrust: TlsServerTrust;
 
   override async retrieveServerIdentity(): Promise<ServerIdentity | null> {
     return await this.tlsServerTrust.retrieveServerIdentity();

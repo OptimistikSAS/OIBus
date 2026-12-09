@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { GetUserInfo } from '../../shared/model/common/types';
-import { ActivationWindow } from '../../shared/model/domain/scan-mode.model';
+import type { GetUserInfo } from '../../shared/model/common/types';
+import type { ActivationWindow } from '../../shared/model/domain/scan-mode.model';
 
-import { ScanMode } from '../model/scan-mode.model';
+import type { ScanMode } from '../model/scan-mode.model';
 import { toScanModeDTO } from './scan-mode-dto.utils';
 
 const getUserInfo: GetUserInfo = (id: string) => ({ id, friendlyName: id });

@@ -3,7 +3,7 @@ import { afterEach, describe, it, mock } from 'node:test';
 
 import Joi from 'joi';
 
-import {
+import type {
   OIBusArrayAttribute,
   OIBusAttributeValidator,
   OIBusBooleanAttribute,

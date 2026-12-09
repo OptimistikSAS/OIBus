@@ -1,11 +1,11 @@
 import { Body, Controller, Delete, Get, Path, Post, Put, Query, Request, Route, SuccessResponse, Tags } from 'tsoa';
 
-import { NorthConnectorCommandDTO, NorthConnectorDTO, NorthConnectorLightDTO } from '../../../shared/model/api/north-connector.model';
-import { ServerTrustStateDTO, TrustServerIdentityCommandDTO } from '../../../shared/model/api/server-identity.model';
-import { TransformerDTOWithOptions } from '../../../shared/model/api/transformer.model';
-import { NorthConnectorManifest, OIBusNorthCategory, OIBusNorthType } from '../../../shared/model/connector/north-manifest.model';
-import { NorthSettings } from '../../../shared/model/connector/north-settings.model';
-import {
+import type { NorthConnectorCommandDTO, NorthConnectorDTO, NorthConnectorLightDTO } from '../../../shared/model/api/north-connector.model';
+import type { ServerTrustStateDTO, TrustServerIdentityCommandDTO } from '../../../shared/model/api/server-identity.model';
+import type { TransformerDTOWithOptions } from '../../../shared/model/api/transformer.model';
+import type { NorthConnectorManifest, OIBusNorthCategory, OIBusNorthType } from '../../../shared/model/connector/north-manifest.model';
+import type { NorthSettings } from '../../../shared/model/connector/north-settings.model';
+import type {
   CacheContentUpdateCommand,
   CacheSearchResult,
   DataFolderType,
@@ -13,14 +13,15 @@ import {
   NorthConnectorMetrics,
   OIBusConnectionTestResult
 } from '../../../shared/model/domain/engine.model';
-import { PresentedServerIdentity } from '../../../shared/model/domain/server-identity.model';
+import type { PresentedServerIdentity } from '../../../shared/model/domain/server-identity.model';
 
-import { NorthTransformerWithOptions } from '../../model/transformer.model';
+import type { NorthTransformerWithOptions } from '../../model/transformer.model';
 import { OIBusTestingError, OIBusValidationError } from '../../model/types';
-import NorthService, { toNorthConnectorDTO, toNorthConnectorLightDTO } from '../../service/north.service';
-import OIBusService from '../../service/oibus.service';
+import type NorthService from '../../service/north.service';
+import { toNorthConnectorDTO, toNorthConnectorLightDTO } from '../../service/north.service';
+import type OIBusService from '../../service/oibus.service';
 import { toServerTrustStateDTO } from '../../service/server-trust.utils';
-import { CustomExpressRequest } from '../express';
+import type { CustomExpressRequest } from '../express';
 
 /**
  * @interface NorthConnectorType

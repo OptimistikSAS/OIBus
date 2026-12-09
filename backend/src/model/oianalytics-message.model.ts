@@ -1,6 +1,6 @@
-import { OIAnalyticsMessageStatus, OIAnalyticsMessageType } from '../../shared/model/oia/oianalytics-message.model';
+import type { OIAnalyticsMessageStatus, OIAnalyticsMessageType } from '../../shared/model/oia/oianalytics-message.model';
 
-import { BaseEntity, Instant } from './types';
+import type { BaseEntity, Instant } from './types';
 
 interface BaseOIAnalyticsMessage extends BaseEntity {
   type: OIAnalyticsMessageType;

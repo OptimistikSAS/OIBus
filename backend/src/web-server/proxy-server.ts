@@ -1,21 +1,22 @@
 import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
-import * as stream from 'node:stream';
+import type * as stream from 'node:stream';
 import tls from 'node:tls';
 
 import argon2 from 'argon2';
 import httpProxy from 'http-proxy';
 
 import { isHttpsProxyUrl, isValidProxyUrl } from '../../shared/model/connector/proxy.model';
-import { WebServerHttpsSettings } from '../../shared/model/domain/engine.model';
-import { ServerIdentity } from '../../shared/model/domain/server-identity.model';
+import type { WebServerHttpsSettings } from '../../shared/model/domain/engine.model';
+import type { ServerIdentity } from '../../shared/model/domain/server-identity.model';
 
-import { EngineSettings } from '../model/engine.model';
+import type { EngineSettings } from '../model/engine.model';
 import { encryptionService } from '../service/encryption.service';
 import { loggerService } from '../service/logger/logger.service';
 import { AddressAllowList } from '../service/utils';
-import { isCertificateError, TlsProbeTarget, TlsServerTrust, TlsTrust, TrustStore } from '../service/utils-tls';
+import type { TlsProbeTarget, TlsTrust, TrustStore } from '../service/utils-tls';
+import { isCertificateError, TlsServerTrust } from '../service/utils-tls';
 
 /** How long connecting to the upstream proxy may take, when testing it */
 const UPSTREAM_PROXY_TEST_TIMEOUT = 10_000;
@@ -113,15 +114,23 @@ export default class ProxyServer {
   private allowList = new AddressAllowList([]);
   private settings: EngineSettings['proxyServer'] | null = null;
 
+  private readonly ignoreIpFilters: boolean;
+  private readonly getCredentials: (https: WebServerHttpsSettings) => { cert: string; key: string };
+  private readonly trustStore: TrustStore;
+
   /**
    * @param getCredentials the certificate (followed by its CA chain) and private key of the store to serve HTTPS with
    * @param trustStore where the certificate an `https://` upstream proxy is validated against is read
    */
   constructor(
-    private readonly ignoreIpFilters: boolean,
-    private readonly getCredentials: (https: WebServerHttpsSettings) => { cert: string; key: string },
-    private readonly trustStore: TrustStore
-  ) {}
+    ignoreIpFilters: boolean,
+    getCredentials: (https: WebServerHttpsSettings) => { cert: string; key: string },
+    trustStore: TrustStore
+  ) {
+    this.ignoreIpFilters = ignoreIpFilters;
+    this.getCredentials = getCredentials;
+    this.trustStore = trustStore;
+  }
 
   start(settings: EngineSettings['proxyServer']): void {
     this.settings = settings;

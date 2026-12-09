@@ -1,20 +1,24 @@
-import { createCipheriv, createPrivateKey, KeyObject, pbkdf2Sync, randomBytes, X509Certificate } from 'node:crypto';
+import type { KeyObject } from 'node:crypto';
+import { createCipheriv, createPrivateKey, pbkdf2Sync, randomBytes, X509Certificate } from 'node:crypto';
 
 import { DateTime } from 'luxon';
 
-import { Instant } from '../../shared/model/common/types';
-import {
-  CERTIFICATE_EXPIRING_DAYS,
-  CERTIFICATE_KEY_TYPES,
+import type { Instant } from '../../shared/model/common/types';
+import type {
   CertificateChainEntry,
   CertificateKeyType,
   CertificatePurpose,
-  CertificateValidity,
+  CertificateValidity
+} from '../../shared/model/domain/certificate.model';
+import {
+  CERTIFICATE_EXPIRING_DAYS,
+  CERTIFICATE_KEY_TYPES,
   KEY_PAIR_CERTIFICATE_PURPOSES
 } from '../../shared/model/domain/certificate.model';
 
 import { OIBusValidationError } from '../model/types';
-import { RevocationList, sameFingerprint, toSshHostKeyServerIdentity } from './utils-server-identity';
+import type { RevocationList } from './utils-server-identity';
+import { sameFingerprint, toSshHostKeyServerIdentity } from './utils-server-identity';
 
 const PEM_CERT_HEADER = '-----BEGIN CERTIFICATE-----';
 

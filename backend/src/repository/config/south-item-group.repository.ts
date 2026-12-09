@@ -1,14 +1,14 @@
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 
-import {
+import type {
   SouthCachingStrategy,
   SouthHistoryEmptyIntervalStrategy,
   SouthHistoryRecoveryStrategy
 } from '../../../shared/model/domain/south-connector.model';
 
-import { ScanMode } from '../../model/scan-mode.model';
-import { SouthItemGroupCommand, SouthItemGroupEntity } from '../../model/south-connector.model';
-import AuditService from '../../service/audit.service';
+import type { ScanMode } from '../../model/scan-mode.model';
+import type { SouthItemGroupCommand, SouthItemGroupEntity } from '../../model/south-connector.model';
+import type AuditService from '../../service/audit.service';
 import { generateRandomId } from '../../service/utils';
 import { scanModeAliasedColumns, toScanModeFromPrefixedRow } from './scan-mode.repository';
 
@@ -21,10 +21,13 @@ const SCAN_MODE_TABLE = 'scan_modes';
  * Repository used for south item groups
  */
 export default class SouthItemGroupRepository {
-  constructor(
-    private readonly database: Database,
-    private readonly auditService: AuditService
-  ) {}
+  private readonly database: Database;
+  private readonly auditService: AuditService;
+
+  constructor(database: Database, auditService: AuditService) {
+    this.database = database;
+    this.auditService = auditService;
+  }
 
   findById(id: string): SouthItemGroupEntity | null {
     const query =

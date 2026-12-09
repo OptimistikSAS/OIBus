@@ -1,4 +1,4 @@
-import { NorthConnectorManifest } from '../../shared/model/connector/north-manifest.model';
+import type { NorthConnectorManifest } from '../../shared/model/connector/north-manifest.model';
 
 import amazonManifest from '../north/north-amazon-s3/manifest';
 import azureManifest from '../north/north-azure-blob/manifest';

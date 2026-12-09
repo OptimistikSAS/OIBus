@@ -1,8 +1,8 @@
 import { DateTime } from 'luxon';
 
-import { ActivationWindow, IntervalUnit, ScanModeInterval } from '../../shared/model/domain/scan-mode.model';
+import type { ActivationWindow, IntervalUnit, ScanModeInterval } from '../../shared/model/domain/scan-mode.model';
 
-import { ScanMode } from '../model/scan-mode.model';
+import type { ScanMode } from '../model/scan-mode.model';
 
 /**
  * Smallest accepted interval, in milliseconds. Below this the scheduler would spin without doing

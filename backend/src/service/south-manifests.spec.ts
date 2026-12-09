@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
 
-import { OIBusAttribute, OIBusObjectAttribute } from '../../shared/model/connector/form.model';
-import { OIBusSouthType } from '../../shared/model/connector/south-manifest.model';
+import type { OIBusAttribute, OIBusObjectAttribute } from '../../shared/model/connector/form.model';
+import type { OIBusSouthType } from '../../shared/model/connector/south-manifest.model';
 
 import SouthADS from '../south/south-ads/south-ads';
 import SouthBACnet from '../south/south-bacnet/south-bacnet';
