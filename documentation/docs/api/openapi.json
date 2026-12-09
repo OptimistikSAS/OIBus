@@ -59727,7 +59727,7 @@
 						"description": "No Content"
 					}
 				},
-				"description": "Uploads a file and adds it to the specified North connector(s) cache.\nThe file will be processed according to the North connector's configuration.",
+				"description": "Uploads a file and adds it to the specified North connector(s) cache.\nThe file will be processed according to the North connector's configuration, and cached under the name sent by the client.\nA file larger than 1 GiB is rejected (413).",
 				"summary": "Inject a file into North connector cache(s) queue",
 				"tags": [
 					"Content"

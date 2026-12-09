@@ -48,23 +48,56 @@ describe('ContentController', () => {
     assert.deepStrictEqual(oIBusService.addExternalContent.mock.calls[1].arguments, ['northId2', dataSourceId, expectedContent]);
   });
 
-  it('should add file', async () => {
-    const northId = 'northId1';
-    const dataSourceId = 'dataSourceId';
-    const mockFile = { path: 'filePath' } as Express.Multer.File;
+  it('should add the file to each north connector under the name sent by the client, then remove it', async () => {
+    const mockFile = { path: '/uploads/0123456789abcdef', originalname: 'data.csv' } as Express.Multer.File;
     oIBusService.addExternalContent.mock.mockImplementation(async () => undefined);
     const unlinkMock = mock.method(fs, 'unlink', async () => undefined);
 
-    await controller.addFile(northId, dataSourceId, mockFile, mockRequest as CustomExpressRequest);
+    await controller.addFile('northId1,northId2', 'dataSourceId', mockFile, mockRequest as CustomExpressRequest);
 
-    assert.strictEqual(oIBusService.addExternalContent.mock.calls.length, 1);
+    const expectedContent = { type: 'file', filePath: '/uploads/0123456789abcdef', filename: 'data.csv' };
+    assert.deepStrictEqual(
+      oIBusService.addExternalContent.mock.calls.map(call => call.arguments),
+      [
+        ['northId1', 'dataSourceId', expectedContent],
+        ['northId2', 'dataSourceId', expectedContent]
+      ]
+    );
+    assert.deepStrictEqual(
+      unlinkMock.mock.calls.map(call => call.arguments),
+      [['/uploads/0123456789abcdef']]
+    );
+  });
+
+  it('should add a file sent without a name under the name it is stored under', async () => {
+    const mockFile = { path: '/uploads/0123456789abcdef', originalname: '' } as Express.Multer.File;
+    oIBusService.addExternalContent.mock.mockImplementation(async () => undefined);
+    mock.method(fs, 'unlink', async () => undefined);
+
+    await controller.addFile('northId1', 'dataSourceId', mockFile, mockRequest as CustomExpressRequest);
+
     assert.deepStrictEqual(oIBusService.addExternalContent.mock.calls[0].arguments, [
       'northId1',
-      dataSourceId,
-      { type: 'file', filePath: 'filePath' }
+      'dataSourceId',
+      { type: 'file', filePath: '/uploads/0123456789abcdef', filename: undefined }
     ]);
-    assert.strictEqual(unlinkMock.mock.calls.length, 1);
-    assert.strictEqual(unlinkMock.mock.calls[0].arguments[0], 'filePath');
+  });
+
+  it('should remove the file when a north connector cannot cache it', async () => {
+    const mockFile = { path: '/uploads/0123456789abcdef', originalname: 'data.csv' } as Express.Multer.File;
+    oIBusService.addExternalContent.mock.mockImplementation(async () => {
+      throw new Error('cache error');
+    });
+    const unlinkMock = mock.method(fs, 'unlink', async () => undefined);
+
+    await assert.rejects(controller.addFile('northId1', 'dataSourceId', mockFile, mockRequest as CustomExpressRequest), {
+      message: 'cache error'
+    });
+
+    assert.deepStrictEqual(
+      unlinkMock.mock.calls.map(call => call.arguments),
+      [['/uploads/0123456789abcdef']]
+    );
   });
 
   it('should add file and not throw if unlink fails', async () => {

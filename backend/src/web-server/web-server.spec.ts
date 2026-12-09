@@ -10,6 +10,7 @@ import { after, afterEach, before, beforeEach, describe, it, mock } from 'node:t
 import { ValidateError } from '@tsoa/runtime';
 import type express from 'express';
 import Joi from 'joi';
+import multer from 'multer';
 
 import type { WebServerHttpsSettings } from '../../shared/model/domain/engine.model';
 
@@ -99,8 +100,11 @@ describe('WebServer', () => {
   let webServer: WebServerClass;
   let oIBusService: Mocked<OIBusService>;
   let loggerMock: PinoLogger;
+  let uploadFolder: string;
 
   before(() => {
+    uploadFolder = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'oibus-web-server-spec-')), 'uploads');
+
     // WebServer.stop() leaves a 5 s safety timer pending even once the server is closed: unref the timers so that this
     // test process does not stay alive 5 more seconds after the last test.
     globalThis.setTimeout = ((...args: Parameters<typeof setTimeout>) => realSetTimeout(...args).unref()) as typeof setTimeout;
@@ -122,7 +126,13 @@ describe('WebServer', () => {
 
     // RegisterRoutes injects test error-throwing routes so the inline error handler can be tested via HTTP.
     mockModule(nodeRequire, './routes', {
-      RegisterRoutes: (app: { get: (path: string, handler: (req: unknown, res: unknown, next: (e: unknown) => void) => void) => void }) => {
+      RegisterRoutes: (app: express.Express, opts: { multer: multer.Multer }) => {
+        // Stores its upload with the multer middleware given by the web server, and tells where
+        app.post('/test-upload', opts.multer.single('file'), (req, res) => {
+          res.json({ path: req.file!.path, originalname: req.file!.originalname });
+        });
+        app.get('/test-multer-file-size', (_req, _res, next) => next(new multer.MulterError('LIMIT_FILE_SIZE', 'file')));
+        app.get('/test-multer-unexpected-file', (_req, _res, next) => next(new multer.MulterError('LIMIT_UNEXPECTED_FILE', 'other')));
         app.get('/test-notfound', (_req, _res, next) => next(new NotFoundError('test')));
         app.get('/test-oibus-validation', (_req, _res, next) => next(new OIBusValidationError('val')));
         app.get('/test-oibus-testing', (_req, _res, next) => next(new OIBusTestingError('test')));
@@ -142,6 +152,7 @@ describe('WebServer', () => {
 
   after(() => {
     globalThis.setTimeout = realSetTimeout;
+    fs.rmSync(path.dirname(uploadFolder), { recursive: true, force: true });
     fs.rmSync(frontendChunkPath, { force: true });
     if (createdFrontendIndex) {
       fs.rmSync(frontendIndexDir, { recursive: true, force: true });
@@ -178,6 +189,7 @@ describe('WebServer', () => {
       createMock<ConfigTransferService>(),
       createMock<ConfigImportService>(),
       false,
+      uploadFolder,
       loggerMock
     );
   }
@@ -472,6 +484,14 @@ describe('WebServer', () => {
       const r4 = await fetch(`${base}/test-validate-error`);
       assert.equal(r4.status, 400);
 
+      const r4a = await fetch(`${base}/test-multer-file-size`);
+      assert.equal(r4a.status, 413);
+      assert.deepEqual(await r4a.json(), { message: 'The file is larger than the limit of 1073741824 bytes' });
+
+      const r4b = await fetch(`${base}/test-multer-unexpected-file`);
+      assert.equal(r4b.status, 400);
+      assert.deepEqual(await r4b.json(), { message: 'Unexpected file field' });
+
       const r5 = await fetch(`${base}/test-generic-error`);
       assert.equal(r5.status, 500);
 
@@ -514,31 +534,41 @@ describe('WebServer', () => {
     }
   });
 
-  it('setupRoutes: multer diskStorage destination/filename callbacks', async () => {
+  it('setupRoutes: stores the uploads in its upload folder under random names, after removing the leftovers', async () => {
     const localPort = TEST_PORT + 21;
     const localServer = buildWebServer(localPort);
-    const multerLib = nodeRequire('multer') as { diskStorage: (opts: unknown) => unknown };
-    let capturedOptions:
-      | {
-          destination: (req: unknown, file: unknown, cb: (err: unknown, dest: string) => void) => void;
-          filename: (req: unknown, file: { originalname: string }, cb: (err: unknown, name: string) => void) => void;
-        }
-      | undefined;
-    mock.method(multerLib, 'diskStorage', (opts: typeof capturedOptions) => {
-      capturedOptions = opts;
-      return { _handleFile: mock.fn(), _removeFile: mock.fn() };
+    fs.mkdirSync(uploadFolder, { recursive: true });
+    fs.writeFileSync(path.join(uploadFolder, 'leftover'), 'left by a previous run');
+
+    try {
+      await localServer.init();
+      assert.deepEqual(fs.readdirSync(uploadFolder), []);
+
+      const form = new FormData();
+      form.append('file', new Blob(['content']), 'data.csv');
+      const response = await fetch(`http://localhost:${localPort}/test-upload`, { method: 'POST', body: form });
+      const body = (await response.json()) as { path: string; originalname: string };
+
+      assert.equal(response.status, 200);
+      assert.equal(body.originalname, 'data.csv');
+      assert.equal(path.dirname(body.path), uploadFolder);
+      assert.notEqual(path.basename(body.path), 'data.csv');
+      assert.equal(fs.readFileSync(body.path, 'utf8'), 'content');
+    } finally {
+      await localServer.stop();
+    }
+  });
+
+  it('setupRoutes: logs a warning when the leftover uploads cannot be removed', async () => {
+    const localPort = TEST_PORT + 25;
+    const localServer = buildWebServer(localPort);
+    mock.method(fs, 'rmSync', () => {
+      throw new Error('busy');
     });
 
     try {
       await localServer.init();
-
-      const destCb = mock.fn();
-      capturedOptions!.destination({}, {}, destCb);
-      assert.deepStrictEqual(destCb.mock.calls[0]?.arguments, [null, os.tmpdir()]);
-
-      const fileCb = mock.fn();
-      capturedOptions!.filename({}, { originalname: 'test.txt' }, fileCb);
-      assert.deepStrictEqual(fileCb.mock.calls[0]?.arguments, [null, 'test.txt']);
+      assert.deepStrictEqual(loggerMock.warn.mock.calls[0]?.arguments, [`Could not remove the uploads left in "${uploadFolder}": busy`]);
     } finally {
       await localServer.stop();
     }

@@ -1,20 +1,25 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import type * as http from 'node:http';
 import os from 'node:os';
+import path from 'node:path';
 import { after, before, describe, it, mock } from 'node:test';
 
 import { ValidateError } from '@tsoa/runtime';
 import express from 'express';
-import multer from 'multer';
+
+import type { OIBusFileContent } from '../../shared/model/common/content.model';
 
 import { NotFoundError, OIBusTestingError, OIBusValidationError } from '../model/types';
 import type HistoryQueryService from '../service/history-query.service';
+import type OIBusService from '../service/oibus.service';
 import type SouthService from '../service/south.service';
 import testData from '../tests/utils/test-data';
 import type { Mocked } from '../tests/utils/test-utils';
 import { createMock, createMockServices, mockModule } from '../tests/utils/test-utils';
 import { createInjectServicesMiddleware } from './middlewares/services.middleware';
 import type * as Routes from './routes';
+import { createUploadMiddleware } from './upload';
 
 const nodeRequire = require;
 
@@ -71,6 +76,8 @@ describe('routes.ts integration (real RegisterRoutes over HTTP)', () => {
   let baseUrl: string;
   let historyQueryService: Mocked<HistoryQueryService>;
   let southService: Mocked<SouthService>;
+  let oIBusService: Mocked<OIBusService>;
+  let uploadFolder: string;
 
   before(async () => {
     app = express();
@@ -79,7 +86,8 @@ describe('routes.ts integration (real RegisterRoutes over HTTP)', () => {
     // handlers in routes.ts directly, so we mount only service injection + body parsing.
     historyQueryService = createMock<HistoryQueryService>();
     southService = createMock<SouthService>();
-    const services = createMockServices({ historyQueryService, southService });
+    oIBusService = createMock<OIBusService>();
+    const services = createMockServices({ historyQueryService, southService, oIBusService });
     app.use(
       createInjectServicesMiddleware(
         services.auditService,
@@ -110,12 +118,8 @@ describe('routes.ts integration (real RegisterRoutes over HTTP)', () => {
     app.use(express.json({ limit: '20mb' }));
     app.use(express.urlencoded({ extended: true, limit: '20mb' }));
 
-    const storage = multer.diskStorage({
-      destination: (_req, _file, cb) => cb(null, os.tmpdir()),
-      filename: (_req, file, cb) => cb(null, file.originalname)
-    });
-
-    RegisterRoutes(app, { multer: multer({ storage, limits: { fieldNameSize: 255 } }) });
+    uploadFolder = fs.mkdtempSync(path.join(os.tmpdir(), 'oibus-uploads-'));
+    RegisterRoutes(app, { multer: createUploadMiddleware(uploadFolder) });
 
     // Minimal error handler mirroring web-server.ts, so controller-thrown domain errors turn into
     // deterministic HTTP responses instead of hanging/crashing the request.
@@ -147,6 +151,7 @@ describe('routes.ts integration (real RegisterRoutes over HTTP)', () => {
       server.closeAllConnections?.();
       server.close(() => resolve());
     });
+    fs.rmSync(uploadFolder, { recursive: true, force: true });
   });
 
   it('registers a substantial number of routes', () => {
@@ -207,6 +212,50 @@ describe('routes.ts integration (real RegisterRoutes over HTTP)', () => {
       body: JSON.stringify({ some: 'value' })
     });
     assert.ok(res.status >= 200 && res.status < 500);
+  });
+
+  it('caches two files of the same name uploaded at once, each with its own content', async () => {
+    const cached: Array<{ filePath: string; filename: string | undefined; content: string }> = [];
+    let arrived = 0;
+    let releaseRequests: () => void;
+    const bothArrived = new Promise<void>(resolve => (releaseRequests = resolve));
+    oIBusService.addExternalContent.mock.mockImplementation(async (_northId: string, _dataSourceId: string, content: unknown) => {
+      // Read the uploads once both requests are being cached: a file shared by the two would hold the second content
+      arrived += 1;
+      if (arrived === 2) releaseRequests();
+      await bothArrived;
+      const file = content as OIBusFileContent;
+      cached.push({ filePath: file.filePath!, filename: file.filename, content: fs.readFileSync(file.filePath!, 'utf8') });
+    });
+    const upload = (content: string) => {
+      const form = new FormData();
+      form.append('file', new Blob([content]), 'data.csv');
+      return fetch(`${baseUrl}/api/content/file?northId=n1&dataSourceId=d1`, { method: 'POST', body: form });
+    };
+
+    try {
+      const responses = await Promise.all([upload('first upload'), upload('second upload')]);
+
+      assert.deepEqual(
+        responses.map(response => response.status),
+        [204, 204]
+      );
+      assert.deepEqual(
+        cached.map(({ filename, content }) => ({ filename, content })).sort((a, b) => a.content.localeCompare(b.content)),
+        [
+          { filename: 'data.csv', content: 'first upload' },
+          { filename: 'data.csv', content: 'second upload' }
+        ]
+      );
+      assert.notEqual(cached[0].filePath, cached[1].filePath);
+      for (const { filePath } of cached) {
+        assert.equal(path.dirname(filePath), uploadFolder);
+      }
+      // Each request removed its own upload
+      assert.deepEqual(fs.readdirSync(uploadFolder), []);
+    } finally {
+      oIBusService.addExternalContent.mock.mockImplementation(async () => undefined);
+    }
   });
 
   // The following routes have a required @Body() or a query/path param backed by an enum ref.
