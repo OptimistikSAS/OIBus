@@ -999,28 +999,72 @@ export const injectIndices = (pathDefinition: string, indices: Array<number>): s
   });
 };
 
+/**
+ * The size of the start of a file read to show it when a South item is tested: a larger file is shown truncated (the
+ * cache explorer shows a smaller part of the files of the cache, see `processCacheFileContent`)
+ */
+export const MAX_DISPLAYED_FILE_SIZE = 1024 * 1024;
+
+/**
+ * Reads at most the first `sizeLimit` bytes of a stream. When it has more, it is truncated and destroyed: a download is
+ * stopped.
+ */
+export const readStreamStart = async (
+  stream: NodeJS.ReadableStream | AsyncIterable<Uint8Array | string>,
+  sizeLimit: number
+): Promise<{ content: Buffer; truncated: boolean }> => {
+  const chunks: Array<Buffer> = [];
+  let size = 0;
+  for await (const chunk of stream) {
+    const buffer = Buffer.from(chunk);
+    if (size + buffer.length > sizeLimit) {
+      chunks.push(buffer.subarray(0, sizeLimit - size));
+      // Leaving the loop destroys the stream
+      return { content: Buffer.concat(chunks), truncated: true };
+    }
+    chunks.push(buffer);
+    size += buffer.length;
+  }
+  return { content: Buffer.concat(chunks), truncated: false };
+};
+
+/** The start of a truncated UTF-8 text, without the bytes of the last character when it is cut */
+export const trimIncompleteUtf8 = (content: Buffer): Buffer => {
+  // The first byte of the last character: the bytes of its continuation start with 10
+  let start = content.length - 1;
+  while (start >= 0 && start > content.length - 4 && (content[start] & 0xc0) === 0x80) {
+    start--;
+  }
+  if (start < 0) {
+    return content;
+  }
+  const lead = content[start];
+  const length = lead >= 0xf0 ? 4 : lead >= 0xe0 ? 3 : lead >= 0xc0 ? 2 : 1;
+  return content.length - start < length ? content.subarray(0, start) : content;
+};
+
+/**
+ * Reads the start of a file to show it when a South item is tested, as UTF-8 text: at most `MAX_DISPLAYED_FILE_SIZE`
+ * bytes, without a character the limit cuts. `truncated` is set when the file has more.
+ */
+export const readDisplayedFile = async (
+  stream: NodeJS.ReadableStream | AsyncIterable<Uint8Array | string>,
+  totalSize: number | null
+): Promise<{ content: string; truncated?: { size: number; totalSize: number | null } }> => {
+  const { content, truncated } = await readStreamStart(stream, MAX_DISPLAYED_FILE_SIZE);
+  if (!truncated) {
+    return { content: content.toString('utf-8') };
+  }
+  const shown = trimIncompleteUtf8(content);
+  return { content: shown.toString('utf-8'), truncated: { size: shown.length, totalSize } };
+};
+
 export const processCacheFileContent = async (
   stream: NodeJS.ReadableStream,
   sizeLimit = 1024 * 500 // 500KB limit
 ): Promise<{ content: string; truncated: boolean }> => {
-  const chunks: Array<Buffer> = [];
-  let totalSize = 0;
-  let truncated = false;
-
-  for await (const chunk of stream) {
-    const bufferChunk = Buffer.from(chunk);
-    if (totalSize + bufferChunk.length > sizeLimit) {
-      const remaining = sizeLimit - totalSize;
-      if (remaining > 0) {
-        chunks.push(bufferChunk.subarray(0, remaining));
-      }
-      truncated = true;
-      break;
-    }
-    chunks.push(bufferChunk);
-    totalSize += bufferChunk.length;
-  }
-  return { content: Buffer.concat(chunks).toString('utf-8'), truncated };
+  const { content, truncated } = await readStreamStart(stream, sizeLimit);
+  return { content: content.toString('utf-8'), truncated };
 };
 
 export const determineContentTypeFromFilename = (filename: string): 'csv' | 'xml' | 'json' | 'raw' => {

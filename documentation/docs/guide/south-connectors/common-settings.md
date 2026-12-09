@@ -149,6 +149,10 @@ The test of the **Settings** step shows the raw result only. To preview what a N
 from the [**North** step](#where-the-data-of-an-item-is-sent), through the transformer of that North connector — or see
 [Testing a Transformer Against a Real South Item](../engine/transformers.mdx#testing-a-transformer-against-a-real-south-item).
 
+A file larger than 1 MB (a file downloaded by the REST connector, or the file the Folder scanner, FTP and SFTP
+connectors give a transformer to test) is tested from its first megabyte only: OIBus stops reading or downloading it,
+and the test panel tells which part of the file is shown, out of its size when it is known.
+
 > **Tip**: Use **Test settings** on the connector first, to check the connection before testing individual items.
 
 ### Where the Data of an Item Is Sent {#where-the-data-of-an-item-is-sent}

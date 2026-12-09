@@ -677,6 +677,15 @@ const models: TsoaRoute.Models = {
         "type": {"dataType":"union","subSchemas":[{"ref":"OIBusFileContent"},{"ref":"OIBusRecordListContent"}],"validators":{}},
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "FileTruncation": {
+        "dataType": "refObject",
+        "properties": {
+            "size": {"dataType":"double","required":true},
+            "totalSize": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "SouthConnectorItemTestResult": {
         "dataType": "refObject",
         "properties": {
@@ -684,6 +693,7 @@ const models: TsoaRoute.Models = {
             "transformed": {"dataType":"union","subSchemas":[{"ref":"OIBusContent"},{"dataType":"enum","enums":[null]}],"required":true},
             "connectionDuration": {"dataType":"double","required":true},
             "queryDuration": {"dataType":"double","required":true},
+            "truncated": {"ref":"FileTruncation"},
         },
         "additionalProperties": false,
     },

@@ -436,7 +436,8 @@ describe('SouthFTP', () => {
         createFileInfo('undated.csv', { modifiedAt: undefined })
       ]);
       ftpClient.downloadTo.mock.mockImplementation(async (destination: string | Writable) => {
-        (destination as Writable).write(Buffer.from('a;b'));
+        // basic-ftp ends the destination once the file is downloaded
+        (destination as Writable).end(Buffer.from('a;b'));
         return { code: 226, message: 'done' };
       });
 
@@ -447,6 +448,54 @@ describe('SouthFTP', () => {
 
       assert.deepStrictEqual(result.result, { type: 'file', filePath: 'recent.csv', filename: 'recent.csv', content: 'a;b' });
       assert.strictEqual(ftpClient.downloadTo.mock.calls[0].arguments[1], 'input/recent.csv');
+      assert.strictEqual(ftpClient.close.mock.calls.length, 1);
+    });
+
+    it('should test item with the start of a large file to transform, and stop its download', async () => {
+      const size = 3 * realUtils.MAX_DISPLAYED_FILE_SIZE;
+      ftpClient.list.mock.mockImplementation(async () => [createFileInfo('large.csv', { size })]);
+      let destination: Writable | undefined;
+      ftpClient.downloadTo.mock.mockImplementation(async (writable: string | Writable) => {
+        destination = writable as Writable;
+        // Written until the destination is destroyed, which fails the download, as basic-ftp does
+        for (let written = 0; written < size && !destination.destroyed; written += 64 * 1024) {
+          if (!destination.write(Buffer.alloc(64 * 1024, 'a'))) {
+            await new Promise(resolve => {
+              destination!.once('drain', resolve);
+              destination!.once('close', resolve);
+            });
+          }
+        }
+        throw new Error('Premature close');
+      });
+
+      const result = await south.testItem(configuration.items[0], {
+        history: undefined,
+        transformer: { transformerId: 'transformerId', options: {} }
+      });
+
+      assert.deepStrictEqual(result.result, {
+        type: 'file',
+        filePath: 'large.csv',
+        filename: 'large.csv',
+        content: 'a'.repeat(realUtils.MAX_DISPLAYED_FILE_SIZE)
+      });
+      assert.deepStrictEqual(result.truncated, { size: realUtils.MAX_DISPLAYED_FILE_SIZE, totalSize: size });
+      assert.strictEqual(destination!.destroyed, true);
+      assert.strictEqual(ftpClient.close.mock.calls.length, 1);
+    });
+
+    it('should fail the test of an item when the download of a small file to transform fails', async () => {
+      ftpClient.list.mock.mockImplementation(async () => [createFileInfo('recent.csv')]);
+      ftpClient.downloadTo.mock.mockImplementation(async (destination: string | Writable) => {
+        (destination as Writable).end(Buffer.from('a;'));
+        throw new Error('connection lost');
+      });
+
+      await assert.rejects(
+        south.testItem(configuration.items[0], { history: undefined, transformer: { transformerId: 'transformerId', options: {} } }),
+        new Error('connection lost')
+      );
       assert.strictEqual(ftpClient.close.mock.calls.length, 1);
     });
 

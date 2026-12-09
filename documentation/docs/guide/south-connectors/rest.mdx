@@ -158,9 +158,10 @@ or to show it when an item is tested), it decodes it with the `charset` of the `
 `encoding` of its XML declaration, else as UTF-8.
 :::
 
-:::info Testing an item in file mode
-When testing an item, the downloaded file is shown as text. A binary file (one that is not valid UTF-8 text) is not
-shown: only its size is.
+:::info Testing an item
+When testing an item, the response is shown as text. A binary file (one that is not valid UTF-8 text, and has no
+charset) is not shown: only its size is. Only the first megabyte of a larger response is downloaded and shown, with the
+size of the response when the server gives it (`Content-Length` header).
 :::
 
 ### Tracking the Maximum Instant {#tracking-the-maximum-instant}
