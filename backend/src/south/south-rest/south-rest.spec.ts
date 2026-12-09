@@ -22,7 +22,7 @@ import { createMockResponse } from '../../tests/__mocks__/undici.mock';
 import { createTestCertificate } from '../../tests/utils/certificate-utils';
 import testData from '../../tests/utils/test-data';
 import { assertContains, createMock, type Mocked, mockModule, reloadModule, seq } from '../../tests/utils/test-utils';
-import type SouthRestClass from './south-rest';
+import type * as SouthRestModule from './south-rest';
 
 const nodeRequire = require;
 
@@ -94,11 +94,12 @@ const createItem = (overrides?: Partial<SouthRestItemSettings>): SouthConnectorI
 });
 
 describe('SouthRestAPI connector', () => {
-  let SouthRest: typeof SouthRestClass;
-  let south: SouthRestClass;
+  let SouthRest: typeof SouthRestModule.default;
+  let getContentDispositionFilename: typeof SouthRestModule.getContentDispositionFilename;
+  let south: SouthRestModule.default;
 
   let logger: PinoLogger;
-  let addContentCallback: Mock<ConstructorParameters<typeof SouthRestClass>[1]>;
+  let addContentCallback: Mock<ConstructorParameters<typeof SouthRestModule.default>[1]>;
   let HTTPRequest: Mock<(url: URL, options?: ReqOptions) => Promise<ReqResponse>>;
   let certificateService: Mocked<CertificateService>;
   // A real cache folder: the files downloaded by the connector are written in its tmp folder
@@ -131,7 +132,9 @@ describe('SouthRestAPI connector', () => {
       default: class {}
     });
 
-    SouthRest = reloadModule<{ default: typeof SouthRestClass }>(nodeRequire, './south-rest').default;
+    const southRestModule = reloadModule<typeof SouthRestModule>(nodeRequire, './south-rest');
+    SouthRest = southRestModule.default;
+    getContentDispositionFilename = southRestModule.getContentDispositionFilename;
   });
 
   beforeEach(async () => {
@@ -527,13 +530,75 @@ describe('SouthRestAPI connector', () => {
 
     const result = await south.queryData(createItem({ returnType: 'file' }), DATE_1, DATE_2);
 
-    // sanitizeFilename is mocked: the real one removes the quotes
     assert.deepStrictEqual(result, {
-      filename: '"report.pdf"',
+      filename: 'report.pdf',
       filePath: path.resolve(tmpFolder, 'random-id'),
       maxInstant: null
     });
     assert.strictEqual(readFileSync(result.filePath!, 'utf8'), 'file');
+  });
+
+  describe('file name of a download', () => {
+    it('should take the filename parameter, quoted or not, whatever its case', () => {
+      assert.strictEqual(getContentDispositionFilename('attachment; filename=report.pdf'), 'report.pdf');
+      assert.strictEqual(getContentDispositionFilename('attachment; FileName = "report.pdf" '), 'report.pdf');
+      assert.strictEqual(getContentDispositionFilename('filename=report.pdf'), 'report.pdf');
+    });
+
+    it('should take a quoted filename without its closing quote as is', () => {
+      assert.strictEqual(getContentDispositionFilename('attachment; filename="report.pdf'), 'report.pdf');
+    });
+
+    it('should unescape a quoted filename, which may contain a semicolon', () => {
+      assert.strictEqual(getContentDispositionFilename('attachment; filename="a;b \\"c\\".pdf"; size=12'), 'a;b "c".pdf');
+    });
+
+    it('should decode the filename* parameter alone', () => {
+      assert.strictEqual(getContentDispositionFilename("attachment; filename*=UTF-8''report.pdf"), 'report.pdf');
+      assert.strictEqual(getContentDispositionFilename("attachment; filename*=UTF-8''rapport%20%C3%A9t%C3%A9.pdf"), 'rapport été.pdf');
+    });
+
+    it('should decode the filename* parameter with its charset and language', () => {
+      assert.strictEqual(getContentDispositionFilename("attachment; filename*=iso-8859-1'fr'r%E9sum%E9.txt"), 'résumé.txt');
+    });
+
+    it('should take the filename* parameter before the filename one, in any order', () => {
+      assert.strictEqual(getContentDispositionFilename(`attachment; filename="fallback.pdf"; filename*=UTF-8''report.pdf`), 'report.pdf');
+      assert.strictEqual(getContentDispositionFilename(`attachment; filename*=UTF-8''report.pdf; filename="fallback.pdf"`), 'report.pdf');
+    });
+
+    it('should fall back to the filename parameter when the filename* one is invalid', () => {
+      // An invalid percent-encoding, bytes invalid in the charset, an unknown charset, no charset separator, an empty name
+      for (const extended of ["UTF-8''bad%ZZ.pdf", "UTF-8''bad%C3%28.pdf", "unknown''report.pdf", 'report.pdf', "UTF-8''"]) {
+        assert.strictEqual(getContentDispositionFilename(`attachment; filename="fallback.pdf"; filename*=${extended}`), 'fallback.pdf');
+      }
+      assert.strictEqual(getContentDispositionFilename("attachment; filename*=UTF-8''bad%2.pdf"), null);
+    });
+
+    it('should not find a name without filename parameter', () => {
+      assert.strictEqual(getContentDispositionFilename('attachment; name="report.pdf"'), null);
+      assert.strictEqual(getContentDispositionFilename('inline'), null);
+    });
+
+    it('should name a download after the decoded and sanitized filename* parameter (returnType = file)', async () => {
+      Object.assign(utilsExports, { sanitizeFilename: mock.fn(realUtils.sanitizeFilename) });
+      respondWith(200, 'file', {
+        'content-disposition': `attachment; filename="fallback.pdf"; filename*=UTF-8''rapport%20%C3%A9t%C3%A9.pdf`
+      });
+
+      const result = await south.queryData(createItem({ returnType: 'file' }), DATE_1, DATE_2);
+
+      // The decoded name is "rapport été.pdf": the real sanitizeFilename replaces its space and accented letters
+      assert.strictEqual(result.filename, 'rapport--t-.pdf');
+    });
+
+    it('should name a download after the item when the filename* parameter is invalid and alone (returnType = file)', async () => {
+      respondWith(200, 'file', { 'content-disposition': "attachment; filename*=UTF-8''bad%ZZ.pdf" });
+
+      const result = await south.queryData(createItem({ returnType: 'file' }), DATE_1, DATE_2);
+
+      assert.strictEqual(result.filename, 'REST-Test Item-random-id');
+    });
   });
 
   it('should download a file named after the item when the content disposition has no filename (returnType = file)', async () => {
@@ -691,7 +756,7 @@ describe('SouthRestAPI connector', () => {
       south,
       'queryData',
       mock.fn(
-        seq<ReturnType<SouthRestClass['queryData']>>(
+        seq<ReturnType<SouthRestModule.default['queryData']>>(
           async () => ({ filename: 'REST-Test Item-random-id.json', content: 'content', maxInstant: DATE_2 }),
           async () => ({ filename: 'REST-Test Item-random-id.json', content: 'content', maxInstant: DATE_1 })
         )
