@@ -79,6 +79,10 @@ OIBus enregistre l'empreinte SHA-256 de chaque contenu mis en cache, et la véri
 fusionner avec d'autres contenus en cache. Un contenu modifié depuis sa mise en cache (erreur disque, troncature après une
 coupure de courant, modification manuelle) est déplacé immédiatement vers le dossier d'erreurs, sans nouvelle tentative,
 et une erreur est journalisée. Le contenu mis en cache par une version sans ce contrôle n'est pas vérifié.
+
+Au démarrage, un contenu en cache dont les métadonnées sont illisibles est reconstruit à partir de son contenu et déplacé
+vers le dossier d'erreurs, pour être vérifié avant d'être renvoyé. Les contenus en erreur et archivés sont reconstruits sur
+place.
 :::
 
 ### Archive {#archive}
