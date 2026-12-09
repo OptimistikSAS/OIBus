@@ -290,8 +290,9 @@ native dependencies (better-sqlite3, argon2, isolated-vm, oracledb) must be decl
 are in `build/deps/`.
 
 pkg bundles the code the app loads and, for each dependency, every file it publishes: `pkg.ignore` (backend and
-launcher) leaves out their type definitions, source maps and TypeScript and C/C++ sources. Its patterns match absolute
-paths without dot segments, so a checkout under a folder starting with a dot (`.claude/worktrees/…`) builds bigger
-binaries. A package the app loads at runtime is a `dependency`, even when only the build seems to use it (`typescript`
+launcher) leaves out their type definitions, source maps and TypeScript and C/C++ sources. The `build:*` scripts run pkg
+through `build/pkg.mjs`, which also leaves out the native `.node` files built for another platform, CPU, C library or
+Node.js ABI than the target's. These patterns match absolute paths without dot segments, so a checkout under a folder
+starting with a dot (`.claude/worktrees/…`) builds bigger binaries. A package the app loads at runtime is a `dependency`, even when only the build seems to use it (`typescript`
 compiles the TypeScript custom transformers); a package only the build uses is a `devDependency` (`tsoa`, whose CLI
 generates the routes: the app imports `@tsoa/runtime`).
