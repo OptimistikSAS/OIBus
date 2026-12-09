@@ -34,7 +34,7 @@ describe('North cache migration v4.0.0', () => {
     await up(database);
 
     assert.match((await tableSql())!, /WITHOUT ROWID/);
-    assert.deepStrictEqual(await indexes(), ['cache_entries_queue', 'cache_entries_retention']);
+    assert.deepStrictEqual(await indexes(), ['cache_entries_batch', 'cache_entries_queue', 'cache_entries_retention']);
     const columns = await database.raw(`PRAGMA table_info(${CACHE_ENTRIES_TABLE})`);
     assert.deepStrictEqual(
       columns.map((column: { name: string }) => column.name),
@@ -55,8 +55,9 @@ describe('North cache migration v4.0.0', () => {
     );
   });
 
-  it('should keep the table created before the migration existed, and its rows', async () => {
+  it('should keep the table created before the migration existed, and its rows, adding the missing index', async () => {
     await createCacheEntriesTable(database);
+    await database.raw('DROP INDEX cache_entries_batch');
     await database(CACHE_ENTRIES_TABLE).insert({
       id: 'a',
       state: 'cache',
@@ -71,6 +72,7 @@ describe('North cache migration v4.0.0', () => {
     await up(database);
 
     assert.strictEqual((await database(CACHE_ENTRIES_TABLE).count({ count: '*' }))[0].count, 1);
+    assert.deepStrictEqual(await indexes(), ['cache_entries_batch', 'cache_entries_queue', 'cache_entries_retention']);
   });
 
   it('should drop the table on down', async () => {
