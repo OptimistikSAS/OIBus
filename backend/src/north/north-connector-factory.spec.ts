@@ -6,6 +6,7 @@ import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 import type { OIBusNorthType } from '../../shared/model/connector/north-manifest.model';
 import type { NorthSettings } from '../../shared/model/connector/north-settings.model';
 
+import type * as MigrationService from '../migration/migration-service';
 import type { NorthConnectorEntity } from '../model/north-connector.model';
 import type OIAnalyticsRegistrationRepository from '../repository/config/oianalytics-registration.repository';
 import type CertificateService from '../service/certificate.service';
@@ -50,9 +51,13 @@ describe('North Connector Factory', () => {
   const realUtils: typeof Utils = nodeRequire('../service/utils');
   const createUtilsMocks = () => ({ createFolder: mock.fn(async (_path: string) => undefined) });
   const utilsExports = { ...realUtils, ...createUtilsMocks() };
+  const realMigrationService: typeof MigrationService = nodeRequire('../migration/migration-service');
+  const createMigrationMocks = () => ({ migrateNorthCache: mock.fn(async (_dbPath: string) => undefined) });
+  const migrationExports = { ...realMigrationService, ...createMigrationMocks() };
 
   before(() => {
     mockModule(nodeRequire, '../service/utils', utilsExports);
+    mockModule(nodeRequire, '../migration/migration-service', migrationExports);
     mockModule(nodeRequire, '../service/cache/cache.service', { __esModule: true, default: MockCacheService });
     for (const [, , modulePath, NorthMock] of simpleNorths) {
       mockModule(nodeRequire, modulePath, { __esModule: true, default: NorthMock });
@@ -73,6 +78,7 @@ describe('North Connector Factory', () => {
   beforeEach(() => {
     for (const key of Object.keys(ctorCalls)) delete ctorCalls[key];
     Object.assign(utilsExports, createUtilsMocks());
+    Object.assign(migrationExports, createMigrationMocks());
   });
 
   afterEach(() => {
@@ -132,6 +138,10 @@ describe('North Connector Factory', () => {
           path.join(baseFolder, 'cache', `north-${id}`, 'content'),
           path.join(baseFolder, 'cache', `north-${id}`, 'tmp')
         ]
+      );
+      assert.deepStrictEqual(
+        migrationExports.migrateNorthCache.mock.calls.map(c => c.arguments),
+        [[path.join(baseFolder, 'cache', `north-${id}`, 'metadata.db')]]
       );
     });
 

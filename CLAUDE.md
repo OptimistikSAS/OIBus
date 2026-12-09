@@ -181,6 +181,14 @@ minor version (e.g. `3.8/v3.8.0.ts`). Data-folder migrations (cache structure, f
 `backend/src/migration/south-cache-migrations/`. The migration service runs all pending migrations at startup via
 `getMigrationDirs()` which collects leaf directories recursively.
 
+North-cache migrations (`backend/src/migration/north-cache-migrations/`) own the schema of the `metadata.db` of each
+north and history query cache (`cache/north-<id>/`, `cache/history-<id>/north/`): `initNorthCache` and
+`initHistoryQueryCache` run them (`migrateNorthCache`) before the cache is used, at startup and when the north or history
+query is created. `CacheMetadataStore` never creates a table. A failed one is not recorded and runs again at the next start
+of the north, which is still registered in the engine. A migration that moves files and commits rows as it goes (like
+`v4.0.0_1`, which imports the cache of the previous versions) sets `config = { transaction: false }` and can run again
+after an interruption.
+
 When writing new migrations: use `knex.batchInsert(table, rows, 100)` instead of `knex(table).insert(largeArray)` to
 avoid SQLite's `SQLITE_LIMIT_COMPOUND_SELECT` limit (default 500).
 

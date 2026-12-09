@@ -8,6 +8,7 @@ import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import type { CacheContentUpdateCommand, CacheMetadata } from '../../../shared/model/domain/engine.model';
 
+import { migrateNorthCache } from '../../migration/migration-service';
 import type { CacheSize } from '../../model/engine.model';
 import { CONTENT_FOLDER } from '../../model/engine.model';
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
@@ -73,6 +74,7 @@ describe('CacheService', () => {
     folder = await fs.mkdtemp(path.join(os.tmpdir(), 'oibus-cache-'));
     contentFolder = path.join(folder, CONTENT_FOLDER);
     await fs.mkdir(contentFolder);
+    await migrateNorthCache(path.join(folder, CACHE_DATABASE_FILE));
     logger = new PinoLogger();
     mock.timers.enable({ apis: ['Date', 'setTimeout', 'setInterval'], now: new Date('2026-01-01T00:00:00.000Z') });
     service = new CacheService(logger, folder);

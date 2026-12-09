@@ -105,29 +105,12 @@ export default class CacheMetadataStore {
     CacheEntryRow
   >;
 
+  /** Opens the database of a north, created by its migrations (see `migrateNorthCache`) */
   constructor(databasePath: string) {
-    this.database = new Database(databasePath);
+    this.database = new Database(databasePath, { fileMustExist: true });
     // Same settings as logs.db and metrics.db: a process crash loses nothing, a power cut may lose the last transactions
     this.database.pragma('journal_mode = WAL');
     this.database.pragma('synchronous = NORMAL');
-    this.database.exec(`
-      CREATE TABLE IF NOT EXISTS cache_entries (
-        id TEXT PRIMARY KEY,
-        state TEXT NOT NULL,
-        content_file TEXT NOT NULL,
-        content_size INTEGER NOT NULL,
-        content_hash TEXT,
-        content_type TEXT NOT NULL,
-        number_of_element INTEGER NOT NULL,
-        created_at INTEGER NOT NULL,
-        state_changed_at INTEGER NOT NULL,
-        data_source_id TEXT,
-        data_source_name TEXT,
-        error_reason TEXT
-      ) WITHOUT ROWID;
-      CREATE INDEX IF NOT EXISTS cache_entries_queue ON cache_entries (state, created_at);
-      CREATE INDEX IF NOT EXISTS cache_entries_retention ON cache_entries (state, state_changed_at);
-    `);
     this.insertStatement = this.database.prepare(
       `INSERT INTO cache_entries (id, state, content_file, content_size, content_hash, content_type, number_of_element, created_at,
          state_changed_at, data_source_id, data_source_name, error_reason)

@@ -41,6 +41,7 @@ describe('HistoryQueryFactory', () => {
   // The SUT keeps references to these exports objects: their functions are replaced in place in beforeEach
   const createFactoryMocks = () => ({
     utils: { createFolder: mock.fn(async (_path: string) => undefined) },
+    migration: { migrateNorthCache: mock.fn(async (_dbPath: string) => undefined) },
     north: { buildNorth: mock.fn((..._args: Array<unknown>): unknown => null) },
     south: { buildSouth: mock.fn((..._args: Array<unknown>): unknown => null) }
   });
@@ -66,6 +67,7 @@ describe('HistoryQueryFactory', () => {
 
   before(() => {
     mockModule(nodeRequire, '../service/utils', mocks.utils);
+    mockModule(nodeRequire, '../migration/migration-service', mocks.migration);
     mockModule(nodeRequire, '../service/cache/cache.service', {
       __esModule: true,
       default: function MockCacheService(...args: Array<unknown>) {
@@ -89,6 +91,7 @@ describe('HistoryQueryFactory', () => {
     historyQueryCacheContentCalls = [];
     const fresh = createFactoryMocks();
     Object.assign(mocks.utils, fresh.utils);
+    Object.assign(mocks.migration, fresh.migration);
     Object.assign(mocks.north, fresh.north);
     Object.assign(mocks.south, fresh.south);
     southCacheRepository = createMock<SouthCacheRepository>();
@@ -253,6 +256,10 @@ describe('HistoryQueryFactory', () => {
         path.join(baseFolder, 'cache', historyPath, 'south'),
         path.join(baseFolder, 'cache', historyPath, 'south', 'tmp')
       ]);
+      assert.deepStrictEqual(
+        mocks.migration.migrateNorthCache.mock.calls.map(c => c.arguments),
+        [[path.join(baseFolder, 'cache', historyPath, 'north', 'metadata.db')]]
+      );
     });
 
     it('should create opcua specific folders if types are opcua', async () => {
