@@ -581,6 +581,7 @@ export interface SouthOracleSettings {
 export interface SouthPISettings {
   serverName: string | null;
   retryInterval: number;
+  afServerName: string | null;
 }
 
 export interface SouthPostgreSQLSettings {

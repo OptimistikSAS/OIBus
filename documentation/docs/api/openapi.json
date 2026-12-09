@@ -2472,7 +2472,7 @@
 					},
 					"discovery": {
 						"$ref": "#/components/schemas/SouthConnectorDiscovery",
-						"description": "Whether this connector type can feed Configuration Workflows, the shape of their discovery scope and the\nstarting values of a new one. Absent when the connector has no discovery.\nUI capability flag — mirrors the connector's structural `hasConfigurationDiscovery()`. ODBC and OLEDB\nare SQL-family too but don't have discovery yet."
+						"description": "Whether this connector type can feed Configuration Workflows, the shape of their discovery scope and the\nstarting values of a new one. Absent when the connector has no discovery.\nUI capability flag — mirrors the connector's structural `hasConfigurationDiscovery()`. ODBC is\nSQL-family too but doesn't have discovery yet."
 					},
 					"serverIdentity": {
 						"$ref": "#/components/schemas/ServerIdentityType",
@@ -13639,11 +13639,16 @@
 					"retryInterval": {
 						"type": "number",
 						"format": "double"
+					},
+					"afServerName": {
+						"type": "string",
+						"nullable": true
 					}
 				},
 				"required": [
 					"serverName",
-					"retryInterval"
+					"retryInterval",
+					"afServerName"
 				],
 				"type": "object",
 				"additionalProperties": false
@@ -52879,7 +52884,7 @@
 	},
 	"info": {
 		"title": "OIBus API",
-		"version": "4.0.0",
+		"version": "3.9.8",
 		"description": "OIBus API is a RESTful interface for managing industrial data flows. It allows you to configure connectors, schedule data collection, transform and route data, monitor system health, and secure communications. Designed for developers and system integrators, it enables seamless integration between industrial systems and enterprise applications.",
 		"license": {
 			"name": "EUPL"

@@ -871,11 +871,11 @@ export function toLocalOleDbSettings(settings: Record<string, unknown>): Record<
  * The PI South no longer goes through the OIBus Agent: it starts its own local helper process from the `@oibus/pi`
  * package, which reads through the PI AF Client installed on the OIBus machine. The URL of the agent is removed; the
  * reconnection interval is kept for the helper. It gains a `serverName`, null keeping the default PI Data Archive of
- * the known servers table, as the agent did.
+ * the known servers table, as the agent did, and an `afServerName`, the PI AF Server to explore, null for the default one.
  */
 export function withoutPiAgentSettings(settings: Record<string, unknown>): Record<string, unknown> {
   const { agentUrl: _agentUrl, ...rest } = settings;
-  return { ...rest, serverName: rest.serverName ?? null };
+  return { ...rest, serverName: rest.serverName ?? null, afServerName: rest.afServerName ?? null };
 }
 
 /**

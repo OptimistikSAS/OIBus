@@ -3288,6 +3288,7 @@ const models: TsoaRoute.Models = {
         "properties": {
             "serverName": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
             "retryInterval": {"dataType":"double","required":true},
+            "afServerName": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
         },
         "additionalProperties": false,
     },

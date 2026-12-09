@@ -984,6 +984,7 @@
           },
           "osisoft-pi": {
             "server-name": "PI Data Archive (vide : serveur par défaut)",
+            "af-server-name": "PI AF Server à explorer (vide : serveur par défaut)",
             "retry-interval": "Intervalle de nouvelle tentative"
           },
           "postgresql": {

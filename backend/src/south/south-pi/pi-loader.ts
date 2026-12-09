@@ -35,6 +35,35 @@ export interface PiReadResult {
   queries: Array<{ query: string; filter?: string; points: Array<PiPointValues>; error?: string }>;
 }
 
+/** A point found, with the point attributes requested (descriptor, engunits...), as text */
+export interface PiPoint {
+  name: string;
+  attributes: Record<string, string>;
+}
+
+/** A database, an element or an attribute of a PI AF Server */
+export interface AfNode {
+  kind: 'database' | 'element' | 'attribute';
+  name: string;
+  /** Full AF path, such as `\\AFSERVER\Database\Site\Pump 3|Flow` */
+  path: string;
+  description?: string;
+  hasChildren: boolean;
+  template?: string;
+  unit?: string;
+  valueType?: string;
+  dataReference?: string;
+  excluded?: boolean;
+  /** The PI point of an attribute with a PI Point data reference, and the PI Data Archive holding it */
+  piPoint?: { name: string; server?: string };
+}
+
+export interface AfAttributesResult {
+  attributes: Array<AfNode>;
+  unresolved: Array<string>;
+  errors: Array<{ path: string; error: string }>;
+}
+
 export interface PiConnection {
   readonly info: PiServerInfo;
   recordedValues(
@@ -43,12 +72,19 @@ export interface PiConnection {
     request: { points?: Array<{ name: string; filter?: string }>; queries?: Array<{ query: string; filter?: string }> },
     options?: { pageSize?: number; timeout?: number }
   ): Promise<PiReadResult>;
+  findPoints(
+    request: { names?: Array<string>; nameFilter?: string; sourceFilter?: string; attributes?: Array<string> },
+    options?: { timeout?: number }
+  ): Promise<Array<PiPoint>>;
+  afServer(): Promise<{ name: string } | null>;
+  afChildren(path: string | null, options?: { timeout?: number }): Promise<Array<AfNode>>;
+  afAttributes(paths: Array<string>, options?: { timeout?: number }): Promise<AfAttributesResult>;
   disconnect(): Promise<void>;
 }
 
 export interface IPi {
   PiConnection: {
-    connect(options?: { serverName?: string; connectionTimeout?: number }): Promise<PiConnection>;
+    connect(options?: { serverName?: string; connectionTimeout?: number; afServerName?: string }): Promise<PiConnection>;
   };
 }
 

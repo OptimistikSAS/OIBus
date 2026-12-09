@@ -984,6 +984,7 @@
           },
           "osisoft-pi": {
             "server-name": "PI Data Archive（留空：默认服务器）",
+            "af-server-name": "要浏览的 PI AF Server（留空：默认服务器）",
             "retry-interval": "重试间隔"
           },
           "postgresql": {
