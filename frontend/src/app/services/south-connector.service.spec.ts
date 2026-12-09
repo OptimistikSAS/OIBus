@@ -125,7 +125,7 @@ describe('SouthConnectorService', () => {
     await expectHttp(
       http,
       service.trustServerIdentity('id1', 'AB:CD'),
-      { method: 'POST', url: '/api/south/id1/server-trust' },
+      { method: 'POST', url: '/internal/api/south/id1/server-trust' },
       { response: null }
     );
     expect(refreshList).toHaveBeenCalledTimes(3);
@@ -151,12 +151,19 @@ describe('SouthConnectorService', () => {
   };
 
   test.each<HttpCase>([
-    { name: 'get the South types', call: s => s.getSouthTypes(), method: 'GET', url: '/api/south/types', body: null, response: southTypes },
+    {
+      name: 'get the South types',
+      call: s => s.getSouthTypes(),
+      method: 'GET',
+      url: '/internal/api/south/types',
+      body: null,
+      response: southTypes
+    },
     {
       name: 'get a South manifest',
       call: s => s.getSouthManifest('folder-scanner'),
       method: 'GET',
-      url: '/api/south/manifests/folder-scanner',
+      url: '/internal/api/south/manifests/folder-scanner',
       body: null,
       response: testData.south.manifest
     },
@@ -208,7 +215,7 @@ describe('SouthConnectorService', () => {
       name: 'test a discovery query',
       call: s => s.testDiscoveryQuery('id1', 'opcua', command.settings, 'SELECT *'),
       method: 'POST',
-      url: '/api/south/id1/test/discovery-query?southType=opcua',
+      url: '/internal/api/south/id1/test/discovery-query?southType=opcua',
       body: { southSettings: command.settings, query: 'SELECT *' },
       response: discoveredRows
     },
@@ -216,7 +223,7 @@ describe('SouthConnectorService', () => {
       name: 'map discovered records to new items',
       call: s => s.discoverItems('id1', 'opcua', command.settings, { nodeIds: ['ns=1;s=Reactor'] }, { name: '{{path}}' }),
       method: 'POST',
-      url: '/api/south/id1/test/discovered-items?southType=opcua',
+      url: '/internal/api/south/id1/test/discovered-items?southType=opcua',
       body: { southSettings: command.settings, discoveryScope: { nodeIds: ['ns=1;s=Reactor'] }, itemFieldMapping: { name: '{{path}}' } },
       response: [testData.south.itemCommand]
     },
@@ -224,7 +231,7 @@ describe('SouthConnectorService', () => {
       name: 'start an explore session',
       call: s => s.startExplore('id1', command.settings, command.type),
       method: 'POST',
-      url: '/api/south/id1/explore?southType=folder-scanner',
+      url: '/internal/api/south/id1/explore?southType=folder-scanner',
       body: command.settings,
       response: exploreStartResult
     },
@@ -232,7 +239,7 @@ describe('SouthConnectorService', () => {
       name: 'browse an explore session',
       call: s => s.browseExplore('id1', 'sessionId', 'root'),
       method: 'PUT',
-      url: '/api/south/id1/explore/sessionId',
+      url: '/internal/api/south/id1/explore/sessionId',
       body: { parentId: 'root' },
       response: exploreBrowseResult
     },
@@ -240,7 +247,7 @@ describe('SouthConnectorService', () => {
       name: 'browse the root of an explore session',
       call: s => s.browseExplore('id1', 'sessionId', null),
       method: 'PUT',
-      url: '/api/south/id1/explore/sessionId',
+      url: '/internal/api/south/id1/explore/sessionId',
       body: { parentId: null },
       response: exploreStartResult
     },
@@ -248,7 +255,7 @@ describe('SouthConnectorService', () => {
       name: 'close an explore session',
       call: s => s.closeExplore('id1', 'sessionId'),
       method: 'DELETE',
-      url: '/api/south/id1/explore/sessionId',
+      url: '/internal/api/south/id1/explore/sessionId',
       body: null,
       response: null
     },
@@ -433,7 +440,7 @@ describe('SouthConnectorService', () => {
 
     const request = http.expectOne({
       method: 'POST',
-      url: '/api/south/id1/test/connection?southType=folder-scanner&withServerIdentity=true'
+      url: '/internal/api/south/id1/test/connection?southType=folder-scanner&withServerIdentity=true'
     });
     expect(request.request.body).toEqual(command.settings);
     expectErrorsIgnoredUnlessUnauthorized(request);
@@ -447,7 +454,10 @@ describe('SouthConnectorService', () => {
       service.testItem('id1', 'folder-scanner', 'my item', command.settings, itemCommand.settings, testingSettings)
     );
 
-    const request = http.expectOne({ method: 'POST', url: '/api/south/id1/items/test?southType=folder-scanner&itemName=my%20item' });
+    const request = http.expectOne({
+      method: 'POST',
+      url: '/internal/api/south/id1/items/test?southType=folder-scanner&itemName=my%20item'
+    });
     expect(request.request.body).toEqual({ southSettings: command.settings, itemSettings: itemCommand.settings, testingSettings });
     expectErrorsIgnoredUnlessUnauthorized(request);
     request.flush(itemTestResult);
@@ -458,7 +468,7 @@ describe('SouthConnectorService', () => {
   test('should convert items to a downloaded CSV file', async () => {
     const result = firstValueFrom(service.itemsToCsv('folder-scanner', [itemCommand], 'south.csv', ';'), { defaultValue: 'no emission' });
 
-    const request = http.expectOne({ method: 'POST', url: '/api/south/folder-scanner/items/to-csv' });
+    const request = http.expectOne({ method: 'POST', url: '/internal/api/south/folder-scanner/items/to-csv' });
     expect(request.request.responseType).toBe('blob');
     const body = formDataOf(request);
     await expect(jsonFileOf(body, 'items')).resolves.toEqual({ name: 'items.json', content: [itemCommand] });
@@ -492,7 +502,7 @@ describe('SouthConnectorService', () => {
 
     const result = firstValueFrom(service.checkImportItems('folder-scanner', [item], ['Group 1'], file, ',', deleteItemsNotPresent));
 
-    const request = http.expectOne({ method: 'POST', url: '/api/south/folder-scanner/items/import/check' });
+    const request = http.expectOne({ method: 'POST', url: '/internal/api/south/folder-scanner/items/import/check' });
     const body = formDataOf(request);
     expect(body.get('itemsToImport')).toBe(file);
     await expect(jsonFileOf(body, 'currentItems')).resolves.toEqual({ name: 'currentItems.json', content: [item] });
@@ -522,7 +532,7 @@ describe('SouthConnectorService', () => {
   test('should retrieve the identity of the server and leave the error display to the caller', async () => {
     const result = firstValueFrom(service.retrieveServerIdentity('id1', command.settings, command.type));
 
-    const request = http.expectOne({ method: 'POST', url: '/api/south/id1/test/server-identity?southType=folder-scanner' });
+    const request = http.expectOne({ method: 'POST', url: '/internal/api/south/id1/test/server-identity?southType=folder-scanner' });
     expect(request.request.body).toEqual(command.settings);
     expectErrorsIgnoredUnlessUnauthorized(request);
     request.flush(presentedServerIdentity);
@@ -533,7 +543,7 @@ describe('SouthConnectorService', () => {
   test('should get the trust in the identity of the server and only notify an expired session', async () => {
     const result = firstValueFrom(service.getServerTrust('id1'));
 
-    const request = http.expectOne({ method: 'GET', url: '/api/south/id1/server-trust' });
+    const request = http.expectOne({ method: 'GET', url: '/internal/api/south/id1/server-trust' });
     expectErrorsIgnoredUnlessUnauthorized(request);
     request.flush(serverTrustState);
 
@@ -544,7 +554,7 @@ describe('SouthConnectorService', () => {
     await expectHttp(
       http,
       service.trustServerIdentity('id1', serverIdentity.fingerprint),
-      { method: 'POST', url: '/api/south/id1/server-trust' },
+      { method: 'POST', url: '/internal/api/south/id1/server-trust' },
       { body: { fingerprint: serverIdentity.fingerprint } }
     );
   });
@@ -559,37 +569,37 @@ describe('SouthConnectorService', () => {
       {
         name: 'a connection test',
         call: s => s.testConnection('id1', command.settings, command.type),
-        url: '/api/south/id1/test/connection',
+        url: '/internal/api/south/id1/test/connection',
         params: { southType: 'folder-scanner', withServerIdentity: 'true' }
       },
       {
         name: 'an item test',
         call: s => s.testItem('id1', 'folder-scanner', 'my item', command.settings, itemCommand.settings, testingSettings),
-        url: '/api/south/id1/items/test',
+        url: '/internal/api/south/id1/items/test',
         params: { southType: 'folder-scanner', itemName: 'my item' }
       },
       {
         name: 'a discovery query',
         call: s => s.testDiscoveryQuery('id1', 'opcua', command.settings, 'SELECT *'),
-        url: '/api/south/id1/test/discovery-query',
+        url: '/internal/api/south/id1/test/discovery-query',
         params: { southType: 'opcua' }
       },
       {
         name: 'a discovery',
         call: s => s.discoverItems('id1', 'opcua', command.settings, { nodeIds: ['ns=1;s=Reactor'] }, { name: '{{path}}' }),
-        url: '/api/south/id1/test/discovered-items',
+        url: '/internal/api/south/id1/test/discovered-items',
         params: { southType: 'opcua' }
       },
       {
         name: 'an explore session',
         call: s => s.startExplore('id1', command.settings, command.type),
-        url: '/api/south/id1/explore',
+        url: '/internal/api/south/id1/explore',
         params: { southType: 'folder-scanner' }
       },
       {
         name: 'the retrieval of the identity of the server',
         call: s => s.retrieveServerIdentity('id1', command.settings, command.type),
-        url: '/api/south/id1/test/server-identity',
+        url: '/internal/api/south/id1/test/server-identity',
         params: { southType: 'folder-scanner' }
       }
     ];

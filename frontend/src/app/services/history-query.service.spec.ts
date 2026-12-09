@@ -208,7 +208,7 @@ describe('HistoryQueryService', () => {
       name: 'start an explore session',
       call: s => s.startExplore('id1', southSettings, 'folder-scanner'),
       method: 'POST',
-      url: '/api/history/id1/explore?southType=folder-scanner',
+      url: '/internal/api/history/id1/explore?southType=folder-scanner',
       body: southSettings,
       response: exploreStartResult
     },
@@ -216,7 +216,7 @@ describe('HistoryQueryService', () => {
       name: 'start an explore session with the secrets of a South connector',
       call: s => s.startExplore('id1', southSettings, 'folder-scanner', 'southId1'),
       method: 'POST',
-      url: '/api/history/id1/explore?fromSouth=southId1&southType=folder-scanner',
+      url: '/internal/api/history/id1/explore?fromSouth=southId1&southType=folder-scanner',
       body: southSettings,
       response: exploreStartResult
     },
@@ -224,7 +224,7 @@ describe('HistoryQueryService', () => {
       name: 'discover the items of checked nodes',
       call: s => s.discoverItems('id1', 'folder-scanner', southSettings, { nodeIds: ['node'] }, { name: '{{name}}' }, 'southId1'),
       method: 'POST',
-      url: '/api/history/id1/test/discovered-items?fromSouth=southId1&southType=folder-scanner',
+      url: '/internal/api/history/id1/test/discovered-items?fromSouth=southId1&southType=folder-scanner',
       body: { southSettings, discoveryScope: { nodeIds: ['node'] }, itemFieldMapping: { name: '{{name}}' } },
       response: []
     },
@@ -232,7 +232,7 @@ describe('HistoryQueryService', () => {
       name: 'discover the items of checked nodes of a history query',
       call: s => s.discoverItems('id1', 'folder-scanner', southSettings, { nodeIds: ['node'] }, { name: '{{name}}' }),
       method: 'POST',
-      url: '/api/history/id1/test/discovered-items?southType=folder-scanner',
+      url: '/internal/api/history/id1/test/discovered-items?southType=folder-scanner',
       body: { southSettings, discoveryScope: { nodeIds: ['node'] }, itemFieldMapping: { name: '{{name}}' } },
       response: []
     },
@@ -240,7 +240,7 @@ describe('HistoryQueryService', () => {
       name: 'browse an explore session',
       call: s => s.browseExplore('id1', 'sessionId', 'root'),
       method: 'PUT',
-      url: '/api/history/id1/explore/sessionId',
+      url: '/internal/api/history/id1/explore/sessionId',
       body: { parentId: 'root' },
       response: exploreBrowseResult
     },
@@ -248,7 +248,7 @@ describe('HistoryQueryService', () => {
       name: 'close an explore session',
       call: s => s.closeExplore('id1', 'sessionId'),
       method: 'DELETE',
-      url: '/api/history/id1/explore/sessionId',
+      url: '/internal/api/history/id1/explore/sessionId',
       body: null,
       response: null
     },
@@ -374,7 +374,7 @@ describe('HistoryQueryService', () => {
           maxNumberOfFilesReturned: 1000
         }),
       method: 'GET',
-      url: '/api/history/id1/cache/search?maxNumberOfFilesReturned=1000&start=2020-01-01T00:00:00.000Z&end=2021-01-01T00:00:00.000Z&nameContains=file',
+      url: '/internal/api/history/id1/cache/search?maxNumberOfFilesReturned=1000&start=2020-01-01T00:00:00.000Z&end=2021-01-01T00:00:00.000Z&nameContains=file',
       body: null,
       response: cacheSearchResult
     },
@@ -382,7 +382,7 @@ describe('HistoryQueryService', () => {
       name: 'search the cache content without optional filters',
       call: s => s.searchCacheContent('id1', { start: undefined, end: undefined, nameContains: undefined, maxNumberOfFilesReturned: 0 }),
       method: 'GET',
-      url: '/api/history/id1/cache/search?maxNumberOfFilesReturned=0',
+      url: '/internal/api/history/id1/cache/search?maxNumberOfFilesReturned=0',
       body: null,
       response: cacheSearchResult
     },
@@ -390,7 +390,7 @@ describe('HistoryQueryService', () => {
       name: 'get a cache file content',
       call: s => s.getCacheFileContent('id1', 'archive', 'file1'),
       method: 'GET',
-      url: '/api/history/id1/cache/content/file1?folder=archive',
+      url: '/internal/api/history/id1/cache/content/file1?folder=archive',
       body: null,
       response: fileCacheContent
     },
@@ -398,7 +398,7 @@ describe('HistoryQueryService', () => {
       name: 'update the cache content',
       call: s => s.updateCacheContent('id1', updateCommand),
       method: 'POST',
-      url: '/api/history/id1/cache/update',
+      url: '/internal/api/history/id1/cache/update',
       body: updateCommand,
       response: null
     }
@@ -422,25 +422,25 @@ describe('HistoryQueryService', () => {
     {
       name: 'the North connection',
       call: s => s.testNorthConnection('id1', northSettings, 'file-writer'),
-      url: '/api/history/id1/test/north?northType=file-writer&withServerIdentity=true',
+      url: '/internal/api/history/id1/test/north?northType=file-writer&withServerIdentity=true',
       body: northSettings
     },
     {
       name: 'the North connection with the secrets of a North connector',
       call: s => s.testNorthConnection('id1', northSettings, 'file-writer', 'northId1'),
-      url: '/api/history/id1/test/north?fromNorth=northId1&northType=file-writer&withServerIdentity=true',
+      url: '/internal/api/history/id1/test/north?fromNorth=northId1&northType=file-writer&withServerIdentity=true',
       body: northSettings
     },
     {
       name: 'the South connection',
       call: s => s.testSouthConnection('id1', southSettings, 'folder-scanner'),
-      url: '/api/history/id1/test/south?southType=folder-scanner&withServerIdentity=true',
+      url: '/internal/api/history/id1/test/south?southType=folder-scanner&withServerIdentity=true',
       body: southSettings
     },
     {
       name: 'the South connection with the secrets of a South connector',
       call: s => s.testSouthConnection('id1', southSettings, 'folder-scanner', 'southId1'),
-      url: '/api/history/id1/test/south?fromSouth=southId1&southType=folder-scanner&withServerIdentity=true',
+      url: '/internal/api/history/id1/test/south?fromSouth=southId1&southType=folder-scanner&withServerIdentity=true',
       body: southSettings
     }
   ])('should test $name and leave the error display to the caller', async ({ call, url, body }) => {
@@ -455,8 +455,8 @@ describe('HistoryQueryService', () => {
   });
 
   test.each([
-    { fromSouth: null, url: '/api/history/id1/test/items?southType=mysql&itemName=my%20item' },
-    { fromSouth: 'southId1', url: '/api/history/id1/test/items?fromSouth=southId1&southType=mysql&itemName=my%20item' }
+    { fromSouth: null, url: '/internal/api/history/id1/test/items?southType=mysql&itemName=my%20item' },
+    { fromSouth: 'southId1', url: '/internal/api/history/id1/test/items?fromSouth=southId1&southType=mysql&itemName=my%20item' }
   ])('should test an item (fromSouth: $fromSouth) and leave the error display to the caller', async ({ fromSouth, url }) => {
     const itemSettings = testData.south.itemCommand.settings;
 
@@ -473,7 +473,7 @@ describe('HistoryQueryService', () => {
   test('should convert items to a downloaded CSV file', async () => {
     const result = firstValueFrom(service.itemsToCsv('mssql', [itemCommand], 'history.csv', ';'), { defaultValue: 'no emission' });
 
-    const request = http.expectOne({ method: 'POST', url: '/api/history/mssql/items/to-csv' });
+    const request = http.expectOne({ method: 'POST', url: '/internal/api/history/mssql/items/to-csv' });
     expect(request.request.responseType).toBe('blob');
     const body = formDataOf(request);
     await expect(jsonFileOf(body, 'items')).resolves.toEqual({ name: 'items.json', content: [itemCommand] });
@@ -507,7 +507,7 @@ describe('HistoryQueryService', () => {
 
     const result = firstValueFrom(service.checkImportItems('mssql', [item], file, ',', deleteItemsNotPresent));
 
-    const request = http.expectOne({ method: 'POST', url: '/api/history/mssql/items/import/check' });
+    const request = http.expectOne({ method: 'POST', url: '/internal/api/history/mssql/items/import/check' });
     const body = formDataOf(request);
     expect(body.get('itemsToImport')).toBe(file);
     await expect(jsonFileOf(body, 'currentItems')).resolves.toEqual({ name: 'currentItems.json', content: [item] });
@@ -534,17 +534,17 @@ describe('HistoryQueryService', () => {
   });
 
   test.each([
-    { side: 'south' as const, fromConnector: null, url: '/api/history/id1/test/south/server-identity?southType=folder-scanner' },
+    { side: 'south' as const, fromConnector: null, url: '/internal/api/history/id1/test/south/server-identity?southType=folder-scanner' },
     {
       side: 'south' as const,
       fromConnector: 'southId1',
-      url: '/api/history/id1/test/south/server-identity?southType=folder-scanner&fromSouth=southId1'
+      url: '/internal/api/history/id1/test/south/server-identity?southType=folder-scanner&fromSouth=southId1'
     },
-    { side: 'north' as const, fromConnector: null, url: '/api/history/id1/test/north/server-identity?northType=file-writer' },
+    { side: 'north' as const, fromConnector: null, url: '/internal/api/history/id1/test/north/server-identity?northType=file-writer' },
     {
       side: 'north' as const,
       fromConnector: 'northId1',
-      url: '/api/history/id1/test/north/server-identity?northType=file-writer&fromNorth=northId1'
+      url: '/internal/api/history/id1/test/north/server-identity?northType=file-writer&fromNorth=northId1'
     }
   ])(
     'should retrieve the identity of the $side server (fromConnector: $fromConnector) and leave the error display to the caller',
@@ -568,7 +568,7 @@ describe('HistoryQueryService', () => {
     async side => {
       const result = firstValueFrom(service.getServerTrust('id1', side));
 
-      const request = http.expectOne({ method: 'GET', url: `/api/history/id1/server-trust/${side}` });
+      const request = http.expectOne({ method: 'GET', url: `/internal/api/history/id1/server-trust/${side}` });
       expectErrorsIgnoredUnlessUnauthorized(request);
       request.flush(serverTrustState);
 
@@ -580,7 +580,7 @@ describe('HistoryQueryService', () => {
     await expectHttp(
       http,
       service.trustServerIdentity('id1', side, serverIdentity.fingerprint),
-      { method: 'POST', url: `/api/history/id1/server-trust/${side}` },
+      { method: 'POST', url: `/internal/api/history/id1/server-trust/${side}` },
       { body: { fingerprint: serverIdentity.fingerprint } }
     );
   });
@@ -597,49 +597,49 @@ describe('HistoryQueryService', () => {
         name: 'a North connection test',
         target: 'history-north',
         call: s => s.testNorthConnection('id1', northSettings, 'file-writer', 'northId1'),
-        url: '/api/history/id1/test/north',
+        url: '/internal/api/history/id1/test/north',
         params: { northType: 'file-writer', fromNorth: 'northId1', withServerIdentity: 'true' }
       },
       {
         name: 'a South connection test',
         target: 'history-south',
         call: s => s.testSouthConnection('id1', southSettings, 'folder-scanner'),
-        url: '/api/history/id1/test/south',
+        url: '/internal/api/history/id1/test/south',
         params: { southType: 'folder-scanner', withServerIdentity: 'true' }
       },
       {
         name: 'the retrieval of the identity of the North server',
         target: 'history-north',
         call: s => s.retrieveServerIdentity('id1', 'north', northSettings, 'file-writer'),
-        url: '/api/history/id1/test/north/server-identity',
+        url: '/internal/api/history/id1/test/north/server-identity',
         params: { northType: 'file-writer' }
       },
       {
         name: 'the retrieval of the identity of the South server',
         target: 'history-south',
         call: s => s.retrieveServerIdentity('id1', 'south', southSettings, 'folder-scanner', 'southId1'),
-        url: '/api/history/id1/test/south/server-identity',
+        url: '/internal/api/history/id1/test/south/server-identity',
         params: { southType: 'folder-scanner', fromSouth: 'southId1' }
       },
       {
         name: 'an explore session',
         target: 'history-south',
         call: s => s.startExplore('id1', southSettings, 'folder-scanner'),
-        url: '/api/history/id1/explore',
+        url: '/internal/api/history/id1/explore',
         params: { southType: 'folder-scanner' }
       },
       {
         name: 'a discovery',
         target: 'history-south',
         call: s => s.discoverItems('id1', 'folder-scanner', southSettings, { nodeIds: ['node'] }, { name: '{{name}}' }, 'southId1'),
-        url: '/api/history/id1/test/discovered-items',
+        url: '/internal/api/history/id1/test/discovered-items',
         params: { southType: 'folder-scanner', fromSouth: 'southId1' }
       },
       {
         name: 'an item test',
         target: 'history-south',
         call: s => s.testItem('id1', null, 'mysql', 'my item', southSettings, testData.south.itemCommand.settings, testingSettings),
-        url: '/api/history/id1/test/items',
+        url: '/internal/api/history/id1/test/items',
         params: { southType: 'mysql', itemName: 'my item' }
       }
     ];

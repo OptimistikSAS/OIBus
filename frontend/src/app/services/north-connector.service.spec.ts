@@ -113,12 +113,19 @@ describe('NorthConnectorService', () => {
   const transformer = north.transformers[0];
 
   test.each<HttpCase>([
-    { name: 'get the North types', call: s => s.getNorthTypes(), method: 'GET', url: '/api/north/types', body: null, response: northTypes },
+    {
+      name: 'get the North types',
+      call: s => s.getNorthTypes(),
+      method: 'GET',
+      url: '/internal/api/north/types',
+      body: null,
+      response: northTypes
+    },
     {
       name: 'get a North manifest',
       call: s => s.getNorthManifest('console'),
       method: 'GET',
-      url: '/api/north/manifests/console',
+      url: '/internal/api/north/manifests/console',
       body: null,
       response: testData.north.manifest
     },
@@ -192,7 +199,7 @@ describe('NorthConnectorService', () => {
           maxNumberOfFilesReturned: 1000
         }),
       method: 'GET',
-      url: '/api/north/id1/cache/search?maxNumberOfFilesReturned=1000&start=2020-01-01T00:00:00.000Z&end=2021-01-01T00:00:00.000Z&nameContains=file',
+      url: '/internal/api/north/id1/cache/search?maxNumberOfFilesReturned=1000&start=2020-01-01T00:00:00.000Z&end=2021-01-01T00:00:00.000Z&nameContains=file',
       body: null,
       response: cacheSearchResult
     },
@@ -200,7 +207,7 @@ describe('NorthConnectorService', () => {
       name: 'search the cache content without optional filters',
       call: s => s.searchCacheContent('id1', { start: undefined, end: undefined, nameContains: undefined, maxNumberOfFilesReturned: 0 }),
       method: 'GET',
-      url: '/api/north/id1/cache/search?maxNumberOfFilesReturned=0',
+      url: '/internal/api/north/id1/cache/search?maxNumberOfFilesReturned=0',
       body: null,
       response: cacheSearchResult
     },
@@ -208,7 +215,7 @@ describe('NorthConnectorService', () => {
       name: 'get a cache file content',
       call: s => s.getCacheFileContent('id1', 'cache', 'file1'),
       method: 'GET',
-      url: '/api/north/id1/cache/content/file1?folder=cache',
+      url: '/internal/api/north/id1/cache/content/file1?folder=cache',
       body: null,
       response: fileCacheContent
     },
@@ -216,7 +223,7 @@ describe('NorthConnectorService', () => {
       name: 'update the cache content',
       call: s => s.updateCacheContent('id1', updateCommand),
       method: 'POST',
-      url: '/api/north/id1/cache/update',
+      url: '/internal/api/north/id1/cache/update',
       body: updateCommand,
       response: null
     }
@@ -239,7 +246,10 @@ describe('NorthConnectorService', () => {
   test('should test a North connection and leave the error display to the caller', async () => {
     const result = firstValueFrom(service.testConnection('id1', command.settings, command.type));
 
-    const request = http.expectOne({ method: 'POST', url: '/api/north/id1/test/connection?northType=file-writer&withServerIdentity=true' });
+    const request = http.expectOne({
+      method: 'POST',
+      url: '/internal/api/north/id1/test/connection?northType=file-writer&withServerIdentity=true'
+    });
     expect(request.request.body).toEqual(command.settings);
     expectErrorsIgnoredUnlessUnauthorized(request);
     request.flush(connectionTestResult);
@@ -250,7 +260,7 @@ describe('NorthConnectorService', () => {
   test('should retrieve the identity of the server and leave the error display to the caller', async () => {
     const result = firstValueFrom(service.retrieveServerIdentity('id1', command.settings, command.type));
 
-    const request = http.expectOne({ method: 'POST', url: '/api/north/id1/test/server-identity?northType=file-writer' });
+    const request = http.expectOne({ method: 'POST', url: '/internal/api/north/id1/test/server-identity?northType=file-writer' });
     expect(request.request.body).toEqual(command.settings);
     expectErrorsIgnoredUnlessUnauthorized(request);
     request.flush(presentedServerIdentity);
@@ -261,7 +271,7 @@ describe('NorthConnectorService', () => {
   test('should get the trust in the identity of the server and only notify an expired session', async () => {
     const result = firstValueFrom(service.getServerTrust('id1'));
 
-    const request = http.expectOne({ method: 'GET', url: '/api/north/id1/server-trust' });
+    const request = http.expectOne({ method: 'GET', url: '/internal/api/north/id1/server-trust' });
     expectErrorsIgnoredUnlessUnauthorized(request);
     request.flush(serverTrustState);
 
@@ -272,7 +282,7 @@ describe('NorthConnectorService', () => {
     await expectHttp(
       http,
       service.trustServerIdentity('id1', serverIdentity.fingerprint),
-      { method: 'POST', url: '/api/north/id1/server-trust' },
+      { method: 'POST', url: '/internal/api/north/id1/server-trust' },
       { body: { fingerprint: serverIdentity.fingerprint } }
     );
   });
@@ -287,13 +297,13 @@ describe('NorthConnectorService', () => {
       {
         name: 'a connection test',
         call: s => s.testConnection('id1', command.settings, command.type),
-        url: '/api/north/id1/test/connection',
+        url: '/internal/api/north/id1/test/connection',
         params: { northType: 'file-writer', withServerIdentity: 'true' }
       },
       {
         name: 'the retrieval of the identity of the server',
         call: s => s.retrieveServerIdentity('id1', command.settings, command.type),
-        url: '/api/north/id1/test/server-identity',
+        url: '/internal/api/north/id1/test/server-identity',
         params: { northType: 'file-writer' }
       }
     ];

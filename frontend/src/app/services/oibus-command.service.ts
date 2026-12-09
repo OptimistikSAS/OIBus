@@ -20,12 +20,12 @@ export class OibusCommandService {
     if (searchParams.status) {
       params['status'] = searchParams.status;
     }
-    return this.http.get<Page<OIBusCommandDTO>>('/api/oianalytics/commands/search', {
+    return this.http.get<Page<OIBusCommandDTO>>('/internal/api/oianalytics/commands/search', {
       params: params
     });
   }
 
   delete(command: OIBusCommandDTO): Observable<void> {
-    return this.http.delete<void>(`/api/oianalytics/commands/${command.id}`);
+    return this.http.delete<void>(`/internal/api/oianalytics/commands/${command.id}`);
   }
 }

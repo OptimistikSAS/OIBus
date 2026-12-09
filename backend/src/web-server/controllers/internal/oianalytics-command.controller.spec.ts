@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { before, beforeEach, describe, it, mock } from 'node:test';
 
-import { createPageFromArray } from '../../../shared/model/common/types';
-import type { CommandSearchParam } from '../../../shared/model/oia/command.model';
+import { createPageFromArray } from '../../../../shared/model/common/types';
+import type { CommandSearchParam } from '../../../../shared/model/oia/command.model';
 
-import type OIAnalyticsCommandService from '../../service/oia/oianalytics-command.service';
-import testData from '../../tests/utils/test-data';
-import type { Mocked } from '../../tests/utils/test-utils';
-import { createMock, createMockServices, mockModule, reloadModule } from '../../tests/utils/test-utils';
-import type { CustomExpressRequest } from '../express';
+import type OIAnalyticsCommandService from '../../../service/oia/oianalytics-command.service';
+import testData from '../../../tests/utils/test-data';
+import type { Mocked } from '../../../tests/utils/test-utils';
+import { createMock, createMockServices, mockModule, reloadModule } from '../../../tests/utils/test-utils';
+import type { CustomExpressRequest } from '../../express';
 import type { OIAnalyticsCommandController as OIAnalyticsCommandControllerShape } from './oianalytics-command.controller';
 
 const nodeRequire = require;
@@ -18,7 +18,7 @@ let OIAnalyticsCommandController: typeof OIAnalyticsCommandControllerShape;
 
 before(() => {
   mockCommandServiceModule = { toOIBusCommandDTO: mock.fn((command: unknown) => command) };
-  mockModule(nodeRequire, '../../service/oia/oianalytics-command.service', mockCommandServiceModule);
+  mockModule(nodeRequire, '../../../service/oia/oianalytics-command.service', mockCommandServiceModule);
   const mod = reloadModule<{ OIAnalyticsCommandController: typeof OIAnalyticsCommandControllerShape }>(
     nodeRequire,
     './oianalytics-command.controller'

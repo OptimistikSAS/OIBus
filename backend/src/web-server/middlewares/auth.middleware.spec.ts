@@ -123,12 +123,12 @@ describe('authMiddleware', () => {
       assert.strictEqual(mockNext.mock.calls.length, 1);
     });
 
-    it('should return JWT token for valid credentials on /api/users/authentication', async () => {
+    it('should return JWT token for valid credentials on /internal/api/users/authentication', async () => {
       userService.getHashedPasswordByLogin.mock.mockImplementation(() => HASHED);
       userService.verifyPassword.mock.mockImplementation(async () => true);
       const signMock = mock.method(jwt, 'sign', () => 'fake-jwt-token');
 
-      const { res } = await run('/api/users/authentication', { authorization: basicAuthHeader('alice', 'secret') });
+      const { res } = await run('/internal/api/users/authentication', { authorization: basicAuthHeader('alice', 'secret') });
 
       assert.strictEqual(res.status.mock.calls[0].arguments[0], 200);
       assert.deepStrictEqual(res.json.mock.calls[0].arguments[0], { access_token: 'fake-jwt-token' });
@@ -141,7 +141,7 @@ describe('authMiddleware', () => {
       userService.verifyPassword.mock.mockImplementation(async () => true);
       const signMock = mock.method(jwt, 'sign', () => 'fake-jwt-token');
 
-      await run('/api/users/authentication', { authorization: basicAuthHeader('alice', 'secret') });
+      await run('/internal/api/users/authentication', { authorization: basicAuthHeader('alice', 'secret') });
 
       assert.deepStrictEqual(signMock.mock.calls[0].arguments[0], { login: 'alice', passwordFingerprint: FINGERPRINT });
       assert.strictEqual(FINGERPRINT, crypto.createHash('sha256').update(HASHED).digest('base64url'));
@@ -153,36 +153,36 @@ describe('authMiddleware', () => {
       const signMock = mock.method(jwt, 'sign', () => 'fake-jwt-token');
       oIBusService.getEngineSettings.mock.mockImplementation(() => ({ webServer: { authTokenDuration: '1h' } }) as EngineSettings);
 
-      await run('/api/users/authentication', { authorization: basicAuthHeader('alice', 'secret') });
+      await run('/internal/api/users/authentication', { authorization: basicAuthHeader('alice', 'secret') });
 
       assert.strictEqual((signMock.mock.calls[0].arguments[2] as { expiresIn: string }).expiresIn, '1h');
     });
 
-    it('should return user for valid credentials on /api/users/current-user', async () => {
+    it('should return user for valid credentials on /internal/api/users/current-user', async () => {
       userService.getHashedPasswordByLogin.mock.mockImplementation(() => HASHED);
       userService.findByLogin.mock.mockImplementation(() => FAKE_USER);
       userService.verifyPassword.mock.mockImplementation(async () => true);
 
-      const { res } = await run('/api/users/current-user', { authorization: basicAuthHeader('alice', 'secret') });
+      const { res } = await run('/internal/api/users/current-user', { authorization: basicAuthHeader('alice', 'secret') });
 
       assert.strictEqual(res.status.mock.calls[0].arguments[0], 200);
       assert.deepStrictEqual(res.json.mock.calls[0].arguments[0], FAKE_USER);
     });
 
-    it('should return 404 when user not found on /api/users/current-user', async () => {
+    it('should return 404 when user not found on /internal/api/users/current-user', async () => {
       userService.getHashedPasswordByLogin.mock.mockImplementation(() => HASHED);
       userService.findByLogin.mock.mockImplementation(() => null as unknown as User);
       userService.verifyPassword.mock.mockImplementation(async () => true);
 
-      const { res } = await run('/api/users/current-user', { authorization: basicAuthHeader('alice', 'secret') });
+      const { res } = await run('/internal/api/users/current-user', { authorization: basicAuthHeader('alice', 'secret') });
 
       assert.strictEqual(res.status.mock.calls[0].arguments[0], 404);
     });
 
-    it('should use 403 and no WWW-Authenticate on /api/users/authentication failure', async () => {
+    it('should use 403 and no WWW-Authenticate on /internal/api/users/authentication failure', async () => {
       userService.verifyPassword.mock.mockImplementation(async () => false);
 
-      const { res } = await run('/api/users/authentication', { authorization: basicAuthHeader('alice', 'secret') });
+      const { res } = await run('/internal/api/users/authentication', { authorization: basicAuthHeader('alice', 'secret') });
 
       assert.strictEqual(res.status.mock.calls[0].arguments[0], 403);
       assert.strictEqual(res.removeHeader.mock.calls.length, 1);
@@ -226,7 +226,7 @@ describe('authMiddleware', () => {
     });
 
     it('should return the current user who must change their password', async () => {
-      const { res } = await run('/api/users/current-user', { authorization: bearerHeader('token') });
+      const { res } = await run('/internal/api/users/current-user', { authorization: bearerHeader('token') });
 
       assert.deepStrictEqual(res.json.mock.calls[0].arguments[0], MUST_CHANGE_USER);
     });
@@ -279,7 +279,7 @@ describe('authMiddleware', () => {
       userService.findByLogin.mock.mockImplementation(() => FAKE_USER);
       userService.verifyPassword.mock.mockImplementation(async () => true);
 
-      const { res } = await run('/api/users/authentication', { authorization: basicAuthHeader('alice', 'secret') });
+      const { res } = await run('/internal/api/users/authentication', { authorization: basicAuthHeader('alice', 'secret') });
       const token = (res.json.mock.calls[0].arguments[0] as { access_token: string }).access_token;
       assert.ok(!Buffer.from(token.split('.')[1], 'base64url').toString().includes(HASHED));
 

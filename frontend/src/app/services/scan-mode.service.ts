@@ -37,7 +37,7 @@ export class ScanModeService {
    * What uses the scan modes: the souths (their items, groups and workflows), the norths and the history queries
    */
   listUsages(): Observable<Array<ScanModeUsage>> {
-    return this.http.get<Array<ScanModeUsage>>(`/api/scan-modes/usages`);
+    return this.http.get<Array<ScanModeUsage>>(`/internal/api/scan-modes/usages`);
   }
 
   /**
@@ -45,7 +45,7 @@ export class ScanModeService {
    * @param count - how many executions for each scan mode
    */
   listNextExecutions(count: number): Observable<Array<ScanModeNextExecutionsDTO>> {
-    return this.http.get<Array<ScanModeNextExecutionsDTO>>(`/api/scan-modes/next-executions`, { params: { count } });
+    return this.http.get<Array<ScanModeNextExecutionsDTO>>(`/internal/api/scan-modes/next-executions`, { params: { count } });
   }
 
   /**
@@ -105,6 +105,6 @@ export class ScanModeService {
    * @param cron - the cron expression to verify
    */
   verifyCron(cron: string): Observable<ValidatedCronExpression> {
-    return this.http.post<ValidatedCronExpression>(`/api/scan-modes/verify`, { cron });
+    return this.http.post<ValidatedCronExpression>(`/internal/api/scan-modes/verify`, { cron });
   }
 }

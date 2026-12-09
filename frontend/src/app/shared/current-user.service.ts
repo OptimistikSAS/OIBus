@@ -44,7 +44,7 @@ export class CurrentUserService {
   }
 
   retrieveConnection(): Observable<UserDTO | null> {
-    return this.http.get<UserDTO>('/api/users/current-user').pipe(
+    return this.http.get<UserDTO>('/internal/api/users/current-user').pipe(
       catchError((error: HttpErrorResponse) => {
         if (error.status === 403) {
           // Triggered when password is reset or token expired
@@ -69,7 +69,7 @@ export class CurrentUserService {
     const credentials = window.btoa(`${login}:${password}`);
     const headers = { authorization: `Basic ${credentials}` };
     const context = ignoreErrorIfStatusIs(HttpStatusCode.Forbidden, HttpStatusCode.Unauthorized);
-    return this.http.post<Token>('/api/users/authentication', null, { headers, context }).pipe(
+    return this.http.post<Token>('/internal/api/users/authentication', null, { headers, context }).pipe(
       switchMap(token => {
         this.windowService.setStorageItem('oibus-token', token.access_token);
         this.currentUser$ = this.retrieveConnection();

@@ -25,26 +25,30 @@ export class MetricsHistoryService {
   private readonly http = inject(HttpClient);
 
   getEngineMetrics(range: MetricsTimeRange): Observable<MetricsHistoryDTO<EngineMetricsPeriodDTO>> {
-    return this.http.get<MetricsHistoryDTO<EngineMetricsPeriodDTO>>('/api/metrics-history/engine', { params: { ...range } });
+    return this.http.get<MetricsHistoryDTO<EngineMetricsPeriodDTO>>('/internal/api/metrics-history/engine', { params: { ...range } });
   }
 
   /** The warnings and errors of the scopes given, of all of them when none is */
   getLogCounts(range: MetricsTimeRange, scopeIds: Array<string> = []): Observable<MetricsHistoryDTO<LogCountsPeriodDTO>> {
-    return this.http.get<MetricsHistoryDTO<LogCountsPeriodDTO>>('/api/metrics-history/logs', {
+    return this.http.get<MetricsHistoryDTO<LogCountsPeriodDTO>>('/internal/api/metrics-history/logs', {
       params: toParams(range, 'scopeIds', scopeIds)
     });
   }
 
   getSouthMetrics(range: MetricsTimeRange, ids: Array<string> = []): Observable<MetricsHistoryDTO<SouthMetricsPeriodDTO>> {
-    return this.http.get<MetricsHistoryDTO<SouthMetricsPeriodDTO>>('/api/metrics-history/south', { params: toParams(range, 'ids', ids) });
+    return this.http.get<MetricsHistoryDTO<SouthMetricsPeriodDTO>>('/internal/api/metrics-history/south', {
+      params: toParams(range, 'ids', ids)
+    });
   }
 
   getNorthMetrics(range: MetricsTimeRange, ids: Array<string> = []): Observable<MetricsHistoryDTO<NorthMetricsPeriodDTO>> {
-    return this.http.get<MetricsHistoryDTO<NorthMetricsPeriodDTO>>('/api/metrics-history/north', { params: toParams(range, 'ids', ids) });
+    return this.http.get<MetricsHistoryDTO<NorthMetricsPeriodDTO>>('/internal/api/metrics-history/north', {
+      params: toParams(range, 'ids', ids)
+    });
   }
 
   getHistoryQueryMetrics(range: MetricsTimeRange, ids: Array<string> = []): Observable<MetricsHistoryDTO<HistoryQueryMetricsPeriodDTO>> {
-    return this.http.get<MetricsHistoryDTO<HistoryQueryMetricsPeriodDTO>>('/api/metrics-history/history-queries', {
+    return this.http.get<MetricsHistoryDTO<HistoryQueryMetricsPeriodDTO>>('/internal/api/metrics-history/history-queries', {
       params: toParams(range, 'ids', ids)
     });
   }

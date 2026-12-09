@@ -35,7 +35,7 @@ describe('OibusCommandService', () => {
         start: undefined,
         end: undefined
       }),
-      { method: 'GET', url: '/api/oianalytics/commands/search?page=1&types=update-version&status=COMPLETED&status=CANCELLED' },
+      { method: 'GET', url: '/internal/api/oianalytics/commands/search?page=1&types=update-version&status=COMPLETED&status=CANCELLED' },
       { response: commands }
     );
 
@@ -46,7 +46,7 @@ describe('OibusCommandService', () => {
     const result = await expectHttp(
       http,
       service.search({ page: 0, types: [], status: [], ack: undefined, start: undefined, end: undefined }),
-      { method: 'GET', url: '/api/oianalytics/commands/search?page=0' },
+      { method: 'GET', url: '/internal/api/oianalytics/commands/search?page=0' },
       { response: commands }
     );
 
@@ -56,7 +56,10 @@ describe('OibusCommandService', () => {
   test('should delete a command', async () => {
     const command = testData.oIAnalytics.commands.oIBusList[0];
 
-    const result = await expectHttp(http, service.delete(command), { method: 'DELETE', url: `/api/oianalytics/commands/${command.id}` });
+    const result = await expectHttp(http, service.delete(command), {
+      method: 'DELETE',
+      url: `/internal/api/oianalytics/commands/${command.id}`
+    });
 
     expect(result).toBeNull();
   });

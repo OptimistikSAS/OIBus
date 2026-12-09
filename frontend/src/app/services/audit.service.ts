@@ -46,13 +46,13 @@ export class AuditService {
     if (searchParams.end) {
       params['end'] = searchParams.end;
     }
-    return this.http.get<Page<AuditLogDTO>>('/api/audit', { params });
+    return this.http.get<Page<AuditLogDTO>>('/internal/api/audit', { params });
   }
 
   /**
    * Retrieve the full audit history for a single entity
    */
   getHistory(entityType: AuditEntityType, entityId: string): Observable<Array<AuditLogDTO>> {
-    return this.http.get<Array<AuditLogDTO>>(`/api/audit/${entityType}/${entityId}`);
+    return this.http.get<Array<AuditLogDTO>>(`/internal/api/audit/${entityType}/${entityId}`);
   }
 }

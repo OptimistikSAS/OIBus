@@ -37,7 +37,7 @@ export function ignoreErrorIfStatusIs(...statusCodes: Array<HttpStatusCode>) {
  * which must not notify the user on every failed tick but must still handle an expired session
  * ```
  * const context = ignoreErrorUnlessStatusIs(HttpStatusCode.Unauthorized);
- * return this.http.get('/api/engine/metrics', { context });
+ * return this.http.get('/internal/api/engine/metrics', { context });
  * ```
  */
 export function ignoreErrorUnlessStatusIs(...statusCodes: Array<HttpStatusCode>) {

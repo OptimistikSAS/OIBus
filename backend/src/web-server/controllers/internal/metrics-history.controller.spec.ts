@@ -3,10 +3,10 @@ import { before, beforeEach, describe, it } from 'node:test';
 
 import type express from 'express';
 
-import type MetricsHistoryReadService from '../../service/metrics-history-read.service';
-import type { Mocked } from '../../tests/utils/test-utils';
-import { createMock, createMockServices, reloadModule } from '../../tests/utils/test-utils';
-import type { CustomExpressRequest } from '../express';
+import type MetricsHistoryReadService from '../../../service/metrics-history-read.service';
+import type { Mocked } from '../../../tests/utils/test-utils';
+import { createMock, createMockServices, reloadModule } from '../../../tests/utils/test-utils';
+import type { CustomExpressRequest } from '../../express';
 import type { MetricsHistoryController as MetricsHistoryControllerShape } from './metrics-history.controller';
 
 const nodeRequire = require;

@@ -1,13 +1,13 @@
-import { Controller, Delete, Get, Path, Query, Request, Route, SuccessResponse, Tags } from '@tsoa/runtime';
+import { Controller, Delete, Get, Hidden, Path, Query, Request, Route, SuccessResponse } from '@tsoa/runtime';
 
-import type { Instant, Page } from '../../../shared/model/common/types';
-import type { CommandSearchParam, OIBusCommandDTO, OIBusCommandStatus, OIBusCommandType } from '../../../shared/model/oia/command.model';
+import type { Instant, Page } from '../../../../shared/model/common/types';
+import type { CommandSearchParam, OIBusCommandDTO, OIBusCommandStatus, OIBusCommandType } from '../../../../shared/model/oia/command.model';
 
-import { toOIBusCommandDTO } from '../../service/oia/oianalytics-command.service';
-import type { CustomExpressRequest } from '../express';
+import { toOIBusCommandDTO } from '../../../service/oia/oianalytics-command.service';
+import type { CustomExpressRequest } from '../../express';
 
-@Route('/api/oianalytics/commands')
-@Tags('OIAnalytics Commands')
+@Route('/internal/api/oianalytics/commands')
+@Hidden()
 /**
  * OIAnalytics Command Management API
  * @description Endpoints for managing OIAnalytics commands and their execution status

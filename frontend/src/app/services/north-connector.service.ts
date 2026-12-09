@@ -36,14 +36,14 @@ export class NorthConnectorService {
    * Get North connectors types
    */
   getNorthTypes(): Observable<Array<NorthType>> {
-    return this.http.get<Array<NorthType>>(`/api/north/types`);
+    return this.http.get<Array<NorthType>>(`/internal/api/north/types`);
   }
 
   /**
    * Get a North connectors manifest
    */
   getNorthManifest(type: OIBusNorthType): Observable<NorthConnectorManifest> {
-    return this.http.get<NorthConnectorManifest>(`/api/north/manifests/${type}`);
+    return this.http.get<NorthConnectorManifest>(`/internal/api/north/manifests/${type}`);
   }
 
   /**
@@ -120,7 +120,7 @@ export class NorthConnectorService {
   }
 
   testConnection(northId: string, settings: NorthSettings, northType: OIBusNorthType): Observable<OIBusConnectionTestResult> {
-    return this.http.post<OIBusConnectionTestResult>(`/api/north/${northId}/test/connection`, settings, {
+    return this.http.post<OIBusConnectionTestResult>(`/internal/api/north/${northId}/test/connection`, settings, {
       // the identity of a server not trusted is shown, for the user to review and trust it
       params: this.formServerTrust.withTrustedFingerprint('north', { northType, withServerIdentity: 'true' }),
       // the test connection modal already displays the error inline, so skip the global error notification
@@ -133,7 +133,7 @@ export class NorthConnectorService {
    * (by the connector, or in its form), without connecting further: null when the connector does not check it
    */
   retrieveServerIdentity(northId: string, settings: NorthSettings, northType: OIBusNorthType): Observable<PresentedServerIdentity | null> {
-    return this.http.post<PresentedServerIdentity | null>(`/api/north/${northId}/test/server-identity`, settings, {
+    return this.http.post<PresentedServerIdentity | null>(`/internal/api/north/${northId}/test/server-identity`, settings, {
       params: this.formServerTrust.withTrustedFingerprint('north', { northType }),
       // a server which cannot be reached does not prevent saving or starting the connector
       context: new HttpContext().set(SHOULD_IGNORE_ERROR_PREDICATE, error => error.status !== HttpStatusCode.Unauthorized)
@@ -145,7 +145,7 @@ export class NorthConnectorService {
    * an expired session is notified
    */
   getServerTrust(northId: string): Observable<ServerTrustStateDTO> {
-    return this.http.get<ServerTrustStateDTO>(`/api/north/${northId}/server-trust`, {
+    return this.http.get<ServerTrustStateDTO>(`/internal/api/north/${northId}/server-trust`, {
       context: ignoreErrorUnlessStatusIs(HttpStatusCode.Unauthorized)
     });
   }
@@ -153,7 +153,7 @@ export class NorthConnectorService {
   /** Trust the identity the server of the North presents (with this fingerprint), and restart the connector */
   trustServerIdentity(northId: string, fingerprint: string): Observable<void> {
     return this.http
-      .post<void>(`/api/north/${northId}/server-trust`, { fingerprint })
+      .post<void>(`/internal/api/north/${northId}/server-trust`, { fingerprint })
       .pipe(tap(() => this.certificateService.refreshList()));
   }
 
@@ -194,14 +194,14 @@ export class NorthConnectorService {
     if (searchParams.nameContains) {
       params['nameContains'] = searchParams.nameContains;
     }
-    return this.http.get<CacheSearchResult>(`/api/north/${northId}/cache/search`, { params });
+    return this.http.get<CacheSearchResult>(`/internal/api/north/${northId}/cache/search`, { params });
   }
 
   /**
    * Retrieve file content from north cache
    */
   getCacheFileContent(northId: string, folder: DataFolderType, filename: string): Observable<FileCacheContent> {
-    return this.http.get<FileCacheContent>(`/api/north/${northId}/cache/content/${filename}`, {
+    return this.http.get<FileCacheContent>(`/internal/api/north/${northId}/cache/content/${filename}`, {
       params: {
         folder
       }
@@ -212,6 +212,6 @@ export class NorthConnectorService {
    * Update north cache content by moving or removing files from cache, archive and error folders
    */
   updateCacheContent(northId: string, updateCommand: CacheContentUpdateCommand): Observable<void> {
-    return this.http.post<void>(`/api/north/${northId}/cache/update`, updateCommand);
+    return this.http.post<void>(`/internal/api/north/${northId}/cache/update`, updateCommand);
   }
 }

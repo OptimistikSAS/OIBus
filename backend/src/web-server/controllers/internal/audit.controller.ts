@@ -1,10 +1,10 @@
-import { Controller, Get, Path, Query, Request, Route, Tags } from '@tsoa/runtime';
+import { Controller, Get, Hidden, Path, Query, Request, Route } from '@tsoa/runtime';
 
-import type { AuditLogDTO } from '../../../shared/model/api/audit.model';
-import type { Page, UserInfo } from '../../../shared/model/common/types';
+import type { AuditLogDTO } from '../../../../shared/model/api/audit.model';
+import type { Page, UserInfo } from '../../../../shared/model/common/types';
 
-import type { AuditAction, AuditEntityInfo, AuditEntityType, AuditLog, AuditSearchParam } from '../../model/audit.model';
-import type { CustomExpressRequest } from '../express';
+import type { AuditAction, AuditEntityInfo, AuditEntityType, AuditLog, AuditSearchParam } from '../../../model/audit.model';
+import type { CustomExpressRequest } from '../../express';
 
 /**
  * Maps an internal AuditLog to its DTO representation.
@@ -42,8 +42,8 @@ function buildMapper(request: CustomExpressRequest): (auditLog: AuditLog) => Aud
   return auditLog => toAuditLogDTO(auditLog, getEntityInfo, getUserInfo);
 }
 
-@Route('/api/audit')
-@Tags('Audit')
+@Route('/internal/api/audit')
+@Hidden()
 /**
  * Audit Trail API
  * @description Endpoints for searching and consulting the audit trail recorded against configuration changes

@@ -49,7 +49,7 @@ describe('AuditService', () => {
         end: '2023-01-02T00:00:00.000Z'
       }),
       {
-        url: '/api/audit?page=1&entityType=south_connector&entityId=entityId1&action=CREATE&start=2023-01-01T00:00:00.000Z&end=2023-01-02T00:00:00.000Z',
+        url: '/internal/api/audit?page=1&entityType=south_connector&entityId=entityId1&action=CREATE&start=2023-01-01T00:00:00.000Z&end=2023-01-02T00:00:00.000Z',
         method: 'GET'
       },
       { response: auditLogs }
@@ -61,7 +61,12 @@ describe('AuditService', () => {
   test('should search audit logs without optional filters', async () => {
     const auditLogs = toPage<AuditLogDTO>([]);
 
-    const result = await expectHttp(http, service.search({}), { url: '/api/audit?page=0', method: 'GET' }, { response: auditLogs });
+    const result = await expectHttp(
+      http,
+      service.search({}),
+      { url: '/internal/api/audit?page=0', method: 'GET' },
+      { response: auditLogs }
+    );
 
     expect(result).toEqual(auditLogs);
   });
@@ -70,7 +75,7 @@ describe('AuditService', () => {
     const result = await expectHttp(
       http,
       service.getHistory('south_connector', 'entityId1'),
-      { url: '/api/audit/south_connector/entityId1', method: 'GET' },
+      { url: '/internal/api/audit/south_connector/entityId1', method: 'GET' },
       { response: [auditLog] }
     );
 

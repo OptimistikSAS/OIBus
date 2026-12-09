@@ -1,24 +1,18 @@
-import { Body, Controller, Get, Post, Put, Query, Request, Route, SuccessResponse, Tags } from '@tsoa/runtime';
+import { Body, Controller, Get, Post, Put, Request, Route, SuccessResponse, Tags } from '@tsoa/runtime';
 
 import type {
-  DataFlowLinkDTO,
   EngineGeneralCommandDTO,
   EngineLoggerCommandDTO,
-  EngineMemoryDumpDTO,
   EngineProxyCommandDTO,
   EngineSettingsCommandDTO,
   EngineSettingsDTO,
   EngineSettingsUpdateResultDTO,
   EngineTransformationCommandDTO,
   EngineWebServerCommandDTO,
-  HomeMetrics,
   OIBusInfo
 } from '../../../shared/model/api/engine.model';
-import type { ServerIdentityReviewDTO } from '../../../shared/model/api/server-identity.model';
-import type { EngineMetrics, OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
 import type { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
 
-import { OIBusTestingError, OIBusValidationError } from '../../model/types';
 import { toEngineSettingsDTO, UPSTREAM_PROXY_CERTIFICATE_NAME } from '../../service/oibus.service';
 import type { CustomExpressRequest } from '../express';
 
@@ -120,28 +114,6 @@ export class EngineController extends Controller {
   }
 
   /**
-   * Tests the connection to the upstream proxy of the forward proxy settings (not saved yet). With an `https://` upstream
-   * proxy, the result carries the identity it presents when its certificate does not validate, and the connection is only
-   * tested further when it does. Nothing is sent to the upstream proxy, its credentials included.
-   * @summary Test the connection to the upstream proxy
-   * @param {EngineProxyCommandDTO} command.body.required - Proxy settings to test
-   * @param withServerIdentity Whether to return the identity of the upstream proxy when its certificate does not validate,
-   * for the user to review it, instead of failing
-   */
-  @Post('/engine/proxy/test-upstream')
-  async testUpstreamProxy(
-    @Body() command: EngineProxyCommandDTO,
-    @Request() request: CustomExpressRequest,
-    @Query() withServerIdentity?: boolean
-  ): Promise<OIBusConnectionTestResult> {
-    try {
-      return await request.services.oIBusService.testUpstreamProxy(command, withServerIdentity ?? false);
-    } catch (error: unknown) {
-      throw error instanceof OIBusValidationError ? error : new OIBusTestingError((error as Error).message);
-    }
-  }
-
-  /**
    * Updates only the logging parameters
    * @summary Update logger settings
    * @param {EngineLoggerCommandDTO} command.body.required - Logger settings to update
@@ -153,61 +125,6 @@ export class EngineController extends Controller {
   }
 
   /**
-   * Returns the current metrics of the OIBus engine (CPU, memory, uptime), refreshed every second
-   * @summary Retrieve engine metrics
-   * @returns {EngineMetrics} The engine metrics
-   */
-  @Get('/engine/metrics')
-  getEngineMetrics(@Request() request: CustomExpressRequest): EngineMetrics {
-    return request.services.oIBusService.getEngineMetrics();
-  }
-
-  /**
-   * Returns the metrics displayed on the home page: the engine metrics and the metrics of every north and south connector
-   * @summary Retrieve home page metrics
-   * @returns {HomeMetrics} The engine, north and south connector metrics
-   */
-  @Get('/engine/home-metrics')
-  getHomeMetrics(@Request() request: CustomExpressRequest): HomeMetrics {
-    return request.services.oIBusService.getHomeMetrics();
-  }
-
-  /**
-   * Returns the data flow displayed on the home page: for each north connector, enabled or not, the sources it takes data
-   * from through its transformers and, for a south connector, the number of its enabled items whose data the north takes. The
-   * content endpoints are left out when disabled, and the OIAnalytics setpoints when OIBus is not registered or does not allow
-   * the setpoint commands
-   * @summary Retrieve the data flow from the souths to the norths
-   * @returns {Array<DataFlowLinkDTO>} One link per north connector and source of its transformers
-   */
-  @Get('/engine/data-flow')
-  getDataFlow(@Request() request: CustomExpressRequest): Array<DataFlowLinkDTO> {
-    return request.services.oIBusService.getDataFlow();
-  }
-
-  /**
-   * Returns the connectors, the sides of the history queries and the registration with OIAnalytics refusing their server,
-   * which presented an identity not trusted at their last connection: each awaits a user to review this identity and trust it
-   * @summary Retrieve the server identities to review
-   * @returns {Array<ServerIdentityReviewDTO>} What refuses its server until its identity is reviewed and trusted
-   */
-  @Get('/engine/server-identity-reviews')
-  getServerIdentityReviews(@Request() request: CustomExpressRequest): Array<ServerIdentityReviewDTO> {
-    return request.services.oIBusService.getServerIdentityReviews();
-  }
-
-  /**
-   * Resets all metrics collected by the OIBus engine
-   * @summary Reset metrics
-   */
-  @Post('/engine/metrics/reset')
-  @SuccessResponse(204, 'Engine metrics reset successfully')
-  async resetEngineMetrics(@Request() request: CustomExpressRequest): Promise<void> {
-    const oIBusService = request.services.oIBusService;
-    await oIBusService.resetEngineMetrics();
-  }
-
-  /**
    * Restarts the OIBus process
    * @summary Restart OIBus process
    */
@@ -216,19 +133,6 @@ export class EngineController extends Controller {
   async restart(@Request() request: CustomExpressRequest): Promise<void> {
     const oIBusService = request.services.oIBusService;
     await oIBusService.restart();
-  }
-
-  /**
-   * Writes a heap snapshot of the OIBus process memory in the data folder.
-   * The whole process is blocked while the snapshot is written, which may disrupt data flows
-   * @summary Dump OIBus memory
-   * @returns {EngineMemoryDumpDTO} The name of the heap snapshot file written in the data folder
-   */
-  @Post('/engine/memory-dump')
-  @SuccessResponse(200, 'Memory dump written successfully')
-  dumpMemory(@Request() request: CustomExpressRequest): EngineMemoryDumpDTO {
-    const oIBusService = request.services.oIBusService;
-    return oIBusService.dumpMemory();
   }
 
   /**

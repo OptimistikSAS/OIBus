@@ -46,7 +46,7 @@ describe('CurrentUserService', () => {
     const service = TestBed.inject(CurrentUserService);
 
     const first = firstValueFrom(service.get());
-    http.expectOne({ method: 'GET', url: '/api/users/current-user' }).flush(user);
+    http.expectOne({ method: 'GET', url: '/internal/api/users/current-user' }).flush(user);
     await expect(first).resolves.toEqual(user);
 
     // the user is cached
@@ -58,7 +58,7 @@ describe('CurrentUserService', () => {
     const service = TestBed.inject(CurrentUserService);
 
     const result = firstValueFrom(service.get());
-    http.expectOne('/api/users/current-user').flush(null, { status: 403, statusText: 'Forbidden' });
+    http.expectOne('/internal/api/users/current-user').flush(null, { status: 403, statusText: 'Forbidden' });
 
     await expect(result).resolves.toBeNull();
     expect(windowService.removeStorageItem).toHaveBeenCalledWith('oibus-token');
@@ -70,7 +70,7 @@ describe('CurrentUserService', () => {
     const service = TestBed.inject(CurrentUserService);
 
     const result = firstValueFrom(service.get());
-    http.expectOne('/api/users/current-user').flush(null, { status: 500, statusText: 'Server Error' });
+    http.expectOne('/internal/api/users/current-user').flush(null, { status: 500, statusText: 'Server Error' });
 
     await expect(result).resolves.toBeNull();
     expect(windowService.removeStorageItem).not.toHaveBeenCalled();
@@ -100,7 +100,7 @@ describe('CurrentUserService', () => {
     await expect(firstValueFrom(service.get())).resolves.toBeNull();
 
     const result = firstValueFrom(service.loginWithPassword('admin', 'pass'));
-    const authentication = http.expectOne({ method: 'POST', url: '/api/users/authentication' });
+    const authentication = http.expectOne({ method: 'POST', url: '/internal/api/users/authentication' });
     expect(authentication.request.headers.get('authorization')).toBe(`Basic ${window.btoa('admin:pass')}`);
     expect(authentication.request.body).toBeNull();
     // the interceptor must let the login page handle bad credentials
@@ -111,7 +111,7 @@ describe('CurrentUserService', () => {
     authentication.flush({ access_token: 'new-token' });
 
     expect(windowService.setStorageItem).toHaveBeenCalledWith('oibus-token', 'new-token');
-    http.expectOne({ method: 'GET', url: '/api/users/current-user' }).flush(user);
+    http.expectOne({ method: 'GET', url: '/internal/api/users/current-user' }).flush(user);
     await expect(result).resolves.toEqual(user);
   });
 });

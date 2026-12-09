@@ -146,6 +146,12 @@ The Express 5 server (`backend/src/web-server/`) uses **tsoa** for contract-firs
 `web-server/controllers/` are decorated with tsoa annotations; `pnpm run generate:openapi` regenerates `routes.ts` and
 `swagger.json`. Do not hand-edit `routes.ts`.
 
+The API has two parts. The public API (`/api`, controllers in `web-server/controllers/`) is documented in the OpenAPI
+spec published with the docs and kept compatible between versions: only add to it. The internal API of the web UI
+(`/internal/api`, controllers in `web-server/controllers/internal/`, marked `@Hidden()`) is left out of the spec and
+changes with the frontend: put there what only a screen needs (types and manifests, tests, explore sessions, server
+trust, caches, suggestions, home and history metrics).
+
 ### Shared model
 
 `backend/shared/model/` holds the types shared by backend and frontend, split by purpose:

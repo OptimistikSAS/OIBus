@@ -62,7 +62,7 @@ describe('TransformerService', () => {
       name: 'list the usages of the transformers',
       call: s => s.listUsages(),
       method: 'GET',
-      url: '/api/transformers/usages',
+      url: '/internal/api/transformers/usages',
       body: null,
       response: [{ transformerId: 'id1', type: 'north', id: 'northId', name: 'North', count: 2 }]
     },
@@ -102,7 +102,7 @@ describe('TransformerService', () => {
       name: 'test a custom transformer',
       call: s => s.test(command, testRequest),
       method: 'POST',
-      url: '/api/transformers/test',
+      url: '/internal/api/transformers/test',
       body: { transformer: command, testRequest },
       response: testResponse
     },
@@ -110,7 +110,7 @@ describe('TransformerService', () => {
       name: 'test a configured transformer',
       call: s => s.testTransformer('id1', testRequest),
       method: 'POST',
-      url: '/api/transformers/id1/test',
+      url: '/internal/api/transformers/id1/test',
       body: testRequest,
       response: itemTestResult
     },
@@ -118,7 +118,7 @@ describe('TransformerService', () => {
       name: 'test a field process on values',
       call: s => s.testFieldProcess({ operations: [{ type: 'uppercase' }], values: ['a'] }),
       method: 'POST',
-      url: '/api/transformers/test/field-process',
+      url: '/internal/api/transformers/test/field-process',
       body: { operations: [{ type: 'uppercase' }], values: ['a'] },
       response: [{ value: 'a', result: 'A', error: null }]
     },
@@ -126,7 +126,7 @@ describe('TransformerService', () => {
       name: 'get an input template',
       call: s => s.getInputTemplate('record-list'),
       method: 'GET',
-      url: '/api/transformers/template/record-list',
+      url: '/internal/api/transformers/template/record-list',
       body: null,
       response: inputTemplate
     }

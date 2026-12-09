@@ -111,6 +111,10 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   OIAnalytics, validate the certificate of an [**`https://` proxy**](./advanced/oibus-security.md#https-proxy) with the
   standard validation, or against a trusted certificate of the certificate store (a certification authority, or the
   certificate of the proxy itself).
+- The [**OIBus API**](../api/index.mdx) (`/api`) is the public API: it manages the connectors, history queries, items,
+  scan modes, transformers, certificates, users, engine settings and registration, imports and exports the
+  configuration, searches the logs and receives content. Its documented endpoints are kept compatible between versions.
+  The web UI uses its own internal API (`/internal/api`), which is not documented and changes without notice.
 - The [**content endpoints**](./engine/engine-settings.mdx#content-endpoints) of the OIBus API (`/api/content`) can be
   disabled, and their size limits (1 GiB for a file, 20 MiB for a JSON content by default) are set in the web server
   settings.
@@ -268,3 +272,8 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   alone with `PUT /api/engine/transformation`, a custom transformer (`POST /api/transformers` and
   `PUT /api/transformers/{transformerId}`) requires its `maxInputSize`, and a North connector (`POST /api/north` and
   `PUT /api/north/{northId}`) the `maxQueuedContents` and `maxQueuedContentSize` of its `caching.throttling` settings.
+  The endpoints serving only the web UI move to the internal API (`/internal/api`): the connector types and manifests,
+  the connection, item and transformer tests, the exploration of the data sources, the server identities, the caches,
+  the engine metrics, the metrics history, the audit, the log suggestions, the OIAnalytics commands and the items
+  synchronisations, as well as the sign-in (`/api/users/authentication`) and the current user. A script calling one of
+  them must use the [public API](../api/index.mdx) instead, authenticated with Basic authentication.
