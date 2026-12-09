@@ -22,6 +22,31 @@ interface ResultOutput {
   numberOfElement: number;
 }
 
+/**
+ * Settles as `run`, unless it is still pending after `timeout` ms: then rejects with a timeout error and disposes of the
+ * isolate, which stops the code still running in it and abandons `run`. Without a timeout, returns `run` as it is.
+ */
+async function withDeadline<T>(isolate: ivm.Isolate, run: Promise<T>, timeout: number | undefined): Promise<T> {
+  if (!timeout) {
+    return run;
+  }
+  let timer: NodeJS.Timeout | undefined;
+  const deadline = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      // Rejected before the disposal, so that the race reports the timeout and not the abandoned call
+      reject(new Error(`Script execution timed out: the transform did not settle within ${timeout} ms`));
+      if (!isolate.isDisposed) {
+        isolate.dispose();
+      }
+    }, timeout);
+  });
+  try {
+    return await Promise.race([run, deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export default class SandboxService {
   private readonly snapshot: ivm.ExternalCopy<ArrayBuffer> | null = null;
   private readonly initMessage: { level: 'info' | 'error'; text: string };
@@ -207,18 +232,24 @@ export default class SandboxService {
         throw new Error('Custom code must export a "transform" function.');
       }
 
-      const _resultRef = (await transformFnRef.apply(
-        undefined,
-        [
-          new ivm.ExternalCopy(stringContent).copyInto(),
-          new ivm.ExternalCopy(source).copyInto(),
-          new ivm.ExternalCopy(filename).copyInto(),
-          new ivm.ExternalCopy(options).copyInto()
-        ],
-        {
-          result: { copy: true, promise: true },
-          timeout: transformer.timeout
-        }
+      // The timeout of isolated-vm stops the code while it runs, but not a promise that never settles: the deadline
+      // does. script.run() above needs none, since it does not wait for promises.
+      const _resultRef = (await withDeadline(
+        isolate,
+        transformFnRef.apply(
+          undefined,
+          [
+            new ivm.ExternalCopy(stringContent).copyInto(),
+            new ivm.ExternalCopy(source).copyInto(),
+            new ivm.ExternalCopy(filename).copyInto(),
+            new ivm.ExternalCopy(options).copyInto()
+          ],
+          {
+            result: { copy: true, promise: true },
+            timeout: transformer.timeout
+          }
+        ),
+        transformer.timeout
       )) as ResultOutput;
 
       // The in-sandbox wrapper guarantees the normalised shape (string data/filename, numeric
