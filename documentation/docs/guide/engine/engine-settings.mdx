@@ -62,11 +62,17 @@ The content endpoints have their own **allowed addresses**, the systems allowed 
 instead of the ones of the web server, so that these systems don't reach the web interface, nor the users of the web
 interface push content.
 
-A file pushed to `POST /api/content/file` is limited to 1 GiB: a larger one is rejected (HTTP 413). Send larger files
-another way, for example through a folder scanned by the [Folder Scanner](../south-connectors/folder-scanner.mdx). The
-file is cached under the name sent by the client. OIBus stores it in the `cache/tmp/uploads` folder of its data
-folder until it is cached, and removes what is left there when it starts. The JSON pushed to `POST /api/content/content`
-is limited to 20 MiB: a larger one is rejected (HTTP 413).
+Their size limits, in MiB, are set with them:
+
+- **Maximum file size**: the largest file pushed to `POST /api/content/file`, 1024 MiB (1 GiB) by default. Send larger
+  files another way, for example through a folder scanned by the [Folder Scanner](../south-connectors/folder-scanner.mdx).
+- **Maximum JSON content size**: the largest JSON pushed to `POST /api/content/content`, 20 MiB by default.
+
+A larger file or JSON content is rejected (HTTP 413). Like the other settings of the content endpoints, a change of the
+limits applies to the next calls, without restarting the web server.
+
+A pushed file is cached under the name sent by the client. OIBus stores it in the `cache/tmp/uploads` folder of its data
+folder until it is cached, and removes what is left there when it starts.
 
 ## Proxy Server {#proxy-server}
 

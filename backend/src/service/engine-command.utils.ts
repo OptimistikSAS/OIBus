@@ -25,8 +25,8 @@ export const toAllowedAddresses = (allowedAddresses: Array<AllowedAddress>): Arr
   allowedAddresses.map(({ address, description }) => ({ address: address.trim(), description: description?.trim() ?? '' }));
 
 /**
- * The HTTPS, allowed addresses and content endpoint settings are optional in the API command (callers predating them,
- * like OIAnalytics, don't send them): the current ones are then kept.
+ * The HTTPS, allowed addresses and content endpoint settings, and the size limits of the content endpoints, are optional
+ * in the API command (callers predating them, like OIAnalytics, don't send them): the current ones are then kept.
  */
 export const toEngineWebServerCommand = (command: EngineWebServerCommandDTO, current: EngineWebServerCommand): EngineWebServerCommand => ({
   port: command.port,
@@ -39,7 +39,12 @@ export const toEngineWebServerCommand = (command: EngineWebServerCommandDTO, cur
     : current.https,
   allowedAddresses: command.allowedAddresses ? toAllowedAddresses(command.allowedAddresses) : current.allowedAddresses,
   contentEndpoint: command.contentEndpoint
-    ? { enabled: command.contentEndpoint.enabled, allowedAddresses: toAllowedAddresses(command.contentEndpoint.allowedAddresses) }
+    ? {
+        enabled: command.contentEndpoint.enabled,
+        allowedAddresses: toAllowedAddresses(command.contentEndpoint.allowedAddresses),
+        maxFileSize: command.contentEndpoint.maxFileSize ?? current.contentEndpoint.maxFileSize,
+        maxContentSize: command.contentEndpoint.maxContentSize ?? current.contentEndpoint.maxContentSize
+      }
     : current.contentEndpoint
 });
 

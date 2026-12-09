@@ -67,6 +67,19 @@ Les points d'accès de contenu ont leurs propres **adresses autorisées**, les s
 elles sont vérifiées à la place de celles du serveur web, afin que ces systèmes n'atteignent pas l'interface web, et que
 les utilisateurs de l'interface web n'envoient pas de contenu.
 
+Leurs limites de taille, en Mio, se règlent avec eux :
+
+- **Taille maximale d'un fichier** : le plus grand fichier envoyé à `POST /api/content/file`, 1024 Mio (1 Gio) par
+  défaut. Envoyez les fichiers plus grands autrement, par exemple par un dossier scruté par le
+  [Folder Scanner](../south-connectors/folder-scanner.mdx).
+- **Taille maximale d'un contenu JSON** : le plus grand JSON envoyé à `POST /api/content/content`, 20 Mio par défaut.
+
+Un fichier ou un contenu JSON plus grand est rejeté (HTTP 413). Comme les autres réglages des points d'accès de contenu,
+une modification des limites s'applique aux appels suivants, sans redémarrer le serveur web.
+
+Un fichier envoyé est mis en cache sous le nom envoyé par le client. OIBus le stocke dans le dossier `cache/tmp/uploads`
+de son dossier de données jusqu'à sa mise en cache, et supprime ce qui y reste à son démarrage.
+
 ## Serveur proxy {#proxy-server}
 
 OIBus peut agir comme un **serveur proxy**, lui permettant de transférer des requêtes HTTP(S) vers un hôte cible.

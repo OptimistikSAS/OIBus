@@ -98,6 +98,7 @@
       "s": "s",
       "hr": "hr",
       "MB": "MB",
+      "MiB": "MiB",
       "days": "days"
     },
     "tooltips": {
@@ -892,6 +893,9 @@
       "content-endpoint-hint": "Lets external systems push files and JSON content to the Norths through the OIBus API (/api/content). When disabled, these calls are rejected and the OIBus API is not offered as a transformer source.",
       "content-endpoint-allowed-addresses": "Allowed on the content endpoints",
       "content-endpoint-allowed-addresses-hint": "The remote addresses allowed to push content, checked instead of the ones of the web server. Local connections are always allowed.",
+      "content-endpoint-max-file-size": "Maximum file size",
+      "content-endpoint-max-content-size": "Maximum JSON content size",
+      "content-endpoint-size-hint": "A larger file (POST /api/content/file) or JSON content (POST /api/content/content) is rejected. The changes apply to the next calls.",
       "allowed-addresses-hint": "The remote addresses allowed to reach the web interface and the API of OIBus, the content endpoints excepted. Local connections are always allowed. An address is an IP address (192.168.1.10) or a range in CIDR notation (192.168.1.0/24, fd00::/8).",
       "protocol": "Protocol"
     },

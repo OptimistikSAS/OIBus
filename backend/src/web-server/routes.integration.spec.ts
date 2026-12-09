@@ -19,7 +19,7 @@ import type { Mocked } from '../tests/utils/test-utils';
 import { createMock, createMockServices, mockModule } from '../tests/utils/test-utils';
 import { createInjectServicesMiddleware } from './middlewares/services.middleware';
 import type * as Routes from './routes';
-import { createUploadMiddleware, MAX_UPLOAD_FILE_SIZE } from './upload';
+import { createUploadMiddleware } from './upload';
 
 const nodeRequire = require;
 
@@ -119,7 +119,7 @@ describe('routes.ts integration (real RegisterRoutes over HTTP)', () => {
     app.use(express.urlencoded({ extended: true, limit: '20mb' }));
 
     uploadFolder = fs.mkdtempSync(path.join(os.tmpdir(), 'oibus-uploads-'));
-    RegisterRoutes(app, { multer: createUploadMiddleware(uploadFolder, MAX_UPLOAD_FILE_SIZE) });
+    RegisterRoutes(app, { multer: createUploadMiddleware(uploadFolder) });
 
     // Minimal error handler mirroring web-server.ts, so controller-thrown domain errors turn into
     // deterministic HTTP responses instead of hanging/crashing the request.

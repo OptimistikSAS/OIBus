@@ -2174,7 +2174,7 @@ export function toAllowedAddresses(ipFilters: Array<{ address: string; descripti
 /**
  * The IP filters of the engine become the allowed addresses of its web server, content endpoints and proxy server (see
  * `toAllowedAddresses`), which they all applied to, and the setting enabling the content endpoints moves with their
- * allowed addresses: enabled when the OIBus API was used.
+ * allowed addresses: enabled when the OIBus API was used. The content endpoints get the size limits they had.
  */
 function replaceIpFiltersByAllowedAddresses(config: JsonObject, engineSettings: JsonObject | undefined): void {
   const ipFilters = asObjects(config.ipFilters).map(ipFilter => ipFilter.settings as { address: string; description: string | null });
@@ -2187,7 +2187,10 @@ function replaceIpFiltersByAllowedAddresses(config: JsonObject, engineSettings: 
     if (!webServer.contentEndpoint) {
       webServer.contentEndpoint = {
         enabled: (webServer.enableContentEndpoint as boolean | undefined) ?? usesOIBusApi(config),
-        allowedAddresses
+        allowedAddresses,
+        // The limits the content endpoints had, in MiB (see `addContentEndpointLimits` in the entity migration)
+        maxFileSize: 1024,
+        maxContentSize: 20
       };
     }
     delete webServer.enableContentEndpoint;

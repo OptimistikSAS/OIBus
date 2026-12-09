@@ -42,7 +42,7 @@ import authMiddleware from './middlewares/auth.middleware';
 import AuthenticationLimiter from './middlewares/authentication-limiter';
 import { createInjectServicesMiddleware } from './middlewares/services.middleware';
 import { RegisterRoutes } from './routes';
-import { createUploadMiddleware, fileTooLargeMessage, MAX_UPLOAD_FILE_SIZE, rejectOversizedUpload } from './upload';
+import { createUploadMiddleware, fileTooLargeMessage, MEBIBYTE, rejectOversizedUpload, uploadLimitOf } from './upload';
 
 // Endpoints that never require authentication: liveness/status checks used by monitoring
 // tools and load balancers before any credentials could be presented.
@@ -65,6 +65,8 @@ export default class WebServer {
   private _logger: ILogger;
   private _settings: EngineSettings['webServer'];
   private allowLists: { webServer: AddressAllowList; contentEndpoint: AddressAllowList };
+  // Parses the JSON bodies sent to the content endpoint, with the size limit of the settings
+  private contentBodyParser: express.RequestHandler;
   private app: Express | null = null;
   private webServer: Http.Server | Https.Server | null = null;
   // Kept across the restarts of the web server, so that they do not reset the failed authentications
@@ -89,7 +91,6 @@ export default class WebServer {
   private readonly configImportService: ConfigImportService;
   private readonly ignoreIpFilters: boolean;
   private readonly uploadFolder: string;
-  private readonly maxUploadFileSize = MAX_UPLOAD_FILE_SIZE;
 
   constructor(
     settings: EngineSettings['webServer'],
@@ -136,6 +137,7 @@ export default class WebServer {
     this._settings = settings;
     this._logger = logger;
     this.allowLists = toAllowLists(settings);
+    this.contentBodyParser = toContentBodyParser(settings);
   }
 
   get logger(): ILogger {
@@ -156,16 +158,15 @@ export default class WebServer {
     });
 
     this.oIBusService.webServerChangeEvent.on('updated', async (settings: EngineSettings['webServer']) => {
-      this._settings = settings;
-      this.allowLists = toAllowLists(settings);
+      this.applySettings(settings);
       await this.stop();
       this.start();
     });
 
-    // The allowed addresses and the content endpoint settings apply to the next requests, without restarting the web server
+    // The allowed addresses and the content endpoint settings (their size limits included) apply to the next requests,
+    // without restarting the web server
     this.oIBusService.webServerChangeEvent.on('access-updated', (settings: EngineSettings['webServer']) => {
-      this._settings = settings;
-      this.allowLists = toAllowLists(settings);
+      this.applySettings(settings);
     });
 
     this.app = express();
@@ -235,6 +236,10 @@ export default class WebServer {
     // CORS middleware
     this.app.use(this.setupCors());
 
+    // The JSON body sent to the content endpoint has the size limit of the settings: parsed first, it is not parsed again
+    // by the body parsers of the rest of the API
+    this.app.use('/api/content/content', (req, res, next) => this.contentBodyParser(req, res, next));
+
     // Body parser for Express
     this.app.use(
       bodyParser.json({
@@ -295,14 +300,18 @@ export default class WebServer {
     });
 
     // Routes
-    this.app.use('/api/content/file', rejectOversizedUpload(this.maxUploadFileSize));
+    // The file sent to the content endpoint has the size limit of the settings, the other uploads a fixed one
+    this.app.use(
+      '/api/content/file',
+      rejectOversizedUpload(() => this._settings.contentEndpoint.maxFileSize * MEBIBYTE)
+    );
     this.removeLeftoverUploads();
     this.setupRoutes(this.app);
     this.app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
       if (err instanceof multer.MulterError) {
         // An upload rejected by multer: too large (413), or not what the endpoint expects (400)
         if (err.code === 'LIMIT_FILE_SIZE') {
-          return res.status(413).json({ message: fileTooLargeMessage(this.maxUploadFileSize) });
+          return res.status(413).json({ message: fileTooLargeMessage(uploadLimitOf(res)) });
         }
         return res.status(400).json({ message: err.message });
       }
@@ -403,7 +412,13 @@ export default class WebServer {
   }
 
   private setupRoutes(app: Express): void {
-    RegisterRoutes(app, { multer: createUploadMiddleware(this.uploadFolder, this.maxUploadFileSize) });
+    RegisterRoutes(app, { multer: createUploadMiddleware(this.uploadFolder) });
+  }
+
+  private applySettings(settings: EngineSettings['webServer']): void {
+    this._settings = settings;
+    this.allowLists = toAllowLists(settings);
+    this.contentBodyParser = toContentBodyParser(settings);
   }
 
   /**
@@ -510,3 +525,6 @@ const toAllowLists = (settings: EngineSettings['webServer']): { webServer: Addre
   webServer: new AddressAllowList(settings.allowedAddresses.map(allowed => allowed.address)),
   contentEndpoint: new AddressAllowList(settings.contentEndpoint.allowedAddresses.map(allowed => allowed.address))
 });
+
+const toContentBodyParser = (settings: EngineSettings['webServer']): express.RequestHandler =>
+  bodyParser.json({ limit: settings.contentEndpoint.maxContentSize * MEBIBYTE, strict: true });

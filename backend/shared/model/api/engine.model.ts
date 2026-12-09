@@ -585,7 +585,37 @@ export interface EngineWebServerCommandDTO {
   /**
    * The content endpoints settings. When omitted (callers predating this setting), the current ones are kept.
    */
-  contentEndpoint?: ContentEndpointSettings;
+  contentEndpoint?: ContentEndpointCommandDTO;
+}
+
+/**
+ * The content endpoint settings of the engine web server command.
+ */
+export interface ContentEndpointCommandDTO {
+  /**
+   * Whether the content endpoints accept data.
+   * @example false
+   */
+  enabled: boolean;
+
+  /**
+   * The remote addresses allowed to push data. They are checked instead of the ones of the web server.
+   */
+  allowedAddresses: Array<AllowedAddress>;
+
+  /**
+   * The largest file accepted by `POST /api/content/file`, in MiB. When omitted (callers predating this setting), the
+   * current one is kept.
+   * @example 1024
+   */
+  maxFileSize?: number;
+
+  /**
+   * The largest JSON body accepted by `POST /api/content/content`, in MiB. When omitted (callers predating this setting),
+   * the current one is kept.
+   * @example 20
+   */
+  maxContentSize?: number;
 }
 
 /**

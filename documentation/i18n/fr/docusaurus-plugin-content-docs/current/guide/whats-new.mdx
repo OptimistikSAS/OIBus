@@ -102,7 +102,8 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   validation standard, ou avec un certificat approuvé du magasin de certificats (une autorité de certification, ou le
   certificat du proxy lui-même).
 - Les [**points d'accès de contenu**](./engine/engine-settings.mdx#content-endpoints) de l'API OIBus (`/api/content`)
-  peuvent être désactivés.
+  peuvent être désactivés, et leurs limites de taille (1 Gio pour un fichier, 20 Mio pour un contenu JSON par défaut) se
+  règlent dans les paramètres du serveur web.
 - Les filtres IP sont remplacés par des [**adresses autorisées**](./engine/allowed-addresses.mdx), une liste pour chaque
   service : le serveur web, les points d'accès de contenu et le serveur proxy. Une adresse est une adresse IP ou une
   plage CIDR (`192.168.1.0/24`), et les paramètres du serveur web sont refusés lorsqu'ils bloqueraient l'utilisateur qui

@@ -61,6 +61,51 @@
       <div class="form-text" translate="engine.web-server-settings.content-endpoint-hint"></div>
     </div>
     @if (contentEndpointEnabled()) {
+      <div class="row">
+        <div class="col-6">
+          <div class="form-group">
+            <label
+              class="form-label"
+              for="content-endpoint-max-file-size"
+              translate="engine.web-server-settings.content-endpoint-max-file-size"
+            ></label>
+            <div class="input-group">
+              <input
+                formControlName="contentEndpointMaxFileSize"
+                type="number"
+                min="1"
+                step="1"
+                id="content-endpoint-max-file-size"
+                class="form-control"
+              />
+              <span class="input-group-text" translate="common.unit.MiB"></span>
+            </div>
+            <val-errors controlName="contentEndpointMaxFileSize" />
+          </div>
+        </div>
+        <div class="col-6">
+          <div class="form-group">
+            <label
+              class="form-label"
+              for="content-endpoint-max-content-size"
+              translate="engine.web-server-settings.content-endpoint-max-content-size"
+            ></label>
+            <div class="input-group">
+              <input
+                formControlName="contentEndpointMaxContentSize"
+                type="number"
+                min="1"
+                step="1"
+                id="content-endpoint-max-content-size"
+                class="form-control"
+              />
+              <span class="input-group-text" translate="common.unit.MiB"></span>
+            </div>
+            <val-errors controlName="contentEndpointMaxContentSize" />
+          </div>
+        </div>
+      </div>
+      <div class="form-text mb-2" translate="engine.web-server-settings.content-endpoint-size-hint"></div>
       <div class="form-text mb-2" translate="engine.web-server-settings.content-endpoint-allowed-addresses-hint"></div>
       <oi-allowed-addresses arrayName="contentEndpointAllowedAddresses" idPrefix="content-endpoint" />
     }
