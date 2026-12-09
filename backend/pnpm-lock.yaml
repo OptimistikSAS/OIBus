@@ -110,9 +110,6 @@ importers:
       luxon:
         specifier: 3.7.2
         version: 3.7.2
-      minimist:
-        specifier: 1.2.8
-        version: 1.2.8
       mongodb:
         specifier: 7.9.1
         version: 7.9.1(socks@2.8.10)
@@ -201,9 +198,6 @@ importers:
       '@types/luxon':
         specifier: 3.7.6
         version: 3.7.6
-      '@types/minimist':
-        specifier: 1.2.5
-        version: 1.2.5
       '@types/mssql':
         specifier: 12.3.2
         version: 12.3.2(supports-color@7.2.0)
@@ -1207,9 +1201,6 @@ packages:
 
   '@types/luxon@3.7.6':
     resolution: {integrity: sha512-6KSjliQAXK8ZLgFQO4B7iE4Rpf/B3rItzCFuXezBY/XIAGxOdLd7vRNK9/StRPwiS/yJsVbB7HKpW46B8tcEuQ==}
-
-  '@types/minimist@1.2.5':
-    resolution: {integrity: sha512-hov8bUuiLiyFPGyFPE1lwWhmzYbirOXQNNo40+y3zow8aFVTeyn3VWL0VFFfdNddA8S4Vf0Tc062rzyNr7Paag==}
 
   '@types/ms@2.1.0':
     resolution: {integrity: sha512-GsCCIZDE/p3i96vtEqx+7dBUGXrc7zeSK3wwPHIaRThS+9OhWIXRqzs4d6k1SVU8g91DrNRWxWUGhp5KXQb2VA==}
@@ -5342,8 +5333,6 @@ snapshots:
       '@types/node': 26.6.11
 
   '@types/luxon@3.7.6': {}
-
-  '@types/minimist@1.2.5': {}
 
   '@types/ms@2.1.0': {}
 

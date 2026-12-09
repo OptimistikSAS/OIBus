@@ -1,10 +1,8 @@
 import path from 'node:path';
 
-import minimist from 'minimist';
-
 import Launcher from './launcher';
 import UserRepository from './user.repository';
-import { parseBooleanOption, removeLauncherOnlyArguments } from './utils';
+import { parseBooleanOption, parseCommandLineOptions, removeLauncherOnlyArguments } from './utils';
 
 const workDir = path.resolve(process.cwd(), 'binaries');
 const updateDir = path.resolve(process.cwd(), 'update');
@@ -13,13 +11,12 @@ const backupDir = path.resolve(process.cwd(), 'backup');
 let launcher: Launcher | null = null;
 
 const main = async (): Promise<void> => {
-  const args = minimist(process.argv.slice(2), {
-    boolean: ['version'],
-    string: ['config', 'reset-password']
-  });
-  const { config = './', version = false } = args;
-  const resetPassword = parseBooleanOption(args['reset-password']);
-  const resolvedConfig = path.resolve(config);
+  const options = parseCommandLineOptions(process.argv.slice(2));
+  const config = options.get('config');
+  const version = parseBooleanOption(options.get('version'));
+  // given alone, as documented, or with a value
+  const resetPassword = parseBooleanOption(options.get('reset-password'));
+  const resolvedConfig = path.resolve(typeof config === 'string' ? config : './');
 
   if (resetPassword) {
     try {
