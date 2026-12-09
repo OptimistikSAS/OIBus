@@ -174,6 +174,10 @@ describe('SouthRestAPI connector', () => {
 
   const getRequestOptions = (index = 0): ReqOptions => HTTPRequest.mock.calls[index].arguments[1]!;
 
+  // Responds with these bytes, as the server sent them
+  const respondWithBytes = (bytes: Buffer, headers: Record<string, string>) =>
+    respondWith(200, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer, headers);
+
   // --------------------------------------------------------------------------
   // 1. Connection Testing
   // --------------------------------------------------------------------------
@@ -521,8 +525,8 @@ describe('SouthRestAPI connector', () => {
     respondWith(200, xmlContent, { 'content-type': 'application/xml' });
 
     const result = await south.queryData(createItem({ returnType: 'body' }), DATE_1, DATE_2);
-    assert.ok(result.filename.includes('.xml'));
-    assert.strictEqual(result.content, xmlContent);
+    assert.strictEqual(result.filename, 'REST-Test Item-random-id.xml');
+    assert.strictEqual(readFileSync(result.filePath, 'utf8'), xmlContent);
   });
 
   it('should download a file to the tmp folder, named after the content disposition (returnType = file)', async () => {
@@ -618,7 +622,6 @@ describe('SouthRestAPI connector', () => {
 
     assert.strictEqual(result.filename, 'REST-Test Item-random-id');
     assert.strictEqual(readFileSync(result.filePath!, 'utf8'), 'file');
-    assert.strictEqual(result.content, undefined);
   });
 
   it('should remove the partially downloaded file when the download fails (returnType = file)', async () => {
@@ -664,16 +667,15 @@ describe('SouthRestAPI connector', () => {
     respondWith(200, jsonString, { 'content-type': 'text/plain' });
 
     const result = await south.queryData(createItem(), DATE_1, DATE_2);
-    // The raw text is kept: the content is written as is into the file
-    assert.strictEqual(result.content, jsonString);
-    assert.ok(result.filename.includes('.json'));
+    assert.strictEqual(readFileSync(result.filePath, 'utf8'), jsonString);
+    assert.strictEqual(result.filename, 'REST-Test Item-random-id.json');
   });
 
   it('should parse string response manually if content-type is missing/text', async () => {
     respondWith(200, '1', { 'content-type': 'text/plain' });
 
     const result = await south.queryData(createItem(), DATE_1, DATE_2);
-    assert.deepStrictEqual(result.content, '1');
+    assert.strictEqual(readFileSync(result.filePath, 'utf8'), '1');
     assert.strictEqual(result.filename, 'REST-Test Item-random-id.json');
   });
 
@@ -681,8 +683,219 @@ describe('SouthRestAPI connector', () => {
     respondWith(200, '{]', { 'content-type': 'text/plain' });
 
     const result = await south.queryData(createItem(), DATE_1, DATE_2);
-    assert.deepStrictEqual(result.content, '{]');
+    assert.strictEqual(readFileSync(result.filePath, 'utf8'), '{]');
     assert.strictEqual(result.filename, 'REST-Test Item-random-id');
+  });
+
+  describe('body of the response (returnType = body)', () => {
+    const trackedItem = () =>
+      createItem({ trackingInstant: { trackInstant: true, jsonPath: '$.items[*].date', dateTimeInput: { type: 'iso-string' } } });
+
+    it('should download a JSON response without reading it when no instant is tracked', async () => {
+      respondWith(200, '{"id": 1}', { 'content-type': 'application/json' });
+      const readFile = mock.method(fs, 'readFile');
+
+      const result = await south.queryData(createItem(), DATE_1, DATE_2);
+
+      assert.deepStrictEqual(result, {
+        filename: 'REST-Test Item-random-id.json',
+        filePath: path.resolve(tmpFolder, 'random-id'),
+        maxInstant: null
+      });
+      assert.strictEqual(readFileSync(result.filePath, 'utf8'), '{"id": 1}');
+      assert.strictEqual(readFile.mock.calls.length, 0);
+    });
+
+    it('should download an XML response without reading it', async () => {
+      respondWith(200, '<root/>', { 'content-type': 'text/xml' });
+      const readFile = mock.method(fs, 'readFile');
+
+      await south.queryData(trackedItem(), DATE_1, DATE_2);
+
+      assert.strictEqual(readFile.mock.calls.length, 0);
+    });
+
+    it('should cache a JSON response with a large integer unchanged, and save no value', async () => {
+      const json = '{ "id": 12345678901234567890, "items": [{ "date": "2024-01-02" }] }';
+      respondWith(200, json, { 'content-type': 'application/json' });
+      let cached: string | undefined;
+      addContentCallback.mock.mockImplementation(async (_southId, content) => {
+        assert.ok(content.type === 'file');
+        cached = readFileSync(content.filePath!, 'utf8');
+      });
+
+      const result = await south.historyQuery([trackedItem()], DATE_1, DATE_2);
+
+      assert.strictEqual(cached, json);
+      assert.deepStrictEqual(addContentCallback.mock.calls[0].arguments[1], {
+        type: 'file',
+        filePath: path.resolve(tmpFolder, 'random-id'),
+        filename: 'REST-Test Item-random-id.json'
+      });
+      // The tracked instant only: the response is not the value saved in the South cache
+      assert.deepStrictEqual(result, { trackedInstant: DATE_2, value: null });
+      assert.deepStrictEqual(await fs.readdir(tmpFolder), []);
+    });
+
+    it('should cache a body in ISO-8859-1 byte for byte, and parse it with its charset', async () => {
+      const latin1 = Buffer.from('{ "label": "résumé", "items": [{ "date": "2024-01-02" }] }', 'latin1');
+      respondWithBytes(latin1, { 'content-type': 'application/json; charset=ISO-8859-1' });
+      let cached: Buffer | undefined;
+      addContentCallback.mock.mockImplementation(async (_southId, content) => {
+        assert.ok(content.type === 'file');
+        cached = readFileSync(content.filePath!);
+      });
+
+      const result = await south.historyQuery([trackedItem()], DATE_1, DATE_2);
+
+      assert.deepStrictEqual(cached, latin1);
+      assert.deepStrictEqual(result, { trackedInstant: DATE_2, value: null });
+    });
+
+    it('should cache an XML document in ISO-8859-1 byte for byte', async () => {
+      const latin1 = Buffer.from('<?xml version="1.0" encoding="ISO-8859-1"?><label>résumé</label>', 'latin1');
+      respondWithBytes(latin1, { 'content-type': 'application/xml' });
+
+      const result = await south.queryData(createItem(), DATE_1, DATE_2);
+
+      assert.strictEqual(result.filename, 'REST-Test Item-random-id.xml');
+      assert.deepStrictEqual(readFileSync(result.filePath), latin1);
+    });
+
+    it('should parse a JSON response starting with a byte order mark', async () => {
+      respondWithBytes(Buffer.from('\uFEFF{ "items": [{ "date": "2024-01-02" }] }'), {
+        'content-type': 'application/json; charset="utf-8"'
+      });
+
+      const result = await south.queryData(trackedItem(), DATE_1, DATE_2);
+
+      assert.strictEqual(result.maxInstant, DATE_2);
+    });
+
+    it('should parse a response of an unknown charset as UTF-8', async () => {
+      respondWith(200, '{ "items": [{ "date": "2024-01-02" }] }', { 'content-type': 'text/plain; charset=unknown' });
+
+      const result = await south.queryData(trackedItem(), DATE_1, DATE_2);
+
+      assert.strictEqual(result.filename, 'REST-Test Item-random-id.json');
+      assert.strictEqual(result.maxInstant, DATE_2);
+    });
+
+    it('should decode ISO-8859-1 without the charsets of ICU', async () => {
+      // The binaries are built with a small ICU: TextDecoder may only know UTF-8 and UTF-16
+      const RealTextDecoder = globalThis.TextDecoder;
+      class SmallIcuTextDecoder extends RealTextDecoder {
+        constructor(...[label, options]: ConstructorParameters<typeof TextDecoder>) {
+          if (label && !/^utf-?(8|16)/i.test(label)) {
+            throw new RangeError(`The "${label}" encoding is not supported`);
+          }
+          super(label, options);
+        }
+      }
+      mock.property(globalThis, 'TextDecoder', SmallIcuTextDecoder);
+      respondWithBytes(Buffer.from('{ "items": [{ "date": "2024-01-02", "label": "été" }] }', 'latin1'), {
+        'content-type': 'text/plain; charset=latin1'
+      });
+      const parsed = mock.method(south, 'trackMaxInstant');
+
+      const result = await south.queryData(trackedItem(), DATE_1, DATE_2);
+
+      assert.strictEqual(result.maxInstant, DATE_2);
+      assert.deepStrictEqual(parsed.mock.calls[0].arguments[2], { items: [{ date: '2024-01-02', label: 'été' }] });
+      // Another charset is still unknown: the body is parsed as UTF-8
+      respondWith(200, '{ "items": [] }', { 'content-type': 'text/plain; charset=windows-1250' });
+      assert.strictEqual((await south.queryData(trackedItem(), DATE_1, DATE_2)).filename, 'REST-Test Item-random-id.json');
+    });
+
+    it('should not read a large body of another content type which cannot be JSON', async () => {
+      const csv = `a;b\n${'1;2\n'.repeat(1000)}`;
+      respondWith(200, csv, { 'content-type': 'text/csv' });
+      const readFile = mock.method(fs, 'readFile');
+
+      const result = await south.queryData(trackedItem(), DATE_1, DATE_2);
+
+      assert.deepStrictEqual(result, {
+        filename: 'REST-Test Item-random-id',
+        filePath: path.resolve(tmpFolder, 'random-id'),
+        maxInstant: null
+      });
+      assert.strictEqual(readFileSync(result.filePath, 'utf8'), csv);
+      assert.strictEqual(readFile.mock.calls.length, 0);
+    });
+
+    it('should read a large body of another content type which starts as JSON', async () => {
+      const json = `\uFEFF  { "items": [{ "date": "2024-01-02" }], "padding": "${'a'.repeat(2000)}" }`;
+      respondWith(200, json, { 'content-type': 'text/plain' });
+
+      const result = await south.queryData(trackedItem(), DATE_1, DATE_2);
+
+      assert.strictEqual(result.filename, 'REST-Test Item-random-id.json');
+      assert.strictEqual(result.maxInstant, DATE_2);
+    });
+
+    it('should not cache an empty JSON response when an instant is tracked', async () => {
+      respondWith(200, '', { 'content-type': 'application/json' });
+
+      const result = await south.historyQuery([trackedItem()], DATE_1, DATE_2);
+
+      assert.deepStrictEqual(result, { trackedInstant: null, value: null });
+      assert.strictEqual(addContentCallback.mock.calls.length, 0);
+      assert.deepStrictEqual(await fs.readdir(tmpFolder), []);
+    });
+
+    it('should not track the max instant of a primitive JSON response', async () => {
+      respondWith(200, '"2024-01-02"', { 'content-type': 'application/json' });
+
+      const result = await south.queryData(trackedItem(), DATE_1, DATE_2);
+
+      assert.deepStrictEqual(result.maxInstant, null);
+    });
+
+    it('should fail a query whose JSON response is invalid when an instant is tracked, and remove the downloaded file', async () => {
+      respondWith(200, '{ "items": [', { 'content-type': 'application/json' });
+
+      await assert.rejects(south.queryData(trackedItem(), DATE_1, DATE_2), SyntaxError);
+
+      assert.deepStrictEqual(await fs.readdir(tmpFolder), []);
+    });
+
+    it('should show a body decoded with the charset of its content type or of its XML declaration', async () => {
+      const testing = { history: { startTime: DATE_1, endTime: DATE_2 } };
+      respondWithBytes(Buffer.from('résumé', 'latin1'), { 'content-type': 'text/plain; charset=iso-8859-1' });
+      assert.deepStrictEqual((await south.testItem(createItem(), testing)).result, {
+        type: 'file',
+        filename: 'REST-Test Item-random-id',
+        content: 'résumé'
+      });
+
+      const xml = '<?xml version="1.0" encoding="ISO-8859-1"?><label>résumé</label>';
+      respondWithBytes(Buffer.from(xml, 'latin1'), { 'content-type': 'application/xml' });
+      assert.deepStrictEqual((await south.testItem(createItem(), testing)).result, {
+        type: 'file',
+        filename: 'REST-Test Item-random-id.xml',
+        content: xml
+      });
+    });
+
+    it('should show a body of an unknown charset as UTF-8', async () => {
+      respondWith(200, '[1, 2]', { 'content-type': 'text/plain; charset=unknown' });
+
+      const result = await south.testItem(createItem(), { history: { startTime: DATE_1, endTime: DATE_2 } });
+
+      assert.deepStrictEqual(result.result, { type: 'file', filename: 'REST-Test Item-random-id.json', content: '[1, 2]' });
+    });
+
+    it('should show the size of a binary body only', async () => {
+      respondWithBytes(Buffer.from([0xff, 0xfe, 0x00, 0x80]), { 'content-type': 'application/octet-stream' });
+
+      const result = await south.testItem(createItem(), { history: { startTime: DATE_1, endTime: DATE_2 } });
+
+      assert.deepStrictEqual(result.result, {
+        type: 'file',
+        filename: 'REST-Test Item-random-id',
+        content: 'Binary content (4 bytes), not shown'
+      });
+    });
   });
 
   it('should throw error if queryData response is not OK', async () => {
@@ -751,24 +964,17 @@ describe('SouthRestAPI connector', () => {
   // 4. History Query & File Handling
   // --------------------------------------------------------------------------
 
-  it('should execute historyQuery and send the response as a file held in memory', async () => {
-    mock.method(
-      south,
-      'queryData',
-      mock.fn(
-        seq<ReturnType<SouthRestModule.default['queryData']>>(
-          async () => ({ filename: 'REST-Test Item-random-id.json', content: 'content', maxInstant: DATE_2 }),
-          async () => ({ filename: 'REST-Test Item-random-id.json', content: 'content', maxInstant: DATE_1 })
-        )
-      )
-    );
+  it('should execute historyQuery and cache the body downloaded', async () => {
+    respondWith(200, 'content', { 'content-type': 'text/plain' });
 
-    await south.historyQuery([createItem({ endpoint: '/item1' })], DATE_1, DATE_2);
+    const result = await south.historyQuery([createItem({ endpoint: '/item1' })], DATE_1, DATE_2);
 
     assert.strictEqual(addContentCallback.mock.calls.length, 1);
     const [southId, content] = addContentCallback.mock.calls[0].arguments;
     assert.strictEqual(southId, 'south-rest');
-    assert.deepStrictEqual(content, { type: 'file', filename: 'REST-Test Item-random-id.json', content: 'content' });
+    assert.deepStrictEqual(content, { type: 'file', filePath: path.resolve(tmpFolder, 'random-id'), filename: 'REST-Test Item-random-id' });
+    assert.deepStrictEqual(result, { trackedInstant: null, value: null });
+    assert.deepStrictEqual(await fs.readdir(tmpFolder), []);
     assert.ok(logger.info.mock.calls.some(c => (c.arguments[1] as string).includes('Downloaded file (7 bytes)')));
   });
 
@@ -830,22 +1036,25 @@ describe('SouthRestAPI connector', () => {
     );
   });
 
-  it('should update maxInstant across multiple items in historyQuery', async () => {
-    const item1 = createItem({
-      trackingInstant: { trackInstant: true, jsonPath: '$', dateTimeInput: { type: 'iso-string' } }
+  it('should return the max instant tracked by the query of the first item in historyQuery', async () => {
+    const item = createItem({
+      trackingInstant: { trackInstant: true, jsonPath: '$.items[*].date', dateTimeInput: { type: 'iso-string' } }
     });
-    mock.method(south, 'queryData', async () => ({ filename: 'f1', content: '', maxInstant: DATE_1 }));
+    respondWith(200, { items: [{ date: '2024-01-01' }] }, { 'content-type': 'application/json' });
 
-    const result = await south.historyQuery([item1, item1], DATE_1, DATE_2);
-    assert.deepStrictEqual(result, { trackedInstant: DATE_1, value: '' });
+    const result = await south.historyQuery([item, item], DATE_1, DATE_2);
+
+    assert.strictEqual(HTTPRequest.mock.calls.length, 1);
+    assert.deepStrictEqual(result, { trackedInstant: DATE_1, value: null });
   });
 
-  it('should not add content if the response is empty', async () => {
-    mock.method(south, 'queryData', async () => ({ filename: 'REST-Test Item-random-id.txt', content: '', maxInstant: null }));
+  it('should not add content if the response is empty, and remove the downloaded file', async () => {
+    respondWith(200, '', { 'content-type': 'text/plain' });
 
     await south.historyQuery([createItem()], DATE_1, DATE_2);
 
     assert.strictEqual(addContentCallback.mock.calls.length, 0);
+    assert.deepStrictEqual(await fs.readdir(tmpFolder), []);
     assert.ok(logger.debug.mock.calls.some(c => (c.arguments[1] as string).includes('Empty file downloaded')));
   });
 

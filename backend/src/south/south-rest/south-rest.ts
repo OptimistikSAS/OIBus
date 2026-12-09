@@ -52,6 +52,65 @@ import type { SouthHistoryQuery } from '../south-interface';
 export const buildRequestUrl = (host: string, endpoint: string): URL =>
   new URL(`${host.replace(/\/+$/, '')}/${endpoint.replace(/^\/+/, '')}`);
 
+/**
+ * The charsets decoded without ICU: the binaries are built with a small ICU, which `TextDecoder` may need for the
+ * charsets other than UTF-8 and UTF-16
+ */
+const LATIN1_CHARSETS = ['iso-8859-1', 'iso8859-1', 'latin1', 'l1', 'us-ascii', 'ascii'];
+
+/**
+ * Decodes bytes with a charset (a `TextDecoder` label). Throws when the charset is unknown, or with `fatal`, when the
+ * bytes are invalid in it.
+ */
+const decodeText = (bytes: Uint8Array, charset: string, fatal = false): string => {
+  let decoder: TextDecoder;
+  try {
+    decoder = new TextDecoder(charset, { fatal });
+  } catch (error: unknown) {
+    if (LATIN1_CHARSETS.includes(charset.trim().toLowerCase())) {
+      return Buffer.from(bytes).toString('latin1');
+    }
+    throw error;
+  }
+  return decoder.decode(bytes);
+};
+
+/** The charset of a body: the one of its `Content-Type`, else the one of its XML declaration */
+const getCharset = (contentType: string, body: Buffer): string | null =>
+  contentType.match(/;\s*charset\s*=\s*"?([^";\s]+)/i)?.[1] ??
+  // The declaration is ASCII, after a UTF-8 byte order mark maybe
+  body.toString('latin1', 0, 1024).match(/^(?:\xEF\xBB\xBF)?\s*<\?xml[^>]*?\sencoding\s*=\s*["']([^"']+)["']/)?.[1] ??
+  null;
+
+/** Decodes a body with its charset, as UTF-8 when it has none or an unknown one */
+const decodeBody = (body: Buffer, contentType: string): string => {
+  const charset = getCharset(contentType, body);
+  if (charset) {
+    try {
+      return decodeText(body, charset);
+    } catch {
+      // An unknown charset
+    }
+  }
+  return decodeText(body, 'utf-8');
+};
+
+/**
+ * A response shown as text: decoded with its charset, else as UTF-8 when it is valid. A response that is not valid
+ * UTF-8 (a PDF, a ZIP, an image…) cannot be shown as text, only its size is.
+ */
+const toDisplayedText = (body: Buffer, contentType: string): string =>
+  getCharset(contentType, body) || isUtf8(body) ? decodeBody(body, contentType) : `Binary content (${body.length} bytes), not shown`;
+
+/** The value of a JSON text, null when it is not JSON */
+const parseJson = (text: string): { value: unknown } | null => {
+  try {
+    return { value: JSON.parse(text) };
+  } catch {
+    return null;
+  }
+};
+
 /** Decodes the percent-encoding of an RFC 5987 value with its charset, null when it is invalid */
 const decodeExtendedValue = (charset: string, encoded: string): string | null => {
   const bytes: Array<number> = [];
@@ -68,7 +127,7 @@ const decodeExtendedValue = (charset: string, encoded: string): string | null =>
     }
   }
   try {
-    return new TextDecoder(charset || 'utf-8', { fatal: true }).decode(Uint8Array.from(bytes));
+    return decodeText(Uint8Array.from(bytes), charset || 'utf-8', true);
   } catch {
     // An unknown charset, or bytes invalid in it
     return null;
@@ -98,13 +157,18 @@ export const getContentDispositionFilename = (contentDisposition: string): strin
   return extendedFilename || filename;
 };
 
-/**
- * The response of a request: with the `file` return type, the response downloaded byte for byte to a temporary file
- * (`filePath`), which the caller removes; otherwise, the response read as text (`content`)
- */
-export type SouthRestResponse = { filename: string; maxInstant: Instant | null } & (
-  { filePath: string; content?: never } | { content: string; filePath?: never }
-);
+/** The response of a request, downloaded byte for byte to a temporary file (`filePath`), which the caller removes */
+export interface SouthRestResponse {
+  filename: string;
+  filePath: string;
+  maxInstant: Instant | null;
+}
+
+/** The response of a request read in memory as text, to be shown */
+export interface SouthRestDisplayedResponse {
+  filename: string;
+  content: string;
+}
 
 export default class SouthRest extends SouthConnector<SouthRestSettings, SouthRestItemSettings> implements SouthHistoryQuery {
   private readonly certificateService: CertificateService;
@@ -213,9 +277,9 @@ export default class SouthRest extends SouthConnector<SouthRestSettings, SouthRe
     const startTime = testingSettings.history!.startTime;
     const endTime = testingSettings.history!.endTime;
     const queryStart = DateTime.now().toMillis();
-    // Shown, not cached: a downloaded file is read in memory (an item tested in the form of a connector not saved yet has
-    // no tmp folder)
-    const { filename, content } = await this.queryData(item, startTime, endTime, true);
+    // Shown, not cached: the response is read in memory (an item tested in the form of a connector not saved yet has no
+    // tmp folder)
+    const { filename, content } = await this.queryDataToDisplay(item, startTime, endTime);
     const queryDuration = DateTime.now().toMillis() - queryStart;
     return {
       result: { type: 'file', filename, content },
@@ -254,46 +318,68 @@ export default class SouthRest extends SouthConnector<SouthRestSettings, SouthRe
   ): Promise<{ trackedInstant: Instant | null; value: unknown | null }> {
     const logCtx = workUnitLogCtx(items);
     const startRequest = DateTime.now();
-    const response = await this.queryData(items[0], startTime, endTime);
+    const { filename, filePath, maxInstant } = await this.queryData(items[0], startTime, endTime);
     const requestDuration = DateTime.now().toMillis() - startRequest.toMillis();
-    const { filename, filePath, maxInstant } = response;
 
-    // A downloaded file is cached from the disk, a body read as text as a file held in memory
+    // The response is cached as the server sent it, from the disk
     try {
-      const size = filePath !== undefined ? (await fs.stat(filePath)).size : Buffer.byteLength(response.content);
+      const size = (await fs.stat(filePath)).size;
       if (size > 0) {
         this.logger.info(logCtx, `Downloaded file (${size} bytes) in ${requestDuration} ms`);
-        await this.addContent(
-          filePath !== undefined ? { type: 'file', filePath, filename } : { type: 'file', filename, content: response.content },
-          startRequest.toUTC().toISO(),
-          [items[0]]
-        );
+        await this.addContent({ type: 'file', filePath, filename }, startRequest.toUTC().toISO(), [items[0]]);
       } else {
         this.logger.debug(logCtx, `Empty file downloaded. Request done in ${requestDuration} ms`);
       }
     } finally {
-      if (filePath !== undefined) {
-        await this.removeFile(filePath, [items[0]]);
-      }
+      await this.removeFile(filePath, [items[0]]);
     }
 
-    // A downloaded file is not kept in memory: it has no last value to save
-    return { trackedInstant: maxInstant, value: filePath !== undefined ? null : response.content };
+    // The response is not kept in memory: it has no last value to save
+    return { trackedInstant: maxInstant, value: null };
   }
 
   /**
-   * Sends the request of an item. With the `file` return type, the response is downloaded byte for byte to a temporary
-   * file of the South, which the caller removes; otherwise it is read as text.
-   *
-   * To display the response (`toDisplay`, the test of an item), a downloaded file is read in memory instead, as text: a
-   * file that is not valid UTF-8 (a PDF, a ZIP, an image…) cannot be shown as text, only its size is.
+   * Sends the request of an item, and downloads the response byte for byte to a temporary file of the South, which the
+   * caller removes. With the `body` return type, the response is named after its content type, and read only to track
+   * the max instant, or to find whether a response of another content type is JSON.
    */
-  async queryData(
+  async queryData(item: SouthConnectorItemEntity<SouthRestItemSettings>, startTime: Instant, endTime: Instant): Promise<SouthRestResponse> {
+    const response = await this.sendRequest(item, startTime, endTime);
+    // A unique name, without the name of the file (carried by `filename`), which could be too long for the filesystem
+    const filePath = path.resolve(this.tmpFolder, generateRandomId());
+    try {
+      await pipeline(response.body, createWriteStream(filePath));
+      if (item.settings.returnType === 'file') {
+        return { filename: this.getDownloadFilename(item, response), filePath, maxInstant: null };
+      }
+      return { ...(await this.readBody(item, this.getContentType(response), filePath)), filePath };
+    } catch (error: unknown) {
+      await this.removeFile(filePath, [item]);
+      throw error;
+    }
+  }
+
+  /** Sends the request of an item, and reads the response in memory as text, to show it (the test of an item) */
+  async queryDataToDisplay(
     item: SouthConnectorItemEntity<SouthRestItemSettings>,
     startTime: Instant,
-    endTime: Instant,
-    toDisplay = false
-  ): Promise<SouthRestResponse> {
+    endTime: Instant
+  ): Promise<SouthRestDisplayedResponse> {
+    const response = await this.sendRequest(item, startTime, endTime);
+    const contentType = this.getContentType(response);
+    const body = Buffer.from(await response.body.arrayBuffer());
+    const content = toDisplayedText(body, contentType);
+    if (item.settings.returnType === 'file') {
+      return { filename: this.getDownloadFilename(item, response), content };
+    }
+    return { filename: this.getBodyFilename(item, contentType, content), content };
+  }
+
+  private async sendRequest(
+    item: SouthConnectorItemEntity<SouthRestItemSettings>,
+    startTime: Instant,
+    endTime: Instant
+  ): Promise<ReqResponse> {
     const host = this.connector.settings.host;
     const requestUrl = buildRequestUrl(host, item.settings.endpoint);
 
@@ -357,70 +443,98 @@ export default class SouthRest extends SouthConnector<SouthRestSettings, SouthRe
     if (!response.ok) {
       throw new Error(`HTTP request failed with status code ${response.statusCode} and message: ${await response.body.text()}`);
     }
-    let filename = sanitizeFilename(`${this.connector.name}-${item.name}-${generateRandomId(10)}`);
-    if (item.settings.returnType === 'file') {
-      const contentDisposition = response.headers['content-disposition'] as string | undefined;
-      const name = contentDisposition ? getContentDispositionFilename(contentDisposition) : null;
-      // An empty name (`filename=""`) keeps the generated one
-      const sanitizedName = name ? sanitizeFilename(name) : '';
-      if (sanitizedName) {
-        filename = sanitizedName;
-      }
-      if (toDisplay) {
-        const content = Buffer.from(await response.body.arrayBuffer());
-        return {
-          filename,
-          content: isUtf8(content) ? content.toString('utf8') : `Binary content (${content.length} bytes), not shown`,
-          maxInstant: null
-        };
-      }
-      // A unique name, without the name of the file (carried by `filename`), which could be too long for the filesystem
-      const filePath = path.resolve(this.tmpFolder, generateRandomId());
-      try {
-        await pipeline(response.body, createWriteStream(filePath));
-      } catch (error: unknown) {
-        await this.removeFile(filePath, [item]);
-        throw error;
-      }
-      return { filename, filePath, maxInstant: null };
-    }
+    return response;
+  }
 
-    const contentType = ((response.headers['content-type'] as string) || '').toLowerCase();
-    if (contentType.includes('json')) {
-      const jsonResult = (await response.body.json()) as Record<string, unknown> | Array<Record<string, unknown>>;
-      let maxInstant: Instant | null = null;
-      if (item.settings.trackingInstant!.trackInstant) {
-        maxInstant = this.trackMaxInstant(
-          item.settings.trackingInstant!.dateTimeInput!,
-          item.settings.trackingInstant!.jsonPath!,
-          jsonResult
-        );
-      }
-      return { filename: `${filename}.json`, content: JSON.stringify(jsonResult), maxInstant };
-    } else if (contentType.includes('xml')) {
-      const content = await response.body.text();
-      return { filename: `${filename}.xml`, content, maxInstant: null };
-    } else {
-      const content = await response.body.text();
-      try {
-        const parsed = JSON.parse(content);
-        if (Array.isArray(parsed) || (parsed !== null && typeof parsed === 'object')) {
-          let maxInstant: Instant | null = null;
-          if (item.settings.trackingInstant!.trackInstant) {
-            maxInstant = this.trackMaxInstant(
-              item.settings.trackingInstant!.dateTimeInput!,
-              item.settings.trackingInstant!.jsonPath!,
-              parsed as Record<string, unknown> | Array<Record<string, unknown>>
-            );
-          }
-          return { filename: `${filename}.json`, content, maxInstant };
-        } else {
-          return { filename: `${filename}.json`, content, maxInstant: null };
-        }
-      } catch {
-        return { filename, content, maxInstant: null };
-      }
+  private getContentType(response: ReqResponse): string {
+    return (response.headers['content-type'] as string | undefined) ?? '';
+  }
+
+  /** A name generated for a response */
+  private generateFilename(item: SouthConnectorItemEntity<SouthRestItemSettings>): string {
+    return sanitizeFilename(`${this.connector.name}-${item.name}-${generateRandomId(10)}`);
+  }
+
+  /** The name of a downloaded file (the `file` return type): the one of its `Content-Disposition`, else a generated one */
+  private getDownloadFilename(item: SouthConnectorItemEntity<SouthRestItemSettings>, response: ReqResponse): string {
+    const contentDisposition = response.headers['content-disposition'] as string | undefined;
+    const name = contentDisposition ? getContentDispositionFilename(contentDisposition) : null;
+    // An empty name (`filename=""`) keeps the generated one
+    return (name ? sanitizeFilename(name) : '') || this.generateFilename(item);
+  }
+
+  /**
+   * The name of a body (the `body` return type), with the extension of its content type: `.json` or `.xml`, else `.json`
+   * when its text is JSON
+   */
+  private getBodyFilename(item: SouthConnectorItemEntity<SouthRestItemSettings>, contentType: string, text: string): string {
+    const filename = this.generateFilename(item);
+    const mediaType = contentType.toLowerCase();
+    if (mediaType.includes('json')) {
+      return `${filename}.json`;
     }
+    if (mediaType.includes('xml')) {
+      return `${filename}.xml`;
+    }
+    return parseJson(text) ? `${filename}.json` : filename;
+  }
+
+  /**
+   * The size of the start of a body read to find whether it may be JSON: a larger body is read whole only when it starts
+   * with `{` or `[`
+   */
+  private static readonly JSON_SNIFF_SIZE = 1024;
+
+  /** Whether a downloaded body may be JSON: it starts with `{` or `[` (after a byte order mark), or it is small */
+  private async mayBeJson(filePath: string): Promise<boolean> {
+    const file = await fs.open(filePath);
+    try {
+      // One more byte tells whether the body is larger
+      const { buffer, bytesRead } = await file.read(Buffer.alloc(SouthRest.JSON_SNIFF_SIZE + 1), 0, SouthRest.JSON_SNIFF_SIZE + 1, 0);
+      return bytesRead <= SouthRest.JSON_SNIFF_SIZE || /^(?:\xEF\xBB\xBF)?\s*[[{]/.test(buffer.toString('latin1', 0, bytesRead));
+    } finally {
+      await file.close();
+    }
+  }
+
+  /**
+   * Names a downloaded body (as `getBodyFilename`), and tracks the max instant of a JSON body. The body is read, decoded
+   * with its charset, only to be parsed: to track the max instant, or to find whether a body of another content type
+   * than JSON or XML is JSON, when it may be (it starts with `{` or `[`, or it is small).
+   */
+  private async readBody(
+    item: SouthConnectorItemEntity<SouthRestItemSettings>,
+    contentType: string,
+    filePath: string
+  ): Promise<{ filename: string; maxInstant: Instant | null }> {
+    const { trackInstant, dateTimeInput, jsonPath } = item.settings.trackingInstant!;
+    const filename = this.generateFilename(item);
+    const mediaType = contentType.toLowerCase();
+    const isJson = mediaType.includes('json');
+    if (isJson && !trackInstant) {
+      return { filename: `${filename}.json`, maxInstant: null };
+    }
+    if (!isJson && mediaType.includes('xml')) {
+      return { filename: `${filename}.xml`, maxInstant: null };
+    }
+    if (!isJson && !(await this.mayBeJson(filePath))) {
+      return { filename, maxInstant: null };
+    }
+    const text = decodeBody(await fs.readFile(filePath), contentType);
+    // An empty body has no max instant (the response is not cached)
+    if (!text.trim()) {
+      return { filename: isJson ? `${filename}.json` : filename, maxInstant: null };
+    }
+    // A body of a JSON content type which is not JSON fails the query: its max instant cannot be tracked
+    const json = isJson ? { value: JSON.parse(text) as unknown } : parseJson(text);
+    if (!json) {
+      return { filename, maxInstant: null };
+    }
+    const maxInstant =
+      trackInstant && json.value !== null && typeof json.value === 'object'
+        ? this.trackMaxInstant(dateTimeInput!, jsonPath!, json.value as Record<string, unknown> | Array<Record<string, unknown>>)
+        : null;
+    return { filename: `${filename}.json`, maxInstant };
   }
 
   trackMaxInstant(
