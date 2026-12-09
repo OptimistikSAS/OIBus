@@ -2395,6 +2395,7 @@
           },
           "osisoft-pi": {
             "server-name": "PI Data Archive (empty: default server)",
+            "af-server-name": "PI AF Server to explore (empty: default server)",
             "retry-interval": "Retry interval"
           },
           "postgresql": {
