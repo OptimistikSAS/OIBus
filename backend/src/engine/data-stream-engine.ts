@@ -411,7 +411,12 @@ export default class DataStreamEngine {
       this.oIAnalyticsRegistrationRepository,
       createNorthOrchestrator(this.baseFolder, northId, configuration.name)
     );
-    await initNorthCache(configuration.id, configuration.type, this.baseFolder);
+    try {
+      await initNorthCache(configuration.id, configuration.type, this.baseFolder);
+    } catch (error: unknown) {
+      // Still registered: its cache fails, but it can be managed and deleted. Its cache is prepared again at the next start
+      this._logger.error(`Could not prepare the cache of North "${configuration.name}" (${configuration.id}): ${(error as Error).message}`);
+    }
     if (this.northConnectors.has(configuration.id)) {
       this.northConnectors.get(configuration.id)!.metrics.destroy();
     }
@@ -740,7 +745,14 @@ export default class DataStreamEngine {
       this.oIAnalyticsRegistrationRepository,
       createHistoryQueryOrchestrator(this.baseFolder, configuration.id, configuration.name)
     );
-    await initHistoryQueryCache(configuration.id, configuration.northType, configuration.southType, this.baseFolder);
+    try {
+      await initHistoryQueryCache(configuration.id, configuration.northType, configuration.southType, this.baseFolder);
+    } catch (error: unknown) {
+      // Still registered: its cache fails, but it can be managed and deleted. Its cache is prepared again at the next start
+      this._logger.error(
+        `Could not prepare the cache of History query "${configuration.name}" (${configuration.id}): ${(error as Error).message}`
+      );
+    }
 
     if (this.historyQueries.has(configuration.id)) {
       this.historyQueries.get(configuration.id)!.metrics.destroy();

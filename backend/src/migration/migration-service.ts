@@ -164,6 +164,14 @@ export async function migrateSouthCache(dbPath: string): Promise<void> {
   await runMigrations(dbPath, 'migrations', 'south-cache-migrations');
 }
 
+/**
+ * The metadata.db of the cache of a north (or of the north of a history query), created by its first migration. Run before
+ * the cache is used: at startup, and when the north or history query is created.
+ */
+export async function migrateNorthCache(dbPath: string): Promise<void> {
+  await runMigrations(dbPath, 'migrations', 'north-cache-migrations');
+}
+
 export async function migrateDataFolder(dbPath: string): Promise<void> {
   await runMigrations(dbPath, 'data-folder-migrations', 'data-folder-migrations');
 }

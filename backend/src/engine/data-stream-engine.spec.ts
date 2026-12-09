@@ -62,7 +62,7 @@ const createModuleMocks = () => ({
     buildNorth: mock.fn((conf: { id: string }) => byId(conf.id, testData.north.list, [mockedNorth1, mockedNorth2])),
     createNorthOrchestrator: mock.fn(() => ({})),
     deleteNorthCache: mock.fn(),
-    initNorthCache: mock.fn()
+    initNorthCache: mock.fn(async (..._args: Array<unknown>): Promise<void> => undefined)
   },
   south: {
     buildSouth: mock.fn((conf: { id: string }) => byId(conf.id, testData.south.list, [mockedSouth1, mockedSouth2])),
@@ -75,7 +75,7 @@ const createModuleMocks = () => ({
     ),
     createHistoryQueryOrchestrator: mock.fn(() => ({})),
     deleteHistoryQueryCache: mock.fn(),
-    initHistoryQueryCache: mock.fn()
+    initHistoryQueryCache: mock.fn(async (..._args: Array<unknown>): Promise<void> => undefined)
   },
   // Scan-mode crons never start a real timer
   cron: {
@@ -354,6 +354,32 @@ describe('DataStreamEngine', () => {
       assert.strictEqual(mocks.history.initHistoryQueryCache.mock.calls[0].arguments[0], historyConfig.id);
       assert.strictEqual(mocks.history.initHistoryQueryCache.mock.calls[0].arguments[1], 'opcua');
       assert.strictEqual(mocks.history.initHistoryQueryCache.mock.calls[0].arguments[2], 'opcua');
+    });
+
+    it('should register the connectors whose cache cannot be prepared, so that they can still be managed', async () => {
+      const north = testData.north.list[0];
+      const history = testData.historyQueries.list[0];
+      northConnectorRepository.findNorthById.mock.mockImplementation(() => north);
+      historyQueryRepository.findHistoryById.mock.mockImplementation(() => history);
+      mocks.north.initNorthCache.mock.mockImplementation(async () => {
+        throw new Error('database disk image is malformed');
+      });
+      mocks.history.initHistoryQueryCache.mock.mockImplementation(async () => {
+        throw new Error('database disk image is malformed');
+      });
+
+      await engine.createNorth(north.id);
+      await engine.createHistoryQuery(history.id);
+
+      assert.strictEqual(engine.getNorth(north.id).north, mockedNorth1);
+      assert.strictEqual(engine.getHistoryQuery(history.id).historyQuery, mockedHistoryQuery1);
+      assert.deepStrictEqual(
+        logger.error.mock.calls.map(call => call.arguments[0]),
+        [
+          `Could not prepare the cache of North "${north.name}" (${north.id}): database disk image is malformed`,
+          `Could not prepare the cache of History query "${history.name}" (${history.id}): database disk image is malformed`
+        ]
+      );
     });
 
     it('should clean up old metrics when recreating connectors', async () => {

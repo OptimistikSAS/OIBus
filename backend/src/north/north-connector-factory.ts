@@ -17,10 +17,12 @@ import type {
   NorthSFTPSettings
 } from '../../shared/model/connector/north-settings.model';
 
+import { migrateNorthCache } from '../migration/migration-service';
 import { CONTENT_FOLDER } from '../model/engine.model';
 import type { NorthConnectorEntity } from '../model/north-connector.model';
 import type OIAnalyticsRegistrationRepository from '../repository/config/oianalytics-registration.repository';
 import CacheService from '../service/cache/cache.service';
+import { CACHE_DATABASE_FILE } from '../service/cache/cache-metadata-store';
 import type CertificateService from '../service/certificate.service';
 import { loggerService } from '../service/logger/logger.service';
 import { createFolder } from '../service/utils';
@@ -84,6 +86,8 @@ export const initNorthCache = async (id: string, type: OIBusNorthType, baseFolde
   if (type === 'opcua') {
     await createFolder(path.join(baseFolder, 'cache', `north-${id}`, 'opcua'));
   }
+  // Creates or updates the database before the cache uses it
+  await migrateNorthCache(path.join(baseFolder, 'cache', `north-${id}`, CACHE_DATABASE_FILE));
 };
 
 export const deleteNorthCache = async (id: string, baseFolder: string) => {
