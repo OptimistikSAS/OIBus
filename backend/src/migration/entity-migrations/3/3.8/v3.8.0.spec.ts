@@ -4,6 +4,7 @@ import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 
 import { Knex } from 'knex';
 
+import { runCustomTransformerRow } from '../../../../tests/utils/custom-transformer-test-utils';
 import { buildSchemaBefore, createMigrationFileCloneHarness } from '../../../../tests/utils/migration-test-utils';
 import { down, up } from './v3.8.0';
 
