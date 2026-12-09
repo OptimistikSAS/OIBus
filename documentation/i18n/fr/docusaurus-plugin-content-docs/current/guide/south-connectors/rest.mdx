@@ -141,24 +141,37 @@ La configuration du format de date/heure pour le corps suit les mêmes paramètr
 
 Le paramètre **Type de retour** contrôle la manière dont OIBus interprète la réponse du serveur.
 
-| Paramètre      | Description                                                                                                                                                                                                                                                                                                                                   | Exemple de valeur |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| Type de retour | `body` : la réponse est lue comme du texte ; OIBus détecte automatiquement le JSON ou le XML à partir de l'en-tête `Content-Type`. `file` : le corps de la réponse est enregistré octet par octet comme fichier (fichiers binaires tels que PDF, ZIP ou images compris) en utilisant le nom de fichier `Content-Disposition` s'il est fourni. | `body`, `file`    |
+| Paramètre      | Description                                                                                                                                                                                                                                                                                                                                                                                                                                               | Exemple de valeur |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| Type de retour | `body` : la réponse est enregistrée octet par octet comme fichier nommé d'après le connecteur et l'élément, avec une extension `.json` ou `.xml` détectée à partir de l'en-tête `Content-Type` (ou `.json` quand la réponse d'un autre type est du JSON). `file` : la réponse est enregistrée octet par octet comme fichier (fichiers binaires tels que PDF, ZIP ou images compris) en utilisant le nom de fichier `Content-Disposition` s'il est fourni. | `body`, `file`    |
 
 :::info Nom de fichier en mode fichier
-Lorsque le serveur ne fournit pas d'en-tête `Content-Disposition`, le fichier est enregistré avec un nom généré automatiquement
-basé sur le nom du connecteur, le nom de l'élément et un identifiant aléatoire.
+Le fichier est nommé d'après le paramètre `filename*` de l'en-tête `Content-Disposition` (un nom encodé, tel que
+`filename*=UTF-8''rapport%20%C3%A9t%C3%A9.pdf`), sinon d'après son paramètre `filename`. Les caractères autres que les
+lettres, les chiffres, `-`, `_` et `.` sont remplacés par `-`. Lorsque le serveur ne fournit pas de nom de fichier, le
+fichier est enregistré avec un nom généré automatiquement basé sur le nom du connecteur, le nom de l'élément et un
+identifiant aléatoire.
 :::
 
-:::info Tester un élément en mode fichier
-Lors du test d'un élément, le fichier téléchargé est affiché comme du texte. Un fichier binaire (qui n'est pas du texte
-UTF-8 valide) n'est pas affiché : seule sa taille l'est.
+:::info Jeu de caractères de la réponse
+La réponse est mise en cache telle que le serveur l'a envoyée, dans son propre jeu de caractères. Quand OIBus la lit (pour
+suivre l'instant maximal, ou pour l'afficher lors du test d'un élément), il la décode avec le `charset` de l'en-tête
+`Content-Type`, sinon avec l'`encoding` de sa déclaration XML, sinon en UTF-8.
+:::
+
+:::info Tester un élément
+Lors du test d'un élément, la réponse est affichée comme du texte. Un fichier binaire (qui n'est pas du texte UTF-8
+valide, et n'a pas de jeu de caractères) n'est pas affiché : seule sa taille l'est. Seul le premier mégaoctet d'une
+réponse plus grande est téléchargé et affiché, avec la taille de la réponse lorsque le serveur la donne (en-tête
+`Content-Length`).
 :::
 
 ### Suivi de l'instant maximal {#tracking-the-maximum-instant}
 
 Lorsque le type de retour est `body` et que la réponse est au format JSON, OIBus peut suivre automatiquement l'horodatage le plus récent
 trouvé dans la réponse. Cela fait avancer le `@StartTime` de la requête suivante afin d'éviter de récupérer à nouveau des données déjà vues.
+La réponse n'est analysée que pour trouver cet horodatage : elle est mise en cache sans modification. Une réponse dont
+le `Content-Type` est JSON mais dont le contenu ne l'est pas fait échouer la requête.
 
 | Paramètre                    | Description                                                                                                             | Exemple de valeur     |
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------- |

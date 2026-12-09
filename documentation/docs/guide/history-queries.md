@@ -81,7 +81,9 @@ AND timestamp <= @EndTime
 ### South and North Configuration {#south-and-north-configuration}
 
 A history query embeds a full South connector and a full North connector. The North side (settings,
-caching, transformers) is configured exactly like a live North connector. The South side's connection
+caching, transformers) is configured exactly like a live North connector, except the limits of the
+[queue of the contents waiting to be cached](./north-connectors/common-settings.md#content-waiting-to-be-cached), which
+a history query does not use. The South side's connection
 settings are configured the same way too, but items are simplified: a history query item only has a
 **name**, an optional **description**, an **enabled** flag, and its type-specific settings — there is no per-item scan mode, group, or
 throttling override. Every item shares the single **Time Range** settings above instead.

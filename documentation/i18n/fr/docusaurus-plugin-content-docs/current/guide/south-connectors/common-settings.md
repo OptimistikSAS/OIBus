@@ -161,6 +161,11 @@ testez l'élément depuis l'[étape **North**](#where-the-data-of-an-item-is-sen
 North — ou voir
 [Tester un transformateur sur un élément South réel](../engine/transformers.mdx#testing-a-transformer-against-a-real-south-item).
 
+Un fichier de plus de 1 Mo (un fichier téléchargé par le connecteur REST, ou le fichier que les connecteurs Folder
+scanner, FTP et SFTP transmettent à un transformateur à tester) est testé à partir de son premier mégaoctet seulement :
+OIBus cesse de le lire ou de le télécharger, et le panneau de test indique quelle partie du fichier est affichée, sur sa
+taille lorsqu'elle est connue.
+
 > **Astuce** : utilisez d'abord **Tester les paramètres** sur le connecteur, pour vérifier la connexion avant de
 > tester les éléments individuels.
 

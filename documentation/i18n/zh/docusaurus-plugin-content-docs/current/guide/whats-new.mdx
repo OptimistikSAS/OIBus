@@ -102,9 +102,14 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
 - **OIAnalytics**：OIAnalytics North 只接受文件和 OIAnalytics 值，可以设置 Azure AD 客户端密钥认证的作用域，
   OIAnalytics South 会写入值和单位列。
 - **OLE DB**：只跟踪最大时刻，并按提供程序返回的方式发送记录。
-- **REST South**：会写入无类型的 JSON 响应，并保留主机路径。
+- **REST South**：会写入无类型的 JSON 响应，并保留主机路径。响应按服务器发送的原样以其自身的字符集缓存；当服务器提供时，下载的文件以其
+  `Content-Disposition` 响应头中编码的 `filename*`（RFC 5987）命名。
+- **项目测试**：大于 1 MB 的文件（REST South 下载的文件，或 Folder scanner、FTP 和 SFTP South 交给转换器的文件）只测试其第一个兆字节，而不再完整读取或下载。
 - **Windows 安装程序**：升级时会在替换文件之前停止 OIBus 服务和进程，并在报告失败前等待服务运行。
 - **日志**：日志传输的错误不再导致 OIBus 停止。
+- **上传**：同时上传的两个同名文件（上传到[内容端点](./engine/engine-settings.mdx#content-endpoints)，或用于导入项目、配置或证书）不再相互覆盖。上传的文件限制为
+  1 GiB（内容端点的限制在 Web 服务器设置中设置），并存储在数据文件夹中，而不是系统的临时文件夹中。
+- **启动器**：`oibus-launcher --reset-password --config <数据文件夹>` 会按文档所述重置 admin 用户的密码，而不再启动 OIBus。
 
 ## 升级之前 {#before-upgrading}
 
@@ -155,4 +160,7 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
   `webServer.enableContentEndpoint` 移至 `webServer.contentEndpoint.enabled`。注册（`/api/oianalytics/register` 和
   `/api/oianalytics/registration`）以及 REST、OIAnalytics、Amazon S3、Azure Blob 和 Azure Data Explorer 连接器的代理是一个
   `proxy` 对象（`enabled`、`url`、`username`、`password`、`certificateValidation`、`trustedCertificateId`），取代
-  `useProxy`、`proxyUrl`、`proxyUsername` 和 `proxyPassword` 字段。
+  `useProxy`、`proxyUrl`、`proxyUsername` 和 `proxyPassword` 字段。引擎设置（`PUT /api/engine`）需要包含转换设置
+  （`transformation`），转换设置也可以通过 `PUT /api/engine/transformation` 单独更新；自定义转换器（`POST /api/transformers` 和
+  `PUT /api/transformers/{transformerId}`）需要包含其最大输入大小（`maxInputSize`）；North 连接器（`POST /api/north` 和
+  `PUT /api/north/{northId}`）需要包含其 `caching.throttling` 设置中的 `maxQueuedContents` 和 `maxQueuedContentSize`。
