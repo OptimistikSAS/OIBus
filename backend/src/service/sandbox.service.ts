@@ -27,8 +27,6 @@ export const MAX_CONCURRENT_RUNS = 3;
 // A run waiting longer than this for its turn is logged
 export const LONG_WAIT_MS = 10_000;
 
-// The timeout of a transformer that has none (those created before OIBus 3.8): the default of the transformer form
-const DEFAULT_TIMEOUT_MS = 2000;
 // The longest delay of a Node.js timer: a longer one fires at once
 const MAX_TIMEOUT_MS = 2 ** 31 - 1;
 
@@ -182,7 +180,7 @@ export default class SandboxService {
   ): Promise<{ metadata: CacheMetadata; output: string | ArrayBuffer }> {
     const startTime = process.hrtime.bigint();
     const memoryLimitMb = 256;
-    const timeout = Math.min(transformer.timeout || DEFAULT_TIMEOUT_MS, MAX_TIMEOUT_MS);
+    const timeout = Math.min(transformer.timeout, MAX_TIMEOUT_MS);
 
     const isolateOptions: ivm.IsolateOptions = { memoryLimit: memoryLimitMb };
     if (this.snapshot) {

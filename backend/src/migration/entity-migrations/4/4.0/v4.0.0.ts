@@ -162,7 +162,8 @@ export const STEPS: Array<(knex: Knex) => Promise<void>> = [
   addRegistrationProxyTrust,
   addMetricsRetention,
   replaceMaxNumberOfLogsByLogRetention,
-  addUserTheme
+  addUserTheme,
+  addMissingTransformerTimeouts
 ];
 
 export async function up(knex: Knex): Promise<void> {
@@ -2487,6 +2488,14 @@ export async function addUserTheme(knex: Knex): Promise<void> {
   await knex.schema.alterTable(USERS_TABLE, table => {
     table.enum('theme', ['light', 'dark', 'system']).notNullable().defaultTo('light');
   });
+}
+
+/**
+ * The custom transformers created before 3.8 have no timeout (3.8 added the column without filling it): they get the
+ * default of the transformer form, so that the sandbox stops each of their runs, like those of the other transformers.
+ */
+export async function addMissingTransformerTimeouts(knex: Knex): Promise<void> {
+  await knex(TRANSFORMERS_TABLE).where('type', 'custom').whereNull('timeout').update({ timeout: 2000 });
 }
 
 /** Name of the certificate imported in the store for the OPC UA connectors */
