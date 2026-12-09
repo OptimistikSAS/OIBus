@@ -4,7 +4,7 @@ import { Readable } from 'node:stream';
 import zlib from 'node:zlib';
 import { beforeEach, describe, it } from 'node:test';
 
-import { OIBusObjectAttribute, OIBusStringAttribute, OIBusStringSelectAttribute } from '../../../../shared/model/connector/form.model';
+import type { OIBusObjectAttribute, OIBusStringAttribute, OIBusStringSelectAttribute } from '../../../../shared/model/connector/form.model';
 
 import PinoLogger from '../../../tests/__mocks__/service/logger/logger.mock';
 import testData from '../../../tests/utils/test-data';

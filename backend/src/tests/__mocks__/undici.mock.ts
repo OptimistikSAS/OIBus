@@ -1,7 +1,7 @@
 import { PassThrough } from 'node:stream';
 import { mock } from 'node:test';
 
-import { ReqResponse } from '../../service/http-request.utils';
+import type { ReqResponse } from '../../service/http-request.utils';
 
 /**
  * Helper to create a mock Undici response.

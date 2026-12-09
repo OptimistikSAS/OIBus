@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 
 import { version as packageVersion } from '../../../package.json';
 import ConfigurationWorkflowRepository from '../../repository/config/configuration-workflow.repository';

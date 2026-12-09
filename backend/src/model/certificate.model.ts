@@ -1,7 +1,12 @@
-import { Instant } from '../../shared/model/common/types';
-import { CertificateFormat, CertificateKind, CertificatePurpose, CertificateStatus } from '../../shared/model/domain/certificate.model';
+import type { Instant } from '../../shared/model/common/types';
+import type {
+  CertificateFormat,
+  CertificateKind,
+  CertificatePurpose,
+  CertificateStatus
+} from '../../shared/model/domain/certificate.model';
 
-import { BaseEntity } from './types';
+import type { BaseEntity } from './types';
 
 export interface Certificate extends BaseEntity {
   name: string;

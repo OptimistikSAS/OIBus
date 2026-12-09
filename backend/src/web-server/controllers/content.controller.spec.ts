@@ -3,8 +3,9 @@ import fs from 'node:fs/promises';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import type OIBusService from '../../service/oibus.service';
-import { createMock, createMockServices, fixTsoaModuleResolution, Mocked, reloadModule } from '../../tests/utils/test-utils';
-import { CustomExpressRequest } from '../express';
+import type { Mocked } from '../../tests/utils/test-utils';
+import { createMock, createMockServices, fixTsoaModuleResolution, reloadModule } from '../../tests/utils/test-utils';
+import type { CustomExpressRequest } from '../express';
 import type { ContentController as ContentControllerShape } from './content.controller';
 
 const nodeRequire = require;

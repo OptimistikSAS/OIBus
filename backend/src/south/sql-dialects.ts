@@ -1,4 +1,5 @@
-import { quoteAnsiIdentifier, splitSchemaTable, SqlDialect } from './sql-table-discovery';
+import type { SqlDialect } from './sql-table-discovery';
+import { quoteAnsiIdentifier, splitSchemaTable } from './sql-table-discovery';
 
 /** The date formats of the MSSQL date/time column types, as an item tracking instant reads them. */
 const MSSQL_DATE_TIME_TYPES: Record<string, string> = {

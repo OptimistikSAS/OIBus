@@ -1,18 +1,19 @@
-import { ReadStream } from 'node:fs';
+import type { ReadStream } from 'node:fs';
 import { pipeline, Readable } from 'node:stream';
 import zlib from 'node:zlib';
 
-import { NorthOIAnalyticsSettings } from '../../../shared/model/connector/north-settings.model';
-import { CacheMetadata, OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
-import { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
+import type { NorthOIAnalyticsSettings } from '../../../shared/model/connector/north-settings.model';
+import type { CacheMetadata, OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
+import type { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
 
 import { OIBusError } from '../../model/engine.model';
 import type { ILogger } from '../../model/logger.model';
-import { NorthConnectorEntity } from '../../model/north-connector.model';
-import OIAnalyticsRegistrationRepository from '../../repository/config/oianalytics-registration.repository';
+import type { NorthConnectorEntity } from '../../model/north-connector.model';
+import type OIAnalyticsRegistrationRepository from '../../repository/config/oianalytics-registration.repository';
 import type CacheService from '../../service/cache/cache.service';
 import type CertificateService from '../../service/certificate.service';
-import { HTTPRequest, ReqOptions, ReqResponse, retryableHttpStatusCodes } from '../../service/http-request.utils';
+import type { ReqOptions, ReqResponse } from '../../service/http-request.utils';
+import { HTTPRequest, retryableHttpStatusCodes } from '../../service/http-request.utils';
 import { toServerNotTrustedError } from '../../service/server-trust.utils';
 import { getErrorMessage } from '../../service/utils';
 import {
@@ -59,40 +60,46 @@ async function* multipartStream(boundary: string, filename: string, dataStream: 
  * OIAnalytics endpoints are set in this connector
  */
 export default class NorthOIAnalytics extends NorthConnector<NorthOIAnalyticsSettings> {
+  private readonly certificateService: CertificateService;
+  private readonly oIAnalyticsRegistrationRepository: OIAnalyticsRegistrationRepository;
+
   constructor(
     connector: NorthConnectorEntity<NorthOIAnalyticsSettings>,
     cacheService: CacheService,
-    private readonly certificateService: CertificateService,
-    private readonly oIAnalyticsRegistrationRepository: OIAnalyticsRegistrationRepository
+    certificateService: CertificateService,
+    oIAnalyticsRegistrationRepository: OIAnalyticsRegistrationRepository
   ) {
     super(connector, cacheService);
+    this.certificateService = certificateService;
+    this.oIAnalyticsRegistrationRepository = oIAnalyticsRegistrationRepository;
+    this.tlsServerTrust = new TlsServerTrust(
+      () =>
+        getOIAnalyticsTlsSettings(
+          this.connector.settings.useOiaModule,
+          this.oIAnalyticsRegistrationRepository.get()!,
+          this.connector.settings.specificSettings
+        ),
+      () => (this.connector.settings.useOiaModule ? null : this.formServerIdentity),
+      this.certificateService,
+      () =>
+        this.connector.settings.useOiaModule
+          ? null
+          : getOIAnalyticsProbeTarget(
+              false,
+              this.oIAnalyticsRegistrationRepository.get()!,
+              this.connector.settings.specificSettings,
+              this.connector.settings.timeout * 1000,
+              this.certificateService
+            ),
+      (presented, status) => this.serverIdentityVerifier.refuse(presented, status)
+    );
   }
 
   /**
    * The validation of the certificate of OIAnalytics (see `TlsServerTrust`): as the registration of OIBus validates it when
    * the connector uses it (the identity of OIAnalytics is then reviewed from the registration), or as its specific settings do
    */
-  private readonly tlsServerTrust = new TlsServerTrust(
-    () =>
-      getOIAnalyticsTlsSettings(
-        this.connector.settings.useOiaModule,
-        this.oIAnalyticsRegistrationRepository.get()!,
-        this.connector.settings.specificSettings
-      ),
-    () => (this.connector.settings.useOiaModule ? null : this.formServerIdentity),
-    this.certificateService,
-    () =>
-      this.connector.settings.useOiaModule
-        ? null
-        : getOIAnalyticsProbeTarget(
-            false,
-            this.oIAnalyticsRegistrationRepository.get()!,
-            this.connector.settings.specificSettings,
-            this.connector.settings.timeout * 1000,
-            this.certificateService
-          ),
-    (presented, status) => this.serverIdentityVerifier.refuse(presented, status)
-  );
+  private readonly tlsServerTrust: TlsServerTrust;
 
   override async retrieveServerIdentity(): Promise<ServerIdentity | null> {
     return await this.tlsServerTrust.retrieveServerIdentity();

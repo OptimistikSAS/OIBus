@@ -12,7 +12,8 @@ import type { WebServerHttpsSettings } from '../../shared/model/domain/engine.mo
 import type { EngineSettings } from '../model/engine.model';
 import type { TrustStore } from '../service/utils-tls';
 import PinoLogger from '../tests/__mocks__/service/logger/logger.mock';
-import { createMock, flushPromises, Mocked, mockModule, reloadModule } from '../tests/utils/test-utils';
+import type { Mocked } from '../tests/utils/test-utils';
+import { createMock, flushPromises, mockModule, reloadModule } from '../tests/utils/test-utils';
 import type ProxyServerClass from './proxy-server';
 
 const nodeRequire = require;

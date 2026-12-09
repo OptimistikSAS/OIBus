@@ -1,10 +1,10 @@
 import { EventEmitter } from 'node:events';
 
-import { OIBusContent, OIBusRecord } from '../../shared/model/common/content.model';
-import { Interval } from '../../shared/model/common/types';
-import { NorthSettings } from '../../shared/model/connector/north-settings.model';
-import { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
-import {
+import type { OIBusContent, OIBusRecord } from '../../shared/model/common/content.model';
+import type { Interval } from '../../shared/model/common/types';
+import type { NorthSettings } from '../../shared/model/connector/north-settings.model';
+import type { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
+import type {
   CacheContentUpdateCommand,
   CacheMetadata,
   CacheSearchParam,
@@ -14,18 +14,19 @@ import {
   HistoryQueryItemStatus
 } from '../../shared/model/domain/engine.model';
 
-import { CacheMetadataSource, CacheSize } from '../model/engine.model';
-import { HistoryQueryEntity } from '../model/histor-query.model';
+import type { CacheMetadataSource, CacheSize } from '../model/engine.model';
+import type { HistoryQueryEntity } from '../model/histor-query.model';
 import type { ILogger } from '../model/logger.model';
-import { ScanMode } from '../model/scan-mode.model';
-import { SouthConnectorItemEntity } from '../model/south-connector.model';
-import { Instant } from '../model/types';
-import NorthConnector from '../north/north-connector';
+import type { ScanMode } from '../model/scan-mode.model';
+import type { SouthConnectorItemEntity } from '../model/south-connector.model';
+import type { Instant } from '../model/types';
+import type NorthConnector from '../north/north-connector';
 import { loggerService } from '../service/logger/logger.service';
-import ServerIdentityVerifier from '../service/server-identity-verifier';
+import type ServerIdentityVerifier from '../service/server-identity-verifier';
 import TypedEventEmitter from '../service/typed-event-emitter';
 import { delay, generateIntervals } from '../service/utils';
-import SouthConnector, { type SouthMetricsEvents } from '../south/south-connector';
+import type SouthConnector from '../south/south-connector';
+import type { SouthMetricsEvents } from '../south/south-connector';
 import HistoryQueryStoppedError from './history-query-stopped-error';
 
 const FINISH_INTERVAL = 5000;
@@ -103,11 +104,18 @@ export default class HistoryQuery {
   public metricsEvent: TypedEventEmitter<HistoryMetricsEvents> = new TypedEventEmitter<HistoryMetricsEvents>();
   public finishEvent: EventEmitter = new EventEmitter();
 
+  private historyConfiguration: HistoryQueryEntity<SouthSettings, NorthSettings, SouthItemSettings>;
+  private north: NorthConnector<NorthSettings>;
+  private south: SouthConnector<SouthSettings, SouthItemSettings>;
+
   constructor(
-    private historyConfiguration: HistoryQueryEntity<SouthSettings, NorthSettings, SouthItemSettings>,
-    private north: NorthConnector<NorthSettings>,
-    private south: SouthConnector<SouthSettings, SouthItemSettings>
+    historyConfiguration: HistoryQueryEntity<SouthSettings, NorthSettings, SouthItemSettings>,
+    north: NorthConnector<NorthSettings>,
+    south: SouthConnector<SouthSettings, SouthItemSettings>
   ) {
+    this.historyConfiguration = historyConfiguration;
+    this.north = north;
+    this.south = south;
     this.logger = loggerService.createChildLogger('history-query', this.historyConfiguration.id, this.historyConfiguration.name);
     this.intervals = generateIntervals(
       historyConfiguration.queryTimeRange.startTime,

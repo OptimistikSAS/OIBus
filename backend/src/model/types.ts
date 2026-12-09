@@ -1,4 +1,4 @@
-import { SouthExploreErrorKind } from '../../shared/model/domain/south-connector.model';
+import type { SouthExploreErrorKind } from '../../shared/model/domain/south-connector.model';
 
 export type Instant = string;
 
@@ -18,10 +18,10 @@ export class OIBusTestingError extends Error {}
 
 /** A data source could not be explored, with why when it can be told (see `exploreErrorKind()`) */
 export class OIBusExploreError extends OIBusTestingError {
-  constructor(
-    message: string,
-    readonly kind: SouthExploreErrorKind | null
-  ) {
+  readonly kind: SouthExploreErrorKind | null;
+
+  constructor(message: string, kind: SouthExploreErrorKind | null) {
     super(message);
+    this.kind = kind;
   }
 }

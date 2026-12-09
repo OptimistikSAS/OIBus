@@ -1,15 +1,16 @@
-import { ReadStream } from 'node:fs';
+import type { ReadStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import sftpClient, { ConnectOptions } from 'ssh2-sftp-client';
+import type { ConnectOptions } from 'ssh2-sftp-client';
+import sftpClient from 'ssh2-sftp-client';
 
-import { NorthSFTPSettings } from '../../../shared/model/connector/north-settings.model';
-import { CacheMetadata, OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
-import { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
+import type { NorthSFTPSettings } from '../../../shared/model/connector/north-settings.model';
+import type { CacheMetadata, OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
+import type { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
 
 import { OIBusError } from '../../model/engine.model';
-import { NorthConnectorEntity } from '../../model/north-connector.model';
+import type { NorthConnectorEntity } from '../../model/north-connector.model';
 import type CacheService from '../../service/cache/cache.service';
 import type CertificateService from '../../service/certificate.service';
 import { encryptionService } from '../../service/encryption.service';
@@ -20,21 +21,21 @@ import NorthConnector from '../north-connector';
  * Class NorthSFTP - Write files in an output folder
  */
 export default class NorthSFTP extends NorthConnector<NorthSFTPSettings> {
-  constructor(
-    configuration: NorthConnectorEntity<NorthSFTPSettings>,
-    cacheService: CacheService,
-    private readonly certificateService: CertificateService
-  ) {
+  private readonly certificateService: CertificateService;
+
+  constructor(configuration: NorthConnectorEntity<NorthSFTPSettings>, cacheService: CacheService, certificateService: CertificateService) {
     super(configuration, cacheService);
+    this.certificateService = certificateService;
+    this.sshServerTrust = new SshServerTrust(
+      () => this.connector.settings,
+      () => this.formServerIdentity,
+      this.certificateService,
+      this.serverIdentityVerifier
+    );
   }
 
   /** The trust in the host key of the server (see `SshServerTrust`) */
-  private readonly sshServerTrust = new SshServerTrust(
-    () => this.connector.settings,
-    () => this.formServerIdentity,
-    this.certificateService,
-    this.serverIdentityVerifier
-  );
+  private readonly sshServerTrust: SshServerTrust;
 
   supportedTypes(): Array<string> {
     return ['file'];

@@ -11,7 +11,7 @@ import { ValidateError } from '@tsoa/runtime';
 import type express from 'express';
 import Joi from 'joi';
 
-import { WebServerHttpsSettings } from '../../shared/model/domain/engine.model';
+import type { WebServerHttpsSettings } from '../../shared/model/domain/engine.model';
 
 import { NotFoundError, OIBusExploreError, OIBusTestingError, OIBusValidationError } from '../model/types';
 import type AuditService from '../service/audit.service';
@@ -35,7 +35,8 @@ import type UserService from '../service/user.service';
 import PinoLogger from '../tests/__mocks__/service/logger/logger.mock';
 import { createTestCertificate } from '../tests/utils/certificate-utils';
 import testData from '../tests/utils/test-data';
-import { createMock, fixTsoaModuleResolution, Mocked, mockModule, reloadModule } from '../tests/utils/test-utils';
+import type { Mocked } from '../tests/utils/test-utils';
+import { createMock, fixTsoaModuleResolution, mockModule, reloadModule } from '../tests/utils/test-utils';
 import type WebServerClass from './web-server';
 
 const nodeRequire = require;

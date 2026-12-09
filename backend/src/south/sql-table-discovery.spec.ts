@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it, mock } from 'node:test';
 
-import { SouthConnectorExploreEntry } from '../../shared/model/domain/south-connector.model';
+import type { SouthConnectorExploreEntry } from '../../shared/model/domain/south-connector.model';
 
+import type { SqlDialect } from './sql-table-discovery';
 import {
   buildTableQuery,
   discoverTables,
@@ -11,7 +12,6 @@ import {
   quoteAnsiIdentifier,
   splitSchemaTable,
   SQL_TABLE_RECORD_FIELDS,
-  SqlDialect,
   toColumnExploreEntry,
   withTableSelect
 } from './sql-table-discovery';

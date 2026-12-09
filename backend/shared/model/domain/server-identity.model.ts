@@ -1,5 +1,5 @@
-import { Instant } from '../common/types';
-import { ServerIdentityType } from '../connector/server-identity-type.model';
+import type { Instant } from '../common/types';
+import type { ServerIdentityType } from '../connector/server-identity-type.model';
 
 /**
  * What an X.509 certificate presented by a server says about it, to be compared with the server before trusting it.

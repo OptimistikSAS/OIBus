@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Post, Put, Query, Request, Route, SuccessResponse, Tags } from 'tsoa';
 
-import {
+import type {
   DataFlowLinkDTO,
   EngineGeneralCommandDTO,
   EngineLoggerCommandDTO,
@@ -13,13 +13,13 @@ import {
   HomeMetrics,
   OIBusInfo
 } from '../../../shared/model/api/engine.model';
-import { ServerIdentityReviewDTO } from '../../../shared/model/api/server-identity.model';
-import { EngineMetrics, OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
-import { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
+import type { ServerIdentityReviewDTO } from '../../../shared/model/api/server-identity.model';
+import type { EngineMetrics, OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
+import type { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
 
 import { OIBusTestingError, OIBusValidationError } from '../../model/types';
 import { toEngineSettingsDTO, UPSTREAM_PROXY_CERTIFICATE_NAME } from '../../service/oibus.service';
-import { CustomExpressRequest } from '../express';
+import type { CustomExpressRequest } from '../express';
 
 /** Adds the certificate a server presents to the certificate store, as trusted, with this name */
 type TrustServerIdentity = (identity: ServerIdentity, name: string) => { id: string };

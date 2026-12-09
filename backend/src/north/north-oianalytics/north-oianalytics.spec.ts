@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { ReadStream } from 'node:fs';
+import type { ReadStream } from 'node:fs';
 import { PassThrough, Readable } from 'node:stream';
 import zlib from 'node:zlib';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';

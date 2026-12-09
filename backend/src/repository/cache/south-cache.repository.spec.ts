@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it, type Mock, mock } from 'node:test';
 
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 
-import { createMock, Mocked } from '../../tests/utils/test-utils';
+import type { Mocked } from '../../tests/utils/test-utils';
+import { createMock } from '../../tests/utils/test-utils';
 import SouthCacheRepository from './south-cache.repository';
 
 describe('SouthCacheRepository', () => {

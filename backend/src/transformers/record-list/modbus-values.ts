@@ -1,9 +1,10 @@
-import { TransformerRecordListToModbusSettings } from '../../../shared/model/connector/transformer-settings.model';
+import type { TransformerRecordListToModbusSettings } from '../../../shared/model/connector/transformer-settings.model';
 
 import type { ILogger } from '../../model/logger.model';
-import { OIBusModbusValue } from '../connector-types.model';
+import type { OIBusModbusValue } from '../connector-types.model';
 import { toModbusValue } from '../modbus-value';
-import { readPointId, readValue, Row } from './point-record';
+import type { Row } from './point-record';
+import { readPointId, readValue } from './point-record';
 
 /** Where the Modbus values are read, and the coil or register of each point */
 export type ModbusMappingSettings = Pick<TransformerRecordListToModbusSettings, 'pointIdColumn' | 'valueColumn' | 'mapping'>;

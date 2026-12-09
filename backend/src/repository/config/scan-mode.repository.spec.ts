@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
 
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 
-import { ActivationWindow, ScanModeInterval } from '../../../shared/model/domain/scan-mode.model';
+import type { ActivationWindow, ScanModeInterval } from '../../../shared/model/domain/scan-mode.model';
 
-import AuditService from '../../service/audit.service';
+import type AuditService from '../../service/audit.service';
 import { emptyDatabase, initDatabase } from '../../tests/utils/database-utils';
 import testData from '../../tests/utils/test-data';
-import { createAuditServiceMock, Mocked, stripAuditFields } from '../../tests/utils/test-utils';
+import type { Mocked } from '../../tests/utils/test-utils';
+import { createAuditServiceMock, stripAuditFields } from '../../tests/utils/test-utils';
 import ScanModeRepository, { scanModeAliasedColumns, scanModeColumns, toScanMode, toScanModeFromPrefixedRow } from './scan-mode.repository';
 
 const TEST_DB_PATH = 'src/tests/test-config-scan-mode.db';

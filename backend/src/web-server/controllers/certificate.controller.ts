@@ -17,7 +17,7 @@ import {
   UploadedFile
 } from 'tsoa';
 
-import {
+import type {
   CertificateCommandDTO,
   CertificateDTO,
   CertificateExportFormat,
@@ -25,12 +25,14 @@ import {
   CertificateRevokeCommandDTO,
   SshHostKeyImportCommandDTO
 } from '../../../shared/model/api/certificate.model';
-import { CERTIFICATE_PURPOSES, CertificatePurpose } from '../../../shared/model/domain/certificate.model';
+import type { CertificatePurpose } from '../../../shared/model/domain/certificate.model';
+import { CERTIFICATE_PURPOSES } from '../../../shared/model/domain/certificate.model';
 
 import { OIBusValidationError } from '../../model/types';
-import CertificateService, { toCertificateDTO } from '../../service/certificate.service';
+import type CertificateService from '../../service/certificate.service';
+import { toCertificateDTO } from '../../service/certificate.service';
 import { sanitizeFilename } from '../../service/utils';
-import { CustomExpressRequest } from '../express';
+import type { CustomExpressRequest } from '../express';
 
 @Route('/api/certificates')
 @Tags('Certificates')

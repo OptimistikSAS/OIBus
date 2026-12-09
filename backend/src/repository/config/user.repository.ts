@@ -1,11 +1,12 @@
 import argon2 from 'argon2';
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 
-import { Language, Page, Theme } from '../../../shared/model/common/types';
-import { UserSearchParam } from '../../../shared/model/domain/user.model';
+import type { Language, Page, Theme } from '../../../shared/model/common/types';
+import type { UserSearchParam } from '../../../shared/model/domain/user.model';
 
-import { User, UserCommand } from '../../model/user.model';
-import AuditService, { redactAuditSnapshots } from '../../service/audit.service';
+import type { User, UserCommand } from '../../model/user.model';
+import type AuditService from '../../service/audit.service';
+import { redactAuditSnapshots } from '../../service/audit.service';
 import { generateRandomId } from '../../service/utils';
 
 const USERS_TABLE = 'users';
@@ -25,12 +26,12 @@ const DEFAULT_USER: UserCommand = {
 const DEFAULT_PASSWORD = 'pass';
 
 export default class UserRepository {
-  constructor(
-    private readonly database: Database,
-    private readonly auditService: AuditService,
-    defaultLogin = DEFAULT_USER.login,
-    defaultPassword = DEFAULT_PASSWORD
-  ) {
+  private readonly database: Database;
+  private readonly auditService: AuditService;
+
+  constructor(database: Database, auditService: AuditService, defaultLogin = DEFAULT_USER.login, defaultPassword = DEFAULT_PASSWORD) {
+    this.database = database;
+    this.auditService = auditService;
     this.createDefault(defaultLogin, defaultPassword);
   }
 

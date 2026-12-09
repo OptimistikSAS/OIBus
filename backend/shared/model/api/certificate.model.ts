@@ -1,5 +1,5 @@
-import { BaseEntity, Instant, UserInfo } from '../common/types';
-import {
+import type { BaseEntity, Instant, UserInfo } from '../common/types';
+import type {
   CertificateChainEntry,
   CertificateFormat,
   CertificateKeyType,

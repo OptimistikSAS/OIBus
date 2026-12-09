@@ -1,4 +1,4 @@
-import { FieldOperation, RecordFieldValue } from '../connector/field-process.model';
+import type { FieldOperation, RecordFieldValue } from '../connector/field-process.model';
 
 export const RECORD_FILTER_OPERATORS = [
   'equals',

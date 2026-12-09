@@ -4,7 +4,7 @@ import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import type express from 'express';
 
-import {
+import type {
   SouthConnectorCommandDTO,
   SouthConnectorItemCommandDTO,
   SouthConnectorItemDTO,
@@ -12,9 +12,9 @@ import {
   SouthExploreStartResult,
   SouthItemGroupCommandDTO
 } from '../../../shared/model/api/south-connector.model';
-import { OIBusContent } from '../../../shared/model/common/content.model';
-import { ServerIdentity, ServerTrustState } from '../../../shared/model/domain/server-identity.model';
-import { SouthConnectorItemSearchParam } from '../../../shared/model/domain/south-connector.model';
+import type { OIBusContent } from '../../../shared/model/common/content.model';
+import type { ServerIdentity, ServerTrustState } from '../../../shared/model/domain/server-identity.model';
+import type { SouthConnectorItemSearchParam } from '../../../shared/model/domain/south-connector.model';
 
 import type { SouthItemGroupEntity } from '../../model/south-connector.model';
 import { OIBusExploreError, OIBusTestingError, OIBusValidationError } from '../../model/types';
@@ -24,8 +24,9 @@ import type ScanModeService from '../../service/scan-mode.service';
 import type SouthService from '../../service/south.service';
 import type UserService from '../../service/user.service';
 import testData from '../../tests/utils/test-data';
-import { createMock, createMockServices, fixTsoaModuleResolution, Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
-import { CustomExpressRequest } from '../express';
+import type { Mocked } from '../../tests/utils/test-utils';
+import { createMock, createMockServices, fixTsoaModuleResolution, mockModule, reloadModule } from '../../tests/utils/test-utils';
+import type { CustomExpressRequest } from '../express';
 import type { SouthConnectorController as SouthConnectorControllerShape } from './south-connector.controller';
 
 const nodeRequire = require;

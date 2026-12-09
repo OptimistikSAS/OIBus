@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { COMMAND_PERMISSIONS, CommandPermission, RegistrationCommandPermissions } from '../../../shared/model/domain/engine.model';
-import { OIBUS_COMMAND_TYPES, OIBusCommandType } from '../../../shared/model/oia/command.model';
+import type { CommandPermission, RegistrationCommandPermissions } from '../../../shared/model/domain/engine.model';
+import { COMMAND_PERMISSIONS } from '../../../shared/model/domain/engine.model';
+import type { OIBusCommandType } from '../../../shared/model/oia/command.model';
+import { OIBUS_COMMAND_TYPES } from '../../../shared/model/oia/command.model';
 
 import {
   applyRemoteCommandPermissions,

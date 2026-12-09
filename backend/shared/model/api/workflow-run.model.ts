@@ -1,7 +1,7 @@
-import { OIBusRecord } from '../common/content.model';
-import { UserInfo } from '../common/types';
-import { WorkflowRunCounts, WorkflowRunStatus, WorkflowRunTriggerType } from '../domain/workflow-run.model';
-import { WorkflowPreviewEntryDTO } from './configuration-workflow.model';
+import type { OIBusRecord } from '../common/content.model';
+import type { UserInfo } from '../common/types';
+import type { WorkflowRunCounts, WorkflowRunStatus, WorkflowRunTriggerType } from '../domain/workflow-run.model';
+import type { WorkflowPreviewEntryDTO } from './configuration-workflow.model';
 
 /**
  * One execution of a Configuration Workflow - manual or scheduled - reviewable independent of whether

@@ -1,7 +1,8 @@
 import { existsSync, readdirSync, renameSync } from 'node:fs';
 import path from 'node:path';
 
-import knex, { Knex } from 'knex';
+import type { Knex } from 'knex';
+import knex from 'knex';
 
 import { compareVersions as compareVersionDirNames } from '../service/config-transfer/config-upgrades/version-compare';
 

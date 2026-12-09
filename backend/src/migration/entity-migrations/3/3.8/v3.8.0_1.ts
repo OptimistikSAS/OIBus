@@ -1,4 +1,4 @@
-import { Knex } from 'knex';
+import type { Knex } from 'knex';
 
 const GROUP_ITEMS_TABLE = 'group_items';
 

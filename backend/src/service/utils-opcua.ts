@@ -2,50 +2,46 @@ import crypto from 'node:crypto';
 import os from 'node:os';
 
 import { DateTime } from 'luxon';
-import {
-  AggregateFunction,
+import type {
   ClientSession,
-  DataType,
   DataValue,
-  HistoryReadRequest,
   ICertificateStore,
-  InMemoryCertificateKeyPairProvider,
-  InMemoryCertificateStore,
   MessageSecurityMode,
-  OPCUAClient,
   OPCUAClientOptions,
-  ReadProcessedDetails,
-  ReadRawModifiedDetails,
   StatusCode,
-  StatusCodes,
-  TimestampsToReturn,
   UserIdentityInfo,
-  UserTokenType,
   Variant
 } from 'node-opcua';
 import {
-  Certificate,
-  coercePEMorDerToPrivateKey,
-  convertPEMtoDER,
-  exploreCertificate,
-  keyOperationsFromPrivateKey,
-  split_der
-} from 'node-opcua-crypto';
-import { HistoryReadValueIdOptions } from 'node-opcua-types/source/_generated_opcua_types';
+  AggregateFunction,
+  DataType,
+  HistoryReadRequest,
+  InMemoryCertificateKeyPairProvider,
+  InMemoryCertificateStore,
+  OPCUAClient,
+  ReadProcessedDetails,
+  ReadRawModifiedDetails,
+  StatusCodes,
+  TimestampsToReturn,
+  UserTokenType
+} from 'node-opcua';
+import type { Certificate } from 'node-opcua-crypto';
+import { coercePEMorDerToPrivateKey, convertPEMtoDER, exploreCertificate, keyOperationsFromPrivateKey, split_der } from 'node-opcua-crypto';
+import type { HistoryReadValueIdOptions } from 'node-opcua-types';
 
-import { Instant } from '../../shared/model/common/types';
-import {
+import type { Instant } from '../../shared/model/common/types';
+import type {
   NorthOPCUASettings,
   NorthOPCUASettingsSecurityMode,
   NorthOPCUASettingsSecurityPolicy
 } from '../../shared/model/connector/north-settings.model';
-import {
+import type {
   SouthOPCUAItemSettings,
   SouthOPCUASettings,
   SouthOPCUASettingsSecurityMode,
   SouthOPCUASettingsSecurityPolicy
 } from '../../shared/model/connector/south-settings.model';
-import { ServerIdentity, ServerIdentityTrustStatus, X509ServerIdentityDetails } from '../../shared/model/domain/server-identity.model';
+import type { ServerIdentity, ServerIdentityTrustStatus, X509ServerIdentityDetails } from '../../shared/model/domain/server-identity.model';
 
 import { type CertificateKeyPair, OPCUA_CERTIFICATE_KEY_TYPES } from '../model/certificate.model';
 import type { ILogger } from '../model/logger.model';
@@ -180,14 +176,17 @@ const toCertificateChain = (certificate: Certificate | Array<Certificate>): Arra
 export class ServerIdentityCertificateStore implements ICertificateStore {
   referenceCounter = 0;
 
+  private readonly isServerTrusted: (chain: Array<Buffer>) => boolean;
+  private readonly ownCertificate: Certificate | null;
+
   /**
    * @param isServerTrusted whether the server presenting this chain (its certificate first) is trusted
    * @param ownCertificate the certificate OIBus presents to the server, which this store does not check
    */
-  constructor(
-    private readonly isServerTrusted: (chain: Array<Buffer>) => boolean,
-    private readonly ownCertificate: Certificate | null = null
-  ) {}
+  constructor(isServerTrusted: (chain: Array<Buffer>) => boolean, ownCertificate: Certificate | null = null) {
+    this.isServerTrusted = isServerTrusted;
+    this.ownCertificate = ownCertificate;
+  }
 
   async initialize(): Promise<void> {
     // Nothing to load: the trust is the connector's own
@@ -241,12 +240,22 @@ export class ServerIdentityCertificateStore implements ICertificateStore {
 export class OPCUAServerTrust {
   private lastProbe: { identity: ServerIdentity; chain: Array<Buffer> } | null = null;
 
+  private readonly getSettings: () => SouthOPCUASettings | NorthOPCUASettings;
+  private readonly getFormIdentity: () => ServerIdentity | null;
+  private readonly certificateService: CertificateService;
+  private readonly verifier: ServerIdentityVerifier;
+
   constructor(
-    private readonly getSettings: () => SouthOPCUASettings | NorthOPCUASettings,
-    private readonly getFormIdentity: () => ServerIdentity | null,
-    private readonly certificateService: CertificateService,
-    private readonly verifier: ServerIdentityVerifier
-  ) {}
+    getSettings: () => SouthOPCUASettings | NorthOPCUASettings,
+    getFormIdentity: () => ServerIdentity | null,
+    certificateService: CertificateService,
+    verifier: ServerIdentityVerifier
+  ) {
+    this.getSettings = getSettings;
+    this.getFormIdentity = getFormIdentity;
+    this.certificateService = certificateService;
+    this.verifier = verifier;
+  }
 
   /**
    * The certificate trusted (PEM): the one trusted in the form of the connector (not saved yet), or the certificate of the

@@ -1,23 +1,24 @@
 import { DateTime } from 'luxon';
 
-import { OIBusContent, OIBusRecord } from '../../../shared/model/common/content.model';
-import { Instant } from '../../../shared/model/common/types';
-import {
+import type { OIBusContent, OIBusRecord } from '../../../shared/model/common/content.model';
+import type { Instant } from '../../../shared/model/common/types';
+import type {
   SouthItemSettings,
   SouthOLEDBItemSettings,
   SouthOLEDBItemSettingsTrackingInstantDateTimeInput,
   SouthOLEDBSettings
 } from '../../../shared/model/connector/south-settings.model';
-import { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
-import {
+import type { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
+import type {
   SouthConnectorExploreEntry,
   SouthConnectorItemQueryResult,
   SouthConnectorItemTestingSettings
 } from '../../../shared/model/domain/south-connector.model';
 
-import { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
-import SouthCacheRepository from '../../repository/cache/south-cache.repository';
+import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
+import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import { encryptionService } from '../../service/encryption.service';
+import type { QueryTimeVariablesUsage } from '../../service/utils';
 import {
   convertDateTimeToInstant,
   extractDiscoveryQuery,
@@ -25,11 +26,10 @@ import {
   getErrorMessage,
   getSqlQueryTimeVariablesUsage,
   logQuery,
-  QueryTimeVariablesUsage,
   workUnitLogCtx
 } from '../../service/utils';
 import SouthConnector from '../south-connector';
-import { SouthConfigurationDiscovery, SouthExplore, SouthHistoryQuery } from '../south-interface';
+import type { SouthConfigurationDiscovery, SouthExplore, SouthHistoryQuery } from '../south-interface';
 import { oleDbDialect } from '../sql-dialects';
 import {
   discoverTables,
@@ -39,7 +39,8 @@ import {
   toColumnExploreEntry,
   withTableSelect
 } from '../sql-table-discovery';
-import { loadOleDb, OleDbColumnType, OleDbConnection, OleDbQueryResult, OleDbTableColumn, OleDbTableReference } from './oledb-loader';
+import type { OleDbColumnType, OleDbConnection, OleDbQueryResult, OleDbTableColumn, OleDbTableReference } from './oledb-loader';
+import { loadOleDb } from './oledb-loader';
 
 // Upper bound of maxParallelRun, as in the manifest.
 const MAX_PARALLEL_RUN_CEILING = 8;

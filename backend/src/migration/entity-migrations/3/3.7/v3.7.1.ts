@@ -1,4 +1,4 @@
-import { Knex } from 'knex';
+import type { Knex } from 'knex';
 
 const ENGINES_TABLE = 'engines';
 const COMMANDS_TABLE = 'commands';

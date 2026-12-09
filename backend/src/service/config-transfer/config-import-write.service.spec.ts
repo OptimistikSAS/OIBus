@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { after, afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 
-import {
+import type {
   SouthConnectorFolderScannerCommandDTO,
   SouthConnectorFolderScannerItemCommandDTO
 } from '../../../shared/model/api/south-connector.model';
-import { ConfigExportDTO } from '../../../shared/model/oia/config-transfer.model';
+import type { ConfigExportDTO } from '../../../shared/model/oia/config-transfer.model';
 
 import { version as currentVersion } from '../../../package.json';
 import CertificateRepository from '../../repository/config/certificate.repository';
@@ -19,7 +19,7 @@ import ScanModeRepository from '../../repository/config/scan-mode.repository';
 import SouthConnectorRepository from '../../repository/config/south-connector.repository';
 import TransformerRepository from '../../repository/config/transformer.repository';
 import UserRepository from '../../repository/config/user.repository';
-import AuditService from '../../service/audit.service';
+import type AuditService from '../../service/audit.service';
 import { emptyDatabase, initDatabase } from '../../tests/utils/database-utils';
 import testData from '../../tests/utils/test-data';
 import { createAuditServiceMock, createMock } from '../../tests/utils/test-utils';

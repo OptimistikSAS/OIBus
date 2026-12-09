@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
-import knex, { Knex } from 'knex';
+import type { Knex } from 'knex';
+import knex from 'knex';
 
 import { up as addHistoryQueryMetricsHistory } from './v4.0.0_1-history-query-metrics-history';
 import { down, up } from './v4.0.0_2-compact-metrics-history';

@@ -1,6 +1,6 @@
 import sftpClient from 'ssh2-sftp-client';
 
-import {
+import type {
   ServerIdentity,
   ServerIdentityTrustStatus,
   SshHostKeyServerIdentityDetails
@@ -8,10 +8,10 @@ import {
 
 import type CertificateService from './certificate.service';
 import type ServerIdentityVerifier from './server-identity-verifier';
+import type { RevocationSource } from './utils-server-identity';
 import {
   checkServerNotRevoked,
   getServerIdentityTrustStatus,
-  RevocationSource,
   toSshHostKeyServerIdentity,
   toTrustedServerIdentity
 } from './utils-server-identity';
@@ -39,12 +39,22 @@ export const createHostVerifier =
  * (`trustedHostKeyId`), or the host key trusted in its form (not saved yet).
  */
 export class SshServerTrust {
+  private readonly getSettings: () => { host: string; port: number; username: string; trustedHostKeyId?: string | null };
+  private readonly getFormIdentity: () => ServerIdentity | null;
+  private readonly certificateService: CertificateService;
+  private readonly verifier: ServerIdentityVerifier;
+
   constructor(
-    private readonly getSettings: () => { host: string; port: number; username: string; trustedHostKeyId?: string | null },
-    private readonly getFormIdentity: () => ServerIdentity | null,
-    private readonly certificateService: CertificateService,
-    private readonly verifier: ServerIdentityVerifier
-  ) {}
+    getSettings: () => { host: string; port: number; username: string; trustedHostKeyId?: string | null },
+    getFormIdentity: () => ServerIdentity | null,
+    certificateService: CertificateService,
+    verifier: ServerIdentityVerifier
+  ) {
+    this.getSettings = getSettings;
+    this.getFormIdentity = getFormIdentity;
+    this.certificateService = certificateService;
+    this.verifier = verifier;
+  }
 
   /**
    * The host key trusted: the one trusted in the form of the connector, or the entry of the store the settings select,

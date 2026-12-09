@@ -1,45 +1,47 @@
 import crypto from 'node:crypto';
 
-import BACnetClient, {
+import type {
   ApplicationData,
-  ApplicationTag,
-  ASN1_ARRAY_ALL,
   BACNetAddress,
   BACnetMessageHeader,
   BACNetObjectID,
   BACNetReadAccessSpecification,
   CovNotifyPayload,
   DecodeAcknowledgeMultipleResult,
+  IAMResult
+} from '@bacnet-js/client';
+import BACnetClient, {
+  ApplicationTag,
+  ASN1_ARRAY_ALL,
   EngineeringUnits,
   ErrorClass,
   ErrorCode,
-  IAMResult,
   ObjectType,
   PropertyIdentifier
 } from '@bacnet-js/client';
 import { DateTime } from 'luxon';
 
-import { OIBusContent, OIBusPointRecord, OIBusRecord } from '../../../shared/model/common/content.model';
-import { Instant } from '../../../shared/model/common/types';
-import {
+import type { OIBusContent, OIBusPointRecord, OIBusRecord } from '../../../shared/model/common/content.model';
+import type { Instant } from '../../../shared/model/common/types';
+import type {
   SouthBACnetItemSettings,
   SouthBACnetItemSettingsObjectType,
   SouthBACnetItemSettingsPropertyIdentifier,
   SouthBACnetSettings,
   SouthItemSettings
 } from '../../../shared/model/connector/south-settings.model';
-import { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
-import {
+import type { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
+import type {
   SouthConnectorExploreEntry,
   SouthConnectorItemQueryResult,
   SouthConnectorItemTestingSettings
 } from '../../../shared/model/domain/south-connector.model';
 
-import { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
-import SouthCacheRepository from '../../repository/cache/south-cache.repository';
+import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
+import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import { getErrorMessage, workUnitLogCtx } from '../../service/utils';
 import SouthConnector from '../south-connector';
-import { SouthConfigurationDiscovery, SouthDirectQuery, SouthExplore, SouthHistoryQuery, SouthSubscription } from '../south-interface';
+import type { SouthConfigurationDiscovery, SouthDirectQuery, SouthExplore, SouthHistoryQuery, SouthSubscription } from '../south-interface';
 
 const OBJECT_TYPE_BY_SETTING: Record<SouthBACnetItemSettingsObjectType, ObjectType> = {
   'analog-input': ObjectType.ANALOG_INPUT,

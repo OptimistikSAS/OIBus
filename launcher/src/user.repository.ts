@@ -1,5 +1,6 @@
 import argon2 from 'argon2';
-import DatabaseConstructor, { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
+import DatabaseConstructor from 'better-sqlite3';
 
 type NullableString = string | null;
 
@@ -37,7 +38,11 @@ interface UserRow {
 }
 
 export default class UserRepository {
-  constructor(private readonly databasePath: string) {}
+  private readonly databasePath: string;
+
+  constructor(databasePath: string) {
+    this.databasePath = databasePath;
+  }
 
   async resetAdmin(): Promise<void> {
     const database = this.createDatabase();

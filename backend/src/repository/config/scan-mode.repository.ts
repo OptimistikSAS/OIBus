@@ -1,9 +1,9 @@
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 
-import { ActivationWindow, ScanModeInterval, ScanModeType, ScanModeUsage } from '../../../shared/model/domain/scan-mode.model';
+import type { ActivationWindow, ScanModeInterval, ScanModeType, ScanModeUsage } from '../../../shared/model/domain/scan-mode.model';
 
-import { ScanMode } from '../../model/scan-mode.model';
-import AuditService from '../../service/audit.service';
+import type { ScanMode } from '../../model/scan-mode.model';
+import type AuditService from '../../service/audit.service';
 import { generateRandomId } from '../../service/utils';
 
 const SCAN_MODES_TABLE = 'scan_modes';
@@ -61,10 +61,12 @@ const DEFAULT_SCAN_MODES: Array<{ id?: string; name: string; description: string
  * Repository used for scan modes (cron definitions)
  */
 export default class ScanModeRepository {
-  constructor(
-    private readonly database: Database,
-    private readonly auditService: AuditService
-  ) {
+  private readonly database: Database;
+  private readonly auditService: AuditService;
+
+  constructor(database: Database, auditService: AuditService) {
+    this.database = database;
+    this.auditService = auditService;
     this.createDefault();
   }
 

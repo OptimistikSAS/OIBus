@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
-import { ConfigurationWorkflowEntity } from '../../model/configuration-workflow.model';
+import type { ConfigurationWorkflowEntity } from '../../model/configuration-workflow.model';
 import type { SouthItemGroupEntity } from '../../model/south-connector.model';
-import { StandardTransformer } from '../../model/transformer.model';
+import type { StandardTransformer } from '../../model/transformer.model';
 import type CertificateRepository from '../../repository/config/certificate.repository';
 import type ConfigurationWorkflowRepository from '../../repository/config/configuration-workflow.repository';
 import type EngineRepository from '../../repository/config/engine.repository';
@@ -14,7 +14,8 @@ import type SouthConnectorRepository from '../../repository/config/south-connect
 import type TransformerRepository from '../../repository/config/transformer.repository';
 import type UserRepository from '../../repository/config/user.repository';
 import testData from '../../tests/utils/test-data';
-import { createMock, Mocked } from '../../tests/utils/test-utils';
+import type { Mocked } from '../../tests/utils/test-utils';
+import { createMock } from '../../tests/utils/test-utils';
 import FileToFileTransformer from '../../transformers/file/file-to-file/file-to-file-transformer';
 import { encryptionService } from '../encryption.service';
 import ConfigTransferBuilderService from './config-transfer-builder.service';

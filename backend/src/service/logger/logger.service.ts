@@ -4,12 +4,12 @@ import util from 'node:util';
 import { LogLevel, setDebugLogger, setErrorLogger, setLogLevel, setTraceLogger, setWarningLogger } from 'node-opcua-debug';
 import pino from 'pino';
 
-import { ScopeType } from '../../../shared/model/domain/logs.model';
+import type { ScopeType } from '../../../shared/model/domain/logs.model';
 
-import { EngineSettings } from '../../model/engine.model';
+import type { EngineSettings } from '../../model/engine.model';
 import type { ILogger } from '../../model/logger.model';
 import type { LogCountsPeriod } from '../../model/metrics-history.model';
-import { OIAnalyticsRegistration } from '../../model/oianalytics-registration.model';
+import type { OIAnalyticsRegistration } from '../../model/oianalytics-registration.model';
 import { encryptionService } from '../encryption.service';
 import FileCleanupService from './file-cleanup.service';
 
@@ -71,10 +71,13 @@ class LoggerProxy implements ILogger {
   private _rootRef: ILogger | null = null;
   private _pinoChild: ILogger | null = null;
 
-  constructor(
-    private readonly service: LoggerService,
-    private readonly bindings: Record<string, unknown>
-  ) {}
+  private readonly service: LoggerService;
+  private readonly bindings: Record<string, unknown>;
+
+  constructor(service: LoggerService, bindings: Record<string, unknown>) {
+    this.service = service;
+    this.bindings = bindings;
+  }
 
   private get current(): ILogger | null {
     const root = this.service.rootLogger;

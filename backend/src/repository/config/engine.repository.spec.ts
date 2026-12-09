@@ -1,17 +1,18 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
 
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 
-import { EngineLoggerCommandDTO, EngineSettingsCommandDTO } from '../../../shared/model/api/engine.model';
+import type { EngineLoggerCommandDTO, EngineSettingsCommandDTO } from '../../../shared/model/api/engine.model';
 
 import { version } from '../../../package.json';
-import { EngineSettings } from '../../model/engine.model';
-import AuditService from '../../service/audit.service';
+import type { EngineSettings } from '../../model/engine.model';
+import type AuditService from '../../service/audit.service';
 import { toEngineLoggerCommand, toEngineSettingsCommand, toEngineWebServerCommand } from '../../service/engine-command.utils';
 import { emptyDatabase, initDatabase } from '../../tests/utils/database-utils';
 import testData from '../../tests/utils/test-data';
-import { createAuditServiceMock, Mocked, stripAuditFields } from '../../tests/utils/test-utils';
+import type { Mocked } from '../../tests/utils/test-utils';
+import { createAuditServiceMock, stripAuditFields } from '../../tests/utils/test-utils';
 import EngineRepository from './engine.repository';
 
 type EngineSection = 'engine_general' | 'engine_web_server' | 'engine_proxy_server' | 'engine_logging';

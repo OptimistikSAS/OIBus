@@ -1,4 +1,4 @@
-import { Knex } from 'knex';
+import type { Knex } from 'knex';
 
 const SOUTH_CONNECTORS_TABLE = 'south_connectors';
 const HISTORY_QUERIES_TABLE = 'history_queries';

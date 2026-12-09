@@ -1,11 +1,11 @@
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 
-import {
+import type {
   ConfigurationWorkflowCommand,
   ConfigurationWorkflowEntity,
   ConfigurationWorkflowSouthCommand
 } from '../../model/configuration-workflow.model';
-import AuditService from '../../service/audit.service';
+import type AuditService from '../../service/audit.service';
 import { generateRandomId } from '../../service/utils';
 import { scanModeAliasedColumns, toScanModeFromPrefixedRow } from './scan-mode.repository';
 
@@ -22,10 +22,13 @@ const SELECT_COLUMNS =
  * Repository used for Configuration Workflows
  */
 export default class ConfigurationWorkflowRepository {
-  constructor(
-    private readonly database: Database,
-    private readonly auditService: AuditService
-  ) {}
+  private readonly database: Database;
+  private readonly auditService: AuditService;
+
+  constructor(database: Database, auditService: AuditService) {
+    this.database = database;
+    this.auditService = auditService;
+  }
 
   findById(id: string): ConfigurationWorkflowEntity | null {
     const query =

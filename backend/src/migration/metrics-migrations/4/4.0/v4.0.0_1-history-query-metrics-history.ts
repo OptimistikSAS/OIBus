@@ -1,4 +1,4 @@
-import { Knex } from 'knex';
+import type { Knex } from 'knex';
 
 const HISTORY_QUERY_METRICS_HISTORY_TABLE = 'history_query_metrics_history';
 

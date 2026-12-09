@@ -1,10 +1,10 @@
 import { Controller, Get, Path, Query, Request, Route, Tags } from 'tsoa';
 
-import { AuditLogDTO } from '../../../shared/model/api/audit.model';
-import { Page, UserInfo } from '../../../shared/model/common/types';
+import type { AuditLogDTO } from '../../../shared/model/api/audit.model';
+import type { Page, UserInfo } from '../../../shared/model/common/types';
 
-import { AuditAction, AuditEntityInfo, AuditEntityType, AuditLog, AuditSearchParam } from '../../model/audit.model';
-import { CustomExpressRequest } from '../express';
+import type { AuditAction, AuditEntityInfo, AuditEntityType, AuditLog, AuditSearchParam } from '../../model/audit.model';
+import type { CustomExpressRequest } from '../express';
 
 /**
  * Maps an internal AuditLog to its DTO representation.

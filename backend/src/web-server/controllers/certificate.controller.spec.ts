@@ -4,13 +4,14 @@ import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import type express from 'express';
 
-import { CertificateCommandDTO, CertificatePrivateKeyExportCommandDTO } from '../../../shared/model/api/certificate.model';
+import type { CertificateCommandDTO, CertificatePrivateKeyExportCommandDTO } from '../../../shared/model/api/certificate.model';
 
 import type CertificateService from '../../service/certificate.service';
 import type UserService from '../../service/user.service';
 import testData from '../../tests/utils/test-data';
-import { createMock, createMockServices, fixTsoaModuleResolution, Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
-import { CustomExpressRequest } from '../express';
+import type { Mocked } from '../../tests/utils/test-utils';
+import { createMock, createMockServices, fixTsoaModuleResolution, mockModule, reloadModule } from '../../tests/utils/test-utils';
+import type { CustomExpressRequest } from '../express';
 import type { CertificateController as CertificateControllerShape } from './certificate.controller';
 
 const nodeRequire = require;

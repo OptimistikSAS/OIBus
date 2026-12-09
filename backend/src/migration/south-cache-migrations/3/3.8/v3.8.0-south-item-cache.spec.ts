@@ -5,7 +5,8 @@ import path from 'node:path';
 import { after, before, beforeEach, describe, it } from 'node:test';
 
 import Database from 'better-sqlite3';
-import knex, { Knex } from 'knex';
+import type { Knex } from 'knex';
+import knex from 'knex';
 
 import { down, up } from './v3.8.0-south-item-cache';
 

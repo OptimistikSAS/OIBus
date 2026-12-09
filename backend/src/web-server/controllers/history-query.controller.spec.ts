@@ -4,13 +4,17 @@ import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import type express from 'express';
 
-import { HistoryQueryCommandDTO, HistoryQueryItemCommandDTO, HistoryQueryItemDTO } from '../../../shared/model/api/history-query.model';
-import { HistoryTransformerDTOWithOptions, TransformerDTO } from '../../../shared/model/api/transformer.model';
-import { OIBusContent } from '../../../shared/model/common/content.model';
-import { SouthItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
-import { CacheContentUpdateCommand, CacheSearchResult, FileCacheContent } from '../../../shared/model/domain/engine.model';
-import { HistoryQueryItemSearchParam } from '../../../shared/model/domain/history-query.model';
-import { ServerIdentity, ServerTrustState } from '../../../shared/model/domain/server-identity.model';
+import type {
+  HistoryQueryCommandDTO,
+  HistoryQueryItemCommandDTO,
+  HistoryQueryItemDTO
+} from '../../../shared/model/api/history-query.model';
+import type { HistoryTransformerDTOWithOptions, TransformerDTO } from '../../../shared/model/api/transformer.model';
+import type { OIBusContent } from '../../../shared/model/common/content.model';
+import type { SouthItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
+import type { CacheContentUpdateCommand, CacheSearchResult, FileCacheContent } from '../../../shared/model/domain/engine.model';
+import type { HistoryQueryItemSearchParam } from '../../../shared/model/domain/history-query.model';
+import type { ServerIdentity, ServerTrustState } from '../../../shared/model/domain/server-identity.model';
 
 import { OIBusExploreError, OIBusTestingError, OIBusValidationError } from '../../model/types';
 import type ConfigurationWorkflowRunService from '../../service/configuration-workflow-run.service';
@@ -19,8 +23,9 @@ import type OIBusService from '../../service/oibus.service';
 import type SouthService from '../../service/south.service';
 import type UserService from '../../service/user.service';
 import testData from '../../tests/utils/test-data';
-import { createMock, createMockServices, fixTsoaModuleResolution, Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
-import { CustomExpressRequest } from '../express';
+import type { Mocked } from '../../tests/utils/test-utils';
+import { createMock, createMockServices, fixTsoaModuleResolution, mockModule, reloadModule } from '../../tests/utils/test-utils';
+import type { CustomExpressRequest } from '../express';
 import type { HistoryQueryController as HistoryQueryControllerShape } from './history-query.controller';
 
 interface HistorySouthItemTestRequest {

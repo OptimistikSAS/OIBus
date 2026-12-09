@@ -4,15 +4,16 @@ import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import type express from 'express';
 
-import { ConfigExportDTO, ConfigImportPreviewDTO, ConfigImportResponseDTO } from '../../../shared/model/oia/config-transfer.model';
+import type { ConfigExportDTO, ConfigImportPreviewDTO, ConfigImportResponseDTO } from '../../../shared/model/oia/config-transfer.model';
 
 import type ConfigImportService from '../../service/config-transfer/config-import.service';
 import { ConfigImportError } from '../../service/config-transfer/config-import.service';
 import type ConfigTransferService from '../../service/config-transfer/config-transfer.service';
 import type OIBusService from '../../service/oibus.service';
 import testData from '../../tests/utils/test-data';
-import { createMock, createMockServices, fixTsoaModuleResolution, Mocked, reloadModule } from '../../tests/utils/test-utils';
-import { CustomExpressRequest } from '../express';
+import type { Mocked } from '../../tests/utils/test-utils';
+import { createMock, createMockServices, fixTsoaModuleResolution, reloadModule } from '../../tests/utils/test-utils';
+import type { CustomExpressRequest } from '../express';
 import type { ConfigTransferController as ConfigTransferControllerShape } from './config-transfer.controller';
 
 const nodeRequire = require;

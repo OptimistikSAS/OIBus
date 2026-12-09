@@ -2,17 +2,18 @@ import Joi from 'joi';
 import { DateTime } from 'luxon';
 
 import { THEMES } from '../../../../shared/model/common/types';
+import type { ProxySettings } from '../../../../shared/model/connector/proxy.model';
 import {
   getApplicableProxyKeys,
   isValidProxyUrl,
   PROXY_CERTIFICATE_VALIDATIONS,
-  PROXY_URL_PATTERN,
-  ProxySettings
+  PROXY_URL_PATTERN
 } from '../../../../shared/model/connector/proxy.model';
 import { INPUT_TYPES, OUTPUT_TYPES } from '../../../../shared/model/connector/transformer-manifest.model';
 import { CERTIFICATE_KEY_TYPES, CERTIFICATE_PURPOSES, EC_KEY_SIZES } from '../../../../shared/model/domain/certificate.model';
 import { AUTH_TOKEN_DURATIONS, getAllowedAddressFamily } from '../../../../shared/model/domain/engine.model';
-import { INTERVAL_UNITS, SCAN_MODE_TYPES, ScanModeInterval } from '../../../../shared/model/domain/scan-mode.model';
+import type { ScanModeInterval } from '../../../../shared/model/domain/scan-mode.model';
+import { INTERVAL_UNITS, SCAN_MODE_TYPES } from '../../../../shared/model/domain/scan-mode.model';
 import { SERVER_CERTIFICATE_VALIDATIONS } from '../../../../shared/model/domain/server-identity.model';
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../../../../shared/model/domain/user.model';
 

@@ -2,23 +2,25 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import { DateTime } from 'luxon';
-import sftpClient, { ConnectOptions, FileInfo } from 'ssh2-sftp-client';
+import type { ConnectOptions, FileInfo } from 'ssh2-sftp-client';
+import sftpClient from 'ssh2-sftp-client';
 
-import { OIBusContent, OIBusPointRecord } from '../../../shared/model/common/content.model';
-import { SouthItemSettings, SouthSFTPItemSettings, SouthSFTPSettings } from '../../../shared/model/connector/south-settings.model';
-import { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
-import { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
-import { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
+import type { OIBusContent, OIBusPointRecord } from '../../../shared/model/common/content.model';
+import type { SouthItemSettings, SouthSFTPItemSettings, SouthSFTPSettings } from '../../../shared/model/connector/south-settings.model';
+import type { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
+import type { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
+import type { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
 
-import { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
-import { Instant, OIBusTestingError } from '../../model/types';
-import SouthCacheRepository from '../../repository/cache/south-cache.repository';
+import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
+import type { Instant } from '../../model/types';
+import { OIBusTestingError } from '../../model/types';
+import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import type CertificateService from '../../service/certificate.service';
 import { encryptionService } from '../../service/encryption.service';
 import { checkAge, getErrorMessage, workUnitLogCtx } from '../../service/utils';
 import { SshServerTrust } from '../../service/utils-sftp';
 import SouthConnector from '../south-connector';
-import { SouthDirectQuery } from '../south-interface';
+import type { SouthDirectQuery } from '../south-interface';
 
 /**
  * Class SouthSFTP - Retrieve files from remote SFTP instance
@@ -27,6 +29,8 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
   private client: sftpClient | null = null;
   private reconnectTimeout: NodeJS.Timeout | null = null;
   private disconnecting = false;
+
+  private readonly certificateService: CertificateService;
 
   constructor(
     connector: SouthConnectorEntity<SouthSFTPSettings, SouthSFTPItemSettings>,
@@ -38,18 +42,20 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
     ) => Promise<void>,
     southCacheRepository: SouthCacheRepository,
     cacheFolderPath: string,
-    private readonly certificateService: CertificateService
+    certificateService: CertificateService
   ) {
     super(connector, engineAddContentCallback, southCacheRepository, cacheFolderPath);
+    this.certificateService = certificateService;
+    this.sshServerTrust = new SshServerTrust(
+      () => this.connector.settings,
+      () => this.formServerIdentity,
+      this.certificateService,
+      this.serverIdentityVerifier
+    );
   }
 
   /** The trust in the host key of the server (see `SshServerTrust`) */
-  private readonly sshServerTrust = new SshServerTrust(
-    () => this.connector.settings,
-    () => this.formServerIdentity,
-    this.certificateService,
-    this.serverIdentityVerifier
-  );
+  private readonly sshServerTrust: SshServerTrust;
 
   /**
    * Open the persistent SFTP connection used by every subsequent listFiles()/getFile() call, instead

@@ -1,14 +1,14 @@
-import { CertificateDTO } from '../api/certificate.model';
-import { EngineSettingsCommandDTO } from '../api/engine.model';
-import { HistoryQueryCommandDTO } from '../api/history-query.model';
-import { NorthConnectorCommandDTO } from '../api/north-connector.model';
-import { ScanModeCommandDTO } from '../api/scan-mode.model';
-import { SouthConnectorCommandDTO } from '../api/south-connector.model';
-import { CustomTransformerCommandDTO } from '../api/transformer.model';
-import { UserCommandDTO } from '../api/user.model';
-import { OIBusObjectAttribute } from '../connector/form.model';
-import { CommandPermission, RegistrationCommandPermissions } from '../domain/engine.model';
-import { OIBusCommandType } from './command.model';
+import type { CertificateDTO } from '../api/certificate.model';
+import type { EngineSettingsCommandDTO } from '../api/engine.model';
+import type { HistoryQueryCommandDTO } from '../api/history-query.model';
+import type { NorthConnectorCommandDTO } from '../api/north-connector.model';
+import type { ScanModeCommandDTO } from '../api/scan-mode.model';
+import type { SouthConnectorCommandDTO } from '../api/south-connector.model';
+import type { CustomTransformerCommandDTO } from '../api/transformer.model';
+import type { UserCommandDTO } from '../api/user.model';
+import type { OIBusObjectAttribute } from '../connector/form.model';
+import type { CommandPermission, RegistrationCommandPermissions } from '../domain/engine.model';
+import type { OIBusCommandType } from './command.model';
 
 /*
  * Configuration DTOs OIBus sends to OIAnalytics in its `full-config` and `history-queries` messages.

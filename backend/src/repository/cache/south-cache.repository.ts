@@ -1,6 +1,6 @@
-import { Database, Statement } from 'better-sqlite3';
+import type { Database, Statement } from 'better-sqlite3';
 
-import { SouthItemLastValue } from '../../../shared/model/domain/south-connector.model';
+import type { SouthItemLastValue } from '../../../shared/model/domain/south-connector.model';
 
 /**
  * Internal cache-row shape. Distinct from the public {@link SouthItemLastValue} API type (whose

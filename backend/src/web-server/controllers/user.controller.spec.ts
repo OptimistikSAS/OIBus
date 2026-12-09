@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import { before, beforeEach, describe, it, mock } from 'node:test';
 
-import { ChangePasswordCommand, UserCommandDTO } from '../../../shared/model/api/user.model';
+import type { ChangePasswordCommand, UserCommandDTO } from '../../../shared/model/api/user.model';
 import { createPageFromArray } from '../../../shared/model/common/types';
-import { UserSearchParam } from '../../../shared/model/domain/user.model';
+import type { UserSearchParam } from '../../../shared/model/domain/user.model';
 
 import type UserService from '../../service/user.service';
 import testData from '../../tests/utils/test-data';
-import { createMock, createMockServices, fixTsoaModuleResolution, Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
-import { CustomExpressRequest } from '../express';
+import type { Mocked } from '../../tests/utils/test-utils';
+import { createMock, createMockServices, fixTsoaModuleResolution, mockModule, reloadModule } from '../../tests/utils/test-utils';
+import type { CustomExpressRequest } from '../express';
 import type { UserController as UserControllerShape } from './user.controller';
 
 const nodeRequire = require;

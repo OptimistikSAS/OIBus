@@ -1,4 +1,4 @@
-import { Knex } from 'knex';
+import type { Knex } from 'knex';
 
 /**
  * `south_item_cache.value`/`tracked_instant` already served two pre-existing, unrelated purposes

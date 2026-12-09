@@ -3,12 +3,13 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
 import { DateTime } from 'luxon';
 
-import { EngineSettings } from '../model/engine.model';
+import type { EngineSettings } from '../model/engine.model';
 import type AuditRepository from '../repository/config/audit.repository';
 import type EngineRepository from '../repository/config/engine.repository';
 import type MetricsHistoryRepository from '../repository/metrics/metrics-history.repository';
 import testData from '../tests/utils/test-data';
-import { createMock, flushPromises, Mocked } from '../tests/utils/test-utils';
+import type { Mocked } from '../tests/utils/test-utils';
+import { createMock, flushPromises } from '../tests/utils/test-utils';
 import RetentionCleanupService from './retention-cleanup.service';
 
 describe('RetentionCleanupService', () => {

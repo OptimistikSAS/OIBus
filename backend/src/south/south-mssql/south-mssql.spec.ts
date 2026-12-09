@@ -30,11 +30,11 @@ const ERROR_CODES = {
 type ErrorCodes = keyof typeof ERROR_CODES;
 
 class MSSQLError extends Error {
-  constructor(
-    message: string,
-    private code: string
-  ) {
+  private code: string;
+
+  constructor(message: string, code: string) {
     super();
+    this.code = code;
     this.name = 'MSSQLError';
     this.message = message;
     this.code = code;

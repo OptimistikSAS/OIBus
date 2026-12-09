@@ -4,28 +4,28 @@ import { Readable } from 'node:stream';
 
 import { DateTime } from 'luxon';
 
-import { SouthConnectorItemTestResult } from '../../shared/model/api/south-connector.model';
-import {
+import type { SouthConnectorItemTestResult } from '../../shared/model/api/south-connector.model';
+import type {
   CustomTransformerCommandDTO,
   InputTemplate,
   TransformerDTO,
   TransformerTestRequest,
   TransformerTestResponse
 } from '../../shared/model/api/transformer.model';
-import { OIBusContent, OIBusPointRecord } from '../../shared/model/common/content.model';
-import { GetUserInfo, Page } from '../../shared/model/common/types';
-import { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
-import { NorthSettings } from '../../shared/model/connector/north-settings.model';
-import { InputType, TransformerManifest } from '../../shared/model/connector/transformer-manifest.model';
-import { CacheMetadata } from '../../shared/model/domain/engine.model';
-import { TransformerSearchParam, TransformerUsage } from '../../shared/model/domain/transformer.model';
+import type { OIBusContent, OIBusPointRecord } from '../../shared/model/common/content.model';
+import type { GetUserInfo, Page } from '../../shared/model/common/types';
+import type { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
+import type { NorthSettings } from '../../shared/model/connector/north-settings.model';
+import type { InputType, TransformerManifest } from '../../shared/model/connector/transformer-manifest.model';
+import type { CacheMetadata } from '../../shared/model/domain/engine.model';
+import type { TransformerSearchParam, TransformerUsage } from '../../shared/model/domain/transformer.model';
 
-import { CacheMetadataSource } from '../model/engine.model';
+import type { CacheMetadataSource } from '../model/engine.model';
 import type { ILogger } from '../model/logger.model';
-import { NorthConnectorEntity } from '../model/north-connector.model';
-import { CustomTransformer, NorthTransformerWithOptions, Transformer } from '../model/transformer.model';
+import type { NorthConnectorEntity } from '../model/north-connector.model';
+import type { CustomTransformer, NorthTransformerWithOptions, Transformer } from '../model/transformer.model';
 import { NotFoundError, OIBusValidationError } from '../model/types';
-import TransformerRepository from '../repository/config/transformer.repository';
+import type TransformerRepository from '../repository/config/transformer.repository';
 import FileToFileTransformer from '../transformers/file/file-to-file/file-to-file-transformer';
 import fileToFileManifest from '../transformers/file/file-to-file/manifest';
 import FileToModbusTransformer from '../transformers/file/file-to-modbus/file-to-modbus-transformer';
@@ -39,7 +39,7 @@ import fileToOpcuaManifest from '../transformers/file/file-to-opcua/manifest';
 import FileToRecordListTransformer from '../transformers/file/file-to-record-list/file-to-record-list-transformer';
 import fileToRecordListManifest from '../transformers/file/file-to-record-list/manifest';
 import OIBusCustomTransformer from '../transformers/oibus-custom-transformer';
-import OibusTransformer from '../transformers/oibus-transformer';
+import type OibusTransformer from '../transformers/oibus-transformer';
 import recordListToFileManifest from '../transformers/record-list/record-list-to-file/manifest';
 import RecordListToFileTransformer from '../transformers/record-list/record-list-to-file/record-list-to-file-transformer';
 import recordListToModbusManifest from '../transformers/record-list/record-list-to-modbus/manifest';
@@ -50,7 +50,7 @@ import recordListToOianalyticsManifest from '../transformers/record-list/record-
 import RecordListToOIAnalyticsTransformer from '../transformers/record-list/record-list-to-oianalytics/record-list-to-oianalytics-transformer';
 import recordListToOpcuaManifest from '../transformers/record-list/record-list-to-opcua/manifest';
 import RecordListToOPCUATransformer from '../transformers/record-list/record-list-to-opcua/record-list-to-opcua-transformer';
-import JoiValidator from '../web-server/controllers/validators/joi.validator';
+import type JoiValidator from '../web-server/controllers/validators/joi.validator';
 import { transformerSchema } from '../web-server/controllers/validators/oibus-validation-schema';
 import type OIAnalyticsMessageService from './oia/oianalytics-message.service';
 import { generateRandomId } from './utils';
@@ -107,12 +107,22 @@ export const toTransformedContent = (output: string, contentType: string | undef
 };
 
 export default class TransformerService {
+  protected readonly validator: JoiValidator;
+  private transformerRepository: TransformerRepository;
+  private oIAnalyticsMessageService: OIAnalyticsMessageService;
+  private engine: TransformerReloadEngine;
+
   constructor(
-    protected readonly validator: JoiValidator,
-    private transformerRepository: TransformerRepository,
-    private oIAnalyticsMessageService: OIAnalyticsMessageService,
-    private engine: TransformerReloadEngine
-  ) {}
+    validator: JoiValidator,
+    transformerRepository: TransformerRepository,
+    oIAnalyticsMessageService: OIAnalyticsMessageService,
+    engine: TransformerReloadEngine
+  ) {
+    this.validator = validator;
+    this.transformerRepository = transformerRepository;
+    this.oIAnalyticsMessageService = oIAnalyticsMessageService;
+    this.engine = engine;
+  }
 
   /** What uses the transformers: the norths and history queries (the unused transformers are absent) */
   findAllUsages(): Array<TransformerUsage> {

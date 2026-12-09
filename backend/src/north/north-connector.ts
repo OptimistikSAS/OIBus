@@ -1,16 +1,17 @@
 import { EventEmitter } from 'node:events';
-import { createReadStream, ReadStream } from 'node:fs';
+import type { ReadStream } from 'node:fs';
+import { createReadStream } from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import zlib from 'node:zlib';
 
 import { DateTime } from 'luxon';
 
-import { OIBusContent, OIBusFileContent, OIBusRecord } from '../../shared/model/common/content.model';
-import { Instant } from '../../shared/model/common/types';
-import { NorthSettings } from '../../shared/model/connector/north-settings.model';
-import { TransformerFileToFileSettings } from '../../shared/model/connector/transformer-settings.model';
-import {
+import type { OIBusContent, OIBusFileContent, OIBusRecord } from '../../shared/model/common/content.model';
+import type { Instant } from '../../shared/model/common/types';
+import type { NorthSettings } from '../../shared/model/connector/north-settings.model';
+import type { TransformerFileToFileSettings } from '../../shared/model/connector/transformer-settings.model';
+import type {
   CacheContentUpdateCommand,
   CacheMetadata,
   CacheMetadataDataSource,
@@ -20,13 +21,14 @@ import {
   FileCacheContent,
   OIBusConnectionTestResult
 } from '../../shared/model/domain/engine.model';
-import { PresentedServerIdentity, ServerIdentity, ServerIdentityTrustStatus } from '../../shared/model/domain/server-identity.model';
+import type { PresentedServerIdentity, ServerIdentity, ServerIdentityTrustStatus } from '../../shared/model/domain/server-identity.model';
 
-import { CacheMetadataSource, CacheSize, CONTENT_FOLDER, OIBusError } from '../model/engine.model';
+import type { CacheMetadataSource, CacheSize } from '../model/engine.model';
+import { CONTENT_FOLDER, OIBusError } from '../model/engine.model';
 import type { ILogger } from '../model/logger.model';
-import { NorthConnectorEntity } from '../model/north-connector.model';
-import { ScanMode } from '../model/scan-mode.model';
-import { NorthTransformerWithOptions } from '../model/transformer.model';
+import type { NorthConnectorEntity } from '../model/north-connector.model';
+import type { ScanMode } from '../model/scan-mode.model';
+import type { NorthTransformerWithOptions } from '../model/transformer.model';
 import type CacheService from '../service/cache/cache.service';
 import DeferredPromise from '../service/deferred-promise';
 import { loggerService } from '../service/logger/logger.service';
@@ -119,10 +121,12 @@ export default abstract class NorthConnector<T extends NorthSettings> {
 
   private stopping = false;
 
-  protected constructor(
-    protected connector: NorthConnectorEntity<T>,
-    private cacheService: CacheService
-  ) {
+  protected connector: NorthConnectorEntity<T>;
+  private cacheService: CacheService;
+
+  protected constructor(connector: NorthConnectorEntity<T>, cacheService: CacheService) {
+    this.connector = connector;
+    this.cacheService = cacheService;
     this.logger = loggerService.createChildLogger('north', this.connector.id, this.connector.name);
   }
 

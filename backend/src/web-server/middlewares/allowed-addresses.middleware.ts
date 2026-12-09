@@ -1,4 +1,4 @@
-import { NextFunction, Request, Response } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 
 import type { ILogger } from '../../model/logger.model';
 import type { AddressAllowList } from '../../service/utils';
@@ -8,11 +8,19 @@ import type { AddressAllowList } from '../../service/utils';
  * their own allowed addresses, checked instead of the ones of the web server.
  */
 export default class AllowedAddressesMiddleware {
+  private readonly getAllowLists: () => { webServer: AddressAllowList; contentEndpoint: AddressAllowList };
+  private readonly getLogger: () => ILogger;
+  private readonly ignoreAllowedAddresses: boolean;
+
   constructor(
-    private readonly getAllowLists: () => { webServer: AddressAllowList; contentEndpoint: AddressAllowList },
-    private readonly getLogger: () => ILogger,
-    private readonly ignoreAllowedAddresses: boolean
-  ) {}
+    getAllowLists: () => { webServer: AddressAllowList; contentEndpoint: AddressAllowList },
+    getLogger: () => ILogger,
+    ignoreAllowedAddresses: boolean
+  ) {
+    this.getAllowLists = getAllowLists;
+    this.getLogger = getLogger;
+    this.ignoreAllowedAddresses = ignoreAllowedAddresses;
+  }
 
   public middleware() {
     return (req: Request, res: Response, next: NextFunction) => {

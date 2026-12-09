@@ -1,21 +1,21 @@
-import { ReadStream } from 'node:fs';
+import type { ReadStream } from 'node:fs';
 
 import mqtt from 'mqtt';
-import { IConnackPacket, QoS } from 'mqtt-packet';
+import type { IConnackPacket, QoS } from 'mqtt-packet';
 
-import { NorthMQTTSettings } from '../../../shared/model/connector/north-settings.model';
-import { CacheMetadata, OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
-import { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
+import type { NorthMQTTSettings } from '../../../shared/model/connector/north-settings.model';
+import type { CacheMetadata, OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
+import type { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
 
 import { OIBusError } from '../../model/engine.model';
-import { NorthConnectorEntity } from '../../model/north-connector.model';
+import type { NorthConnectorEntity } from '../../model/north-connector.model';
 import type CacheService from '../../service/cache/cache.service';
 import type CertificateService from '../../service/certificate.service';
 import { toServerNotTrustedError } from '../../service/server-trust.utils';
 import { getErrorMessage, streamToString } from '../../service/utils';
 import { createConnectionOptions, getMQTTProbeTarget } from '../../service/utils-mqtt';
 import { TlsServerTrust } from '../../service/utils-tls';
-import { OIBusMQTTValue } from '../../transformers/connector-types.model';
+import type { OIBusMQTTValue } from '../../transformers/connector-types.model';
 import NorthConnector from '../north-connector';
 
 /**
@@ -26,22 +26,22 @@ export default class NorthMQTT extends NorthConnector<NorthMQTTSettings> {
   private reconnectTimeout: NodeJS.Timeout | null = null;
   private disconnecting = false;
 
-  constructor(
-    configuration: NorthConnectorEntity<NorthMQTTSettings>,
-    cacheService: CacheService,
-    private readonly certificateService: CertificateService
-  ) {
+  private readonly certificateService: CertificateService;
+
+  constructor(configuration: NorthConnectorEntity<NorthMQTTSettings>, cacheService: CacheService, certificateService: CertificateService) {
     super(configuration, cacheService);
+    this.certificateService = certificateService;
+    this.tlsServerTrust = new TlsServerTrust(
+      () => this.connector.settings,
+      () => this.formServerIdentity,
+      this.certificateService,
+      () => getMQTTProbeTarget(this.connector.settings),
+      (presented, status) => this.serverIdentityVerifier.refuse(presented, status)
+    );
   }
 
   /** The validation of the certificate of the broker (see `TlsServerTrust`) */
-  private readonly tlsServerTrust = new TlsServerTrust(
-    () => this.connector.settings,
-    () => this.formServerIdentity,
-    this.certificateService,
-    () => getMQTTProbeTarget(this.connector.settings),
-    (presented, status) => this.serverIdentityVerifier.refuse(presented, status)
-  );
+  private readonly tlsServerTrust: TlsServerTrust;
 
   override async retrieveServerIdentity(): Promise<ServerIdentity | null> {
     return await this.tlsServerTrust.retrieveServerIdentity();

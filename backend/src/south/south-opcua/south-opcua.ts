@@ -1,43 +1,45 @@
 import { DateTime } from 'luxon';
+import type {
+  ClientMonitoredItem,
+  ClientSession,
+  ClientSubscription,
+  DataValue,
+  LocalizedText,
+  NodeId,
+  ReferenceDescription,
+  StatusCode
+} from 'node-opcua';
 import {
   accessLevelFlagToString,
   AttributeIds,
   BrowseDirection,
-  ClientMonitoredItem,
-  ClientSession,
-  ClientSubscription,
   DataTypeIds,
-  DataValue,
-  LocalizedText,
   MessageSecurityMode,
   NodeClass,
-  NodeId,
   OPCUAClient,
   readOperationLimits,
-  ReferenceDescription,
   ReferenceTypeIds,
   resolveNodeId,
-  StatusCode,
   StatusCodes,
   TimestampsToReturn,
   UserTokenType
 } from 'node-opcua';
-import { EUInformation, HistoryDataOptions, HistoryReadValueIdOptions, Range } from 'node-opcua-types/source/_generated_opcua_types';
+import type { EUInformation, HistoryDataOptions, HistoryReadValueIdOptions, Range } from 'node-opcua-types';
 
-import { OIBusContent, OIBusPointRecord, OIBusRecord } from '../../../shared/model/common/content.model';
-import { Aggregate, Instant, Resampling } from '../../../shared/model/common/types';
-import { SouthItemSettings, SouthOPCUAItemSettings, SouthOPCUASettings } from '../../../shared/model/connector/south-settings.model';
-import { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
-import { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
-import {
+import type { OIBusContent, OIBusPointRecord, OIBusRecord } from '../../../shared/model/common/content.model';
+import type { Aggregate, Instant, Resampling } from '../../../shared/model/common/types';
+import type { SouthItemSettings, SouthOPCUAItemSettings, SouthOPCUASettings } from '../../../shared/model/connector/south-settings.model';
+import type { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
+import type { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
+import type {
   SouthConnectorExploreEntry,
   SouthConnectorItemQueryResult,
   SouthConnectorItemTestingSettings
 } from '../../../shared/model/domain/south-connector.model';
 
 import HistoryQueryStoppedError from '../../engine/history-query-stopped-error';
-import { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
-import SouthCacheRepository from '../../repository/cache/south-cache.repository';
+import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
+import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import type CertificateService from '../../service/certificate.service';
 import { shouldCacheValue } from '../../service/south-caching-strategy.service';
 import { getErrorMessage, workUnitLogCtx } from '../../service/utils';
@@ -51,7 +53,7 @@ import {
   parseOPCUAValue
 } from '../../service/utils-opcua';
 import SouthConnector from '../south-connector';
-import { SouthConfigurationDiscovery, SouthDirectQuery, SouthExplore, SouthHistoryQuery, SouthSubscription } from '../south-interface';
+import type { SouthConfigurationDiscovery, SouthDirectQuery, SouthExplore, SouthHistoryQuery, SouthSubscription } from '../south-interface';
 
 // OPC-UA status codes that indicate a device/PLC-level failure. The OPC-UA session
 // itself is still alive — only the device behind the server is unreachable. Do NOT
@@ -234,6 +236,8 @@ export default class SouthOPCUA
   private operationLimits = new WeakMap<ClientSession, Promise<OperationLimits>>();
   private reconnectTimeout: NodeJS.Timeout | null = null;
 
+  private readonly certificateService: CertificateService;
+
   constructor(
     connector: SouthConnectorEntity<SouthOPCUASettings, SouthOPCUAItemSettings>,
     engineAddContentCallback: (
@@ -244,18 +248,20 @@ export default class SouthOPCUA
     ) => Promise<void>,
     southCacheRepository: SouthCacheRepository,
     cacheFolderPath: string,
-    private readonly certificateService: CertificateService
+    certificateService: CertificateService
   ) {
     super(connector, engineAddContentCallback, southCacheRepository, cacheFolderPath);
+    this.certificateService = certificateService;
+    this.opcuaServerTrust = new OPCUAServerTrust(
+      () => this.connector.settings,
+      () => this.formServerIdentity,
+      this.certificateService,
+      this.serverIdentityVerifier
+    );
   }
 
   /** The validation of the certificate of the server (see `OPCUAServerTrust`) */
-  private readonly opcuaServerTrust = new OPCUAServerTrust(
-    () => this.connector.settings,
-    () => this.formServerIdentity,
-    this.certificateService,
-    this.serverIdentityVerifier
-  );
+  private readonly opcuaServerTrust: OPCUAServerTrust;
 
   override async connect(): Promise<void> {
     this.connecting = true;

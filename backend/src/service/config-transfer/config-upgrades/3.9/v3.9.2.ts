@@ -1,4 +1,5 @@
-import { ConfigUpgrade, forEachHistoryQueryItem, forEachSouthItem, JsonObject } from '../config-upgrade';
+import type { ConfigUpgrade, JsonObject } from '../config-upgrade';
+import { forEachHistoryQueryItem, forEachSouthItem } from '../config-upgrade';
 
 /**
  * Older versions initialized OPC UA items' `settings.timestampOrigin` to an empty string instead of

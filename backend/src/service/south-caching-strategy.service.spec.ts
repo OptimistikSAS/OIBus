@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { CachingStrategyDecisionInput, shouldCacheValue } from './south-caching-strategy.service';
+import type { CachingStrategyDecisionInput } from './south-caching-strategy.service';
+import { shouldCacheValue } from './south-caching-strategy.service';
 
 const BASE: CachingStrategyDecisionInput = {
   cachingStrategy: 'allValues',

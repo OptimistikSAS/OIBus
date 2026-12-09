@@ -1,15 +1,16 @@
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 
-import { OIBusNorthType } from '../../../shared/model/connector/north-manifest.model';
-import { NorthSettings } from '../../../shared/model/connector/north-settings.model';
-import { OIBusSouthType } from '../../../shared/model/connector/south-manifest.model';
+import type { OIBusNorthType } from '../../../shared/model/connector/north-manifest.model';
+import type { NorthSettings } from '../../../shared/model/connector/north-settings.model';
+import type { OIBusSouthType } from '../../../shared/model/connector/south-manifest.model';
 
-import { NorthConnectorEntity, NorthConnectorEntityLight } from '../../model/north-connector.model';
-import { ScanMode } from '../../model/scan-mode.model';
-import { SouthConnectorEntityLight, SouthConnectorItemEntityLight, SouthItemGroupEntity } from '../../model/south-connector.model';
-import { NorthTransformerWithOptions, TransformerSource } from '../../model/transformer.model';
+import type { NorthConnectorEntity, NorthConnectorEntityLight } from '../../model/north-connector.model';
+import type { ScanMode } from '../../model/scan-mode.model';
+import type { SouthConnectorEntityLight, SouthConnectorItemEntityLight, SouthItemGroupEntity } from '../../model/south-connector.model';
+import type { NorthTransformerWithOptions, TransformerSource } from '../../model/transformer.model';
 import { NotFoundError } from '../../model/types';
-import AuditService, { redactAuditSnapshots } from '../../service/audit.service';
+import type AuditService from '../../service/audit.service';
+import { redactAuditSnapshots } from '../../service/audit.service';
 import { encryptionService } from '../../service/encryption.service';
 import { northManifestList } from '../../service/north-manifests';
 import { toTrustSettingsUpdate } from '../../service/server-trust.utils';
@@ -29,10 +30,13 @@ const GROUP_ITEMS_TABLE = 'group_items';
 const SCAN_MODE_TABLE = 'scan_modes';
 
 export default class NorthConnectorRepository {
-  constructor(
-    private readonly database: Database,
-    private readonly auditService: AuditService
-  ) {}
+  private readonly database: Database;
+  private readonly auditService: AuditService;
+
+  constructor(database: Database, auditService: AuditService) {
+    this.database = database;
+    this.auditService = auditService;
+  }
 
   findAllNorth(): Array<NorthConnectorEntityLight> {
     const query = `SELECT id, name, type, description, enabled, created_by, updated_by, created_at, updated_at FROM ${NORTH_CONNECTORS_TABLE};`;

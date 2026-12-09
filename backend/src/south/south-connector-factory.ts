@@ -1,9 +1,9 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { OIBusContent } from '../../shared/model/common/content.model';
-import { OIBusSouthType } from '../../shared/model/connector/south-manifest.model';
-import {
+import type { OIBusContent } from '../../shared/model/common/content.model';
+import type { OIBusSouthType } from '../../shared/model/connector/south-manifest.model';
+import type {
   SouthADSItemSettings,
   SouthADSSettings,
   SouthBACnetItemSettings,
@@ -54,10 +54,10 @@ import {
   SouthSQLiteSettings
 } from '../../shared/model/connector/south-settings.model';
 
-import { SouthConnectorEntity, SouthConnectorItemEntity } from '../model/south-connector.model';
-import { Instant } from '../model/types';
-import SouthCacheRepository from '../repository/cache/south-cache.repository';
-import OIAnalyticsRegistrationRepository from '../repository/config/oianalytics-registration.repository';
+import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../model/south-connector.model';
+import type { Instant } from '../model/types';
+import type SouthCacheRepository from '../repository/cache/south-cache.repository';
+import type OIAnalyticsRegistrationRepository from '../repository/config/oianalytics-registration.repository';
 import type CertificateService from '../service/certificate.service';
 import { createFolder } from '../service/utils';
 import SouthADS from '../south/south-ads/south-ads';
@@ -83,7 +83,7 @@ import SouthRest from '../south/south-rest/south-rest';
 import SouthS7 from '../south/south-s7/south-s7';
 import SouthSFTP from '../south/south-sftp/south-sftp';
 import SouthSQLite from '../south/south-sqlite/south-sqlite';
-import SouthConnector from './south-connector';
+import type SouthConnector from './south-connector';
 export const buildSouth = (
   settings: SouthConnectorEntity<SouthSettings, SouthItemSettings>,
   addContent: (

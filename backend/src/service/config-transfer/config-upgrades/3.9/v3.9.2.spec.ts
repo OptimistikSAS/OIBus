@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { JsonObject } from '../config-upgrade';
+import type { JsonObject } from '../config-upgrade';
 import { removeEmptyTimestampOrigin, upgrade } from './v3.9.2';
 
 describe('3.9.2 config upgrade', () => {

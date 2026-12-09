@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
 
-import knex, { Knex } from 'knex';
+import type { Knex } from 'knex';
+import knex from 'knex';
 
 import { up as up30 } from '../3.0/v3.0-initial-setup';
 import { down, up } from './v3.2.0-logs-update';

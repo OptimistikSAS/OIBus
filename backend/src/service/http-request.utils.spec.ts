@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, it, type Mock, mock } from 'node:test'
 import { version } from '../../package.json';
 import { createMockResponse } from '../tests/__mocks__/undici.mock';
 import { encryptionService } from './encryption.service';
-import { clearProxyAgentCache, HTTPRequest, ReqOptions, retryableHttpStatusCodes } from './http-request.utils';
+import type { ReqOptions } from './http-request.utils';
+import { clearProxyAgentCache, HTTPRequest, retryableHttpStatusCodes } from './http-request.utils';
 
 const nodeRequire = require;
 const undiciModule = nodeRequire('undici');

@@ -4,13 +4,13 @@ import path from 'node:path';
 
 import { DateTime } from 'luxon';
 
-import { OIBusContent, OIBusFileContent, OIBusRecord, OIBusRecordListContent } from '../../shared/model/common/content.model';
-import { Instant, Interval } from '../../shared/model/common/types';
+import type { OIBusContent, OIBusFileContent, OIBusRecord, OIBusRecordListContent } from '../../shared/model/common/content.model';
+import type { Instant, Interval } from '../../shared/model/common/types';
 import { IOT_FAMILY_SOUTH_TYPES, SOUTH_SINGLE_ITEMS } from '../../shared/model/connector/south-manifest.model';
-import { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
-import { OIBusConnectionTestResult } from '../../shared/model/domain/engine.model';
-import { PresentedServerIdentity, ServerIdentity, ServerIdentityTrustStatus } from '../../shared/model/domain/server-identity.model';
-import {
+import type { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
+import type { OIBusConnectionTestResult } from '../../shared/model/domain/engine.model';
+import type { PresentedServerIdentity, ServerIdentity, ServerIdentityTrustStatus } from '../../shared/model/domain/server-identity.model';
+import type {
   SouthConnectorItemQueryResult,
   SouthConnectorItemTestingSettings,
   SouthHistoryEmptyIntervalStrategy,
@@ -19,8 +19,9 @@ import {
 
 import ServerIdentityVerifier from '../service/server-identity-verifier';
 import TypedEventEmitter from '../service/typed-event-emitter';
-import { delay, generateIntervals, getErrorMessage, groupItemsByGroup, QueryTimeVariablesUsage, workUnitLogCtx } from '../service/utils';
-import { SouthConfigurationDiscovery, SouthDirectQuery, SouthExplore, SouthHistoryQuery, SouthSubscription } from './south-interface';
+import type { QueryTimeVariablesUsage } from '../service/utils';
+import { delay, generateIntervals, getErrorMessage, groupItemsByGroup, workUnitLogCtx } from '../service/utils';
+import type { SouthConfigurationDiscovery, SouthDirectQuery, SouthExplore, SouthHistoryQuery, SouthSubscription } from './south-interface';
 
 type HistoryQueryWarning = 'missing-time-variable' | 'inline-offset';
 // State of a history query in flight. `cancelled` is set by stop() and, unlike `stopping`, stays set once stop() has
@@ -93,9 +94,10 @@ export interface SouthMetricsEvents {
   'add-file': { lastFileRetrieved: string };
 }
 import type { ILogger } from '../model/logger.model';
-import { ScanMode } from '../model/scan-mode.model';
-import { SouthConnectorEntity, SouthConnectorItemEntity } from '../model/south-connector.model';
-import SouthCacheRepository, { SouthCacheEntry } from '../repository/cache/south-cache.repository';
+import type { ScanMode } from '../model/scan-mode.model';
+import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../model/south-connector.model';
+import type SouthCacheRepository from '../repository/cache/south-cache.repository';
+import type { SouthCacheEntry } from '../repository/cache/south-cache.repository';
 import { loggerService } from '../service/logger/logger.service';
 import { shouldCacheValue } from '../service/south-caching-strategy.service';
 
@@ -214,9 +216,21 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
   // later (runs in parallel) does not replace the duration of that later run.
   private lastEndedRunStart: DateTime | null = null;
 
+  protected connector: SouthConnectorEntity<T, I>;
+  private engineAddContentCallback: (
+    southId: string,
+    data: OIBusContent,
+    queryTime: Instant,
+    items: Array<SouthConnectorItemEntity<SouthItemSettings>>,
+    queryStartTime?: Instant | null,
+    queryEndTime?: Instant | null
+  ) => Promise<void>;
+  protected readonly southCacheRepository: SouthCacheRepository;
+  protected cacheFolderPath: string;
+
   protected constructor(
-    protected connector: SouthConnectorEntity<T, I>,
-    private engineAddContentCallback: (
+    connector: SouthConnectorEntity<T, I>,
+    engineAddContentCallback: (
       southId: string,
       data: OIBusContent,
       queryTime: Instant,
@@ -224,9 +238,13 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
       queryStartTime?: Instant | null,
       queryEndTime?: Instant | null
     ) => Promise<void>,
-    protected readonly southCacheRepository: SouthCacheRepository,
-    protected cacheFolderPath: string
+    southCacheRepository: SouthCacheRepository,
+    cacheFolderPath: string
   ) {
+    this.connector = connector;
+    this.engineAddContentCallback = engineAddContentCallback;
+    this.southCacheRepository = southCacheRepository;
+    this.cacheFolderPath = cacheFolderPath;
     this.logger = loggerService.createChildLogger('south', this.connector.id, this.connector.name);
     this.tmpFolder = path.resolve(cacheFolderPath, 'tmp');
     this.rebuildItemGroupsByScanMode();

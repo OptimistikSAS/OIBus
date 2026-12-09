@@ -1,27 +1,19 @@
-import { ReadStream } from 'node:fs';
+import type { ReadStream } from 'node:fs';
 
-import {
-  AttributeIds,
-  ClientSession,
-  DataType,
-  MessageSecurityMode,
-  OPCUAClient,
-  resolveNodeId,
-  StatusCodes,
-  UserTokenType
-} from 'node-opcua';
+import type { ClientSession } from 'node-opcua';
+import { AttributeIds, DataType, MessageSecurityMode, OPCUAClient, resolveNodeId, StatusCodes, UserTokenType } from 'node-opcua';
 
-import { NorthOPCUASettings } from '../../../shared/model/connector/north-settings.model';
-import { CacheMetadata, OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
-import { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
+import type { NorthOPCUASettings } from '../../../shared/model/connector/north-settings.model';
+import type { CacheMetadata, OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
+import type { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
 
 import { OIBusError } from '../../model/engine.model';
-import { NorthConnectorEntity } from '../../model/north-connector.model';
+import type { NorthConnectorEntity } from '../../model/north-connector.model';
 import type CacheService from '../../service/cache/cache.service';
 import type CertificateService from '../../service/certificate.service';
 import { streamToString } from '../../service/utils';
 import { createOPCUASession, createSessionConfigs, OPCUAServerTrust } from '../../service/utils-opcua';
-import { OIBusOPCUAValue } from '../../transformers/connector-types.model';
+import type { OIBusOPCUAValue } from '../../transformers/connector-types.model';
 import NorthConnector from '../north-connector';
 
 /**
@@ -32,21 +24,21 @@ export default class NorthOPCUA extends NorthConnector<NorthOPCUASettings> {
   client: ClientSession | null = null;
   private reconnectTimeout: NodeJS.Timeout | null = null;
 
-  constructor(
-    connector: NorthConnectorEntity<NorthOPCUASettings>,
-    cacheService: CacheService,
-    private readonly certificateService: CertificateService
-  ) {
+  private readonly certificateService: CertificateService;
+
+  constructor(connector: NorthConnectorEntity<NorthOPCUASettings>, cacheService: CacheService, certificateService: CertificateService) {
     super(connector, cacheService);
+    this.certificateService = certificateService;
+    this.opcuaServerTrust = new OPCUAServerTrust(
+      () => this.connector.settings,
+      () => this.formServerIdentity,
+      this.certificateService,
+      this.serverIdentityVerifier
+    );
   }
 
   /** The validation of the certificate of the server (see `OPCUAServerTrust`) */
-  private readonly opcuaServerTrust = new OPCUAServerTrust(
-    () => this.connector.settings,
-    () => this.formServerIdentity,
-    this.certificateService,
-    this.serverIdentityVerifier
-  );
+  private readonly opcuaServerTrust: OPCUAServerTrust;
 
   supportedTypes(): Array<string> {
     return ['opcua'];

@@ -1,16 +1,17 @@
-import { ReadStream } from 'node:fs';
+import type { ReadStream } from 'node:fs';
 import path from 'node:path';
-import { Readable } from 'node:stream';
+import type { Readable } from 'node:stream';
 import zlib from 'node:zlib';
 
-import { TransformerFileToFileSettings } from '../../../../shared/model/connector/transformer-settings.model';
-import { CacheMetadata } from '../../../../shared/model/domain/engine.model';
+import type { TransformerFileToFileSettings } from '../../../../shared/model/connector/transformer-settings.model';
+import type { CacheMetadata } from '../../../../shared/model/domain/engine.model';
 
-import { CacheMetadataSource } from '../../../model/engine.model';
+import type { CacheMetadataSource } from '../../../model/engine.model';
 import { applyFilenameVariables, generateRandomId, sanitizeFilename } from '../../../service/utils';
 import OIBusTransformer from '../../oibus-transformer';
 import { readFileRows } from '../file-input';
-import { FileOutputSettings, writeFile } from '../file-output';
+import type { FileOutputSettings } from '../file-output';
+import { writeFile } from '../file-output';
 
 /**
  * The name of another file (sent as it is, possibly compressed): the filename variables applied to the name of the

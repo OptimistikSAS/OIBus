@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
+import type { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
 
 import { findInvalidSelectDefaults } from '../tests/utils/manifest-test-utils';
 import { northManifestList } from './north-manifests';

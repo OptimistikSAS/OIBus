@@ -4,12 +4,13 @@ import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 import { DateTime } from 'luxon';
 
 import { createPageFromArray } from '../../../shared/model/common/types';
-import { Group, Item, LogSearchParam, Scope } from '../../../shared/model/domain/logs.model';
+import type { Group, Item, LogSearchParam, Scope } from '../../../shared/model/domain/logs.model';
 
 import type LogService from '../../service/log.service';
 import testData from '../../tests/utils/test-data';
-import { createMock, createMockServices, fixTsoaModuleResolution, Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
-import { CustomExpressRequest } from '../express';
+import type { Mocked } from '../../tests/utils/test-utils';
+import { createMock, createMockServices, fixTsoaModuleResolution, mockModule, reloadModule } from '../../tests/utils/test-utils';
+import type { CustomExpressRequest } from '../express';
 import type { LogController as LogControllerShape } from './log.controller';
 
 const nodeRequire = require;

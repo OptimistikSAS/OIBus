@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
-import { LogCountsPeriod, SouthMetricsPeriod } from '../model/metrics-history.model';
+import type { LogCountsPeriod, SouthMetricsPeriod } from '../model/metrics-history.model';
 import { OIBusValidationError } from '../model/types';
 import type MetricsHistoryRepository from '../repository/metrics/metrics-history.repository';
-import { createMock, Mocked } from '../tests/utils/test-utils';
+import type { Mocked } from '../tests/utils/test-utils';
+import { createMock } from '../tests/utils/test-utils';
 import MetricsHistoryReadService, { bucketDurationFor, MAX_POINTS } from './metrics-history-read.service';
 
 const MINUTE = 60_000;

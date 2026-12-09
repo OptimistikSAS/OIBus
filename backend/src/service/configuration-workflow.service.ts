@@ -1,12 +1,12 @@
-import { ConfigurationWorkflowCommandDTO } from '../../shared/model/api/configuration-workflow.model';
+import type { ConfigurationWorkflowCommandDTO } from '../../shared/model/api/configuration-workflow.model';
 
 import type DataStreamEngine from '../engine/data-stream-engine';
-import { ConfigurationWorkflowCommand, ConfigurationWorkflowEntity } from '../model/configuration-workflow.model';
-import { ScanMode } from '../model/scan-mode.model';
+import type { ConfigurationWorkflowCommand, ConfigurationWorkflowEntity } from '../model/configuration-workflow.model';
+import type { ScanMode } from '../model/scan-mode.model';
 import { NotFoundError, OIBusValidationError } from '../model/types';
-import ConfigurationWorkflowRepository from '../repository/config/configuration-workflow.repository';
-import ScanModeRepository from '../repository/config/scan-mode.repository';
-import SouthConnectorRepository from '../repository/config/south-connector.repository';
+import type ConfigurationWorkflowRepository from '../repository/config/configuration-workflow.repository';
+import type ScanModeRepository from '../repository/config/scan-mode.repository';
+import type SouthConnectorRepository from '../repository/config/south-connector.repository';
 import {
   checkAddedFields,
   checkPushedIdentityKeyFields,
@@ -23,13 +23,25 @@ import { checkScanMode } from './utils';
  * ConfigurationWorkflowRunService.
  */
 export default class ConfigurationWorkflowService {
+  private readonly configurationWorkflowRepository: ConfigurationWorkflowRepository;
+  private readonly southConnectorRepository: SouthConnectorRepository;
+  private readonly scanModeRepository: ScanModeRepository;
+  private readonly engine: DataStreamEngine;
+  private readonly oIAnalyticsRegistrationService: OIAnalyticsRegistrationService;
+
   constructor(
-    private readonly configurationWorkflowRepository: ConfigurationWorkflowRepository,
-    private readonly southConnectorRepository: SouthConnectorRepository,
-    private readonly scanModeRepository: ScanModeRepository,
-    private readonly engine: DataStreamEngine,
-    private readonly oIAnalyticsRegistrationService: OIAnalyticsRegistrationService
-  ) {}
+    configurationWorkflowRepository: ConfigurationWorkflowRepository,
+    southConnectorRepository: SouthConnectorRepository,
+    scanModeRepository: ScanModeRepository,
+    engine: DataStreamEngine,
+    oIAnalyticsRegistrationService: OIAnalyticsRegistrationService
+  ) {
+    this.configurationWorkflowRepository = configurationWorkflowRepository;
+    this.southConnectorRepository = southConnectorRepository;
+    this.scanModeRepository = scanModeRepository;
+    this.engine = engine;
+    this.oIAnalyticsRegistrationService = oIAnalyticsRegistrationService;
+  }
 
   findById(southId: string, workflowId: string): ConfigurationWorkflowEntity {
     this.checkSouthExists(southId);

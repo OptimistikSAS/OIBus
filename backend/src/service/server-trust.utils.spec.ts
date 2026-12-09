@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { beforeEach, describe, it, mock } from 'node:test';
 
-import { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
-import { OIBusConnectionTestResult } from '../../shared/model/domain/engine.model';
-import {
+import type { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
+import type { OIBusConnectionTestResult } from '../../shared/model/domain/engine.model';
+import type {
   PresentedServerIdentity,
   ServerIdentity,
   ServerIdentityTrustStatus,
@@ -14,13 +14,13 @@ import {
 
 import { OIBusValidationError } from '../model/types';
 import { createTestCertificate } from '../tests/utils/certificate-utils';
+import type { StoreTrustSettings } from './server-trust.utils';
 import {
   getStoreTrustSettings,
   getTrustedEntryId,
   resolveFormServerIdentity,
   retrievePresentedServerIdentity,
   retrieveServerIdentityToTrust,
-  StoreTrustSettings,
   testConnectionWithServerIdentity,
   toServerNotTrustedError,
   toServerTrustDTO,
@@ -30,7 +30,7 @@ import {
   toTrustSettingsUpdate,
   trustFormIdentityInStore
 } from './server-trust.utils';
-import { TrustedStoreEntry } from './utils-server-identity';
+import type { TrustedStoreEntry } from './utils-server-identity';
 
 const identity: ServerIdentity = { type: 'x509', fingerprint: 'AB:CD', details: { keyType: 'rsa' } };
 const trusted: TrustedServerIdentity = {

@@ -9,26 +9,26 @@ import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import Database from 'better-sqlite3';
 
-import { CertificateCommandDTO } from '../../../shared/model/api/certificate.model';
-import { HistoryQueryItemDTO } from '../../../shared/model/api/history-query.model';
-import { ScanModeCommandDTO } from '../../../shared/model/api/scan-mode.model';
-import { SouthConnectorItemDTO, SouthConnectorItemTestResult, SouthItemGroupDTO } from '../../../shared/model/api/south-connector.model';
-import { OIBusContent } from '../../../shared/model/common/content.model';
+import type { CertificateCommandDTO } from '../../../shared/model/api/certificate.model';
+import type { HistoryQueryItemDTO } from '../../../shared/model/api/history-query.model';
+import type { ScanModeCommandDTO } from '../../../shared/model/api/scan-mode.model';
+import type {
+  SouthConnectorItemDTO,
+  SouthConnectorItemTestResult,
+  SouthItemGroupDTO
+} from '../../../shared/model/api/south-connector.model';
+import type { OIBusContent } from '../../../shared/model/common/content.model';
 import { createPageFromArray } from '../../../shared/model/common/types';
 import { OIBUS_NORTH_TYPES } from '../../../shared/model/connector/north-manifest.model';
 import { OIBUS_SOUTH_TYPES } from '../../../shared/model/connector/south-manifest.model';
-import { CacheSearchResult, CommandPermission, FileCacheContent } from '../../../shared/model/domain/engine.model';
-import { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
-import { SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
-import {
-  COMMAND_REQUIRED_PERMISSIONS,
-  OIBUS_COMMAND_TYPES,
-  OIBusCommandType,
-  OIBusImportCertificateCommandDTO
-} from '../../../shared/model/oia/command.model';
+import type { CacheSearchResult, CommandPermission, FileCacheContent } from '../../../shared/model/domain/engine.model';
+import type { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
+import type { SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
+import type { OIBusCommandType, OIBusImportCertificateCommandDTO } from '../../../shared/model/oia/command.model';
+import { COMMAND_REQUIRED_PERMISSIONS, OIBUS_COMMAND_TYPES } from '../../../shared/model/oia/command.model';
 
 import { version } from '../../../package.json';
-import {
+import type {
   BaseOIBusCommand,
   OIBusCommand,
   OIBusCreateCertificateCommand,
@@ -89,7 +89,8 @@ import EncryptionServiceMock from '../../tests/__mocks__/service/encryption-serv
 import LoggerMock from '../../tests/__mocks__/service/logger/logger.mock';
 import { createOIAnalyticsClientMock } from '../../tests/__mocks__/service/oia/oianalytics-client.mock';
 import testData from '../../tests/utils/test-data';
-import { createMock, flushPromises, Mocked, mockModule, reloadModule, seq } from '../../tests/utils/test-utils';
+import type { Mocked } from '../../tests/utils/test-utils';
+import { createMock, flushPromises, mockModule, reloadModule, seq } from '../../tests/utils/test-utils';
 import type CertificateService from '../certificate.service';
 import type ConfigImportService from '../config-transfer/config-import.service';
 import { ConfigImportError } from '../config-transfer/config-import.service';

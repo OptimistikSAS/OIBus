@@ -1,6 +1,6 @@
-import { LogLevel, ScopeType } from '../../shared/model/domain/logs.model';
+import type { LogLevel, ScopeType } from '../../shared/model/domain/logs.model';
 
-import { Instant } from './types';
+import type { Instant } from './types';
 
 export interface OIBusLog {
   timestamp: string;

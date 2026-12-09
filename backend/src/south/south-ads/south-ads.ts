@@ -1,18 +1,19 @@
-import { AdsDataType, AdsSymbol, Client } from 'ads-client';
-import { AdsEnumInfoEntry } from 'ads-client/dist/types/ads-protocol-types';
+import type { AdsDataType, AdsSymbol } from 'ads-client';
+import { Client } from 'ads-client';
+import type { AdsEnumInfoEntry } from 'ads-client/dist/types/ads-protocol-types';
 import { DateTime } from 'luxon';
 
-import { OIBusContent, OIBusPointRecord } from '../../../shared/model/common/content.model';
-import { Instant } from '../../../shared/model/common/types';
-import { SouthADSItemSettings, SouthADSSettings, SouthItemSettings } from '../../../shared/model/connector/south-settings.model';
-import { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
-import { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
+import type { OIBusContent, OIBusPointRecord } from '../../../shared/model/common/content.model';
+import type { Instant } from '../../../shared/model/common/types';
+import type { SouthADSItemSettings, SouthADSSettings, SouthItemSettings } from '../../../shared/model/connector/south-settings.model';
+import type { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
+import type { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
 
-import { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
-import SouthCacheRepository from '../../repository/cache/south-cache.repository';
+import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
+import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import { getErrorMessage, workUnitLogCtx } from '../../service/utils';
 import SouthConnector from '../south-connector';
-import { SouthDirectQuery } from '../south-interface';
+import type { SouthDirectQuery } from '../south-interface';
 
 interface ADSOptions {
   targetAmsNetId: string;

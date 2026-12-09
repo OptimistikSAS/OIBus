@@ -1,28 +1,28 @@
-import {
+import type {
   ConfigurationWorkflowCommandDTO,
   WorkflowPreviewEntryDTO,
   WorkflowPreviewResultDTO
 } from '../../shared/model/api/configuration-workflow.model';
-import { SouthConnectorItemCommandDTO } from '../../shared/model/api/south-connector.model';
-import { OIBusRecord } from '../../shared/model/common/content.model';
-import { Page } from '../../shared/model/common/types';
-import { RecordFieldValue } from '../../shared/model/connector/field-process.model';
-import { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
-import { OIBusSouthType } from '../../shared/model/connector/south-manifest.model';
-import { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
-import { WorkflowPreviewEntryStatus } from '../../shared/model/domain/configuration-workflow.model';
-import { OIBusSyncMetadataCommandDTO } from '../../shared/model/oia/oianalytics-sync-metadata.model';
+import type { SouthConnectorItemCommandDTO } from '../../shared/model/api/south-connector.model';
+import type { OIBusRecord } from '../../shared/model/common/content.model';
+import type { Page } from '../../shared/model/common/types';
+import type { RecordFieldValue } from '../../shared/model/connector/field-process.model';
+import type { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
+import type { OIBusSouthType } from '../../shared/model/connector/south-manifest.model';
+import type { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
+import type { WorkflowPreviewEntryStatus } from '../../shared/model/domain/configuration-workflow.model';
+import type { OIBusSyncMetadataCommandDTO } from '../../shared/model/oia/oianalytics-sync-metadata.model';
 
 import type DataStreamEngine from '../engine/data-stream-engine';
-import { ConfigurationWorkflowEntity } from '../model/configuration-workflow.model';
-import { ItemPointMetadataEntity } from '../model/item-point-metadata.model';
+import type { ConfigurationWorkflowEntity } from '../model/configuration-workflow.model';
+import type { ItemPointMetadataEntity } from '../model/item-point-metadata.model';
 import type { ILogger } from '../model/logger.model';
-import { SouthConnectorItemEntity } from '../model/south-connector.model';
+import type { SouthConnectorItemEntity } from '../model/south-connector.model';
 import { NotFoundError, OIBusValidationError } from '../model/types';
-import { WorkflowRunCounts, WorkflowRunEntity, WorkflowRunSearchParam, WorkflowRunTriggerType } from '../model/workflow-run.model';
-import ItemPointMetadataRepository from '../repository/config/item-point-metadata.repository';
-import SouthConnectorRepository from '../repository/config/south-connector.repository';
-import WorkflowRunRepository from '../repository/config/workflow-run.repository';
+import type { WorkflowRunCounts, WorkflowRunEntity, WorkflowRunSearchParam, WorkflowRunTriggerType } from '../model/workflow-run.model';
+import type ItemPointMetadataRepository from '../repository/config/item-point-metadata.repository';
+import type SouthConnectorRepository from '../repository/config/south-connector.repository';
+import type WorkflowRunRepository from '../repository/config/workflow-run.repository';
 import type ConfigurationWorkflowService from './configuration-workflow.service';
 import {
   checkAddedFields,
@@ -89,16 +89,34 @@ const HISTORIAN_ITEM_FIELD_KINDS: Record<string, ItemFieldKind> = {
  * diffing, no `item_point_metadata` involvement at all.
  */
 export default class ConfigurationWorkflowRunService {
+  private readonly configurationWorkflowService: ConfigurationWorkflowService;
+  private readonly workflowRunRepository: WorkflowRunRepository;
+  private readonly itemPointMetadataRepository: ItemPointMetadataRepository;
+  private readonly southConnectorRepository: SouthConnectorRepository;
+  private readonly southService: SouthService;
+  private readonly engine: DataStreamEngine;
+  private readonly oIAnalyticsMessageService: OIAnalyticsMessageService;
+  private readonly oIAnalyticsRegistrationService: OIAnalyticsRegistrationService;
+
   constructor(
-    private readonly configurationWorkflowService: ConfigurationWorkflowService,
-    private readonly workflowRunRepository: WorkflowRunRepository,
-    private readonly itemPointMetadataRepository: ItemPointMetadataRepository,
-    private readonly southConnectorRepository: SouthConnectorRepository,
-    private readonly southService: SouthService,
-    private readonly engine: DataStreamEngine,
-    private readonly oIAnalyticsMessageService: OIAnalyticsMessageService,
-    private readonly oIAnalyticsRegistrationService: OIAnalyticsRegistrationService
-  ) {}
+    configurationWorkflowService: ConfigurationWorkflowService,
+    workflowRunRepository: WorkflowRunRepository,
+    itemPointMetadataRepository: ItemPointMetadataRepository,
+    southConnectorRepository: SouthConnectorRepository,
+    southService: SouthService,
+    engine: DataStreamEngine,
+    oIAnalyticsMessageService: OIAnalyticsMessageService,
+    oIAnalyticsRegistrationService: OIAnalyticsRegistrationService
+  ) {
+    this.configurationWorkflowService = configurationWorkflowService;
+    this.workflowRunRepository = workflowRunRepository;
+    this.itemPointMetadataRepository = itemPointMetadataRepository;
+    this.southConnectorRepository = southConnectorRepository;
+    this.southService = southService;
+    this.engine = engine;
+    this.oIAnalyticsMessageService = oIAnalyticsMessageService;
+    this.oIAnalyticsRegistrationService = oIAnalyticsRegistrationService;
+  }
 
   /**
    * Manual "run now". Queued onto the target south connector's own task queue (see

@@ -1,10 +1,10 @@
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 
-import { Page } from '../../../shared/model/common/types';
-import { OIBusObjectAttribute } from '../../../shared/model/connector/form.model';
-import { OIBusSouthType } from '../../../shared/model/connector/south-manifest.model';
-import { SouthItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
-import {
+import type { Page } from '../../../shared/model/common/types';
+import type { OIBusObjectAttribute } from '../../../shared/model/connector/form.model';
+import type { OIBusSouthType } from '../../../shared/model/connector/south-manifest.model';
+import type { SouthItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
+import type {
   SouthCachingStrategy,
   SouthCachingThresholdType,
   SouthConnectorItemSearchParam,
@@ -12,9 +12,9 @@ import {
   SouthHistoryRecoveryStrategy
 } from '../../../shared/model/domain/south-connector.model';
 
-import { ConfigurationWorkflowSouthCommand } from '../../model/configuration-workflow.model';
-import { ScanMode } from '../../model/scan-mode.model';
-import {
+import type { ConfigurationWorkflowSouthCommand } from '../../model/configuration-workflow.model';
+import type { ScanMode } from '../../model/scan-mode.model';
+import type {
   SouthConnectorEntity,
   SouthConnectorEntityLight,
   SouthConnectorItemEntity,
@@ -23,7 +23,8 @@ import {
   SouthItemGroupEntityLight
 } from '../../model/south-connector.model';
 import { NotFoundError } from '../../model/types';
-import AuditService, { redactAuditSnapshots } from '../../service/audit.service';
+import type AuditService from '../../service/audit.service';
+import { redactAuditSnapshots } from '../../service/audit.service';
 import { encryptionService } from '../../service/encryption.service';
 import { toTrustSettingsUpdate } from '../../service/server-trust.utils';
 import { southManifestList } from '../../service/south-manifests';
@@ -69,10 +70,12 @@ export default class SouthConnectorRepository {
   private groupRepository: SouthItemGroupRepository;
   private configurationWorkflowRepository: ConfigurationWorkflowRepository;
 
-  constructor(
-    private readonly database: Database,
-    private readonly auditService: AuditService
-  ) {
+  private readonly database: Database;
+  private readonly auditService: AuditService;
+
+  constructor(database: Database, auditService: AuditService) {
+    this.database = database;
+    this.auditService = auditService;
     this.groupRepository = new SouthItemGroupRepository(database, auditService);
     this.configurationWorkflowRepository = new ConfigurationWorkflowRepository(database, auditService);
   }

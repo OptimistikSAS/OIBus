@@ -1,6 +1,6 @@
-import { Instant } from '../common/types';
-import { WebServerProtocol } from '../domain/engine.model';
-import { OIBusFullConfigurationCommandDTO, OIBusHistoryQueriesCommandDTO } from './oianalytics-configuration.model';
+import type { Instant } from '../common/types';
+import type { WebServerProtocol } from '../domain/engine.model';
+import type { OIBusFullConfigurationCommandDTO, OIBusHistoryQueriesCommandDTO } from './oianalytics-configuration.model';
 
 /**
  * The configuration itself: every section of the `full-config` message OIBus sends to OIAnalytics,

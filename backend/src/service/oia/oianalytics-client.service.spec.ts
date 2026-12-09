@@ -3,8 +3,8 @@ import fsSync from 'node:fs';
 import { PassThrough, Readable } from 'node:stream';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
-import { RegistrationSettingsCommandDTO } from '../../../shared/model/api/engine.model';
-import { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
+import type { RegistrationSettingsCommandDTO } from '../../../shared/model/api/engine.model';
+import type { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
 
 import { createMockResponse } from '../../tests/__mocks__/undici.mock';
 import { createTestCertificate } from '../../tests/utils/certificate-utils';
