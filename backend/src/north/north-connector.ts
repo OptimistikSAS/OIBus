@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import { createReadStream } from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
+import { setImmediate } from 'node:timers/promises';
 import zlib from 'node:zlib';
 
 import { DateTime } from 'luxon';
@@ -42,6 +43,24 @@ import FileToFileTransformer, { otherFileName } from '../transformers/file/file-
 const WAIT_TASK_ID = 'wait';
 // Minimum delay between two warnings about content waiting for cache space, see NorthConnector.waitForCacheSpace
 const CACHE_SPACE_WARNING_INTERVAL_MS = 60_000;
+/** The most contents waiting in the queue of a north to be cached, see NorthConnector.queueContent */
+export const MAX_QUEUED_CONTENTS = 100;
+/** The most memory held by the contents waiting in the queue of a north to be cached, in bytes, see NorthConnector.queueContent */
+export const MAX_QUEUED_CONTENT_SIZE = 64 * 1024 * 1024;
+// Minimum delay between two warnings about content dropped because the queue is full, see NorthConnector.queueContent
+const QUEUE_FULL_WARNING_INTERVAL_MS = 60_000;
+
+/** A content waiting in the queue of a north to be cached, see NorthConnector.queueContent */
+export interface QueuedContent {
+  data: OIBusContent;
+  source: CacheMetadataSource;
+  /** The memory the content holds, in bytes (see estimateContentSize) */
+  size: number;
+  /** The size of the file on disk kept for the content (see keepQueuedFile), in bytes: 0 for content held in memory */
+  fileSize: number;
+  /** Called once, when the north no longer needs the content: cached, failed, dropped or discarded */
+  done: () => void;
+}
 
 /** Events published by a North connector's {@link NorthConnector.metricsEvent}. */
 export interface NorthMetricsEvents {
@@ -125,6 +144,21 @@ export default abstract class NorthConnector<T extends NorthSettings> {
   protected formServerIdentity: ServerIdentity | null = null;
 
   private stopping = false;
+
+  // The contents waiting to be cached, see queueContent
+  private cacheQueue: Array<QueuedContent> = [];
+  // The memory held by the contents of cacheQueue and the content being cached, in bytes
+  private cacheQueueSize = 0;
+  // The size of the files on disk kept for the contents of cacheQueue and the content being cached, in bytes
+  private cacheQueueFileSize = 0;
+  // Set while drainCacheQueue caches the contents of the queue, with the promise resolved once it is empty
+  private cacheQueueRunning = false;
+  private cacheQueueRun: Promise<void> = Promise.resolve();
+  // Set once the north is deleted: no content is queued any more
+  private cacheQueueClosed = false;
+  // Contents dropped since the last warning, and time of that warning, see dropQueuedContent
+  private droppedContents = 0;
+  private lastQueueFullWarning = -Infinity;
 
   protected connector: NorthConnectorEntity<T>;
   private cacheService: CacheService;
@@ -581,8 +615,139 @@ export default abstract class NorthConnector<T extends NorthSettings> {
   }
 
   /**
-   * Engine-facing entry point. Called by `data-stream-engine.addContent` for
-   * every batch of data the South emits.
+   * Queue content to be cached (see `cacheContent`), in the order received, and return at once: a north slow to
+   * transform or cache content does not delay the souths nor the other norths. The content arriving while the queue holds
+   * `MAX_QUEUED_CONTENTS`, or would make the queue and the content being cached hold more than `MAX_QUEUED_CONTENT_SIZE`
+   * of memory, is dropped with a warning, as when the cache is full; an empty queue accepts any content, whatever its size.
+   *
+   * The content is cached even while the north is stopped (its settings being updated, for example), as `cacheContent`
+   * was. Returns false when the content is dropped. Either way, `done` is called once the north no longer needs it.
+   */
+  queueContent(content: QueuedContent): boolean {
+    if (this.cacheQueueClosed) {
+      content.done();
+      return false;
+    }
+    if (
+      this.cacheQueue.length > 0 &&
+      (this.cacheQueue.length >= MAX_QUEUED_CONTENTS || this.cacheQueueSize + content.size > MAX_QUEUED_CONTENT_SIZE)
+    ) {
+      this.dropQueuedContent('the queue of content to cache is full');
+      content.done();
+      return false;
+    }
+    if (content.fileSize > 0 && this.cacheAndQueuedFilesExceedMaxSize()) {
+      this.dropQueuedContent('the cache and the files waiting to be cached reach the maximum storage size');
+      content.done();
+      return false;
+    }
+    this.cacheQueue.push(content);
+    this.cacheQueueSize += content.size;
+    this.cacheQueueFileSize += content.fileSize;
+    if (!this.cacheQueueRunning) {
+      this.cacheQueueRunning = true;
+      this.cacheQueueRun = this.drainCacheQueue();
+    }
+    return true;
+  }
+
+  /** The number of contents waiting to be cached, and the memory they and the content being cached hold, in bytes */
+  get queuedContents(): { count: number; size: number } {
+    return { count: this.cacheQueue.length, size: this.cacheQueueSize };
+  }
+
+  /**
+   * Wait for the queue to be empty, at most `timeout` ms: then the contents still waiting are discarded with a warning
+   * (the content being cached goes on). Used when OIBus stops.
+   */
+  async flushCacheQueue(timeout: number): Promise<void> {
+    if (!this.cacheQueueRunning) {
+      return;
+    }
+    let timer: NodeJS.Timeout | undefined;
+    const timedOut = await Promise.race([
+      this.cacheQueueRun.then(() => false),
+      new Promise<boolean>(resolve => {
+        timer = setTimeout(() => resolve(true), timeout);
+      })
+    ]);
+    clearTimeout(timer);
+    if (timedOut) {
+      this.discardCacheQueue();
+    }
+  }
+
+  /**
+   * Discard the contents waiting to be cached, refuse the next ones and wait for the content being cached: called
+   * before the cache of a deleted north is removed.
+   */
+  async closeCacheQueue(): Promise<void> {
+    this.cacheQueueClosed = true;
+    this.discardCacheQueue();
+    await this.cacheQueueRun;
+  }
+
+  private async drainCacheQueue(): Promise<void> {
+    // Not in the call of the south: the synchronous part of a transformation would delay it
+    await setImmediate();
+    let content: QueuedContent | undefined;
+    // No await between the last check of the queue and the reset of cacheQueueRunning: content queued meanwhile is not left
+    while ((content = this.cacheQueue.shift())) {
+      try {
+        await this.cacheContent(content.data, content.source);
+      } catch (error: unknown) {
+        this.logger.error(`Error while caching content: ${(error as Error).message}`);
+      } finally {
+        this.cacheQueueSize -= content.size;
+        this.cacheQueueFileSize -= content.fileSize;
+        content.done();
+      }
+    }
+    this.cacheQueueRunning = false;
+  }
+
+  private discardCacheQueue(): void {
+    const discarded = this.cacheQueue.splice(0);
+    for (const content of discarded) {
+      this.cacheQueueSize -= content.size;
+      this.cacheQueueFileSize -= content.fileSize;
+      content.done();
+    }
+    if (discarded.length > 0) {
+      this.logger.warn(`${discarded.length} content(s) waiting to be cached discarded`);
+    }
+  }
+
+  /**
+   * Like `cacheIsFull` (the cache folder at its maximum storage size, no limit when 0), the files on disk waiting in the
+   * queue being counted too: the souths have removed or moved their own files, the copies kept for the norths are the
+   * only ones left.
+   */
+  private cacheAndQueuedFilesExceedMaxSize(): boolean {
+    const maxSize = this.connector.caching.throttling.maxSize;
+    return maxSize > 0 && this.cacheService.getCacheContentSizes().cache + this.cacheQueueFileSize >= maxSize * 1024 * 1024;
+  }
+
+  /** Warn at most once a minute, with the number of contents dropped since the last warning */
+  private dropQueuedContent(reason: string): void {
+    this.droppedContents++;
+    const now = Date.now();
+    if (now - this.lastQueueFullWarning >= QUEUE_FULL_WARNING_INTERVAL_MS) {
+      const sizeMb = Math.floor((this.cacheQueueSize / 1024 / 1024) * 100) / 100;
+      const fileSizeMb = Math.floor((this.cacheQueueFileSize / 1024 / 1024) * 100) / 100;
+      this.logger.warn(
+        `${this.droppedContents} content(s) dropped: ${reason} (${this.cacheQueue.length} content(s) waiting, ${sizeMb} MB in memory, ` +
+          `${fileSizeMb} MB of files). The North connector transforms and caches content slower than it receives it`
+      );
+      this.lastQueueFullWarning = now;
+      this.droppedContents = 0;
+    }
+  }
+
+  /**
+   * Cache a content: called by `drainCacheQueue` for every content the engine queued (see `queueContent`), and directly
+   * by the history queries, the OIBus API and the OIAnalytics setpoints. The `signal` of a history query ends the wait
+   * for the transformation of a large file when it stops (see `largeFileTransformations`).
    *
    * Routing:
    *  - Cache full → drop on the floor (the cache-full warning is debounced
@@ -597,7 +762,7 @@ export default abstract class NorthConnector<T extends NorthSettings> {
    * an immediate send instead of waiting for the next cron tick. Skipped while
    * a send is failing: the retry is paced by `caching.error.retryInterval`.
    */
-  async cacheContent(data: OIBusContent, source: CacheMetadataSource): Promise<void> {
+  async cacheContent(data: OIBusContent, source: CacheMetadataSource, signal?: AbortSignal): Promise<void> {
     if (this.cacheService.cacheIsFull(this.connector.caching.throttling.maxSize)) {
       return;
     }
@@ -607,7 +772,7 @@ export default abstract class NorthConnector<T extends NorthSettings> {
     // `buildRoutingGroups` splits the batch so every group is transformed by the transformer that
     // actually targets it, instead of routing the whole batch to a single (earliest) transformer.
     for (const group of this.buildRoutingGroups(data, source)) {
-      await this.applyTransformer(group.data, group.transformer, group.source);
+      await this.applyTransformer(group.data, group.transformer, group.source, signal);
     }
 
     // While a send is failing, `run()` already schedules the retry after `caching.error.retryInterval`.
@@ -626,7 +791,8 @@ export default abstract class NorthConnector<T extends NorthSettings> {
   private async applyTransformer(
     data: OIBusContent,
     transformerConfig: NorthTransformerWithOptions | undefined,
-    source: CacheMetadataSource
+    source: CacheMetadataSource,
+    signal?: AbortSignal
   ): Promise<void> {
     if (!transformerConfig) {
       this.logger.trace(`No transformer configured for data of type ${data.type}. Data will be ignored.`);
@@ -646,7 +812,7 @@ export default abstract class NorthConnector<T extends NorthSettings> {
     this.logger.trace(
       `Transforming data of type ${data.type} into ${transformerConfig.transformer.outputType} using transformer ${transformerConfig.transformer.id}`
     );
-    await this.executeTransformation(data, transformerConfig, source);
+    await this.executeTransformation(data, transformerConfig, source, signal);
   }
 
   /**
@@ -771,7 +937,12 @@ export default abstract class NorthConnector<T extends NorthSettings> {
     return undefined;
   }
 
-  private async executeTransformation(data: OIBusContent, config: NorthTransformerWithOptions, source: CacheMetadataSource): Promise<void> {
+  private async executeTransformation(
+    data: OIBusContent,
+    config: NorthTransformerWithOptions,
+    source: CacheMetadataSource,
+    signal?: AbortSignal
+  ): Promise<void> {
     const transformer = createTransformer(config, this.connector, this.logger);
 
     // In-memory payloads (record-list / file content) go through
@@ -781,7 +952,7 @@ export default abstract class NorthConnector<T extends NorthSettings> {
     // transformers that haven't been specialised. File-on-disk `any` payloads
     // stay on the stream API. Large time-value batches are chunked.
     // Each output (one per chunk of a large batch) is written before the next one is produced
-    const outputs = runTransformerOnContent(transformer, data, source, this.connector.caching.throttling.maxNumberOfElements);
+    const outputs = runTransformerOnContent(transformer, data, source, this.connector.caching.throttling.maxNumberOfElements, signal);
     for await (const { metadata, output } of outputs) {
       await this.cacheService.addCacheContent(output, {
         contentType: metadata.contentType,

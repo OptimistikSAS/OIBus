@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import type { ReadStream } from 'node:fs';
 import { mock } from 'node:test';
 
+import type { OIBusContent } from '../../../shared/model/common/content.model';
 import type { NorthSettings } from '../../../shared/model/connector/north-settings.model';
 import type {
   CacheContentUpdateCommand,
@@ -13,7 +14,7 @@ import type {
   OIBusConnectionTestResult
 } from '../../../shared/model/domain/engine.model';
 
-import type { CacheSize } from '../../model/engine.model';
+import type { CacheMetadataSource, CacheSize } from '../../model/engine.model';
 import type { NorthConnectorEntity } from '../../model/north-connector.model';
 import type { ScanMode } from '../../model/scan-mode.model';
 import NorthConnector from '../../north/north-connector';
@@ -35,7 +36,9 @@ export default class NorthConnectorMock extends NorthConnector<NorthSettings> {
   override run = mock.fn(async (): Promise<void> => undefined);
   override handleContentWrapper = mock.fn(async (): Promise<void> => undefined);
   override resetCache = mock.fn(async (): Promise<void> => undefined);
-  override cacheContent = mock.fn(async (): Promise<void> => undefined);
+  override cacheContent = mock.fn(
+    async (_data: OIBusContent, _source: CacheMetadataSource, _signal?: AbortSignal): Promise<void> => undefined
+  );
   override waitForCacheSpace = mock.fn(async (_signal: AbortSignal): Promise<void> => undefined);
   override isCacheEmpty = mock.fn((): boolean => true);
   override disconnect = mock.fn(async (): Promise<void> => undefined);

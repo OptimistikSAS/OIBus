@@ -961,12 +961,40 @@ describe('OIBus Service', () => {
     assert.strictEqual(engineRepository.updateLogger.mock.calls[0].arguments[0].metricsRetentionDuration, null);
   });
 
-  it('should correctly restart OIBus', async () => {
-    const processExitSpy = mock.method(process, 'exit', mock.fn());
+  it('should stop and exit to restart OIBus, once the HTTP answer is sent', () => {
+    const stopAndExit = mock.method(service, 'stopAndExit', async () => undefined);
 
-    await service.restart();
+    service.restart();
+    assert.strictEqual(stopAndExit.mock.calls.length, 0);
     mock.timers.tick(100);
-    assert.strictEqual(processExitSpy.mock.calls.length, 1);
+
+    assert.strictEqual(stopAndExit.mock.calls.length, 1);
+  });
+
+  it('should stop the engine before exiting', async () => {
+    const events: Array<string> = [];
+    mock.method(process, 'exit', () => {
+      events.push('exit');
+    });
+    engine.stop.mock.mockImplementation(async () => {
+      events.push('engine stopped');
+    });
+
+    await service.stopAndExit();
+
+    assert.deepStrictEqual(events, ['engine stopped', 'exit']);
+  });
+
+  it('should exit even when the engine fails to stop', async () => {
+    const exit = mock.method(process, 'exit', () => undefined as never);
+    engine.stop.mock.mockImplementation(async () => {
+      throw new Error('stop error');
+    });
+
+    await service.stopAndExit();
+
+    assert.strictEqual(exit.mock.calls.length, 1);
+    assert.ok(logger.error.mock.calls.some(call => call.arguments[0] === 'Error while stopping OIBus: stop error'));
   });
 
   it('should dump memory in the data folder', () => {

@@ -520,8 +520,22 @@ export default class OIBusService {
 
   restart(): void {
     setTimeout(() => {
-      process.exit();
+      void this.stopAndExit();
     }, 100); // wait a bit to let the HTTP answer trigger
+  }
+
+  /**
+   * Stop the engine, then exit so that the launcher starts OIBus again (restart, upgrade, configuration import): the
+   * content waiting in the queues of the North connectors is cached first (see DataStreamEngine.stop), the Souths having
+   * already removed or moved their files.
+   */
+  async stopAndExit(): Promise<void> {
+    try {
+      await this.stop();
+    } catch (error: unknown) {
+      this.logger.error(`Error while stopping OIBus: ${(error as Error).message}`);
+    }
+    process.exit();
   }
 
   /**

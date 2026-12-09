@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import path from 'node:path';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import { DateTime } from 'luxon';
@@ -14,6 +15,7 @@ import type { HistoryQueryPeriodCounters, NorthPeriodCounters, SouthPeriodCounte
 import type { NorthConnectorEntity, NorthConnectorEntityLight } from '../model/north-connector.model';
 import type { ScanMode } from '../model/scan-mode.model';
 import type { SouthConnectorEntity, SouthConnectorEntityLight } from '../model/south-connector.model';
+import type { QueuedContent } from '../north/north-connector';
 import type SouthCacheRepository from '../repository/cache/south-cache.repository';
 import type ConfigurationWorkflowRepository from '../repository/config/configuration-workflow.repository';
 import type HistoryQueryRepository from '../repository/config/history-query.repository';
@@ -24,6 +26,7 @@ import type SouthConnectorRepository from '../repository/config/south-connector.
 import type HistoryQueryMetricsRepository from '../repository/metrics/history-query-metrics.repository';
 import type NorthConnectorMetricsRepository from '../repository/metrics/north-connector-metrics.repository';
 import type SouthConnectorMetricsRepository from '../repository/metrics/south-connector-metrics.repository';
+import type CacheService from '../service/cache/cache.service';
 import type CertificateService from '../service/certificate.service';
 import type HistoryQueryMetricsService from '../service/metrics/history-query-metrics.service';
 import type NorthConnectorMetricsService from '../service/metrics/north-connector-metrics.service';
@@ -35,6 +38,7 @@ import PinoLogger from '../tests/__mocks__/service/logger/logger.mock';
 import SouthConnectorMock from '../tests/__mocks__/south-connector.mock';
 import testData from '../tests/utils/test-data';
 import { createMock, flushPromises, type Mocked, mockModule, reloadModule } from '../tests/utils/test-utils';
+import type * as ContentQueue from './content-queue';
 import type DataStreamEngineType from './data-stream-engine';
 
 const nodeRequire = require;
@@ -77,6 +81,13 @@ const createModuleMocks = () => ({
     deleteHistoryQueryCache: mock.fn(),
     initHistoryQueryCache: mock.fn(async (..._args: Array<unknown>): Promise<void> => undefined)
   },
+  // The folder of the queued files is never touched
+  contentQueue: {
+    ...(nodeRequire('./content-queue') as typeof ContentQueue),
+    initContentQueueFolder: mock.fn(async (_folder: string, _logger: unknown): Promise<void> => undefined),
+    keepQueuedFile: mock.fn(async (_filePath: string, _folder: string) => ({ path: '/data/cache/queue/kept-file.csv', size: 1234 })),
+    releaseQueuedFileAfter: mock.fn((_keptFile: string, _count: number, _logger: unknown) => releaseQueuedFile)
+  },
   // Scan-mode crons never start a real timer
   cron: {
     CronJob: mock.fn(function (_cron: string, _onTick: () => void) {
@@ -84,6 +95,7 @@ const createModuleMocks = () => ({
     })
   }
 });
+let releaseQueuedFile: ReturnType<typeof mock.fn<() => void>>;
 const mocks = createModuleMocks();
 
 let northConnectorRepository: Mocked<NorthConnectorRepository>;
@@ -175,6 +187,7 @@ before(() => {
   mockModule(nodeRequire, '../north/north-connector-factory', mocks.north);
   mockModule(nodeRequire, '../south/south-connector-factory', mocks.south);
   mockModule(nodeRequire, './history-query-factory', mocks.history);
+  mockModule(nodeRequire, './content-queue', mocks.contentQueue);
   mockModule(nodeRequire, '../service/logger/logger.service', {
     loggerService: { createChildLogger: () => logger },
     default: class {}
@@ -189,11 +202,13 @@ describe('DataStreamEngine', () => {
 
     logger = new PinoLogger();
     cronJob = { stop: mock.fn() };
+    releaseQueuedFile = mock.fn<() => void>();
     const fresh = createModuleMocks();
     Object.assign(mocks.north, fresh.north);
     Object.assign(mocks.south, fresh.south);
     Object.assign(mocks.history, fresh.history);
     Object.assign(mocks.cron, fresh.cron);
+    Object.assign(mocks.contentQueue, fresh.contentQueue);
 
     northConnectorMetricsService = createMock<NorthConnectorMetricsService>({ takePeriodCounters: () => idleNorthCounters });
     southConnectorMetricsService = createMock<SouthConnectorMetricsService>({ takePeriodCounters: () => idleSouthCounters });
@@ -244,6 +259,60 @@ describe('DataStreamEngine', () => {
   });
 
   describe('Lifecycle (Start/Stop)', () => {
+    it('should empty the folder of the queued files at startup', async () => {
+      await engine.start([], [], []);
+
+      assert.deepStrictEqual(mocks.contentQueue.initContentQueueFolder.mock.calls[0].arguments, [
+        path.join(path.resolve('./'), 'cache', 'queue'),
+        logger
+      ]);
+    });
+
+    it('should start even when the folder of the queued files cannot be prepared', async () => {
+      mocks.contentQueue.initContentQueueFolder.mock.mockImplementation(async () => {
+        throw new Error('permission denied');
+      });
+
+      await engine.start([], [], []);
+
+      assert.ok(loggedError('Could not prepare the folder of the files waiting to be cached: permission denied'));
+      assert.ok(logger.info.mock.calls.some(c => c.arguments[0] === 'OIBus engine started'));
+    });
+
+    it('should cache the queued content while the Souths stop, then stop the Norths', async () => {
+      await engine.start(northList, southList, []);
+      const events: Array<string> = [];
+      let stopSouth!: () => void;
+      mockedSouth1.stop.mock.mockImplementation(
+        () =>
+          new Promise<void>(resolve => {
+            stopSouth = () => {
+              events.push('south stopped');
+              resolve();
+            };
+          })
+      );
+      const flush = mock.method(mockedNorth1, 'flushCacheQueue', async (timeout: number) => {
+        events.push(`queue flushed within ${timeout} ms`);
+      });
+      mockedNorth1.stop.mock.mockImplementation(async () => {
+        events.push('north stopped');
+      });
+
+      const stopping = engine.stop();
+      await flushPromises();
+      // Flushed while the South stops, the Norths not stopped yet
+      assert.deepStrictEqual(events, ['queue flushed within 5000 ms']);
+
+      mock.timers.tick(2000);
+      stopSouth();
+      await stopping;
+
+      // Then what the South queued while stopping, within what is left of the 5 s
+      assert.deepStrictEqual(events, ['queue flushed within 5000 ms', 'south stopped', 'queue flushed within 3000 ms', 'north stopped']);
+      assert.strictEqual(flush.mock.calls.length, 2);
+    });
+
     it('should start and stop successfully', async () => {
       // Replace engine methods to inject errors the first time
       engine.createNorth = mock.fn(async () => {
@@ -431,7 +500,17 @@ describe('DataStreamEngine', () => {
       await engine.deleteNorth(testData.north.list[0]);
 
       assert.strictEqual(spyStop.mock.calls.length, 1);
-      // Closed for good before its folder is removed
+      // Nothing queued is cached any more, and its cache is closed for good, before its folder is removed
+      assert.strictEqual(
+        mockedNorth1.queueContent({
+          data: { type: 'record-list', content: [] },
+          source: { source: 'test' },
+          size: 0,
+          fileSize: 0,
+          done: () => undefined
+        }),
+        false
+      );
       assert.strictEqual(mockedNorth1.disposeCache.mock.calls.length, 1);
       assert.strictEqual(mocks.north.deleteNorthCache.mock.calls.length, 1);
       assert.strictEqual(northConnectorMetricsService.destroy.mock.calls.length, 1);
@@ -605,57 +684,145 @@ describe('DataStreamEngine', () => {
       assert.strictEqual(southConnectorMetricsService.resetMetrics.mock.calls.length, 1);
     });
 
-    it('should handle addContent callback from South', async () => {
+    it('should queue the content of a South for every enabled North', async () => {
+      await engine.start(northList, southList, []);
       mockedNorth1.isEnabled.mock.mockImplementation(() => true);
+      const queueContent1 = mock.method(mockedNorth1, 'queueContent', (_content: QueuedContent) => true);
+      const queueContent2 = mock.method(mockedNorth2, 'queueContent', (_content: QueuedContent) => true);
+      const records = [{ pointId: 'point', timestamp: '2023-01-01T00:00:00.000Z', value: 1 }];
 
-      // Start norths so they can receive content
+      await engine.addContent(southList[0].id, { type: 'record-list', content: records }, '2023-01-01', [], null, '2023-01-02');
+
+      assert.strictEqual(queueContent2.mock.calls.length, 0);
+      assert.strictEqual(queueContent1.mock.calls.length, 1);
+      const queued = queueContent1.mock.calls[0].arguments[0];
+      assert.deepStrictEqual(queued.data, { type: 'record-list', content: records });
+      assert.deepStrictEqual(queued.source, {
+        source: 'south',
+        southId: southList[0].id,
+        southName: southList[0].name,
+        queryTime: '2023-01-01',
+        queryStartTime: null,
+        queryEndTime: '2023-01-02',
+        items: []
+      });
+      assert.strictEqual(queued.size, JSON.stringify(records[0]).length);
+      assert.strictEqual(mocks.contentQueue.keepQueuedFile.mock.calls.length, 0);
+    });
+
+    it('should do nothing without enabled North', async () => {
       await engine.start(northList, [], []);
+
+      await engine.addContent('south-1', { type: 'file', filePath: '/input/file.csv' }, '2023-01-01', []);
+
+      assert.strictEqual(mocks.contentQueue.keepQueuedFile.mock.calls.length, 0);
+    });
+
+    it('should not wait for a North whose caching hangs, nor delay the other Norths', async () => {
+      await engine.start(northList, [], []);
+      mockedNorth1.isEnabled.mock.mockImplementation(() => true);
+      mockedNorth2.isEnabled.mock.mockImplementation(() => true);
+      // North1 never ends caching
+      mockedNorth1.cacheContent.mock.mockImplementation(() => new Promise<void>(() => undefined));
 
       const mockData: OIBusContent = { type: 'record-list', content: [] };
       await engine.addContent('south-1', mockData, '2023-01-01', []);
+      await engine.addContent('south-1', mockData, '2023-01-02', []);
+      await flushPromises();
 
       assert.strictEqual(mockedNorth1.cacheContent.mock.calls.length, 1);
+      assert.strictEqual(mockedNorth1.queuedContents.count, 1);
+      assert.strictEqual(mockedNorth2.cacheContent.mock.calls.length, 2);
+      assert.strictEqual(mockedNorth2.queuedContents.count, 0);
     });
 
-    it('should fan out addContent in parallel and let a failing North not block the others', async () => {
+    it('should log the error of a North failing to cache without affecting the others', async () => {
       await engine.start(northList, [], []);
       mockedNorth1.isEnabled.mock.mockImplementation(() => true);
       mockedNorth2.isEnabled.mock.mockImplementation(() => true);
-
-      // North1 fails; North2 must still be called and addContent must not reject
       mockedNorth1.cacheContent.mock.mockImplementationOnce(() => Promise.reject(new Error('North1 boom')));
-      mockedNorth2.cacheContent.mock.mockImplementationOnce(async () => undefined);
+      mockedNorth1['logger'] = logger;
 
-      const mockData: OIBusContent = { type: 'record-list', content: [] };
-      await engine.addContent('south-1', mockData, '2023-01-01', []);
+      await engine.addContent('south-1', { type: 'record-list', content: [] }, '2023-01-01', []);
+      await flushPromises();
 
-      assert.ok(mockedNorth1.cacheContent.mock.calls.length > 0);
-      assert.ok(mockedNorth2.cacheContent.mock.calls.length > 0);
-      assert.ok(loggedError('North1 boom'));
+      assert.strictEqual(mockedNorth2.cacheContent.mock.calls.length, 1);
+      assert.ok(loggedError('Error while caching content: North1 boom'));
     });
 
-    it('should run North caches concurrently (not sequentially)', async () => {
+    it('should keep a file on disk until every North has cached it', async () => {
+      await engine.start(northList, [], []);
+      for (const north of [mockedNorth1, mockedNorth2]) {
+        north.isEnabled.mock.mockImplementation(() => true);
+        // The Norths check their cache size before queuing a file
+        north['cacheService'] = createMock<CacheService>({ getCacheContentSizes: () => ({ cache: 0, error: 0, archive: 0 }) });
+      }
+
+      await engine.addContent('south-1', { type: 'file', filePath: '/input/sub/file.csv' }, '2023-01-01', []);
+
+      assert.deepStrictEqual(mocks.contentQueue.keepQueuedFile.mock.calls[0].arguments, [
+        '/input/sub/file.csv',
+        path.join(path.resolve('./'), 'cache', 'queue')
+      ]);
+      assert.deepStrictEqual(mocks.contentQueue.releaseQueuedFileAfter.mock.calls[0].arguments, [
+        '/data/cache/queue/kept-file.csv',
+        2,
+        logger
+      ]);
+      // Each North caches the kept file under the name of the file of the South
+      await flushPromises();
+      for (const north of [mockedNorth1, mockedNorth2]) {
+        assert.deepStrictEqual(north.cacheContent.mock.calls[0].arguments[0], {
+          type: 'file',
+          filePath: '/data/cache/queue/kept-file.csv',
+          filename: 'file.csv'
+        });
+      }
+      assert.strictEqual(releaseQueuedFile.mock.calls.length, 2);
+    });
+
+    it('should keep the logical filename given by the South', async () => {
       await engine.start(northList, [], []);
       mockedNorth1.isEnabled.mock.mockImplementation(() => true);
-      mockedNorth2.isEnabled.mock.mockImplementation(() => true);
+      const queueContent = mock.method(mockedNorth1, 'queueContent', (_content: QueuedContent) => true);
 
-      // Resolve North1 only AFTER North2 has been invoked. If the loop were
-      // sequential (await per iteration), this would deadlock — Promise.all
-      // resolves it.
-      let releaseNorth1: () => void = () => undefined;
-      const north1Gate = new Promise<void>(resolve => {
-        releaseNorth1 = resolve;
+      await engine.addContent('south-1', { type: 'file', filePath: '/input/sub/file.csv', filename: 'sub/file.csv' }, '2023-01-01', []);
+
+      assert.deepStrictEqual(queueContent.mock.calls[0].arguments[0].data, {
+        type: 'file',
+        filePath: '/data/cache/queue/kept-file.csv',
+        filename: 'sub/file.csv'
       });
-      mockedNorth1.cacheContent.mock.mockImplementationOnce(() => north1Gate);
-      mockedNorth2.cacheContent.mock.mockImplementationOnce(async () => {
-        releaseNorth1(); // North2 unblocks North1
+      // Counted by the North against its maximum storage size, unlike the memory it holds
+      assert.strictEqual(queueContent.mock.calls[0].arguments[0].fileSize, 1234);
+      assert.strictEqual(queueContent.mock.calls[0].arguments[0].size, 0);
+    });
+
+    it('should queue a file held in memory as it is', async () => {
+      await engine.start(northList, [], []);
+      mockedNorth1.isEnabled.mock.mockImplementation(() => true);
+      const queueContent = mock.method(mockedNorth1, 'queueContent', (_content: QueuedContent) => true);
+
+      await engine.addContent('south-1', { type: 'file', content: '[1,2]' }, '2023-01-01', []);
+
+      assert.strictEqual(mocks.contentQueue.keepQueuedFile.mock.calls.length, 0);
+      assert.deepStrictEqual(queueContent.mock.calls[0].arguments[0].data, { type: 'file', content: '[1,2]' });
+      assert.strictEqual(queueContent.mock.calls[0].arguments[0].size, 5);
+      assert.strictEqual(queueContent.mock.calls[0].arguments[0].fileSize, 0);
+    });
+
+    it('should log an error and queue nothing when a file cannot be kept', async () => {
+      await engine.start(northList, [], []);
+      mockedNorth1.isEnabled.mock.mockImplementation(() => true);
+      const queueContent = mock.method(mockedNorth1, 'queueContent', (_content: QueuedContent) => true);
+      mocks.contentQueue.keepQueuedFile.mock.mockImplementation(async () => {
+        throw new Error('no space left');
       });
 
-      const mockData: OIBusContent = { type: 'record-list', content: [] };
-      await engine.addContent('south-1', mockData, '2023-01-01', []);
+      await engine.addContent('south-1', { type: 'file', filePath: '/input/file.csv' }, '2023-01-01', []);
 
-      assert.ok(mockedNorth1.cacheContent.mock.calls.length > 0);
-      assert.ok(mockedNorth2.cacheContent.mock.calls.length > 0);
+      assert.strictEqual(queueContent.mock.calls.length, 0);
+      assert.ok(loggedError('Could not keep the file "/input/file.csv" to cache it: no space left'));
     });
   });
 
