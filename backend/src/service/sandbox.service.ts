@@ -22,6 +22,16 @@ interface ResultOutput {
   numberOfElement: number;
 }
 
+// At most this many custom transformers run at once, each in its own isolate of up to 256 MB: the others wait their turn
+export const MAX_CONCURRENT_RUNS = 3;
+// A run waiting longer than this for its turn is logged
+export const LONG_WAIT_MS = 10_000;
+
+interface RunningRun {
+  transformerName: string;
+  startTime: number;
+}
+
 /**
  * Settles as `run`, unless it is still pending after `timeout` ms: then rejects with a timeout error and disposes of the
  * isolate, which stops the code still running in it and abandons `run`. Without a timeout, returns `run` as it is.
@@ -52,6 +62,10 @@ export default class SandboxService {
   private readonly initMessage: { level: 'info' | 'error'; text: string };
   private initLogged = false;
   private readonly tsCache = new Map<string, string>();
+  // The slots taken (runs going on, or handed over to a waiting run), the runs going on and the runs waiting for a slot
+  private activeRuns = 0;
+  private readonly runningRuns = new Set<RunningRun>();
+  private readonly waitingRuns: Array<() => void> = [];
 
   constructor() {
     try {
@@ -94,6 +108,10 @@ export default class SandboxService {
     }
   }
 
+  /**
+   * Runs the transform of a custom transformer in a new isolate, once fewer than MAX_CONCURRENT_RUNS other runs are
+   * going on: each isolate can take up to 256 MB, and Norths and history queries transform their data at the same time.
+   */
   public async execute(
     stringContent: string,
     source: CacheMetadataSource,
@@ -106,6 +124,60 @@ export default class SandboxService {
       logger[this.initMessage.level](this.initMessage.text);
       this.initLogged = true;
     }
+    const run = await this.acquireRunSlot(transformer, filename, logger);
+    try {
+      return await this.executeInIsolate(stringContent, source, filename, transformer, options, logger);
+    } finally {
+      this.releaseRunSlot(run);
+    }
+  }
+
+  /**
+   * Waits for a free slot, in turn with the other runs waiting for one, and logs a run waiting for long
+   */
+  private async acquireRunSlot(transformer: CustomTransformer, filename: string, logger: ILogger): Promise<RunningRun> {
+    if (this.activeRuns < MAX_CONCURRENT_RUNS) {
+      this.activeRuns++;
+    } else {
+      const longWaitTimer = setTimeout(() => {
+        const runningRuns = [...this.runningRuns]
+          .map(run => `"${run.transformerName}" (running for ${Math.round((Date.now() - run.startTime) / 1000)} s)`)
+          .join(', ');
+        logger.warn(
+          `Custom transformer "${transformer.name}" has been waiting for ${LONG_WAIT_MS / 1000} s to transform ${filename}: ` +
+            `${MAX_CONCURRENT_RUNS} custom transformers run at most at once, and ${runningRuns} are running`
+        );
+      }, LONG_WAIT_MS);
+      try {
+        // The slot is handed over by releaseRunSlot(), without being freed in between
+        await new Promise<void>(resolve => this.waitingRuns.push(resolve));
+      } finally {
+        clearTimeout(longWaitTimer);
+      }
+    }
+    const run: RunningRun = { transformerName: transformer.name, startTime: Date.now() };
+    this.runningRuns.add(run);
+    return run;
+  }
+
+  private releaseRunSlot(run: RunningRun): void {
+    this.runningRuns.delete(run);
+    const nextRun = this.waitingRuns.shift();
+    if (nextRun) {
+      nextRun();
+    } else {
+      this.activeRuns--;
+    }
+  }
+
+  private async executeInIsolate(
+    stringContent: string,
+    source: CacheMetadataSource,
+    filename: string,
+    transformer: CustomTransformer,
+    options: object,
+    logger: ILogger
+  ): Promise<{ metadata: CacheMetadata; output: string | ArrayBuffer }> {
     const startTime = process.hrtime.bigint();
     const memoryLimitMb = 256;
 
