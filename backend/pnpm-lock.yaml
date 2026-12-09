@@ -272,11 +272,11 @@ importers:
         version: 8.74.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
     optionalDependencies:
       '@oibus/oledb':
-        specifier: 0.1.1
-        version: 0.1.1
+        specifier: 1.0.0
+        version: 1.0.0
       '@oibus/opc-classic':
-        specifier: 0.2.1
-        version: 0.2.1
+        specifier: 1.0.0
+        version: 1.0.0
       '@oibus/pi':
         specifier: 0.1.2
         version: 0.1.2
@@ -943,14 +943,14 @@ packages:
   '@nodable/entities@3.1.0':
     resolution: {integrity: sha512-LsS/DjHr+uDM647Gru/cA8+J3a3HfhttwCKLyuoyN7yXTFCxKBtSgMQBvrW9yNPa2/zDRUNuGPaH5QUFoa4arQ==}
 
-  '@oibus/oledb@0.1.1':
-    resolution: {integrity: sha512-KLJUPsFOen2ogHDO5cBnI/7kwCpCsPE7l8jaN1yPpLvrvCq0Gbj5ID2WuUMGjl2h9P/P+ukDgakWZkiug8TCpQ==}
-    engines: {node: 26.12.1, npm: 11.20.0}
+  '@oibus/oledb@1.0.0':
+    resolution: {integrity: sha512-we4VER1na0Df3mGTIIyAwpdiEpDUXBVw8HMInpMJRDzQWXDVhg18Gzp+nWhiBD1l88e/PQ3A3aN2Vl0htdbgrA==}
+    engines: {node: '>=26'}
     os: [win32]
 
-  '@oibus/opc-classic@0.2.1':
-    resolution: {integrity: sha512-jrVw3n16xxPbqCMHOKkFY6DlEnRYfnOxMdRtdHSl089hN+4Bq2TUnXM11a0scgtcc5agPng/EBNb20Wo7/I5/A==}
-    engines: {node: 26.12.1, npm: 11.20.0}
+  '@oibus/opc-classic@1.0.0':
+    resolution: {integrity: sha512-CGK/ZCG0Np7QHfutbgSnaV57TqIrfLnlRKfzoV5Q747LXYa4kQ9NSCBpP2O1WfOvtcHBYySXmqXaYE/c5HprWA==}
+    engines: {node: '>=26'}
     os: [win32]
 
   '@oibus/pi@0.1.2':
@@ -5048,10 +5048,10 @@ snapshots:
 
   '@nodable/entities@3.1.0': {}
 
-  '@oibus/oledb@0.1.1':
+  '@oibus/oledb@1.0.0':
     optional: true
 
-  '@oibus/opc-classic@0.2.1':
+  '@oibus/opc-classic@1.0.0':
     optional: true
 
   '@oibus/pi@0.1.2':

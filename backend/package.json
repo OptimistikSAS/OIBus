@@ -107,8 +107,8 @@
     "yazl": "3.3.1"
   },
   "optionalDependencies": {
-    "@oibus/oledb": "0.1.1",
-    "@oibus/opc-classic": "0.2.1",
+    "@oibus/oledb": "1.0.0",
+    "@oibus/opc-classic": "1.0.0",
     "@oibus/pi": "0.1.2",
     "odbc": "2.6.0"
   },
