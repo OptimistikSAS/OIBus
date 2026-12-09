@@ -17,7 +17,7 @@ import type OIBusService from '../../service/oibus.service';
 import type UserService from '../../service/user.service';
 import testData from '../../tests/utils/test-data';
 import type { Mocked } from '../../tests/utils/test-utils';
-import { createMock, createMockServices, fixTsoaModuleResolution, mockModule, reloadModule } from '../../tests/utils/test-utils';
+import { createMock, createMockServices, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type { CustomExpressRequest } from '../express';
 import type { EngineController as EngineControllerShape } from './engine.controller';
 
@@ -27,7 +27,6 @@ let mockOIBusServiceModule: { toEngineSettingsDTO: ReturnType<typeof mock.fn>; U
 let EngineController: typeof EngineControllerShape;
 
 before(() => {
-  fixTsoaModuleResolution(nodeRequire);
   mockOIBusServiceModule = {
     toEngineSettingsDTO: mock.fn((settings: unknown) => settings),
     UPSTREAM_PROXY_CERTIFICATE_NAME: 'Upstream proxy'

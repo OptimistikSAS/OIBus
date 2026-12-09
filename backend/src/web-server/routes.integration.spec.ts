@@ -12,13 +12,12 @@ import type HistoryQueryService from '../service/history-query.service';
 import type SouthService from '../service/south.service';
 import testData from '../tests/utils/test-data';
 import type { Mocked } from '../tests/utils/test-utils';
-import { createMock, createMockServices, fixTsoaModuleResolution, mockModule } from '../tests/utils/test-utils';
+import { createMock, createMockServices, mockModule } from '../tests/utils/test-utils';
 import { createInjectServicesMiddleware } from './middlewares/services.middleware';
 import type * as Routes from './routes';
 
 const nodeRequire = require;
 
-fixTsoaModuleResolution(nodeRequire);
 // The services are all mocks here, so no connector is ever built: don't load the connector factories, which load every
 // connector SDK (seconds of import).
 mockModule(nodeRequire, '../south/south-connector-factory', {

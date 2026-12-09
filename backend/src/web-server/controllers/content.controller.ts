@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 
-import { Body, Controller, Post, Query, Request, Route, SuccessResponse, Tags, UploadedFile } from 'tsoa';
+import { Body, Controller, Post, Query, Request, Route, SuccessResponse, Tags, UploadedFile } from '@tsoa/runtime';
 
 import type { OIBusFileContent } from '../../../shared/model/common/content.model';
 

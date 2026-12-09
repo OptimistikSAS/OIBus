@@ -288,3 +288,10 @@ Production binaries are built with `@yao-pkg/pkg`, targeting the Node version de
 native dependencies (better-sqlite3, argon2, isolated-vm, oracledb) must be declared in `pkg.assets` or `pkg.scripts` in
 `backend/package.json` to be bundled correctly. The frontend is pre-built and embedded. Build scripts for each platform
 are in `build/deps/`.
+
+pkg bundles the code the app loads and, for each dependency, every file it publishes: `pkg.ignore` (backend and
+launcher) leaves out their type definitions, source maps and TypeScript and C/C++ sources. Its patterns match absolute
+paths without dot segments, so a checkout under a folder starting with a dot (`.claude/worktrees/…`) builds bigger
+binaries. A package the app loads at runtime is a `dependency`, even when only the build seems to use it (`typescript`
+compiles the TypeScript custom transformers); a package only the build uses is a `devDependency` (`tsoa`, whose CLI
+generates the routes: the app imports `@tsoa/runtime`).

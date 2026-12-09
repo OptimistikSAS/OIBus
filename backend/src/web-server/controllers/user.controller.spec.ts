@@ -8,7 +8,7 @@ import type { UserSearchParam } from '../../../shared/model/domain/user.model';
 import type UserService from '../../service/user.service';
 import testData from '../../tests/utils/test-data';
 import type { Mocked } from '../../tests/utils/test-utils';
-import { createMock, createMockServices, fixTsoaModuleResolution, mockModule, reloadModule } from '../../tests/utils/test-utils';
+import { createMock, createMockServices, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type { CustomExpressRequest } from '../express';
 import type { UserController as UserControllerShape } from './user.controller';
 
@@ -18,7 +18,6 @@ let mockUserServiceModule: Record<string, ReturnType<typeof mock.fn>>;
 let UserController: typeof UserControllerShape;
 
 before(() => {
-  fixTsoaModuleResolution(nodeRequire);
   mockUserServiceModule = {
     toUserDTO: mock.fn((user: unknown, getUserInfo: (id: string) => unknown) => {
       getUserInfo('');

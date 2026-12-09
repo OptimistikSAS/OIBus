@@ -11,7 +11,7 @@ import type ConfigurationWorkflowRunService from '../../service/configuration-wo
 import type UserService from '../../service/user.service';
 import testData from '../../tests/utils/test-data';
 import type { Mocked } from '../../tests/utils/test-utils';
-import { createMock, createMockServices, fixTsoaModuleResolution, reloadModule } from '../../tests/utils/test-utils';
+import { createMock, createMockServices, reloadModule } from '../../tests/utils/test-utils';
 import type { CustomExpressRequest } from '../express';
 import type { ConfigurationWorkflowController as ConfigurationWorkflowControllerShape } from './configuration-workflow.controller';
 
@@ -20,7 +20,6 @@ const nodeRequire = require;
 let ConfigurationWorkflowController: typeof ConfigurationWorkflowControllerShape;
 
 before(() => {
-  fixTsoaModuleResolution(nodeRequire);
   const mod = reloadModule<{ ConfigurationWorkflowController: typeof ConfigurationWorkflowControllerShape }>(
     nodeRequire,
     './configuration-workflow.controller'

@@ -12,7 +12,7 @@ import type ConfigTransferService from '../../service/config-transfer/config-tra
 import type OIBusService from '../../service/oibus.service';
 import testData from '../../tests/utils/test-data';
 import type { Mocked } from '../../tests/utils/test-utils';
-import { createMock, createMockServices, fixTsoaModuleResolution, reloadModule } from '../../tests/utils/test-utils';
+import { createMock, createMockServices, reloadModule } from '../../tests/utils/test-utils';
 import type { CustomExpressRequest } from '../express';
 import type { ConfigTransferController as ConfigTransferControllerShape } from './config-transfer.controller';
 
@@ -21,7 +21,6 @@ const nodeRequire = require;
 let ConfigTransferController: typeof ConfigTransferControllerShape;
 
 before(() => {
-  fixTsoaModuleResolution(nodeRequire);
   const mod = reloadModule<{ ConfigTransferController: typeof ConfigTransferControllerShape }>(nodeRequire, './config-transfer.controller');
   ConfigTransferController = mod.ConfigTransferController;
 });

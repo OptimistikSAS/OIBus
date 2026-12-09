@@ -7,7 +7,7 @@ import type { CommandSearchParam } from '../../../shared/model/oia/command.model
 import type OIAnalyticsCommandService from '../../service/oia/oianalytics-command.service';
 import testData from '../../tests/utils/test-data';
 import type { Mocked } from '../../tests/utils/test-utils';
-import { createMock, createMockServices, fixTsoaModuleResolution, mockModule, reloadModule } from '../../tests/utils/test-utils';
+import { createMock, createMockServices, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type { CustomExpressRequest } from '../express';
 import type { OIAnalyticsCommandController as OIAnalyticsCommandControllerShape } from './oianalytics-command.controller';
 
@@ -17,7 +17,6 @@ let mockCommandServiceModule: Record<string, ReturnType<typeof mock.fn>>;
 let OIAnalyticsCommandController: typeof OIAnalyticsCommandControllerShape;
 
 before(() => {
-  fixTsoaModuleResolution(nodeRequire);
   mockCommandServiceModule = { toOIBusCommandDTO: mock.fn((command: unknown) => command) };
   mockModule(nodeRequire, '../../service/oia/oianalytics-command.service', mockCommandServiceModule);
   const mod = reloadModule<{ OIAnalyticsCommandController: typeof OIAnalyticsCommandControllerShape }>(

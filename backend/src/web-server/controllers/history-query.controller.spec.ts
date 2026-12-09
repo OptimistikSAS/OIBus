@@ -24,7 +24,7 @@ import type SouthService from '../../service/south.service';
 import type UserService from '../../service/user.service';
 import testData from '../../tests/utils/test-data';
 import type { Mocked } from '../../tests/utils/test-utils';
-import { createMock, createMockServices, fixTsoaModuleResolution, mockModule, reloadModule } from '../../tests/utils/test-utils';
+import { createMock, createMockServices, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type { CustomExpressRequest } from '../express';
 import type { HistoryQueryController as HistoryQueryControllerShape } from './history-query.controller';
 
@@ -63,7 +63,6 @@ const utilsModule = { itemToFlattenedCSV: mock.fn(() => 'csv content') };
 let HistoryQueryController: typeof HistoryQueryControllerShape;
 
 before(() => {
-  fixTsoaModuleResolution(nodeRequire);
   mockModule(nodeRequire, '../../service/history-query.service', historyQueryServiceModule);
   mockModule(nodeRequire, '../../service/utils', utilsModule);
   const mod = reloadModule<{ HistoryQueryController: typeof HistoryQueryControllerShape }>(nodeRequire, './history-query.controller');

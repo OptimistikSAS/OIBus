@@ -9,7 +9,7 @@ import type { Group, Item, LogSearchParam, Scope } from '../../../shared/model/d
 import type LogService from '../../service/log.service';
 import testData from '../../tests/utils/test-data';
 import type { Mocked } from '../../tests/utils/test-utils';
-import { createMock, createMockServices, fixTsoaModuleResolution, mockModule, reloadModule } from '../../tests/utils/test-utils';
+import { createMock, createMockServices, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type { CustomExpressRequest } from '../express';
 import type { LogController as LogControllerShape } from './log.controller';
 
@@ -19,7 +19,6 @@ let mockLogServiceModule: Record<string, ReturnType<typeof mock.fn>>;
 let LogController: typeof LogControllerShape;
 
 before(() => {
-  fixTsoaModuleResolution(nodeRequire);
   mockLogServiceModule = { toLogDTO: mock.fn((log: unknown) => log) };
   mockModule(nodeRequire, '../../service/log.service', mockLogServiceModule);
   const mod = reloadModule<{ LogController: typeof LogControllerShape }>(nodeRequire, './log.controller');

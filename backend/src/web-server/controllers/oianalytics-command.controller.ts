@@ -1,4 +1,4 @@
-import { Controller, Delete, Get, Path, Query, Request, Route, SuccessResponse, Tags } from 'tsoa';
+import { Controller, Delete, Get, Path, Query, Request, Route, SuccessResponse, Tags } from '@tsoa/runtime';
 
 import type { Instant, Page } from '../../../shared/model/common/types';
 import type { CommandSearchParam, OIBusCommandDTO, OIBusCommandStatus, OIBusCommandType } from '../../../shared/model/oia/command.model';

@@ -36,7 +36,7 @@ import PinoLogger from '../tests/__mocks__/service/logger/logger.mock';
 import { createTestCertificate } from '../tests/utils/certificate-utils';
 import testData from '../tests/utils/test-data';
 import type { Mocked } from '../tests/utils/test-utils';
-import { createMock, fixTsoaModuleResolution, mockModule, reloadModule } from '../tests/utils/test-utils';
+import { createMock, mockModule, reloadModule } from '../tests/utils/test-utils';
 import type WebServerClass from './web-server';
 
 const nodeRequire = require;
@@ -119,8 +119,6 @@ describe('WebServer', () => {
       fs.writeFileSync(documentationMarkerPath, documentationMarker);
       createdDocumentationMarker = true;
     }
-
-    fixTsoaModuleResolution(nodeRequire);
 
     // RegisterRoutes injects test error-throwing routes so the inline error handler can be tested via HTTP.
     mockModule(nodeRequire, './routes', {

@@ -92,17 +92,6 @@ export function createAuditServiceMock(): Mocked<AuditService> {
 }
 
 /**
- * Makes 'tsoa' load only @tsoa/runtime, the part of tsoa the web server and the controllers use (decorators,
- * Controller, ValidateError): the full package also loads the tsoa CLI and the TypeScript compiler with it (~300 ms).
- * It also fixes tsx resolving 'tsoa' to tsoa.json (the TSOA config file) rather than the tsoa npm package, which
- * happens when tsconfig baseUrl:"./" makes bare imports match local JSON files before node_modules.
- * Call this in the before() hook of any spec loading a controller, before loading it.
- */
-export function fixTsoaModuleResolution(req: NodeJS.Require): void {
-  mockModule(req, 'tsoa', req('@tsoa/runtime'));
-}
-
-/**
  * Injects exports into the require cache for a module.
  * The real module is NOT loaded: mocking a connector SDK (mssql, node-opcua, @azure/…) must not
  * pay its import cost, which used to dominate the duration of most specs.

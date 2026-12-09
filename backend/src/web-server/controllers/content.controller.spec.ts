@@ -4,7 +4,7 @@ import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import type OIBusService from '../../service/oibus.service';
 import type { Mocked } from '../../tests/utils/test-utils';
-import { createMock, createMockServices, fixTsoaModuleResolution, reloadModule } from '../../tests/utils/test-utils';
+import { createMock, createMockServices, reloadModule } from '../../tests/utils/test-utils';
 import type { CustomExpressRequest } from '../express';
 import type { ContentController as ContentControllerShape } from './content.controller';
 
@@ -13,7 +13,6 @@ const nodeRequire = require;
 let ContentController: typeof ContentControllerShape;
 
 before(() => {
-  fixTsoaModuleResolution(nodeRequire);
   const mod = reloadModule<{ ContentController: typeof ContentControllerShape }>(nodeRequire, './content.controller');
   ContentController = mod.ContentController;
 });

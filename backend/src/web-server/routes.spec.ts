@@ -7,7 +7,7 @@ import { before, describe, it, mock } from 'node:test';
 
 import express from 'express';
 
-import { fixTsoaModuleResolution, mockModule } from '../tests/utils/test-utils';
+import { mockModule } from '../tests/utils/test-utils';
 import type * as Routes from './routes';
 
 const nodeRequire = require;
@@ -16,7 +16,6 @@ describe('routes (TSOA-generated)', () => {
   let RegisterRoutes: typeof Routes.RegisterRoutes;
 
   before(() => {
-    fixTsoaModuleResolution(nodeRequire);
     // The controllers load the services, which load the connector factories and, through them, every connector SDK
     // (seconds of import): nothing builds a connector while registering the routes.
     mockModule(nodeRequire, '../south/south-connector-factory', {

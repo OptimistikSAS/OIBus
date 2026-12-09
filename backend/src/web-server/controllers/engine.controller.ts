@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Put, Query, Request, Route, SuccessResponse, Tags } from 'tsoa';
+import { Body, Controller, Get, Post, Put, Query, Request, Route, SuccessResponse, Tags } from '@tsoa/runtime';
 
 import type {
   DataFlowLinkDTO,

@@ -13,7 +13,7 @@ import type OIBusService from '../../service/oibus.service';
 import type UserService from '../../service/user.service';
 import testData from '../../tests/utils/test-data';
 import type { Mocked } from '../../tests/utils/test-utils';
-import { createMock, createMockServices, fixTsoaModuleResolution, mockModule, reloadModule } from '../../tests/utils/test-utils';
+import { createMock, createMockServices, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type { CustomExpressRequest } from '../express';
 import type { NorthConnectorController as NorthConnectorControllerShape } from './north-connector.controller';
 
@@ -23,7 +23,6 @@ let mockNorthServiceModule: Record<string, ReturnType<typeof mock.fn>>;
 let NorthConnectorController: typeof NorthConnectorControllerShape;
 
 before(() => {
-  fixTsoaModuleResolution(nodeRequire);
   mockNorthServiceModule = {
     toNorthConnectorDTO: mock.fn((connector: unknown, getUserInfo: (id: string) => void, findTrustedEntry: (id: string) => unknown) => {
       getUserInfo('');
