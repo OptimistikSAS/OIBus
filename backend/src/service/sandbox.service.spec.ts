@@ -9,7 +9,7 @@ import { mockModule, reloadModule } from '../tests/utils/test-utils';
 import type SandboxServiceClass from './sandbox.service';
 // The real singleton, loaded before any mock with the real luxon/jsonpath-plus/papaparse files: production code
 // always reaches it through a module mocked in its own spec, so it is exercised only by the last suite below.
-import { sandboxService as realSandboxService } from './sandbox.service';
+import { LONG_WAIT_MS, MAX_CONCURRENT_RUNS, sandboxService as realSandboxService } from './sandbox.service';
 
 const nodeRequire = require;
 
@@ -333,14 +333,47 @@ describe('SandboxService', () => {
       const startTime = Date.now();
       await assert.rejects(
         async () => sandboxService.execute('', source, 'never-settles.txt', transformer, {}, logger),
-        new Error(
-          '[TIMEOUT_ERROR] Custom code execution failed: Script execution timed out: the transform did not settle within 100 ms'
-        )
+        new Error('[TIMEOUT_ERROR] Custom code execution failed: Script execution timed out: the transform did not settle within 100 ms')
       );
 
       assert.ok(Date.now() - startTime < 2000, 'Expected the run to stop soon after its timeout');
       // The metrics are logged only for an isolate still alive at the end of the run: the deadline disposed of it
       assert.ok(!hasMetricsLog(logger), 'Expected no "Sandbox Execution Metrics" trace log for a disposed isolate');
+    });
+
+    it('should run more transforms than MAX_CONCURRENT_RUNS, each in turn', async () => {
+      const transformer = buildTransformer(`function transform(content) { return { data: content, filename: 'turn.txt' }; }`, 5000);
+
+      const results = await Promise.all(
+        Array.from({ length: 2 * MAX_CONCURRENT_RUNS + 1 }, (_, i) =>
+          sandboxService.execute(`content ${i}`, source, `turn-${i}.txt`, transformer, {}, logger)
+        )
+      );
+
+      assert.deepStrictEqual(
+        results.map(result => result.output),
+        Array.from({ length: 2 * MAX_CONCURRENT_RUNS + 1 }, (_, i) => `content ${i}`)
+      );
+    });
+
+    it('should give the slot of a timed-out run to a run waiting its turn', async () => {
+      const neverSettles = buildTransformer(`async function transform() { await new Promise(() => {}); }`, 100);
+      const quick = buildTransformer(`function transform() { return { data: 'ok', filename: 'quick.txt' }; }`, 5000);
+      const settled: Array<string> = [];
+
+      const timedOutRuns = Array.from({ length: MAX_CONCURRENT_RUNS }, (_, i) =>
+        assert
+          .rejects(sandboxService.execute('', source, `stuck-${i}.txt`, neverSettles, {}, logger), /\[TIMEOUT_ERROR\]/)
+          .then(() => settled.push(`stuck-${i}`))
+      );
+      const waitingRun = sandboxService.execute('', source, 'quick.txt', quick, {}, logger).then(result => {
+        settled.push('quick');
+        return result;
+      });
+
+      await Promise.all(timedOutRuns);
+      assert.strictEqual((await waitingRun).output, 'ok');
+      assert.ok(settled.indexOf('quick') > 0, 'Expected the waiting run to start after a timed-out run');
     });
 
     it('should return the result of a transform that settles before its timeout', async () => {
@@ -628,6 +661,124 @@ describe('SandboxService - failing createContext', () => {
 
     assert.strictEqual(dispose.mock.callCount(), 0);
     assert.ok(!hasMetricsLog(logger), 'Expected no "Sandbox Execution Metrics" trace log for a disposed isolate');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Suite: mocked isolated-vm whose createContext waits for the test — counts the isolates running at once
+// ---------------------------------------------------------------------------
+describe('SandboxService - concurrent runs', () => {
+  let SandboxService: typeof SandboxServiceClass;
+  let sandboxService: SandboxServiceClass;
+  // The pending createContext() of each isolate created, in order
+  let createContexts: Array<{ reject: (error: Error) => void }>;
+
+  function MockIsolate() {
+    return {
+      createContext: () => new Promise((_resolve, reject) => createContexts.push({ reject })),
+      isDisposed: false,
+      dispose: () => undefined,
+      cpuTime: BigInt(0),
+      getHeapStatisticsSync: () => ({ used_heap_size: 0 })
+    };
+  }
+
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+
+  before(() => {
+    mockModule(nodeRequire, 'isolated-vm', {
+      __esModule: true,
+      default: { Isolate: Object.assign(MockIsolate, { createSnapshot: () => ({}) }) }
+    });
+    SandboxService = reloadModule<{ default: typeof SandboxServiceClass }>(nodeRequire, './sandbox.service').default;
+  });
+
+  beforeEach(() => {
+    createContexts = [];
+    sandboxService = new SandboxService();
+  });
+
+  afterEach(() => {
+    mock.timers.reset();
+  });
+
+  it('should run at most MAX_CONCURRENT_RUNS transforms at once, the others in turn when a run fails', async () => {
+    const runs = Array.from({ length: MAX_CONCURRENT_RUNS + 2 }, (_, i) =>
+      assert.rejects(
+        sandboxService.execute('', source, `file-${i}.txt`, buildTransformer(`function transform() {}`), {}, logger),
+        new Error(`[RUNTIME_ERROR] Custom code execution failed: failure ${i}`)
+      )
+    );
+
+    await flush();
+    assert.strictEqual(createContexts.length, MAX_CONCURRENT_RUNS);
+
+    createContexts[0].reject(new Error('failure 0'));
+    await flush();
+    assert.strictEqual(createContexts.length, MAX_CONCURRENT_RUNS + 1);
+
+    for (let i = 1; i < MAX_CONCURRENT_RUNS + 2; i++) {
+      createContexts[i].reject(new Error(`failure ${i}`));
+      await flush();
+    }
+    await Promise.all(runs);
+    assert.strictEqual(createContexts.length, MAX_CONCURRENT_RUNS + 2);
+
+    // Every slot is free again
+    const nextRuns = Array.from({ length: MAX_CONCURRENT_RUNS }, () =>
+      assert.rejects(sandboxService.execute('', source, 'next.txt', buildTransformer(`function transform() {}`), {}, logger))
+    );
+    await flush();
+    assert.strictEqual(createContexts.length, 2 * MAX_CONCURRENT_RUNS + 2);
+    createContexts.slice(MAX_CONCURRENT_RUNS + 2).forEach(createContext => createContext.reject(new Error('failure')));
+    await Promise.all(nextRuns);
+  });
+
+  it('should log a run waiting for long, with the transformers running', async () => {
+    mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+    const runs = Array.from({ length: MAX_CONCURRENT_RUNS + 1 }, (_, i) =>
+      assert.rejects(
+        sandboxService.execute(
+          '',
+          source,
+          `file-${i}.txt`,
+          { ...buildTransformer(`function transform() {}`), name: `transformer ${i}` },
+          {},
+          logger
+        )
+      )
+    );
+    await flush();
+
+    mock.timers.tick(LONG_WAIT_MS - 1);
+    assert.strictEqual(logger.warn.mock.callCount(), 0);
+    mock.timers.tick(1);
+    const running = Array.from({ length: MAX_CONCURRENT_RUNS }, (_, i) => `"transformer ${i}" (running for ${LONG_WAIT_MS / 1000} s)`);
+    assert.deepStrictEqual(logger.warn.mock.calls[0].arguments, [
+      `Custom transformer "transformer ${MAX_CONCURRENT_RUNS}" has been waiting for ${LONG_WAIT_MS / 1000} s to transform file-${MAX_CONCURRENT_RUNS}.txt: ` +
+        `${MAX_CONCURRENT_RUNS} custom transformers run at most at once, and ${running.join(', ')} are running`
+    ]);
+
+    createContexts.forEach(createContext => createContext.reject(new Error('failure')));
+    await flush();
+    createContexts[MAX_CONCURRENT_RUNS].reject(new Error('failure'));
+    await Promise.all(runs);
+    assert.strictEqual(logger.warn.mock.callCount(), 1);
+  });
+
+  it('should not log a run that gets its turn before waiting for long', async () => {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    const runs = Array.from({ length: MAX_CONCURRENT_RUNS + 1 }, (_, i) =>
+      assert.rejects(sandboxService.execute('', source, `file-${i}.txt`, buildTransformer(`function transform() {}`), {}, logger))
+    );
+    await flush();
+
+    createContexts[0].reject(new Error('failure'));
+    await flush();
+    mock.timers.tick(LONG_WAIT_MS);
+    createContexts.slice(1).forEach(createContext => createContext.reject(new Error('failure')));
+    await Promise.all(runs);
+    assert.strictEqual(logger.warn.mock.callCount(), 0);
   });
 });
 
