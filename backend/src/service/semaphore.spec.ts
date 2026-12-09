@@ -100,4 +100,53 @@ describe('Semaphore', () => {
     releaseWaiting();
     assert.strictEqual(semaphore.active, 0);
   });
+
+  it('should give permits to the tasks waiting at once when the limit is raised', async () => {
+    const semaphore = new Semaphore(1);
+    const release1 = await semaphore.acquire();
+    const second = semaphore.acquire();
+    const third = semaphore.acquire();
+    const fourth = semaphore.acquire();
+    assert.strictEqual(semaphore.pending, 3);
+
+    semaphore.limit = 3;
+    const release2 = await second;
+    const release3 = await third;
+    assert.strictEqual(semaphore.limit, 3);
+    assert.strictEqual(semaphore.active, 3);
+    assert.strictEqual(semaphore.pending, 1);
+
+    release1();
+    (await fourth)();
+    release2();
+    release3();
+    assert.strictEqual(semaphore.active, 0);
+  });
+
+  it('should let the tasks holding a permit finish when the limit is lowered, and give no permit until under it', async () => {
+    const semaphore = new Semaphore(3);
+    const releases = [await semaphore.acquire(), await semaphore.acquire(), await semaphore.acquire()];
+    let nextGiven = false;
+    const next = semaphore.acquire().then(release => {
+      nextGiven = true;
+      return release;
+    });
+
+    semaphore.limit = 1;
+    releases[0]();
+    await flush();
+    assert.strictEqual(nextGiven, false);
+    assert.strictEqual(semaphore.active, 2);
+    releases[1]();
+    await flush();
+    assert.strictEqual(nextGiven, false);
+    assert.strictEqual(semaphore.active, 1);
+
+    // Under the limit once the last one gives its permit back: handed over to the task waiting
+    releases[2]();
+    const releaseNext = await next;
+    assert.strictEqual(semaphore.active, 1);
+    releaseNext();
+    assert.strictEqual(semaphore.active, 0);
+  });
 });

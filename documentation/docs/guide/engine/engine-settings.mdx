@@ -195,6 +195,24 @@ If you use a [North OIAnalytics](../north-connectors/oianalytics.md) with [OIAna
 
 ---
 
+## Transformations {#transformations}
+
+The [transformers](./transformers.mdx) of the North connectors and history queries read their content in memory. These
+settings bound the memory they use, across all North connectors and history queries:
+
+| Setting                                 | Default | Description                                                                                                                                                                              |
+| --------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Large file size**                     | 16 MiB  | A file of this size or more is a large file. Apart from the files of type **Any file**, which are streamed into the cache, a transformer reads the whole file in memory                  |
+| **Large files transformed at once**     | 2       | The large files transformed at the same time: the others wait for their turn                                                                                                             |
+| **Custom transformers running at once** | 3       | The runs of [custom transformers](./transformers.mdx#custom-transformers) at the same time: the others wait for their turn                                                               |
+| **Custom transformer memory**           | 256 MiB | The memory of the sandbox of each run of a custom transformer: a run needing more fails. It must be at least twice the largest content a custom transformer accepts, set in its settings |
+
+A change applies without restart to the transformations starting next: those running finish with the previous limits.
+Raise the memory or the number of runs at once only if the machine has the memory for them: the custom transformers
+running at once can use up to their number times their memory.
+
+---
+
 ## Logging Parameters {#logging-parameters}
 
 The logging parameters set what OIBus keeps in its data folder (its logs, the audit trail and the metrics history, shown

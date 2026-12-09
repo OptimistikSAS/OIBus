@@ -3,6 +3,7 @@ import type {
   AllowedAddress,
   AuthTokenDuration,
   ContentEndpointSettings,
+  EngineTransformationSettings,
   WebServerHttpsSettings
 } from '../../shared/model/domain/engine.model';
 import type { LogLevel, LogRetention } from '../../shared/model/domain/logs.model';
@@ -28,6 +29,7 @@ export interface EngineSettings extends BaseEntity {
     allowedAddresses: Array<AllowedAddress>;
     contentEndpoint: ContentEndpointSettings;
   };
+  transformation: EngineTransformationSettings;
   proxyServer: {
     enabled: boolean;
     port: number | null;
@@ -88,6 +90,8 @@ export type EngineWebServerCommand = EngineSettings['webServer'];
 
 export type EngineProxyCommand = EngineSettings['proxyServer'];
 
+export type EngineTransformationCommand = EngineSettings['transformation'];
+
 export interface EngineLoggerCommand {
   auditRetentionDuration: number | null;
   metricsRetentionDuration: number | null;
@@ -104,6 +108,7 @@ export interface EngineSettingsCommand {
   metricsRetentionDuration: number | null;
   general: EngineGeneralCommand;
   webServer: EngineWebServerCommand;
+  transformation: EngineTransformationCommand;
   proxyServer: EngineProxyCommand;
   logger: Omit<EngineLoggerCommand, 'auditRetentionDuration' | 'metricsRetentionDuration'>;
 }

@@ -2352,6 +2352,16 @@
       "allowed-addresses-hint": "Les adresses distantes autorisées à accéder à l'interface web et à l'API d'OIBus, hors points d'accès de contenu. Les connexions locales sont toujours autorisées. Une adresse est une adresse IP (192.168.1.10) ou une plage en notation CIDR (192.168.1.0/24, fd00::/8).",
       "protocol": "Protocole"
     },
+    "transformation-settings": {
+      "title": "Transformations",
+      "hint": "Limites partagées par tous les Norths et toutes les requêtes d'historique, qui bornent la mémoire utilisée pour transformer les données. Les modifications s'appliquent sans redémarrage aux transformations qui démarrent ensuite.",
+      "large-file-size": "Taille d'un gros fichier",
+      "max-concurrent-large-files": "Gros fichiers transformés à la fois",
+      "large-file-hint": "Un transformateur lit tout le fichier en mémoire : à partir de cette taille, un fichier sur disque attend son tour pour être transformé.",
+      "max-concurrent-custom-transformers": "Transformateurs personnalisés exécutés à la fois",
+      "custom-transformer-memory": "Mémoire d'un transformateur personnalisé",
+      "custom-transformer-hint": "Chaque exécution d'un transformateur personnalisé a son propre bac à sable, doté de cette mémoire : une exécution qui en demande plus échoue, et les autres attendent leur tour. Elle doit valoir au moins le double du plus gros contenu accepté par un transformateur personnalisé."
+    },
     "proxy-settings": {
       "title": "Serveur proxy",
       "proxy-enabled": "Activé",
@@ -2902,6 +2912,7 @@
       "transformer": "Transformateur",
       "engine_general": "Moteur – paramètres généraux",
       "engine_web_server": "Moteur – serveur web",
+      "engine_transformation": "Moteur – transformations",
       "engine_proxy_server": "Moteur – serveur proxy",
       "engine_logging": "Moteur – journalisation et audit",
       "oianalytics_registration": "Enregistrement OIAnalytics"

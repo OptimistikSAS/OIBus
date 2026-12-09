@@ -12,6 +12,7 @@ import {
   EngineSettingsCommandDTO,
   EngineSettingsDTO,
   EngineSettingsUpdateResultDTO,
+  EngineTransformationCommandDTO,
   EngineWebServerCommandDTO,
   HomeMetrics,
   OIBusInfo,
@@ -68,6 +69,10 @@ export class EngineService {
    */
   testUpstreamProxy(command: EngineProxyCommandDTO): Observable<OIBusConnectionTestResult> {
     return this.http.post<OIBusConnectionTestResult>(`/api/engine/proxy/test-upstream`, command, { params: { withServerIdentity: true } });
+  }
+
+  updateEngineTransformation(command: EngineTransformationCommandDTO): Observable<void> {
+    return this.http.put<void>(`/api/engine/transformation`, command);
   }
 
   updateEngineLogger(command: EngineLoggerCommandDTO): Observable<void> {

@@ -2352,6 +2352,16 @@
       "allowed-addresses-hint": "允许访问 OIBus Web 界面和 API（内容端点除外）的远程地址。始终允许本地连接。地址可以是 IP 地址（192.168.1.10）或 CIDR 表示法的地址范围（192.168.1.0/24、fd00::/8）。",
       "protocol": "协议"
     },
+    "transformation-settings": {
+      "title": "转换",
+      "hint": "所有 North 和历史查询共享的限制，用于限定转换数据所用的内存。修改无需重启，对之后开始的转换生效。",
+      "large-file-size": "大文件大小",
+      "max-concurrent-large-files": "同时转换的大文件数",
+      "large-file-hint": "转换器会将整个文件读入内存：磁盘上达到此大小的文件需排队等待转换。",
+      "max-concurrent-custom-transformers": "同时运行的自定义转换器数",
+      "custom-transformer-memory": "自定义转换器内存",
+      "custom-transformer-hint": "自定义转换器的每次运行都有独立的沙箱，内存为此值：需要更多内存的运行会失败，其他运行排队等待。它必须至少是自定义转换器所接受的最大内容的两倍。"
+    },
     "proxy-settings": {
       "title": "代理服务器",
       "proxy-enabled": "已启用",
@@ -2902,6 +2912,7 @@
       "transformer": "转换器",
       "engine_general": "引擎 – 常规设置",
       "engine_web_server": "引擎 – Web 服务器",
+      "engine_transformation": "引擎 – 转换",
       "engine_proxy_server": "引擎 – 代理服务器",
       "engine_logging": "引擎 – 日志与审计",
       "oianalytics_registration": "OIAnalytics 注册"

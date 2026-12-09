@@ -123,6 +123,7 @@ export function buildEngineSettings(overrides: Partial<EngineSettingsDTO> = {}):
       allowedAddresses: [],
       contentEndpoint: { enabled: false, allowedAddresses: [], maxFileSize: 1024, maxContentSize: 20 }
     },
+    transformation: { largeFileSize: 16, maxConcurrentLargeFiles: 2, maxConcurrentCustomTransformers: 3, customTransformerMemory: 256 },
     proxyServer: {
       enabled: true,
       port: 8888,

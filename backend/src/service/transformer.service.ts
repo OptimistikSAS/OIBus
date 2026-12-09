@@ -18,7 +18,8 @@ import type { GetUserInfo, Page } from '../../shared/model/common/types';
 import type { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
 import type { NorthSettings } from '../../shared/model/connector/north-settings.model';
 import type { InputType, TransformerManifest } from '../../shared/model/connector/transformer-manifest.model';
-import type { CacheMetadata } from '../../shared/model/domain/engine.model';
+import type { CacheMetadata, EngineTransformationSettings } from '../../shared/model/domain/engine.model';
+import { DEFAULT_TRANSFORMATION_SETTINGS } from '../../shared/model/domain/engine.model';
 import type { TransformerSearchParam, TransformerUsage } from '../../shared/model/domain/transformer.model';
 
 import type { CacheMetadataSource } from '../model/engine.model';
@@ -54,6 +55,7 @@ import RecordListToOPCUATransformer from '../transformers/record-list/record-lis
 import type JoiValidator from '../web-server/controllers/validators/joi.validator';
 import { transformerSchema } from '../web-server/controllers/validators/oibus-validation-schema';
 import type OIAnalyticsMessageService from './oia/oianalytics-message.service';
+import { sandboxService } from './sandbox.service';
 import Semaphore from './semaphore';
 import { generateRandomId } from './utils';
 
@@ -435,22 +437,35 @@ export const createTransformer = (
   }
 };
 
-/** A file on disk from this size on is a large file: see `largeFileTransformations` */
-export const LARGE_FILE_SIZE = 16 * 1024 * 1024;
-/** How many large files can be transformed at once, the transformers reading the whole file in memory */
-export const MAX_LARGE_FILE_TRANSFORMATIONS = 2;
+const MB = 1024 * 1024;
+/** A file on disk from this size on, in bytes, is a large file: see `largeFileTransformations` and `applyTransformationSettings` */
+let largeFileSize = DEFAULT_TRANSFORMATION_SETTINGS.largeFileSize * MB;
 /**
- * Shared by every north and history query: a large file sent to several norths is transformed by at most
- * `MAX_LARGE_FILE_TRANSFORMATIONS` of them at once, its output being written to the cache before the next one starts.
+ * Shared by every north and history query: a large file sent to several norths is transformed by at most `limit` of them at
+ * once (the transformers reading the whole file in memory), its output being written to the cache before the next one
+ * starts.
  */
-export const largeFileTransformations = new Semaphore(MAX_LARGE_FILE_TRANSFORMATIONS);
+export const largeFileTransformations = new Semaphore(DEFAULT_TRANSFORMATION_SETTINGS.maxConcurrentLargeFiles);
+
+/** The size from which a file on disk is a large file, in bytes */
+export const getLargeFileSize = (): number => largeFileSize;
+
+/**
+ * Applies the transformation settings of the engine to the transformations starting next, without restart: the ones going
+ * on finish with the previous settings.
+ */
+export const applyTransformationSettings = (settings: EngineTransformationSettings): void => {
+  largeFileSize = settings.largeFileSize * MB;
+  largeFileTransformations.limit = settings.maxConcurrentLargeFiles;
+  sandboxService.setLimits(settings.maxConcurrentCustomTransformers, settings.customTransformerMemory);
+};
 
 /**
  * Run a transformer instance over an OIBusContent payload and yield the produced output(s), one at a time: the caller
  * writes an output before the next one is produced, so that only one is held in memory.
  * In-memory payloads (record-list / files held in memory) go through `transformInMemory`;
- * true file-on-disk payloads (`any`) stay on the stream API to avoid slurping the file. A file on disk of at least
- * `LARGE_FILE_SIZE` waits for a permit of `largeFileTransformations`, kept until its output is written.
+ * true file-on-disk payloads (`any`) stay on the stream API to avoid slurping the file. A large file on disk (see
+ * `getLargeFileSize`) waits for a permit of `largeFileTransformations`, kept until its output is written.
  * When `maxElements > 0`, record batches larger than that are split into several outputs.
  */
 export async function* runTransformerOnContent(
@@ -485,7 +500,7 @@ export async function* runTransformerOnContent(
       } else {
         // True file-on-disk path stays on the stream API.
         const { size } = await fs.stat(data.filePath!);
-        const release = size >= LARGE_FILE_SIZE ? await largeFileTransformations.acquire(signal) : null;
+        const release = size >= largeFileSize ? await largeFileTransformations.acquire(signal) : null;
         try {
           yield await transformer.transform(createReadStream(data.filePath!), source, cacheFilename);
         } finally {

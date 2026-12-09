@@ -15,7 +15,7 @@ import type { Mocked } from '../../tests/utils/test-utils';
 import { createAuditServiceMock, stripAuditFields } from '../../tests/utils/test-utils';
 import EngineRepository from './engine.repository';
 
-type EngineSection = 'engine_general' | 'engine_web_server' | 'engine_proxy_server' | 'engine_logging';
+type EngineSection = 'engine_general' | 'engine_web_server' | 'engine_transformation' | 'engine_proxy_server' | 'engine_logging';
 
 /** The repository stores the secrets it is given: these build its commands from the API fixtures, secrets as-is. */
 const toSettingsCommand = (command: EngineSettingsCommandDTO) =>
@@ -41,6 +41,8 @@ function auditedSection(settings: EngineSettings | null, section: EngineSection)
       return { ...settings!.general };
     case 'engine_web_server':
       return { ...settings!.webServer };
+    case 'engine_transformation':
+      return { ...settings!.transformation };
     case 'engine_proxy_server':
       return { ...settings!.proxyServer, password: '', forward: { ...settings!.proxyServer.forward, password: '' } };
     case 'engine_logging':
@@ -106,6 +108,8 @@ describe('EngineRepository with populated database', () => {
           allowedAddresses: testData.engine.settings.webServer.allowedAddresses,
           contentEndpoint: testData.engine.settings.webServer.contentEndpoint
         },
+        // Not in the command: kept
+        transformation: testData.engine.settings.transformation,
         proxyServer: {
           enabled: command.proxyServer.enabled,
           port: command.proxyServer.port,
@@ -225,6 +229,49 @@ describe('EngineRepository with populated database', () => {
           testData.users.list[0].id
         ]
       ]);
+    });
+
+    it('should update the transformation settings in the engine settings', () => {
+      const transformation = {
+        largeFileSize: 8,
+        maxConcurrentLargeFiles: 1,
+        maxConcurrentCustomTransformers: 2,
+        customTransformerMemory: 128
+      };
+      repository.update(toSettingsCommand({ ...testData.engine.command, transformation }), testData.users.list[0].id);
+      assert.deepStrictEqual(repository.get()!.transformation, transformation);
+
+      repository.update(
+        toSettingsCommand({ ...testData.engine.command, transformation: testData.engine.settings.transformation }),
+        testData.users.list[0].id
+      );
+      assert.deepStrictEqual(repository.get()!.transformation, testData.engine.settings.transformation);
+    });
+
+    it('should update transformation settings only', () => {
+      const before = repository.get();
+      const transformation = {
+        largeFileSize: 64,
+        maxConcurrentLargeFiles: 1,
+        maxConcurrentCustomTransformers: 8,
+        customTransformerMemory: 1024
+      };
+      repository.updateTransformation(transformation, testData.users.list[0].id);
+      const after = repository.get();
+      assert.deepStrictEqual(after!.transformation, transformation);
+      assert.deepStrictEqual({ ...after!, transformation: before!.transformation, updatedAt: before!.updatedAt }, before);
+
+      assert.deepStrictEqual(recorded(), [
+        [
+          'engine_transformation',
+          after!.id,
+          'UPDATE',
+          auditedSection(before, 'engine_transformation'),
+          auditedSection(after, 'engine_transformation'),
+          testData.users.list[0].id
+        ]
+      ]);
+      repository.updateTransformation(testData.engine.settings.transformation, testData.users.list[0].id);
     });
 
     it('should update proxy settings with proxy disabled', () => {
@@ -427,6 +474,13 @@ describe('EngineRepository with empty database', () => {
         allowedAddresses: [],
         maxFileSize: 1024,
         maxContentSize: 20
+      });
+      // The limits the transformations had before they were settings
+      assert.deepStrictEqual(result.transformation, {
+        largeFileSize: 16,
+        maxConcurrentLargeFiles: 2,
+        maxConcurrentCustomTransformers: 3,
+        customTransformerMemory: 256
       });
       assert.deepStrictEqual(result.proxyServer.allowedAddresses, []);
       assert.strictEqual(result.proxyServer.enabled, false);

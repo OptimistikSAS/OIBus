@@ -2,11 +2,18 @@ import type {
   EngineLoggerCommandDTO,
   EngineProxyCommandDTO,
   EngineSettingsCommandDTO,
+  EngineTransformationCommandDTO,
   EngineWebServerCommandDTO
 } from '../../shared/model/api/engine.model';
 import type { AllowedAddress } from '../../shared/model/domain/engine.model';
 
-import type { EngineLoggerCommand, EngineProxyCommand, EngineSettingsCommand, EngineWebServerCommand } from '../model/engine.model';
+import type {
+  EngineLoggerCommand,
+  EngineProxyCommand,
+  EngineSettingsCommand,
+  EngineTransformationCommand,
+  EngineWebServerCommand
+} from '../model/engine.model';
 
 /*
  * Maps the engine settings API commands to what the engine repository persists. Secrets are never taken from the
@@ -46,6 +53,13 @@ export const toEngineWebServerCommand = (command: EngineWebServerCommandDTO, cur
         maxContentSize: command.contentEndpoint.maxContentSize ?? current.contentEndpoint.maxContentSize
       }
     : current.contentEndpoint
+});
+
+export const toEngineTransformationCommand = (command: EngineTransformationCommandDTO): EngineTransformationCommand => ({
+  largeFileSize: command.largeFileSize,
+  maxConcurrentLargeFiles: command.maxConcurrentLargeFiles,
+  maxConcurrentCustomTransformers: command.maxConcurrentCustomTransformers,
+  customTransformerMemory: command.customTransformerMemory
 });
 
 /**
@@ -111,7 +125,7 @@ export const toEngineLoggerCommand = (
 export const toEngineSettingsCommand = (
   command: EngineSettingsCommandDTO,
   secrets: EngineSecrets,
-  current: { webServer: EngineWebServerCommand; proxyServer: EngineProxyCommand }
+  current: { webServer: EngineWebServerCommand; transformation: EngineTransformationCommand; proxyServer: EngineProxyCommand }
 ): EngineSettingsCommand => {
   const { auditRetentionDuration: _audit, metricsRetentionDuration: _metrics, ...logger } = toEngineLoggerCommand(command.logger, secrets);
   return {
@@ -119,6 +133,8 @@ export const toEngineSettingsCommand = (
     metricsRetentionDuration: command.metricsRetentionDuration,
     general: { name: command.general.name, description: command.general.description },
     webServer: toEngineWebServerCommand(command.webServer, current.webServer),
+    // Optional in the API command (callers predating it, like OIAnalytics, don't send it): the current one is then kept
+    transformation: command.transformation ? toEngineTransformationCommand(command.transformation) : current.transformation,
     proxyServer: toEngineProxyCommand(command.proxyServer, secrets, current.proxyServer),
     logger
   };

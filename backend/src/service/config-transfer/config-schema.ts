@@ -8,6 +8,7 @@ import {
   engineGeneralSchema,
   engineLoggerSchema,
   engineProxySchema,
+  engineTransformationSchema,
   engineWebServerSchema,
   scanModeSchema,
   userSchema
@@ -313,7 +314,7 @@ const historyQueryEntry = Joi.object({
 });
 
 /**
- * The engine's name, web server, proxy server and logging settings are imported (see
+ * The engine's name, web server, transformation, proxy server and logging settings are imported (see
  * `ConfigImportService.importConfiguration`). Every logger sub-section is required here, unlike on the
  * update endpoint, since an import writes all of them at once.
  */
@@ -327,6 +328,8 @@ export const CONFIG_SCHEMA = Joi.object({
     settings: Joi.object({
       general: engineGeneralSchema.required(),
       webServer: engineWebServerSchema.required(),
+      // Absent from the configurations predating it: the local one is then kept
+      transformation: engineTransformationSchema.optional(),
       proxyServer: engineProxySchema.required(),
       logger: importedEngineLoggerSchema.required()
     }).required()

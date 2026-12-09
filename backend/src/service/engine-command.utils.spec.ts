@@ -4,7 +4,13 @@ import { describe, it } from 'node:test';
 import type { EngineLoggerCommandDTO, EngineProxyCommandDTO } from '../../shared/model/api/engine.model';
 
 import testData from '../tests/utils/test-data';
-import { toEngineLoggerCommand, toEngineProxyCommand, toEngineSettingsCommand, toEngineWebServerCommand } from './engine-command.utils';
+import {
+  toEngineLoggerCommand,
+  toEngineProxyCommand,
+  toEngineSettingsCommand,
+  toEngineTransformationCommand,
+  toEngineWebServerCommand
+} from './engine-command.utils';
 
 const loggerCommand: EngineLoggerCommandDTO = {
   auditRetentionDuration: 30,
@@ -235,6 +241,35 @@ describe('engine-command utils', () => {
         ...logger
       } = toEngineLoggerCommand(loggerCommand, { lokiPassword: 'secret' });
       assert.deepStrictEqual(result.logger, logger);
+      // Not in the command: the current one is kept
+      assert.deepStrictEqual(result.transformation, testData.engine.settings.transformation);
+    });
+
+    it('should map the transformation settings of the command', () => {
+      const transformation = {
+        largeFileSize: 8,
+        maxConcurrentLargeFiles: 1,
+        maxConcurrentCustomTransformers: 2,
+        customTransformerMemory: 128
+      };
+      const result = toEngineSettingsCommand(
+        { ...testData.engine.command, transformation },
+        { proxyPassword: null, forwardProxyPassword: null, lokiPassword: null },
+        testData.engine.settings
+      );
+      assert.deepStrictEqual(result.transformation, transformation);
+    });
+  });
+
+  describe('toEngineTransformationCommand', () => {
+    it('should keep only the transformation settings', () => {
+      const transformation = {
+        largeFileSize: 8,
+        maxConcurrentLargeFiles: 1,
+        maxConcurrentCustomTransformers: 2,
+        customTransformerMemory: 128
+      };
+      assert.deepStrictEqual(toEngineTransformationCommand({ ...transformation, other: true } as typeof transformation), transformation);
     });
   });
 });

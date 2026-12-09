@@ -38,6 +38,7 @@ import { ImportConfigModalComponent } from './config-transfer/import-config-moda
 import { EditEngineGeneralModalComponent } from './edit-engine-general-modal/edit-engine-general-modal.component';
 import { EditEngineLoggerModalComponent } from './edit-engine-logger-modal/edit-engine-logger-modal.component';
 import { EditEngineProxyModalComponent } from './edit-engine-proxy-modal/edit-engine-proxy-modal.component';
+import { EditEngineTransformationModalComponent } from './edit-engine-transformation-modal/edit-engine-transformation-modal.component';
 import { EditEngineWebServerModalComponent } from './edit-engine-web-server-modal/edit-engine-web-server-modal.component';
 import { EngineMetricsComponent } from './engine-metrics/engine-metrics.component';
 
@@ -175,7 +176,12 @@ export class EngineDetailComponent {
   /**
    * Open a modal to view the audit history of an engine settings section
    */
-  showAudit(section: Extract<AuditEntityType, 'engine_general' | 'engine_web_server' | 'engine_proxy_server' | 'engine_logging'>) {
+  showAudit(
+    section: Extract<
+      AuditEntityType,
+      'engine_general' | 'engine_web_server' | 'engine_transformation' | 'engine_proxy_server' | 'engine_logging'
+    >
+  ) {
     const modalRef = this.modalService.open(AuditHistoryModalComponent, { size: 'xl' });
     modalRef.componentInstance.prepare(section, this.engineSettings()!.id);
   }
@@ -192,6 +198,12 @@ export class EngineDetailComponent {
 
   openProxyModal() {
     const modal = this.modalService.open(EditEngineProxyModalComponent, { size: 'lg' });
+    modal.componentInstance.initialize(this.engineSettings()!);
+    modal.result.subscribe(() => this.engineSettingsResource.reload());
+  }
+
+  openTransformationModal() {
+    const modal = this.modalService.open(EditEngineTransformationModalComponent);
     modal.componentInstance.initialize(this.engineSettings()!);
     modal.result.subscribe(() => this.engineSettingsResource.reload());
   }

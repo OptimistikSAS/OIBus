@@ -2,7 +2,14 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import JoiValidator from './joi.validator';
-import { engineGeneralSchema, engineLoggerSchema, engineProxySchema, engineSchema, engineWebServerSchema } from './oibus-validation-schema';
+import {
+  engineGeneralSchema,
+  engineLoggerSchema,
+  engineProxySchema,
+  engineSchema,
+  engineTransformationSchema,
+  engineWebServerSchema
+} from './oibus-validation-schema';
 
 interface DataProvider {
   dto: object;
@@ -189,6 +196,58 @@ describe('Engine validator', () => {
       }
     });
   }
+});
+
+describe('Engine transformation validator', () => {
+  const validator: JoiValidator = new JoiValidator();
+  const valid = { largeFileSize: 16, maxConcurrentLargeFiles: 2, maxConcurrentCustomTransformers: 3, customTransformerMemory: 256 };
+
+  it('should accept the default transformation settings and their bounds', async () => {
+    await assert.doesNotReject(validator.validate(engineTransformationSchema, valid));
+    await assert.doesNotReject(
+      validator.validate(engineTransformationSchema, {
+        largeFileSize: 1,
+        maxConcurrentLargeFiles: 1,
+        maxConcurrentCustomTransformers: 1,
+        customTransformerMemory: 32
+      })
+    );
+    await assert.doesNotReject(
+      validator.validate(engineTransformationSchema, {
+        largeFileSize: 1024 * 1024,
+        maxConcurrentLargeFiles: 64,
+        maxConcurrentCustomTransformers: 64,
+        customTransformerMemory: 16 * 1024
+      })
+    );
+  });
+
+  it('should reject the transformation settings out of their bounds', async () => {
+    await assert.rejects(validator.validate(engineTransformationSchema, { ...valid, largeFileSize: 0 }), {
+      message: '"largeFileSize" must be greater than or equal to 1'
+    });
+    await assert.rejects(validator.validate(engineTransformationSchema, { ...valid, maxConcurrentLargeFiles: 65 }), {
+      message: '"maxConcurrentLargeFiles" must be less than or equal to 64'
+    });
+    await assert.rejects(validator.validate(engineTransformationSchema, { ...valid, maxConcurrentCustomTransformers: 1.5 }), {
+      message: '"maxConcurrentCustomTransformers" must be an integer'
+    });
+    await assert.rejects(validator.validate(engineTransformationSchema, { ...valid, customTransformerMemory: 16 }), {
+      message: '"customTransformerMemory" must be greater than or equal to 32'
+    });
+    await assert.rejects(validator.validate(engineTransformationSchema, { ...valid, customTransformerMemory: undefined }), {
+      message: '"customTransformerMemory" is required'
+    });
+  });
+
+  it('should accept engine settings with or without the transformation settings', async () => {
+    const withoutTransformation = dataProviders.find(dataProvider => dataProvider.isValid)!.dto;
+    await assert.doesNotReject(validator.validate(engineSchema, withoutTransformation));
+    await assert.doesNotReject(validator.validate(engineSchema, { ...withoutTransformation, transformation: valid }));
+    await assert.rejects(validator.validate(engineSchema, { ...withoutTransformation, transformation: { ...valid, largeFileSize: 0 } }), {
+      message: '"transformation.largeFileSize" must be greater than or equal to 1'
+    });
+  });
 });
 
 describe('Engine general validator', () => {

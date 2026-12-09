@@ -5,6 +5,7 @@ import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import type { OIBusContent } from '../../shared/model/common/content.model';
 import type { CacheMetadata } from '../../shared/model/domain/engine.model';
+import { DEFAULT_TRANSFORMATION_SETTINGS } from '../../shared/model/domain/engine.model';
 
 import type DataStreamEngine from '../engine/data-stream-engine';
 import type { CacheMetadataSource } from '../model/engine.model';
@@ -42,11 +43,13 @@ import recordListToOpcuaManifest from '../transformers/record-list/record-list-t
 import RecordListToOPCUATransformer from '../transformers/record-list/record-list-to-opcua/record-list-to-opcua-transformer';
 import JoiValidator from '../web-server/controllers/validators/joi.validator';
 import type OIAnalyticsMessageService from './oia/oianalytics-message.service';
+import type SandboxService from './sandbox.service';
 import type TransformerServiceType from './transformer.service';
 import type {
+  applyTransformationSettings as applyTransformationSettingsType,
   createTransformer as createTransformerType,
+  getLargeFileSize as getLargeFileSizeType,
   getStandardManifest as getStandardManifestType,
-  LARGE_FILE_SIZE as LargeFileSizeType,
   largeFileTransformations as largeFileTransformationsType,
   runTransformerOnContent as runTransformerOnContentType,
   toTransformedContent as toTransformedContentType,
@@ -54,6 +57,9 @@ import type {
 } from './transformer.service';
 
 const nodeRequire = require;
+
+// The sandbox of the custom transformers, whose limits the transformation settings set
+const sandboxExports = { __esModule: true, sandboxService: createMock<SandboxService>() };
 
 // OIBusCustomTransformer is used with `new`: each instance gets a fresh transform mock
 class MockOIBusCustomTransformer {
@@ -67,7 +73,8 @@ let TransformerService: typeof TransformerServiceType;
 let createTransformer: typeof createTransformerType;
 let getStandardManifest: typeof getStandardManifestType;
 let runTransformerOnContent: typeof runTransformerOnContentType;
-let LARGE_FILE_SIZE: typeof LargeFileSizeType;
+let applyTransformationSettings: typeof applyTransformationSettingsType;
+let getLargeFileSize: typeof getLargeFileSizeType;
 let largeFileTransformations: typeof largeFileTransformationsType;
 let toTransformedContent: typeof toTransformedContentType;
 let toTransformerDTO: typeof toTransformerDTOType;
@@ -75,13 +82,15 @@ let toTransformerDTO: typeof toTransformerDTOType;
 before(() => {
   mockModule(nodeRequire, './utils', { generateRandomId: () => 'random-id' });
   mockModule(nodeRequire, '../transformers/oibus-custom-transformer', { __esModule: true, default: MockOIBusCustomTransformer });
+  mockModule(nodeRequire, './sandbox.service', sandboxExports);
 
   const mod = reloadModule<{
     default: typeof TransformerServiceType;
     createTransformer: typeof createTransformerType;
     getStandardManifest: typeof getStandardManifestType;
     runTransformerOnContent: typeof runTransformerOnContentType;
-    LARGE_FILE_SIZE: typeof LargeFileSizeType;
+    applyTransformationSettings: typeof applyTransformationSettingsType;
+    getLargeFileSize: typeof getLargeFileSizeType;
     largeFileTransformations: typeof largeFileTransformationsType;
     toTransformedContent: typeof toTransformedContentType;
     toTransformerDTO: typeof toTransformerDTOType;
@@ -90,7 +99,8 @@ before(() => {
   createTransformer = mod.createTransformer;
   getStandardManifest = mod.getStandardManifest;
   runTransformerOnContent = mod.runTransformerOnContent;
-  LARGE_FILE_SIZE = mod.LARGE_FILE_SIZE;
+  applyTransformationSettings = mod.applyTransformationSettings;
+  getLargeFileSize = mod.getLargeFileSize;
   largeFileTransformations = mod.largeFileTransformations;
   toTransformedContent = mod.toTransformedContent;
   toTransformerDTO = mod.toTransformerDTO;
@@ -508,7 +518,7 @@ describe('Transformer Service', () => {
     });
 
     it('transforms a small file on disk without waiting for a permit', async () => {
-      fileOnDisk(LARGE_FILE_SIZE - 1);
+      fileOnDisk(getLargeFileSize() - 1);
       const acquire = mock.method(largeFileTransformations, 'acquire');
 
       const results = await run({ type: 'file', filePath: '/tmp/data.csv' });
@@ -518,7 +528,7 @@ describe('Transformer Service', () => {
     });
 
     it('limits how many large files on disk are transformed at once, until their output is written', async () => {
-      fileOnDisk(LARGE_FILE_SIZE);
+      fileOnDisk(getLargeFileSize());
       const generators = [1, 2, 3].map(() => runTransformerOnContent(transformer, { type: 'file', filePath: '/tmp/data.csv' }, source));
 
       // The first two get a permit and are transformed; the third waits until an output of the first two is consumed
@@ -543,7 +553,7 @@ describe('Transformer Service', () => {
     });
 
     it('stops waiting for a permit when the signal is aborted', async () => {
-      fileOnDisk(LARGE_FILE_SIZE);
+      fileOnDisk(getLargeFileSize());
       const holders = [1, 2].map(() => runTransformerOnContent(transformer, { type: 'file', filePath: '/tmp/data.csv' }, source));
       await holders[0].next();
       await holders[1].next();
@@ -562,13 +572,67 @@ describe('Transformer Service', () => {
     });
 
     it('gives the permit back when the transformation of a large file fails', async () => {
-      fileOnDisk(LARGE_FILE_SIZE);
+      fileOnDisk(getLargeFileSize());
       transformer.transform.mock.mockImplementation(async () => {
         throw new Error('transform error');
       });
 
       await assert.rejects(run({ type: 'file', filePath: '/tmp/data.csv' }), { message: 'transform error' });
       assert.strictEqual(largeFileTransformations.active, 0);
+    });
+
+    describe('with the transformation settings of the engine', () => {
+      beforeEach(() => {
+        sandboxExports.sandboxService = createMock<SandboxService>();
+      });
+
+      afterEach(() => {
+        applyTransformationSettings(DEFAULT_TRANSFORMATION_SETTINGS);
+      });
+
+      it('starts with the default large file size and number of large files transformed at once', () => {
+        assert.strictEqual(getLargeFileSize(), DEFAULT_TRANSFORMATION_SETTINGS.largeFileSize * 1024 * 1024);
+        assert.strictEqual(largeFileTransformations.limit, DEFAULT_TRANSFORMATION_SETTINGS.maxConcurrentLargeFiles);
+      });
+
+      it('applies the large file size to the next files', async () => {
+        applyTransformationSettings({ ...DEFAULT_TRANSFORMATION_SETTINGS, largeFileSize: 1 });
+        assert.strictEqual(getLargeFileSize(), 1024 * 1024);
+        const acquire = mock.method(largeFileTransformations, 'acquire');
+
+        fileOnDisk(1024 * 1024 - 1);
+        await run({ type: 'file', filePath: '/tmp/data.csv' });
+        assert.strictEqual(acquire.mock.calls.length, 0);
+        fileOnDisk(1024 * 1024);
+        await run({ type: 'file', filePath: '/tmp/data.csv' });
+        assert.strictEqual(acquire.mock.calls.length, 1);
+      });
+
+      it('applies the number of large files transformed at once to the files waiting', async () => {
+        applyTransformationSettings({ ...DEFAULT_TRANSFORMATION_SETTINGS, maxConcurrentLargeFiles: 1 });
+        fileOnDisk(getLargeFileSize());
+        const generators = [1, 2].map(() => runTransformerOnContent(transformer, { type: 'file', filePath: '/tmp/data.csv' }, source));
+        await generators[0].next();
+        const second = generators[1].next();
+        await new Promise(resolve => setImmediate(resolve));
+        assert.strictEqual(transformer.transform.mock.calls.length, 1);
+
+        applyTransformationSettings({ ...DEFAULT_TRANSFORMATION_SETTINGS, maxConcurrentLargeFiles: 2 });
+        await second;
+        assert.strictEqual(transformer.transform.mock.calls.length, 2);
+        await generators[0].return(undefined);
+        await generators[1].return(undefined);
+        assert.strictEqual(largeFileTransformations.active, 0);
+      });
+
+      it('applies the number of custom transformers running at once and their memory to the sandbox', () => {
+        applyTransformationSettings({
+          ...DEFAULT_TRANSFORMATION_SETTINGS,
+          maxConcurrentCustomTransformers: 5,
+          customTransformerMemory: 128
+        });
+        assert.deepStrictEqual(sandboxExports.sandboxService.setLimits.mock.calls[0].arguments, [5, 128]);
+      });
     });
 
     it('streams any file content through transform', async () => {

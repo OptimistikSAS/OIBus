@@ -1,13 +1,30 @@
 /**
- * Let at most `limit` tasks hold a permit at once: the others wait in the order they asked for one.
+ * Let at most `limit` tasks hold a permit at once: the others wait in the order they asked for one. The limit can change
+ * while tasks hold permits (see `limit`).
  */
 export default class Semaphore {
-  private readonly limit: number;
+  private _limit: number;
   private running = 0;
   private readonly waiting: Array<() => void> = [];
 
   constructor(limit: number) {
-    this.limit = limit;
+    this._limit = limit;
+  }
+
+  get limit(): number {
+    return this._limit;
+  }
+
+  /**
+   * A higher limit gives permits to the tasks waiting at once, a lower one lets the tasks holding a permit finish: the
+   * permits they give back are not given again until fewer than `limit` tasks hold one.
+   */
+  set limit(limit: number) {
+    this._limit = limit;
+    while (this.running < this._limit && this.waiting.length > 0) {
+      this.running++;
+      this.waiting.shift()!();
+    }
   }
 
   /**
@@ -16,7 +33,7 @@ export default class Semaphore {
    */
   async acquire(signal?: AbortSignal): Promise<() => void> {
     signal?.throwIfAborted();
-    if (this.running < this.limit) {
+    if (this.running < this._limit) {
       this.running++;
     } else {
       // The permit of the task releasing it is handed over as it is: `running` does not change
@@ -39,9 +56,9 @@ export default class Semaphore {
         return;
       }
       released = true;
-      const next = this.waiting.shift();
-      if (next) {
-        next();
+      // Given to the next task waiting as it is, unless a lower limit takes it back
+      if (this.running <= this._limit && this.waiting.length > 0) {
+        this.waiting.shift()!();
       } else {
         this.running--;
       }

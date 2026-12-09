@@ -49,6 +49,7 @@ const engineSettings: EngineSettingsDTO = {
     allowedAddresses: [],
     contentEndpoint: { enabled: false, allowedAddresses: [], maxFileSize: 1024, maxContentSize: 20 }
   },
+  transformation: buildEngineSettings().transformation,
   proxyServer: {
     enabled: true,
     port: 9000,
@@ -175,6 +176,14 @@ describe('EngineService', () => {
       url: '/api/engine/proxy/test-upstream?withServerIdentity=true',
       body: testData.engine.proxyCommand,
       response: { items: [] }
+    },
+    {
+      name: 'update the engine transformation settings',
+      call: s => s.updateEngineTransformation(testData.engine.transformationCommand),
+      method: 'PUT',
+      url: '/api/engine/transformation',
+      body: testData.engine.transformationCommand,
+      response: null
     },
     {
       name: 'update the engine logger settings',

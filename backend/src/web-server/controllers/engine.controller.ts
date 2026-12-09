@@ -9,6 +9,7 @@ import type {
   EngineSettingsCommandDTO,
   EngineSettingsDTO,
   EngineSettingsUpdateResultDTO,
+  EngineTransformationCommandDTO,
   EngineWebServerCommandDTO,
   HomeMetrics,
   OIBusInfo
@@ -85,6 +86,21 @@ export class EngineController extends Controller {
     @Request() request: CustomExpressRequest
   ): Promise<EngineSettingsUpdateResultDTO> {
     return await request.services.oIBusService.updateEngineWebServer(command, request.user.id, request.ip);
+  }
+
+  /**
+   * Updates only the memory and concurrency limits of the transformations, shared by every North and history query. They
+   * apply to the transformations starting next, without restart.
+   * @summary Update transformation settings
+   * @param {EngineTransformationCommandDTO} command.body.required - Transformation settings to update
+   */
+  @Put('/engine/transformation')
+  @SuccessResponse(200, 'Engine transformation settings updated successfully')
+  async updateEngineTransformation(
+    @Body() command: EngineTransformationCommandDTO,
+    @Request() request: CustomExpressRequest
+  ): Promise<void> {
+    return await request.services.oIBusService.updateEngineTransformation(command, request.user.id);
   }
 
   /**

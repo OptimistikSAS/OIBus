@@ -65,6 +65,7 @@ export function auditEntityLink(entry: AuditLogDTO): Array<string> | null {
       return ['/certificates'];
     case 'engine_general':
     case 'engine_web_server':
+    case 'engine_transformation':
     case 'engine_proxy_server':
     case 'engine_logging':
       return ['/engine'];

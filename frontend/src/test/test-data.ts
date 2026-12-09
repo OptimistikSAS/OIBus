@@ -10,6 +10,7 @@ import {
   EngineLoggerCommandDTO,
   EngineProxyCommandDTO,
   EngineSettingsCommandDTO,
+  EngineTransformationCommandDTO,
   EngineWebServerCommandDTO,
   OIBusInfo,
   RegistrationSettingsCommandDTO,
@@ -2354,6 +2355,13 @@ const engineGeneralCommand: EngineGeneralCommandDTO = {
   description: 'updated description'
 };
 
+const engineTransformationCommand: EngineTransformationCommandDTO = {
+  largeFileSize: 32,
+  maxConcurrentLargeFiles: 4,
+  maxConcurrentCustomTransformers: 6,
+  customTransformerMemory: 512
+};
+
 const engineWebServerCommand: EngineWebServerCommandDTO = {
   port: 3333,
   authTokenDuration: '1d'
@@ -3246,6 +3254,7 @@ const testData = {
     command: engineCommand,
     generalCommand: engineGeneralCommand,
     webServerCommand: engineWebServerCommand,
+    transformationCommand: engineTransformationCommand,
     proxyCommand: engineProxyCommand,
     loggerCommand: engineLoggerCommand,
     metrics: engineMetrics,

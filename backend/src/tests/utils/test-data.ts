@@ -1561,6 +1561,12 @@ const engineSettings: EngineSettings = {
       maxContentSize: 50
     }
   },
+  transformation: {
+    largeFileSize: 32,
+    maxConcurrentLargeFiles: 4,
+    maxConcurrentCustomTransformers: 6,
+    customTransformerMemory: 512
+  },
   proxyServer: {
     enabled: true,
     port: 9000,

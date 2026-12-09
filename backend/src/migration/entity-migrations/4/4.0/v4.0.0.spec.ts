@@ -34,6 +34,7 @@ import {
   addOPCUATimeoutsAndSubscriptionSettings,
   addRegistrationProxyTrust,
   addRegistrationTokenRefresh,
+  addTransformationLimits,
   addTrustedCertificates,
   addTrustedServerEntries,
   addUserTheme,
@@ -5764,6 +5765,71 @@ describe('Entity migration v4.0.0: addContentEndpointLimits', () => {
     const columns = await columnNames(db, 'engines');
     assert.ok(!columns.includes('content_endpoint_max_file_size'));
     assert.ok(!columns.includes('content_endpoint_max_content_size'));
+  });
+});
+
+describe('Entity migration v4.0.0: addTransformationLimits', () => {
+  const harness = createMigrationSchemaHarness({
+    buildSchema: db => buildSchemaBeforeStep(addTransformationLimits, db)
+  });
+  let db: Knex;
+
+  before(() => harness.before());
+  after(() => harness.after());
+
+  beforeEach(async () => {
+    await harness.beforeEach();
+    db = harness.getDb();
+    await db('engines').insert({
+      id: 'test-engine-id',
+      name: 'Test Engine',
+      port: 2223,
+      auth_token_duration: '7d',
+      log_console_level: 'silent',
+      log_file_level: 'silent',
+      log_file_max_file_size: 50,
+      log_file_number_of_files: 5,
+      log_database_level: 'silent',
+      log_loki_level: 'silent',
+      log_loki_interval: 60,
+      log_oia_level: 'silent',
+      log_oia_interval: 10,
+      proxy_enabled: 0,
+      proxy_port: 9000,
+      oibus_version: '3.9.0',
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z'
+    });
+  });
+  afterEach(() => harness.afterEach());
+
+  it('should give the transformations the limits they had', async () => {
+    await addTransformationLimits(db);
+
+    assert.deepStrictEqual(
+      await db('engines')
+        .where('id', 'test-engine-id')
+        .first(
+          'transformation_large_file_size',
+          'transformation_max_concurrent_large_files',
+          'transformation_max_concurrent_custom_transformers',
+          'transformation_custom_transformer_memory'
+        ),
+      {
+        transformation_large_file_size: 16,
+        transformation_max_concurrent_large_files: 2,
+        transformation_max_concurrent_custom_transformers: 3,
+        transformation_custom_transformer_memory: 256
+      }
+    );
+  });
+
+  it('should drop the columns on down', async () => {
+    await runStepsFrom(addTransformationLimits, db);
+    await down(db);
+
+    const columns = await columnNames(db, 'engines');
+    assert.ok(!columns.some(column => column.startsWith('transformation_')));
   });
 });
 
