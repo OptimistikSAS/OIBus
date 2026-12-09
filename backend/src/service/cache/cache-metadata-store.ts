@@ -49,6 +49,20 @@ export interface CacheEntrySearch {
   limit: number;
 }
 
+type SearchParameters = [
+  DataFolderType,
+  string | null,
+  string | null,
+  string | null,
+  number | null,
+  number | null,
+  number | null,
+  number | null
+];
+// The name searched is the one the cache explorer shows (the content file), or the id of the entry
+const SEARCH_CONDITION = `state = ? AND (? IS NULL OR instr(upper(content_file), upper(?)) > 0 OR instr(upper(id), upper(?)) > 0)
+         AND (? IS NULL OR created_at >= ?) AND (? IS NULL OR created_at <= ?)`;
+
 interface CacheEntryRow {
   id: string;
   state: DataFolderType;
@@ -74,6 +88,17 @@ const DATA_FOLDERS: ReadonlyArray<DataFolderType> = ['cache', 'error', 'archive'
 const BATCH_CANDIDATES_PAGE = 500;
 // SQLite limits the number of parameters of a statement: ids are updated or deleted by chunks
 const IDS_PER_STATEMENT = 500;
+
+const searchParameters = (state: DataFolderType, search: CacheEntrySearch): SearchParameters => [
+  state,
+  search.nameContains,
+  search.nameContains,
+  search.nameContains,
+  search.createdFrom,
+  search.createdFrom,
+  search.createdTo,
+  search.createdTo
+];
 
 const toEntry = (row: CacheEntryRow): CacheEntry => ({
   id: row.id,
@@ -114,10 +139,8 @@ export default class CacheMetadataStore {
   private readonly candidatesStatement: Statement<[string, string | null, number, string, number], CacheEntryRow>;
   private readonly oldestChangedStatement: Statement<[DataFolderType, number, number], CacheEntryRow>;
   private readonly oldestCreatedStatement: Statement<[DataFolderType, number, number], CacheEntryRow>;
-  private readonly searchStatement: Statement<
-    [DataFolderType, string | null, string | null, number | null, number | null, number | null, number | null, number],
-    CacheEntryRow
-  >;
+  private readonly searchStatement: Statement<[...SearchParameters, number], CacheEntryRow>;
+  private readonly searchCountStatement: Statement<[...SearchParameters, number], { count: number }>;
 
   /** Opens the database of a north, created by its migrations (see `migrateNorthCache`) */
   constructor(databasePath: string) {
@@ -149,11 +172,9 @@ export default class CacheMetadataStore {
     this.oldestCreatedStatement = this.database.prepare(
       `SELECT * FROM cache_entries WHERE state = ? AND created_at <= ? ORDER BY created_at, id LIMIT ?`
     );
-    this.searchStatement = this.database.prepare(
-      `SELECT * FROM cache_entries
-       WHERE state = ? AND (? IS NULL OR instr(upper(id), upper(?)) > 0)
-         AND (? IS NULL OR created_at >= ?) AND (? IS NULL OR created_at <= ?)
-       ORDER BY created_at, id LIMIT ?`
+    this.searchStatement = this.database.prepare(`SELECT * FROM cache_entries WHERE ${SEARCH_CONDITION} ORDER BY created_at, id LIMIT ?`);
+    this.searchCountStatement = this.database.prepare(
+      `SELECT COUNT(*) AS count FROM (SELECT 1 FROM cache_entries WHERE ${SEARCH_CONDITION} LIMIT ?)`
     );
   }
 
@@ -301,18 +322,15 @@ export default class CacheMetadataStore {
 
   /** Entries of a state whose id contains a text (case ignored) and created in a range, the first created first. */
   search(state: DataFolderType, search: CacheEntrySearch): Array<CacheEntry> {
-    return this.searchStatement
-      .all(
-        state,
-        search.nameContains,
-        search.nameContains,
-        search.createdFrom,
-        search.createdFrom,
-        search.createdTo,
-        search.createdTo,
-        search.limit > 0 ? search.limit : -1
-      )
-      .map(toEntry);
+    return this.searchStatement.all(...searchParameters(state, search), search.limit > 0 ? search.limit : -1).map(toEntry);
+  }
+
+  /**
+   * The number of entries of a state a search matches, whatever its limit, counted up to `max`: the count reads every row it
+   * counts, synchronously.
+   */
+  countSearch(state: DataFolderType, search: CacheEntrySearch, max: number): number {
+    return this.searchCountStatement.get(...searchParameters(state, search), max)!.count;
   }
 
   close(): void {

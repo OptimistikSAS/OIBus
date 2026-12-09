@@ -40171,7 +40171,8 @@
 					"maxNumberOfFilesReturned": {
 						"type": "number",
 						"format": "double",
-						"description": "The maximum number of file to return. Default to 0, meaning no limit"
+						"description": "The maximum number of files to return per folder, at most 10,000 (also when 0 or missing)",
+						"example": 1000
 					}
 				},
 				"required": [
@@ -44540,6 +44541,32 @@
 				"type": "object",
 				"additionalProperties": false
 			},
+			"CacheSearchTotals": {
+				"properties": {
+					"cache": {
+						"type": "number",
+						"format": "double",
+						"example": 12000
+					},
+					"error": {
+						"type": "number",
+						"format": "double",
+						"example": 0
+					},
+					"archive": {
+						"type": "number",
+						"format": "double",
+						"example": 0
+					}
+				},
+				"required": [
+					"cache",
+					"error",
+					"archive"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
 			"CacheSearchResult": {
 				"properties": {
 					"searchDate": {
@@ -44620,6 +44647,10 @@
 							"$ref": "#/components/schemas/CacheContentEntry"
 						},
 						"type": "array"
+					},
+					"totals": {
+						"$ref": "#/components/schemas/CacheSearchTotals",
+						"description": "The number of entries of each folder the search matches, including those not returned beyond the limit, counted up to\n100,000: a total of 100,000 means at least as many"
 					}
 				},
 				"required": [
@@ -44627,7 +44658,8 @@
 					"metrics",
 					"error",
 					"archive",
-					"cache"
+					"cache",
+					"totals"
 				],
 				"type": "object",
 				"additionalProperties": false

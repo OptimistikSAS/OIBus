@@ -1099,7 +1099,13 @@ describe('DataStreamEngine', () => {
 
     it('should search cache content (North)', async () => {
       const params = { start: 'now' } as CacheSearchParam;
-      const searchResult = { searchDate: testData.constants.dates.FAKE_NOW, cache: [], error: [], archive: [] };
+      const searchResult = {
+        searchDate: testData.constants.dates.FAKE_NOW,
+        cache: [],
+        error: [],
+        archive: [],
+        totals: { cache: 0, error: 0, archive: 0 }
+      };
       mockedNorth1.searchCacheContent.mock.mockImplementation(async () => searchResult);
       Object.assign(northConnectorMetricsService, { metrics: testData.north.metrics });
 

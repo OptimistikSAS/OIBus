@@ -16,6 +16,7 @@ import { TransformerService } from '../../services/transformer.service';
 import { FileContentModalComponent } from '../../shared/cache-explore/cache-content/file-content-modal/file-content-modal.component';
 import { CacheExploreComponent } from '../../shared/cache-explore/cache-explore.component';
 import { provideCurrentUser } from '../../shared/current-user-testing';
+import { DefaultValidationErrorsComponent } from '../../shared/default-validation-errors/default-validation-errors.component';
 import { MockModalService, provideModalTesting } from '../../shared/mock-modal.service.testing';
 import { NotificationService } from '../../shared/notification.service';
 import { ExploreNorthCacheComponent } from './explore-north-cache.component';
@@ -48,7 +49,8 @@ const cacheContent: CacheSearchResult = {
   },
   cache: [],
   error: [],
-  archive: []
+  archive: [],
+  totals: { cache: 0, error: 0, archive: 0 }
 };
 
 describe('ExploreNorthCacheComponent', () => {
@@ -129,12 +131,18 @@ describe('ExploreNorthCacheComponent', () => {
     await expect.element(tester.root.getByCss('#cache td.transformer')).toHaveTextContent(transformer.name);
   });
 
-  test('should not search when the form is invalid', async () => {
+  test.each([
+    { value: '0', error: 'This field must be at least 1' },
+    { value: '-1', error: 'This field must be at least 1' },
+    { value: '10001', error: 'This field must be at most 10,000' }
+  ])('should not search for at most $value files', async ({ value, error }) => {
+    TestBed.createComponent(DefaultValidationErrorsComponent);
     const tester = new ExploreNorthCacheComponentTester();
 
-    await tester.maxNumberOfFiles.fill('-1');
+    await tester.maxNumberOfFiles.fill(value);
     await tester.searchButton.click();
 
+    await expect.element(tester.root.getByText(error)).toBeVisible();
     expect(northConnectorService.searchCacheContent).not.toHaveBeenCalled();
   });
 

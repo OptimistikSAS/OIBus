@@ -1,3 +1,4 @@
+import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, output, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 
@@ -39,7 +40,8 @@ const enum ColumnSortState {
     NgbDropdownToggle,
     NgbDropdownMenu,
     NgbDropdownItem,
-    PaginationComponent
+    PaginationComponent,
+    DecimalPipe
   ]
 })
 export class CacheContentComponent {
@@ -48,6 +50,10 @@ export class CacheContentComponent {
   // The names of the transformers of the contents, by id: a transformer no longer known is shown by its id
   readonly transformerNames = input<ReadonlyMap<string, string>>(new Map());
   readonly size = input.required<number>();
+  // The contents of the folder the search matches but did not return, beyond its limit
+  readonly notShown = input(0);
+  // Whether the search stopped counting them: at least as many
+  readonly notShownAtLeast = input(false);
   readonly state = input.required<ObservableState>();
   readonly operation = output<CacheOperation>();
 

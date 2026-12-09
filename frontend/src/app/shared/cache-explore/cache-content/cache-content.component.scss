@@ -1,3 +1,9 @@
+// the contents matched beyond the limit of the search
+.not-shown {
+  margin-bottom: 0.75rem;
+  color: var(--oib-color-ink-500);
+}
+
 // the selection controls and the checkboxes are styled as those of the south items (oi-cache-content in styles.scss)
 .select-column {
   width: 50px;

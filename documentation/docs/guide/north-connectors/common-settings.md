@@ -70,6 +70,9 @@ The failed attempts of a content are kept in the cache, so a content that keeps 
 OIBus restarts in between. Moving a content back to the cache from the cache explorer gives it all its retries again.
 The cache explorer shows the failed attempts of each content waiting to be sent and the error of the last one, why each
 content of the error folder is there, and the transformer that produced each content.
+A search of the cache explorer returns at most 10,000 contents per folder, the oldest first, and says how many more
+recent ones match it, counted up to 100,000: narrow the search by date or name to see them. The name searched is the
+name of the content, or its id.
 
 :::tip Retryable Send
 Some North connectors, such as the [OIAnalytics North Connector](./oianalytics.md), will **indefinitely retry** sending

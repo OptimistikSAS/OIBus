@@ -9449,6 +9449,16 @@ const models: TsoaRoute.Models = {
         "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "CacheSearchTotals": {
+        "dataType": "refObject",
+        "properties": {
+            "cache": {"dataType":"double","required":true},
+            "error": {"dataType":"double","required":true},
+            "archive": {"dataType":"double","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "CacheSearchResult": {
         "dataType": "refObject",
         "properties": {
@@ -9457,6 +9467,7 @@ const models: TsoaRoute.Models = {
             "error": {"dataType":"array","array":{"dataType":"refObject","ref":"CacheContentEntry"},"required":true},
             "archive": {"dataType":"array","array":{"dataType":"refObject","ref":"CacheContentEntry"},"required":true},
             "cache": {"dataType":"array","array":{"dataType":"refObject","ref":"CacheContentEntry"},"required":true},
+            "totals": {"ref":"CacheSearchTotals","required":true},
         },
         "additionalProperties": false,
     },
