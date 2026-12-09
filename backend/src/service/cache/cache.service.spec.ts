@@ -395,6 +395,42 @@ describe('CacheService', () => {
       assert.strictEqual(service.getNumberOfElementsInQueue(), 0);
     });
 
+    it('should normalize the name of a content, keeping its sub-folders', async () => {
+      const names = [
+        'sub/data.csv',
+        'sub\\deeper\\data.csv',
+        '../../etc/data.csv',
+        '/absolute/./data.csv',
+        '\\\\server\\share\\data.csv',
+        'C:\\Windows\\..\\data.csv',
+        'c:data.csv',
+        'sub//data..csv',
+        '..',
+        '/'
+      ];
+      for (const contentFilename of names) {
+        await addContent(Buffer.from('a,b'), { contentType: 'file', contentFilename });
+      }
+
+      const entries = (await search()).cache;
+      assert.deepStrictEqual(
+        entries.map(entry => entry.metadata.contentFile),
+        [
+          'sub/data.csv',
+          'sub/deeper/data.csv',
+          'etc/data.csv',
+          'absolute/data.csv',
+          'server/share/data.csv',
+          'Windows/data.csv',
+          // Not a drive: a valid name on Linux
+          'c:data.csv',
+          'sub/data..csv',
+          `${entries[8].filename}.json`,
+          `${entries[9].filename}.json`
+        ]
+      );
+    });
+
     it('should leave nothing behind when the content cannot be written', async () => {
       const failing = new Readable({
         read() {

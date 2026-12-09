@@ -111,6 +111,19 @@ const parseInstant = (instant: Instant | undefined): number | null => {
   return Number.isNaN(millis) ? null : millis;
 };
 
+/**
+ * The name of a cached content as a relative path that stays inside any folder it is put in (the object keys of the Amazon S3 and
+ * Azure Blob norths): without `.` and `..` segments, a drive letter or a leading separator. Its sub-folders are kept (the folder
+ * scanner and the file transformers keep those of the files they read), separated by `/` whatever the platform: `\` is a
+ * separator on every platform, so that the same file gets the same key from Windows and Linux. Empty when nothing is left.
+ */
+export const normalizeContentFilename = (name: string): string =>
+  name
+    .replace(/^[a-zA-Z]:(?=[\\/])/, '')
+    .split(/[\\/]/)
+    .filter(segment => segment !== '' && segment !== '.' && segment !== '..')
+    .join('/');
+
 const yieldToEventLoop = (): Promise<void> => new Promise(resolve => setImmediate(resolve));
 
 /** Where the elements of a JSON array content are, from its first to its last byte (inclusive): `end < start` when empty */
@@ -856,7 +869,7 @@ export default class CacheService {
       entry = {
         id,
         state: 'cache',
-        contentFile: details.contentFilename || `${id}.json`,
+        contentFile: normalizeContentFilename(details.contentFilename ?? '') || `${id}.json`,
         contentSize,
         contentHash: formatContentHash(hash),
         contentType: details.contentType,
