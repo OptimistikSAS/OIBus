@@ -92,11 +92,14 @@ export interface NorthMetricsEvents {
  *    `connectorConfiguration` setter (see `transformerLookup` doc).
  *
  * **Retry semantics** (in `handleContentWrapper`)
- *  - On `handleContent` failure: increment `errorCount`, log, keep the file
- *    in the cache. Next tick re-tries the same file.
- *  - When `errorCount > caching.error.retryCount` (and the error didn't set
- *    `forceRetry`), the file is moved to the `error/` folder so the rest of
- *    the cache can keep flowing.
+ *  - On `handleContent` failure: increment `errorCount` (which paces the
+ *    retries), log, and count a failed attempt on each entry in the cache,
+ *    unless the error set `forceRetry`. The entries stay in the cache: the
+ *    next tick retries them.
+ *  - When the attempts of an entry exceed `caching.error.retryCount` (and the
+ *    error didn't set `forceRetry`), the entries are moved to the `error/`
+ *    folder so the rest of the cache can keep flowing. Counted in the cache,
+ *    the attempts go on across restarts.
  */
 export default abstract class NorthConnector<T extends NorthSettings> {
   protected logger!: ILogger;
@@ -431,8 +434,9 @@ export default abstract class NorthConnector<T extends NorthSettings> {
    *  3. Stream the content into the subclass's `handleContent()`.
    *  4. On success: archive or remove every entry sent per the connector's archive setting, reset `errorCount`, emit
    *     `'run-end'` with action `'sent'` or `'archived'`.
-   *  5. On failure: keep the entries, increment `errorCount`, and (if past the retry-count threshold and the error wasn't
-   *     `forceRetry`) move them to the error folder so the queue can keep flowing. A retry sends the same entries.
+   *  5. On failure: keep the entries, increment `errorCount`, count a failed attempt on the entries in the cache (unless the
+   *     error is `forceRetry`), and (if their attempts pass the retry count and the error wasn't `forceRetry`) move them to
+   *     the error folder so the queue can keep flowing. A retry sends the same entries.
    *
    * The metadata structure is `JSON.parse(JSON.stringify(...))`-cloned before
    * use so a subclass that mutates the metadata can't corrupt the in-flight
@@ -472,7 +476,9 @@ export default abstract class NorthConnector<T extends NorthSettings> {
     });
 
     if (!this.supportedTypes().includes(contentToSend.metadata.contentType)) {
-      this.logger.error(`Unsupported data type: ${contentToSend.metadata.contentType} (${this.describeContent(contentToSend)})`);
+      const reason = `Unsupported data type: ${contentToSend.metadata.contentType}`;
+      this.logger.error(`${reason} (${this.describeContent(contentToSend)})`);
+      await this.recordSendFailure(contentToSend, reason, true);
       await this.moveUnsendableContentToError(contentToSend, runStart);
       return;
     }
@@ -504,20 +510,37 @@ export default abstract class NorthConnector<T extends NorthSettings> {
     } catch (error: unknown) {
       contentStream?.destroy();
       const oibusError = createOIBusError(error);
+      this.errorCount += 1;
       this.logger.error(`Could not send ${this.describeContent(contentToSend)} (${this.errorCount}). Error: ${oibusError.message}`);
       this.metricsEvent.emit('run-end', {
         lastRunDuration: DateTime.now().toMillis() - runStart.toMillis(),
         metadata: contentToSend.metadata,
         action: 'errored'
       });
-      this.errorCount += 1;
-      if (!oibusError.forceRetry && this.errorCount > this.connector.caching.error.retryCount) {
-        this.logger.warn(`Moving content into error after ${this.errorCount} errors`);
+      // A failure retried without end is not counted: once its cause is fixed, a content failing for another reason still gets
+      // all its retries
+      const attempts = await this.recordSendFailure(contentToSend, oibusError.message, !oibusError.forceRetry);
+      if (!oibusError.forceRetry && attempts > this.connector.caching.error.retryCount) {
+        this.logger.warn(`Moving content into error after ${attempts} errors`);
         await this.manageErrorContent(this.contentBeingSent!);
         this.contentBeingSent = null;
         this.errorCount = 0;
       }
-      // Otherwise keep `contentBeingSent` and `errorCount` so the next run retries the same content
+      // Otherwise keep `contentBeingSent` and `errorCount` (which paces the retries) so the next run retries the same content
+    }
+  }
+
+  /**
+   * Record a failed send in the cache, and return the attempts counted for the content: a content that keeps failing reaches
+   * the error folder even if OIBus restarts in between. When the cache cannot record it, the failures counted in memory
+   * since the last send decide.
+   */
+  private async recordSendFailure(content: CacheContentToSend, error: string, counted: boolean): Promise<number> {
+    try {
+      return await this.cacheService.recordSendFailure(content, error, counted);
+    } catch (recordError: unknown) {
+      this.logger.error(`Could not record the failed send of ${this.describeContent(content)}: ${(recordError as Error).message}`);
+      return this.errorCount;
     }
   }
 
@@ -617,7 +640,7 @@ export default abstract class NorthConnector<T extends NorthSettings> {
       transformerConfig.transformer.functionName === FileToFileTransformer.transformerName &&
       fileToFileOptions.input?.fileType === 'other'
     ) {
-      return this.cacheOtherFile(data, fileToFileOptions as TransformerFileToFileSettings, source);
+      return this.cacheOtherFile(data, fileToFileOptions as TransformerFileToFileSettings, source, transformerConfig.transformer.id);
     }
 
     this.logger.trace(
@@ -763,7 +786,8 @@ export default abstract class NorthConnector<T extends NorthSettings> {
         contentType: metadata.contentType,
         contentFilename: metadata.contentFile,
         numberOfElement: metadata.numberOfElement,
-        dataSource: toCacheDataSource(source)
+        dataSource: toCacheDataSource(source),
+        transformerId: config.transformer.id
       });
     }
   }
@@ -772,7 +796,12 @@ export default abstract class NorthConnector<T extends NorthSettings> {
    * Cache a file or a payload through the standard 'file-to-file' transformer for other files: streamed as it is or
    * gzipped, under its new name (see `otherFileName`).
    */
-  private async cacheOtherFile(data: OIBusFileContent, options: TransformerFileToFileSettings, source: CacheMetadataSource) {
+  private async cacheOtherFile(
+    data: OIBusFileContent,
+    options: TransformerFileToFileSettings,
+    source: CacheMetadataSource,
+    transformerId: string
+  ) {
     // Use the logical filename when provided (preserves relative sub-paths like "subdir/file.json").
     // Fall back to the basename so that absolute paths are never leaked into cache metadata.
     const sourceFilename = data.filename ?? (data.filePath ? path.basename(data.filePath) : null);
@@ -787,7 +816,8 @@ export default abstract class NorthConnector<T extends NorthSettings> {
     await this.cacheService.addCacheContent(output, {
       contentType: 'file',
       contentFilename: otherFileName(options, source, sourceFilename),
-      dataSource: toCacheDataSource(source)
+      dataSource: toCacheDataSource(source),
+      transformerId
     });
   }
 

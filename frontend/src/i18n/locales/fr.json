@@ -3337,6 +3337,10 @@
     "file-date": "Date de création",
     "filename": "Nom de fichier",
     "file-size": "Taille",
+    "transformer": "Transformateur",
+    "attempts": "Échecs d'envoi",
+    "error-reason": "Erreur",
+    "last-attempt": "Dernier essai le {{ date }} : {{ error }}",
     "cache": {
       "title": "Dossier cache",
       "title-empty": "Dossier cache (vide)",

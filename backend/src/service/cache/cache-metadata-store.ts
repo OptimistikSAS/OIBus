@@ -23,7 +23,14 @@ export interface CacheEntry {
   stateChangedAt: number;
   dataSourceId: string | null;
   dataSourceName: string | null;
+  // Why the entry is in error, or the error of its last send attempt
   errorReason: string | null;
+  // Failed send attempts since the entry was cached, or moved back to the cache
+  attempts: number;
+  // Milliseconds since the epoch, null before the first failed attempt
+  lastAttemptAt: number | null;
+  // The transformer that produced the content, null for content cached by a previous version
+  transformerId: string | null;
 }
 
 /** What the entries of one state hold. Raw files are counted apart from the elements of the other content types. */
@@ -55,6 +62,9 @@ interface CacheEntryRow {
   data_source_id: string | null;
   data_source_name: string | null;
   error_reason: string | null;
+  attempts: number;
+  last_attempt_at: number | null;
+  transformer_id: string | null;
 }
 
 export const CACHE_DATABASE_FILE = 'metadata.db';
@@ -76,7 +86,10 @@ const toEntry = (row: CacheEntryRow): CacheEntry => ({
   stateChangedAt: row.state_changed_at,
   dataSourceId: row.data_source_id,
   dataSourceName: row.data_source_name,
-  errorReason: row.error_reason
+  errorReason: row.error_reason,
+  attempts: row.attempts,
+  lastAttemptAt: row.last_attempt_at,
+  transformerId: row.transformer_id
 });
 
 /**
@@ -113,9 +126,9 @@ export default class CacheMetadataStore {
     this.database.pragma('synchronous = NORMAL');
     this.insertStatement = this.database.prepare(
       `INSERT INTO cache_entries (id, state, content_file, content_size, content_hash, content_type, number_of_element, created_at,
-         state_changed_at, data_source_id, data_source_name, error_reason)
+         state_changed_at, data_source_id, data_source_name, error_reason, attempts, last_attempt_at, transformer_id)
        VALUES (@id, @state, @contentFile, @contentSize, @contentHash, @contentType, @numberOfElement, @createdAt, @stateChangedAt,
-         @dataSourceId, @dataSourceName, @errorReason)`
+         @dataSourceId, @dataSourceName, @errorReason, @attempts, @lastAttemptAt, @transformerId)`
     );
     this.getStatement = this.database.prepare(`SELECT * FROM cache_entries WHERE id = ?`);
     this.totalsStatement = this.database.prepare(
@@ -213,17 +226,51 @@ export default class CacheMetadataStore {
     }
   }
 
-  /** Move entries to another state in one transaction. */
+  /**
+   * Move entries to another state in one transaction. Moved to error, an entry keeps the error of its last send attempt
+   * unless `errorReason` is given; moved elsewhere, it has no error. Moved back to the cache, it is sent again from scratch:
+   * its attempts start over.
+   */
   moveTo(ids: ReadonlyArray<string>, state: DataFolderType, now: number, errorReason: string | null = null): void {
+    const assignments =
+      state === 'error'
+        ? 'error_reason = COALESCE(?, error_reason)'
+        : `error_reason = ?${state === 'cache' ? ', attempts = 0, last_attempt_at = NULL' : ''}`;
     this.database.transaction(() => {
       for (let i = 0; i < ids.length; i += IDS_PER_STATEMENT) {
         const chunk = ids.slice(i, i + IDS_PER_STATEMENT);
         this.database
           .prepare(
-            `UPDATE cache_entries SET state = ?, state_changed_at = ?, error_reason = ? WHERE id IN (${chunk.map(() => '?').join(',')})`
+            `UPDATE cache_entries SET state = ?, state_changed_at = ?, ${assignments} WHERE id IN (${chunk.map(() => '?').join(',')})`
           )
-          .run(state, now, errorReason, ...chunk);
+          .run(state, now, state === 'error' ? errorReason : null, ...chunk);
       }
+    })();
+  }
+
+  /**
+   * Record a failed send of entries in cache, with its error, in one transaction: counted as an attempt unless `counted` is
+   * false. Returns the most attempts of these entries: those sent together fail together, but some may have failed before
+   * with other entries.
+   */
+  recordAttempt(ids: ReadonlyArray<string>, now: number, error: string, counted = true): number {
+    return this.database.transaction(() => {
+      let attempts = 0;
+      for (let i = 0; i < ids.length; i += IDS_PER_STATEMENT) {
+        const chunk = ids.slice(i, i + IDS_PER_STATEMENT);
+        const placeholders = chunk.map(() => '?').join(',');
+        this.database
+          .prepare(
+            `UPDATE cache_entries SET attempts = attempts + ?, last_attempt_at = ?, error_reason = ?
+             WHERE state = 'cache' AND id IN (${placeholders})`
+          )
+          .run(counted ? 1 : 0, now, error, ...chunk);
+        const row = this.database
+          .prepare(`SELECT MAX(attempts) AS attempts FROM cache_entries WHERE state = 'cache' AND id IN (${placeholders})`)
+          .get(...chunk) as { attempts: number | null };
+        attempts = Math.max(attempts, row.attempts ?? 0);
+      }
+      return attempts;
     })();
   }
 

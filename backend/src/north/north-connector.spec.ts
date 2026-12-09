@@ -683,6 +683,8 @@ describe('NorthConnector', () => {
       throw new OIBusError('handle error', false);
     });
     north.handleContent = handleContentMock;
+    let attempts = 0;
+    cacheService.recordSendFailure.mock.mockImplementation(async () => ++attempts);
 
     await north.handleContentWrapper();
     assert.strictEqual(cacheService.updateCacheContent.mock.calls.length, 0);
@@ -690,7 +692,15 @@ describe('NorthConnector', () => {
 
     assert.strictEqual(cacheService.getCacheContentToSend.mock.calls.length, 1);
     assert.strictEqual(handleContentMock.mock.calls.length, 2);
-    assert.ok(logged(logger.error, `Could not send 2 contents grouped from "entry1" (3 elements) (0). Error: handle error`));
+    assert.deepStrictEqual(
+      cacheService.recordSendFailure.mock.calls.map(call => call.arguments),
+      [
+        [grouped, 'handle error', true],
+        [grouped, 'handle error', true]
+      ]
+    );
+    assert.ok(logged(logger.error, `Could not send 2 contents grouped from "entry1" (3 elements) (1). Error: handle error`));
+    assert.ok(logged(logger.warn, 'Moving content into error after 2 errors'));
     assert.deepStrictEqual(cacheService.updateCacheContent.mock.calls[0].arguments[0], {
       cache: {
         remove: [],
@@ -703,6 +713,25 @@ describe('NorthConnector', () => {
       error: { remove: [], move: [] }
     });
     assert.strictEqual(north['contentBeingSent'], null);
+  });
+
+  it('should move a content into error from the attempts counted in the cache, across restarts', async () => {
+    north.connectorConfiguration.caching.error.retryCount = 3;
+    cacheService.getCacheContentToSend.mock.mockImplementation(async () => contentToHandle);
+    north.handleContent = mock.fn(async () => {
+      throw new OIBusError('handle error', false);
+    });
+    // Already failed 3 times before the restart: this attempt is the 4th
+    cacheService.recordSendFailure.mock.mockImplementation(async () => 4);
+
+    await north.handleContentWrapper();
+
+    assert.strictEqual(north['errorCount'], 0);
+    assert.deepStrictEqual(cacheService.updateCacheContent.mock.calls[0].arguments[0], {
+      cache: { remove: [], move: [{ to: 'error', filename: contentToHandle.filenames[0] }] },
+      archive: { remove: [], move: [] },
+      error: { remove: [], move: [] }
+    });
   });
 
   it('should handle content and archive it when handled', async () => {
@@ -763,6 +792,40 @@ describe('NorthConnector', () => {
     assert.strictEqual(cacheService.getCacheContentToSend.mock.calls.length, 1);
     assert.strictEqual(handleContentMock.mock.calls.length, 1);
     assert.strictEqual(cacheService.updateCacheContent.mock.calls.length, 0);
+    // Recorded, not counted: once its cause is fixed, the content gets all its retries
+    assert.deepStrictEqual(cacheService.recordSendFailure.mock.calls[0].arguments, [contentToHandle, 'handle error', false]);
+  });
+
+  it('should log the send error and count the failures in memory when the cache cannot record them', async () => {
+    north.connectorConfiguration.caching.error.retryCount = 1;
+    cacheService.getCacheContentToSend.mock.mockImplementation(async () => contentToHandle);
+    north.handleContent = mock.fn(async () => {
+      throw new OIBusError('handle error', false);
+    });
+    cacheService.recordSendFailure.mock.mockImplementation(async () => {
+      throw new Error('SQLITE_FULL');
+    });
+
+    await north.handleContentWrapper();
+    assert.ok(
+      logged(
+        logger.error,
+        `Could not send content "${contentToHandle.filenames[0]}" (${contentToHandle.metadata.contentFile}) (1). Error: handle error`
+      )
+    );
+    assert.ok(
+      logged(
+        logger.error,
+        `Could not record the failed send of content "${contentToHandle.filenames[0]}" (${contentToHandle.metadata.contentFile}): SQLITE_FULL`
+      )
+    );
+    assert.strictEqual(north['errorCount'], 1);
+    assert.strictEqual(cacheService.updateCacheContent.mock.calls.length, 0);
+
+    await north.handleContentWrapper();
+    assert.deepStrictEqual(cacheService.updateCacheContent.mock.calls[0].arguments[0].cache.move, [
+      { to: 'error', filename: contentToHandle.filenames[0] }
+    ]);
   });
 
   describe('server identity trust', () => {
@@ -881,7 +944,8 @@ describe('NorthConnector', () => {
       contentType: metadata.contentType,
       contentFilename: metadata.contentFile,
       numberOfElement: metadata.numberOfElement,
-      dataSource: { id: southSource.southId, name: southSource.southName }
+      dataSource: { id: southSource.southId, name: southSource.southName },
+      transformerId: 'transformerId3'
     });
   });
 
@@ -1147,7 +1211,8 @@ describe('NorthConnector', () => {
       contentType: metadata.contentType,
       contentFilename: metadata.contentFile,
       numberOfElement: metadata.numberOfElement,
-      dataSource: { id: southSource.southId, name: southSource.southName }
+      dataSource: { id: southSource.southId, name: southSource.southName },
+      transformerId: 'transformerId3'
     });
   });
 
@@ -1166,9 +1231,14 @@ describe('NorthConnector', () => {
     const readStream = createMock<ReadStream>();
     createReadStream.mock.mockImplementation(() => readStream);
 
-    await north['cacheOtherFile']({ type: 'file', filePath: 'path/file.csv' }, otherFileOptions('@SourceFilename_copy@SourceExtension'), {
-      source: 'test'
-    });
+    await north['cacheOtherFile'](
+      { type: 'file', filePath: 'path/file.csv' },
+      otherFileOptions('@SourceFilename_copy@SourceExtension'),
+      {
+        source: 'test'
+      },
+      'transformer-id'
+    );
 
     assert.strictEqual(createReadStream.mock.calls.length, 1);
     assert.deepStrictEqual(createReadStream.mock.calls[0].arguments[0], 'path/file.csv');
@@ -1177,7 +1247,8 @@ describe('NorthConnector', () => {
     assert.deepStrictEqual(cacheService.addCacheContent.mock.calls[0].arguments[1], {
       contentType: 'file',
       contentFilename: 'file_copy.csv', // basename — full path is never leaked into cache metadata
-      dataSource: null
+      dataSource: null,
+      transformerId: 'transformer-id'
     });
   });
 
@@ -1185,13 +1256,15 @@ describe('NorthConnector', () => {
     await north['cacheOtherFile'](
       { type: 'file', filePath: 'path/sub/file.csv', filename: path.join('sub', 'file.csv') },
       otherFileOptions('@SourceFilename@SourceExtension'),
-      { source: 'test' }
+      { source: 'test' },
+      'transformer-id'
     );
 
     assert.deepStrictEqual(cacheService.addCacheContent.mock.calls[0].arguments[1], {
       contentType: 'file',
       contentFilename: path.join('sub', 'file.csv'),
-      dataSource: null
+      dataSource: null,
+      transformerId: 'transformer-id'
     });
   });
 
@@ -1201,13 +1274,19 @@ describe('NorthConnector', () => {
       cached = (await readOutput(output as Readable)).toString();
     });
 
-    await north['cacheOtherFile']({ type: 'file', content: '{}' }, otherFileOptions('@SourceFilename@SourceExtension'), { source: 'test' });
+    await north['cacheOtherFile'](
+      { type: 'file', content: '{}' },
+      otherFileOptions('@SourceFilename@SourceExtension'),
+      { source: 'test' },
+      'transformer-id'
+    );
 
     assert.strictEqual(cached, '{}');
     assert.deepStrictEqual(cacheService.addCacheContent.mock.calls[0].arguments[1], {
       contentType: 'file',
       contentFilename: '1234567890.json',
-      dataSource: null
+      dataSource: null,
+      transformerId: 'transformer-id'
     });
   });
 
@@ -1218,15 +1297,21 @@ describe('NorthConnector', () => {
       cached = await readOutput(output as Readable);
     });
 
-    await north['cacheOtherFile']({ type: 'file', filePath: 'file.csv' }, otherFileOptions('@SourceFilename@SourceExtension', true), {
-      source: 'test'
-    });
+    await north['cacheOtherFile'](
+      { type: 'file', filePath: 'file.csv' },
+      otherFileOptions('@SourceFilename@SourceExtension', true),
+      {
+        source: 'test'
+      },
+      'transformer-id'
+    );
 
     assert.strictEqual(zlib.gunzipSync(cached).toString(), 'content');
     assert.deepStrictEqual(cacheService.addCacheContent.mock.calls[0].arguments[1], {
       contentType: 'file',
       contentFilename: 'file.csv.gz',
-      dataSource: null
+      dataSource: null,
+      transformerId: 'transformer-id'
     });
   });
 
@@ -1244,9 +1329,14 @@ describe('NorthConnector', () => {
     });
 
     await assert.rejects(
-      north['cacheOtherFile']({ type: 'file', filePath: 'file.csv' }, otherFileOptions('@SourceFilename@SourceExtension', true), {
-        source: 'test'
-      }),
+      north['cacheOtherFile'](
+        { type: 'file', filePath: 'file.csv' },
+        otherFileOptions('@SourceFilename@SourceExtension', true),
+        {
+          source: 'test'
+        },
+        'transformer-id'
+      ),
       { message: 'read error' }
     );
   });
@@ -1366,8 +1456,9 @@ describe('NorthConnector', () => {
   });
 
   it('should transform a file held in memory', async () => {
-    const options: NorthTransformerWithOptions = {
-      id: 'northId'
+    const options = {
+      id: 'northId',
+      transformer: { id: 'transformerId' }
     } as NorthTransformerWithOptions;
     const outputBuffer = Buffer.from('output');
     const { transformInMemory } = oiBusTransformer;
@@ -1387,13 +1478,15 @@ describe('NorthConnector', () => {
       contentType: 'opcua',
       contentFilename: '',
       numberOfElement: 1,
-      dataSource: null
+      dataSource: null,
+      transformerId: 'transformerId'
     });
   });
 
   it('should transform the setpoints sent by OIAnalytics, as records', async () => {
-    const options: NorthTransformerWithOptions = {
-      id: 'northId'
+    const options = {
+      id: 'northId',
+      transformer: { id: 'transformerId' }
     } as NorthTransformerWithOptions;
     const outputBuffer = Buffer.from('output');
     const { transformInMemory } = oiBusTransformer;
@@ -1413,7 +1506,8 @@ describe('NorthConnector', () => {
       contentType: 'opcua',
       contentFilename: '',
       numberOfElement: 1,
-      dataSource: null
+      dataSource: null,
+      transformerId: 'transformerId'
     });
   });
 

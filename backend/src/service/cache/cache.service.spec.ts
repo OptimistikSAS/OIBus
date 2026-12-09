@@ -25,10 +25,16 @@ const nodeRequire = require;
 const loggerServiceExports = { __esModule: true, loggerService: createMock<LoggerService>() };
 
 let CacheService: typeof CacheServiceType;
+let MAX_ERROR_REASON_LENGTH: number;
 
 before(() => {
   mockModule(nodeRequire, '../logger/logger.service', loggerServiceExports);
-  CacheService = reloadModule<{ default: typeof CacheServiceType }>(nodeRequire, './cache.service').default;
+  const cacheServiceModule = reloadModule<{ default: typeof CacheServiceType; MAX_ERROR_REASON_LENGTH: number }>(
+    nodeRequire,
+    './cache.service'
+  );
+  CacheService = cacheServiceModule.default;
+  MAX_ERROR_REASON_LENGTH = cacheServiceModule.MAX_ERROR_REASON_LENGTH;
 });
 
 const sha256 = (content: string | Buffer): string => `sha256:${createHash('sha256').update(content).digest('hex')}`;
@@ -344,10 +350,15 @@ describe('CacheService', () => {
       await addContent(content, {
         numberOfElement: 3,
         contentType: 'time-values',
-        dataSource: { id: 'southId', name: 'South' }
+        dataSource: { id: 'southId', name: 'South' },
+        transformerId: 'transformerId'
       });
 
       const [cached] = (await search()).cache;
+      assert.strictEqual(cached.transformerId, 'transformerId');
+      assert.strictEqual(cached.attempts, 0);
+      assert.strictEqual(cached.lastAttemptAt, null);
+      assert.strictEqual(cached.errorReason, null);
       assert.match(cached.filename, /^[0-9a-z]{9}[0-9a-zA-Z]{7}$/);
       assert.deepStrictEqual(cached.metadata, {
         contentFile: `${cached.filename}.json`,
@@ -378,6 +389,7 @@ describe('CacheService', () => {
       assert.strictEqual(cached.metadata.contentHash, sha256('a,b\n1,2\n'));
       assert.strictEqual(cached.metadata.numberOfElement, 0);
       assert.strictEqual(cached.metadata.dataSource, null);
+      assert.strictEqual(cached.transformerId, null);
       assert.strictEqual(service.getNumberOfRawFilesInQueue(), 1);
       assert.strictEqual(service.getNumberOfElementsInQueue(), 0);
     });
@@ -688,6 +700,38 @@ describe('CacheService', () => {
       assert.strictEqual(service.isStillCached(content!), false);
       await service.updateCacheContent({ ...emptyCommand(), cache: { remove: [content!.filenames[0]], move: [] } });
       assert.strictEqual(service.isStillCached(content!), false);
+    });
+  });
+
+  describe('recordSendFailure', () => {
+    it('should count a failed send attempt of each entry still in cache, with its error, and return the most of them', async () => {
+      await addValues(1);
+      await addValues(1, 1);
+      const content = (await service.getCacheContentToSend(100))!;
+      const [first] = (await search()).cache;
+      await service.updateCacheContent({ ...emptyCommand(), cache: { remove: [], move: [{ to: 'archive', filename: first.filename }] } });
+      await service.recordSendFailure({ filenames: [content.filenames[1]], metadata: content.metadata }, 'first error');
+      mock.timers.tick(1_000);
+
+      assert.strictEqual(await service.recordSendFailure(content, 'second error'), 2);
+
+      const result = await search();
+      assert.deepStrictEqual(
+        result.cache.map(({ attempts, lastAttemptAt, errorReason }) => ({ attempts, lastAttemptAt, errorReason })),
+        [{ attempts: 2, lastAttemptAt: new Date(Date.now()).toISOString(), errorReason: 'second error' }]
+      );
+      assert.strictEqual(result.archive[0].attempts, 0);
+    });
+
+    it('should keep the beginning of a long error, and record an error not counted', async () => {
+      await addValues(1);
+      const content = (await service.getCacheContentToSend(100))!;
+
+      assert.strictEqual(await service.recordSendFailure(content, 'x'.repeat(MAX_ERROR_REASON_LENGTH + 1), false), 0);
+
+      const [cached] = (await search()).cache;
+      assert.strictEqual(cached.attempts, 0);
+      assert.strictEqual(cached.errorReason, `${'x'.repeat(MAX_ERROR_REASON_LENGTH)}…`);
     });
   });
 

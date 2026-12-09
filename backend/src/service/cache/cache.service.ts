@@ -10,6 +10,7 @@ import { DateTime } from 'luxon';
 
 import type { Instant } from '../../../shared/model/common/types';
 import type {
+  CacheContentEntry,
   CacheContentUpdateCommand,
   CacheMetadata,
   CacheMetadataDataSource,
@@ -39,6 +40,8 @@ const ORPHAN_CONTENT_MIN_AGE_MS = 60_000;
 const SWEEP_INTERVAL_MS = 3_600_000;
 // Size of the content of the entries sent together, whatever their number of elements: most norths read it in memory
 const MAX_BATCH_CONTENT_SIZE = 32 * 1024 * 1024;
+// Characters of a send error kept with each entry
+export const MAX_ERROR_REASON_LENGTH = 1_000;
 // Bytes read at the start and at the end of a content file to find the brackets of its JSON array
 const ARRAY_BOUNDS_READ_SIZE = 4_096;
 // Entries checked in parallel before a send
@@ -90,9 +93,13 @@ const toMetadata = (entry: CacheEntry): CacheMetadata => ({
   dataSource: entry.dataSourceId !== null ? { id: entry.dataSourceId, name: entry.dataSourceName ?? '' } : null
 });
 
-const toCacheContent = (entry: CacheEntry): { filename: string; metadata: CacheMetadata } => ({
+const toCacheContent = (entry: CacheEntry): CacheContentEntry => ({
   filename: entry.id,
-  metadata: toMetadata(entry)
+  metadata: toMetadata(entry),
+  attempts: entry.attempts,
+  lastAttemptAt: entry.lastAttemptAt !== null ? new Date(entry.lastAttemptAt).toISOString() : null,
+  errorReason: entry.errorReason,
+  transformerId: entry.transformerId
 });
 
 const parseInstant = (instant: Instant | undefined): number | null => {
@@ -525,6 +532,17 @@ export default class CacheService {
     return content.filenames.every(filename => this.store.get(filename)?.state === 'cache');
   }
 
+  /**
+   * Record a failed send of a content, with its error, on each of its entries still in cache, and return the most attempts
+   * of them. Counted as an attempt unless `counted` is false, in the database: the retries of a content that keeps failing
+   * go on across restarts. The error is kept to its first {@link MAX_ERROR_REASON_LENGTH} characters: some carry a whole
+   * response, and it is stored on every entry sent.
+   */
+  recordSendFailure(content: CacheContentToSend, error: string, counted = true): Promise<number> {
+    const reason = error.length > MAX_ERROR_REASON_LENGTH ? `${error.slice(0, MAX_ERROR_REASON_LENGTH)}…` : error;
+    return this.withCacheLock(() => this.store.recordAttempt(content.filenames, Date.now(), reason, counted));
+  }
+
   /** Sending a missing content file fails like a network error: it would be retried forever, blocking the queue */
   private async removeMissingEntry(entry: CacheEntry): Promise<void> {
     this.logger.error(`Content file of cache entry "${entry.id}" (${entry.contentFile}) not found: removing it from the cache`);
@@ -795,6 +813,8 @@ export default class CacheService {
       numberOfElement?: number;
       contentType: string;
       dataSource?: CacheMetadataDataSource | null;
+      // The transformer that produced the content
+      transformerId?: string | null;
     }
   ): Promise<void> {
     const id = generateCacheEntryId();
@@ -837,7 +857,10 @@ export default class CacheService {
         stateChangedAt: now,
         dataSourceId: details.dataSource?.id ?? null,
         dataSourceName: details.dataSource?.name ?? null,
-        errorReason: null
+        errorReason: null,
+        attempts: 0,
+        lastAttemptAt: null,
+        transformerId: details.transformerId ?? null
       };
       // The row is what makes the entry exist: inserted last, once the content is complete
       this.store.insert(entry);

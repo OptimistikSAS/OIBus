@@ -108,6 +108,17 @@
               <span class="fa-solid {{ sortIcon('contentSize') }}" aria-hidden="true"></span>
             </button>
           </th>
+          <th class="transformer-column" translate="explore-cache.transformer"></th>
+          @switch (currentCacheType) {
+            @case ('cache') {
+              <th class="attempts-column" translate="explore-cache.attempts"></th>
+            }
+            @case ('error') {
+              <th translate="explore-cache.error-reason"></th>
+            }
+            @case ('archive') {}
+            @default never;
+          }
           <th [class]="currentCacheType === 'archive' ? 'oi-actions-column-3' : 'oi-actions-column-4'"></th>
         </tr>
       </thead>
@@ -130,6 +141,35 @@
               <span [ngbTooltip]="file.metadata.contentFile" placement="top-start">{{ file.metadata.contentFile }}</span>
             </td>
             <td>{{ file.metadata.contentSize | fileSize }}</td>
+            @let transformer = transformerLabel(file.transformerId);
+            <td class="transformer">
+              <span [ngbTooltip]="transformer" placement="top-start">{{ transformer }}</span>
+            </td>
+            @switch (currentCacheType) {
+              @case ('cache') {
+                <td class="attempts">
+                  @if (file.lastAttemptAt; as lastAttemptAt) {
+                    <span
+                      class="text-danger"
+                      [ngbTooltip]="
+                        'explore-cache.last-attempt'
+                          | translate: { date: lastAttemptAt | datetime: 'mediumWithSeconds', error: file.errorReason }
+                      "
+                      >{{ file.attempts }}</span
+                    >
+                  } @else {
+                    {{ file.attempts }}
+                  }
+                </td>
+              }
+              @case ('error') {
+                <td class="error-reason">
+                  <span [ngbTooltip]="file.errorReason" placement="top-start">{{ file.errorReason }}</span>
+                </td>
+              }
+              @case ('archive') {}
+              @default never;
+            }
             <td class="oi-actions">
               <button
                 type="button"

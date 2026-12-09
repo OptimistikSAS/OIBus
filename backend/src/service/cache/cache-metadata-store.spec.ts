@@ -21,6 +21,9 @@ const entry = (id: string, overrides: Partial<CacheEntry> = {}): CacheEntry => (
   dataSourceId: null,
   dataSourceName: null,
   errorReason: null,
+  attempts: 0,
+  lastAttemptAt: null,
+  transformerId: null,
   ...overrides
 });
 
@@ -161,6 +164,48 @@ describe('CacheMetadataStore', () => {
 
     store.moveTo(['id0'], 'cache', 6_000);
     assert.deepStrictEqual(store.get('id0'), entry('id0', { state: 'cache', stateChangedAt: 6_000, errorReason: null }));
+  });
+
+  it('should count the failed send attempts of entries in cache, by chunks, and return the most of them', () => {
+    const allIds = Array.from({ length: 1_100 }, (_, i) => `id${i}`);
+    for (const id of allIds) {
+      store.insert(entry(id));
+    }
+    store.insert(entry('archived', { state: 'archive' }));
+    assert.strictEqual(store.recordAttempt(['id1099'], 4_000, 'first'), 1);
+
+    assert.strictEqual(store.recordAttempt([...allIds, 'archived', 'missing'], 5_000, 'second'), 2);
+
+    assert.deepStrictEqual(store.get('id0'), entry('id0', { attempts: 1, lastAttemptAt: 5_000, errorReason: 'second' }));
+    assert.deepStrictEqual(store.get('id1099'), entry('id1099', { attempts: 2, lastAttemptAt: 5_000, errorReason: 'second' }));
+    assert.deepStrictEqual(store.get('archived'), entry('archived', { state: 'archive' }));
+    assert.strictEqual(store.recordAttempt(['archived', 'missing'], 6_000, 'third'), 0);
+    // Recorded without being counted
+    assert.strictEqual(store.recordAttempt(['id0'], 7_000, 'retried without end', false), 1);
+    assert.deepStrictEqual(store.get('id0'), entry('id0', { attempts: 1, lastAttemptAt: 7_000, errorReason: 'retried without end' }));
+  });
+
+  it('should keep the attempts of entries moved to error, and start them over when moved back to the cache', () => {
+    store.insert(entry('a'));
+    store.insert(entry('b'));
+    store.recordAttempt(['a', 'b'], 4_000, 'send error');
+
+    store.moveTo(['a'], 'error', 5_000);
+    store.moveTo(['b'], 'error', 5_000, 'altered');
+    assert.deepStrictEqual(
+      store.get('a'),
+      entry('a', { state: 'error', stateChangedAt: 5_000, attempts: 1, lastAttemptAt: 4_000, errorReason: 'send error' })
+    );
+    assert.deepStrictEqual(
+      store.get('b'),
+      entry('b', { state: 'error', stateChangedAt: 5_000, attempts: 1, lastAttemptAt: 4_000, errorReason: 'altered' })
+    );
+
+    store.moveTo(['a'], 'archive', 6_000);
+    assert.deepStrictEqual(store.get('a'), entry('a', { state: 'archive', stateChangedAt: 6_000, attempts: 1, lastAttemptAt: 4_000 }));
+    store.moveTo(['a', 'b'], 'cache', 7_000);
+    assert.deepStrictEqual(store.get('a'), entry('a', { stateChangedAt: 7_000 }));
+    assert.deepStrictEqual(store.get('b'), entry('b', { stateChangedAt: 7_000 }));
   });
 
   it('should remove entries, by chunks', () => {

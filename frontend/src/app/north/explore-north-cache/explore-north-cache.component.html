@@ -64,6 +64,7 @@
         @if (cacheContent(); as cacheContent) {
           <oi-cache-explore
             [cacheContent]="cacheContent"
+            [transformerNames]="transformerNames()"
             [entity]="{ id: northConnector.id, type: 'north' }"
             [state]="state"
             (updateCommand)="updateCacheContent($event)"

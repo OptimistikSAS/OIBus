@@ -3337,6 +3337,10 @@
     "file-date": "创建日期",
     "filename": "文件名",
     "file-size": "大小",
+    "transformer": "转换器",
+    "attempts": "发送失败次数",
+    "error-reason": "错误",
+    "last-attempt": "最近一次尝试于 {{ date }}：{{ error }}",
     "cache": {
       "title": "缓存文件夹",
       "title-empty": "缓存文件夹（空）",

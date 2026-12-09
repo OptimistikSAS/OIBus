@@ -30,6 +30,7 @@
 <oi-cache-content
   id="cache"
   cacheType="cache"
+  [transformerNames]="transformerNames()"
   [cacheContentFiles]="localResult().cache"
   [size]="localResult().metrics.currentCacheSize"
   (operation)="handleOperation($event)"
@@ -38,6 +39,7 @@
 <oi-cache-content
   id="error"
   cacheType="error"
+  [transformerNames]="transformerNames()"
   [cacheContentFiles]="localResult().error"
   [size]="localResult().metrics.currentErrorSize"
   (operation)="handleOperation($event)"
@@ -46,6 +48,7 @@
 <oi-cache-content
   id="archive"
   cacheType="archive"
+  [transformerNames]="transformerNames()"
   [cacheContentFiles]="localResult().archive"
   [size]="localResult().metrics.currentArchiveSize"
   (operation)="handleOperation($event)"

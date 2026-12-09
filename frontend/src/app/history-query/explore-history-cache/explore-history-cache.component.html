@@ -63,6 +63,7 @@
         @if (cacheContent(); as cacheContent) {
           <oi-cache-explore
             [cacheContent]="cacheContent"
+            [transformerNames]="transformerNames()"
             [entity]="{ id: historyQuery.id, type: 'history' }"
             [state]="state"
             (updateCommand)="updateCacheContent($event)"

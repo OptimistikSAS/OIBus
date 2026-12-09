@@ -131,7 +131,10 @@ describe('North cache migration v4.0.0_1', () => {
         stateChangedAt: createdAtMs,
         dataSourceId: 'south1',
         dataSourceName: 'South 1',
-        errorReason: null
+        errorReason: null,
+        attempts: 0,
+        lastAttemptAt: null,
+        transformerId: null
       },
       {
         id: `${timeId(createdAtMs)}errored00001`,
@@ -146,7 +149,10 @@ describe('North cache migration v4.0.0_1', () => {
         stateChangedAt: movedAt.getTime(),
         dataSourceId: null,
         dataSourceName: null,
-        errorReason: null
+        errorReason: null,
+        attempts: 0,
+        lastAttemptAt: null,
+        transformerId: null
       },
       {
         id: `${timeId(createdAtMs)}archived0001`,
@@ -160,7 +166,10 @@ describe('North cache migration v4.0.0_1', () => {
         stateChangedAt: movedAt.getTime(),
         dataSourceId: null,
         dataSourceName: null,
-        errorReason: null
+        errorReason: null,
+        attempts: 0,
+        lastAttemptAt: null,
+        transformerId: null
       }
     ]);
     assert.deepStrictEqual((await fs.readdir(path.join(cacheFolder, 'content'))).sort(), [
