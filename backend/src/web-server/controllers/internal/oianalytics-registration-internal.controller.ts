@@ -1,9 +1,9 @@
 import { Body, Controller, Get, Hidden, Post, Query, Request, Route, SuccessResponse } from '@tsoa/runtime';
 
 import type { RegistrationSettingsCommandDTO } from '../../../../shared/model/api/engine.model';
-import type { ServerTrustStateDTO, TrustServerIdentityCommandDTO } from '../../../../shared/model/api/server-identity.model';
 import type { OIBusConnectionTestResult } from '../../../../shared/model/domain/engine.model';
 import type { PresentedServerIdentity, ServerIdentity } from '../../../../shared/model/domain/server-identity.model';
+import type { ServerTrustStateDTO, TrustServerIdentityCommandDTO } from '../../../../shared/model/internal/server-identity.model';
 
 import { OIBusTestingError, OIBusValidationError } from '../../../model/types';
 import { toServerTrustStateDTO } from '../../../service/server-trust.utils';

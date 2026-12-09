@@ -5,7 +5,6 @@
  */
 import { CertificateCommandDTO, CertificateDTO } from '@oibus/shared/api/certificate.model';
 import {
-  DataFlowLinkDTO,
   EngineGeneralCommandDTO,
   EngineLoggerCommandDTO,
   EngineProxyCommandDTO,
@@ -22,17 +21,9 @@ import {
   HistoryQueryItemCommandDTO,
   HistoryQueryLightDTO
 } from '@oibus/shared/api/history-query.model';
-import {
-  EngineMetricsPeriodDTO,
-  HistoryQueryMetricsPeriodDTO,
-  LogCountsPeriodDTO,
-  MetricsHistoryDTO,
-  NorthMetricsPeriodDTO,
-  SouthMetricsPeriodDTO
-} from '@oibus/shared/api/metrics-history.model';
 import { NorthConnectorCommandDTO, NorthConnectorDTO, NorthConnectorLightDTO } from '@oibus/shared/api/north-connector.model';
 import { ScanModeCommandDTO, ScanModeDTO } from '@oibus/shared/api/scan-mode.model';
-import { ServerIdentityReviewDTO, ServerTrustStateDTO, TrustedServerIdentityDTO } from '@oibus/shared/api/server-identity.model';
+import { TrustedServerIdentityDTO } from '@oibus/shared/api/server-identity.model';
 import {
   SouthConnectorCommandDTO,
   SouthConnectorDTO,
@@ -50,6 +41,16 @@ import {
   SshHostKeyServerIdentityDetails,
   X509ServerIdentityDetails
 } from '@oibus/shared/domain/server-identity.model';
+import { DataFlowLinkDTO } from '@oibus/shared/internal/engine.model';
+import {
+  EngineMetricsPeriodDTO,
+  HistoryQueryMetricsPeriodDTO,
+  LogCountsPeriodDTO,
+  MetricsHistoryDTO,
+  NorthMetricsPeriodDTO,
+  SouthMetricsPeriodDTO
+} from '@oibus/shared/internal/metrics-history.model';
+import { ServerIdentityReviewDTO, ServerTrustStateDTO } from '@oibus/shared/internal/server-identity.model';
 import { OIBusCommandDTO } from '@oibus/shared/oia/command.model';
 
 const DATE_1 = '2020-03-15T00:00:00.000Z';

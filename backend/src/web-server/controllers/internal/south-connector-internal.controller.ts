@@ -18,14 +18,10 @@ import {
 } from '@tsoa/runtime';
 
 import type { ConfigurationWorkflowCommandDTO, WorkflowPreviewResultDTO } from '../../../../shared/model/api/configuration-workflow.model';
-import type { ServerTrustStateDTO, TrustServerIdentityCommandDTO } from '../../../../shared/model/api/server-identity.model';
 import type {
   SouthConnectorItemCommandDTO,
   SouthConnectorItemDTO,
-  SouthConnectorItemTestResult,
-  SouthExploreBrowseCommand,
-  SouthExploreBrowseResult,
-  SouthExploreStartResult
+  SouthConnectorItemTestResult
 } from '../../../../shared/model/api/south-connector.model';
 import type { OIBusRecord } from '../../../../shared/model/common/content.model';
 import type { OIBusSouthType, SouthConnectorManifest, SouthType } from '../../../../shared/model/connector/south-manifest.model';
@@ -33,6 +29,12 @@ import type { SouthItemSettings, SouthSettings } from '../../../../shared/model/
 import type { OIBusConnectionTestResult } from '../../../../shared/model/domain/engine.model';
 import type { PresentedServerIdentity } from '../../../../shared/model/domain/server-identity.model';
 import type { SouthConnectorItemTestingSettings } from '../../../../shared/model/domain/south-connector.model';
+import type { ServerTrustStateDTO, TrustServerIdentityCommandDTO } from '../../../../shared/model/internal/server-identity.model';
+import type {
+  SouthExploreBrowseCommand,
+  SouthExploreBrowseResult,
+  SouthExploreStartResult
+} from '../../../../shared/model/internal/south-connector.model';
 
 import { OIBusTestingError, OIBusValidationError } from '../../../model/types';
 import { toServerTrustStateDTO } from '../../../service/server-trust.utils';

@@ -5,7 +5,7 @@ import { of } from 'rxjs';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
-import { WorkflowRunDTO } from '@oibus/shared/api/workflow-run.model';
+import { WorkflowRunDTO } from '@oibus/shared/internal/workflow-run.model';
 
 import { provideI18nTesting } from '../../../../i18n/mock-i18n';
 import { buildWorkflow } from '../../../../test/builders';

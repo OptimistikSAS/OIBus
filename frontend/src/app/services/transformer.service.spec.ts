@@ -5,7 +5,8 @@ import { firstValueFrom, Observable } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
 import { SouthConnectorItemTestResult } from '@oibus/shared/api/south-connector.model';
-import { InputTemplate, TransformerTestRequest, TransformerTestResponse } from '@oibus/shared/api/transformer.model';
+import { TransformerTestRequest } from '@oibus/shared/api/transformer.model';
+import { InputTemplate, TransformerTestResponse } from '@oibus/shared/internal/transformer.model';
 
 import { expectHttp } from '../../test/http-testing';
 import testData from '../../test/test-data';

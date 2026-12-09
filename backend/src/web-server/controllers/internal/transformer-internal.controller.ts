@@ -1,16 +1,15 @@
 import { Body, Controller, Get, Hidden, Path, Post, Request, Route } from '@tsoa/runtime';
 
 import type { SouthConnectorItemTestResult } from '../../../../shared/model/api/south-connector.model';
+import type { CustomTransformerCommandDTO, TransformerTestRequest } from '../../../../shared/model/api/transformer.model';
+import type { InputType, TransformerManifest } from '../../../../shared/model/connector/transformer-manifest.model';
+import type { TransformerUsage } from '../../../../shared/model/domain/transformer.model';
 import type {
-  CustomTransformerCommandDTO,
   FieldProcessTestCommandDTO,
   FieldProcessTestResultDTO,
   InputTemplate,
-  TransformerTestRequest,
   TransformerTestResponse
-} from '../../../../shared/model/api/transformer.model';
-import type { InputType, TransformerManifest } from '../../../../shared/model/connector/transformer-manifest.model';
-import type { TransformerUsage } from '../../../../shared/model/domain/transformer.model';
+} from '../../../../shared/model/internal/transformer.model';
 
 import { OIBusTestingError } from '../../../model/types';
 import { testFieldOperations } from '../../../service/field-process.utils';

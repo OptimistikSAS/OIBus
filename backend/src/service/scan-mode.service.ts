@@ -1,8 +1,9 @@
 import { DateTime } from 'luxon';
 
-import type { ScanModeCommandDTO, ScanModeNextExecutionsDTO, ValidatedCronExpression } from '../../shared/model/api/scan-mode.model';
+import type { ScanModeCommandDTO } from '../../shared/model/api/scan-mode.model';
 import type { Instant } from '../../shared/model/common/types';
 import type { ScanModeUsage } from '../../shared/model/domain/scan-mode.model';
+import type { ScanModeNextExecutionsDTO, ValidatedCronExpression } from '../../shared/model/internal/scan-mode.model';
 
 import type DataStreamEngine from '../engine/data-stream-engine';
 import type { ScanMode } from '../model/scan-mode.model';

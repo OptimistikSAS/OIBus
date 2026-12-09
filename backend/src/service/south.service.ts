@@ -11,8 +11,6 @@ import type {
   SouthConnectorLightDTO,
   SouthConnectorListDTO,
   SouthConnectorTypedDTO,
-  SouthExploreBrowseResult,
-  SouthExploreStartResult,
   SouthItemGroupCommandDTO,
   SouthItemGroupDTO,
   SouthItemLastValueResponse
@@ -31,6 +29,7 @@ import type {
   SouthHistoryRecoveryStrategy,
   SouthItemLastValue
 } from '../../shared/model/domain/south-connector.model';
+import type { SouthExploreBrowseResult, SouthExploreStartResult } from '../../shared/model/internal/south-connector.model';
 
 import { encryptionService } from './encryption.service';
 import { southManifestList } from './south-manifests';

@@ -4,23 +4,22 @@ import { inject, Service } from '@angular/core';
 import { Observable, shareReplay, tap } from 'rxjs';
 
 import {
-  DataFlowLinkDTO,
   EngineGeneralCommandDTO,
   EngineLoggerCommandDTO,
-  EngineMemoryDumpDTO,
   EngineProxyCommandDTO,
   EngineSettingsCommandDTO,
   EngineSettingsDTO,
   EngineSettingsUpdateResultDTO,
   EngineTransformationCommandDTO,
   EngineWebServerCommandDTO,
-  HomeMetrics,
   OIBusInfo,
   RegistrationSettingsCommandDTO,
   RegistrationSettingsDTO
 } from '@oibus/shared/api/engine.model';
-import { ServerIdentityReviewDTO, ServerTrustCommandDTO, ServerTrustStateDTO } from '@oibus/shared/api/server-identity.model';
+import { ServerTrustCommandDTO } from '@oibus/shared/api/server-identity.model';
 import { EngineMetrics, OIBusConnectionTestResult } from '@oibus/shared/domain/engine.model';
+import { DataFlowLinkDTO, EngineMemoryDumpDTO, HomeMetrics } from '@oibus/shared/internal/engine.model';
+import { ServerIdentityReviewDTO, ServerTrustStateDTO } from '@oibus/shared/internal/server-identity.model';
 
 import { ignoreErrorUnlessStatusIs } from '../shared/error-interceptor.service';
 import { CertificateService } from './certificate.service';

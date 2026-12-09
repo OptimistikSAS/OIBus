@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
-import { AuditLogDTO } from '@oibus/shared/api/audit.model';
+import { AuditLogDTO } from '@oibus/shared/internal/audit.model';
 
 import { expectHttp } from '../../test/http-testing';
 import { toPage } from '../shared/utils/page.utils';

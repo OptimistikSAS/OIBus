@@ -7,7 +7,7 @@ import type {
   HistoryQueryNorthTypedDTO,
   HistoryQuerySouthTypedDTO
 } from '../../shared/model/api/history-query.model';
-import type { SouthConnectorItemTestResult, SouthExploreStartResult } from '../../shared/model/api/south-connector.model';
+import type { SouthConnectorItemTestResult } from '../../shared/model/api/south-connector.model';
 import type { BaseEntity, GetUserInfo, Page } from '../../shared/model/common/types';
 import type { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
 import type { NorthConnectorManifest, OIBusNorthType } from '../../shared/model/connector/north-manifest.model';
@@ -19,6 +19,7 @@ import { DEFAULT_NORTH_CACHE_QUEUE_LIMITS } from '../../shared/model/domain/engi
 import type { HistoryQueryItemSearchParam } from '../../shared/model/domain/history-query.model';
 import type { PresentedServerIdentity, ServerIdentity, ServerTrustState } from '../../shared/model/domain/server-identity.model';
 import type { SouthConnectorItemTestingSettings } from '../../shared/model/domain/south-connector.model';
+import type { SouthExploreStartResult } from '../../shared/model/internal/south-connector.model';
 
 import type DataStreamEngine from '../engine/data-stream-engine';
 import type { HistoryQueryEntity, HistoryQueryEntityLight, HistoryQueryItemEntity } from '../model/histor-query.model';

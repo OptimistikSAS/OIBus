@@ -6,8 +6,9 @@ import { BehaviorSubject, EMPTY, of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
-import { ScanModeDTO, ScanModeNextExecutionsDTO } from '@oibus/shared/api/scan-mode.model';
+import { ScanModeDTO } from '@oibus/shared/api/scan-mode.model';
 import { ScanModeUsage } from '@oibus/shared/domain/scan-mode.model';
+import { ScanModeNextExecutionsDTO } from '@oibus/shared/internal/scan-mode.model';
 
 import { provideI18nTesting } from '../../../i18n/mock-i18n';
 import testData from '../../../test/test-data';

@@ -4,8 +4,8 @@ import { RouterLink } from '@angular/router';
 
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 
-import { ServerTrustStateDTO } from '@oibus/shared/api/server-identity.model';
 import { PresentedServerIdentity } from '@oibus/shared/domain/server-identity.model';
+import { ServerTrustStateDTO } from '@oibus/shared/internal/server-identity.model';
 
 import { DatetimePipe } from '../../datetime.pipe';
 import { ServerIdentityComponent } from '../server-identity/server-identity.component';

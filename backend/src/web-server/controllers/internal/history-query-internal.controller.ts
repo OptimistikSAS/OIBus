@@ -18,14 +18,7 @@ import {
 } from '@tsoa/runtime';
 
 import type { HistoryQueryItemCommandDTO, HistoryQueryItemDTO } from '../../../../shared/model/api/history-query.model';
-import type { ServerTrustStateDTO, TrustServerIdentityCommandDTO } from '../../../../shared/model/api/server-identity.model';
-import type {
-  SouthConnectorItemCommandDTO,
-  SouthConnectorItemTestResult,
-  SouthExploreBrowseCommand,
-  SouthExploreBrowseResult,
-  SouthExploreStartResult
-} from '../../../../shared/model/api/south-connector.model';
+import type { SouthConnectorItemCommandDTO, SouthConnectorItemTestResult } from '../../../../shared/model/api/south-connector.model';
 import type { OIBusNorthType } from '../../../../shared/model/connector/north-manifest.model';
 import type { NorthSettings } from '../../../../shared/model/connector/north-settings.model';
 import type { OIBusSouthType } from '../../../../shared/model/connector/south-manifest.model';
@@ -39,6 +32,12 @@ import type {
 } from '../../../../shared/model/domain/engine.model';
 import type { PresentedServerIdentity } from '../../../../shared/model/domain/server-identity.model';
 import type { SouthConnectorItemTestingSettings } from '../../../../shared/model/domain/south-connector.model';
+import type { ServerTrustStateDTO, TrustServerIdentityCommandDTO } from '../../../../shared/model/internal/server-identity.model';
+import type {
+  SouthExploreBrowseCommand,
+  SouthExploreBrowseResult,
+  SouthExploreStartResult
+} from '../../../../shared/model/internal/south-connector.model';
 
 import { OIBusTestingError, OIBusValidationError } from '../../../model/types';
 import type HistoryQueryService from '../../../service/history-query.service';

@@ -24,7 +24,7 @@
     "start": "rimraf ./dist/backend/src/migration && tsc --sourceMap --project tsconfig.app.json && pnpm run start:backend",
     "start:backend": "node ./dist/backend/src/index.js --config ../data-folder",
     "generate:config-transfer-fixture": "tsx src/tests/config-transfer-fixtures/generate-fixture.ts",
-    "generate:openapi": "tsoa spec-and-routes && eslint shared/model/ src/web-server/routes.ts --cache --fix && prettier --write shared/model/",
+    "generate:openapi": "tsoa spec-and-routes && node scripts/prune-openapi.mjs && eslint shared/model/ src/web-server/routes.ts --cache --fix && prettier --write shared/model/",
     "generate:settings-interface": "tsx src/settings-interface.generator.ts && pnpm run generate:openapi",
     "test": "node scripts/run-tests.mjs",
     "lint": "eslint src/ shared/model/ --cache && prettier --check \"src/**/*.ts\" \"shared/model/**/*.ts\"",

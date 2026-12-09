@@ -1,8 +1,9 @@
 import { Body, Controller, Get, Hidden, Post, Query, Request, Route, SuccessResponse } from '@tsoa/runtime';
 
-import type { DataFlowLinkDTO, EngineMemoryDumpDTO, EngineProxyCommandDTO, HomeMetrics } from '../../../../shared/model/api/engine.model';
-import type { ServerIdentityReviewDTO } from '../../../../shared/model/api/server-identity.model';
+import type { EngineProxyCommandDTO } from '../../../../shared/model/api/engine.model';
 import type { EngineMetrics, OIBusConnectionTestResult } from '../../../../shared/model/domain/engine.model';
+import type { DataFlowLinkDTO, EngineMemoryDumpDTO, HomeMetrics } from '../../../../shared/model/internal/engine.model';
+import type { ServerIdentityReviewDTO } from '../../../../shared/model/internal/server-identity.model';
 
 import { OIBusTestingError, OIBusValidationError } from '../../../model/types';
 import type { CustomExpressRequest } from '../../express';

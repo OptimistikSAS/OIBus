@@ -5,19 +5,14 @@ import type {
   AuthTokenDuration,
   CommandPermission,
   ContentEndpointSettings,
-  DataFolderType,
-  EngineMetrics,
   EngineTransformationSettings,
-  NorthConnectorMetrics,
   RegistrationCommandPermissions,
   RegistrationStatus,
-  SouthConnectorMetrics,
   WebServerHttpsSettings,
   WebServerProtocol
 } from '../domain/engine.model';
 import type { LogLevel, LogRetention } from '../domain/logs.model';
 import type { ServerCertificateValidation } from '../domain/server-identity.model';
-import type { DataSourceType } from '../domain/transformer.model';
 import type { ServerTrustCommandDTO } from './server-identity.model';
 
 /**
@@ -929,18 +924,6 @@ export interface EngineSettingsUpdateResultDTO {
 }
 
 /**
- * Memory dump result Data Transfer Object.
- * Returned after a heap snapshot has been written in the OIBus data folder.
- */
-export interface EngineMemoryDumpDTO {
-  /**
-   * The name of the heap snapshot file, written at the root of the OIBus data folder.
-   * @example "oibus-memory-dump-2026-09-28_14-30-00.heapsnapshot"
-   */
-  filename: string;
-}
-
-/**
  * Information about the OIBus instance.
  */
 export interface OIBusInfo {
@@ -1020,120 +1003,3 @@ export interface OIBusInfo {
    */
   ignoreRemoteUpdate: boolean;
 }
-
-/**
- * Home metrics containing metrics for norths, souths, and the engine.
- */
-export interface HomeMetrics {
-  /**
-   * Metrics for north connectors, keyed by connector ID.
-   */
-  norths: Record<string, NorthConnectorMetrics>;
-
-  /**
-   * Metrics for the engine.
-   */
-  engine: EngineMetrics;
-
-  /**
-   * Metrics for south connectors, keyed by connector ID.
-   */
-  souths: Record<string, SouthConnectorMetrics>;
-}
-
-/**
- * A standard transformer of a data flow link, named by its function in the UI
- */
-export interface DataFlowStandardTransformerDTO {
-  /**
-   * The transformer ID
-   * @example "iso"
-   */
-  id: string;
-
-  type: 'standard';
-
-  /**
-   * The function of the standard transformer
-   * @example "iso"
-   */
-  functionName: string;
-}
-
-/**
- * A custom transformer of a data flow link
- */
-export interface DataFlowCustomTransformerDTO {
-  /**
-   * The transformer ID
-   * @example "transformerId"
-   */
-  id: string;
-
-  type: 'custom';
-
-  /**
-   * The name of the custom transformer
-   * @example "My transformer"
-   */
-  name: string;
-}
-
-export type DataFlowTransformerDTO = DataFlowStandardTransformerDTO | DataFlowCustomTransformerDTO;
-
-/**
- * A link of the data flow shown on the home page: the data of a source a north connector takes, through its transformers.
- * A north takes only the data one of its transformers applies to, so there is one link per north and source it has a
- * transformer for.
- */
-export interface DataFlowLinkDTO {
-  /**
-   * The north connector taking the data
-   * @example "northId"
-   */
-  northId: string;
-
-  /**
-   * Where the data comes from
-   * @example "south"
-   */
-  sourceType: DataSourceType;
-
-  /**
-   * The south connector the data comes from, null for the other sources
-   * @example "southId"
-   */
-  southId: string | null;
-
-  /**
-   * The transformers of the north applying to the data of this source
-   */
-  transformers: Array<DataFlowTransformerDTO>;
-
-  /**
-   * The number of enabled items of the south whose data the north takes, null for the other sources
-   * @example 12
-   */
-  itemCount: number | null;
-}
-
-export interface CacheMove {
-  action: 'move';
-  source: DataFolderType;
-  destination: DataFolderType;
-  filenames: Array<string>;
-}
-
-export interface CacheRemove {
-  action: 'remove';
-  folder: DataFolderType;
-  filenames: Array<string>;
-}
-
-export interface CacheView {
-  action: 'view';
-  folder: DataFolderType;
-  filename: string;
-}
-
-export type CacheOperation = CacheView | CacheRemove | CacheMove;

@@ -1,6 +1,5 @@
 import { Body, Controller, Get, Hidden, Path, Post, Query, Request, Route, SuccessResponse } from '@tsoa/runtime';
 
-import type { ServerTrustStateDTO, TrustServerIdentityCommandDTO } from '../../../../shared/model/api/server-identity.model';
 import type { NorthConnectorManifest, OIBusNorthCategory, OIBusNorthType } from '../../../../shared/model/connector/north-manifest.model';
 import type { NorthSettings } from '../../../../shared/model/connector/north-settings.model';
 import type {
@@ -11,6 +10,7 @@ import type {
   OIBusConnectionTestResult
 } from '../../../../shared/model/domain/engine.model';
 import type { PresentedServerIdentity } from '../../../../shared/model/domain/server-identity.model';
+import type { ServerTrustStateDTO, TrustServerIdentityCommandDTO } from '../../../../shared/model/internal/server-identity.model';
 
 import { OIBusTestingError, OIBusValidationError } from '../../../model/types';
 import type NorthService from '../../../service/north.service';

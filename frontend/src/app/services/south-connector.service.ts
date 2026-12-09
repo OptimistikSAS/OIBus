@@ -3,7 +3,7 @@ import { inject, Service } from '@angular/core';
 
 import { map, Observable, tap } from 'rxjs';
 
-import { ServerTrustCommandDTO, ServerTrustStateDTO } from '@oibus/shared/api/server-identity.model';
+import { ServerTrustCommandDTO } from '@oibus/shared/api/server-identity.model';
 import {
   SouthConnectorCommandDTO,
   SouthConnectorDTO,
@@ -11,8 +11,6 @@ import {
   SouthConnectorItemDTO,
   SouthConnectorItemTestResult,
   SouthConnectorListDTO,
-  SouthExploreBrowseResult,
-  SouthExploreStartResult,
   SouthItemGroupCommandDTO,
   SouthItemGroupDTO,
   SouthItemLastValueResponse
@@ -24,6 +22,8 @@ import { SouthItemSettings, SouthSettings } from '@oibus/shared/connector/south-
 import { OIBusConnectionTestResult, SouthConnectorMetrics } from '@oibus/shared/domain/engine.model';
 import { PresentedServerIdentity } from '@oibus/shared/domain/server-identity.model';
 import { SouthConnectorItemSearchParam, SouthConnectorItemTestingSettings } from '@oibus/shared/domain/south-connector.model';
+import { ServerTrustStateDTO } from '@oibus/shared/internal/server-identity.model';
+import { SouthExploreBrowseResult, SouthExploreStartResult } from '@oibus/shared/internal/south-connector.model';
 
 import { ignoreErrorUnlessStatusIs, SHOULD_IGNORE_ERROR_PREDICATE } from '../shared/error-interceptor.service';
 import { FormServerTrustService } from '../shared/server-trust/form-server-trust.service';

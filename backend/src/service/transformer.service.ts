@@ -6,13 +6,7 @@ import { Readable } from 'node:stream';
 import { DateTime } from 'luxon';
 
 import type { SouthConnectorItemTestResult } from '../../shared/model/api/south-connector.model';
-import type {
-  CustomTransformerCommandDTO,
-  InputTemplate,
-  TransformerDTO,
-  TransformerTestRequest,
-  TransformerTestResponse
-} from '../../shared/model/api/transformer.model';
+import type { CustomTransformerCommandDTO, TransformerDTO, TransformerTestRequest } from '../../shared/model/api/transformer.model';
 import type { OIBusContent, OIBusPointRecord } from '../../shared/model/common/content.model';
 import type { GetUserInfo, Page } from '../../shared/model/common/types';
 import type { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
@@ -21,6 +15,7 @@ import type { InputType, TransformerManifest } from '../../shared/model/connecto
 import type { CacheMetadata, EngineTransformationSettings } from '../../shared/model/domain/engine.model';
 import { DEFAULT_TRANSFORMATION_SETTINGS, maxCustomTransformerInputSize } from '../../shared/model/domain/engine.model';
 import type { TransformerSearchParam, TransformerUsage } from '../../shared/model/domain/transformer.model';
+import type { InputTemplate, TransformerTestResponse } from '../../shared/model/internal/transformer.model';
 
 import type { CacheMetadataSource } from '../model/engine.model';
 import type { ILogger } from '../model/logger.model';
