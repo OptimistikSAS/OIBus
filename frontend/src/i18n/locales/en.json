@@ -1813,6 +1813,8 @@
             "language": "Language",
             "custom-manifest": "Options",
             "timeout": "Execution timeout",
+            "max-input-size": "Maximum input size",
+            "max-input-size-hint": "The largest file or batch of records given to the code: at most {{ limit }} MiB, half the custom transformer memory set in the engine settings.",
             "select-language": "Select a programming language first.",
             "test": "Test",
             "tooltips": {

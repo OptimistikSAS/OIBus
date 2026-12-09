@@ -390,6 +390,44 @@ describe('4.0.0 config upgrade', () => {
     );
   });
 
+  it('gives the engine the limits of the transformations it had, keeping those already set', () => {
+    const config: JsonObject = { engine: { settings: {} } };
+    upgrade.apply(config);
+    assert.deepStrictEqual(((config.engine as JsonObject).settings as JsonObject).transformation, {
+      largeFileSize: 16,
+      maxConcurrentLargeFiles: 2,
+      maxConcurrentCustomTransformers: 3,
+      customTransformerMemory: 256
+    });
+
+    const transformation = {
+      largeFileSize: 8,
+      maxConcurrentLargeFiles: 1,
+      maxConcurrentCustomTransformers: 1,
+      customTransformerMemory: 64
+    };
+    const set: JsonObject = { engine: { settings: { transformation: { ...transformation } } } };
+    upgrade.apply(set);
+    assert.deepStrictEqual(((set.engine as JsonObject).settings as JsonObject).transformation, transformation);
+  });
+
+  it('gives the custom transformers the largest content they accepted, 64 MiB', () => {
+    const config: JsonObject = {
+      transformers: [
+        { type: 'custom', settings: { name: 'custom' } },
+        { type: 'custom', settings: { name: 'set', maxInputSize: 32 } },
+        { type: 'standard', settings: { functionName: 'record-list-to-file' } }
+      ]
+    };
+
+    upgrade.apply(config);
+
+    assert.deepStrictEqual(
+      (config.transformers as Array<JsonObject>).map(transformer => (transformer.settings as JsonObject).maxInputSize),
+      [64, 32, undefined]
+    );
+  });
+
   it('gives the error and archive folders of the norths and history queries the max size of the cache', () => {
     const caching = (): JsonObject => ({ throttling: { maxSize: 30 }, error: {}, archive: {} });
     const config: JsonObject = {
@@ -1554,7 +1592,7 @@ describe('4.0.0 config upgrade', () => {
           ['setpointToModbus', { functionName: 'record-list-to-modbus', inputType: 'record-list', outputType: 'modbus' }],
           ['setpointToOpcua', { functionName: 'record-list-to-opcua', inputType: 'record-list', outputType: 'opcua' }],
           ['recordListToMqtt', { functionName: 'record-list-to-mqtt', inputType: 'record-list', outputType: 'mqtt' }],
-          ['custom', { name: 'custom', inputType: 'record-list', outputType: 'record-list' }]
+          ['custom', { name: 'custom', inputType: 'record-list', outputType: 'record-list', maxInputSize: 64 }]
         ]
       );
       assert.strictEqual(((config.transformers as Array<JsonObject>)[1].manifest as JsonObject).key, 'options');
@@ -1813,7 +1851,12 @@ describe('4.0.0 config upgrade', () => {
         outputType: 'oianalytics'
       });
       assert.strictEqual((transformers[1].manifest as JsonObject).key, 'options');
-      assert.deepStrictEqual(transformers[2].settings, { name: 'custom', inputType: 'record-list', outputType: 'record-list' });
+      assert.deepStrictEqual(transformers[2].settings, {
+        name: 'custom',
+        inputType: 'record-list',
+        outputType: 'record-list',
+        maxInputSize: 64
+      });
 
       const [l1, l2, l3] = ((config.northConnectors as Array<JsonObject>)[0].settings as JsonObject).transformers as Array<JsonObject>;
       assert.deepStrictEqual(l1.options, { ...csvFileOptions, filename: 'sql.csv' });

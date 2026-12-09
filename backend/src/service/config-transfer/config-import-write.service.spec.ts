@@ -10,6 +10,7 @@ import type {
 import type { ConfigExportDTO } from '../../../shared/model/oia/config-transfer.model';
 
 import { version as currentVersion } from '../../../package.json';
+import type { CustomTransformer } from '../../model/transformer.model';
 import CertificateRepository from '../../repository/config/certificate.repository';
 import ConfigurationWorkflowRepository from '../../repository/config/configuration-workflow.repository';
 import EngineRepository from '../../repository/config/engine.repository';
@@ -439,6 +440,36 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
     await service.importConfiguration(envelope, importerId());
 
     assert.deepStrictEqual(engineRepository.get()!.transformation, beforeEngine.transformation);
+  });
+
+  it('imports the maximum input size of the custom transformers', async () => {
+    const envelope = cloneEnvelope();
+    const customEntry = envelope.config.transformers.find(transformer => transformer.type === 'custom')!;
+    (customEntry.settings as { maxInputSize?: number }).maxInputSize = 32;
+
+    await service.importConfiguration(envelope, importerId());
+
+    assert.strictEqual((transformerRepository.findById(customEntry.oIBusInternalId) as CustomTransformer).maxInputSize, 32);
+  });
+
+  it('gives the custom transformers without maximum input size the default, within half the custom transformer memory', async () => {
+    const envelope = cloneEnvelope();
+    const customEntries = envelope.config.transformers.filter(transformer => transformer.type === 'custom');
+    for (const customEntry of customEntries) {
+      delete (customEntry.settings as { maxInputSize?: number }).maxInputSize;
+    }
+    envelope.config.engine.settings.transformation = {
+      largeFileSize: 16,
+      maxConcurrentLargeFiles: 2,
+      maxConcurrentCustomTransformers: 3,
+      customTransformerMemory: 100
+    };
+
+    await service.importConfiguration(envelope, importerId());
+
+    for (const customEntry of customEntries) {
+      assert.strictEqual((transformerRepository.findById(customEntry.oIBusInternalId) as CustomTransformer).maxInputSize, 50);
+    }
   });
 
   it('imports the https settings disabled, and redirects to http when the local web server served https', async () => {

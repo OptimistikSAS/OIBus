@@ -75,6 +75,7 @@ import type { TrustCertificate } from './oia/oianalytics-registration.service';
 import type { StoreTrustSettings } from './server-trust.utils';
 import { testConnectionWithServerIdentity, trustFormIdentityInStore } from './server-trust.utils';
 import type SouthService from './south.service';
+import type TransformerService from './transformer.service';
 import { applyTransformationSettings } from './transformer.service';
 import type UserService from './user.service';
 import { AddressAllowList, getOIBusInfo } from './utils';
@@ -122,6 +123,7 @@ export default class OIBusService {
   private southService: SouthService;
   private northService: NorthService;
   private historyQueryService: HistoryQueryService;
+  private transformerService: TransformerService;
   private userService: UserService;
   private engine: DataStreamEngine;
   private readonly ignoreIpFilters: boolean;
@@ -137,6 +139,7 @@ export default class OIBusService {
     southService: SouthService,
     northService: NorthService,
     historyQueryService: HistoryQueryService,
+    transformerService: TransformerService,
     userService: UserService,
     engine: DataStreamEngine,
     ignoreIpFilters: boolean,
@@ -151,6 +154,7 @@ export default class OIBusService {
     this.southService = southService;
     this.northService = northService;
     this.historyQueryService = historyQueryService;
+    this.transformerService = transformerService;
     this.userService = userService;
     this.engine = engine;
     this.ignoreIpFilters = ignoreIpFilters;
@@ -266,6 +270,9 @@ export default class OIBusService {
       oldEngineSettings
     );
     this.assertRemoteAddressStaysAllowed(engineCommand.webServer, remoteAddress);
+    if (engineCommand.transformation.customTransformerMemory !== oldEngineSettings.transformation.customTransformerMemory) {
+      this.transformerService.assertCustomTransformersFit(engineCommand.transformation.customTransformerMemory);
+    }
     this.assertWebServerCanStart(oldEngineSettings.webServer, engineCommand.webServer);
     this.assertProxyServerCanStart(engineCommand.proxyServer);
 
@@ -323,6 +330,7 @@ export default class OIBusService {
    */
   async updateEngineTransformation(command: EngineTransformationCommandDTO, updatedBy: string): Promise<void> {
     await this.validator.validate(engineTransformationSchema, command);
+    this.transformerService.assertCustomTransformersFit(command.customTransformerMemory);
     this.engineRepository.updateTransformation(toEngineTransformationCommand(command), updatedBy);
     applyTransformationSettings(this.getEngineSettings().transformation);
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();

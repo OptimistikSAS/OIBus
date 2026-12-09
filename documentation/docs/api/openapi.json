@@ -1362,6 +1362,12 @@
 						"description": "The maximum execution time for the custom code in milliseconds.",
 						"example": 2000
 					},
+					"maxInputSize": {
+						"type": "number",
+						"format": "double",
+						"description": "The largest content (file or batch of records) given to the custom code, in MiB: a larger one is refused. At most half\nthe memory of the sandbox of a custom transformer, set in the transformation settings of the engine.",
+						"example": 64
+					},
 					"createdBy": {
 						"$ref": "#/components/schemas/UserInfo",
 						"description": "The user who created the transformer. Only present for custom transformers."
@@ -1392,6 +1398,7 @@
 					"customCode",
 					"language",
 					"timeout",
+					"maxInputSize",
 					"createdBy",
 					"updatedBy",
 					"createdAt",
@@ -1610,6 +1617,12 @@
 						"format": "double",
 						"description": "The maximum execution time for the custom code in milliseconds.",
 						"example": 2000
+					},
+					"maxInputSize": {
+						"type": "number",
+						"format": "double",
+						"description": "The largest content (file or batch of records) given to the custom code, in MiB: a larger one is refused. At most half\nthe memory of the sandbox of a custom transformer, set in the transformation settings of the engine. When omitted, a\nnew transformer gets 64 MiB (or half the memory of the sandbox if lower), an existing one keeps its own.",
+						"example": 64
 					}
 				},
 				"required": [

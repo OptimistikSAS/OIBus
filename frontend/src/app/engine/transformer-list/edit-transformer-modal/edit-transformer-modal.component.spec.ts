@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 
 import { provideI18nTesting } from '../../../../i18n/mock-i18n';
+import { buildEngineSettings } from '../../../../test/builders';
 import testData from '../../../../test/test-data';
 import { createMock, MockObject } from '../../../../test/vitest-create-mock';
 import { EngineService } from '../../../services/engine.service';
@@ -25,6 +26,8 @@ class EditTransformerModalComponentTester {
   readonly inputType = this.root.getByLabelText('Input', { exact: true });
   readonly outputType = this.root.getByLabelText('Output', { exact: true });
   readonly language = this.root.getByLabelText('Language');
+  readonly maxInputSize = this.root.getByLabelText('Maximum input size');
+  readonly maxInputSizeHint = this.root.getByCss('#max-input-size-hint');
   readonly languageDisclaimer = this.root.getByText('Select a programming language first.');
   readonly editor = this.root.getByCss('#custom-code .cm-content');
   readonly testPanel = this.root.getByCss('oi-transformer-test');
@@ -37,6 +40,7 @@ describe('EditTransformerModalComponent', () => {
   let transformerService: MockObject<TransformerService>;
   let confirmationService: MockObject<ConfirmationService>;
   let unsavedChangesConfirmationService: MockObject<UnsavedChangesConfirmationService>;
+  let engineService: MockObject<EngineService>;
   const transformer = testData.transformers.customList[0];
 
   beforeEach(() => {
@@ -44,8 +48,10 @@ describe('EditTransformerModalComponent', () => {
     transformerService = createMock(TransformerService);
     confirmationService = createMock(ConfirmationService);
     unsavedChangesConfirmationService = createMock(UnsavedChangesConfirmationService);
-    const engineService = createMock(EngineService);
+    engineService = createMock(EngineService);
     engineService.getInfo.mockReturnValue(of(testData.engine.oIBusInfo));
+    // A custom transformer memory of 256 MiB: contents of 128 MiB at most
+    engineService.getEngineSettings.mockReturnValue(of(buildEngineSettings()));
 
     transformerService.getInputTemplate.mockReturnValue(of({ type: 'record-list', data: '[]', description: '' }));
     unsavedChangesConfirmationService.confirmUnsavedChanges.mockReturnValue(of(true));
@@ -94,11 +100,35 @@ describe('EditTransformerModalComponent', () => {
         outputType: 'file',
         language: 'typescript',
         timeout: 2000,
+        maxInputSize: 64,
         customCode: expect.stringContaining('function transform(inputData: string'),
         customManifest: expect.objectContaining({ type: 'object', key: 'options', attributes: [] })
       })
     );
     expect(activeModal.close).toHaveBeenCalledWith(createdTransformer);
+  });
+
+  test('should limit the maximum input size to half the custom transformer memory', async () => {
+    const tester = new EditTransformerModalComponentTester();
+    tester.component.prepareForCreation();
+
+    await expect.element(tester.maxInputSize).toHaveValue(64);
+    await expect.element(tester.maxInputSizeHint).toMatchTextContent(/at most 128 MiB/);
+    await tester.maxInputSize.fill('129');
+    await tester.saveButton.click();
+
+    await expect.element(tester.root.getByText(/must be at most 128/)).toBeInTheDocument();
+    expect(transformerService.create).not.toHaveBeenCalled();
+  });
+
+  test('should create a transformer accepting half the custom transformer memory when lower than the default', async () => {
+    engineService.getEngineSettings.mockReturnValue(
+      of(buildEngineSettings({ transformation: { ...buildEngineSettings().transformation, customTransformerMemory: 100 } }))
+    );
+    const tester = new EditTransformerModalComponentTester();
+    tester.component.prepareForCreation();
+
+    await expect.element(tester.maxInputSize).toHaveValue(50);
   });
 
   test('should not save an invalid transformer', async () => {
@@ -120,6 +150,7 @@ describe('EditTransformerModalComponent', () => {
 
     await expect.element(tester.title).toHaveTextContent('Edit a Custom Transformer');
     await expect.element(tester.name).toHaveValue(transformer.name);
+    await expect.element(tester.maxInputSize).toHaveValue(transformer.maxInputSize);
     await expect.element(tester.language).not.toBeInTheDocument();
     await expect.element(tester.editor).toHaveTextContent(transformer.customCode);
     await tester.name.fill('updated');

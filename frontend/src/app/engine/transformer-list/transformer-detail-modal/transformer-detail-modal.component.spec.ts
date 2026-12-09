@@ -43,6 +43,7 @@ describe('TransformerDetailModalComponent', () => {
         ...transformer,
         customCode: 'return input;',
         timeout: 2000,
+        maxInputSize: 32,
         manifest: {
           ...transformer.manifest,
           attributes: [{ ...transformer.manifest, key: 'prefix', type: 'object', attributes: [] }]
@@ -56,6 +57,7 @@ describe('TransformerDetailModalComponent', () => {
 
     await expect.element(tester.root.getByRole('heading', { level: 4 })).toHaveTextContent(transformer.name);
     await expect.element(tester.root.getByCss('#timeout')).toHaveTextContent('2000 ms');
+    await expect.element(tester.root.getByCss('#max-input-size')).toHaveTextContent('32 MiB');
     await expect.element(tester.root.getByCss('#options')).toMatchTextContent('prefix');
     await expect.element(tester.root.getByCss('#code')).toHaveTextContent('return input;');
     await expect.element(tester.root.getByRole('link', { name: 'OIAnalytics' })).toHaveAttribute('href', '/north/northId');

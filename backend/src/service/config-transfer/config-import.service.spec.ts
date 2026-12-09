@@ -405,6 +405,36 @@ describe('Config Import Service', () => {
       assert.deepStrictEqual(error.validationErrors.map(entry => entry.scope).sort(), ['south:folder-scanner', 'south:opcua']);
     });
 
+    it('rejects a custom transformer accepting contents larger than half the imported custom transformer memory', async () => {
+      const file = validFile();
+      file.config.engine.settings.transformation!.customTransformerMemory = 128;
+      const custom = file.config.transformers.find(transformer => transformer.type === 'custom')!;
+      (custom.settings as { maxInputSize?: number }).maxInputSize = 65;
+
+      const error = await rejection(file);
+
+      assert.deepStrictEqual(error.validationErrors, [
+        {
+          scope: 'transformer:custom',
+          entityId: custom.oIBusInternalId,
+          entityName: (custom.settings as { name?: string }).name,
+          message: 'The maximum input size (65 MiB) can not exceed half the custom transformer memory: 64 MiB for 128 MiB'
+        }
+      ]);
+    });
+
+    it('checks the custom transformers against the default memory when the file has no transformation settings', async () => {
+      const file = validFile();
+      delete file.config.engine.settings.transformation;
+      const custom = file.config.transformers.find(transformer => transformer.type === 'custom')!;
+      (custom.settings as { maxInputSize?: number }).maxInputSize = 128;
+
+      await service.validateAndUpgrade(file, CURRENT_VERSION);
+
+      (custom.settings as { maxInputSize?: number }).maxInputSize = 129;
+      assert.strictEqual((await rejection(file)).validationErrors[0].scope, 'transformer:custom');
+    });
+
     it('reports an unknown south connector type', async () => {
       const file = validFile();
       file.config.southConnectors[0].type = 'not-a-real-south-type';

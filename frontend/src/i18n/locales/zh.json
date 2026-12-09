@@ -387,6 +387,8 @@
             "language": "语言",
             "custom-manifest": "选项",
             "timeout": "执行超时",
+            "max-input-size": "最大输入大小",
+            "max-input-size-hint": "交给代码的最大文件或记录批次：最多 {{ limit }} MiB，即引擎设置中自定义转换器内存的一半。",
             "select-language": "请先选择一种编程语言。",
             "test": "测试",
             "tooltips": {

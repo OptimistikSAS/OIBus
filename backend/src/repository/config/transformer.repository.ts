@@ -3,6 +3,7 @@ import type { Database } from 'better-sqlite3';
 import type { Page } from '../../../shared/model/common/types';
 import type { OIBusObjectAttribute } from '../../../shared/model/connector/form.model';
 import type { InputType, OutputType } from '../../../shared/model/connector/transformer-manifest.model';
+import { DEFAULT_CUSTOM_TRANSFORMER_MAX_INPUT_SIZE } from '../../../shared/model/domain/engine.model';
 import type { TransformerLanguage, TransformerSearchParam, TransformerUsage } from '../../../shared/model/domain/transformer.model';
 
 import type { CustomTransformer, StandardTransformer, Transformer } from '../../model/transformer.model';
@@ -35,7 +36,7 @@ export default class TransformerRepository {
   }
 
   list(): Array<Transformer> {
-    const query = `SELECT id, type, input_type, output_type, function_name, name, description, custom_manifest, custom_code, language, timeout, created_by, updated_by, created_at, updated_at FROM ${TRANSFORMERS_TABLE};`;
+    const query = `SELECT id, type, input_type, output_type, function_name, name, description, custom_manifest, custom_code, language, timeout, max_input_size, created_by, updated_by, created_at, updated_at FROM ${TRANSFORMERS_TABLE};`;
     const result = this.database.prepare(query).all();
     return result.map(element => toTransformer(element as Record<string, string>));
   }
@@ -72,7 +73,7 @@ export default class TransformerRepository {
       }
       this.database
         .prepare(
-          `INSERT INTO ${TRANSFORMERS_TABLE} (id, type, input_type, output_type, name, description, custom_manifest, custom_code, language, timeout, created_by, updated_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))`
+          `INSERT INTO ${TRANSFORMERS_TABLE} (id, type, input_type, output_type, name, description, custom_manifest, custom_code, language, timeout, max_input_size, created_by, updated_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))`
         )
         .run(
           transformer.id,
@@ -85,6 +86,7 @@ export default class TransformerRepository {
           transformer.customCode,
           transformer.language,
           transformer.timeout,
+          transformer.maxInputSize,
           transformer.createdBy,
           transformer.updatedBy
         );
@@ -106,7 +108,7 @@ export default class TransformerRepository {
       }
       this.database
         .prepare(
-          `UPDATE ${TRANSFORMERS_TABLE} SET name = ?, description = ?, custom_manifest = ?, custom_code = ?, language = ?, timeout = ?, updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?`
+          `UPDATE ${TRANSFORMERS_TABLE} SET name = ?, description = ?, custom_manifest = ?, custom_code = ?, language = ?, timeout = ?, max_input_size = ?, updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?`
         )
         .run(
           transformer.name,
@@ -115,6 +117,7 @@ export default class TransformerRepository {
           transformer.customCode,
           transformer.language,
           transformer.timeout,
+          transformer.maxInputSize,
           transformer.updatedBy,
           transformer.id
         );
@@ -139,7 +142,7 @@ export default class TransformerRepository {
   }
 
   findById(id: string): Transformer | null {
-    const query = `SELECT id, type, input_type, output_type, function_name, name, description, custom_manifest, custom_code, language, timeout, created_by, updated_by, created_at, updated_at FROM ${TRANSFORMERS_TABLE} WHERE id = ?;`;
+    const query = `SELECT id, type, input_type, output_type, function_name, name, description, custom_manifest, custom_code, language, timeout, max_input_size, created_by, updated_by, created_at, updated_at FROM ${TRANSFORMERS_TABLE} WHERE id = ?;`;
     const result = this.database.prepare(query).get(id);
     if (!result) return null;
 
@@ -147,7 +150,7 @@ export default class TransformerRepository {
   }
 
   findByFunctionName(functionName: string): StandardTransformer | null {
-    const query = `SELECT id, type, input_type, output_type, function_name, custom_manifest, custom_code, language, timeout FROM ${TRANSFORMERS_TABLE} WHERE function_name = ?;`;
+    const query = `SELECT id, type, input_type, output_type, function_name, custom_manifest, custom_code, language, timeout, max_input_size FROM ${TRANSFORMERS_TABLE} WHERE function_name = ?;`;
     const result = this.database.prepare(query).get(functionName);
     if (!result) return null;
 
@@ -180,7 +183,7 @@ export default class TransformerRepository {
     }
 
     const query =
-      `SELECT id, type, input_type, output_type, function_name, name, description, custom_manifest, custom_code, language, timeout, created_by, updated_by, created_at, updated_at FROM ${TRANSFORMERS_TABLE} ${whereClause}` +
+      `SELECT id, type, input_type, output_type, function_name, name, description, custom_manifest, custom_code, language, timeout, max_input_size, created_by, updated_by, created_at, updated_at FROM ${TRANSFORMERS_TABLE} ${whereClause}` +
       ` LIMIT ${PAGE_SIZE} OFFSET ${PAGE_SIZE * page};`;
 
     const results = this.database
@@ -243,6 +246,8 @@ export const toTransformer = (result: Record<string, string>): Transformer => {
       language: result.language as TransformerLanguage,
       customManifest: JSON.parse(result.custom_manifest as string) as OIBusObjectAttribute,
       timeout: Number(result.timeout),
+      // Never null for a custom transformer saved by OIBus: the default rather than a limit of 0 otherwise
+      maxInputSize: result.max_input_size == null ? DEFAULT_CUSTOM_TRANSFORMER_MAX_INPUT_SIZE : Number(result.max_input_size),
       createdBy: result.created_by,
       updatedBy: result.updated_by,
       createdAt: result.created_at,

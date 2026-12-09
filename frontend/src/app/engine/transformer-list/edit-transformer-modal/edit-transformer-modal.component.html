@@ -43,6 +43,30 @@
         </div>
       </div>
 
+      <div class="row">
+        <!-- Maximum input size -->
+        <div class="form-group">
+          <label
+            class="form-label"
+            for="max-input-size"
+            translate="configuration.oibus.manifest.transformers.edit-transformer-modal.max-input-size"
+          ></label>
+          <div class="input-group">
+            <input formControlName="maxInputSize" id="max-input-size" type="number" class="form-control" min="1" />
+            <span class="input-group-text" translate="common.unit.MiB"></span>
+          </div>
+          <val-errors controlName="maxInputSize" />
+          @if (maxInputSizeLimit(); as limit) {
+            <div
+              class="form-text"
+              id="max-input-size-hint"
+              translate="configuration.oibus.manifest.transformers.edit-transformer-modal.max-input-size-hint"
+              [translateParams]="{ limit }"
+            ></div>
+          }
+        </div>
+      </div>
+
       @if (mode() === 'create') {
         <div class="row">
           <!-- Input type -->

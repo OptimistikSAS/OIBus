@@ -540,6 +540,7 @@ export default class ConfigTransferBuilderService {
             inputType: transformer.inputType,
             language: transformer.language,
             timeout: transformer.timeout,
+            maxInputSize: transformer.maxInputSize,
             outputType: transformer.outputType,
             customCode: transformer.customCode
           },
