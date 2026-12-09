@@ -6,6 +6,7 @@ import type {
   EngineGeneralCommandDTO,
   EngineLoggerCommandDTO,
   EngineProxyCommandDTO,
+  EngineTransformationCommandDTO,
   EngineWebServerCommandDTO
 } from '../../../shared/model/api/engine.model';
 import type { HistoryQueryCommandDTO, HistoryQueryItemCommandDTO } from '../../../shared/model/api/history-query.model';
@@ -46,6 +47,7 @@ export const OIANALYTICS_FETCH_COMMAND_TYPES = [
   'update-engine-web-server',
   'update-engine-proxy',
   'update-engine-logger',
+  'update-engine-transformation',
   'import-configuration',
   'open-interactive-session',
   'dump-memory',
@@ -131,6 +133,11 @@ export interface OIAnalyticsFetchUpdateEngineProxyCommandDTO extends BaseOIAnaly
 export interface OIAnalyticsFetchUpdateEngineLoggerCommandDTO extends BaseOIAnalyticsFetchCommandDTO {
   type: 'update-engine-logger';
   commandContent: EngineLoggerCommandDTO;
+}
+
+export interface OIAnalyticsFetchUpdateEngineTransformationCommandDTO extends BaseOIAnalyticsFetchCommandDTO {
+  type: 'update-engine-transformation';
+  commandContent: EngineTransformationCommandDTO;
 }
 
 export interface OIAnalyticsFetchImportConfigurationCommandDTO extends BaseOIAnalyticsFetchCommandDTO {
@@ -438,6 +445,7 @@ export type OIAnalyticsFetchCommandDTO =
   | OIAnalyticsFetchUpdateEngineWebServerCommandDTO
   | OIAnalyticsFetchUpdateEngineProxyCommandDTO
   | OIAnalyticsFetchUpdateEngineLoggerCommandDTO
+  | OIAnalyticsFetchUpdateEngineTransformationCommandDTO
   | OIAnalyticsFetchImportConfigurationCommandDTO
   | OIAnalyticsFetchOpenInteractiveSessionCommandDTO
   | OIAnalyticsFetchDumpMemoryCommandDTO

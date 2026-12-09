@@ -151,6 +151,7 @@ export default class OIAnalyticsCommandRepository {
       case 'update-engine-web-server':
       case 'update-engine-proxy':
       case 'update-engine-logger':
+      case 'update-engine-transformation':
       case 'import-configuration':
       case 'open-interactive-session':
       case 'create-scan-mode':
@@ -483,6 +484,12 @@ export default class OIAnalyticsCommandRepository {
         return {
           ...baseCommandFields(command),
           type: 'update-engine-logger',
+          commandContent: JSON.parse(command.command_content as string)
+        };
+      case 'update-engine-transformation':
+        return {
+          ...baseCommandFields(command),
+          type: 'update-engine-transformation',
           commandContent: JSON.parse(command.command_content as string)
         };
       case 'import-configuration':

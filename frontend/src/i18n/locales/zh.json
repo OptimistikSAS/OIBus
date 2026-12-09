@@ -2966,6 +2966,7 @@
       "update-engine-web-server": "更新引擎 Web 服务器设置",
       "update-engine-proxy": "更新引擎代理设置",
       "update-engine-logger": "更新引擎日志设置",
+      "update-engine-transformation": "更新引擎转换设置",
       "import-configuration": "导入配置",
       "open-interactive-session": "打开交互式会话",
       "dump-memory": "内存转储",

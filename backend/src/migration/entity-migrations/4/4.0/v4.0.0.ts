@@ -967,6 +967,7 @@ const COMMAND_REQUIRED_PERMISSIONS_4_0: Readonly<Record<string, ReadonlyArray<st
   'update-engine-general': ['configureEngine'],
   'update-engine-proxy': ['configureEngine'],
   'update-engine-logger': ['configureEngine'],
+  'update-engine-transformation': ['configureEngine'],
   'create-scan-mode': ['configureDataFlow'],
   'update-scan-mode': ['configureDataFlow'],
   'delete-scan-mode': ['configureDataFlow'],

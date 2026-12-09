@@ -338,6 +338,7 @@
       "update-engine-web-server": "Update engine web server settings",
       "update-engine-proxy": "Update engine proxy settings",
       "update-engine-logger": "Update engine logger settings",
+      "update-engine-transformation": "Update engine transformation settings",
       "import-configuration": "Import configuration",
       "open-interactive-session": "Open interactive session",
       "dump-memory": "Memory dump",
