@@ -93,6 +93,17 @@ export const getAllowedAddressFamily = (address: string): 'ipv4' | 'ipv6' | null
 };
 
 /**
+ * The largest file size limit of the content endpoints, in MiB (1 TiB): a file is written to the disk as it is received.
+ */
+export const CONTENT_ENDPOINT_MAX_FILE_SIZE = 1024 * 1024;
+
+/**
+ * The largest JSON content size limit of the content endpoints, in MiB: a JSON content is held in memory, parsed and
+ * serialized again before it is cached (a JavaScript string cannot hold 512 MiB).
+ */
+export const CONTENT_ENDPOINT_MAX_CONTENT_SIZE = 256;
+
+/**
  * Settings of the content endpoints of the web server (`/api/content`), through which external systems push data to the
  * North connectors.
  */
@@ -108,13 +119,15 @@ export interface ContentEndpointSettings {
    */
   allowedAddresses: Array<AllowedAddress>;
   /**
-   * The largest file accepted by `POST /api/content/file`, in MiB. A larger file is rejected (413).
+   * The largest file accepted by `POST /api/content/file`, in MiB (at most `CONTENT_ENDPOINT_MAX_FILE_SIZE`). A larger
+   * file is rejected (413).
    * @example 1024
    */
   maxFileSize: number;
 
   /**
-   * The largest JSON body accepted by `POST /api/content/content`, in MiB. A larger body is rejected (413).
+   * The largest JSON body accepted by `POST /api/content/content`, in MiB (at most `CONTENT_ENDPOINT_MAX_CONTENT_SIZE`).
+   * A larger body is rejected (413).
    * @example 20
    */
   maxContentSize: number;

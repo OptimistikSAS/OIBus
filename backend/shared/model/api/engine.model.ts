@@ -604,15 +604,15 @@ export interface ContentEndpointCommandDTO {
   allowedAddresses: Array<AllowedAddress>;
 
   /**
-   * The largest file accepted by `POST /api/content/file`, in MiB. When omitted (callers predating this setting), the
-   * current one is kept.
+   * The largest file accepted by `POST /api/content/file`, in MiB, from 1 to 1048576 (1 TiB). When omitted (callers
+   * predating this setting), the current one is kept.
    * @example 1024
    */
   maxFileSize?: number;
 
   /**
-   * The largest JSON body accepted by `POST /api/content/content`, in MiB. When omitted (callers predating this setting),
-   * the current one is kept.
+   * The largest JSON body accepted by `POST /api/content/content`, in MiB, from 1 to 256. When omitted (callers predating
+   * this setting), the current one is kept.
    * @example 20
    */
   maxContentSize?: number;

@@ -11,7 +11,12 @@ import {
 } from '../../../../shared/model/connector/proxy.model';
 import { INPUT_TYPES, OUTPUT_TYPES } from '../../../../shared/model/connector/transformer-manifest.model';
 import { CERTIFICATE_KEY_TYPES, CERTIFICATE_PURPOSES, EC_KEY_SIZES } from '../../../../shared/model/domain/certificate.model';
-import { AUTH_TOKEN_DURATIONS, getAllowedAddressFamily } from '../../../../shared/model/domain/engine.model';
+import {
+  AUTH_TOKEN_DURATIONS,
+  CONTENT_ENDPOINT_MAX_CONTENT_SIZE,
+  CONTENT_ENDPOINT_MAX_FILE_SIZE,
+  getAllowedAddressFamily
+} from '../../../../shared/model/domain/engine.model';
 import type { ScanModeInterval } from '../../../../shared/model/domain/scan-mode.model';
 import { INTERVAL_UNITS, SCAN_MODE_TYPES } from '../../../../shared/model/domain/scan-mode.model';
 import { SERVER_CERTIFICATE_VALIDATIONS } from '../../../../shared/model/domain/server-identity.model';
@@ -197,8 +202,8 @@ const engineWebServerSchema: Joi.ObjectSchema = Joi.object({
     enabled: Joi.boolean().required(),
     allowedAddresses: allowedAddressesSchema.required(),
     // In MiB
-    maxFileSize: Joi.number().integer().min(1).optional(),
-    maxContentSize: Joi.number().integer().min(1).optional()
+    maxFileSize: Joi.number().integer().min(1).max(CONTENT_ENDPOINT_MAX_FILE_SIZE).optional(),
+    maxContentSize: Joi.number().integer().min(1).max(CONTENT_ENDPOINT_MAX_CONTENT_SIZE).optional()
   }).optional()
 });
 

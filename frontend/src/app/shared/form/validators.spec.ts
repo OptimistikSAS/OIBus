@@ -10,6 +10,7 @@ import {
   doMqttTopicsOverlap,
   minIntervalValidator,
   mqttTopicOverlapValidator,
+  positiveInteger,
   singleTrueValidator,
   uniqueFieldNamesValidator,
   validateCsvHeaders,
@@ -81,6 +82,19 @@ describe('validators', () => {
       { value: '(unclosed', expected: { invalidRegex: true } }
     ])('should validate the regex $value', ({ value, expected }) => {
       expect(validRegex(new FormControl(value))).toEqual(expected);
+    });
+  });
+
+  describe('positiveInteger', () => {
+    test.each([
+      { value: 1, expected: null },
+      { value: 1024, expected: null },
+      { value: null, expected: null },
+      { value: 0, expected: { invalidPositiveInteger: true } },
+      { value: -3, expected: { invalidPositiveInteger: true } },
+      { value: 1.5, expected: { invalidPositiveInteger: true } }
+    ])('should validate the number $value', ({ value, expected }) => {
+      expect(positiveInteger(new FormControl(value))).toEqual(expected);
     });
   });
 

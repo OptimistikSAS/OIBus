@@ -70,14 +70,7 @@
               translate="engine.web-server-settings.content-endpoint-max-file-size"
             ></label>
             <div class="input-group">
-              <input
-                formControlName="contentEndpointMaxFileSize"
-                type="number"
-                min="1"
-                step="1"
-                id="content-endpoint-max-file-size"
-                class="form-control"
-              />
+              <input formControlName="contentEndpointMaxFileSize" type="number" id="content-endpoint-max-file-size" class="form-control" />
               <span class="input-group-text" translate="common.unit.MiB"></span>
             </div>
             <val-errors controlName="contentEndpointMaxFileSize" />
@@ -94,8 +87,6 @@
               <input
                 formControlName="contentEndpointMaxContentSize"
                 type="number"
-                min="1"
-                step="1"
                 id="content-endpoint-max-content-size"
                 class="form-control"
               />

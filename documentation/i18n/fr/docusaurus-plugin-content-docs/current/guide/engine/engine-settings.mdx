@@ -70,9 +70,10 @@ les utilisateurs de l'interface web n'envoient pas de contenu.
 Leurs limites de taille, en Mio, se règlent avec eux :
 
 - **Taille maximale d'un fichier** : le plus grand fichier envoyé à `POST /api/content/file`, 1024 Mio (1 Gio) par
-  défaut. Envoyez les fichiers plus grands autrement, par exemple par un dossier scruté par le
+  défaut, au plus 1048576 Mio (1 Tio). Envoyez les fichiers plus grands autrement, par exemple par un dossier scruté par le
   [Folder Scanner](../south-connectors/folder-scanner.mdx).
-- **Taille maximale d'un contenu JSON** : le plus grand JSON envoyé à `POST /api/content/content`, 20 Mio par défaut.
+- **Taille maximale d'un contenu JSON** : le plus grand JSON envoyé à `POST /api/content/content`, 20 Mio par défaut,
+  au plus 256 Mio : le contenu JSON est gardé en mémoire.
 
 Un fichier ou un contenu JSON plus grand est rejeté (HTTP 413). Comme les autres réglages des points d'accès de contenu,
 une modification des limites s'applique aux appels suivants, sans redémarrer le serveur web.

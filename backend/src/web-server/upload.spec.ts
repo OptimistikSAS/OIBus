@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import express from 'express';
 import multer from 'multer';
 
+import { createMock } from '../tests/utils/test-utils';
 import { createUploadMiddleware, MAX_UPLOAD_FILE_SIZE, MEBIBYTE, rejectOversizedUpload, uploadLimitOf } from './upload';
 
 describe('createUploadMiddleware', () => {
@@ -75,8 +76,8 @@ describe('createUploadMiddleware', () => {
   it('should limit the uploads to 1 GiB by default', () => {
     assert.equal(MAX_UPLOAD_FILE_SIZE, 1024 * 1024 * 1024);
     assert.equal(MEBIBYTE, 1024 * 1024);
-    assert.equal(uploadLimitOf({ locals: {} } as express.Response), MAX_UPLOAD_FILE_SIZE);
-    assert.equal(uploadLimitOf({ locals: { maxUploadFileSize: 1024 } } as unknown as express.Response), 1024);
+    assert.equal(uploadLimitOf(createMock<express.Response>({ locals: {} })), MAX_UPLOAD_FILE_SIZE);
+    assert.equal(uploadLimitOf(createMock<express.Response>({ locals: { maxUploadFileSize: 1024 } })), 1024);
   });
 
   it('should apply the default limit to the requests without their own', async () => {

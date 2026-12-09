@@ -191,18 +191,26 @@ describe('EditEngineWebServerModalComponent', () => {
     });
   });
 
-  test('should not save size limits of the content endpoints below 1 MiB', async () => {
-    const tester = new EditEngineWebServerModalTester();
-    tester.initialize(HTTP, { ...CONTENT_ENDPOINT, enabled: true });
+  test.each([
+    { maxFileSize: '0', maxContentSize: '20', error: 'The number must be a positive integer' },
+    { maxFileSize: '1.5', maxContentSize: '20', error: 'The number must be a positive integer' },
+    { maxFileSize: '', maxContentSize: '20', error: 'This field is required' },
+    { maxFileSize: '1048577', maxContentSize: '20', error: 'This field must be at most 1,048,576' },
+    { maxFileSize: '1024', maxContentSize: '257', error: 'This field must be at most 256' }
+  ])(
+    'should not save the size limits $maxFileSize and $maxContentSize of the content endpoints',
+    async ({ maxFileSize, maxContentSize, error }) => {
+      const tester = new EditEngineWebServerModalTester();
+      tester.initialize(HTTP, { ...CONTENT_ENDPOINT, enabled: true });
 
-    await tester.maxFileSize.fill('0');
-    await tester.maxContentSize.fill('');
-    await tester.saveButton.click();
+      await tester.maxFileSize.fill(maxFileSize);
+      await tester.maxContentSize.fill(maxContentSize);
+      await tester.saveButton.click();
 
-    await expect.element(tester.root.getByText('This field must be at least 1')).toBeInTheDocument();
-    await expect.element(tester.root.getByText('This field is required')).toBeInTheDocument();
-    expect(engineService.updateEngineWebServer).not.toHaveBeenCalled();
-  });
+      await expect.element(tester.root.getByText(error)).toBeInTheDocument();
+      expect(engineService.updateEngineWebServer).not.toHaveBeenCalled();
+    }
+  );
 
   test('should edit the addresses allowed on the web server', async () => {
     engineService.updateEngineWebServer.mockReturnValue(of({ needsRedirect: false, newPort: null, newProtocol: null }));

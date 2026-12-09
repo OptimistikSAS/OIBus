@@ -271,18 +271,25 @@ describe('Engine web server validator', () => {
     );
   });
 
-  it('should accept size limits of the content endpoints of at least 1 MiB, in whole MiB', async () => {
+  it('should accept size limits of the content endpoints from 1 MiB to their maximum, in whole MiB', async () => {
     const withLimits = (limits: Record<string, unknown>) => ({
       port: 2223,
       authTokenDuration: '7d',
       contentEndpoint: { enabled: true, allowedAddresses: [], ...limits }
     });
-    await assert.doesNotReject(validator.validate(engineWebServerSchema, withLimits({ maxFileSize: 1, maxContentSize: 4096 })));
+    await assert.doesNotReject(validator.validate(engineWebServerSchema, withLimits({ maxFileSize: 1, maxContentSize: 1 })));
     await assert.rejects(validator.validate(engineWebServerSchema, withLimits({ maxFileSize: 0 })), {
       message: '"contentEndpoint.maxFileSize" must be greater than or equal to 1'
     });
     await assert.rejects(validator.validate(engineWebServerSchema, withLimits({ maxContentSize: 1.5 })), {
       message: '"contentEndpoint.maxContentSize" must be an integer'
+    });
+    await assert.doesNotReject(validator.validate(engineWebServerSchema, withLimits({ maxFileSize: 1024 * 1024, maxContentSize: 256 })));
+    await assert.rejects(validator.validate(engineWebServerSchema, withLimits({ maxFileSize: 1024 * 1024 + 1 })), {
+      message: '"contentEndpoint.maxFileSize" must be less than or equal to 1048576'
+    });
+    await assert.rejects(validator.validate(engineWebServerSchema, withLimits({ maxContentSize: 257 })), {
+      message: '"contentEndpoint.maxContentSize" must be less than or equal to 256'
     });
   });
 
