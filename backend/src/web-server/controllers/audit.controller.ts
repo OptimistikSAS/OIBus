@@ -1,4 +1,4 @@
-import { Controller, Get, Path, Query, Request, Route, Tags } from 'tsoa';
+import { Controller, Get, Path, Query, Request, Route, Tags } from '@tsoa/runtime';
 
 import type { AuditLogDTO } from '../../../shared/model/api/audit.model';
 import type { Page, UserInfo } from '../../../shared/model/common/types';

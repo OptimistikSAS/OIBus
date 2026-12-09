@@ -15,7 +15,7 @@ import {
   SuccessResponse,
   Tags,
   UploadedFile
-} from 'tsoa';
+} from '@tsoa/runtime';
 
 import type { ConfigurationWorkflowCommandDTO, WorkflowPreviewResultDTO } from '../../../shared/model/api/configuration-workflow.model';
 import type { ServerTrustStateDTO, TrustServerIdentityCommandDTO } from '../../../shared/model/api/server-identity.model';

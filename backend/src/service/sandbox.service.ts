@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 
 import ivm from 'isolated-vm';
-import ts from 'typescript';
+import type * as TypeScript from 'typescript';
 
 import type { CacheMetadata } from '../../shared/model/domain/engine.model';
 
@@ -120,6 +120,9 @@ export default class SandboxService {
         if (cached !== undefined) {
           codeToExecute = cached;
         } else {
+          // Loaded on first use only: the compiler is big, and most OIBus never run a TypeScript transformer
+          // eslint-disable-next-line @typescript-eslint/no-require-imports
+          const ts = require('typescript') as typeof TypeScript;
           try {
             const transpileResult = ts.transpileModule(transformer.customCode, {
               compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 }

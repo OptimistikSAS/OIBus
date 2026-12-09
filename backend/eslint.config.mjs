@@ -46,6 +46,13 @@ const DYNAMIC_IMPORT = {
   message: 'Use require() to load a module lazily: the OIBus binary built by pkg cannot run a dynamic import()'
 };
 
+// Each config block setting no-restricted-imports replaces its options for the files it matches: list this path in
+// each of them
+const TSOA_IMPORT = {
+  name: 'tsoa',
+  message: 'Import @tsoa/runtime: the tsoa package also holds its CLI, which brings a second copy of TypeScript into the binary.'
+};
+
 // Export our config array, which is composed together thanks to the defineConfig utility function from eslint
 export default [
   { ignores: ['**/node_modules/', 'dist/'] },
@@ -95,7 +102,7 @@ export default [
           allow: ['trace', 'info', 'warn', 'error', 'table']
         }
       ],
-      'no-restricted-imports': ['error'],
+      'no-restricted-imports': ['error', { paths: [TSOA_IMPORT] }],
       'no-restricted-syntax': ['error', ...FOCUSED_TESTS, DYNAMIC_IMPORT],
       'require-await': 'error'
     }
@@ -165,6 +172,7 @@ export default [
       'no-restricted-imports': [
         'error',
         {
+          paths: [TSOA_IMPORT],
           patterns: [
             {
               regex: allowed.length ? `^(?!\\./|\\.\\./(${allowed.join('|')})/)` : '^(?!\\./)',
@@ -193,6 +201,7 @@ export default [
       'no-restricted-imports': [
         'error',
         {
+          paths: [TSOA_IMPORT],
           patterns: [
             {
               regex: '/shared/model/api/',

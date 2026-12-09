@@ -17,7 +17,7 @@ import type TransformerService from '../../service/transformer.service';
 import type UserService from '../../service/user.service';
 import testData from '../../tests/utils/test-data';
 import type { Mocked } from '../../tests/utils/test-utils';
-import { createMock, createMockServices, fixTsoaModuleResolution, mockModule, reloadModule } from '../../tests/utils/test-utils';
+import { createMock, createMockServices, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type { CustomExpressRequest } from '../express';
 import type { TransformerController as TransformerControllerShape } from './transformer.controller';
 
@@ -35,7 +35,6 @@ const transformerServiceModule = createTransformerServiceModuleMocks();
 let TransformerController: typeof TransformerControllerShape;
 
 before(() => {
-  fixTsoaModuleResolution(nodeRequire);
   mockModule(nodeRequire, '../../service/transformer.service', transformerServiceModule);
   const mod = reloadModule<{ TransformerController: typeof TransformerControllerShape }>(nodeRequire, './transformer.controller');
   TransformerController = mod.TransformerController;

@@ -9,7 +9,7 @@ import type CertificateService from '../../service/certificate.service';
 import type OIAnalyticsRegistrationService from '../../service/oia/oianalytics-registration.service';
 import testData from '../../tests/utils/test-data';
 import type { Mocked } from '../../tests/utils/test-utils';
-import { createMock, createMockServices, fixTsoaModuleResolution, mockModule, reloadModule } from '../../tests/utils/test-utils';
+import { createMock, createMockServices, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type { CustomExpressRequest } from '../express';
 import type { OIAnalyticsRegistrationController as OIAnalyticsRegistrationControllerShape } from './oianalytics-registration.controller';
 
@@ -19,7 +19,6 @@ let mockRegistrationServiceModule: Record<string, ReturnType<typeof mock.fn>>;
 let OIAnalyticsRegistrationController: typeof OIAnalyticsRegistrationControllerShape;
 
 before(() => {
-  fixTsoaModuleResolution(nodeRequire);
   mockRegistrationServiceModule = {
     toOIAnalyticsRegistrationDTO: mock.fn((settings: unknown, getUserInfo: (id: string) => unknown) => {
       getUserInfo('');

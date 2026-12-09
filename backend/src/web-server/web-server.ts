@@ -3,6 +3,7 @@ import * as Http from 'http';
 import * as Https from 'https';
 import path from 'path';
 
+import { ValidateError } from '@tsoa/runtime';
 import bodyParser from 'body-parser';
 import cors from 'cors';
 import express from 'express';
@@ -11,7 +12,6 @@ import type { Express } from 'express-serve-static-core';
 import helmet from 'helmet';
 import Joi from 'joi';
 import multer from 'multer';
-import { ValidateError } from 'tsoa';
 
 import type { SouthExploreErrorResponse } from '../../shared/model/api/south-connector.model';
 

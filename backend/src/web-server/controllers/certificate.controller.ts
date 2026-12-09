@@ -15,7 +15,7 @@ import {
   SuccessResponse,
   Tags,
   UploadedFile
-} from 'tsoa';
+} from '@tsoa/runtime';
 
 import type {
   CertificateCommandDTO,

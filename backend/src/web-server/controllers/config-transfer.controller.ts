@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 
-import { Controller, Get, Post, Request, Route, SuccessResponse, Tags, UploadedFile } from 'tsoa';
+import { Controller, Get, Post, Request, Route, SuccessResponse, Tags, UploadedFile } from '@tsoa/runtime';
 
 import type { ConfigImportPreviewDTO, ConfigImportResponseDTO } from '../../../shared/model/oia/config-transfer.model';
 
