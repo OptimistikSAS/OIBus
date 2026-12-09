@@ -18,7 +18,7 @@ export class ContentController extends Controller {
   /**
    * Uploads a file and adds it to the specified North connector(s) cache.
    * The file will be processed according to the North connector's configuration, and cached under the name sent by the client.
-   * A file larger than 1 GiB is rejected (413).
+   * A file larger than the limit of the web server settings (`contentEndpoint.maxFileSize`, 1 GiB by default) is rejected (413).
    * @summary Inject a file into North connector cache(s) queue
    * @param northId One or more North connector IDs, comma-separated (e.g. `id1,id2`). The file is queued in every listed connector.
    * @param dataSourceId An arbitrary identifier for the external source pushing the file. Used for tracing and logging.
@@ -56,7 +56,8 @@ export class ContentController extends Controller {
    * Adds any JSON content directly to the specified North connector(s) cache queue.
    * The body can be any valid JSON object or array. It is serialized and wrapped as
    * a file held in memory, allowing external systems to push arbitrary data
-   * directly into OIBus for further processing by North connectors.
+   * directly into OIBus for further processing by North connectors. A body larger than the limit of the web server
+   * settings (`contentEndpoint.maxContentSize`, 20 MiB by default) is rejected (413).
    * @summary Inject any JSON content into North connector cache(s) queue
    * @param northId One or more North connector IDs, comma-separated (e.g. `id1,id2`). The content is queued in every listed connector.
    * @param dataSourceId An arbitrary identifier for the external source pushing the content. Used for tracing and logging.

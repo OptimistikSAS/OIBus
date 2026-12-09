@@ -38,6 +38,7 @@ import { createTestCertificate } from '../tests/utils/certificate-utils';
 import testData from '../tests/utils/test-data';
 import type { Mocked } from '../tests/utils/test-utils';
 import { createMock, mockModule, reloadModule } from '../tests/utils/test-utils';
+import { MEBIBYTE } from './upload';
 import type WebServerClass from './web-server';
 
 const nodeRequire = require;
@@ -99,6 +100,7 @@ describe('WebServer', () => {
   let WebServer: typeof WebServerClass;
   let webServer: WebServerClass;
   let oIBusService: Mocked<OIBusService>;
+  let userService: Mocked<UserService>;
   let loggerMock: PinoLogger;
   let uploadFolder: string;
 
@@ -130,6 +132,13 @@ describe('WebServer', () => {
         // Stores its upload with the multer middleware given by the web server, and tells where
         app.post('/test-upload', opts.multer.single('file'), (req, res) => {
           res.json({ path: req.file!.path, originalname: req.file!.originalname });
+        });
+        // The content endpoints, which tell what they received
+        app.post('/api/content/file', opts.multer.single('file'), (req, res) => {
+          res.json({ size: req.file!.size });
+        });
+        app.post('/api/content/content', (req, res) => {
+          res.json({ length: (req.body as { content: string }).content.length });
         });
         app.get('/test-multer-file-size', (_req, _res, next) => next(new multer.MulterError('LIMIT_FILE_SIZE', 'file')));
         app.get('/test-multer-unexpected-file', (_req, _res, next) => next(new multer.MulterError('LIMIT_UNEXPECTED_FILE', 'other')));
@@ -176,7 +185,7 @@ describe('WebServer', () => {
       createMock<CertificateService>(),
       createMock<LogService>(),
       createMock<MetricsHistoryReadService>(),
-      createMock<UserService>(),
+      userService,
       createMock<OIAnalyticsRegistrationService>(),
       createMock<OIAnalyticsCommandService>(),
       oIBusService,
@@ -196,6 +205,11 @@ describe('WebServer', () => {
 
   beforeEach(() => {
     oIBusService = createMock<OIBusService>({ loggerEvent: new EventEmitter(), webServerChangeEvent: new EventEmitter() });
+    // Authenticates any user with a password
+    userService = createMock<UserService>();
+    userService.verifyPassword.mock.mockImplementation(async () => true);
+    userService.getHashedPasswordByLogin.mock.mockImplementation(() => 'hashed-password');
+    userService.findByLogin.mock.mockImplementation(() => testData.users.list[0]);
     loggerMock = new PinoLogger();
 
     webServer = buildWebServer(TEST_PORT);
@@ -237,7 +251,7 @@ describe('WebServer', () => {
     await webServer.init();
     oIBusService.webServerChangeEvent.emit('access-updated', {
       ...testData.engine.settings.webServer,
-      contentEndpoint: { enabled: false, allowedAddresses: [] }
+      contentEndpoint: { ...testData.engine.settings.webServer.contentEndpoint, enabled: false }
     });
 
     const res = await fetch(`http://localhost:${TEST_PORT}/api/content/content?northId=n1&dataSourceId=ds`, { method: 'POST' });
@@ -255,6 +269,112 @@ describe('WebServer', () => {
     const res = await fetch(`http://localhost:${TEST_PORT}/api/content/content?northId=n1&dataSourceId=ds`, { method: 'POST' });
 
     assert.equal(res.status, 401);
+  });
+
+  describe('size limits of the content endpoints', () => {
+    const authorization = `Basic ${Buffer.from('admin:password').toString('base64')}`;
+    // Each test has its own port: the connections closed by a rejected upload are not reused by the next tests
+    let localPort: number;
+    let localServer: WebServerClass;
+
+    afterEach(async () => {
+      await localServer.stop();
+    });
+
+    const startServer = async (port: number) => {
+      localPort = port;
+      localServer = buildWebServer(port);
+      await localServer.init();
+      return mock.method(localServer, 'stop');
+    };
+    const withLimits = (maxFileSize: number, maxContentSize: number) => ({
+      ...testData.engine.settings.webServer,
+      port: localPort,
+      contentEndpoint: { enabled: true, allowedAddresses: [], maxFileSize, maxContentSize }
+    });
+    const postFile = async (route: string, size: number) => {
+      const form = new FormData();
+      form.append('file', new Blob(['x'.repeat(size)]), 'data.csv');
+      const response = await fetch(`http://localhost:${localPort}${route}`, { method: 'POST', headers: { authorization }, body: form });
+      return { status: response.status, body: await response.json() };
+    };
+    const postContent = async (route: string, size: number) => {
+      const response = await fetch(`http://localhost:${localPort}${route}`, {
+        method: 'POST',
+        headers: { authorization, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: 'x'.repeat(size) })
+      });
+      return { status: response.status, body: await response.json() };
+    };
+    // The answer to a file upload announcing `contentLength` bytes, without sending any of them
+    const announceFile = (contentLength: number) =>
+      new Promise<{ status: number; body: unknown }>((resolve, reject) => {
+        const request = http.request({
+          host: 'localhost',
+          port: localPort,
+          path: '/api/content/file?northId=n1&dataSourceId=ds',
+          method: 'POST',
+          headers: { authorization, 'Content-Type': 'multipart/form-data; boundary=x', 'Content-Length': contentLength }
+        });
+        request.on('response', response => {
+          let body = '';
+          response.on('data', chunk => (body += chunk));
+          response.on('end', () => {
+            request.destroy();
+            resolve({ status: response.statusCode!, body: JSON.parse(body) });
+          });
+        });
+        request.on('error', reject);
+        request.flushHeaders();
+      });
+
+    it('should reject a file larger than the limit of the settings, changed without restarting', async () => {
+      const stop = await startServer(TEST_PORT + 40);
+      oIBusService.webServerChangeEvent.emit('access-updated', withLimits(1, 20));
+      const tooLarge = (limit: number) => ({ status: 413, body: { message: `The file is larger than the limit of ${limit} bytes` } });
+
+      // Rejected by multer once the limit is reached
+      assert.deepEqual(await postFile('/api/content/file', MEBIBYTE + 1), tooLarge(MEBIBYTE));
+      // Rejected from its announced length, before it is read
+      assert.deepEqual(await announceFile(3 * MEBIBYTE), tooLarge(MEBIBYTE));
+      assert.deepEqual(await postFile('/api/content/file', MEBIBYTE), { status: 200, body: { size: MEBIBYTE } });
+      // The other uploads keep their own limit
+      assert.equal((await postFile('/test-upload', 2 * MEBIBYTE)).status, 200);
+
+      oIBusService.webServerChangeEvent.emit('access-updated', withLimits(3, 20));
+
+      assert.deepEqual(await postFile('/api/content/file', 2 * MEBIBYTE), { status: 200, body: { size: 2 * MEBIBYTE } });
+      assert.deepEqual(await announceFile(5 * MEBIBYTE), tooLarge(3 * MEBIBYTE));
+      assert.strictEqual(stop.mock.calls.length, 0);
+    });
+
+    it('should reject a JSON body larger than the limit of the settings, changed without restarting', async () => {
+      const stop = await startServer(TEST_PORT + 41);
+      oIBusService.webServerChangeEvent.emit('access-updated', withLimits(1024, 1));
+
+      assert.deepEqual(await postContent('/api/content/content', 1.5 * MEBIBYTE), {
+        status: 413,
+        body: { message: 'The request body is larger than the limit of 1048576 bytes' }
+      });
+      // The rest of the API keeps its own limit (the route only takes a file)
+      assert.notEqual((await postContent('/test-upload', 1.5 * MEBIBYTE)).status, 413);
+
+      oIBusService.webServerChangeEvent.emit('access-updated', withLimits(1024, 2));
+
+      assert.deepEqual(await postContent('/api/content/content', 1.5 * MEBIBYTE), { status: 200, body: { length: 1.5 * MEBIBYTE } });
+      assert.strictEqual(stop.mock.calls.length, 0);
+    });
+
+    it('should apply the limits of the settings it starts with', async () => {
+      await startServer(TEST_PORT + 42);
+
+      // testData: 512 MiB for a file, 50 MiB for a JSON body
+      assert.equal((await postContent('/api/content/content', 30 * MEBIBYTE)).status, 200);
+      assert.deepEqual(await announceFile(600 * MEBIBYTE), {
+        status: 413,
+        body: { message: `The file is larger than the limit of ${512 * MEBIBYTE} bytes` }
+      });
+    });
   });
 
   it('should stop and restart when webServerChangeEvent fires', async () => {

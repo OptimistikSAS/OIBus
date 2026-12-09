@@ -107,6 +107,17 @@ export interface ContentEndpointSettings {
    * The remote addresses allowed to push data. They are checked instead of the ones of the web server.
    */
   allowedAddresses: Array<AllowedAddress>;
+  /**
+   * The largest file accepted by `POST /api/content/file`, in MiB. A larger file is rejected (413).
+   * @example 1024
+   */
+  maxFileSize: number;
+
+  /**
+   * The largest JSON body accepted by `POST /api/content/content`, in MiB. A larger body is rejected (413).
+   * @example 20
+   */
+  maxContentSize: number;
 }
 
 /**

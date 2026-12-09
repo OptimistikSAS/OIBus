@@ -140,7 +140,13 @@ describe('NorthTransformersComponent', () => {
     engineService = createMock(EngineService);
     const settings = buildEngineSettings();
     engineService.getEngineSettings.mockReturnValue(
-      of({ ...settings, webServer: { ...settings.webServer, contentEndpoint: { enabled: true, allowedAddresses: [] } } })
+      of({
+        ...settings,
+        webServer: {
+          ...settings.webServer,
+          contentEndpoint: { enabled: true, allowedAddresses: [], maxFileSize: 1024, maxContentSize: 20 }
+        }
+      })
     );
     engineService.getRegistrationSettings.mockReturnValue(of(testData.oIAnalytics.registration.completed));
 

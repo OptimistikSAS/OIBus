@@ -24385,8 +24385,8 @@
 				"type": "object",
 				"additionalProperties": false
 			},
-			"ContentEndpointSettings": {
-				"description": "Settings of the content endpoints of the web server (`/api/content`), through which external systems push data to the\nNorth connectors.",
+			"ContentEndpointCommandDTO": {
+				"description": "The content endpoint settings of the engine web server command.",
 				"properties": {
 					"enabled": {
 						"type": "boolean",
@@ -24399,6 +24399,18 @@
 						},
 						"type": "array",
 						"description": "The remote addresses allowed to push data. They are checked instead of the ones of the web server."
+					},
+					"maxFileSize": {
+						"type": "number",
+						"format": "double",
+						"description": "The largest file accepted by `POST /api/content/file`, in MiB. When omitted (callers predating this setting), the\ncurrent one is kept.",
+						"example": 1024
+					},
+					"maxContentSize": {
+						"type": "number",
+						"format": "double",
+						"description": "The largest JSON body accepted by `POST /api/content/content`, in MiB. When omitted (callers predating this setting),\nthe current one is kept.",
+						"example": 20
 					}
 				},
 				"required": [
@@ -24434,7 +24446,7 @@
 						"description": "The remote addresses allowed to reach the web interface and the API (the content endpoints excepted). When omitted\n(callers predating this setting), the current ones are kept."
 					},
 					"contentEndpoint": {
-						"$ref": "#/components/schemas/ContentEndpointSettings",
+						"$ref": "#/components/schemas/ContentEndpointCommandDTO",
 						"description": "The content endpoints settings. When omitted (callers predating this setting), the current ones are kept."
 					}
 				},
@@ -50338,6 +50350,43 @@
 				"type": "object",
 				"additionalProperties": false
 			},
+			"ContentEndpointSettings": {
+				"description": "Settings of the content endpoints of the web server (`/api/content`), through which external systems push data to the\nNorth connectors.",
+				"properties": {
+					"enabled": {
+						"type": "boolean",
+						"description": "Whether the content endpoints accept data.",
+						"example": false
+					},
+					"allowedAddresses": {
+						"items": {
+							"$ref": "#/components/schemas/AllowedAddress"
+						},
+						"type": "array",
+						"description": "The remote addresses allowed to push data. They are checked instead of the ones of the web server."
+					},
+					"maxFileSize": {
+						"type": "number",
+						"format": "double",
+						"description": "The largest file accepted by `POST /api/content/file`, in MiB. A larger file is rejected (413).",
+						"example": 1024
+					},
+					"maxContentSize": {
+						"type": "number",
+						"format": "double",
+						"description": "The largest JSON body accepted by `POST /api/content/content`, in MiB. A larger body is rejected (413).",
+						"example": 20
+					}
+				},
+				"required": [
+					"enabled",
+					"allowedAddresses",
+					"maxFileSize",
+					"maxContentSize"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
 			"EngineSettingsDTO": {
 				"description": "Engine settings Data Transfer Object.\nRepresents the configuration settings for the engine.",
 				"properties": {
@@ -59759,7 +59808,7 @@
 						"description": "No Content"
 					}
 				},
-				"description": "Uploads a file and adds it to the specified North connector(s) cache.\nThe file will be processed according to the North connector's configuration, and cached under the name sent by the client.\nA file larger than 1 GiB is rejected (413).",
+				"description": "Uploads a file and adds it to the specified North connector(s) cache.\nThe file will be processed according to the North connector's configuration, and cached under the name sent by the client.\nA file larger than the limit of the web server settings (`contentEndpoint.maxFileSize`, 1 GiB by default) is rejected (413).",
 				"summary": "Inject a file into North connector cache(s) queue",
 				"tags": [
 					"Content"
@@ -59814,7 +59863,7 @@
 						"description": "No Content"
 					}
 				},
-				"description": "Adds any JSON content directly to the specified North connector(s) cache queue.\nThe body can be any valid JSON object or array. It is serialized and wrapped as\na file held in memory, allowing external systems to push arbitrary data\ndirectly into OIBus for further processing by North connectors.",
+				"description": "Adds any JSON content directly to the specified North connector(s) cache queue.\nThe body can be any valid JSON object or array. It is serialized and wrapped as\na file held in memory, allowing external systems to push arbitrary data\ndirectly into OIBus for further processing by North connectors. A body larger than the limit of the web server\nsettings (`contentEndpoint.maxContentSize`, 20 MiB by default) is rejected (413).",
 				"summary": "Inject any JSON content into North connector cache(s) queue",
 				"tags": [
 					"Content"

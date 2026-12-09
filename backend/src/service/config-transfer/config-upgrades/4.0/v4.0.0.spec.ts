@@ -206,7 +206,7 @@ describe('4.0.0 config upgrade', () => {
     assert.deepStrictEqual(settings.webServer, {
       port: 2223,
       allowedAddresses: expected,
-      contentEndpoint: { enabled: true, allowedAddresses: expected }
+      contentEndpoint: { enabled: true, allowedAddresses: expected, maxFileSize: 1024, maxContentSize: 20 }
     });
     assert.deepStrictEqual(settings.proxyServer, {
       enabled: false,

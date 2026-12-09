@@ -195,7 +195,10 @@ const engineWebServerSchema: Joi.ObjectSchema = Joi.object({
   allowedAddresses: allowedAddressesSchema.optional(),
   contentEndpoint: Joi.object({
     enabled: Joi.boolean().required(),
-    allowedAddresses: allowedAddressesSchema.required()
+    allowedAddresses: allowedAddressesSchema.required(),
+    // In MiB
+    maxFileSize: Joi.number().integer().min(1).optional(),
+    maxContentSize: Joi.number().integer().min(1).optional()
   }).optional()
 });
 

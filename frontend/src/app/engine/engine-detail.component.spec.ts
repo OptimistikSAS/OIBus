@@ -244,7 +244,10 @@ describe('EngineDetailComponent', () => {
     engineService.getEngineSettings.mockReturnValue(
       of(
         buildEngineSettings({
-          webServer: { ...engineSettings.webServer, contentEndpoint: { enabled: true, allowedAddresses: [] } }
+          webServer: {
+            ...engineSettings.webServer,
+            contentEndpoint: { enabled: true, allowedAddresses: [], maxFileSize: 1024, maxContentSize: 20 }
+          }
         })
       )
     );
@@ -352,7 +355,12 @@ describe('EngineDetailComponent', () => {
               { address: '192.168.1.0/24', description: 'Plant' },
               { address: 'fd00::/8', description: '' }
             ],
-            contentEndpoint: { enabled: true, allowedAddresses: [{ address: '10.0.0.12', description: 'MES' }] }
+            contentEndpoint: {
+              enabled: true,
+              allowedAddresses: [{ address: '10.0.0.12', description: 'MES' }],
+              maxFileSize: 1024,
+              maxContentSize: 20
+            }
           },
           proxyServer: { ...engineSettings.proxyServer, allowedAddresses: [{ address: '192.168.2.0/24', description: 'Devices' }] }
         })
@@ -364,6 +372,8 @@ describe('EngineDetailComponent', () => {
     await expect.element(tester.root.getByText('192.168.1.0/24')).toHaveAttribute('title', 'Plant');
     await expect.element(tester.root.getByCss('#content-endpoint')).toHaveTextContent('Enabled');
     await expect.element(tester.root.getByCss('#content-endpoint-allowed-addresses')).toHaveTextContent('10.0.0.12');
+    await expect.element(tester.root.getByCss('#content-endpoint-max-file-size')).toHaveTextContent('1024 MiB');
+    await expect.element(tester.root.getByCss('#content-endpoint-max-content-size')).toHaveTextContent('20 MiB');
     await expect.element(tester.root.getByCss('#proxy-allowed-addresses')).toHaveTextContent('192.168.2.0/24');
   });
 

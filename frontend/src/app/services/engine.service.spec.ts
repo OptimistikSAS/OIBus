@@ -47,7 +47,7 @@ const engineSettings: EngineSettingsDTO = {
     ...engineCommand.webServer,
     https: buildEngineSettings().webServer.https,
     allowedAddresses: [],
-    contentEndpoint: { enabled: false, allowedAddresses: [] }
+    contentEndpoint: { enabled: false, allowedAddresses: [], maxFileSize: 1024, maxContentSize: 20 }
   },
   proxyServer: {
     enabled: true,

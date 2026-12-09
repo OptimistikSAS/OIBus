@@ -308,6 +308,8 @@ const createEngineSettings = async (database: knex.Knex, engineSettings: EngineS
       allowed_addresses: JSON.stringify(engineSettings.webServer.allowedAddresses),
       enable_content_endpoint: +engineSettings.webServer.contentEndpoint.enabled,
       content_endpoint_allowed_addresses: JSON.stringify(engineSettings.webServer.contentEndpoint.allowedAddresses),
+      content_endpoint_max_file_size: engineSettings.webServer.contentEndpoint.maxFileSize,
+      content_endpoint_max_content_size: engineSettings.webServer.contentEndpoint.maxContentSize,
       log_console_level: engineSettings.logger.console.level,
       log_file_level: engineSettings.logger.file.level,
       log_file_max_file_size: engineSettings.logger.file.maxFileSize,

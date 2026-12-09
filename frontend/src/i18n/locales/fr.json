@@ -2344,6 +2344,9 @@
       "content-endpoint-hint": "Permet à des systèmes externes d'envoyer des fichiers et du contenu JSON aux Norths via l'API OIBus (/api/content). Désactivés, ces appels sont rejetés et l'API OIBus n'est pas proposée comme source des transformateurs.",
       "content-endpoint-allowed-addresses": "Autorisées sur les points d'accès de contenu",
       "content-endpoint-allowed-addresses-hint": "Les adresses distantes autorisées à envoyer du contenu, vérifiées à la place de celles du serveur web. Les connexions locales sont toujours autorisées.",
+      "content-endpoint-max-file-size": "Taille maximale d'un fichier",
+      "content-endpoint-max-content-size": "Taille maximale d'un contenu JSON",
+      "content-endpoint-size-hint": "Un fichier (POST /api/content/file) ou un contenu JSON (POST /api/content/content) plus grand est rejeté. Les modifications s'appliquent aux appels suivants.",
       "allowed-addresses-hint": "Les adresses distantes autorisées à accéder à l'interface web et à l'API d'OIBus, hors points d'accès de contenu. Les connexions locales sont toujours autorisées. Une adresse est une adresse IP (192.168.1.10) ou une plage en notation CIDR (192.168.1.0/24, fd00::/8).",
       "protocol": "Protocole"
     },
@@ -4033,6 +4036,7 @@
       "s": "s",
       "hr": "h",
       "MB": "Mo",
+      "MiB": "Mio",
       "days": "jours"
     },
     "tooltips": {

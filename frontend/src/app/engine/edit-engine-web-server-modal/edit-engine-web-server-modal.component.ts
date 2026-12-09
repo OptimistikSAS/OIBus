@@ -75,7 +75,10 @@ export class EditEngineWebServerModalComponent {
     certificateId: [null as string | null, Validators.required],
     allowedAddresses: allowedAddressesForm(this.fb),
     contentEndpointEnabled: [false as boolean],
-    contentEndpointAllowedAddresses: allowedAddressesForm(this.fb)
+    contentEndpointAllowedAddresses: allowedAddressesForm(this.fb),
+    // In MiB
+    contentEndpointMaxFileSize: [1024 as number | null, [Validators.required, Validators.min(1)]],
+    contentEndpointMaxContentSize: [20 as number | null, [Validators.required, Validators.min(1)]]
   });
 
   /** Signals of the controls showing fields, for the template (the form is also patched by `initialize()`) */
@@ -100,7 +103,9 @@ export class EditEngineWebServerModalComponent {
       authTokenDuration: settings.webServer.authTokenDuration,
       httpsEnabled: https.enabled,
       certificateId: https.certificateId,
-      contentEndpointEnabled: settings.webServer.contentEndpoint.enabled
+      contentEndpointEnabled: settings.webServer.contentEndpoint.enabled,
+      contentEndpointMaxFileSize: settings.webServer.contentEndpoint.maxFileSize,
+      contentEndpointMaxContentSize: settings.webServer.contentEndpoint.maxContentSize
     });
     setAllowedAddresses(this.fb, this.form.controls.allowedAddresses, settings.webServer.allowedAddresses);
     setAllowedAddresses(this.fb, this.form.controls.contentEndpointAllowedAddresses, settings.webServer.contentEndpoint.allowedAddresses);
@@ -118,13 +123,16 @@ export class EditEngineWebServerModalComponent {
     }
   }
 
-  /** The addresses allowed on the content endpoints are kept, but only validated when they are enabled */
+  /** The addresses allowed on the content endpoints and their size limits are kept, but only validated when they are enabled */
   private updateContentEndpointControls() {
-    const { contentEndpointEnabled, contentEndpointAllowedAddresses } = this.form.controls;
-    if (contentEndpointEnabled.value) {
-      contentEndpointAllowedAddresses.enable();
-    } else {
-      contentEndpointAllowedAddresses.disable();
+    const { contentEndpointEnabled, contentEndpointAllowedAddresses, contentEndpointMaxFileSize, contentEndpointMaxContentSize } =
+      this.form.controls;
+    for (const control of [contentEndpointAllowedAddresses, contentEndpointMaxFileSize, contentEndpointMaxContentSize]) {
+      if (contentEndpointEnabled.value) {
+        control.enable();
+      } else {
+        control.disable();
+      }
     }
   }
 
@@ -132,7 +140,15 @@ export class EditEngineWebServerModalComponent {
     if (!this.form.valid) {
       return;
     }
-    const { port, authTokenDuration, httpsEnabled, certificateId, contentEndpointEnabled } = this.form.getRawValue();
+    const {
+      port,
+      authTokenDuration,
+      httpsEnabled,
+      certificateId,
+      contentEndpointEnabled,
+      contentEndpointMaxFileSize,
+      contentEndpointMaxContentSize
+    } = this.form.getRawValue();
     this.engineService
       .updateEngineWebServer({
         port: port!,
@@ -141,7 +157,9 @@ export class EditEngineWebServerModalComponent {
         allowedAddresses: toAllowedAddresses(this.form.controls.allowedAddresses),
         contentEndpoint: {
           enabled: contentEndpointEnabled,
-          allowedAddresses: toAllowedAddresses(this.form.controls.contentEndpointAllowedAddresses)
+          allowedAddresses: toAllowedAddresses(this.form.controls.contentEndpointAllowedAddresses),
+          maxFileSize: contentEndpointMaxFileSize!,
+          maxContentSize: contentEndpointMaxContentSize!
         }
       })
       .subscribe(result => {

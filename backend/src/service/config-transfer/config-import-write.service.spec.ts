@@ -373,7 +373,12 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
 
   it('imports the allowed addresses and the content endpoint settings', async () => {
     const envelope = cloneEnvelope();
-    const contentEndpoint = { enabled: true, allowedAddresses: [{ address: '10.0.0.12', description: 'MES' }] };
+    const contentEndpoint = {
+      enabled: true,
+      allowedAddresses: [{ address: '10.0.0.12', description: 'MES' }],
+      maxFileSize: 256,
+      maxContentSize: 8
+    };
     envelope.config.engine.settings.webServer = {
       ...envelope.config.engine.settings.webServer,
       allowedAddresses: [{ address: '192.168.10.0/24', description: 'Imported' }],
@@ -390,6 +395,25 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
     assert.deepStrictEqual(engine.webServer.allowedAddresses, [{ address: '192.168.10.0/24', description: 'Imported' }]);
     assert.deepStrictEqual(engine.webServer.contentEndpoint, contentEndpoint);
     assert.deepStrictEqual(engine.proxyServer.allowedAddresses, [{ address: 'fd00::/8', description: 'Devices' }]);
+  });
+
+  it('keeps the local size limits of the content endpoints when the configuration has none', async () => {
+    const beforeEngine = engineRepository.get()!;
+    const envelope = cloneEnvelope();
+    envelope.config.engine.settings.webServer = {
+      ...envelope.config.engine.settings.webServer,
+      contentEndpoint: { enabled: true, allowedAddresses: [] }
+    };
+
+    await service.importConfiguration(envelope, importerId());
+
+    const engine = engineRepository.get()!;
+    assert.deepStrictEqual(engine.webServer.contentEndpoint, {
+      enabled: true,
+      allowedAddresses: [],
+      maxFileSize: beforeEngine.webServer.contentEndpoint.maxFileSize,
+      maxContentSize: beforeEngine.webServer.contentEndpoint.maxContentSize
+    });
   });
 
   it('imports the https settings disabled, and redirects to http when the local web server served https', async () => {

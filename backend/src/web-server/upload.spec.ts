@@ -9,23 +9,43 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import express from 'express';
 import multer from 'multer';
 
-import { createUploadMiddleware, MAX_UPLOAD_FILE_SIZE, rejectOversizedUpload } from './upload';
+import { createUploadMiddleware, MAX_UPLOAD_FILE_SIZE, MEBIBYTE, rejectOversizedUpload, uploadLimitOf } from './upload';
 
 describe('createUploadMiddleware', () => {
   let uploadFolder: string;
   let server: http.Server;
   let url: string;
   let port: number;
+  // The limit of the requests, read for each of them: 1 KiB, to test it without sending 1 GiB
+  let limit: number;
 
   beforeEach(async () => {
+    limit = 1024;
     uploadFolder = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'oibus-upload-spec-')), 'uploads');
     const app = express();
-    // A limit of 1 KiB, to test it without sending 1 GiB
-    app.post('/upload', createUploadMiddleware(uploadFolder, 1024).single('file'), (req, res) => {
+    const upload = createUploadMiddleware(uploadFolder);
+    const checkLimit = rejectOversizedUpload(() => limit);
+    app.post('/upload', checkLimit, upload.single('file'), (req, res) => {
       res.json({ path: req.file!.path, originalname: req.file!.originalname, content: fs.readFileSync(req.file!.path, 'utf8') });
     });
-    app.post('/checked', rejectOversizedUpload(1024), (_req, res) => {
+    app.post('/checked', checkLimit, (_req, res) => {
       res.json({ checked: true });
+    });
+    // Without a limit set for the request: the default one
+    app.post('/default-limit', upload.single('file'), (req, res) => {
+      res.json({ size: req.file!.size });
+    });
+    app.post('/array', checkLimit, upload.array('file', 2), (req, res) => {
+      res.json({ files: (req.files as Array<Express.Multer.File>).length });
+    });
+    app.post('/fields', checkLimit, upload.fields([{ name: 'file', maxCount: 1 }]), (req, res) => {
+      res.json({ files: (req.files as Record<string, Array<Express.Multer.File>>).file.length });
+    });
+    app.post('/any', checkLimit, upload.any(), (req, res) => {
+      res.json({ files: (req.files as Array<Express.Multer.File>).length });
+    });
+    app.post('/none', checkLimit, upload.none(), (req, res) => {
+      res.json({ body: req.body });
     });
     app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
       res.status(500).json({ code: err instanceof multer.MulterError ? err.code : null });
@@ -54,6 +74,42 @@ describe('createUploadMiddleware', () => {
 
   it('should limit the uploads to 1 GiB by default', () => {
     assert.equal(MAX_UPLOAD_FILE_SIZE, 1024 * 1024 * 1024);
+    assert.equal(MEBIBYTE, 1024 * 1024);
+    assert.equal(uploadLimitOf({ locals: {} } as express.Response), MAX_UPLOAD_FILE_SIZE);
+    assert.equal(uploadLimitOf({ locals: { maxUploadFileSize: 1024 } } as unknown as express.Response), 1024);
+  });
+
+  it('should apply the default limit to the requests without their own', async () => {
+    const form = new FormData();
+    form.append('file', new Blob(['x'.repeat(2048)]), 'data.csv');
+    const response = await fetch(`http://127.0.0.1:${port}/default-limit`, { method: 'POST', body: form });
+
+    assert.deepEqual({ status: response.status, body: await response.json() }, { status: 200, body: { size: 2048 } });
+  });
+
+  it('should read the limit for each request', async () => {
+    assert.deepEqual(await upload('x'.repeat(1025)), { status: 500, body: { code: 'LIMIT_FILE_SIZE' } });
+
+    limit = 2048;
+    const result = await upload('x'.repeat(1025));
+
+    assert.equal(result.status, 200);
+    assert.equal(result.body.content.length, 1025);
+  });
+
+  it('should give the multer middlewares of each kind', async () => {
+    const post = async (route: string, withFile: boolean) => {
+      const form = new FormData();
+      form.append('name', 'value');
+      if (withFile) form.append('file', new Blob(['content']), 'data.csv');
+      const response = await fetch(`http://127.0.0.1:${port}${route}`, { method: 'POST', body: form });
+      return response.json();
+    };
+
+    assert.deepEqual(await post('/array', true), { files: 1 });
+    assert.deepEqual(await post('/fields', true), { files: 1 });
+    assert.deepEqual(await post('/any', true), { files: 1 });
+    assert.deepEqual(await post('/none', false), { body: { name: 'value' } });
   });
 
   it('should store each upload in its folder under a random name, keeping the name sent by the client', async () => {

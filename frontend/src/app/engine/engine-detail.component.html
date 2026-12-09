@@ -315,6 +315,20 @@
                     }
                   </dd>
                 </div>
+                @if (settings.webServer.contentEndpoint.enabled) {
+                  <div class="oi-summary-entry">
+                    <dt translate="engine.web-server-settings.content-endpoint-max-file-size"></dt>
+                    <dd id="content-endpoint-max-file-size">
+                      {{ settings.webServer.contentEndpoint.maxFileSize }} {{ 'common.unit.MiB' | translate }}
+                    </dd>
+                  </div>
+                  <div class="oi-summary-entry">
+                    <dt translate="engine.web-server-settings.content-endpoint-max-content-size"></dt>
+                    <dd id="content-endpoint-max-content-size">
+                      {{ settings.webServer.contentEndpoint.maxContentSize }} {{ 'common.unit.MiB' | translate }}
+                    </dd>
+                  </div>
+                }
                 @if (settings.webServer.contentEndpoint.enabled && settings.webServer.contentEndpoint.allowedAddresses.length) {
                   <div class="oi-summary-entry">
                     <dt translate="engine.web-server-settings.content-endpoint-allowed-addresses"></dt>

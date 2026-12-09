@@ -74,7 +74,7 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
 - REST、OIAnalytics、Amazon S3、Azure Blob 和 Azure Data Explorer 连接器，以及 OIBus 在 OIAnalytics 的注册，使用标准验证
   或根据证书存储中的受信任的证书（证书颁发机构，或代理本身的证书）验证
   [**`https://` 代理**](./advanced/oibus-security.md#https-proxy)的证书。
-- 可以禁用 OIBus API 的[**内容端点**](./engine/engine-settings.mdx#content-endpoints)（`/api/content`）。
+- 可以禁用 OIBus API 的[**内容端点**](./engine/engine-settings.mdx#content-endpoints)（`/api/content`），其大小限制（默认文件 1 GiB、JSON 内容 20 MiB）在 Web 服务器设置中设置。
 - IP 过滤器被[**允许的地址**](./engine/allowed-addresses.mdx)取代，每个服务各有一个列表：Web 服务器、内容端点和代理服务器。
   地址可以是 IP 地址或 CIDR 范围（`192.168.1.0/24`），当 Web 服务器设置会将保存它们的用户锁定在外时，这些设置会被拒绝。
 - 引擎有了[**描述**](./engine/engine-settings.mdx#description)。

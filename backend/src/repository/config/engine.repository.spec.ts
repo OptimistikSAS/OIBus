@@ -422,7 +422,12 @@ describe('EngineRepository with empty database', () => {
       });
       // Only the local connections are allowed, and the content endpoints are disabled
       assert.deepStrictEqual(result.webServer.allowedAddresses, []);
-      assert.deepStrictEqual(result.webServer.contentEndpoint, { enabled: false, allowedAddresses: [] });
+      assert.deepStrictEqual(result.webServer.contentEndpoint, {
+        enabled: false,
+        allowedAddresses: [],
+        maxFileSize: 1024,
+        maxContentSize: 20
+      });
       assert.deepStrictEqual(result.proxyServer.allowedAddresses, []);
       assert.strictEqual(result.proxyServer.enabled, false);
       assert.strictEqual(result.proxyServer.port, 9000);

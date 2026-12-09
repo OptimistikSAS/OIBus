@@ -1556,7 +1556,9 @@ const engineSettings: EngineSettings = {
     allowedAddresses: [{ address: '192.168.1.0/24', description: 'Plant network' }],
     contentEndpoint: {
       enabled: true,
-      allowedAddresses: [{ address: '10.0.0.12', description: 'MES' }]
+      allowedAddresses: [{ address: '10.0.0.12', description: 'MES' }],
+      maxFileSize: 512,
+      maxContentSize: 50
     }
   },
   proxyServer: {
@@ -1628,7 +1630,9 @@ const engineWebServerCommand: EngineWebServerCommandDTO = {
   allowedAddresses: [{ address: '192.168.1.0/24', description: 'Plant network' }],
   contentEndpoint: {
     enabled: false,
-    allowedAddresses: []
+    allowedAddresses: [],
+    maxFileSize: 256,
+    maxContentSize: 10
   }
 };
 const engineProxyCommand: EngineProxyCommandDTO = {

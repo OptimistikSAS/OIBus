@@ -827,7 +827,9 @@ export const toEngineSettingsDTO = (engineSettings: EngineSettings, getUserInfo:
       allowedAddresses: engineSettings.webServer.allowedAddresses.map(allowed => ({ ...allowed })),
       contentEndpoint: {
         enabled: engineSettings.webServer.contentEndpoint.enabled,
-        allowedAddresses: engineSettings.webServer.contentEndpoint.allowedAddresses.map(allowed => ({ ...allowed }))
+        allowedAddresses: engineSettings.webServer.contentEndpoint.allowedAddresses.map(allowed => ({ ...allowed })),
+        maxFileSize: engineSettings.webServer.contentEndpoint.maxFileSize,
+        maxContentSize: engineSettings.webServer.contentEndpoint.maxContentSize
       }
     },
     proxyServer: {

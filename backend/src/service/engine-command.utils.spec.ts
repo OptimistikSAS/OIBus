@@ -29,7 +29,12 @@ describe('engine-command utils', () => {
             authTokenDuration: '7d',
             https: { enabled: true, certificateId: 'certificateId' },
             allowedAddresses: [{ address: ' 10.0.0.0/8 ', description: ' Plant ' }],
-            contentEndpoint: { enabled: false, allowedAddresses: [{ address: '10.0.0.12', description: 'MES' }] }
+            contentEndpoint: {
+              enabled: false,
+              allowedAddresses: [{ address: '10.0.0.12', description: 'MES' }],
+              maxFileSize: 256,
+              maxContentSize: 8
+            }
           },
           current
         ),
@@ -38,7 +43,25 @@ describe('engine-command utils', () => {
           authTokenDuration: '7d',
           https: { enabled: true, certificateId: 'certificateId' },
           allowedAddresses: [{ address: '10.0.0.0/8', description: 'Plant' }],
-          contentEndpoint: { enabled: false, allowedAddresses: [{ address: '10.0.0.12', description: 'MES' }] }
+          contentEndpoint: {
+            enabled: false,
+            allowedAddresses: [{ address: '10.0.0.12', description: 'MES' }],
+            maxFileSize: 256,
+            maxContentSize: 8
+          }
+        }
+      );
+    });
+
+    it('should keep the current size limits of the content endpoints when the command has none', () => {
+      assert.deepStrictEqual(
+        toEngineWebServerCommand({ port: 2223, authTokenDuration: '7d', contentEndpoint: { enabled: true, allowedAddresses: [] } }, current)
+          .contentEndpoint,
+        {
+          enabled: true,
+          allowedAddresses: [],
+          maxFileSize: current.contentEndpoint.maxFileSize,
+          maxContentSize: current.contentEndpoint.maxContentSize
         }
       );
     });
