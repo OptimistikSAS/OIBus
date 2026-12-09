@@ -298,18 +298,18 @@ describe('routes.ts integration (real RegisterRoutes over HTTP)', () => {
       assert.equal(res.status, 400);
     });
 
-    it('TransformerController_test: missing body', async () => {
-      const res = await fetch(`${baseUrl}/api/transformers/test`, { method: 'POST' });
+    it('TransformerInternalController_test: missing body', async () => {
+      const res = await fetch(`${baseUrl}/internal/api/transformers/test`, { method: 'POST' });
       assert.equal(res.status, 400);
     });
 
-    it('TransformerController_testTransformer: missing body', async () => {
-      const res = await fetch(`${baseUrl}/api/transformers/test-id/test`, { method: 'POST' });
+    it('TransformerInternalController_testTransformer: missing body', async () => {
+      const res = await fetch(`${baseUrl}/internal/api/transformers/test-id/test`, { method: 'POST' });
       assert.equal(res.status, 400);
     });
 
-    it('SouthConnectorController_getManifest: invalid enum value for "type"', async () => {
-      const res = await fetch(`${baseUrl}/api/south/manifests/not-a-real-south-type`);
+    it('SouthConnectorInternalController_getManifest: invalid enum value for "type"', async () => {
+      const res = await fetch(`${baseUrl}/internal/api/south/manifests/not-a-real-south-type`);
       assert.equal(res.status, 400);
     });
 
@@ -323,18 +323,18 @@ describe('routes.ts integration (real RegisterRoutes over HTTP)', () => {
       assert.equal(res.status, 400);
     });
 
-    it('SouthConnectorController_testConnection: missing body', async () => {
-      const res = await fetch(`${baseUrl}/api/south/test-id/test/connection`, { method: 'POST' });
+    it('SouthConnectorInternalController_testConnection: missing body', async () => {
+      const res = await fetch(`${baseUrl}/internal/api/south/test-id/test/connection`, { method: 'POST' });
       assert.equal(res.status, 400);
     });
 
-    it('SouthConnectorController_testItem: missing body', async () => {
-      const res = await fetch(`${baseUrl}/api/south/test-id/items/test`, { method: 'POST' });
+    it('SouthConnectorInternalController_testItem: missing body', async () => {
+      const res = await fetch(`${baseUrl}/internal/api/south/test-id/items/test`, { method: 'POST' });
       assert.equal(res.status, 400);
     });
 
-    it('SouthConnectorController_startExplore: missing body', async () => {
-      const res = await fetch(`${baseUrl}/api/south/test-id/explore`, { method: 'POST' });
+    it('SouthConnectorInternalController_startExplore: missing body', async () => {
+      const res = await fetch(`${baseUrl}/internal/api/south/test-id/explore`, { method: 'POST' });
       assert.equal(res.status, 400);
     });
   });

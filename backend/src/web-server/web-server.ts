@@ -250,11 +250,6 @@ export default class WebServer {
       this.app.use((req, res, next) => (isContentEndpoint(req.path) ? next() : parser(req, res, next)));
     }
 
-    // Create a function to check if a path is an API route
-    const isApiRoute = (path: string) => {
-      return path.startsWith('/api/');
-    };
-
     // Create a function to check if a path is a static file
     const isStaticFile = (path: string) => {
       return path.startsWith('/assets/') || path === '/favicon.ico' || path === '/documentation' || path.startsWith('/documentation/');
@@ -271,7 +266,7 @@ export default class WebServer {
         // Skip rate limiting for:
         // - Content endpoints (unpredictable call frequency)
         // - Non-API routes
-        return req.path.startsWith('/api/content') || !req.path.startsWith('/api/');
+        return req.path.startsWith('/api/content') || !isApiRoute(req.path);
       }
     });
 
@@ -286,7 +281,7 @@ export default class WebServer {
       return next();
     });
 
-    // Authentication middleware for API routes. Ignore public path routes
+    // Authentication middleware for the API routes, public and internal. Ignore public path routes
     this.app.use((req, res, next) => {
       if (isApiRoute(req.path) && !PUBLIC_PATHS.includes(req.path)) {
         return authMiddleware(this.userService, this.oIBusService, this.authenticationLimiter)(req, res, next);
@@ -524,6 +519,12 @@ const toAllowLists = (settings: EngineSettings['webServer']): { webServer: Addre
   webServer: new AddressAllowList(settings.allowedAddresses.map(allowed => allowed.address)),
   contentEndpoint: new AddressAllowList(settings.contentEndpoint.allowedAddresses.map(allowed => allowed.address))
 });
+
+/**
+ * The routes of the API: the public API (`/api`), documented and kept compatible, and the internal API of the web UI
+ * (`/internal/api`), which changes with it
+ */
+const isApiRoute = (path: string): boolean => path.startsWith('/api/') || path.startsWith('/internal/api/');
 
 /** The content endpoints, as `app.use('/api/content', …)` matches them */
 const isContentEndpoint = (path: string): boolean => path === '/api/content' || path.startsWith('/api/content/');

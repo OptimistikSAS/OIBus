@@ -33,6 +33,10 @@ export const passwordFingerprint = (hashedPassword: string): string =>
 const isAllowedBeforePasswordChange = (req: Request, userId: string): boolean =>
   (req.method === 'GET' && req.path === '/api/engine/info') || (req.method === 'POST' && req.path === `/api/users/${userId}/password`);
 
+/** The sign-in of the web UI, which exchanges the credentials for a token, and its current user: internal API */
+const AUTHENTICATION_PATH = '/internal/api/users/authentication';
+const CURRENT_USER_PATH = '/internal/api/users/current-user';
+
 // Helper function for authentication errors
 const createAuthError = (res: Response, message = 'Unauthorized', status = 401, challenge = true) => {
   if (challenge) {
@@ -54,7 +58,7 @@ const createAuthError = (res: Response, message = 'Unauthorized', status = 401, 
 
 const createAuthMiddleware = (config: AuthConfig) => {
   return async (req: Request, res: Response, next: NextFunction) => {
-    const shouldChallenge = req.path !== '/api/users/authentication';
+    const shouldChallenge = req.path !== AUTHENTICATION_PATH;
     const unauthorizedStatus = shouldChallenge ? 401 : 403;
     const unauthorizedMessage = shouldChallenge ? 'Unauthorized' : 'Invalid credentials';
     try {
@@ -111,7 +115,7 @@ const createAuthMiddleware = (config: AuthConfig) => {
       }
 
       // Handle current user endpoint
-      if (req.path === '/api/users/current-user') {
+      if (req.path === CURRENT_USER_PATH) {
         const currentUser = config.userService.findByLogin(headerUser.name);
         if (!currentUser) {
           return createAuthError(res, 'User not found', 404, shouldChallenge);
@@ -120,7 +124,7 @@ const createAuthMiddleware = (config: AuthConfig) => {
       }
 
       // Handle authentication endpoint
-      if (req.path === '/api/users/authentication') {
+      if (req.path === AUTHENTICATION_PATH) {
         const authTokenDuration = config.oIBusService.getEngineSettings().webServer.authTokenDuration;
         const token = jwt.sign(
           { login: headerUser.name, passwordFingerprint: passwordFingerprint(headerUser.pass) },

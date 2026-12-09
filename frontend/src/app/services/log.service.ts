@@ -50,28 +50,28 @@ export class LogService {
   }
 
   suggestScopes(name: string): Observable<Array<Scope>> {
-    return this.http.get<Array<Scope>>('/api/logs/scopes/suggest', { params: { name } });
+    return this.http.get<Array<Scope>>('/internal/api/logs/scopes/suggest', { params: { name } });
   }
 
   getScopeById(id: string): Observable<Scope | null> {
-    return this.http.get<Scope | null>(`/api/logs/scopes/${id}`);
+    return this.http.get<Scope | null>(`/internal/api/logs/scopes/${id}`);
   }
 
   /** @param scopeId Restricts suggestions to a single connector/history query (e.g. when embedded on its page). */
   suggestItems(name: string, scopeId?: string): Observable<Array<Item>> {
-    return this.http.get<Array<Item>>('/api/logs/items/suggest', { params: scopeId ? { name, scopeId } : { name } });
+    return this.http.get<Array<Item>>('/internal/api/logs/items/suggest', { params: scopeId ? { name, scopeId } : { name } });
   }
 
   getItemById(id: string): Observable<Item | null> {
-    return this.http.get<Item | null>(`/api/logs/items/${id}`);
+    return this.http.get<Item | null>(`/internal/api/logs/items/${id}`);
   }
 
   /** @param scopeId Restricts suggestions to a single connector (e.g. when embedded on its page). */
   suggestGroups(name: string, scopeId?: string): Observable<Array<Group>> {
-    return this.http.get<Array<Group>>('/api/logs/groups/suggest', { params: scopeId ? { name, scopeId } : { name } });
+    return this.http.get<Array<Group>>('/internal/api/logs/groups/suggest', { params: scopeId ? { name, scopeId } : { name } });
   }
 
   getGroupById(id: string): Observable<Group | null> {
-    return this.http.get<Group | null>(`/api/logs/groups/${id}`);
+    return this.http.get<Group | null>(`/internal/api/logs/groups/${id}`);
   }
 }

@@ -66,7 +66,7 @@ describe('ScanModeService', () => {
       name: 'list the usages of the scan modes',
       call: s => s.listUsages(),
       method: 'GET',
-      url: '/api/scan-modes/usages',
+      url: '/internal/api/scan-modes/usages',
       body: null,
       response: [{ scanModeId: 'id1', type: 'north', id: 'northId', name: 'North', purpose: 'cache', count: 1 }]
     },
@@ -74,7 +74,7 @@ describe('ScanModeService', () => {
       name: 'list the next executions of the scan modes',
       call: s => s.listNextExecutions(3),
       method: 'GET',
-      url: '/api/scan-modes/next-executions?count=3',
+      url: '/internal/api/scan-modes/next-executions?count=3',
       body: null,
       response: [{ scanModeId: 'id1', nextExecutions: ['2020-03-15T00:00:00.000Z'] }]
     },
@@ -82,7 +82,7 @@ describe('ScanModeService', () => {
       name: 'verify a cron expression',
       call: s => s.verifyCron('* * * * * *'),
       method: 'POST',
-      url: '/api/scan-modes/verify',
+      url: '/internal/api/scan-modes/verify',
       body: { cron: '* * * * * *' },
       response: validatedCronExpression
     }

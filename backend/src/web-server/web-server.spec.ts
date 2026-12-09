@@ -532,6 +532,12 @@ describe('WebServer', () => {
       assert.equal(res.status, 401);
     });
 
+    it('leaves /internal/api/ routes, of the web UI, handled as API routes: authenticated, never answered with the web UI', async () => {
+      await webServer.init();
+      const res = await fetch(`http://localhost:${TEST_PORT}/internal/api/engine`);
+      assert.equal(res.status, 401);
+    });
+
     it('still serves the Angular index.html fallback for a route that merely starts with the word "documentation"', async () => {
       // isStaticFile() must anchor on the '/documentation' path segment, not just the string
       // prefix - otherwise a route like '/documentation-settings' would be misclassified as

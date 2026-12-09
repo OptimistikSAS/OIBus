@@ -70,7 +70,7 @@ describe('ConfigurationWorkflowService', () => {
       name: 'list the workflows of a south connector',
       call: s => s.list(SOUTH_ID),
       method: 'GET',
-      url: `/api/south/${SOUTH_ID}/workflows`,
+      url: `/internal/api/south/${SOUTH_ID}/workflows`,
       body: null,
       response: [workflow]
     },
@@ -78,7 +78,7 @@ describe('ConfigurationWorkflowService', () => {
       name: 'get a workflow by id',
       call: s => s.get(SOUTH_ID, WORKFLOW_ID),
       method: 'GET',
-      url: `/api/south/${SOUTH_ID}/workflows/${WORKFLOW_ID}`,
+      url: `/internal/api/south/${SOUTH_ID}/workflows/${WORKFLOW_ID}`,
       body: null,
       response: workflow
     },
@@ -86,7 +86,7 @@ describe('ConfigurationWorkflowService', () => {
       name: 'create a workflow',
       call: s => s.create(SOUTH_ID, command),
       method: 'POST',
-      url: `/api/south/${SOUTH_ID}/workflows`,
+      url: `/internal/api/south/${SOUTH_ID}/workflows`,
       body: command,
       response: workflow
     },
@@ -94,7 +94,7 @@ describe('ConfigurationWorkflowService', () => {
       name: 'update a workflow',
       call: s => s.update(SOUTH_ID, WORKFLOW_ID, command),
       method: 'PUT',
-      url: `/api/south/${SOUTH_ID}/workflows/${WORKFLOW_ID}`,
+      url: `/internal/api/south/${SOUTH_ID}/workflows/${WORKFLOW_ID}`,
       body: command,
       response: workflow
     },
@@ -102,7 +102,7 @@ describe('ConfigurationWorkflowService', () => {
       name: 'delete a workflow',
       call: s => s.delete(SOUTH_ID, WORKFLOW_ID),
       method: 'DELETE',
-      url: `/api/south/${SOUTH_ID}/workflows/${WORKFLOW_ID}`,
+      url: `/internal/api/south/${SOUTH_ID}/workflows/${WORKFLOW_ID}`,
       body: null,
       response: null
     },
@@ -110,7 +110,7 @@ describe('ConfigurationWorkflowService', () => {
       name: 'run a workflow now',
       call: s => s.runNow(SOUTH_ID, WORKFLOW_ID),
       method: 'POST',
-      url: `/api/south/${SOUTH_ID}/workflows/${WORKFLOW_ID}/run`,
+      url: `/internal/api/south/${SOUTH_ID}/workflows/${WORKFLOW_ID}/run`,
       body: null,
       response: run
     },
@@ -118,7 +118,7 @@ describe('ConfigurationWorkflowService', () => {
       name: 'preview a workflow without running it',
       call: s => s.preview(SOUTH_ID, WORKFLOW_ID),
       method: 'POST',
-      url: `/api/south/${SOUTH_ID}/workflows/${WORKFLOW_ID}/preview`,
+      url: `/internal/api/south/${SOUTH_ID}/workflows/${WORKFLOW_ID}/preview`,
       body: null,
       response: previewResult
     },
@@ -126,7 +126,7 @@ describe('ConfigurationWorkflowService', () => {
       name: 'preview an unsaved workflow command against the given south settings',
       call: s => s.previewCommand(SOUTH_ID, 'opcua', southSettings, WORKFLOW_ID, command),
       method: 'POST',
-      url: `/api/south/${SOUTH_ID}/test/workflow-preview?southType=opcua`,
+      url: `/internal/api/south/${SOUTH_ID}/test/workflow-preview?southType=opcua`,
       body: { southSettings, workflowId: WORKFLOW_ID, workflow: command },
       response: previewResult
     },
@@ -134,7 +134,7 @@ describe('ConfigurationWorkflowService', () => {
       name: 'preview a workflow command of a connector being created, with no persisted workflow id',
       call: s => s.previewCommand('create', 'opcua', southSettings, null, command),
       method: 'POST',
-      url: '/api/south/create/test/workflow-preview?southType=opcua',
+      url: '/internal/api/south/create/test/workflow-preview?southType=opcua',
       body: { southSettings, workflowId: null, workflow: command },
       response: previewResult
     },
@@ -142,7 +142,7 @@ describe('ConfigurationWorkflowService', () => {
       name: 'list the run history with the given page',
       call: s => s.listRuns(SOUTH_ID, WORKFLOW_ID, { page: 2, start: undefined, end: undefined, statuses: [], triggerTypes: [] }),
       method: 'GET',
-      url: `/api/south/${SOUTH_ID}/workflows/${WORKFLOW_ID}/runs?page=2`,
+      url: `/internal/api/south/${SOUTH_ID}/workflows/${WORKFLOW_ID}/runs?page=2`,
       body: null,
       response: toPage([run])
     },
@@ -158,7 +158,7 @@ describe('ConfigurationWorkflowService', () => {
         }),
       method: 'GET',
       url:
-        `/api/south/${SOUTH_ID}/workflows/${WORKFLOW_ID}/runs?page=0&start=2024-01-01T00:00:00.000Z` +
+        `/internal/api/south/${SOUTH_ID}/workflows/${WORKFLOW_ID}/runs?page=0&start=2024-01-01T00:00:00.000Z` +
         '&end=2024-01-02T00:00:00.000Z&statuses=COMPLETED,ERRORED&triggerTypes=manual',
       body: null,
       response: toPage([run])
@@ -167,7 +167,7 @@ describe('ConfigurationWorkflowService', () => {
       name: "get one run's full detail, including its discovered payload",
       call: s => s.getRun(SOUTH_ID, WORKFLOW_ID, 'runId1'),
       method: 'GET',
-      url: `/api/south/${SOUTH_ID}/workflows/${WORKFLOW_ID}/runs/runId1`,
+      url: `/internal/api/south/${SOUTH_ID}/workflows/${WORKFLOW_ID}/runs/runId1`,
       body: null,
       response: runDetail
     }
@@ -178,24 +178,29 @@ describe('ConfigurationWorkflowService', () => {
   });
 
   test.each<Omit<HttpCase, 'body' | 'response'>>([
-    { name: 'run', call: s => s.runNow(SOUTH_ID, WORKFLOW_ID), method: 'POST', url: `/api/south/${SOUTH_ID}/workflows/${WORKFLOW_ID}/run` },
+    {
+      name: 'run',
+      call: s => s.runNow(SOUTH_ID, WORKFLOW_ID),
+      method: 'POST',
+      url: `/internal/api/south/${SOUTH_ID}/workflows/${WORKFLOW_ID}/run`
+    },
     {
       name: 'preview',
       call: s => s.preview(SOUTH_ID, WORKFLOW_ID),
       method: 'POST',
-      url: `/api/south/${SOUTH_ID}/workflows/${WORKFLOW_ID}/preview`
+      url: `/internal/api/south/${SOUTH_ID}/workflows/${WORKFLOW_ID}/preview`
     },
     {
       name: 'delete',
       call: s => s.delete(SOUTH_ID, WORKFLOW_ID),
       method: 'DELETE',
-      url: `/api/south/${SOUTH_ID}/workflows/${WORKFLOW_ID}`
+      url: `/internal/api/south/${SOUTH_ID}/workflows/${WORKFLOW_ID}`
     },
     {
       name: 'command preview',
       call: s => s.previewCommand(SOUTH_ID, 'opcua', southSettings, null, command),
       method: 'POST',
-      url: `/api/south/${SOUTH_ID}/test/workflow-preview?southType=opcua`
+      url: `/internal/api/south/${SOUTH_ID}/test/workflow-preview?southType=opcua`
     }
   ])(
     'should tell the global error interceptor to skip 400/404 errors on $name, since the caller shows its own notification',
@@ -222,7 +227,7 @@ describe('ConfigurationWorkflowService', () => {
       service.previewCommand(SOUTH_ID, 'opcua', southSettings, WORKFLOW_ID, command),
       {
         method: 'POST',
-        url: `/api/south/${SOUTH_ID}/test/workflow-preview?southType=opcua&trustedFingerprint=${serverIdentity.fingerprint}`
+        url: `/internal/api/south/${SOUTH_ID}/test/workflow-preview?southType=opcua&trustedFingerprint=${serverIdentity.fingerprint}`
       },
       { body: { southSettings, workflowId: WORKFLOW_ID, workflow: command }, params: { trustedFingerprint: serverIdentity.fingerprint } }
     );
@@ -235,7 +240,7 @@ describe('ConfigurationWorkflowService', () => {
     await expectHttp(
       http,
       service.previewCommand(SOUTH_ID, 'opcua', southSettings, WORKFLOW_ID, command),
-      { method: 'POST', url: `/api/south/${SOUTH_ID}/test/workflow-preview?southType=opcua` },
+      { method: 'POST', url: `/internal/api/south/${SOUTH_ID}/test/workflow-preview?southType=opcua` },
       { body: { southSettings, workflowId: WORKFLOW_ID, workflow: command } }
     );
   });

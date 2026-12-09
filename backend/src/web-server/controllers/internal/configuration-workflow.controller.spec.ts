@@ -1,18 +1,18 @@
 import assert from 'node:assert/strict';
 import { before, beforeEach, describe, it } from 'node:test';
 
-import type { ConfigurationWorkflowCommandDTO, WorkflowPreviewResultDTO } from '../../../shared/model/api/configuration-workflow.model';
-import { createPageFromArray } from '../../../shared/model/common/types';
+import type { ConfigurationWorkflowCommandDTO, WorkflowPreviewResultDTO } from '../../../../shared/model/api/configuration-workflow.model';
+import { createPageFromArray } from '../../../../shared/model/common/types';
 
-import type { ConfigurationWorkflowEntity } from '../../model/configuration-workflow.model';
-import type { WorkflowRunEntity } from '../../model/workflow-run.model';
-import type ConfigurationWorkflowService from '../../service/configuration-workflow.service';
-import type ConfigurationWorkflowRunService from '../../service/configuration-workflow-run.service';
-import type UserService from '../../service/user.service';
-import testData from '../../tests/utils/test-data';
-import type { Mocked } from '../../tests/utils/test-utils';
-import { createMock, createMockServices, reloadModule } from '../../tests/utils/test-utils';
-import type { CustomExpressRequest } from '../express';
+import type { ConfigurationWorkflowEntity } from '../../../model/configuration-workflow.model';
+import type { WorkflowRunEntity } from '../../../model/workflow-run.model';
+import type ConfigurationWorkflowService from '../../../service/configuration-workflow.service';
+import type ConfigurationWorkflowRunService from '../../../service/configuration-workflow-run.service';
+import type UserService from '../../../service/user.service';
+import testData from '../../../tests/utils/test-data';
+import type { Mocked } from '../../../tests/utils/test-utils';
+import { createMock, createMockServices, reloadModule } from '../../../tests/utils/test-utils';
+import type { CustomExpressRequest } from '../../express';
 import type { ConfigurationWorkflowController as ConfigurationWorkflowControllerShape } from './configuration-workflow.controller';
 
 const nodeRequire = require;

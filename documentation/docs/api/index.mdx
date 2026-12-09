@@ -8,7 +8,9 @@ import openApi from './openapi.json';
 
 # OIBus API Reference
 
-The OIBus REST API lets you automate every aspect of an OIBus instance: configure connectors and scan modes, push data directly into North connector caches, search logs, manage users, and monitor engine health — all over HTTP.
+The OIBus REST API lets you automate an OIBus instance over HTTP: configure the connectors, history queries, items, scan modes, transformers and certificates, manage the users, the engine settings and the registration with OIAnalytics, import and export the configuration, search the logs, push data directly into North connector caches, and check that OIBus is up.
+
+The endpoints documented here are the public API, under `/api`: they are kept compatible between OIBus versions. The web UI also uses an internal API, under `/internal/api`, which is not documented here and changes without notice: don't call it from a script.
 
 ## Base URL {#base-url}
 
@@ -24,10 +26,10 @@ the self-signed certificate of a new OIBus must be trusted by the client (`curl 
 
 Every request must be authenticated. OIBus supports two methods:
 
-| Method                 | When to use                                                                                                                                                                                                             |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **JWT (Bearer token)** | Interactive sessions. Obtain a token by `POST /api/users/authenticate` with `{ login, password }`. Pass it as `Authorization: Bearer <token>`. Tokens are valid for 7 days and are invalidated if the password changes. |
-| **HTTP Basic Auth**    | Scripts and automation. Pass credentials as `Authorization: Basic <base64(login:password)>`. Prefer running scripts on the OIBus host (`localhost`) so credentials are not transmitted over the network in cleartext.   |
+| Method                 | When to use                                                                                                                                                                                                           |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **HTTP Basic Auth**    | Scripts and automation. Pass credentials as `Authorization: Basic <base64(login:password)>`. Prefer running scripts on the OIBus host (`localhost`) so credentials are not transmitted over the network in cleartext. |
+| **JWT (Bearer token)** | The sessions of the web UI, which obtains the token when the user signs in. Pass it as `Authorization: Bearer <token>`. Tokens are valid for 7 days by default and are invalidated if the password changes.           |
 
 ## Common patterns {#common-patterns}
 
