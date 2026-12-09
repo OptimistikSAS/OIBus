@@ -1,4 +1,5 @@
 import { createReadStream } from 'node:fs';
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 
@@ -53,6 +54,7 @@ import RecordListToOPCUATransformer from '../transformers/record-list/record-lis
 import type JoiValidator from '../web-server/controllers/validators/joi.validator';
 import { transformerSchema } from '../web-server/controllers/validators/oibus-validation-schema';
 import type OIAnalyticsMessageService from './oia/oianalytics-message.service';
+import Semaphore from './semaphore';
 import { generateRandomId } from './utils';
 
 interface TransformerReloadEngine {
@@ -258,7 +260,10 @@ export default class TransformerService {
       // `source` drives north-side routing only; it is unused when the transformer is run directly.
       source: { type: 'oianalytics-setpoint' }
     };
-    const results = await runTransformerOnContent(createTransformer(transformerToRun, null, this.engine.logger), content, source);
+    const results: Array<{ output: Buffer; metadata: CacheMetadata }> = [];
+    for await (const result of runTransformerOnContent(createTransformer(transformerToRun, null, this.engine.logger), content, source)) {
+      results.push(result);
+    }
     const output = Buffer.concat(results.map(result => result.output)).toString('utf-8');
     const metadata = results[0]?.metadata;
     return toTransformedContent(output, metadata?.contentType, metadata?.contentFile);
@@ -430,28 +435,41 @@ export const createTransformer = (
   }
 };
 
+/** A file on disk from this size on is a large file: see `largeFileTransformations` */
+export const LARGE_FILE_SIZE = 16 * 1024 * 1024;
+/** How many large files can be transformed at once, the transformers reading the whole file in memory */
+export const MAX_LARGE_FILE_TRANSFORMATIONS = 2;
 /**
- * Run a transformer instance over an OIBusContent payload and return the produced output(s).
+ * Shared by every north and history query: a large file sent to several norths is transformed by at most
+ * `MAX_LARGE_FILE_TRANSFORMATIONS` of them at once, its output being written to the cache before the next one starts.
+ */
+export const largeFileTransformations = new Semaphore(MAX_LARGE_FILE_TRANSFORMATIONS);
+
+/**
+ * Run a transformer instance over an OIBusContent payload and yield the produced output(s), one at a time: the caller
+ * writes an output before the next one is produced, so that only one is held in memory.
  * In-memory payloads (record-list / files held in memory) go through `transformInMemory`;
- * true file-on-disk payloads (`any`) stay on the stream API to avoid slurping the file.
+ * true file-on-disk payloads (`any`) stay on the stream API to avoid slurping the file. A file on disk of at least
+ * `LARGE_FILE_SIZE` waits for a permit of `largeFileTransformations`, kept until its output is written.
  * When `maxElements > 0`, record batches larger than that are split into several outputs.
  */
-export const runTransformerOnContent = async (
+export async function* runTransformerOnContent(
   transformer: OibusTransformer,
   data: OIBusContent,
   source: CacheMetadataSource,
-  maxElements = 0
-): Promise<Array<{ output: Buffer; metadata: CacheMetadata }>> => {
-  const results: Array<{ output: Buffer; metadata: CacheMetadata }> = [];
+  maxElements = 0,
+  // Ends the wait for a permit of `largeFileTransformations` (a history query being stopped)
+  signal?: AbortSignal
+): AsyncGenerator<{ output: Buffer; metadata: CacheMetadata }> {
   switch (data.type) {
     case 'record-list': {
       const content = data.content;
       if (maxElements > 0 && content.length > maxElements) {
         for (let i = 0; i < content.length; i += maxElements) {
-          results.push(await transformer.transformInMemory(content.slice(i, i + maxElements), source, null));
+          yield await transformer.transformInMemory(content.slice(i, i + maxElements), source, null);
         }
       } else {
-        results.push(await transformer.transformInMemory(content, source, null));
+        yield await transformer.transformInMemory(content, source, null);
       }
       break;
     }
@@ -463,16 +481,21 @@ export const runTransformerOnContent = async (
       if (data.content !== undefined) {
         // A file held in memory (MQTT messages, OIBus API payloads, south item / north transformer test runs):
         // no file on disk to stream from.
-        results.push(await transformer.transformInMemory(data.content, source, cacheFilename));
+        yield await transformer.transformInMemory(data.content, source, cacheFilename);
       } else {
         // True file-on-disk path stays on the stream API.
-        results.push(await transformer.transform(createReadStream(data.filePath!), source, cacheFilename));
+        const { size } = await fs.stat(data.filePath!);
+        const release = size >= LARGE_FILE_SIZE ? await largeFileTransformations.acquire(signal) : null;
+        try {
+          yield await transformer.transform(createReadStream(data.filePath!), source, cacheFilename);
+        } finally {
+          release?.();
+        }
       }
       break;
     }
   }
-  return results;
-};
+}
 
 export const getStandardManifest = (functionName: string): OIBusObjectAttribute => {
   switch (functionName) {
