@@ -84,33 +84,32 @@ export default class SouthODBC extends SouthConnector<SouthODBCSettings, SouthOD
       const connectionConfig = this.createConnectionConfig(this.connector.settings);
       connection = await odbc.connect(connectionConfig);
     } catch (error: unknown) {
-      const { odbcErrors } = error as {
-        odbcErrors: Array<{
-          message: string;
-          code: number;
-          state: string;
-        }>;
-      };
-
-      if (odbcErrors[0].state === 'IM002') {
-        throw new Error(`Driver not found. Check connection string and driver`);
+      // The driver's own message is in its first ODBC error: the one of the error itself is generic
+      const { odbcErrors } = error as { odbcErrors?: Array<{ message: string; code: number; state: string }> };
+      const driverError = odbcErrors?.[0];
+      if (!driverError) {
+        throw new Error(`Unable to connect to database. ${getErrorMessage(error)}`);
       }
 
-      const { errorCode, ERROR_CODES } = this.parseErrorCodes(this.connector.settings.connectionString, odbcErrors[0]);
+      if (driverError.state === 'IM002') {
+        throw new Error(`Driver not found. Check connection string and driver. ${driverError.message}`);
+      }
+
+      const { errorCode, ERROR_CODES } = this.parseErrorCodes(this.connector.settings.connectionString, driverError);
 
       switch (errorCode) {
         case ERROR_CODES.HOST:
         case ERROR_CODES.PORT:
-          throw new Error(`Please check host and port`);
+          throw new Error(`Please check host and port. ${driverError.message}`);
 
         case ERROR_CODES.CREDENTIALS:
-          throw new Error(`Please check username and password`);
+          throw new Error(`Please check username and password. ${driverError.message}`);
 
         case ERROR_CODES.DB_ACCESS:
-          throw new Error(`User does not have access to database`);
+          throw new Error(`User does not have access to database. ${driverError.message}`);
 
         default:
-          throw new Error(`Unable to connect to database`);
+          throw new Error(`Unable to connect to database. ${driverError.message}`);
       }
     }
     await connection.close();
@@ -303,7 +302,7 @@ export default class SouthODBC extends SouthConnector<SouthODBCSettings, SouthOD
     }
     // Other
     else {
-      throw new Error(`Unable to connect to database`);
+      throw new Error(`Unable to connect to database. ${odbcError.message}`);
     }
 
     return { errorCode, ERROR_CODES };
