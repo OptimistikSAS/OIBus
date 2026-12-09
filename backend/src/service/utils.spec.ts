@@ -7,7 +7,7 @@ import { PassThrough, Readable } from 'node:stream';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import cronstrue from 'cronstrue';
-import { DateTime } from 'luxon';
+import { DateTime, Settings } from 'luxon';
 
 import type { EngineSettingsDTO, OIBusInfo } from '../../shared/model/api/engine.model';
 import type { HistoryQueryItemDTO } from '../../shared/model/api/history-query.model';
@@ -1056,6 +1056,29 @@ describe('Service utils', () => {
     assert.strictEqual(utils.getCurrentPlatform(), 'linux');
   });
 
+  describe('nextCronTick', () => {
+    const defaultZone = Settings.defaultZone;
+
+    beforeEach(() => {
+      Settings.defaultZone = 'Europe/Paris';
+    });
+
+    afterEach(() => {
+      Settings.defaultZone = defaultZone;
+    });
+
+    it('should give the first tick strictly after the instant, in the zone of the system, whatever the zone of the instant', () => {
+      for (const after of [DateTime.fromISO('2026-12-09T07:00:00Z', { zone: 'utc' }), DateTime.fromISO('2026-12-09T07:00:00Z')]) {
+        // 08:00 in Paris is 07:00 UTC in winter
+        assert.strictEqual(utils.nextCronTick('0 0 8 * * *', after).toUTC().toISO(), '2026-12-10T07:00:00.000Z');
+      }
+    });
+
+    it('should throw for an invalid cron', () => {
+      assert.throws(() => utils.nextCronTick('61 * * * *', DateTime.utc()));
+    });
+  });
+
   describe('validateCronExpression', () => {
     it('should properly validate a cron expression (every second)', () => {
       mock.method(Date, 'now', () => new Date(testData.constants.dates.FAKE_NOW).getTime());
@@ -1148,16 +1171,25 @@ describe('Service utils', () => {
       });
     });
 
-    it('should throw an error for invalid cron expression caught by cron-parser', () => {
+    it('should throw an error for invalid cron expression caught by cron', () => {
       assert.deepStrictEqual(utils.validateCronExpression('0 23 10 12 6/-'), {
         isValid: false,
-        errorMessage: 'Cron Expression: Constraint error, cannot repeat at every NaN time.',
+        errorMessage: 'Cron Expression: Field (dayOfWeek) cannot be parsed',
         humanReadableForm: '',
         nextExecutions: []
       });
       assert.deepStrictEqual(utils.validateCronExpression('0 23 10-1 12 6/1'), {
         isValid: false,
-        errorMessage: 'Cron Expression: Invalid range: 10-1, min(10) > max(1)',
+        errorMessage: 'Cron Expression: Field (dayOfMonth) has an invalid range',
+        humanReadableForm: '',
+        nextExecutions: []
+      });
+    });
+
+    it('should keep only the reason of a cron that never runs', () => {
+      assert.deepStrictEqual(utils.validateCronExpression('0 0 30 2 *'), {
+        isValid: false,
+        errorMessage: 'Cron Expression: No execution date was found in the next 8 years.',
         humanReadableForm: '',
         nextExecutions: []
       });

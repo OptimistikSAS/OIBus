@@ -5,7 +5,6 @@ import type * as stream from 'node:stream';
 import tls from 'node:tls';
 
 import argon2 from 'argon2';
-import httpProxy from 'http-proxy';
 
 import { isHttpsProxyUrl, isValidProxyUrl } from '../../shared/model/connector/proxy.model';
 import type { WebServerHttpsSettings } from '../../shared/model/domain/engine.model';
@@ -22,6 +21,30 @@ import { isCertificateError, TlsServerTrust } from '../service/utils-tls';
 const UPSTREAM_PROXY_TEST_TIMEOUT = 10_000;
 
 type ForwardSettings = EngineSettings['proxyServer']['forward'];
+
+/**
+ * The headers that describe one connection, not the exchange (RFC 9110, section 7.6.1): a proxy does not pass them on.
+ * Proxy-Authorization holds the credentials of a client for this proxy, Proxy-Authenticate asks this proxy for its own.
+ */
+const HOP_BY_HOP_HEADERS = [
+  'connection',
+  'keep-alive',
+  'proxy-authenticate',
+  'proxy-authorization',
+  'proxy-connection',
+  'te',
+  'trailer',
+  'transfer-encoding',
+  'upgrade'
+];
+
+/** The headers of a request or a response without those that describe one connection, and those its Connection header names */
+export const withoutHopByHopHeaders = (headers: http.IncomingHttpHeaders): http.OutgoingHttpHeaders => {
+  const connectionHeaders = (headers.connection ?? '').split(',').map(name => name.trim().toLowerCase());
+  return Object.fromEntries(
+    Object.entries(headers).filter(([name]) => !HOP_BY_HOP_HEADERS.includes(name) && !connectionHeaders.includes(name))
+  );
+};
 
 /** The name a TLS client sends the server (SNI): none for an IP address */
 const toServerName = (hostname: string): string | undefined => (net.isIP(hostname) ? undefined : hostname);
@@ -110,7 +133,6 @@ export const testUpstreamProxyConnection = (url: string, trust: TlsTrust): Promi
 export default class ProxyServer {
   private readonly _logger = loggerService.createChildLogger('internal');
   private webServer: http.Server | null = null;
-  private httpProxy: httpProxy | null = null;
   private allowList = new AddressAllowList([]);
   private settings: EngineSettings['proxyServer'] | null = null;
 
@@ -136,7 +158,6 @@ export default class ProxyServer {
     this.settings = settings;
     this.allowList = new AddressAllowList(settings.allowedAddresses.map(allowed => allowed.address));
     if (this.settings.enabled) {
-      this.initHttpProxy();
       this.initWebServer(this.settings.port!, this.settings.https);
     }
   }
@@ -146,13 +167,6 @@ export default class ProxyServer {
    */
   stop(): void {
     this.webServer?.close();
-  }
-
-  /**
-   * Initialize HTTP proxy
-   */
-  private initHttpProxy() {
-    this.httpProxy = httpProxy.createProxyServer();
   }
 
   /**
@@ -213,15 +227,66 @@ export default class ProxyServer {
       return;
     }
 
-    this.httpProxy?.web(req, res, { target: req.url }, err => {
-      this._logger.error(`Proxy server error ${err}`);
+    this.forwardHttpRequest(req, res);
+  }
+
+  /** Sends a request to the absolute URL a client gives its proxy (`GET http://host/path`) */
+  private forwardHttpRequest(req: http.IncomingMessage, res: http.ServerResponse) {
+    const target = URL.parse(req.url!);
+    if (target?.protocol !== 'http:' && target?.protocol !== 'https:') {
+      res.writeHead(400, { 'Content-Type': 'text/plain' });
+      res.end('Bad Request');
+      return;
+    }
+    const options: http.RequestOptions = { method: req.method, headers: { ...withoutHopByHopHeaders(req.headers), host: target.host } };
+    const targetReq = target.protocol === 'https:' ? https.request(target, options) : http.request(target, options);
+    this.relay(req, res, targetReq, error => this._logger.error(`Proxy server error: ${error.message}`));
+  }
+
+  /**
+   * Sends the request of a client with `targetReq`, and its response back, without the headers that describe one
+   * connection. Answers 502 when the request fails, and stops it when the client leaves before the end.
+   */
+  private relay(req: http.IncomingMessage, res: http.ServerResponse, targetReq: http.ClientRequest, logError: (error: Error) => void) {
+    let clientLeft = false;
+    targetReq.on('response', (targetRes: http.IncomingMessage) => {
+      if (targetRes.statusMessage) {
+        res.statusMessage = targetRes.statusMessage;
+      }
+      res.writeHead(targetRes.statusCode!, withoutHopByHopHeaders(targetRes.headers));
+      // the target closing in the middle of the body: the client must not wait for the rest
+      targetRes.on('error', error => {
+        if (!clientLeft) {
+          logError(error);
+          res.destroy();
+        }
+      });
+      targetRes.pipe(res);
     });
+    targetReq.on('error', error => {
+      if (clientLeft) {
+        // the request was stopped below
+        return;
+      }
+      logError(error);
+      if (!res.headersSent) {
+        res.writeHead(502);
+      }
+      res.end();
+    });
+    res.on('close', () => {
+      if (!res.writableFinished) {
+        clientLeft = true;
+        targetReq.destroy();
+      }
+    });
+    req.pipe(targetReq);
   }
 
   private handleHttpRequestViaUpstreamProxy(req: http.IncomingMessage, res: http.ServerResponse) {
     try {
       const proxyUrl = toUpstreamProxyUrl(this.settings!.forward.url);
-      const headers: http.OutgoingHttpHeaders = { ...req.headers };
+      const headers = withoutHopByHopHeaders(req.headers);
       if (this.settings!.forward!.username) {
         const cred = Buffer.from(
           `${this.settings!.forward!.username}:${encryptionService.decryptText(this.settings!.forward.password)}`
@@ -237,17 +302,8 @@ export default class ProxyServer {
         headers,
         ...(secure ? { ...this.upstreamTls(), servername: toServerName(proxyUrl.hostname) } : {})
       };
-      const onResponse = (upstreamRes: http.IncomingMessage) => {
-        res.writeHead(upstreamRes.statusCode!, upstreamRes.headers);
-        upstreamRes.pipe(res);
-      };
-      const upstreamReq = secure ? https.request(options, onResponse) : http.request(options, onResponse);
-      upstreamReq.on('error', error => {
-        this.logUpstreamError(error);
-        res.writeHead(502);
-        res.end();
-      });
-      req.pipe(upstreamReq);
+      const upstreamReq = secure ? https.request(options) : http.request(options);
+      this.relay(req, res, upstreamReq, error => this.logUpstreamError(error));
     } catch (error: unknown) {
       this._logger.error(`Proxy server error: ${(error as Error).message}`);
       res.writeHead(500);

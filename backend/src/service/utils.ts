@@ -7,7 +7,7 @@ import path from 'node:path';
 import type Stream from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
-import cronparser from 'cron-parser';
+import { CronTime } from 'cron';
 import cronstrue from 'cronstrue';
 import { DateTime } from 'luxon';
 import minimist from 'minimist';
@@ -690,7 +690,8 @@ export const getCurrentPlatform = (): string => getPlatformFromOsType(os.type())
  * of the engine). Throws when the expression is invalid.
  */
 export const nextCronTick = (cron: string, after: DateTime): DateTime =>
-  DateTime.fromJSDate(cronparser.parse(cron, { currentDate: after.toJSDate() }).next().toDate());
+  // cron reads the fields in the zone of the instant it is given: an instant in UTC would move the ticks by the offset
+  new CronTime(cron).getNextDateFrom(after.toLocal());
 
 /**
  * Validates a cron expression and returns the next 3 executions and a human-readable form.
@@ -736,18 +737,17 @@ export const validateCronExpression = (cron: string): ValidatedCronExpression =>
       use24HourTimeFormat: true
     });
 
-    // but cronstrue is not enough to validate the cron,
-    // so we need to parse it with cronparser
-    response.nextExecutions = cronparser
-      .parse(cron)
-      .take(3)
-      .map(exp => exp.toISOString() as Instant);
+    // but cronstrue is not enough to validate the cron: parse it as the scheduler of the engine (cron) does, which also
+    // gives the next executions
+    response.nextExecutions = new CronTime(cron).sendAt(3).map(date => date.toUTC().toISO() as Instant);
   } catch (error: unknown) {
-    // cronparser throws an error
+    // cron throws an error
     if (error && typeof error === 'object' && (error as Error).message) {
+      // For a date that never comes (February 30th), cron's message goes on with a request to report it: keep the reason
+      const message = (error as Error).message.split('\n')[0].replace(/^Something went wrong\. /, '');
       return {
         isValid: false,
-        errorMessage: `Cron Expression: ${(error as Error).message}`,
+        errorMessage: `Cron Expression: ${message}`,
         nextExecutions: [],
         humanReadableForm: ''
       };
