@@ -2,9 +2,10 @@ import crypto from 'node:crypto';
 
 import argon2 from 'argon2';
 
-import type { ChangePasswordCommand, UserCommandDTO, UserDTO } from '../../shared/model/api/user.model';
+import type { UserCommandDTO } from '../../shared/model/api/user.model';
 import type { GetUserInfo, Language, Page, UserInfo } from '../../shared/model/common/types';
 import type { UserSearchParam } from '../../shared/model/domain/user.model';
+import type { ChangePasswordCommand, UserDTO } from '../../shared/model/internal/user.model';
 
 import { NotFoundError, OIBusValidationError } from '../model/types';
 import type { User } from '../model/user.model';

@@ -7,30 +7,8 @@
 		"requestBodies": {},
 		"responses": {},
 		"schemas": {
-			"Language": {
-				"type": "string",
-				"enum": [
-					"fr",
-					"en",
-					"zh"
-				],
-				"example": "en",
-				"description": "Type representing a supported language."
-			},
-			"Timezone": {
-				"type": "string",
-				"example": "Europe/Paris",
-				"description": "Represents a timezone as an IANA timezone string."
-			},
-			"Theme": {
-				"type": "string",
-				"enum": [
-					"light",
-					"dark",
-					"system"
-				],
-				"example": "light",
-				"description": "Type representing a color theme of the interface."
+			"TransformerLanguage": {
+				"type": "string"
 			},
 			"UserInfo": {
 				"description": "Represents the user who performed an action, with a computed display name.",
@@ -57,239 +35,6 @@
 				"type": "string",
 				"example": "2023-10-31T12:34:56.789Z",
 				"description": "Represents an instant in time as an ISO 8601 string."
-			},
-			"UserDTO": {
-				"description": "Data Transfer Object for a user.\nRepresents a user with their personal information, login credentials, preferences, and display name.",
-				"properties": {
-					"id": {
-						"type": "string",
-						"description": "The unique identifier of the entity.",
-						"example": "entity123"
-					},
-					"createdBy": {
-						"$ref": "#/components/schemas/UserInfo",
-						"description": "The user who created the entity."
-					},
-					"updatedBy": {
-						"$ref": "#/components/schemas/UserInfo",
-						"description": "The user who last updated the entity."
-					},
-					"createdAt": {
-						"$ref": "#/components/schemas/Instant",
-						"description": "The date and time when the entity was created.",
-						"example": "2023-10-31T12:34:56.789Z"
-					},
-					"updatedAt": {
-						"$ref": "#/components/schemas/Instant",
-						"description": "The date and time when the entity was last updated.",
-						"example": "2023-10-31T13:45:00.123Z"
-					},
-					"login": {
-						"type": "string",
-						"description": "The login username of the user.",
-						"example": "john.doe"
-					},
-					"firstName": {
-						"type": "string",
-						"nullable": true,
-						"description": "The first name of the user.\nCan be `null` if not provided.",
-						"example": "John"
-					},
-					"lastName": {
-						"type": "string",
-						"nullable": true,
-						"description": "The last name of the user.\nCan be `null` if not provided.",
-						"example": "Doe"
-					},
-					"email": {
-						"type": "string",
-						"nullable": true,
-						"description": "The email address of the user.\nCan be `null` if not provided.",
-						"example": "john.doe@example.com"
-					},
-					"language": {
-						"$ref": "#/components/schemas/Language",
-						"description": "The preferred language of the user.",
-						"example": "en"
-					},
-					"timezone": {
-						"$ref": "#/components/schemas/Timezone",
-						"description": "The preferred timezone of the user.",
-						"example": "Europe/Paris"
-					},
-					"theme": {
-						"$ref": "#/components/schemas/Theme",
-						"description": "The color theme of the interface for the user: light, dark, or the one of their operating system.",
-						"example": "light"
-					},
-					"friendlyName": {
-						"type": "string",
-						"description": "The friendly display name of the user.",
-						"example": "John Doe"
-					},
-					"mustChangePassword": {
-						"type": "boolean",
-						"description": "Whether the user must change their password before doing anything else: true for the default account while it still\nhas its default password.",
-						"example": false
-					}
-				},
-				"required": [
-					"id",
-					"createdBy",
-					"updatedBy",
-					"createdAt",
-					"updatedAt",
-					"login",
-					"firstName",
-					"lastName",
-					"email",
-					"language",
-					"timezone",
-					"theme",
-					"friendlyName",
-					"mustChangePassword"
-				],
-				"type": "object",
-				"additionalProperties": false
-			},
-			"Page_UserDTO_": {
-				"description": "Represents a paginated response containing an array of elements.",
-				"properties": {
-					"content": {
-						"items": {
-							"$ref": "#/components/schemas/UserDTO"
-						},
-						"type": "array",
-						"description": "The content of the page - an array of elements."
-					},
-					"totalElements": {
-						"type": "number",
-						"format": "double",
-						"description": "The total number of elements across all pages.",
-						"example": 2
-					},
-					"size": {
-						"type": "number",
-						"format": "double",
-						"description": "The size of the page, i.e., the maximum number of elements per page.",
-						"example": 10
-					},
-					"number": {
-						"type": "number",
-						"format": "double",
-						"description": "The number of the current page, starting at 0.",
-						"example": 0
-					},
-					"totalPages": {
-						"type": "number",
-						"format": "double",
-						"description": "The total number of pages (which can be 0 if there are no elements).",
-						"example": 1
-					}
-				},
-				"required": [
-					"content",
-					"totalElements",
-					"size",
-					"number",
-					"totalPages"
-				],
-				"type": "object",
-				"additionalProperties": false
-			},
-			"UserCommandDTO": {
-				"description": "Command Data Transfer Object for creating or updating a user.\nUsed as the request body for user creation/update endpoints.",
-				"properties": {
-					"login": {
-						"type": "string",
-						"description": "The login username of the user.",
-						"example": "john.doe"
-					},
-					"firstName": {
-						"type": "string",
-						"nullable": true,
-						"description": "The first name of the user.\nCan be `null` if not provided.",
-						"example": "John"
-					},
-					"lastName": {
-						"type": "string",
-						"nullable": true,
-						"description": "The last name of the user.\nCan be `null` if not provided.",
-						"example": "Doe"
-					},
-					"email": {
-						"type": "string",
-						"nullable": true,
-						"description": "The email address of the user.\nCan be `null` if not provided.",
-						"example": "john.doe@example.com"
-					},
-					"language": {
-						"$ref": "#/components/schemas/Language",
-						"description": "The preferred language of the user.",
-						"example": "en"
-					},
-					"timezone": {
-						"$ref": "#/components/schemas/Timezone",
-						"description": "The preferred timezone of the user.",
-						"example": "Europe/Paris"
-					},
-					"theme": {
-						"$ref": "#/components/schemas/Theme",
-						"description": "The color theme of the interface for the user: light, dark, or the one of their operating system.",
-						"example": "light"
-					}
-				},
-				"required": [
-					"login",
-					"firstName",
-					"lastName",
-					"email",
-					"language",
-					"timezone",
-					"theme"
-				],
-				"type": "object",
-				"additionalProperties": false
-			},
-			"UserWithPassword": {
-				"properties": {
-					"user": {
-						"$ref": "#/components/schemas/UserCommandDTO"
-					},
-					"password": {
-						"type": "string"
-					}
-				},
-				"required": [
-					"user",
-					"password"
-				],
-				"type": "object",
-				"additionalProperties": false
-			},
-			"ChangePasswordCommand": {
-				"description": "Command for changing a user's password.\nUsed as the request body for password change endpoints.",
-				"properties": {
-					"currentPassword": {
-						"type": "string",
-						"description": "The current password of the authenticated user, confirming their identity: their own password when they change it,\nand theirs too (not the one of the user changed) when they change the password of another user.",
-						"example": "oldPassword123"
-					},
-					"newPassword": {
-						"type": "string",
-						"description": "The new password for the user, from 8 to 128 characters.",
-						"example": "newSecurePassword456"
-					}
-				},
-				"required": [
-					"currentPassword",
-					"newPassword"
-				],
-				"type": "object",
-				"additionalProperties": false
-			},
-			"TransformerLanguage": {
-				"type": "string"
 			},
 			"InputType": {
 				"type": "string",
@@ -1719,6 +1464,11 @@
 				},
 				"type": "object",
 				"additionalProperties": false
+			},
+			"Timezone": {
+				"type": "string",
+				"example": "Europe/Paris",
+				"description": "Represents a timezone as an IANA timezone string."
 			},
 			"LocalTime": {
 				"type": "string",
@@ -31786,6 +31536,80 @@
 				"type": "object",
 				"additionalProperties": false
 			},
+			"Language": {
+				"type": "string",
+				"enum": [
+					"fr",
+					"en",
+					"zh"
+				],
+				"example": "en",
+				"description": "Type representing a supported language."
+			},
+			"Theme": {
+				"type": "string",
+				"enum": [
+					"light",
+					"dark",
+					"system"
+				],
+				"example": "light",
+				"description": "Type representing a color theme of the interface."
+			},
+			"UserCommandDTO": {
+				"description": "Command Data Transfer Object for creating or updating a user.\nUsed as the request body for user creation/update endpoints.",
+				"properties": {
+					"login": {
+						"type": "string",
+						"description": "The login username of the user.",
+						"example": "john.doe"
+					},
+					"firstName": {
+						"type": "string",
+						"nullable": true,
+						"description": "The first name of the user.\nCan be `null` if not provided.",
+						"example": "John"
+					},
+					"lastName": {
+						"type": "string",
+						"nullable": true,
+						"description": "The last name of the user.\nCan be `null` if not provided.",
+						"example": "Doe"
+					},
+					"email": {
+						"type": "string",
+						"nullable": true,
+						"description": "The email address of the user.\nCan be `null` if not provided.",
+						"example": "john.doe@example.com"
+					},
+					"language": {
+						"$ref": "#/components/schemas/Language",
+						"description": "The preferred language of the user.",
+						"example": "en"
+					},
+					"timezone": {
+						"$ref": "#/components/schemas/Timezone",
+						"description": "The preferred timezone of the user.",
+						"example": "Europe/Paris"
+					},
+					"theme": {
+						"$ref": "#/components/schemas/Theme",
+						"description": "The color theme of the interface for the user: light, dark, or the one of their operating system.",
+						"example": "light"
+					}
+				},
+				"required": [
+					"login",
+					"firstName",
+					"lastName",
+					"email",
+					"language",
+					"timezone",
+					"theme"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
 			"OIAnalyticsUserCommandDTO": {
 				"properties": {
 					"oIBusInternalId": {
@@ -33758,207 +33582,6 @@
 		}
 	},
 	"paths": {
-		"/api/users": {
-			"get": {
-				"operationId": "Search",
-				"responses": {
-					"200": {
-						"description": "Paginated list of user accounts",
-						"content": {
-							"application/json": {
-								"schema": {
-									"$ref": "#/components/schemas/Page_UserDTO_"
-								}
-							}
-						}
-					}
-				},
-				"description": "Searches for users with optional filtering by login name",
-				"summary": "Search users",
-				"tags": [
-					"Users"
-				],
-				"security": [],
-				"parameters": [
-					{
-						"in": "query",
-						"name": "login",
-						"required": true,
-						"schema": {
-							"type": "string"
-						}
-					},
-					{
-						"in": "query",
-						"name": "page",
-						"required": true,
-						"schema": {
-							"format": "double",
-							"type": "number"
-						}
-					}
-				]
-			},
-			"post": {
-				"operationId": "Create",
-				"responses": {
-					"201": {
-						"description": "User created successfully",
-						"content": {
-							"application/json": {
-								"schema": {
-									"$ref": "#/components/schemas/UserDTO"
-								}
-							}
-						}
-					}
-				},
-				"description": "Creates a new user account with the provided details and password (from 8 to 128 characters)",
-				"summary": "Create user",
-				"tags": [
-					"Users"
-				],
-				"security": [],
-				"parameters": [],
-				"requestBody": {
-					"required": true,
-					"content": {
-						"application/json": {
-							"schema": {
-								"$ref": "#/components/schemas/UserWithPassword"
-							}
-						}
-					}
-				}
-			}
-		},
-		"/api/users/{userId}": {
-			"get": {
-				"operationId": "FindById",
-				"responses": {
-					"200": {
-						"description": "The user account details",
-						"content": {
-							"application/json": {
-								"schema": {
-									"$ref": "#/components/schemas/UserDTO"
-								}
-							}
-						}
-					}
-				},
-				"description": "Retrieves a specific user by their unique identifier",
-				"summary": "Get user details",
-				"tags": [
-					"Users"
-				],
-				"security": [],
-				"parameters": [
-					{
-						"in": "path",
-						"name": "userId",
-						"required": true,
-						"schema": {
-							"type": "string"
-						}
-					}
-				]
-			},
-			"put": {
-				"operationId": "Update",
-				"responses": {
-					"204": {
-						"description": "User updated successfully"
-					}
-				},
-				"description": "Updates an existing user account with new details",
-				"summary": "Update user",
-				"tags": [
-					"Users"
-				],
-				"security": [],
-				"parameters": [
-					{
-						"in": "path",
-						"name": "userId",
-						"required": true,
-						"schema": {
-							"type": "string"
-						}
-					}
-				],
-				"requestBody": {
-					"required": true,
-					"content": {
-						"application/json": {
-							"schema": {
-								"$ref": "#/components/schemas/UserCommandDTO"
-							}
-						}
-					}
-				}
-			},
-			"delete": {
-				"operationId": "Delete",
-				"responses": {
-					"204": {
-						"description": "User deleted successfully"
-					}
-				},
-				"description": "Deletes a user account by its unique identifier",
-				"summary": "Delete user",
-				"tags": [
-					"Users"
-				],
-				"security": [],
-				"parameters": [
-					{
-						"in": "path",
-						"name": "userId",
-						"required": true,
-						"schema": {
-							"type": "string"
-						}
-					}
-				]
-			}
-		},
-		"/api/users/{userId}/password": {
-			"post": {
-				"operationId": "UpdatePassword",
-				"responses": {
-					"204": {
-						"description": "Password updated successfully"
-					}
-				},
-				"description": "Updates a user's password, from 8 to 128 characters. The current password is the one of the authenticated user: their\nown when they change it, and theirs too when they change the password of another user",
-				"summary": "Change password",
-				"tags": [
-					"Users"
-				],
-				"security": [],
-				"parameters": [
-					{
-						"in": "path",
-						"name": "userId",
-						"required": true,
-						"schema": {
-							"type": "string"
-						}
-					}
-				],
-				"requestBody": {
-					"required": true,
-					"content": {
-						"application/json": {
-							"schema": {
-								"$ref": "#/components/schemas/ChangePasswordCommand"
-							}
-						}
-					}
-				}
-			}
-		},
 		"/api/transformers/search": {
 			"get": {
 				"operationId": "Search",
@@ -37829,10 +37452,6 @@
 		{
 			"name": "Logs",
 			"description": "Endpoints for searching the logs"
-		},
-		{
-			"name": "Users",
-			"description": "Endpoints for managing user accounts and authentication"
 		},
 		{
 			"name": "OIAnalytics Registration",

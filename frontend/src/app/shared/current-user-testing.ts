@@ -1,7 +1,7 @@
 import { of } from 'rxjs';
 
-import { UserDTO } from '@oibus/shared/api/user.model';
 import { DEFAULT_TZ } from '@oibus/shared/common/types';
+import { UserDTO } from '@oibus/shared/internal/user.model';
 
 import { createMock } from '../../test/vitest-create-mock';
 import { CurrentUserService } from './current-user.service';
