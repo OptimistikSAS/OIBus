@@ -14,9 +14,6 @@ importers:
       better-sqlite3:
         specifier: ^13.0.3
         version: 13.2.0
-      tslib:
-        specifier: 2.9.1
-        version: 2.9.1
     devDependencies:
       '@eslint/js':
         specifier: 10.0.1
@@ -1098,9 +1095,6 @@ packages:
     engines: {node: '>=18.12'}
     peerDependencies:
       typescript: '>=4.8.4'
-
-  tslib@2.9.1:
-    resolution: {integrity: sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==}
 
   tsx@4.23.15:
     resolution: {integrity: sha512-Yiex1Ovn8z2xPpOWckIiysV1SSyRMY9BkLF++q0yKiDxCqRhosKfMg3janKkiLBwZ5c/YryloKwGZcrEmtwxKw==}
@@ -2235,8 +2229,6 @@ snapshots:
   ts-api-utils@2.5.0(typescript@6.0.3):
     dependencies:
       typescript: 6.0.3
-
-  tslib@2.9.1: {}
 
   tsx@4.23.15:
     dependencies:
