@@ -2917,7 +2917,8 @@
       "engine_transformation": "引擎 – 转换",
       "engine_proxy_server": "引擎 – 代理服务器",
       "engine_logging": "引擎 – 日志与审计",
-      "oianalytics_registration": "OIAnalytics 注册"
+      "oianalytics_registration": "OIAnalytics 注册",
+      "api_token": "API 令牌"
     },
     "internal-scope-ids": {
       "engine": "引擎",
@@ -3129,6 +3130,11 @@
       "light": "浅色",
       "dark": "深色",
       "system": "跟随系统"
+    },
+    "api-token-scopes": {
+      "read": "读取",
+      "configure": "配置",
+      "content": "推送内容"
     }
   },
   "history-query": {
@@ -3447,7 +3453,8 @@
     "user": "用户",
     "users": {
       "oianalytics": "OIAnalytics",
-      "system": "系统"
+      "system": "系统",
+      "with-api-token": "{{ user }}（使用 API 令牌“{{ token }}”）"
     }
   },
   "logs": {
@@ -4312,6 +4319,7 @@
     "account": {
       "logout": "注销",
       "settings": "用户设置",
+      "api-tokens": "API 令牌",
       "title": "账户"
     },
     "tooltips": {
@@ -4347,6 +4355,47 @@
       "password-changed": "密码修改成功",
       "error": "密码未修改。请确保输入了正确的当前密码。",
       "change-required": "此账户仍在使用 OIBus 的默认密码：请先修改密码再继续。"
+    },
+    "api-tokens": {
+      "title": "API 令牌",
+      "description": "API 令牌让您的脚本和集成无需您的密码即可调用 OIBus API。令牌以您的身份操作，仅限于其权限范围，并且不能用于 Web 界面。",
+      "learn-more": "了解更多",
+      "none": "暂无 API 令牌",
+      "name": "名称",
+      "scopes": "权限范围",
+      "scope-descriptions": {
+        "read": "读取配置、状态和日志（GET 请求）",
+        "configure": "修改配置、连接器和引擎（其他请求）",
+        "content": "向北向连接器推送数据（内容端点）"
+      },
+      "no-scope": "请至少选择一个权限范围",
+      "expiry": "有效期",
+      "expiries": {
+        "30": "30 天",
+        "90": "90 天",
+        "365": "1 年",
+        "custom": "自定义日期",
+        "never": "永不过期"
+      },
+      "custom-expiry": "过期日期",
+      "expiry-in-the-past": "过期日期必须是将来的日期",
+      "expires": "过期时间",
+      "expired": "已过期",
+      "never": "永不",
+      "last-used": "上次使用",
+      "last-used-from": "来自 {{ address }}",
+      "never-used": "从未使用",
+      "create": "创建令牌",
+      "create-title": "创建 API 令牌",
+      "secret": "密钥",
+      "secret-warning": "请立即复制令牌的密钥：它不会被保存，也不会再次显示。",
+      "secret-usage": "在请求的 Authorization 头中发送：Authorization: Bearer <secret>",
+      "copy-secret": "复制密钥",
+      "secret-copied": "密钥已复制",
+      "done": "完成",
+      "revoke": "撤销",
+      "confirm-revocation": "撤销 API 令牌“{{ name }}”？使用它的脚本和集成将从下一个请求起被拒绝。",
+      "revoked": "API 令牌“{{ name }}”已被撤销"
     }
   },
   "enabled": "运行中",

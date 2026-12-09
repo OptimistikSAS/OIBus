@@ -10,6 +10,7 @@ import {
   PROXY_URL_PATTERN
 } from '../../../../shared/model/connector/proxy.model';
 import { INPUT_TYPES, OUTPUT_TYPES } from '../../../../shared/model/connector/transformer-manifest.model';
+import { API_TOKEN_NAME_MAX_LENGTH, API_TOKEN_SCOPES } from '../../../../shared/model/domain/api-token.model';
 import { CERTIFICATE_KEY_TYPES, CERTIFICATE_PURPOSES, EC_KEY_SIZES } from '../../../../shared/model/domain/certificate.model';
 import {
   AUTH_TOKEN_DURATIONS,
@@ -362,6 +363,16 @@ const changePasswordSchema: Joi.ObjectSchema = Joi.object({
   newPassword: passwordSchema
 });
 
+const apiTokenSchema: Joi.ObjectSchema = Joi.object({
+  name: Joi.string().trim().required().max(API_TOKEN_NAME_MAX_LENGTH),
+  scopes: Joi.array()
+    .items(Joi.string().valid(...API_TOKEN_SCOPES))
+    .min(1)
+    .unique()
+    .required(),
+  expiresAt: Joi.string().isoDate().required().allow(null)
+});
+
 const transformerSchema: Joi.ObjectSchema = Joi.object({
   type: Joi.string().required().allow('custom'),
   name: Joi.string().required(),
@@ -406,6 +417,7 @@ function timezoneValidator(value: string, helper: Joi.CustomHelpers) {
 }
 
 export {
+  apiTokenSchema,
   certificateImportSchema,
   certificatePrivateKeyExportSchema,
   certificateRevokeSchema,

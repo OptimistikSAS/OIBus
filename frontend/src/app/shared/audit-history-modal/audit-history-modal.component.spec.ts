@@ -38,6 +38,7 @@ describe('AuditHistoryModalComponent', () => {
       newState: { name: 'new-name' },
       entity: { exists: true, name: 'new-name', parentId: null },
       user: { id: 'oianalytics', friendlyName: 'OIAnalytics' },
+      apiTokenName: null,
       createdAt: '2024-02-02T09:00:00.000Z'
     },
     {
@@ -49,6 +50,7 @@ describe('AuditHistoryModalComponent', () => {
       newState: { name: 'old-name' },
       entity: { exists: true, name: 'new-name', parentId: null },
       user: { id: 'oianalytics', friendlyName: 'OIAnalytics' },
+      apiTokenName: null,
       createdAt: '2024-01-01T08:00:00.000Z'
     }
   ];

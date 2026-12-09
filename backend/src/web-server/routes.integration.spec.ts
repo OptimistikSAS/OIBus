@@ -90,6 +90,7 @@ describe('routes.ts integration (real RegisterRoutes over HTTP)', () => {
     const services = createMockServices({ historyQueryService, southService, oIBusService });
     app.use(
       createInjectServicesMiddleware(
+        services.apiTokenService,
         services.auditService,
         services.certificateService,
         services.configImportService,

@@ -18,6 +18,7 @@ import type { SouthExploreErrorResponse } from '../../shared/model/internal/sout
 import type { EngineSettings } from '../model/engine.model';
 import type { ILogger } from '../model/logger.model';
 import { NotFoundError, OIBusExploreError, OIBusTestingError, OIBusValidationError } from '../model/types';
+import type ApiTokenService from '../service/api-token.service';
 import type AuditService from '../service/audit.service';
 import type CertificateService from '../service/certificate.service';
 import type ConfigImportService from '../service/config-transfer/config-import.service';
@@ -78,6 +79,7 @@ export default class WebServer {
   private readonly logService: LogService;
   private readonly metricsHistoryReadService: MetricsHistoryReadService;
   private readonly userService: UserService;
+  private readonly apiTokenService: ApiTokenService;
   private readonly oIAnalyticsRegistrationService: OIAnalyticsRegistrationService;
   private readonly oIAnalyticsCommandService: OIAnalyticsCommandService;
   private readonly oIBusService: OIBusService;
@@ -100,6 +102,7 @@ export default class WebServer {
     logService: LogService,
     metricsHistoryReadService: MetricsHistoryReadService,
     userService: UserService,
+    apiTokenService: ApiTokenService,
     oIAnalyticsRegistrationService: OIAnalyticsRegistrationService,
     oIAnalyticsCommandService: OIAnalyticsCommandService,
     oIBusService: OIBusService,
@@ -121,6 +124,7 @@ export default class WebServer {
     this.logService = logService;
     this.metricsHistoryReadService = metricsHistoryReadService;
     this.userService = userService;
+    this.apiTokenService = apiTokenService;
     this.oIAnalyticsRegistrationService = oIAnalyticsRegistrationService;
     this.oIAnalyticsCommandService = oIAnalyticsCommandService;
     this.oIBusService = oIBusService;
@@ -210,6 +214,7 @@ export default class WebServer {
 
     this.app.use(
       createInjectServicesMiddleware(
+        this.apiTokenService,
         this.auditService,
         this.certificateService,
         this.configImportService,
@@ -284,7 +289,7 @@ export default class WebServer {
     // Authentication middleware for the API routes, public and internal. Ignore public path routes
     this.app.use((req, res, next) => {
       if (isApiRoute(req.path) && !PUBLIC_PATHS.includes(req.path)) {
-        return authMiddleware(this.userService, this.oIBusService, this.authenticationLimiter)(req, res, next);
+        return authMiddleware(this.userService, this.apiTokenService, this.oIBusService, this.authenticationLimiter)(req, res, next);
       }
       return next();
     });

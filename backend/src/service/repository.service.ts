@@ -3,6 +3,7 @@ import Database from 'better-sqlite3';
 
 import type { OIBusInitConfig } from '../model/oibus-init-config.model';
 import SouthCacheRepository from '../repository/cache/south-cache.repository';
+import ApiTokenRepository from '../repository/config/api-token.repository';
 import AuditRepository from '../repository/config/audit.repository';
 import CertificateRepository from '../repository/config/certificate.repository';
 import ConfigurationWorkflowRepository from '../repository/config/configuration-workflow.repository';
@@ -56,6 +57,7 @@ export default class RepositoryService {
   private readonly _metricsHistoryRepository: MetricsHistoryRepository;
   private readonly _historyQueryRepository: HistoryQueryRepository;
   private readonly _userRepository: UserRepository;
+  private readonly _apiTokenRepository: ApiTokenRepository;
   private readonly _oianalyticsRegistrationRepository: OIAnalyticsRegistrationRepository;
   private readonly _oianalyticsCommandRepository: OIAnalyticsCommandRepository;
   private readonly _oianalyticsMessageRepository: OIAnalyticsMessageRepository;
@@ -108,6 +110,7 @@ export default class RepositoryService {
     this._itemPointMetadataRepository = new ItemPointMetadataRepository(this.oibusDatabase);
     this._historyQueryRepository = new HistoryQueryRepository(this.oibusDatabase, this._auditService);
     this._userRepository = new UserRepository(this.oibusDatabase, this._auditService, initConfig.adminUsername, initConfig.adminPassword);
+    this._apiTokenRepository = new ApiTokenRepository(this.oibusDatabase, this._auditService);
     this._oianalyticsRegistrationRepository = new OIAnalyticsRegistrationRepository(this.oibusDatabase, this._auditService);
     this._oianalyticsCommandRepository = new OIAnalyticsCommandRepository(this.oibusDatabase);
     this._oianalyticsMessageRepository = new OIAnalyticsMessageRepository(this.oibusDatabase);
@@ -151,6 +154,10 @@ export default class RepositoryService {
 
   get userRepository(): UserRepository {
     return this._userRepository;
+  }
+
+  get apiTokenRepository(): ApiTokenRepository {
+    return this._apiTokenRepository;
   }
 
   get logRepository(): LogRepository {

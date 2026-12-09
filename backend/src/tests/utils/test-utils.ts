@@ -65,6 +65,7 @@ export function createMock<T extends object>(overrides: MockOverrides<T> = {}): 
 
 export function createMockServices(overrides: Partial<CustomExpressRequest['services']> = {}): CustomExpressRequest['services'] {
   return {
+    apiTokenService: createMock(),
     auditService: createMock(),
     certificateService: createMock(),
     configImportService: createMock(),

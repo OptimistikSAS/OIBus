@@ -52,6 +52,7 @@ describe('AuditListComponent', () => {
       newState: { name: 'My South' },
       entity: { exists: true, name: 'My South', parentId: null },
       user: { id: 'user1', friendlyName: 'John Doe (john)' },
+      apiTokenName: null,
       createdAt: '2023-01-01T00:00:00.000Z'
     },
     {
@@ -63,6 +64,7 @@ describe('AuditListComponent', () => {
       newState: { name: 'New' },
       entity: { exists: false, name: 'New', parentId: null },
       user: { id: 'oianalytics', friendlyName: 'OIAnalytics' },
+      apiTokenName: null,
       createdAt: '2023-01-02T00:00:00.000Z'
     },
     {
@@ -74,6 +76,7 @@ describe('AuditListComponent', () => {
       newState: { options: {} },
       entity: { exists: true, name: 'My transformer', parentId: 'north2' },
       user: { id: 'system', friendlyName: 'System' },
+      apiTokenName: null,
       createdAt: '2023-01-03T00:00:00.000Z'
     }
   ]);
@@ -262,6 +265,7 @@ describe('AuditListComponent', () => {
       newState: null,
       entity: { exists, name: 'name', parentId },
       user: { id: 'user1', friendlyName: 'user' },
+      apiTokenName: null,
       createdAt: '2023-01-01T00:00:00.000Z'
     });
 

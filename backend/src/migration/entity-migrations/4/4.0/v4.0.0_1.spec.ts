@@ -176,4 +176,51 @@ describe('Entity migration v4.0.0_1', () => {
     assert.equal((await findItem('no-group')).sync_with_group, 0);
     assert.equal('threshold_type' in (await db('south_item_groups').where('id', 'group1').first()), false);
   });
+
+  describe('API tokens', () => {
+    const token = (id: string, name: string) => ({
+      id,
+      name,
+      user_id: 'user1',
+      prefix: 'oibus_abcdef',
+      secret_hash: `hash-${id}`,
+      scopes: '["read"]',
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z'
+    });
+
+    beforeEach(async () => {
+      await db('users').insert({ id: 'user1', login: 'user1', password: 'hash', language: 'en', timezone: 'Europe/Paris' });
+    });
+
+    it('creates the api tokens, deleted with their user', async () => {
+      await up(db);
+      await db('api_tokens').insert(token('token1', 'script'));
+
+      assert.deepEqual(await db('api_tokens').pluck('id'), ['token1']);
+      await db('users').where('id', 'user1').delete();
+      assert.deepEqual(await db('api_tokens').pluck('id'), []);
+    });
+
+    it('refuses two tokens of the same name for a user', async () => {
+      await up(db);
+      await db('api_tokens').insert(token('token1', 'script'));
+
+      await assert.rejects(db('api_tokens').insert(token('token2', 'script')), /UNIQUE constraint failed/);
+    });
+
+    it('records the api token of the audit logs', async () => {
+      await up(db);
+
+      assert.ok('api_token_name' in (await db('audit_logs').columnInfo()));
+    });
+
+    it('drops the table and the column on down', async () => {
+      await up(db);
+      await down(db);
+
+      assert.equal(await db.schema.hasTable('api_tokens'), false);
+      assert.equal('api_token_name' in (await db('audit_logs').columnInfo()), false);
+    });
+  });
 });

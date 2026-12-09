@@ -14,7 +14,9 @@ import multer from 'multer';
 
 import type { WebServerHttpsSettings } from '../../shared/model/domain/engine.model';
 
+import type { ApiToken } from '../model/api-token.model';
 import { NotFoundError, OIBusExploreError, OIBusTestingError, OIBusValidationError } from '../model/types';
+import type ApiTokenService from '../service/api-token.service';
 import type AuditService from '../service/audit.service';
 import type CertificateService from '../service/certificate.service';
 import type ConfigImportService from '../service/config-transfer/config-import.service';
@@ -29,6 +31,7 @@ import type NorthService from '../service/north.service';
 import type OIAnalyticsCommandService from '../service/oia/oianalytics-command.service';
 import type OIAnalyticsRegistrationService from '../service/oia/oianalytics-registration.service';
 import type OIBusService from '../service/oibus.service';
+import { currentApiTokenName } from '../service/request-context';
 import type ScanModeService from '../service/scan-mode.service';
 import type SouthService from '../service/south.service';
 import type TransformerService from '../service/transformer.service';
@@ -38,6 +41,7 @@ import { createTestCertificate } from '../tests/utils/certificate-utils';
 import testData from '../tests/utils/test-data';
 import type { Mocked } from '../tests/utils/test-utils';
 import { createMock, mockModule, reloadModule } from '../tests/utils/test-utils';
+import type { CustomExpressRequest } from './express';
 import { MEBIBYTE } from './upload';
 import type WebServerClass from './web-server';
 
@@ -101,6 +105,7 @@ describe('WebServer', () => {
   let webServer: WebServerClass;
   let oIBusService: Mocked<OIBusService>;
   let userService: Mocked<UserService>;
+  let apiTokenService: Mocked<ApiTokenService>;
   let loggerMock: PinoLogger;
   let uploadFolder: string;
 
@@ -142,6 +147,10 @@ describe('WebServer', () => {
         });
         app.get('/api/test-secret', (_req, res) => {
           res.json({ secret: true });
+        });
+        // Tells the API token the changes of the request are audited with, once its upload is stored
+        app.post('/api/test-token-context', opts.multer.single('file'), (req, res) => {
+          res.json({ apiTokenName: currentApiTokenName((req as CustomExpressRequest).user.id) });
         });
         app.get('/test-multer-file-size', (_req, _res, next) => next(new multer.MulterError('LIMIT_FILE_SIZE', 'file')));
         app.get('/test-multer-unexpected-file', (_req, _res, next) => next(new multer.MulterError('LIMIT_UNEXPECTED_FILE', 'other')));
@@ -189,6 +198,7 @@ describe('WebServer', () => {
       createMock<LogService>(),
       createMock<MetricsHistoryReadService>(),
       userService,
+      apiTokenService,
       createMock<OIAnalyticsRegistrationService>(),
       createMock<OIAnalyticsCommandService>(),
       oIBusService,
@@ -213,6 +223,7 @@ describe('WebServer', () => {
     userService.verifyPassword.mock.mockImplementation(async () => true);
     userService.getHashedPasswordByLogin.mock.mockImplementation(() => 'hashed-password');
     userService.findByLogin.mock.mockImplementation(() => testData.users.list[0]);
+    apiTokenService = createMock<ApiTokenService>();
     loggerMock = new PinoLogger();
 
     webServer = buildWebServer(TEST_PORT);
@@ -248,6 +259,70 @@ describe('WebServer', () => {
     await webServer.init();
     const res = await fetch(`http://localhost:${TEST_PORT}/api/engine`);
     assert.equal(res.status, 401);
+  });
+
+  describe('API tokens', () => {
+    const user = testData.users.list[0];
+    const token: ApiToken = {
+      id: 'token1',
+      name: 'script',
+      userId: user.id,
+      prefix: 'oibus_secret',
+      scopes: ['read'],
+      expiresAt: null,
+      lastUsedAt: null,
+      lastUsedAddress: null,
+      createdBy: user.id,
+      updatedBy: user.id,
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z'
+    };
+    const headers = { authorization: 'Bearer oibus_secret' };
+
+    beforeEach(async () => {
+      apiTokenService.authenticate.mock.mockImplementation(() => ({ token, user }));
+      await webServer.init();
+    });
+
+    it('should accept a token on the requests of its scopes', async () => {
+      const res = await fetch(`http://localhost:${TEST_PORT}/api/test-secret`, { headers });
+
+      assert.equal(res.status, 200);
+      assert.deepEqual(apiTokenService.authenticate.mock.calls[0].arguments, ['oibus_secret', '::1']);
+    });
+
+    it('should refuse a token on the requests of another scope', async () => {
+      const res = await fetch(`http://localhost:${TEST_PORT}/api/test-token-context`, { method: 'POST', headers });
+
+      assert.equal(res.status, 403);
+      assert.deepEqual(await res.json(), { error: 'The API token does not have the "configure" scope this request needs', status: 403 });
+    });
+
+    it('should audit the changes of the request with the name of the token, once its upload is stored', async () => {
+      apiTokenService.authenticate.mock.mockImplementation(() => ({ token: { ...token, scopes: ['configure'] }, user }));
+      const body = new FormData();
+      // Large enough to reach the server in several reads, after the request was authenticated
+      body.append('file', new Blob([Buffer.alloc(4 * 1024 * 1024)]), 'file.bin');
+
+      const res = await fetch(`http://localhost:${TEST_PORT}/api/test-token-context`, { method: 'POST', headers, body });
+
+      assert.deepEqual(await res.json(), { apiTokenName: 'script' });
+    });
+
+    it('should refuse a token on the internal API', async () => {
+      const res = await fetch(`http://localhost:${TEST_PORT}/internal/api/users/current-user`, { headers });
+
+      assert.equal(res.status, 403);
+    });
+
+    it('should refuse a revoked or expired token from the next request on', async () => {
+      apiTokenService.authenticate.mock.mockImplementation(() => null);
+
+      const res = await fetch(`http://localhost:${TEST_PORT}/api/engine/info`, { headers });
+
+      assert.equal(res.status, 401);
+      assert.equal(res.headers.get('www-authenticate'), null);
+    });
   });
 
   it('should reject the content endpoints when they are disabled', async () => {

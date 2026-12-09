@@ -1,0 +1,83 @@
+<div class="modal-header">
+  <h4 class="modal-title" translate="user-settings.api-tokens.title"></h4>
+  <button type="button" class="btn-close" [attr.aria-label]="'common.close' | translate" (click)="close()"></button>
+</div>
+<div class="modal-body">
+  <p>
+    <span translate="user-settings.api-tokens.description"></span>
+    <a [href]="helpUrl" target="_blank" rel="noopener" translate="user-settings.api-tokens.learn-more"></a>
+  </p>
+  @if (tokens(); as tokens) {
+    @if (tokens.length === 0) {
+      <div class="text-muted" translate="user-settings.api-tokens.none"></div>
+    } @else {
+      <table class="table table-sm oi-table mb-0">
+        <thead>
+          <tr>
+            <th translate="user-settings.api-tokens.name"></th>
+            <th translate="user-settings.api-tokens.scopes"></th>
+            <th translate="user-settings.api-tokens.expires"></th>
+            <th translate="user-settings.api-tokens.last-used"></th>
+            <th class="oi-actions-column-1"></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (token of tokens; track token.id) {
+            <tr>
+              <td>
+                <div>{{ token.name }}</div>
+                <div class="small text-muted font-monospace">{{ token.prefix }}…</div>
+              </td>
+              <td>
+                @for (scope of token.scopes; track scope) {
+                  <span class="badge text-bg-secondary me-1">{{ 'enums.api-token-scopes.' + scope | translate }}</span>
+                }
+              </td>
+              <td class="text-nowrap">
+                @if (token.expiresAt) {
+                  @if (isExpired(token)) {
+                    <span class="badge text-bg-danger" translate="user-settings.api-tokens.expired"></span>
+                  } @else {
+                    {{ token.expiresAt | datetime: 'DD' }}
+                  }
+                } @else {
+                  <span translate="user-settings.api-tokens.never"></span>
+                }
+              </td>
+              <td class="text-nowrap">
+                @if (token.lastUsedAt) {
+                  <span [ngbTooltip]="'user-settings.api-tokens.last-used-from' | translate: { address: token.lastUsedAddress }">{{
+                    token.lastUsedAt | datetime: 'ff'
+                  }}</span>
+                } @else {
+                  <span class="text-muted" translate="user-settings.api-tokens.never-used"></span>
+                }
+              </td>
+              <td>
+                <button
+                  type="button"
+                  class="btn btn-link"
+                  (click)="revoke(token)"
+                  [ngbTooltip]="'user-settings.api-tokens.revoke' | translate"
+                  [attr.aria-label]="'user-settings.api-tokens.revoke' | translate"
+                >
+                  <span class="fa-solid fa-trash-can" aria-hidden="true"></span>
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  } @else {
+    <oi-loading-spinner />
+  }
+</div>
+<div class="modal-footer">
+  <div class="btn-group">
+    <button type="button" class="btn btn-cancel" (click)="close()" translate="common.close"></button>
+    <button type="button" class="btn btn-primary" (click)="create()">
+      <span class="fa-solid fa-plus me-2" aria-hidden="true"></span><span translate="user-settings.api-tokens.create"></span>
+    </button>
+  </div>
+</div>

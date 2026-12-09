@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import type { AuditLog } from '../model/audit.model';
 import type AuditRepository from '../repository/config/audit.repository';
 import AuditService, { redactAuditSnapshots } from './audit.service';
+import { runInRequestContext } from './request-context';
 
 let auditRepository: {
   record: ReturnType<typeof mock.fn>;
@@ -57,7 +58,8 @@ describe('Audit Service', () => {
       'UPDATE',
       { name: 'old name', port: 502 },
       { name: 'new name', port: 503 },
-      'user2'
+      'user2',
+      null
     ]);
   });
 
@@ -111,7 +113,8 @@ describe('Audit Service', () => {
       'CREATE',
       null,
       { name: 'my south' },
-      'oianalytics'
+      'oianalytics',
+      null
     ]);
   });
 
@@ -124,7 +127,8 @@ describe('Audit Service', () => {
       'CREATE',
       null,
       { name: 'my south' },
-      'user1'
+      'user1',
+      null
     ]);
   });
 
@@ -137,7 +141,8 @@ describe('Audit Service', () => {
       'DELETE',
       { name: 'my south' },
       null,
-      'user1'
+      'user1',
+      null
     ]);
   });
 
@@ -162,6 +167,22 @@ describe('Audit Service', () => {
     assert.strictEqual(result, expectedResult);
   });
 
+  it('should record the api token of the request that made the change', () => {
+    runInRequestContext({ userId: 'user1', apiTokenName: 'Deployment script' }, () =>
+      service.record('south_connector', 'id1', 'CREATE', null, { name: 'my south' }, 'user1')
+    );
+
+    assert.strictEqual(auditRepository.record.mock.calls[0].arguments[6], 'Deployment script');
+  });
+
+  it('should not record the api token of a request for a change made by someone else', () => {
+    runInRequestContext({ userId: 'user1', apiTokenName: 'Deployment script' }, () =>
+      service.record('south_connector', 'id1', 'CREATE', null, { name: 'my south' }, 'oianalytics')
+    );
+
+    assert.strictEqual(auditRepository.record.mock.calls[0].arguments[6], null);
+  });
+
   describe('getEntityInfo()', () => {
     const baseLog: AuditLog = {
       id: 'audit1',
@@ -171,6 +192,7 @@ describe('Audit Service', () => {
       previousState: { name: 'old name' },
       newState: { name: 'new name' },
       userId: 'user1',
+      apiTokenName: null,
       createdAt: '2020-01-01T00:00:00.000Z'
     };
 
