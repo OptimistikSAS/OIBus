@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { after, afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
+import type ivm from 'isolated-vm';
+
 import type { CacheMetadataSource } from '../model/engine.model';
 import type { CustomTransformer } from '../model/transformer.model';
 import PinoLogger from '../tests/__mocks__/service/logger/logger.mock';
-import { mockModule, reloadModule } from '../tests/utils/test-utils';
+import { createMock, type Mocked, mockModule, reloadModule } from '../tests/utils/test-utils';
 import type SandboxServiceClass from './sandbox.service';
 // The real singleton, loaded before any mock with the real luxon/jsonpath-plus/papaparse files: production code
 // always reaches it through a module mocked in its own spec, so it is exercised only by the last suite below.
@@ -18,6 +20,20 @@ const utilsExports = {
   __esModule: true,
   resolveBypassingExports: (pkgName: string, subPath: string) => `/mock/path/${pkgName}/${subPath}`
 };
+
+// Mocked isolated-vm exports, for the suites that mock it: the same object for the whole file, each suite setting its
+// Isolate with Object.assign
+const isolatedVmExports = { __esModule: true, default: { Isolate: mockIsolateClass(() => createMock<ivm.Isolate>()) } };
+
+// A mocked Isolate class: `new ivm.Isolate()` returns the mock built by `createIsolate`
+function mockIsolateClass(createIsolate: () => Mocked<ivm.Isolate>) {
+  return Object.assign(
+    function Isolate() {
+      return createIsolate();
+    },
+    { createSnapshot: () => ({}) }
+  );
+}
 
 // Fake library files (luxon / jsonpath-plus / papaparse) read by the SandboxService constructor
 function fakeReadFileSync(filePath: unknown): string {
@@ -333,12 +349,32 @@ describe('SandboxService', () => {
       const startTime = Date.now();
       await assert.rejects(
         async () => sandboxService.execute('', source, 'never-settles.txt', transformer, {}, logger),
-        new Error('[TIMEOUT_ERROR] Custom code execution failed: Script execution timed out: the transform did not settle within 100 ms')
+        new Error('[TIMEOUT_ERROR] Custom code execution failed: Script execution timed out after 100 ms')
       );
 
       assert.ok(Date.now() - startTime < 2000, 'Expected the run to stop soon after its timeout');
       // The metrics are logged only for an isolate still alive at the end of the run: the deadline disposed of it
       assert.ok(!hasMetricsLog(logger), 'Expected no "Sandbox Execution Metrics" trace log for a disposed isolate');
+    });
+
+    it('should stop a transform without timeout after the default timeout', async () => {
+      const transformer = buildTransformer(`async function transform() { await new Promise(() => {}); }`, 0);
+
+      await assert.rejects(
+        async () => sandboxService.execute('', source, 'no-timeout.txt', transformer, {}, logger),
+        new Error('[TIMEOUT_ERROR] Custom code execution failed: Script execution timed out after 2000 ms')
+      );
+    });
+
+    it('should cap a timeout longer than a Node.js timer allows', async () => {
+      // Uncapped, the timer would fire after 1 ms, before the end of the transform
+      const transformer = buildTransformer(
+        `function transform() { const end = Date.now() + 20; while (Date.now() < end) {} return { data: 'ok', filename: 'long.txt' }; }`,
+        3_000_000_000
+      );
+
+      const result = await sandboxService.execute('', source, 'long-timeout.txt', transformer, {}, logger);
+      assert.strictEqual(result.output, 'ok');
     });
 
     it('should run more transforms than MAX_CONCURRENT_RUNS, each in turn', async () => {
@@ -592,25 +628,21 @@ describe('SandboxService - failing createContext', () => {
   let isDisposed: boolean;
   let dispose: ReturnType<typeof mock.fn>;
 
-  function MockIsolate() {
-    return {
-      createContext: async () => {
-        throw createContextError;
-      },
-      get isDisposed() {
-        return isDisposed;
-      },
-      dispose: () => dispose(),
-      cpuTime: BigInt(0),
-      getHeapStatisticsSync: () => getHeapStatisticsSync()
-    };
-  }
-
   before(() => {
-    mockModule(nodeRequire, 'isolated-vm', {
-      __esModule: true,
-      default: { Isolate: Object.assign(MockIsolate, { createSnapshot: () => ({}) }) }
+    Object.assign(isolatedVmExports.default, {
+      Isolate: mockIsolateClass(() =>
+        createMock<ivm.Isolate>({
+          createContext: async () => {
+            throw createContextError;
+          },
+          isDisposed,
+          dispose: () => dispose(),
+          cpuTime: BigInt(0),
+          getHeapStatisticsSync: () => getHeapStatisticsSync()
+        })
+      )
     });
+    mockModule(nodeRequire, 'isolated-vm', isolatedVmExports);
     SandboxService = reloadModule<{ default: typeof SandboxServiceClass }>(nodeRequire, './sandbox.service').default;
   });
 
@@ -673,23 +705,20 @@ describe('SandboxService - concurrent runs', () => {
   // The pending createContext() of each isolate created, in order
   let createContexts: Array<{ reject: (error: Error) => void }>;
 
-  function MockIsolate() {
-    return {
-      createContext: () => new Promise((_resolve, reject) => createContexts.push({ reject })),
-      isDisposed: false,
-      dispose: () => undefined,
-      cpuTime: BigInt(0),
-      getHeapStatisticsSync: () => ({ used_heap_size: 0 })
-    };
-  }
-
   const flush = () => new Promise(resolve => setImmediate(resolve));
 
   before(() => {
-    mockModule(nodeRequire, 'isolated-vm', {
-      __esModule: true,
-      default: { Isolate: Object.assign(MockIsolate, { createSnapshot: () => ({}) }) }
+    Object.assign(isolatedVmExports.default, {
+      Isolate: mockIsolateClass(() =>
+        createMock<ivm.Isolate>({
+          createContext: () => new Promise((_resolve, reject) => createContexts.push({ reject })),
+          isDisposed: false,
+          cpuTime: BigInt(0),
+          getHeapStatisticsSync: () => ({ used_heap_size: 0 })
+        })
+      )
     });
+    mockModule(nodeRequire, 'isolated-vm', isolatedVmExports);
     SandboxService = reloadModule<{ default: typeof SandboxServiceClass }>(nodeRequire, './sandbox.service').default;
   });
 

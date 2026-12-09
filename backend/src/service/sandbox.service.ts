@@ -27,6 +27,11 @@ export const MAX_CONCURRENT_RUNS = 3;
 // A run waiting longer than this for its turn is logged
 export const LONG_WAIT_MS = 10_000;
 
+// The timeout of a transformer that has none (those created before OIBus 3.8): the default of the transformer form
+const DEFAULT_TIMEOUT_MS = 2000;
+// The longest delay of a Node.js timer: a longer one fires at once
+const MAX_TIMEOUT_MS = 2 ** 31 - 1;
+
 interface RunningRun {
   transformerName: string;
   startTime: number;
@@ -34,17 +39,14 @@ interface RunningRun {
 
 /**
  * Settles as `run`, unless it is still pending after `timeout` ms: then rejects with a timeout error and disposes of the
- * isolate, which stops the code still running in it and abandons `run`. Without a timeout, returns `run` as it is.
+ * isolate, which stops the code still running in it and abandons `run`.
  */
-async function withDeadline<T>(isolate: ivm.Isolate, run: Promise<T>, timeout: number | undefined): Promise<T> {
-  if (!timeout) {
-    return run;
-  }
+async function withDeadline<T>(isolate: ivm.Isolate, run: Promise<T>, timeout: number): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   const deadline = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => {
       // Rejected before the disposal, so that the race reports the timeout and not the abandoned call
-      reject(new Error(`Script execution timed out: the transform did not settle within ${timeout} ms`));
+      reject(new Error(`Script execution timed out after ${timeout} ms`));
       if (!isolate.isDisposed) {
         isolate.dispose();
       }
@@ -180,6 +182,7 @@ export default class SandboxService {
   ): Promise<{ metadata: CacheMetadata; output: string | ArrayBuffer }> {
     const startTime = process.hrtime.bigint();
     const memoryLimitMb = 256;
+    const timeout = Math.min(transformer.timeout || DEFAULT_TIMEOUT_MS, MAX_TIMEOUT_MS);
 
     const isolateOptions: ivm.IsolateOptions = { memoryLimit: memoryLimitMb };
     if (this.snapshot) {
@@ -297,7 +300,7 @@ export default class SandboxService {
       `;
 
       const script = await isolate.compileScript(wrappedCode);
-      await script.run(context, { timeout: transformer.timeout });
+      await script.run(context, { timeout });
 
       const transformFnRef = await jail.get('__sandbox_transform', { reference: true });
       if (typeof transformFnRef === 'undefined' || transformFnRef.typeof !== 'function') {
@@ -311,17 +314,17 @@ export default class SandboxService {
         transformFnRef.apply(
           undefined,
           [
-            new ivm.ExternalCopy(stringContent).copyInto(),
-            new ivm.ExternalCopy(source).copyInto(),
-            new ivm.ExternalCopy(filename).copyInto(),
-            new ivm.ExternalCopy(options).copyInto()
+            new ivm.ExternalCopy(stringContent).copyInto({ release: true }),
+            new ivm.ExternalCopy(source).copyInto({ release: true }),
+            new ivm.ExternalCopy(filename).copyInto({ release: true }),
+            new ivm.ExternalCopy(options).copyInto({ release: true })
           ],
           {
             result: { copy: true, promise: true },
-            timeout: transformer.timeout
+            timeout
           }
         ),
-        transformer.timeout
+        timeout
       )) as ResultOutput;
 
       // The in-sandbox wrapper guarantees the normalised shape (string data/filename, numeric
