@@ -2414,6 +2414,13 @@ export const upgrade: ConfigUpgrade = {
     for (const user of asObjects(config.users)) {
       setMissing(user.settings as JsonObject, 'theme', 'light');
     }
+    // the queues of the norths keep the limits they had (mirrors `addNorthCacheQueueLimits`)
+    forEachNorth(config, null, north => {
+      const throttling = ((north.settings as JsonObject).caching as JsonObject | undefined)?.throttling as JsonObject | undefined;
+      if (!throttling) return;
+      setMissing(throttling, 'maxQueuedContents', 100);
+      setMissing(throttling, 'maxQueuedContentSize', 64);
+    });
     // the custom transformers keep the largest content they accepted (mirrors `addCustomTransformerMaxInputSize`)
     for (const transformer of asObjects(config.transformers)) {
       if (transformer.type === 'custom') setMissing(transformer.settings as JsonObject, 'maxInputSize', 64);

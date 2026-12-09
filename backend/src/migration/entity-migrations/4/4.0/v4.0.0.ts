@@ -166,7 +166,8 @@ export const STEPS: Array<(knex: Knex) => Promise<void>> = [
   addMissingTransformerTimeouts,
   addContentEndpointLimits,
   addTransformationLimits,
-  addCustomTransformerMaxInputSize
+  addCustomTransformerMaxInputSize,
+  addNorthCacheQueueLimits
 ];
 
 export async function up(knex: Knex): Promise<void> {
@@ -187,6 +188,7 @@ export async function up(knex: Knex): Promise<void> {
  * is enabled.
  */
 export async function down(knex: Knex): Promise<void> {
+  await dropColumns(knex, NORTH_CONNECTORS_TABLE, ['caching_throttling_max_queued_contents', 'caching_throttling_max_queued_content_size']);
   await dropColumns(knex, TRANSFORMERS_TABLE, ['max_input_size']);
   await dropColumns(knex, ENGINES_TABLE, [
     'transformation_large_file_size',
@@ -2543,6 +2545,17 @@ export async function addCustomTransformerMaxInputSize(knex: Knex): Promise<void
     t.integer('max_input_size');
   });
   await knex(TRANSFORMERS_TABLE).where('type', 'custom').update({ max_input_size: 64 });
+}
+
+/**
+ * The limits of the queue of the contents waiting to be cached by a north become settings of its caching throttling,
+ * starting with the values they had: 100 contents, holding 64 MiB of memory.
+ */
+export async function addNorthCacheQueueLimits(knex: Knex): Promise<void> {
+  await knex.schema.alterTable(NORTH_CONNECTORS_TABLE, t => {
+    t.integer('caching_throttling_max_queued_contents').notNullable().defaultTo(100);
+    t.integer('caching_throttling_max_queued_content_size').notNullable().defaultTo(64);
+  });
 }
 
 /** Name of the certificate imported in the store for the OPC UA connectors */

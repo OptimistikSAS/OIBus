@@ -50,11 +50,13 @@ Configurez le moment où les données sont envoyées à l'application cible :
 
 Contrôlez la transmission des données pour éviter de surcharger la cible ou le réseau :
 
-| Paramètre                                  | Description                                                                                                                                                          | Exemple de valeur |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| **Délai minimum entre deux transmissions** | Temps (en millisecondes) à attendre entre les transmissions.                                                                                                         | `1000`            |
-| **Nombre maximal d'éléments**              | Nombre maximum d'éléments envoyés dans une seule transmission. `0` signifie aucune limite. Les contenus en cache sont regroupés dans une transmission jusqu'à 32 Mo. | `10000`           |
-| **Taille maximale de stockage**            | Taille maximale (en Mo) pour le cache + les erreurs + l'archive. Les données excédentaires sont supprimées une fois la limite atteinte. `0` signifie aucune limite.  | `1000`            |
+| Paramètre                                                     | Description                                                                                                                                                          | Exemple de valeur |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| **Délai minimum entre deux transmissions**                    | Temps (en millisecondes) à attendre entre les transmissions.                                                                                                         | `1000`            |
+| **Nombre maximal d'éléments**                                 | Nombre maximum d'éléments envoyés dans une seule transmission. `0` signifie aucune limite. Les contenus en cache sont regroupés dans une transmission jusqu'à 32 Mo. | `10000`           |
+| **Taille maximale de stockage**                               | Taille maximale (en Mo) pour le cache + les erreurs + l'archive. Les données excédentaires sont supprimées une fois la limite atteinte. `0` signifie aucune limite.  | `1000`            |
+| **Nombre maximal de contenus en attente de mise en cache**    | Nombre maximal de contenus en attente dans la [file](#content-waiting-to-be-cached) du connecteur North.                                                             | `100`             |
+| **Mémoire maximale des contenus en attente de mise en cache** | Mémoire maximale (en Mio) occupée par les contenus en attente dans la [file](#content-waiting-to-be-cached) du connecteur North.                                     | `64`              |
 
 ### Contenu en attente de mise en cache {#content-waiting-to-be-cached}
 
@@ -63,8 +65,11 @@ transformé et écrit dans son cache. Un connecteur South n'attend pas les conne
 transformer ou à mettre en cache son contenu (un transformateur personnalisé qui s'exécute jusqu'à son délai, un gros
 fichier à convertir, un disque lent) ne retarde ni les connecteurs South ni les autres connecteurs North.
 
-La file d'un connecteur North contient au plus 100 contenus et 64 Mo de contenu en mémoire (un fichier lu sur disque ne
-compte que pour son nom). Quand elle est pleine, un nouveau contenu n'est pas mis en cache pour ce connecteur North, qui
+La file d'un connecteur North contient par défaut au plus 100 contenus et 64 Mio de contenu en mémoire (un fichier lu
+sur disque ne compte que pour son nom), fixés par le **Nombre maximal de contenus en attente de mise en cache** et la
+**Mémoire maximale des contenus en attente de mise en cache** de ses [paramètres de limitation](#throttling). Une
+modification s'applique immédiatement, sans redémarrer le connecteur North. Ne les augmentez que si la machine dispose
+de la mémoire nécessaire, pour chaque connecteur North. Quand elle est pleine, un nouveau contenu n'est pas mis en cache pour ce connecteur North, qui
 journalise un avertissement au plus une fois par minute avec le nombre de contenus abandonnés, comme lorsque la
 **Taille maximale de stockage** est atteinte. Un tel avertissement signifie que le connecteur North transforme et met en
 cache le contenu moins vite qu'il ne le reçoit : vérifiez ses transformateurs et les modes d'acquisition des connecteurs

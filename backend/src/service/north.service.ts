@@ -4,6 +4,7 @@ import type {
   NorthConnectorTypedDTO
 } from '../../shared/model/api/north-connector.model';
 import type { NorthConnectorManifest, OIBusNorthType } from '../../shared/model/connector/north-manifest.model';
+import { DEFAULT_NORTH_CACHE_QUEUE_LIMITS, NORTH_CACHE_QUEUE_LIMITS_BOUNDS } from '../../shared/model/domain/engine.model';
 
 import { encryptionService } from './encryption.service';
 import { northManifestList } from './north-manifests';
@@ -145,6 +146,7 @@ export default class NorthService {
       this.retrieveSecretsFromNorth(retrieveSecretsFromNorth, manifest),
       this.scanModeRepository.findAll()
     );
+    assertCacheQueueLimits(northEntity);
     northEntity.createdBy = createdBy;
     northEntity.updatedBy = createdBy;
     const transformers = this.transformerService.findAll();
@@ -189,6 +191,7 @@ export default class NorthService {
 
     const northEntity = { id: previousSettings.id } as NorthConnectorEntity<NorthSettings>;
     copyNorthConnectorCommandToNorthEntity(northEntity, command, previousSettings, this.scanModeRepository.findAll());
+    assertCacheQueueLimits(northEntity);
     northEntity.createdBy = previousSettings.createdBy;
     northEntity.updatedBy = updatedBy;
     const transformers = this.transformerService.findAll();
@@ -396,7 +399,8 @@ export default class NorthService {
         throttling: {
           runMinDelay: 0,
           maxSize: 0,
-          maxNumberOfElements: 0
+          maxNumberOfElements: 0,
+          ...DEFAULT_NORTH_CACHE_QUEUE_LIMITS
         },
         error: {
           retryInterval: 0,
@@ -587,7 +591,9 @@ export const toNorthConnectorDTO = (
       throttling: {
         runMinDelay: northEntity.caching.throttling.runMinDelay,
         maxSize: northEntity.caching.throttling.maxSize,
-        maxNumberOfElements: northEntity.caching.throttling.maxNumberOfElements
+        maxNumberOfElements: northEntity.caching.throttling.maxNumberOfElements,
+        maxQueuedContents: northEntity.caching.throttling.maxQueuedContents,
+        maxQueuedContentSize: northEntity.caching.throttling.maxQueuedContentSize
       },
       error: {
         retryInterval: northEntity.caching.error.retryInterval,
@@ -630,6 +636,16 @@ export const toTransformerSourceDTO = (source: TransformerSource, getUserInfo: G
   }
 };
 
+/** Throws an OIBusValidationError when a limit of the queue of the north is not an integer within its bounds */
+const assertCacheQueueLimits = (northEntity: NorthConnectorEntity<NorthSettings>): void => {
+  for (const [key, { min, max }] of Object.entries(NORTH_CACHE_QUEUE_LIMITS_BOUNDS)) {
+    const value = northEntity.caching.throttling[key as keyof typeof NORTH_CACHE_QUEUE_LIMITS_BOUNDS];
+    if (!Number.isInteger(value) || value < min || value > max) {
+      throw new OIBusValidationError(`The caching throttling "${key}" must be an integer between ${min} and ${max}`);
+    }
+  }
+};
+
 export const copyNorthConnectorCommandToNorthEntity = (
   northEntity: NorthConnectorEntity<NorthSettings>,
   command: NorthConnectorCommandDTO,
@@ -654,7 +670,16 @@ export const copyNorthConnectorCommandToNorthEntity = (
     throttling: {
       runMinDelay: command.caching.throttling.runMinDelay,
       maxSize: command.caching.throttling.maxSize,
-      maxNumberOfElements: command.caching.throttling.maxNumberOfElements
+      maxNumberOfElements: command.caching.throttling.maxNumberOfElements,
+      // Optional in the command: the current ones are kept, the defaults given to a new north
+      maxQueuedContents:
+        command.caching.throttling.maxQueuedContents ??
+        currentSettings?.caching.throttling.maxQueuedContents ??
+        DEFAULT_NORTH_CACHE_QUEUE_LIMITS.maxQueuedContents,
+      maxQueuedContentSize:
+        command.caching.throttling.maxQueuedContentSize ??
+        currentSettings?.caching.throttling.maxQueuedContentSize ??
+        DEFAULT_NORTH_CACHE_QUEUE_LIMITS.maxQueuedContentSize
     },
     error: {
       retryInterval: command.caching.error.retryInterval,

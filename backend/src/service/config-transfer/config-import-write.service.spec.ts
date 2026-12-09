@@ -442,6 +442,26 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
     assert.deepStrictEqual(engineRepository.get()!.transformation, beforeEngine.transformation);
   });
 
+  it('imports the limits of the queue of the north connectors, giving the defaults to those without', async () => {
+    const envelope = cloneEnvelope();
+    const [withLimits, withoutLimits] = envelope.config.northConnectors;
+    withLimits.settings.caching.throttling = { ...withLimits.settings.caching.throttling, maxQueuedContents: 7, maxQueuedContentSize: 9 };
+    delete withoutLimits.settings.caching.throttling.maxQueuedContents;
+    delete withoutLimits.settings.caching.throttling.maxQueuedContentSize;
+
+    await service.importConfiguration(envelope, importerId());
+
+    const throttling = (id: string) => northConnectorRepository.findNorthById(id)!.caching.throttling;
+    assert.deepStrictEqual(
+      [throttling(withLimits.oIBusInternalId).maxQueuedContents, throttling(withLimits.oIBusInternalId).maxQueuedContentSize],
+      [7, 9]
+    );
+    assert.deepStrictEqual(
+      [throttling(withoutLimits.oIBusInternalId).maxQueuedContents, throttling(withoutLimits.oIBusInternalId).maxQueuedContentSize],
+      [100, 64]
+    );
+  });
+
   it('imports the maximum input size of the custom transformers', async () => {
     const envelope = cloneEnvelope();
     const customEntry = envelope.config.transformers.find(transformer => transformer.type === 'custom')!;

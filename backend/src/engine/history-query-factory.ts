@@ -6,6 +6,7 @@ import type { OIBusNorthType } from '../../shared/model/connector/north-manifest
 import type { NorthSettings } from '../../shared/model/connector/north-settings.model';
 import type { OIBusSouthType } from '../../shared/model/connector/south-manifest.model';
 import type { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
+import { DEFAULT_NORTH_CACHE_QUEUE_LIMITS } from '../../shared/model/domain/engine.model';
 
 import { migrateNorthCache } from '../migration/migration-service';
 import { CONTENT_FOLDER } from '../model/engine.model';
@@ -45,7 +46,8 @@ export const buildHistoryQuery = (
       enabled: settings.status === 'RUNNING',
       type: settings.northType,
       settings: settings.northSettings,
-      caching: settings.caching,
+      // A history query caches its content directly, without the queue of a north
+      caching: { ...settings.caching, throttling: { ...settings.caching.throttling, ...DEFAULT_NORTH_CACHE_QUEUE_LIMITS } },
       transformers: settings.northTransformers.map(element => ({
         id: element.id,
         transformer: element.transformer,
