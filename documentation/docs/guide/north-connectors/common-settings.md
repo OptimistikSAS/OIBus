@@ -67,7 +67,8 @@ convert, a slow disk) does not delay the South connectors nor the other North co
 
 The queue of a North connector holds at most 100 contents and 64 MiB of content held in memory by default (a file read
 from disk only counts for its name), set by **Maximum contents waiting to be cached** and **Maximum memory of the
-contents waiting to be cached** in its [throttling settings](#throttling). A change applies at once, without restarting
+contents waiting to be cached** in its [throttling settings](#throttling), from 1 to 100000 contents and from 1 to
+16384 MiB (16 GiB). A change applies at once, without restarting
 the North connector. Raise them only if the machine has the memory for them, for each North connector. When it is full, a new content is not cached for that North connector, which logs a warning
 at most once a minute with the number of contents dropped, as when the **Maximum storage size** is reached. Such a
 warning means the North connector transforms and caches content slower than it receives it: check its transformers and

@@ -82,7 +82,9 @@ AND timestamp <= @EndTime
 ### Configuration South et North {#south-and-north-configuration}
 
 Une requête d'historique intègre un connecteur South complet et un connecteur North complet. Le côté North (paramètres,
-mise en cache, transformateurs) est configuré exactement comme un connecteur North en direct. Les paramètres de connexion du côté South
+mise en cache, transformateurs) est configuré exactement comme un connecteur North en direct, hormis les limites de la
+[file des contenus en attente de mise en cache](./north-connectors/common-settings.md#content-waiting-to-be-cached),
+qu'une requête d'historique n'utilise pas. Les paramètres de connexion du côté South
 sont configurés de la même manière également, mais les éléments sont simplifiés : un élément de requête d'historique n'a qu'un
 **nom**, une **description** facultative, un indicateur **activé**, et ses paramètres spécifiques au type — il n'y a pas de mode de scan, de groupe, ni de
 dérogation de limitation par élément. Chaque élément partage à la place les seuls paramètres de **Plage temporelle**

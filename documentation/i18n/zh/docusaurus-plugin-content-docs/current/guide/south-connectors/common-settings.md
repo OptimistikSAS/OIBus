@@ -140,6 +140,8 @@ sidebar_position: 0
 连接器的转换器测试项目——或参见
 [针对真实南向项目测试转换器](../engine/transformers.mdx#testing-a-transformer-against-a-real-south-item)。
 
+大于 1 MB 的文件（REST 连接器下载的文件，或 Folder scanner、FTP 和 SFTP 连接器交给转换器测试的文件）只测试其第一个兆字节：OIBus 停止读取或下载该文件，测试面板会说明显示的是文件的哪一部分，以及文件的大小（如已知）。
+
 > **提示**：先在连接器上使用**测试设置**检查连接，然后再测试单个项目。
 
 ### 项目数据的发送去向 {#where-the-data-of-an-item-is-sent}

@@ -50,13 +50,13 @@ Configurez le moment où les données sont envoyées à l'application cible :
 
 Contrôlez la transmission des données pour éviter de surcharger la cible ou le réseau :
 
-| Paramètre                                                     | Description                                                                                                                                                          | Exemple de valeur |
-| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| **Délai minimum entre deux transmissions**                    | Temps (en millisecondes) à attendre entre les transmissions.                                                                                                         | `1000`            |
-| **Nombre maximal d'éléments**                                 | Nombre maximum d'éléments envoyés dans une seule transmission. `0` signifie aucune limite. Les contenus en cache sont regroupés dans une transmission jusqu'à 32 Mo. | `10000`           |
-| **Taille maximale de stockage**                               | Taille maximale (en Mo) pour le cache + les erreurs + l'archive. Les données excédentaires sont supprimées une fois la limite atteinte. `0` signifie aucune limite.  | `1000`            |
-| **Nombre maximal de contenus en attente de mise en cache**    | Nombre maximal de contenus en attente dans la [file](#content-waiting-to-be-cached) du connecteur North.                                                             | `100`             |
-| **Mémoire maximale des contenus en attente de mise en cache** | Mémoire maximale (en Mio) occupée par les contenus en attente dans la [file](#content-waiting-to-be-cached) du connecteur North.                                     | `64`              |
+| Paramètre                                                     | Description                                                                                                                                                                                                                                                                               | Exemple de valeur |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| **Délai minimum entre deux transmissions**                    | Temps (en millisecondes) à attendre entre les transmissions.                                                                                                                                                                                                                              | `1000`            |
+| **Nombre maximal d'éléments**                                 | Nombre maximum d'éléments envoyés dans une seule transmission. `0` signifie aucune limite. Les contenus en cache de même type et de même source de données sont regroupés dans une transmission, jusqu'à 32 Mo ; un contenu n'est jamais découpé, et les fichiers sont envoyés un par un. | `10000`           |
+| **Taille maximale de stockage**                               | Taille maximale (en Mo) pour le cache + les erreurs + l'archive. Les données excédentaires sont supprimées une fois la limite atteinte. `0` signifie aucune limite.                                                                                                                       | `1000`            |
+| **Nombre maximal de contenus en attente de mise en cache**    | Nombre maximal de contenus en attente dans la [file](#content-waiting-to-be-cached) du connecteur North.                                                                                                                                                                                  | `100`             |
+| **Mémoire maximale des contenus en attente de mise en cache** | Mémoire maximale (en Mio) occupée par les contenus en attente dans la [file](#content-waiting-to-be-cached) du connecteur North.                                                                                                                                                          | `64`              |
 
 ### Contenu en attente de mise en cache {#content-waiting-to-be-cached}
 
@@ -67,7 +67,8 @@ fichier à convertir, un disque lent) ne retarde ni les connecteurs South ni les
 
 La file d'un connecteur North contient par défaut au plus 100 contenus et 64 Mio de contenu en mémoire (un fichier lu
 sur disque ne compte que pour son nom), fixés par le **Nombre maximal de contenus en attente de mise en cache** et la
-**Mémoire maximale des contenus en attente de mise en cache** de ses [paramètres de limitation](#throttling). Une
+**Mémoire maximale des contenus en attente de mise en cache** de ses [paramètres de limitation](#throttling), de 1 à
+100000 contenus et de 1 à 16384 Mio (16 Gio). Une
 modification s'applique immédiatement, sans redémarrer le connecteur North. Ne les augmentez que si la machine dispose
 de la mémoire nécessaire, pour chaque connecteur North. Quand elle est pleine, un nouveau contenu n'est pas mis en cache pour ce connecteur North, qui
 journalise un avertissement au plus une fois par minute avec le nombre de contenus abandonnés, comme lorsque la
