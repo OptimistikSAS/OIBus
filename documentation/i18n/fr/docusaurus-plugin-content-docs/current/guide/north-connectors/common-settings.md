@@ -56,6 +56,35 @@ Contrôlez la transmission des données pour éviter de surcharger la cible ou l
 | **Nombre maximal d'éléments**              | Nombre maximum d'éléments envoyés dans une seule transmission. `0` signifie aucune limite. Les contenus en cache sont regroupés dans une transmission jusqu'à 32 Mo. | `10000`           |
 | **Taille maximale de stockage**            | Taille maximale (en Mo) pour le cache + les erreurs + l'archive. Les données excédentaires sont supprimées une fois la limite atteinte. `0` signifie aucune limite.  | `1000`            |
 
+### Contenu en attente de mise en cache {#content-waiting-to-be-cached}
+
+Le contenu des connecteurs South attend dans une file de chaque connecteur North jusqu'à ce que celui-ci l'ait
+transformé et écrit dans son cache. Un connecteur South n'attend pas les connecteurs North : un connecteur North lent à
+transformer ou à mettre en cache son contenu (un transformateur personnalisé qui s'exécute jusqu'à son délai, un gros
+fichier à convertir, un disque lent) ne retarde ni les connecteurs South ni les autres connecteurs North.
+
+La file d'un connecteur North contient au plus 100 contenus et 64 Mo de contenu en mémoire (un fichier lu sur disque ne
+compte que pour son nom). Quand elle est pleine, un nouveau contenu n'est pas mis en cache pour ce connecteur North, qui
+journalise un avertissement au plus une fois par minute avec le nombre de contenus abandonnés, comme lorsque la
+**Taille maximale de stockage** est atteinte. Un tel avertissement signifie que le connecteur North transforme et met en
+cache le contenu moins vite qu'il ne le reçoit : vérifiez ses transformateurs et les modes d'acquisition des connecteurs
+South.
+
+Un fichier d'un connecteur South est conservé dans le dossier `cache/queue` du dossier de données jusqu'à ce que chaque
+connecteur North l'ait mis en cache : le connecteur South supprime ou déplace son propre fichier dès qu'il est mis en
+file. Les fichiers en attente dans sa file comptent dans la **Taille maximale de stockage** d'un connecteur North : un
+nouveau fichier est abandonné, avec le même avertissement, dès que son cache et les fichiers en attente l'atteignent.
+
+Quand OIBus s'arrête ou redémarre (y compris un redémarrage depuis l'interface web ou OIAnalytics, une mise à jour ou un
+import de configuration), les connecteurs North mettent en cache le contenu de leur file pendant l'arrêt des connecteurs
+South, pendant au plus 5 secondes en tout. Le contenu encore en file après ce délai, ou lors d'un arrêt inattendu
+d'OIBus, est perdu : les fichiers restés dans `cache/queue` sont supprimés au démarrage suivant, avec un avertissement
+qui les liste.
+
+Les requêtes d'historique, l'API OIBus et les consignes OIAnalytics n'utilisent pas cette file. Une requête d'historique
+attend que son connecteur North ait mis en cache son contenu, et que son cache repasse sous sa **Taille maximale de
+stockage**, au lieu d'abandonner du contenu.
+
 ### Erreurs {#errors}
 
 Gérez la manière dont OIBus traite les échecs de transmission :

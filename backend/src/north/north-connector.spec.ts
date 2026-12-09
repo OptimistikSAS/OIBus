@@ -27,7 +27,7 @@ import PinoLogger from '../tests/__mocks__/service/logger/logger.mock';
 import OIBusTransformerMock from '../tests/__mocks__/service/transformers/oibus-transformer.mock';
 import testData from '../tests/utils/test-data';
 import { createMock, flushPromises, type Mocked, mockModule, reloadModule } from '../tests/utils/test-utils';
-import type NorthConnectorClass from './north-connector';
+import type * as NorthConnectorModule from './north-connector';
 import type NorthFileWriterClass from './north-file-writer/north-file-writer';
 
 const nodeRequire = require;
@@ -61,6 +61,8 @@ const logged = (fn: PinoLogger['debug'], message: string) => fn.mock.calls.some(
 
 describe('NorthConnector', () => {
   let NorthFileWriter: typeof NorthFileWriterClass;
+  let MAX_QUEUED_CONTENTS: number;
+  let MAX_QUEUED_CONTENT_SIZE: number;
 
   let logger: PinoLogger;
   let cacheService: Mocked<CacheService>;
@@ -85,6 +87,8 @@ describe('NorthConnector', () => {
     mockModule(nodeRequire, '../service/transformer.service', transformerServiceExports);
 
     NorthFileWriter = reloadModule<{ default: typeof NorthFileWriterClass }>(nodeRequire, './north-file-writer/north-file-writer').default;
+    // The module loaded by the north above
+    ({ MAX_QUEUED_CONTENTS, MAX_QUEUED_CONTENT_SIZE } = nodeRequire('./north-connector') as typeof NorthConnectorModule);
   });
 
   const contentToHandle: CacheContentToSend = {
@@ -98,7 +102,7 @@ describe('NorthConnector', () => {
     }
   };
 
-  let north: NorthConnectorClass<NorthSettings>;
+  let north: NorthConnectorModule.default<NorthSettings>;
 
   beforeEach(() => {
     logger = new PinoLogger();
@@ -1074,6 +1078,223 @@ describe('NorthConnector', () => {
     assert.strictEqual(findTransformerMock.mock.calls.length, 1);
     assert.strictEqual(cacheService.addCacheContent.mock.calls.length, 0);
     assert.ok(logged(logger.trace, `No transformer configured for data of type ${testData.oibusContent[0].type}. Data will be ignored.`));
+  });
+
+  describe('queueContent', () => {
+    const records = (pointId: string): OIBusContent => ({ type: 'record-list', content: [{ pointId, timestamp: '2023-01-01', value: 1 }] });
+    const queued = (data: OIBusContent, size = 0, fileSize = 0) => ({
+      data,
+      source: { source: 'test' } as const,
+      size,
+      fileSize,
+      done: mock.fn()
+    });
+    // Every cacheContent call waits until its gate is opened, in order
+    let gates: Array<() => void>;
+    let cacheContent: Mock<NorthConnectorModule.default<NorthSettings>['cacheContent']>;
+
+    beforeEach(() => {
+      gates = [];
+      cacheContent = mock.method(
+        north,
+        'cacheContent',
+        (_data: OIBusContent, _source: CacheMetadataSource) => new Promise<void>(resolve => gates.push(resolve))
+      );
+    });
+
+    it('should cache the queued contents one at a time, in order, outside of the call of the south', async () => {
+      const first = queued(records('a'));
+      const second = queued(records('b'));
+
+      assert.strictEqual(north.queueContent(first), true);
+      assert.strictEqual(north.queueContent(second), true);
+      assert.strictEqual(cacheContent.mock.calls.length, 0);
+
+      await flushPromises();
+      assert.strictEqual(cacheContent.mock.calls.length, 1);
+      assert.deepStrictEqual(cacheContent.mock.calls[0].arguments, [first.data, first.source]);
+      assert.deepStrictEqual(north.queuedContents, { count: 1, size: 0 });
+
+      gates[0]();
+      await flushPromises();
+      assert.strictEqual(first.done.mock.calls.length, 1);
+      assert.strictEqual(second.done.mock.calls.length, 0);
+      assert.deepStrictEqual(cacheContent.mock.calls[1].arguments, [second.data, second.source]);
+
+      gates[1]();
+      await flushPromises();
+      assert.strictEqual(second.done.mock.calls.length, 1);
+      assert.deepStrictEqual(north.queuedContents, { count: 0, size: 0 });
+
+      // Starts again for the next content
+      north.queueContent(queued(records('c')));
+      await flushPromises();
+      assert.strictEqual(cacheContent.mock.calls.length, 3);
+    });
+
+    it('should drop the content arriving when the queue holds its maximum number of contents', async () => {
+      north.queueContent(queued(records('being cached')));
+      await flushPromises();
+      for (let i = 0; i < MAX_QUEUED_CONTENTS; i++) {
+        assert.strictEqual(north.queueContent(queued(records(`${i}`))), true);
+      }
+
+      const dropped = queued(records('dropped'));
+      assert.strictEqual(north.queueContent(dropped), false);
+      assert.strictEqual(dropped.done.mock.calls.length, 1);
+      assert.strictEqual(logger.warn.mock.calls.length, 1);
+      assert.strictEqual(
+        logger.warn.mock.calls[0].arguments[0],
+        `1 content(s) dropped: the queue of content to cache is full (${MAX_QUEUED_CONTENTS} content(s) waiting, 0 MB in memory, ` +
+          '0 MB of files). The North connector transforms and caches content slower than it receives it'
+      );
+
+      // At most one warning a minute, with the number dropped since the last one
+      north.queueContent(queued(records('dropped 2')));
+      north.queueContent(queued(records('dropped 3')));
+      assert.strictEqual(logger.warn.mock.calls.length, 1);
+      mock.timers.tick(60_000);
+      north.queueContent(queued(records('dropped 4')));
+      assert.strictEqual(logger.warn.mock.calls.length, 2);
+      assert.ok((logger.warn.mock.calls[1].arguments[0] as string).startsWith('3 content(s) dropped'));
+    });
+
+    it('should drop the content that would make the queue hold too much memory, but accept any content when empty', async () => {
+      north.queueContent(queued(records('being cached'), 10));
+      await flushPromises();
+      // The content being cached is no longer in the queue, but its memory still counts
+      assert.strictEqual(north.queueContent(queued(records('larger than the limit'), MAX_QUEUED_CONTENT_SIZE + 1)), true);
+      assert.strictEqual(north.queueContent(queued(records('small'), 1)), false);
+      assert.deepStrictEqual(north.queuedContents, { count: 1, size: MAX_QUEUED_CONTENT_SIZE + 11 });
+
+      gates[0]();
+      await flushPromises();
+      assert.deepStrictEqual(north.queuedContents, { count: 0, size: MAX_QUEUED_CONTENT_SIZE + 1 });
+      assert.strictEqual(north.queueContent(queued(records('small'), 1)), true);
+    });
+
+    it('should keep the memory of the content being cached counted when the queue is discarded', async () => {
+      north.queueContent(queued(records('being cached'), 10));
+      north.queueContent(queued(records('waiting'), 20));
+      await flushPromises();
+
+      const flush = north.flushCacheQueue(1000);
+      mock.timers.tick(1000);
+      await flush;
+      assert.deepStrictEqual(north.queuedContents, { count: 0, size: 10 });
+
+      gates[0]();
+      await flushPromises();
+      assert.deepStrictEqual(north.queuedContents, { count: 0, size: 0 });
+    });
+
+    it('should drop a file when the cache and the files waiting to be cached reach the maximum storage size', async () => {
+      north['connector'].caching.throttling.maxSize = 10;
+      cacheService.getCacheContentSizes.mock.mockImplementation(() => ({ cache: 4 * 1024 * 1024, error: 0, archive: 0 }));
+      const file = (fileSize: number) => queued({ type: 'file', filePath: '/queue/file.csv' }, 0, fileSize);
+
+      assert.strictEqual(north.queueContent(file(5 * 1024 * 1024)), true);
+      assert.strictEqual(north.queueContent(file(1024 * 1024)), true);
+      // 4 MB of cache + 6 MB of files waiting: full for files, not for the content held in memory (see cacheContent)
+      assert.strictEqual(north.queueContent(file(1)), false);
+      assert.strictEqual(north.queueContent(queued(records('in memory'), 10)), true);
+      assert.strictEqual(
+        logger.warn.mock.calls[0].arguments[0],
+        '1 content(s) dropped: the cache and the files waiting to be cached reach the maximum storage size (2 content(s) waiting, ' +
+          '0 MB in memory, 6 MB of files). The North connector transforms and caches content slower than it receives it'
+      );
+
+      // Once cached, the files no longer count
+      await flushPromises();
+      gates[0]();
+      await flushPromises();
+      gates[1]();
+      await flushPromises();
+      assert.strictEqual(north.queueContent(file(1)), true);
+    });
+
+    it('should not limit the files waiting without maximum storage size', () => {
+      north['connector'].caching.throttling.maxSize = 0;
+      assert.strictEqual(north.queueContent(queued({ type: 'file', filePath: '/queue/file.csv' }, 0, 1024 * 1024 * 1024)), true);
+      assert.strictEqual(north.queueContent(queued({ type: 'file', filePath: '/queue/file.csv' }, 0, 1024 * 1024 * 1024)), true);
+      assert.strictEqual(cacheService.getCacheContentSizes.mock.calls.length, 0);
+    });
+
+    it('should log the error of a content and go on with the next one', async () => {
+      cacheContent.mock.mockImplementationOnce(() => Promise.reject(new Error('transform error')));
+      const failing = queued(records('a'));
+      const next = queued(records('b'), 10);
+
+      north.queueContent(failing);
+      north.queueContent(next);
+      await flushPromises();
+
+      assert.ok(logger.error.mock.calls.some(call => call.arguments[0] === 'Error while caching content: transform error'));
+      assert.strictEqual(failing.done.mock.calls.length, 1);
+      assert.strictEqual(cacheContent.mock.calls.length, 2);
+      gates[0]();
+      await flushPromises();
+      assert.strictEqual(next.done.mock.calls.length, 1);
+      assert.deepStrictEqual(north.queuedContents, { count: 0, size: 0 });
+    });
+
+    it('should wait for the queue to be empty when flushing it', async () => {
+      await north.flushCacheQueue(1000);
+
+      north.queueContent(queued(records('a')));
+      let flushed = false;
+      const flush = north.flushCacheQueue(1000).then(() => {
+        flushed = true;
+      });
+      await flushPromises();
+      assert.strictEqual(flushed, false);
+
+      gates[0]();
+      await flush;
+      assert.strictEqual(logger.warn.mock.calls.length, 0);
+    });
+
+    it('should discard the contents still queued once the flush times out', async () => {
+      north.queueContent(queued(records('being cached')));
+      const waiting = queued(records('waiting'), 10);
+      north.queueContent(waiting);
+      await flushPromises();
+
+      const flush = north.flushCacheQueue(1000);
+      mock.timers.tick(1000);
+      await flush;
+
+      assert.strictEqual(waiting.done.mock.calls.length, 1);
+      assert.deepStrictEqual(north.queuedContents, { count: 0, size: 0 });
+      assert.deepStrictEqual(logger.warn.mock.calls[0].arguments, ['1 content(s) waiting to be cached discarded']);
+    });
+
+    it('should discard the queued contents, refuse the next ones and wait for the content being cached when closed', async () => {
+      const beingCached = queued(records('being cached'));
+      const waiting = queued(records('waiting'));
+      north.queueContent(beingCached);
+      north.queueContent(waiting);
+      await flushPromises();
+
+      let closed = false;
+      const close = north.closeCacheQueue().then(() => {
+        closed = true;
+      });
+      assert.strictEqual(waiting.done.mock.calls.length, 1);
+      await flushPromises();
+      assert.strictEqual(closed, false);
+
+      gates[0]();
+      await close;
+      assert.strictEqual(beingCached.done.mock.calls.length, 1);
+
+      const refused = queued(records('refused'));
+      assert.strictEqual(north.queueContent(refused), false);
+      assert.strictEqual(refused.done.mock.calls.length, 1);
+      // Not a full queue: no warning about dropped content
+      assert.ok(!logger.warn.mock.calls.some(call => (call.arguments[0] as string).includes('dropped')));
+      assert.strictEqual(cacheContent.mock.calls.length, 1);
+    });
   });
 
   describe('waitForCacheSpace', () => {

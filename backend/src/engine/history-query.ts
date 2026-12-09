@@ -155,7 +155,8 @@ export default class HistoryQuery {
    */
   async cacheContent(data: OIBusContent, source: CacheMetadataSource): Promise<void> {
     await this.north.waitForCacheSpace(this.stopController.signal);
-    await this.north.cacheContent(data, source);
+    // The signal also ends the wait for the transformation of a large file
+    await this.north.cacheContent(data, source, this.stopController.signal);
   }
 
   async start(): Promise<void> {

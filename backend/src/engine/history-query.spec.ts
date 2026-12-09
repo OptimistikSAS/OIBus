@@ -177,7 +177,13 @@ describe('HistoryQuery enabled', () => {
 
     releaseSpace();
     await caching;
-    assert.deepStrictEqual(north.cacheContent.mock.calls[0].arguments, [content, source]);
+    const [cachedContent, cachedSource, signal] = north.cacheContent.mock.calls[0].arguments;
+    assert.deepStrictEqual([cachedContent, cachedSource], [content, source]);
+    // The stop of the history query also ends the wait for the transformation of a large file
+    assert.strictEqual(signal, north.waitForCacheSpace.mock.calls[0].arguments[0]);
+    assert.strictEqual(signal!.aborted, false);
+    await historyQuery.stop();
+    assert.strictEqual(signal!.aborted, true);
   });
 
   it('should stop waiting for cache space when stopping, before waiting for the south', async () => {
