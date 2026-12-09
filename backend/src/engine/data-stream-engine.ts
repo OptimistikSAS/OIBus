@@ -20,6 +20,7 @@ import type {
 import type { HistoryQueryStatus } from '../../shared/model/domain/history-query.model';
 
 import type { ConfigurationWorkflowEntity } from '../model/configuration-workflow.model';
+import type { CacheMetadataSource } from '../model/engine.model';
 import type { HistoryQueryEntity, HistoryQueryEntityLight, HistoryQueryItemEntity } from '../model/histor-query.model';
 import type {
   HistoryQueryMetricsPeriod,
@@ -65,6 +66,13 @@ import { validateCronExpression } from '../service/utils';
 import { clearOIAnalyticsCredentialCache } from '../service/utils-oianalytics';
 import type SouthConnector from '../south/south-connector';
 import { buildSouth, deleteSouthCache, initSouthCache } from '../south/south-connector-factory';
+import {
+  estimateContentSize,
+  getContentQueueFolder,
+  initContentQueueFolder,
+  keepQueuedFile,
+  releaseQueuedFileAfter
+} from './content-queue';
 import type HistoryQuery from './history-query';
 import { buildHistoryQuery, createHistoryQueryOrchestrator, deleteHistoryQueryCache, initHistoryQueryCache } from './history-query-factory';
 
@@ -84,6 +92,10 @@ const oldestContentAge = (oldestCreatedAt: Instant | null, now: number): number 
   const oldest = oldestCreatedAt ? DateTime.fromISO(oldestCreatedAt) : null;
   return oldest?.isValid ? Math.max(0, now - oldest.toMillis()) : null;
 };
+
+// How long the engine waits, when it stops, for the Norths to cache the content queued for them: short enough for the stop
+// timeouts of Docker (10 s by default) and of the service managers
+const QUEUE_FLUSH_TIMEOUT_MS = 5_000;
 
 export default class DataStreamEngine {
   private northConnectors = new Map<string, { north: NorthConnector<NorthSettings>; metrics: NorthConnectorMetricsService }>();
@@ -117,6 +129,8 @@ export default class DataStreamEngine {
 
   private readonly _logger = loggerService.createChildLogger('internal', 'engine');
   readonly baseFolder: string;
+  // The files of the Souths waiting to be cached by the Norths, see addContent
+  private readonly contentQueueFolder: string;
 
   private northConnectorRepository: NorthConnectorRepository;
   private northConnectorMetricsRepository: NorthConnectorMetricsRepository;
@@ -158,6 +172,7 @@ export default class DataStreamEngine {
     this.scanModeRepository = scanModeRepository;
     this.configurationWorkflowRepository = configurationWorkflowRepository;
     this.baseFolder = path.resolve('./');
+    this.contentQueueFolder = getContentQueueFolder(this.baseFolder);
   }
 
   async start(
@@ -175,6 +190,12 @@ export default class DataStreamEngine {
      */
     for (const scanMode of this.scanModeRepository.findAll()) {
       this.scheduleScanMode(scanMode);
+    }
+
+    try {
+      await initContentQueueFolder(this.contentQueueFolder, this._logger);
+    } catch (error: unknown) {
+      this._logger.error(`Could not prepare the folder of the files waiting to be cached: ${(error as Error).message}`);
     }
 
     for (const northLight of northConnectorList) {
@@ -220,9 +241,9 @@ export default class DataStreamEngine {
   }
 
   /**
-   * Stop every South, North, and History query. The three groups run concurrently (nothing ties
-   * their shutdown order together), and within each group every connector stops concurrently too —
-   * same fan-out pattern as `addContent()`. Each individual stop is caught so one connector failing
+   * Stop every South, North, and History query. The Souths and the History queries stop concurrently, the Norths once
+   * the Souths are stopped and the content queued for them is cached (see QUEUE_FLUSH_TIMEOUT_MS), and within each group
+   * every connector stops concurrently too. Each individual stop is caught so one connector failing
    * to stop cleanly never blocks or fails the others.
    */
   async stop(): Promise<void> {
@@ -244,13 +265,24 @@ export default class DataStreamEngine {
       )
     );
 
-    const stopAllNorths = Promise.all(
-      Array.from(this.northConnectors.keys()).map(id =>
-        this.stopNorth(id).catch((error: unknown) => {
-          this._logger.error(`Error while stopping North "${id}": ${(error as Error).message}`);
-        })
-      )
-    );
+    // The Norths cache the content queued for them while the Souths stop, then what the Souths queued while stopping,
+    // within QUEUE_FLUSH_TIMEOUT_MS in all (the rest is discarded), then they stop
+    const flushDeadline = Date.now() + QUEUE_FLUSH_TIMEOUT_MS;
+    const flushAllQueues = () =>
+      Promise.all(
+        Array.from(this.northConnectors.values()).map(({ north }) => north.flushCacheQueue(Math.max(0, flushDeadline - Date.now())))
+      );
+    const stopAllNorths = Promise.all([stopAllSouths, flushAllQueues()])
+      .then(flushAllQueues)
+      .then(() =>
+        Promise.all(
+          Array.from(this.northConnectors.keys()).map(id =>
+            this.stopNorth(id).catch((error: unknown) => {
+              this._logger.error(`Error while stopping North "${id}": ${(error as Error).message}`);
+            })
+          )
+        )
+      );
 
     const stopAllHistoryQueries = Promise.all(
       Array.from(this.historyQueries.keys()).map(id =>
@@ -260,7 +292,7 @@ export default class DataStreamEngine {
       )
     );
 
-    await Promise.all([stopAllSouths, stopAllNorths, stopAllHistoryQueries]);
+    await Promise.all([stopAllNorths, stopAllHistoryQueries]);
 
     clearProxyAgentCache();
     clearOIAnalyticsCredentialCache();
@@ -479,6 +511,8 @@ export default class DataStreamEngine {
   async deleteNorth(northEntity: NorthConnectorEntity<NorthSettings>): Promise<void> {
     const northConnector = this.getNorth(northEntity.id);
     await this.stopNorth(northEntity.id);
+    // Nothing is cached any more into the cache removed below
+    await northConnector.north.closeCacheQueue();
     // What the North did during the current period is still written to the metrics history, with an empty cache
     const counters = northConnector.metrics.takePeriodCounters();
     if (counters.runCount > 0) {
@@ -845,11 +879,10 @@ export default class DataStreamEngine {
   }
 
   /**
-   * Method called by South connectors to add content to the appropriate Norths.
-   *
-   * Fan-out is parallel: each enabled North caches concurrently, so total latency
-   * is `max(perNorthTime)` instead of `sum`. A failure in one North no longer
-   * blocks the others — errors are logged per-North via the per-promise catch.
+   * Method called by South connectors to add content to the appropriate Norths: queued for every enabled North (see
+   * `NorthConnector.queueContent`), the South only waits for the content to be queued, not for the Norths to cache it.
+   * A file on disk is kept in the queue folder until every North has cached it: the South removes or moves its file once
+   * this returns.
    */
   async addContent(
     southId: string,
@@ -859,30 +892,41 @@ export default class DataStreamEngine {
     queryStartTime?: Instant | null,
     queryEndTime?: Instant | null
   ) {
-    const southName = this.southConnectors.get(southId)?.south.connectorConfiguration.name ?? '';
-    const pending: Array<Promise<void>> = [];
-    for (const north of this.northConnectors.values()) {
-      if (!north.north.isEnabled()) continue;
-      pending.push(
-        north.north
-          .cacheContent(data, {
-            source: 'south',
-            southId,
-            southName,
-            queryTime,
-            queryStartTime: queryStartTime ?? null,
-            queryEndTime: queryEndTime ?? null,
-            items
-          })
-          .catch((error: unknown) => {
-            this._logger.error(
-              `Error while caching content to North "${north.north.connectorConfiguration.name}" ` +
-                `(${north.north.connectorConfiguration.id}): ${(error as Error).message}`
-            );
-          })
-      );
+    const norths = Array.from(this.northConnectors.values())
+      .map(({ north }) => north)
+      .filter(north => north.isEnabled());
+    if (norths.length === 0) {
+      return;
     }
-    await Promise.all(pending);
+    const source: CacheMetadataSource = {
+      source: 'south',
+      southId,
+      southName: this.southConnectors.get(southId)?.south.connectorConfiguration.name ?? '',
+      queryTime,
+      queryStartTime: queryStartTime ?? null,
+      queryEndTime: queryEndTime ?? null,
+      items
+    };
+    let content = data;
+    let fileSize = 0;
+    let done = () => undefined as void;
+    if (data.type === 'file' && data.content === undefined) {
+      let keptFile: { path: string; size: number };
+      try {
+        keptFile = await keepQueuedFile(data.filePath!, this.contentQueueFolder);
+      } catch (error: unknown) {
+        this._logger.error(`Could not keep the file "${data.filePath}" to cache it: ${(error as Error).message}`);
+        return;
+      }
+      // The name of the file of the South is still used for the cache
+      content = { type: 'file', filePath: keptFile.path, filename: data.filename ?? path.basename(data.filePath!) };
+      fileSize = keptFile.size;
+      done = releaseQueuedFileAfter(keptFile.path, norths.length, this._logger);
+    }
+    const size = estimateContentSize(content);
+    for (const north of norths) {
+      north.queueContent({ data: content, source, size, fileSize, done });
+    }
   }
 
   /**

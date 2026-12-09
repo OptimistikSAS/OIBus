@@ -729,7 +729,7 @@ export default class OIAnalyticsCommandService {
     if (command.commandContent.updateLauncher) {
       process.kill(process.ppid, 'SIGTERM'); // or 'SIGKILL' for forceful termination
     } else {
-      process.exit();
+      await this.oIBusService.stopAndExit();
     }
   }
 
@@ -737,7 +737,7 @@ export default class OIAnalyticsCommandService {
     this.logger.info(`Restarting OIBus...`);
     await delay(1500);
     this.oIAnalyticsCommandRepository.markAsCompleted(command.id, DateTime.now().toUTC().toISO(), `OIBus restarted`);
-    process.exit();
+    await this.oIBusService.stopAndExit();
   }
 
   private async executeUpdateEngineGeneralCommand(command: OIBusUpdateEngineGeneralCommand) {
@@ -819,7 +819,7 @@ export default class OIAnalyticsCommandService {
     this.logger.info(`Configuration imported (from version ${result.fromVersion}), restarting OIBus...`);
     await delay(1500);
     this.oIAnalyticsCommandRepository.markAsCompleted(command.id, DateTime.now().toUTC().toISO(), JSON.stringify(result));
-    process.exit();
+    await this.oIBusService.stopAndExit();
   }
 
   /**

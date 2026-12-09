@@ -1369,7 +1369,6 @@ describe('OIAnalytics Command Service', () => {
   });
 
   it('should execute update-version command without updating launcher', async () => {
-    const exitMock = mock.method(process, 'exit', () => undefined as never);
     mock.method(fs, 'unlink', async () => undefined);
     mock.method(fs, 'writeFile', async () => undefined);
 
@@ -1387,7 +1386,8 @@ describe('OIAnalytics Command Service', () => {
       [[path.resolve('binaryFolder', '..', 'update', 'binaries', 'oibus')]]
     );
     assert.strictEqual(utilsExports.delay.mock.calls.length, 1);
-    assert.strictEqual(exitMock.mock.calls.length, 1);
+    // The engine caches the content queued for the North connectors before OIBus exits
+    assert.strictEqual(oIBusService.stopAndExit.mock.calls.length, 1);
   });
 
   it('should execute update-version command with launcher update', async () => {
@@ -1845,13 +1845,12 @@ describe('OIAnalytics Command Service', () => {
   });
 
   it('should execute restart-engine command', async () => {
-    const exitMock = mock.method(process, 'exit', () => undefined as never);
-
     await executeCommand(restartCommand);
 
     assertCompleted(restartCommand, 'OIBus restarted');
     assert.strictEqual(utilsExports.delay.mock.calls.length, 1);
-    assert.strictEqual(exitMock.mock.calls.length, 1);
+    // The engine caches the content queued for the North connectors before OIBus exits
+    assert.strictEqual(oIBusService.stopAndExit.mock.calls.length, 1);
   });
 
   describe('open-interactive-session command', () => {
@@ -1892,7 +1891,6 @@ describe('OIAnalytics Command Service', () => {
     });
 
     it('should import the configuration downloaded from OIAnalytics and restart', async () => {
-      const exitMock = mock.method(process, 'exit', () => undefined as never);
       const result = {
         fromVersion: '3.9.0',
         toVersion: '3.10.0',
@@ -1912,7 +1910,8 @@ describe('OIAnalytics Command Service', () => {
       assert.deepStrictEqual(configImportService.importConfigurationFromOIAnalytics.mock.calls[0].arguments, [configuration]);
       assertCompleted(command, JSON.stringify(result));
       assert.strictEqual(utilsExports.delay.mock.calls.length, 1);
-      assert.strictEqual(exitMock.mock.calls.length, 1);
+      // The engine caches the content queued for the North connectors before OIBus exits
+      assert.strictEqual(oIBusService.stopAndExit.mock.calls.length, 1);
     });
 
     it('should fail when the configuration file is not valid JSON', async () => {

@@ -56,6 +56,32 @@ Control data transmission to avoid overwhelming the target or network:
 | **Maximum number of elements**          | Maximum number of elements sent in a single transmission. `0` means no limit. Cached contents of the same type and data source are grouped into one transmission, up to 32 MB; a content is never split, and files are sent one by one. | `10000`       |
 | **Maximum storage size**                | Maximum size (in MB) for cache + error + archive. Excess data is discarded once the limit is reached. `0` means no limit.                                                                                                               | `1000`        |
 
+### Content waiting to be cached {#content-waiting-to-be-cached}
+
+The content of the South connectors waits in a queue of each North connector until the North connector has
+transformed it and written it to its cache. A South connector does not wait for the North connectors, so a North
+connector slow to transform or cache its content (a custom transformer running until its timeout, a large file to
+convert, a slow disk) does not delay the South connectors nor the other North connectors.
+
+The queue of a North connector holds at most 100 contents and 64 MB of content held in memory (a file read from disk
+only counts for its name). When it is full, a new content is not cached for that North connector, which logs a warning
+at most once a minute with the number of contents dropped, as when the **Maximum storage size** is reached. Such a
+warning means the North connector transforms and caches content slower than it receives it: check its transformers and
+the scan modes of the South connectors.
+
+A file of a South connector is kept in the `cache/queue` folder of the data folder until every North connector has
+cached it: the South connector removes or moves its own file as soon as it is queued. The files waiting in its queue
+count towards the **Maximum storage size** of a North connector: a new file is dropped, with the same warning, once its
+cache and the files waiting reach it.
+
+When OIBus stops or restarts (including a restart from the web interface or OIAnalytics, an upgrade or a configuration
+import), the North connectors cache the content queued for them while the South connectors stop, for up to 5 seconds
+in all. The content still queued after that, or when OIBus stops unexpectedly, is lost: the files left in `cache/queue`
+are removed at the next start, with a warning listing them.
+
+History queries, the OIBus API and the OIAnalytics setpoints do not use this queue. A history query waits for its North
+connector to cache its content, and for its cache to go below its **Maximum storage size**, instead of dropping content.
+
 ### Errors {#errors}
 
 Manage how OIBus handles transmission failures:
