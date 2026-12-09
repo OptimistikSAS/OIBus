@@ -122,7 +122,7 @@ A few things worth knowing:
 - **`STOPSIGNAL SIGINT`**: `docker stop` sends the signal the launcher handles, so OIBus stops its connectors and
   flushes its caches before the container exits. If that takes longer than 10 seconds, raise the timeout
   (`docker stop --timeout`, or `stop_grace_period` in Docker Compose).
-- The default `VERSION="v3.9.8"` in the Dockerfile is just a placeholder for local builds. {/* <!-- x-release-please-version --> */}
+- The default `VERSION="v3.9.9"` in the Dockerfile is just a placeholder for local builds. {/* <!-- x-release-please-version --> */}
   The release pipeline always passes `--build-arg VERSION=<tag>` to override it.
 
 ### Build arguments {#build-arguments}
