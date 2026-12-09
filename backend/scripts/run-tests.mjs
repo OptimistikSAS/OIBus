@@ -10,9 +10,20 @@ if (files.length === 0) {
   process.exit(1);
 }
 
+// The coverage of the TypeScript sources, through the source maps of tsx (enable-source-maps in test.config.json): its
+// table after the results of the spec reporter (of test.config.json, to stdout), and coverage/lcov.info for the IDEs and
+// coverage viewers
 const result = spawnSync(
   process.execPath,
-  ['--experimental-config-file=test.config.json', '--test', ...files],
+  [
+    '--experimental-config-file=test.config.json',
+    '--experimental-test-coverage',
+    '--test-reporter-destination=stdout',
+    '--test-reporter=lcov',
+    '--test-reporter-destination=coverage/lcov.info',
+    '--test',
+    ...files
+  ],
   { stdio: 'inherit' }
 );
 process.exit(result.status ?? 1);

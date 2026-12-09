@@ -33,8 +33,7 @@
   ],
   "dependencies": {
     "argon2": "0.45.2",
-    "better-sqlite3": "^13.0.3",
-    "tslib": "2.9.1"
+    "better-sqlite3": "^13.0.3"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

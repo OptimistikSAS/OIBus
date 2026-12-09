@@ -26,7 +26,7 @@ $ pnpm run build
 ```
 
 The default (**public**) build generates static content into the `build` directory, served at
-`https://oibus.optimistik.com/` (base URL `/`), with Algolia-hosted search. This is what `pnpm run deploy`
+`https://oibus.optimistik.com/` (base URL `/`), with Algolia-hosted search. This is what the deployment
 below publishes.
 
 ```
@@ -45,16 +45,5 @@ running this one command is enough to make the "Documentation" link work locally
 
 ### Deployment
 
-Using SSH:
-
-```
-$ USE_SSH=true pnpm run deploy
-```
-
-Not using SSH:
-
-```
-$ GIT_USER=<Your GitHub username> pnpm run deploy
-```
-
-If you are using GitHub pages for hosting, this command is a convenient way to build the website and push to the `gh-pages` branch.
+The public build is published to GitHub Pages (the `gh-pages` branch) by the `deploy-documentation` job of
+`.github/workflows/build.yml`, when a release that is not a prerelease is built.

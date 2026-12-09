@@ -12,7 +12,6 @@
     "build": "docusaurus build",
     "build:embedded": "cross-env DOCS_BUILD_TARGET=embedded docusaurus build --out-dir ../backend/dist/documentation",
     "swizzle": "docusaurus swizzle",
-    "deploy": "docusaurus build && gh-pages -d build",
     "clear": "docusaurus clear",
     "serve": "docusaurus serve",
     "write-translations": "docusaurus write-translations",
@@ -41,7 +40,6 @@
     "eslint-plugin-prettier": "5.5.7",
     "eslint-plugin-react": "7.37.5",
     "eslint-plugin-react-hooks": "7.1.1",
-    "gh-pages": "6.3.0",
     "globals": "17.15.0",
     "prettier": "3.10.1"
   },
