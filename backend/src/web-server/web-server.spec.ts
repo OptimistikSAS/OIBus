@@ -140,6 +140,9 @@ describe('WebServer', () => {
         app.post('/api/content/content', (req, res) => {
           res.json({ length: (req.body as { content?: string } | undefined)?.content?.length ?? null });
         });
+        app.get('/api/test-secret', (_req, res) => {
+          res.json({ secret: true });
+        });
         app.get('/test-multer-file-size', (_req, _res, next) => next(new multer.MulterError('LIMIT_FILE_SIZE', 'file')));
         app.get('/test-multer-unexpected-file', (_req, _res, next) => next(new multer.MulterError('LIMIT_UNEXPECTED_FILE', 'other')));
         app.get('/test-notfound', (_req, _res, next) => next(new NotFoundError('test')));
@@ -406,6 +409,16 @@ describe('WebServer', () => {
         body: { message: `The file is larger than the limit of ${512 * MEBIBYTE} bytes` }
       });
     });
+  });
+
+  it('should match the routes with the case of their path, so that a path in another case is not authenticated apart', async () => {
+    await webServer.init();
+
+    const authenticated = await fetch(`http://localhost:${TEST_PORT}/api/test-secret`);
+    const otherCase = await fetch(`http://localhost:${TEST_PORT}/API/test-secret`);
+
+    assert.equal(authenticated.status, 401);
+    assert.doesNotMatch(await otherCase.text(), /secret/);
   });
 
   it('should stop and restart when webServerChangeEvent fires', async () => {

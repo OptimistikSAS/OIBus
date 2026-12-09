@@ -170,6 +170,10 @@ export default class WebServer {
     });
 
     this.app = express();
+    // The middlewares below check the path of the request as it is written (authentication, content endpoints, allowed
+    // addresses...): the routes must match it the same way, or /API/engine would reach the route of /api/engine without
+    // being authenticated
+    this.app.set('case sensitive routing', true);
 
     // Helmet for Express with Content Security Policy
     this.app.use(
