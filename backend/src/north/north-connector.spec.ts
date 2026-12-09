@@ -13,6 +13,7 @@ import type { TransformerFileToFileSettings } from '../../shared/model/connector
 import type { CacheContentUpdateCommand, CacheMetadata } from '../../shared/model/domain/engine.model';
 import type { ServerIdentity } from '../../shared/model/domain/server-identity.model';
 
+import type { CacheContentToSend } from '../model/cache.service.model';
 import type { CacheMetadataSource, CacheMetadataSourceOriginSouth } from '../model/engine.model';
 import { OIBusError } from '../model/engine.model';
 import type { NorthConnectorEntity } from '../model/north-connector.model';
@@ -85,8 +86,8 @@ describe('NorthConnector', () => {
     NorthFileWriter = reloadModule<{ default: typeof NorthFileWriterClass }>(nodeRequire, './north-file-writer/north-file-writer').default;
   });
 
-  const contentToHandle: { filename: string; metadata: CacheMetadata } = {
-    filename: 'file1.json',
+  const contentToHandle: CacheContentToSend = {
+    filenames: ['file1.json'],
     metadata: {
       contentFile: 'file1-123456.json',
       contentSize: 100,
@@ -577,7 +578,7 @@ describe('NorthConnector', () => {
     assert.strictEqual(handleContentMock.mock.calls.length, 1);
     assert.strictEqual(cacheService.updateCacheContent.mock.calls.length, 1);
     assert.deepStrictEqual(cacheService.updateCacheContent.mock.calls[0].arguments[0], {
-      cache: { remove: [contentToHandle.filename], move: [] },
+      cache: { remove: [contentToHandle.filenames[0]], move: [] },
       archive: { remove: [], move: [] },
       error: { remove: [], move: [] }
     });
@@ -585,7 +586,7 @@ describe('NorthConnector', () => {
 
   it('should not handle content if not compatible', async () => {
     north['contentBeingSent'] = {
-      filename: 'file1.json',
+      filenames: ['file1.json'],
       metadata: {
         contentFile: 'file1-123456.json',
         contentSize: 100,
@@ -599,36 +600,108 @@ describe('NorthConnector', () => {
     await north.handleContentWrapper();
     assert.strictEqual(cacheService.getCacheContentToSend.mock.calls.length, 0);
     assert.strictEqual(handleContentMock.mock.calls.length, 0);
-    assert.ok(logged(logger.error, `Unsupported data type: opcua (file file1.json)`));
+    assert.ok(logged(logger.error, `Unsupported data type: opcua (content "file1.json" (file1-123456.json))`));
     assert.deepStrictEqual(cacheService.updateCacheContent.mock.calls[0].arguments[0], {
-      cache: { remove: [], move: [{ to: 'error', filename: contentToHandle.filename }] },
+      cache: { remove: [], move: [{ to: 'error', filename: contentToHandle.filenames[0] }] },
       archive: { remove: [], move: [] },
       error: { remove: [], move: [] }
     });
   });
 
-  it('should move to the error folder, without sending it, a content that does not match its metadata', async () => {
-    cacheService.getCacheContentToSend.mock.mockImplementation(async () => contentToHandle);
-    cacheService.checkCacheContent.mock.mockImplementation(async () => '50 bytes instead of 100');
-    const handleContentMock = mock.fn(async () => undefined);
+  it('should send the entries grouped as one content, and acknowledge them together', async () => {
+    const grouped: CacheContentToSend = {
+      filenames: ['entry1', 'entry2'],
+      metadata: { ...contentToHandle.metadata, contentType: 'record-list' }
+    };
+    north.supportedTypes = () => ['record-list'];
+    cacheService.getCacheContentToSend.mock.mockImplementation(async () => grouped);
+    const stream = Readable.from(['[1,2]']);
+    cacheService.createContentStream.mock.mockImplementation(() => stream);
+    const handleContentMock = mock.fn(async (_stream: Readable, _metadata: CacheMetadata) => undefined);
     north.handleContent = handleContentMock;
-    const runEnd = mock.fn();
-    north.metricsEvent.on('run-end', runEnd);
 
     await north.handleContentWrapper();
 
-    assert.deepStrictEqual(cacheService.checkCacheContent.mock.calls[0].arguments, [contentToHandle.filename, contentToHandle.metadata]);
-    assert.strictEqual(handleContentMock.mock.calls.length, 0);
-    assert.ok(
-      logged(logger.error, `Content of cache entry "${contentToHandle.filename}" does not match its metadata (50 bytes instead of 100)`)
-    );
+    assert.deepStrictEqual(cacheService.createContentStream.mock.calls[0].arguments[0], grouped);
+    assert.strictEqual(handleContentMock.mock.calls[0].arguments[0], stream);
+    assert.deepStrictEqual(handleContentMock.mock.calls[0].arguments[1], grouped.metadata);
+    assert.strictEqual(stream.destroyed, true);
     assert.deepStrictEqual(cacheService.updateCacheContent.mock.calls[0].arguments[0], {
-      cache: { remove: [], move: [{ to: 'error', filename: contentToHandle.filename }] },
+      cache: { remove: ['entry1', 'entry2'], move: [] },
       archive: { remove: [], move: [] },
       error: { remove: [], move: [] }
     });
+  });
+
+  it('should select the entries again when some of a group being retried are no longer in the cache', async () => {
+    const grouped: CacheContentToSend = { filenames: ['entry1', 'entry2'], metadata: contentToHandle.metadata };
+    cacheService.getCacheContentToSend.mock.mockImplementationOnce(async () => grouped, 0);
+    cacheService.getCacheContentToSend.mock.mockImplementationOnce(async () => contentToHandle, 1);
+    let attempt = 0;
+    const handleContentMock = mock.fn(async () => {
+      if (attempt++ === 0) {
+        throw new OIBusError('handle error', true);
+      }
+    });
+    north.handleContent = handleContentMock;
+
+    await north.handleContentWrapper();
+    // entry2 removed from the cache explorer in the meantime
+    cacheService.isStillCached.mock.mockImplementation(() => false);
+    await north.handleContentWrapper();
+
+    assert.strictEqual(cacheService.getCacheContentToSend.mock.calls.length, 2);
+    assert.deepStrictEqual(cacheService.createContentStream.mock.calls[1].arguments[0], contentToHandle);
+    assert.deepStrictEqual(cacheService.updateCacheContent.mock.calls[0].arguments[0].cache.remove, contentToHandle.filenames);
+    assert.ok(
+      logged(logger.debug, 'Some entries of 2 contents grouped from "entry1" (3 elements) are no longer in the cache: selecting again')
+    );
+  });
+
+  it('should count a content moved to the error folder by the checks of the cache as errored', async () => {
+    const runStart = mock.fn();
+    const runEnd = mock.fn();
+    north.metricsEvent.on('run-start', runStart);
+    north.metricsEvent.on('run-end', runEnd);
+    cacheService.getCacheContentToSend.mock.mockImplementation(async (_max: number, onAltered?: (metadata: CacheMetadata) => void) => {
+      onAltered!(contentToHandle.metadata);
+      return null;
+    });
+
+    await north.handleContentWrapper();
+
+    assert.strictEqual(runStart.mock.calls.length, 1);
     assert.strictEqual(runEnd.mock.calls[0].arguments[0].action, 'errored');
-    // Not retried: the next run takes the next content
+    assert.deepStrictEqual(runEnd.mock.calls[0].arguments[0].metadata, contentToHandle.metadata);
+  });
+
+  it('should retry the same grouped entries, then move them to the error folder together', async () => {
+    north.connectorConfiguration.caching.error.retryCount = 1;
+    const grouped: CacheContentToSend = { filenames: ['entry1', 'entry2'], metadata: contentToHandle.metadata };
+    cacheService.getCacheContentToSend.mock.mockImplementation(async () => grouped);
+    const handleContentMock = mock.fn(async () => {
+      throw new OIBusError('handle error', false);
+    });
+    north.handleContent = handleContentMock;
+
+    await north.handleContentWrapper();
+    assert.strictEqual(cacheService.updateCacheContent.mock.calls.length, 0);
+    await north.handleContentWrapper();
+
+    assert.strictEqual(cacheService.getCacheContentToSend.mock.calls.length, 1);
+    assert.strictEqual(handleContentMock.mock.calls.length, 2);
+    assert.ok(logged(logger.error, `Could not send 2 contents grouped from "entry1" (3 elements) (0). Error: handle error`));
+    assert.deepStrictEqual(cacheService.updateCacheContent.mock.calls[0].arguments[0], {
+      cache: {
+        remove: [],
+        move: [
+          { to: 'error', filename: 'entry1' },
+          { to: 'error', filename: 'entry2' }
+        ]
+      },
+      archive: { remove: [], move: [] },
+      error: { remove: [], move: [] }
+    });
     assert.strictEqual(north['contentBeingSent'], null);
   });
 
@@ -644,7 +717,7 @@ describe('NorthConnector', () => {
     );
     assert.strictEqual(handleContentMock.mock.calls.length, 1);
     assert.deepStrictEqual(cacheService.updateCacheContent.mock.calls[0].arguments[0], {
-      cache: { remove: [], move: [{ to: 'archive', filename: contentToHandle.filename }] },
+      cache: { remove: [], move: [{ to: 'archive', filename: contentToHandle.filenames[0] }] },
       archive: { remove: [], move: [] },
       error: { remove: [], move: [] }
     });
@@ -673,7 +746,7 @@ describe('NorthConnector', () => {
     assert.strictEqual(cacheService.getCacheContentToSend.mock.calls.length, 1);
     assert.strictEqual(handleContentMock.mock.calls.length, 1);
     assert.deepStrictEqual(cacheService.updateCacheContent.mock.calls[0].arguments[0], {
-      cache: { remove: [], move: [{ to: 'error', filename: contentToHandle.filename }] },
+      cache: { remove: [], move: [{ to: 'error', filename: contentToHandle.filenames[0] }] },
       archive: { remove: [], move: [] },
       error: { remove: [], move: [] }
     });
@@ -753,7 +826,7 @@ describe('NorthConnector', () => {
       assert.strictEqual(north.isServerNotTrusted(), false);
       assert.strictEqual(handleContentMock.mock.calls.length, 1);
       assert.deepStrictEqual(cacheService.updateCacheContent.mock.calls[0].arguments[0], {
-        cache: { remove: [contentToHandle.filename], move: [] },
+        cache: { remove: [contentToHandle.filenames[0]], move: [] },
         archive: { remove: [], move: [] },
         error: { remove: [], move: [] }
       });

@@ -1,4 +1,4 @@
-import type { ReadStream } from 'node:fs';
+import type { Readable } from 'node:stream';
 
 import type { ClientSession } from 'node-opcua';
 import { AttributeIds, DataType, MessageSecurityMode, OPCUAClient, resolveNodeId, StatusCodes, UserTokenType } from 'node-opcua';
@@ -233,41 +233,11 @@ export default class NorthOPCUA extends NorthConnector<NorthOPCUASettings> {
     return await createOPCUASession(this.connector.settings.url, userIdentity, options, this.connector.settings.connectionTimeout);
   }
 
-  async handleContent(fileStream: ReadStream, _cacheMetadata: CacheMetadata): Promise<void> {
+  async handleContent(contentStream: Readable, _cacheMetadata: CacheMetadata): Promise<void> {
     if (this.reconnectTimeout) {
       throw new OIBusError('Connector is reconnecting...', true);
     }
-    const values = JSON.parse(await streamToString(fileStream)) as Array<OIBusOPCUAValue>;
-    if (values.length === 0) {
-      return;
-    }
-    try {
-      await this.writeValues(values);
-    } catch (error: unknown) {
-      const oibusError = new OIBusError((error as Error).message, true);
-      this.logger.error(`Unexpected OPCUA error: ${oibusError.message}`);
-      await this.triggerReconnect();
-      throw oibusError;
-    }
-  }
-
-  private getClient(): ClientSession {
-    if (!this.client) {
-      throw new OIBusError('OPCUA client not set. The connector cannot write values', true);
-    }
-    return this.client;
-  }
-
-  /**
-   * The data types of all the nodes are read first, in batches. The values are then written one by one, in their original
-   * order: OPC UA does not say in which order a server processes the values of a request, and the order can matter (a
-   * setpoint, then the command which applies it).
-   *
-   * A value which cannot be written is logged and does not prevent the others from being written.
-   */
-  private async writeValues(values: Array<OIBusOPCUAValue>): Promise<void> {
-    this.getClient();
-    const resolvedValues: Array<ResolvedValue> = [];
+    const values = JSON.parse(await streamToString(contentStream)) as Array<OIBusOPCUAValue>;
     for (const value of values) {
       try {
         if (!this.client) {

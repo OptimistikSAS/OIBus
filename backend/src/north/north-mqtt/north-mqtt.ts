@@ -1,4 +1,4 @@
-import type { ReadStream } from 'node:fs';
+import type { Readable } from 'node:stream';
 
 import mqtt from 'mqtt';
 import type { IConnackPacket, QoS } from 'mqtt-packet';
@@ -164,36 +164,22 @@ export default class NorthMQTT extends NorthConnector<NorthMQTTSettings> {
     this.disconnecting = false;
   }
 
-  async handleContent(fileStream: ReadStream, _cacheMetadata: CacheMetadata): Promise<void> {
+  async handleContent(contentStream: Readable, _cacheMetadata: CacheMetadata): Promise<void> {
     if (this.reconnectTimeout) {
       throw new OIBusError('Connector is reconnecting...', true);
     }
-    const values = JSON.parse(await streamToString(fileStream)) as Array<OIBusMQTTValue>;
-    // Checked before publishing anything: a retry would publish again the values sent before the oversized one, and would
-    // fail the same way, so the content is not retried nor the connection restarted
-    const oversizedTopics = values.filter(value => Buffer.byteLength(value.topic ?? '', 'utf8') > MQTT_MAX_TOPIC_BYTES);
-    if (oversizedTopics.length > 0) {
-      throw new OIBusError(
-        `${oversizedTopics.length} value(s) of the content have a topic longer than the ${MQTT_MAX_TOPIC_BYTES} bytes MQTT allows ` +
-          `(first one starting with "${oversizedTopics[0].topic.slice(0, 100)}"): the content is not sent`,
-        false
-      );
-    }
-    // Same for the topics a client is not allowed to publish on: the broker closes the connection when it receives one
-    const invalidTopics = values.filter(
-      value => !value.topic || INVALID_PUBLISH_TOPIC_CHARACTERS.some(character => value.topic.includes(character))
-    );
-    if (invalidTopics.length > 0) {
-      throw new OIBusError(
-        `${invalidTopics.length} value(s) of the content have a topic that is empty or contains "#", "+" or a null character, which MQTT ` +
-          `does not allow when publishing (first one: ${JSON.stringify(invalidTopics[0].topic?.slice(0, 100))}): the content is not sent`,
-        false
-      );
-    }
-    const client = this.client;
-    try {
-      if (!client) {
-        throw new OIBusError('MQTT client not set. The connector cannot write values', true);
+    const values = JSON.parse(await streamToString(contentStream)) as Array<OIBusMQTTValue>;
+    for (const value of values) {
+      try {
+        if (!this.client) {
+          throw new OIBusError('MQTT client not set. The connector cannot write values', true);
+        }
+        await this.client.publishAsync(value.topic, value.payload, { qos: parseInt(this.connector.settings.qos) as QoS });
+      } catch (error: unknown) {
+        const oibusError = new OIBusError((error as Error).message, true);
+        this.logger.error(`MQTT Publish error: ${oibusError.message}`);
+        await this.triggerReconnect();
+        throw oibusError;
       }
       await this.publishValues(client, values);
     } catch (error: unknown) {

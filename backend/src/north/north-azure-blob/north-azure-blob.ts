@@ -1,4 +1,4 @@
-import type { ReadStream } from 'node:fs';
+import type { Readable } from 'node:stream';
 
 import type { PipelineOptions } from '@azure/core-rest-pipeline';
 import { ClientSecretCredential, DefaultAzureCredential } from '@azure/identity';
@@ -139,7 +139,7 @@ export default class NorthAzureBlob extends NorthConnector<NorthAzureBlobSetting
   /**
    * Handle the file by uploading it to Azure Blob Storage.
    */
-  async handleContent(fileStream: ReadStream, cacheMetadata: CacheMetadata): Promise<void> {
+  async handleContent(contentStream: Readable, cacheMetadata: CacheMetadata): Promise<void> {
     const container = this.connector.settings.container;
     const blobPath = this.connector.settings.path ? `${this.connector.settings.path}/` : '';
     this.logger.info(
@@ -152,13 +152,13 @@ export default class NorthAzureBlob extends NorthConnector<NorthAzureBlobSetting
       const fileClient = fileSystemClient.getFileClient(blobName);
       let requestId = (await fileClient.createIfNotExists()).requestId;
       if (cacheMetadata.contentSize !== 0) {
-        await fileClient.append(fileStream, 0, cacheMetadata.contentSize);
+        await fileClient.append(contentStream, 0, cacheMetadata.contentSize);
         requestId = (await fileClient.flush(cacheMetadata.contentSize)).requestId;
       }
       this.logger.info(`Uploaded successfully "${blobName}" to Azure Data Lake Storage with requestId: ${requestId}`);
     } else {
       const blockBlobClient = this.blobClient!.getContainerClient(container).getBlockBlobClient(blobName);
-      const uploadBlobResponse = await blockBlobClient.upload(fileStream, cacheMetadata.contentSize);
+      const uploadBlobResponse = await blockBlobClient.upload(contentStream, cacheMetadata.contentSize);
       this.logger.info(`Uploaded successfully "${blobName}" to Azure Blob Storage with requestId: ${uploadBlobResponse.requestId}`);
     }
   }

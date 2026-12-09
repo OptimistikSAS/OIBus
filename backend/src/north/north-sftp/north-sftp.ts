@@ -1,6 +1,6 @@
-import type { ReadStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import type { Readable } from 'node:stream';
 
 import type { SftpConnectConfig } from 'ssh2-sftp-client';
 import sftpClient from 'ssh2-sftp-client';
@@ -80,16 +80,16 @@ export default class NorthSFTP extends NorthConnector<NorthSFTPSettings> {
     };
   }
 
-  async handleContent(fileStream: ReadStream, cacheMetadata: CacheMetadata): Promise<void> {
+  async handleContent(contentStream: Readable, cacheMetadata: CacheMetadata): Promise<void> {
     // The file is named by its transformer (see the filename of the file transformers)
     const resultingFilename = path.basename(cacheMetadata.contentFile);
     const target = `${this.connector.settings.remoteFolder}/${resultingFilename}`;
 
-    await this.sendToSftpServer(fileStream, target);
+    await this.sendToSftpServer(contentStream, target);
     this.logger.debug(`File "${cacheMetadata.contentFile}" sent into "${target}" remote folder`);
   }
 
-  async sendToSftpServer(fileStream: ReadStream, target: string): Promise<void> {
+  async sendToSftpServer(contentStream: Readable, target: string): Promise<void> {
     const connectionOptions = await this.createConnectionOptions();
 
     const client = new sftpClient();
@@ -102,7 +102,7 @@ export default class NorthSFTP extends NorthConnector<NorthSFTPSettings> {
       }
       throw error;
     }
-    await client.put(fileStream, target);
+    await client.put(contentStream, target);
     await client.end();
   }
 

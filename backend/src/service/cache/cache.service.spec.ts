@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { ReadStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { PassThrough, Readable } from 'node:stream';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
-import type { CacheContentUpdateCommand, CacheMetadata } from '../../../shared/model/domain/engine.model';
+import Database from 'better-sqlite3';
+
+import type { CacheContentUpdateCommand } from '../../../shared/model/domain/engine.model';
 
 import { migrateNorthCache } from '../../migration/migration-service';
 import type { CacheSize } from '../../model/engine.model';
@@ -414,67 +417,147 @@ describe('CacheService', () => {
   });
 
   describe('getCacheContentToSend', () => {
+    const read = async (stream: Readable): Promise<Buffer> => {
+      const chunks: Array<Buffer> = [];
+      for await (const chunk of stream) {
+        chunks.push(Buffer.from(chunk as Buffer));
+      }
+      return Buffer.concat(chunks);
+    };
+
+    /** Remove the hash of an entry, as for an entry cached by a previous version */
+    const removeHash = (filename: string): void => {
+      const database = new Database(path.join(folder, CACHE_DATABASE_FILE));
+      try {
+        database.prepare('UPDATE cache_entries SET content_hash = NULL WHERE id = ?').run(filename);
+      } finally {
+        database.close();
+      }
+    };
+
     it('should return nothing when the cache is empty', async () => {
       assert.strictEqual(await service.getCacheContentToSend(100), null);
     });
 
-    it('should return a raw file as it is', async () => {
+    it('should return a raw file alone, streamed from its content file', async () => {
       await addContent(Buffer.from('a,b'), { contentType: 'file', contentFilename: 'data.csv' });
       await addContent(Buffer.from('c,d'), { contentType: 'file', contentFilename: 'other.csv' });
+      const [first] = (await search()).cache;
 
       const content = await service.getCacheContentToSend(100);
-      assert.strictEqual(content!.metadata.contentFile, 'data.csv');
+
+      assert.deepStrictEqual(content, { filenames: [first.filename], metadata: first.metadata });
+      const stream = service.createContentStream(content!);
+      assert.ok(stream instanceof ReadStream);
+      assert.strictEqual((await read(stream)).toString(), 'a,b');
       assert.strictEqual((await search()).cache.length, 2);
     });
 
-    it('should merge the oldest entries of the same type and data source, without splitting one', async () => {
+    it('should group the oldest entries of the same type and data source, without splitting one or rewriting a file', async () => {
       const south1 = { id: 'south1', name: 'South 1' };
       await addValues(2, 0, south1);
       await addValues(2, 10, { id: 'south2', name: 'South 2' });
       await addValues(3, 20, south1);
       await addValues(4, 30, south1);
-      const [first] = (await search()).cache;
+      const [first, , third] = (await search()).cache;
+      const files = await contentFiles();
 
       const content = await service.getCacheContentToSend(6);
 
-      const merged = values(2, 0).subarray(0, -1).toString() + ',' + values(3, 20).subarray(1).toString();
-      assert.deepStrictEqual(JSON.parse(await fs.readFile(path.join(contentFolder, content!.filename), 'utf8')), JSON.parse(merged));
-      assert.deepStrictEqual(content!.metadata, {
-        contentFile: `${content!.filename}.json`,
-        contentSize: Buffer.byteLength(merged),
-        contentHash: sha256(merged),
-        numberOfElement: 5,
-        createdAt: first.metadata.createdAt,
-        contentType: 'time-values',
-        dataSource: south1
+      const sent = await read(service.createContentStream(content!));
+      assert.deepStrictEqual(JSON.parse(sent.toString()), [
+        ...JSON.parse(values(2, 0).toString()),
+        ...JSON.parse(values(3, 20).toString())
+      ]);
+      assert.deepStrictEqual(content, {
+        filenames: [first.filename, third.filename],
+        // The elements of each array, without its brackets
+        arrays: [
+          { start: 1, end: values(2, 0).length - 2 },
+          { start: 1, end: values(3, 20).length - 2 }
+        ],
+        metadata: {
+          contentFile: first.metadata.contentFile,
+          contentSize: sent.length,
+          numberOfElement: 5,
+          createdAt: first.metadata.createdAt,
+          contentType: 'time-values',
+          dataSource: south1
+        }
       });
-      // The merged entries and their files are gone, the others are untouched
-      const cached = (await search()).cache;
-      assert.strictEqual(cached.length, 3);
-      assert.strictEqual((await contentFiles()).length, 3);
+      // Nothing changes until the entries are sent
+      assert.deepStrictEqual(await contentFiles(), files);
+      assert.strictEqual((await search()).cache.length, 4);
       assert.strictEqual(service.getNumberOfElementsInQueue(), 11);
-      assert.strictEqual(service.getQueueState().contents, 3);
-      assert.deepStrictEqual(
-        service.getCacheContentSizes().cache,
-        cached.reduce((size, entry) => size + entry.metadata.contentSize, 0)
-      );
     });
 
-    it('should not merge an entry that fills a batch by itself', async () => {
+    it('should group arrays with whitespace around their elements, and empty arrays', async () => {
+      await addContent(Buffer.from(' \n[ {"a":1} ,\n {"a":2} ]\r\n'), { numberOfElement: 2, contentType: 'time-values' });
+      await addContent(Buffer.from('[]'), { numberOfElement: 0, contentType: 'time-values' });
+      await addContent(Buffer.from('[ \n ]'), { numberOfElement: 0, contentType: 'time-values' });
+      await addContent(Buffer.from('[{"a":3}]'), { numberOfElement: 1, contentType: 'time-values' });
+
+      const content = await service.getCacheContentToSend(100);
+
+      assert.strictEqual(content!.filenames.length, 4);
+      const sent = await read(service.createContentStream(content!));
+      assert.deepStrictEqual(JSON.parse(sent.toString()), [{ a: 1 }, { a: 2 }, { a: 3 }]);
+      assert.strictEqual(content!.metadata.contentSize, sent.length);
+      assert.strictEqual(content!.metadata.numberOfElement, 3);
+    });
+
+    it('should not group an entry that fills a batch by itself', async () => {
       await addValues(5);
       await addValues(1, 5);
       const content = await service.getCacheContentToSend(5);
+      assert.strictEqual(content!.filenames.length, 1);
       assert.strictEqual(content!.metadata.numberOfElement, 5);
-      assert.strictEqual((await search()).cache.length, 2);
     });
 
-    it('should stop merging at a content that is not a JSON array', async () => {
-      await addValues(1);
+    it('should send alone a content that is not a whole JSON array, and stop a group before it', async () => {
       await addContent(Buffer.from('{"compact":true}'), { numberOfElement: 1, contentType: 'time-values' });
+      await addValues(1);
+      await addContent(Buffer.from('[{"a":1},'), { numberOfElement: 1, contentType: 'time-values' });
       await addValues(1, 1);
+      const [compact, valid, truncated] = (await search()).cache;
+
       const content = await service.getCacheContentToSend(100);
-      assert.strictEqual(content!.metadata.numberOfElement, 1);
-      assert.strictEqual((await search()).cache.length, 3);
+      assert.deepStrictEqual(content!.filenames, [compact.filename]);
+      assert.strictEqual((await read(service.createContentStream(content!))).toString(), '{"compact":true}');
+
+      await service.updateCacheContent({ ...emptyCommand(), cache: { remove: [compact.filename], move: [] } });
+      assert.deepStrictEqual((await service.getCacheContentToSend(100))!.filenames, [valid.filename]);
+
+      await service.updateCacheContent({ ...emptyCommand(), cache: { remove: [valid.filename], move: [] } });
+      assert.deepStrictEqual((await service.getCacheContentToSend(100))!.filenames, [truncated.filename]);
+    });
+
+    it('should group an entry without hash only when its content parses', async () => {
+      await addValues(1);
+      await addValues(1, 1);
+      await addContent(Buffer.from('[{"a":1},,{"a":2}]'), { numberOfElement: 2, contentType: 'time-values' });
+      const [first, second, invalid] = (await search()).cache;
+      removeHash(second.filename);
+      removeHash(invalid.filename);
+
+      const content = await service.getCacheContentToSend(100);
+
+      assert.deepStrictEqual(content!.filenames, [first.filename, second.filename]);
+      assert.deepStrictEqual(JSON.parse((await read(service.createContentStream(content!))).toString()), [
+        ...JSON.parse(values(1).toString()),
+        ...JSON.parse(values(1, 1).toString())
+      ]);
+    });
+
+    it('should send alone a single entry cached without hash, and remove it once its content is gone', async () => {
+      await addContent(Buffer.from('a,b'), { contentType: 'file' });
+      const [entry] = (await search()).cache;
+      removeHash(entry.filename);
+      assert.deepStrictEqual((await service.getCacheContentToSend(100))!.filenames, [entry.filename]);
+
+      await fs.rm(path.join(contentFolder, entry.filename));
+      assert.strictEqual(await service.getCacheContentToSend(100), null);
+      assert.strictEqual(service.cacheIsEmpty(), true);
     });
 
     it('should move to error a content altered, and remove an entry whose content is gone', async () => {
@@ -482,48 +565,51 @@ describe('CacheService', () => {
       await addValues(1, 1);
       await addValues(1, 2);
       await addValues(1, 3);
-      const [first, second] = (await search()).cache;
+      const [first, second, third, fourth] = (await search()).cache;
       await fs.writeFile(path.join(contentFolder, first.filename), values(1, 9));
       await fs.rm(path.join(contentFolder, second.filename));
+      const onAltered = mock.fn();
 
-      const content = await service.getCacheContentToSend(100);
+      const content = await service.getCacheContentToSend(100, onAltered);
 
-      // The two last entries are merged
-      assert.strictEqual(content!.metadata.numberOfElement, 2);
+      assert.deepStrictEqual(content!.filenames, [third.filename, fourth.filename]);
+      assert.deepStrictEqual(
+        onAltered.mock.calls.map(call => call.arguments[0]),
+        [first.metadata]
+      );
       const result = await search();
-      assert.strictEqual(result.cache.length, 1);
+      assert.strictEqual(result.cache.length, 2);
       assert.deepStrictEqual(
         result.error.map(entry => entry.filename),
         [first.filename]
       );
       assert.deepStrictEqual(service.getCacheContentSizes().error, first.metadata.contentSize);
       assert.strictEqual(service.getNumberOfElementsInQueue(), 2);
-      assert.ok(logger.error.mock.calls.some(call => String(call.arguments[0]).includes('content does not match its metadata')));
-      assert.ok(logger.error.mock.calls.some(call => String(call.arguments[0]).includes('ENOENT')));
+      const reason = `hash ${sha256(values(1, 9))} instead of ${first.metadata.contentHash}`;
+      assert.ok(
+        logger.error.mock.calls.some(
+          call =>
+            call.arguments[0] ===
+            `Content of cache entry "${first.filename}" does not match its metadata (${reason}): moving it to the error folder`
+        )
+      );
+      assert.ok(logger.error.mock.calls.some(call => String(call.arguments[0]).includes(`"${second.filename}"`)));
       assert.deepStrictEqual(
         readStore(store => store.get(first.filename)!.errorReason),
-        `content does not match its metadata (hash ${sha256(values(1, 9))} instead of ${first.metadata.contentHash})`
+        `Content does not match its metadata (${reason})`
       );
     });
 
-    it('should move to error a content that cannot be parsed', async () => {
-      await addContent(Buffer.from('[not json'), { numberOfElement: 1, contentType: 'time-values' });
-      await addValues(1);
-      const content = await service.getCacheContentToSend(100);
-      assert.strictEqual(content!.metadata.numberOfElement, 1);
-      assert.strictEqual((await search()).error.length, 1);
-    });
+    it('should move to error a raw file of another size', async () => {
+      await addContent(Buffer.from('a,b'), { contentType: 'file' });
+      const [entry] = (await search()).cache;
+      await fs.writeFile(path.join(contentFolder, entry.filename), 'a');
 
-    it('should keep the entries when the merged content cannot be written', async () => {
-      await addValues(1);
-      await addValues(1, 1);
-      mock.method(service['store'], 'replace', () => {
-        throw new Error('disk full');
-      });
-      const content = await service.getCacheContentToSend(100);
-      assert.strictEqual(content!.metadata.numberOfElement, 1);
-      assert.strictEqual((await contentFiles()).length, 2);
-      assert.ok(logger.error.mock.calls.some(call => call.arguments[0] === 'Could not merge 2 cache entries: disk full'));
+      assert.strictEqual(await service.getCacheContentToSend(100), null);
+      assert.strictEqual(
+        readStore(store => store.get(entry.filename)!.errorReason),
+        'Content does not match its metadata (1 bytes instead of 3)'
+      );
     });
 
     it('should remove an entry whose content file is gone, and return the next one', async () => {
@@ -534,7 +620,7 @@ describe('CacheService', () => {
 
       const content = await service.getCacheContentToSend(100);
 
-      assert.strictEqual(content!.filename, second.filename);
+      assert.deepStrictEqual(content!.filenames, [second.filename]);
       assert.deepStrictEqual(
         (await search()).cache.map(entry => entry.filename),
         [second.filename]
@@ -546,48 +632,62 @@ describe('CacheService', () => {
       assert.strictEqual(service.cacheIsEmpty(), true);
     });
 
-    it('should return an entry whose content cannot be checked for now', async () => {
-      await addContent(Buffer.from('a'), { contentType: 'file' });
-      const stat = mock.method(fs, 'stat', async () => {
+    it('should send alone an entry whose content cannot be checked for now', async () => {
+      await addValues(1);
+      await addValues(1, 1);
+      for (const entry of (await search()).cache) {
+        removeHash(entry.filename);
+      }
+      const readFile = mock.method(fs, 'readFile', async () => {
         throw Object.assign(new Error('locked'), { code: 'EBUSY' });
       });
       const content = await service.getCacheContentToSend(100);
-      stat.mock.restore();
-      assert.notStrictEqual(content, null);
-    });
-  });
-
-  describe('checkCacheContent', () => {
-    let metadata: CacheMetadata;
-    let filename: string;
-
-    beforeEach(async () => {
-      await addValues(2);
-      [{ filename, metadata }] = (await search()).cache;
+      readFile.mock.restore();
+      assert.strictEqual(content!.filenames.length, 1);
+      assert.ok(logger.debug.mock.calls.some(call => String(call.arguments[0]).endsWith(': locked')));
     });
 
-    it('should accept a content that matches its metadata, or cached without a hash', async () => {
-      assert.strictEqual(await service.checkCacheContent(filename, metadata), null);
-      await fs.writeFile(path.join(contentFolder, filename), 'altered');
-      assert.strictEqual(await service.checkCacheContent(filename, { ...metadata, contentHash: undefined }), null);
-    });
+    it('should check the entries of a large group in parallel, and keep their order', async () => {
+      for (let i = 0; i < 40; i++) {
+        if (i === 30) {
+          await addContent(Buffer.from('{"compact":true}'), { numberOfElement: 1, contentType: 'time-values' });
+        } else {
+          await addValues(1, i);
+        }
+      }
+      const entries = (await search()).cache;
+      await fs.writeFile(path.join(contentFolder, entries[20].filename), values(1, 99));
 
-    it('should report a content of another size or hash', async () => {
-      await fs.writeFile(path.join(contentFolder, filename), 'altered');
-      assert.strictEqual(await service.checkCacheContent(filename, metadata), `7 bytes instead of ${metadata.contentSize}`);
+      const content = await service.getCacheContentToSend(100);
 
-      const sameSize = Buffer.alloc(metadata.contentSize, 'x');
-      await fs.writeFile(path.join(contentFolder, filename), sameSize);
-      assert.strictEqual(
-        await service.checkCacheContent(filename, metadata),
-        `hash ${sha256(sameSize)} instead of ${metadata.contentHash}`
+      const expected = entries.slice(0, 30).filter((_, i) => i !== 20);
+      assert.deepStrictEqual(
+        content!.filenames,
+        expected.map(entry => entry.filename)
+      );
+      assert.deepStrictEqual(
+        JSON.parse((await read(service.createContentStream(content!))).toString()),
+        expected.map(entry => JSON.parse(values(1, Number(entries.indexOf(entry))).toString())[0])
+      );
+      assert.deepStrictEqual(
+        (await search()).error.map(entry => entry.filename),
+        [entries[20].filename]
       );
     });
 
-    it('should not report a content that cannot be read', async () => {
-      await fs.rm(path.join(contentFolder, filename));
-      assert.strictEqual(await service.checkCacheContent(filename, metadata), null);
-      assert.ok(logger.debug.mock.calls.some(call => String(call.arguments[0]).startsWith(`Could not check the content of cache entry`)));
+    it('should tell whether every entry of a content is still waiting to be sent', async () => {
+      await addValues(1);
+      await addValues(1, 1);
+      const content = await service.getCacheContentToSend(100);
+      assert.strictEqual(service.isStillCached(content!), true);
+
+      await service.updateCacheContent({
+        ...emptyCommand(),
+        cache: { remove: [], move: [{ to: 'error', filename: content!.filenames[1] }] }
+      });
+      assert.strictEqual(service.isStillCached(content!), false);
+      await service.updateCacheContent({ ...emptyCommand(), cache: { remove: [content!.filenames[0]], move: [] } });
+      assert.strictEqual(service.isStillCached(content!), false);
     });
   });
 

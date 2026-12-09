@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import type { ReadStream } from 'node:fs';
+import { ReadStream } from 'node:fs';
+import { Readable } from 'node:stream';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import type { Client as KustoClient } from 'azure-kusto-data';
@@ -24,7 +25,8 @@ import type NorthAzureDataExplorerClass from './north-azure-data-explorer';
 
 const nodeRequire = require;
 
-const fileStream = createMock<ReadStream>({ path: '/cache/content/file.csv' });
+// A content file stream, never read: the content is ingested from its file
+const fileStream: ReadStream = Object.assign(Object.create(ReadStream.prototype) as ReadStream, { path: '/cache/content/file.csv' });
 const cacheMetadata: CacheMetadata = {
   contentFile: 'file.csv',
   contentSize: 123,
@@ -379,6 +381,12 @@ describe('NorthAzureDataExplorer', () => {
     assert.strictEqual(ingestClient.ingestFromFile.mock.calls.length, 1);
     assert.strictEqual(ingestClient.ingestFromFile.mock.calls[0].arguments[0], '/cache/content/file.csv');
     assertContains(ingestClient.ingestFromFile.mock.calls[0].arguments[1], { database: 'mydatabase', table: 'mytable', format: 'csv' });
+  });
+
+  it('should refuse a content that is not a file', async () => {
+    north['ingestClient'] = ingestClient;
+    await assert.rejects(north.handleContent(Readable.from(['[]']), cacheMetadata), new Error('Azure Data Explorer ingests files only'));
+    assert.strictEqual(ingestClient.ingestFromFile.mock.calls.length, 0);
   });
 
   it('should build ingestion properties without a mapping', () => {

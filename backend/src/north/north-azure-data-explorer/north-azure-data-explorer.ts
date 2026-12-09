@@ -1,4 +1,5 @@
-import type { ReadStream } from 'node:fs';
+import { ReadStream } from 'node:fs';
+import type { Readable } from 'node:stream';
 
 import type { TokenCredential } from '@azure/identity';
 import { ClientCertificateCredential, ClientSecretCredential, DefaultAzureCredential } from '@azure/identity';
@@ -11,6 +12,7 @@ import type { NorthAzureDataExplorerSettings } from '../../../shared/model/conne
 import type { CacheMetadata, OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
 
 import { AZURE_CERTIFICATE_KEY_TYPES } from '../../model/certificate.model';
+import { OIBusError } from '../../model/engine.model';
 import type { NorthConnectorEntity } from '../../model/north-connector.model';
 import type CacheService from '../../service/cache/cache.service';
 import type CertificateService from '../../service/certificate.service';
@@ -170,10 +172,14 @@ export default class NorthAzureDataExplorer extends NorthConnector<NorthAzureDat
     };
   }
 
-  async handleContent(fileStream: ReadStream, cacheMetadata: CacheMetadata): Promise<void> {
+  async handleContent(contentStream: Readable, cacheMetadata: CacheMetadata): Promise<void> {
     const database = this.connector.settings.database;
     const table = this.connector.settings.table;
-    const filePath = fileStream.path as string;
+    // Ingested from its file: raw files are always sent alone, as their content file
+    if (!(contentStream instanceof ReadStream)) {
+      throw new OIBusError('Azure Data Explorer ingests files only', false);
+    }
+    const filePath = contentStream.path as string;
     this.logger.info(`Ingesting file "${cacheMetadata.contentFile}" (${cacheMetadata.contentSize} bytes) into ${database}.${table}`);
     await this.ingestClient!.ingestFromFile(filePath, this.buildIngestionProperties());
     // Queued ingestion is asynchronous: Azure Data Explorer has accepted the batch, but the rows

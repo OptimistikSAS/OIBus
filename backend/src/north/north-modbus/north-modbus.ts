@@ -1,5 +1,5 @@
-import type { ReadStream } from 'node:fs';
 import net from 'node:net';
+import type { Readable } from 'node:stream';
 
 import { client } from 'jsmodbus';
 import type ModbusTCPClient from 'jsmodbus/dist/modbus-tcp-client';
@@ -89,11 +89,11 @@ export default class NorthModbus extends NorthConnector<NorthModbusSettings> {
     this.disconnecting = false;
   }
 
-  async handleContent(fileStream: ReadStream, _cacheMetadata: CacheMetadata): Promise<void> {
+  async handleContent(contentStream: Readable, _cacheMetadata: CacheMetadata): Promise<void> {
     if (this.reconnectTimeout) {
       throw new OIBusError('Connector is reconnecting...', true);
     }
-    const values = JSON.parse(await streamToString(fileStream)) as Array<OIBusModbusValue>;
+    const values = JSON.parse(await streamToString(contentStream)) as Array<OIBusModbusValue>;
     try {
       if (!this.modbusClient) {
         throw new OIBusError('Modbus client not set. The connector cannot write values', true);

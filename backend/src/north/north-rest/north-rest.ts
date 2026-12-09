@@ -1,4 +1,3 @@
-import type { ReadStream } from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { URL } from 'node:url';
@@ -121,8 +120,8 @@ export default class NorthREST extends NorthConnector<NorthRESTSettings> {
     };
   }
 
-  async handleContent(fileStream: ReadStream, cacheMetadata: CacheMetadata): Promise<void> {
-    const requestUrl = getEndpointUrl(this.connector.settings.endpoint, this.connector.settings.host);
+  async handleContent(contentStream: Readable, cacheMetadata: CacheMetadata): Promise<void> {
+    const requestUrl = new URL(this.connector.settings.endpoint, this.connector.settings.host);
 
     const query: Record<string, string | number> = {};
     for (const queryParam of this.connector.settings.queryParams) {
@@ -130,15 +129,15 @@ export default class NorthREST extends NorthConnector<NorthRESTSettings> {
     }
 
     const headers: UndiciHeaders = {};
-    let body: Readable | ReadStream;
+    let body: Readable;
 
     if (this.connector.settings.sendAs === 'file') {
-      const multipart = createMultipartFile(cacheMetadata.contentFile, fileStream);
-      headers['content-type'] = multipart.contentType;
-      body = multipart.body;
+      const boundary = `OIBusBoundary${Date.now()}`;
+      headers['content-type'] = `multipart/form-data; boundary=${boundary}`;
+      body = Readable.from(multipartStream(boundary, cacheMetadata.contentFile, contentStream));
     } else {
       // Send raw body
-      body = fileStream;
+      body = contentStream;
       const ext = path.extname(cacheMetadata.contentFile).toLowerCase();
       switch (ext) {
         case '.json':
