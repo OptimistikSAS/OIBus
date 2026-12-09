@@ -142,7 +142,7 @@ export class HistoryQueryService {
     northType: OIBusNorthType,
     fromNorth: string | null = null
   ): Observable<OIBusConnectionTestResult> {
-    return this.http.post<OIBusConnectionTestResult>(`/api/history/${historyId}/test/north`, settings, {
+    return this.http.post<OIBusConnectionTestResult>(`/internal/api/history/${historyId}/test/north`, settings, {
       // the identity of a server not trusted is shown, for the user to review and trust it
       params: this.formServerTrust.withTrustedFingerprint('history-north', {
         ...(fromNorth ? { fromNorth } : {}),
@@ -160,7 +160,7 @@ export class HistoryQueryService {
     southType: OIBusSouthType,
     fromSouth: string | null = null
   ): Observable<OIBusConnectionTestResult> {
-    return this.http.post<OIBusConnectionTestResult>(`/api/history/${historyId}/test/south`, settings, {
+    return this.http.post<OIBusConnectionTestResult>(`/internal/api/history/${historyId}/test/south`, settings, {
       // the identity of a server not trusted is shown, for the user to review and trust it
       params: this.formServerTrust.withTrustedFingerprint('history-south', {
         ...(fromSouth ? { fromSouth } : {}),
@@ -187,7 +187,7 @@ export class HistoryQueryService {
       side === 'south'
         ? { southType: connectorType, ...(fromConnector ? { fromSouth: fromConnector } : {}) }
         : { northType: connectorType, ...(fromConnector ? { fromNorth: fromConnector } : {}) };
-    return this.http.post<PresentedServerIdentity | null>(`/api/history/${historyId}/test/${side}/server-identity`, settings, {
+    return this.http.post<PresentedServerIdentity | null>(`/internal/api/history/${historyId}/test/${side}/server-identity`, settings, {
       params: this.formServerTrust.withTrustedFingerprint(`history-${side}`, params),
       // a server which cannot be reached does not prevent saving or starting the history query
       context: new HttpContext().set(SHOULD_IGNORE_ERROR_PREDICATE, error => error.status !== HttpStatusCode.Unauthorized)
@@ -199,7 +199,7 @@ export class HistoryQueryService {
    * background, so only an expired session is notified
    */
   getServerTrust(historyId: string, side: 'south' | 'north'): Observable<ServerTrustStateDTO> {
-    return this.http.get<ServerTrustStateDTO>(`/api/history/${historyId}/server-trust/${side}`, {
+    return this.http.get<ServerTrustStateDTO>(`/internal/api/history/${historyId}/server-trust/${side}`, {
       context: ignoreErrorUnlessStatusIs(HttpStatusCode.Unauthorized)
     });
   }
@@ -207,7 +207,7 @@ export class HistoryQueryService {
   /** Trust the identity the server of a side of the history query presents (with this fingerprint) */
   trustServerIdentity(historyId: string, side: 'south' | 'north', fingerprint: string): Observable<void> {
     return this.http
-      .post<void>(`/api/history/${historyId}/server-trust/${side}`, { fingerprint })
+      .post<void>(`/internal/api/history/${historyId}/server-trust/${side}`, { fingerprint })
       .pipe(tap(() => this.certificateService.refreshList()));
   }
 
@@ -228,7 +228,7 @@ export class HistoryQueryService {
     southType: OIBusSouthType,
     fromSouth: string | null = null
   ): Observable<SouthExploreStartResult> {
-    return this.http.post<SouthExploreStartResult>(`/api/history/${historyId}/explore`, settings, {
+    return this.http.post<SouthExploreStartResult>(`/internal/api/history/${historyId}/explore`, settings, {
       params: this.formServerTrust.withTrustedFingerprint('history-south', fromSouth ? { fromSouth, southType } : { southType })
     });
   }
@@ -246,7 +246,7 @@ export class HistoryQueryService {
     fromSouth: string | null = null
   ): Observable<Array<SouthConnectorItemCommandDTO>> {
     return this.http.post<Array<SouthConnectorItemCommandDTO>>(
-      `/api/history/${historyId}/test/discovered-items`,
+      `/internal/api/history/${historyId}/test/discovered-items`,
       { southSettings, discoveryScope, itemFieldMapping },
       { params: this.formServerTrust.withTrustedFingerprint('history-south', fromSouth ? { fromSouth, southType } : { southType }) }
     );
@@ -256,14 +256,14 @@ export class HistoryQueryService {
    * Browse (expand) an entry within an explore session
    */
   browseExplore(historyId: string, sessionId: string, parentId: string | null): Observable<SouthExploreBrowseResult> {
-    return this.http.put<SouthExploreBrowseResult>(`/api/history/${historyId}/explore/${sessionId}`, { parentId });
+    return this.http.put<SouthExploreBrowseResult>(`/internal/api/history/${historyId}/explore/${sessionId}`, { parentId });
   }
 
   /**
    * Close an explore session
    */
   closeExplore(historyId: string, sessionId: string): Observable<void> {
-    return this.http.delete<void>(`/api/history/${historyId}/explore/${sessionId}`);
+    return this.http.delete<void>(`/internal/api/history/${historyId}/explore/${sessionId}`);
   }
 
   testItem(
@@ -276,7 +276,7 @@ export class HistoryQueryService {
     testingSettings: SouthConnectorItemTestingSettings
   ): Observable<SouthConnectorItemTestResult> {
     return this.http.post<SouthConnectorItemTestResult>(
-      `/api/history/${historyId}/test/items`,
+      `/internal/api/history/${historyId}/test/items`,
       {
         southSettings,
         itemSettings,
@@ -410,7 +410,7 @@ export class HistoryQueryService {
     formData.set('delimiter', delimiter);
 
     return this.http
-      .post(`/api/history/${southType}/items/to-csv`, formData, { responseType: 'blob', observe: 'response' })
+      .post(`/internal/api/history/${southType}/items/to-csv`, formData, { responseType: 'blob', observe: 'response' })
       .pipe(map(response => this.downloadService.download(response, filename)));
   }
 
@@ -445,7 +445,7 @@ export class HistoryQueryService {
     return this.http.post<{
       items: Array<HistoryQueryItemDTO>;
       errors: Array<{ item: HistoryQueryItemDTO; error: string }>;
-    }>(`/api/history/${southType}/items/import/check`, formData);
+    }>(`/internal/api/history/${southType}/items/import/check`, formData);
   }
 
   importItems(historyId: string, items: Array<HistoryQueryItemCommandDTO>, deleteItemsNotPresent = false): Observable<void> {
@@ -489,7 +489,7 @@ export class HistoryQueryService {
     if (searchParams.nameContains) {
       params['nameContains'] = searchParams.nameContains;
     }
-    return this.http.get<CacheSearchResult>(`/api/history/${historyId}/cache/search`, {
+    return this.http.get<CacheSearchResult>(`/internal/api/history/${historyId}/cache/search`, {
       params
     });
   }
@@ -498,7 +498,7 @@ export class HistoryQueryService {
    * Retrieve file content from history cache
    */
   getCacheFileContent(historyId: string, folder: DataFolderType, filename: string): Observable<FileCacheContent> {
-    return this.http.get<FileCacheContent>(`/api/history/${historyId}/cache/content/${filename}`, {
+    return this.http.get<FileCacheContent>(`/internal/api/history/${historyId}/cache/content/${filename}`, {
       params: {
         folder
       }
@@ -509,6 +509,6 @@ export class HistoryQueryService {
    * Update history cache content by moving or removing files from cache, archive and error folders
    */
   updateCacheContent(historyId: string, updateCommand: CacheContentUpdateCommand): Observable<void> {
-    return this.http.post<void>(`/api/history/${historyId}/cache/update`, updateCommand);
+    return this.http.post<void>(`/internal/api/history/${historyId}/cache/update`, updateCommand);
   }
 }

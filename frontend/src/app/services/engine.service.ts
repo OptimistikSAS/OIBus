@@ -68,7 +68,9 @@ export class EngineService {
    * presents when its certificate does not validate
    */
   testUpstreamProxy(command: EngineProxyCommandDTO): Observable<OIBusConnectionTestResult> {
-    return this.http.post<OIBusConnectionTestResult>(`/api/engine/proxy/test-upstream`, command, { params: { withServerIdentity: true } });
+    return this.http.post<OIBusConnectionTestResult>(`/internal/api/engine/proxy/test-upstream`, command, {
+      params: { withServerIdentity: true }
+    });
   }
 
   updateEngineTransformation(command: EngineTransformationCommandDTO): Observable<void> {
@@ -83,28 +85,32 @@ export class EngineService {
    * Reset the Engine metrics
    */
   resetEngineMetrics(): Observable<void> {
-    return this.http.post<void>(`/api/engine/metrics/reset`, null);
+    return this.http.post<void>(`/internal/api/engine/metrics/reset`, null);
   }
 
   /**
    * Get the current Engine metrics. Polled in the background, so only an expired session is notified
    */
   getEngineMetrics(): Observable<EngineMetrics> {
-    return this.http.get<EngineMetrics>(`/api/engine/metrics`, { context: ignoreErrorUnlessStatusIs(HttpStatusCode.Unauthorized) });
+    return this.http.get<EngineMetrics>(`/internal/api/engine/metrics`, {
+      context: ignoreErrorUnlessStatusIs(HttpStatusCode.Unauthorized)
+    });
   }
 
   /**
    * Get the metrics displayed on the home page. Polled in the background, so only an expired session is notified
    */
   getHomeMetrics(): Observable<HomeMetrics> {
-    return this.http.get<HomeMetrics>(`/api/engine/home-metrics`, { context: ignoreErrorUnlessStatusIs(HttpStatusCode.Unauthorized) });
+    return this.http.get<HomeMetrics>(`/internal/api/engine/home-metrics`, {
+      context: ignoreErrorUnlessStatusIs(HttpStatusCode.Unauthorized)
+    });
   }
 
   /**
    * The data flow shown on the home page: for each enabled north, the sources it takes data from through its transformers
    */
   getDataFlow(): Observable<Array<DataFlowLinkDTO>> {
-    return this.http.get<Array<DataFlowLinkDTO>>(`/api/engine/data-flow`);
+    return this.http.get<Array<DataFlowLinkDTO>>(`/internal/api/engine/data-flow`);
   }
 
   /**
@@ -112,7 +118,7 @@ export class EngineService {
    * expired session is notified
    */
   getServerIdentityReviews(): Observable<Array<ServerIdentityReviewDTO>> {
-    return this.http.get<Array<ServerIdentityReviewDTO>>(`/api/engine/server-identity-reviews`, {
+    return this.http.get<Array<ServerIdentityReviewDTO>>(`/internal/api/engine/server-identity-reviews`, {
       context: ignoreErrorUnlessStatusIs(HttpStatusCode.Unauthorized)
     });
   }
@@ -122,7 +128,7 @@ export class EngineService {
   }
 
   dumpMemory(): Observable<EngineMemoryDumpDTO> {
-    return this.http.post<EngineMemoryDumpDTO>('/api/engine/memory-dump', null);
+    return this.http.post<EngineMemoryDumpDTO>('/internal/api/engine/memory-dump', null);
   }
 
   readonly info$: Observable<OIBusInfo> = this.http.get<OIBusInfo>('/api/engine/info').pipe(shareReplay(1));
@@ -162,14 +168,14 @@ export class EngineService {
    * certificate does not validate (the connection is then not tested further)
    */
   testOIAnalyticsConnection(command: RegistrationSettingsCommandDTO): Observable<OIBusConnectionTestResult> {
-    return this.http.post<OIBusConnectionTestResult>(`/api/oianalytics/registration/test-connection`, command, {
+    return this.http.post<OIBusConnectionTestResult>(`/internal/api/oianalytics/registration/test-connection`, command, {
       params: { withServerIdentity: true }
     });
   }
 
   /** The trust of the registration in the identity of OIAnalytics, with the identity it refused at its last request */
   getRegistrationServerTrust(): Observable<ServerTrustStateDTO> {
-    return this.http.get<ServerTrustStateDTO>(`/api/oianalytics/registration/server-trust`, {
+    return this.http.get<ServerTrustStateDTO>(`/internal/api/oianalytics/registration/server-trust`, {
       context: ignoreErrorUnlessStatusIs(HttpStatusCode.Unauthorized)
     });
   }
@@ -177,7 +183,7 @@ export class EngineService {
   /** Trusts the identity OIAnalytics presents, when it has this fingerprint */
   trustRegistrationServerIdentity(fingerprint: string): Observable<void> {
     return this.http
-      .post<void>(`/api/oianalytics/registration/server-trust`, { fingerprint })
+      .post<void>(`/internal/api/oianalytics/registration/server-trust`, { fingerprint })
       .pipe(tap(() => this.certificateService.refreshList()));
   }
 

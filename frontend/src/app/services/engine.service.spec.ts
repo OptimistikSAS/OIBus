@@ -107,7 +107,7 @@ describe('EngineService', () => {
     await expectHttp(
       http,
       service.trustRegistrationServerIdentity('AB:CD'),
-      { method: 'POST', url: '/api/oianalytics/registration/server-trust' },
+      { method: 'POST', url: '/internal/api/oianalytics/registration/server-trust' },
       { response: null }
     );
     expect(refreshList).toHaveBeenCalledTimes(3);
@@ -173,7 +173,7 @@ describe('EngineService', () => {
       name: 'test the connection to the upstream proxy',
       call: s => s.testUpstreamProxy(testData.engine.proxyCommand),
       method: 'POST',
-      url: '/api/engine/proxy/test-upstream?withServerIdentity=true',
+      url: '/internal/api/engine/proxy/test-upstream?withServerIdentity=true',
       body: testData.engine.proxyCommand,
       response: { items: [] }
     },
@@ -197,7 +197,7 @@ describe('EngineService', () => {
       name: 'reset the engine metrics',
       call: s => s.resetEngineMetrics(),
       method: 'POST',
-      url: '/api/engine/metrics/reset',
+      url: '/internal/api/engine/metrics/reset',
       body: null,
       response: null
     },
@@ -206,7 +206,7 @@ describe('EngineService', () => {
       name: 'dump the memory',
       call: s => s.dumpMemory(),
       method: 'POST',
-      url: '/api/engine/memory-dump',
+      url: '/internal/api/engine/memory-dump',
       body: null,
       response: { filename: 'oibus-memory-dump.heapsnapshot' }
     },
@@ -214,7 +214,7 @@ describe('EngineService', () => {
       name: 'get the data flow',
       call: s => s.getDataFlow(),
       method: 'GET',
-      url: '/api/engine/data-flow',
+      url: '/internal/api/engine/data-flow',
       body: null,
       response: testData.engine.dataFlow
     },
@@ -254,7 +254,7 @@ describe('EngineService', () => {
       name: 'test the OIAnalytics connection',
       call: s => s.testOIAnalyticsConnection(registrationCommand),
       method: 'POST',
-      url: '/api/oianalytics/registration/test-connection?withServerIdentity=true',
+      url: '/internal/api/oianalytics/registration/test-connection?withServerIdentity=true',
       body: registrationCommand,
       response: { items: [] }
     },
@@ -262,7 +262,7 @@ describe('EngineService', () => {
       name: 'get the trust of the registration in the identity of OIAnalytics',
       call: s => s.getRegistrationServerTrust(),
       method: 'GET',
-      url: '/api/oianalytics/registration/server-trust',
+      url: '/internal/api/oianalytics/registration/server-trust',
       body: null,
       response: testData.serverTrust.states.none
     },
@@ -270,11 +270,18 @@ describe('EngineService', () => {
       name: 'trust the identity of OIAnalytics',
       call: s => s.trustRegistrationServerIdentity('AB:CD'),
       method: 'POST',
-      url: '/api/oianalytics/registration/server-trust',
+      url: '/internal/api/oianalytics/registration/server-trust',
       body: { fingerprint: 'AB:CD' },
       response: null
     },
-    { name: 'unregister', call: s => s.unregister(), method: 'POST', url: '/api/oianalytics/unregister', body: null, response: null }
+    {
+      name: 'unregister',
+      call: s => s.unregister(),
+      method: 'POST',
+      url: '/api/oianalytics/unregister',
+      body: null,
+      response: null
+    }
   ])('should $name', async ({ call, method, url, body, response }) => {
     const result = await expectHttp(http, call(service), { method, url }, { body, response });
 
@@ -300,12 +307,12 @@ describe('EngineService', () => {
   });
 
   test.each<Omit<HttpCase, 'method' | 'body'>>([
-    { name: 'engine metrics', call: s => s.getEngineMetrics(), url: '/api/engine/metrics', response: testData.engine.metrics },
-    { name: 'home metrics', call: s => s.getHomeMetrics(), url: '/api/engine/home-metrics', response: homeMetrics },
+    { name: 'engine metrics', call: s => s.getEngineMetrics(), url: '/internal/api/engine/metrics', response: testData.engine.metrics },
+    { name: 'home metrics', call: s => s.getHomeMetrics(), url: '/internal/api/engine/home-metrics', response: homeMetrics },
     {
       name: 'server identities to review',
       call: s => s.getServerIdentityReviews(),
-      url: '/api/engine/server-identity-reviews',
+      url: '/internal/api/engine/server-identity-reviews',
       response: testData.serverTrust.reviews
     }
   ])('should get the $name and only notify an expired session', async ({ call, url, response }) => {

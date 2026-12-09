@@ -44,14 +44,14 @@ export class SouthConnectorService {
    * Get South connectors manifests
    */
   getSouthTypes(): Observable<Array<SouthType>> {
-    return this.http.get<Array<SouthType>>(`/api/south/types`);
+    return this.http.get<Array<SouthType>>(`/internal/api/south/types`);
   }
 
   /**
    * Get a South connector manifest
    */
   getSouthManifest(type: OIBusSouthType): Observable<SouthConnectorManifest> {
-    return this.http.get<SouthConnectorManifest>(`/api/south/manifests/${type}`);
+    return this.http.get<SouthConnectorManifest>(`/internal/api/south/manifests/${type}`);
   }
 
   /**
@@ -128,7 +128,7 @@ export class SouthConnectorService {
   }
 
   testConnection(southId: string, settings: SouthSettings, southType: OIBusSouthType): Observable<OIBusConnectionTestResult> {
-    return this.http.post<OIBusConnectionTestResult>(`/api/south/${southId}/test/connection`, settings, {
+    return this.http.post<OIBusConnectionTestResult>(`/internal/api/south/${southId}/test/connection`, settings, {
       // the identity of a server not trusted is shown, for the user to review and trust it
       params: this.formServerTrust.withTrustedFingerprint('south', { southType, withServerIdentity: 'true' }),
       // the test connection modal already displays the error inline, so skip the global error notification
@@ -145,7 +145,7 @@ export class SouthConnectorService {
     testingSettings: SouthConnectorItemTestingSettings
   ): Observable<SouthConnectorItemTestResult> {
     return this.http.post<SouthConnectorItemTestResult>(
-      `/api/south/${southId}/items/test`,
+      `/internal/api/south/${southId}/items/test`,
       { southSettings, itemSettings, testingSettings },
       {
         params: this.formServerTrust.withTrustedFingerprint('south', { southType, itemName }),
@@ -166,7 +166,7 @@ export class SouthConnectorService {
     query: string
   ): Observable<Array<OIBusRecord>> {
     return this.http.post<Array<OIBusRecord>>(
-      `/api/south/${southId}/test/discovery-query`,
+      `/internal/api/south/${southId}/test/discovery-query`,
       { southSettings, query },
       { params: this.formServerTrust.withTrustedFingerprint('south', { southType }) }
     );
@@ -184,7 +184,7 @@ export class SouthConnectorService {
     itemFieldMapping: Record<string, string>
   ): Observable<Array<SouthConnectorItemCommandDTO>> {
     return this.http.post<Array<SouthConnectorItemCommandDTO>>(
-      `/api/south/${southId}/test/discovered-items`,
+      `/internal/api/south/${southId}/test/discovered-items`,
       { southSettings, discoveryScope, itemFieldMapping },
       { params: this.formServerTrust.withTrustedFingerprint('south', { southType }) }
     );
@@ -194,7 +194,7 @@ export class SouthConnectorService {
    * Start an interactive explore session and return the root-level entries
    */
   startExplore(southId: string, settings: SouthSettings, southType: OIBusSouthType): Observable<SouthExploreStartResult> {
-    return this.http.post<SouthExploreStartResult>(`/api/south/${southId}/explore`, settings, {
+    return this.http.post<SouthExploreStartResult>(`/internal/api/south/${southId}/explore`, settings, {
       params: this.formServerTrust.withTrustedFingerprint('south', { southType })
     });
   }
@@ -204,7 +204,7 @@ export class SouthConnectorService {
    * (by the connector, or in its form), without connecting further: null when the connector does not check it
    */
   retrieveServerIdentity(southId: string, settings: SouthSettings, southType: OIBusSouthType): Observable<PresentedServerIdentity | null> {
-    return this.http.post<PresentedServerIdentity | null>(`/api/south/${southId}/test/server-identity`, settings, {
+    return this.http.post<PresentedServerIdentity | null>(`/internal/api/south/${southId}/test/server-identity`, settings, {
       params: this.formServerTrust.withTrustedFingerprint('south', { southType }),
       // a server which cannot be reached does not prevent saving or starting the connector
       context: new HttpContext().set(SHOULD_IGNORE_ERROR_PREDICATE, error => error.status !== HttpStatusCode.Unauthorized)
@@ -216,7 +216,7 @@ export class SouthConnectorService {
    * an expired session is notified
    */
   getServerTrust(southId: string): Observable<ServerTrustStateDTO> {
-    return this.http.get<ServerTrustStateDTO>(`/api/south/${southId}/server-trust`, {
+    return this.http.get<ServerTrustStateDTO>(`/internal/api/south/${southId}/server-trust`, {
       context: ignoreErrorUnlessStatusIs(HttpStatusCode.Unauthorized)
     });
   }
@@ -224,7 +224,7 @@ export class SouthConnectorService {
   /** Trust the identity the server of the South presents (with this fingerprint), and restart the connector */
   trustServerIdentity(southId: string, fingerprint: string): Observable<void> {
     return this.http
-      .post<void>(`/api/south/${southId}/server-trust`, { fingerprint })
+      .post<void>(`/internal/api/south/${southId}/server-trust`, { fingerprint })
       .pipe(tap(() => this.certificateService.refreshList()));
   }
 
@@ -239,14 +239,14 @@ export class SouthConnectorService {
    * Browse (expand) an entry within an explore session
    */
   browseExplore(southId: string, sessionId: string, parentId: string | null): Observable<SouthExploreBrowseResult> {
-    return this.http.put<SouthExploreBrowseResult>(`/api/south/${southId}/explore/${sessionId}`, { parentId });
+    return this.http.put<SouthExploreBrowseResult>(`/internal/api/south/${southId}/explore/${sessionId}`, { parentId });
   }
 
   /**
    * Close an explore session
    */
   closeExplore(southId: string, sessionId: string): Observable<void> {
-    return this.http.delete<void>(`/api/south/${southId}/explore/${sessionId}`);
+    return this.http.delete<void>(`/internal/api/south/${southId}/explore/${sessionId}`);
   }
 
   /**
@@ -373,7 +373,7 @@ export class SouthConnectorService {
     formData.set('delimiter', delimiter);
 
     return this.http
-      .post(`/api/south/${southType}/items/to-csv`, formData, { responseType: 'blob', observe: 'response' })
+      .post(`/internal/api/south/${southType}/items/to-csv`, formData, { responseType: 'blob', observe: 'response' })
       .pipe(map(response => this.downloadService.download(response, filename)));
   }
 
@@ -414,7 +414,7 @@ export class SouthConnectorService {
     return this.http.post<{
       items: Array<SouthConnectorItemDTO>;
       errors: Array<{ item: Record<string, string>; error: string }>;
-    }>(`/api/south/${southType}/items/import/check`, formData);
+    }>(`/internal/api/south/${southType}/items/import/check`, formData);
   }
 
   importItems(southId: string, items: Array<SouthConnectorItemCommandDTO>, deleteItemsNotPresent = false): Observable<void> {

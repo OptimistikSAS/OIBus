@@ -99,25 +99,40 @@ describe('LogService', () => {
       url: '/api/logs?page=3&scopeTypes=&scopeIds=&itemIds=&levels=',
       response: toPage(logs)
     },
-    { name: 'suggest scopes by name', call: s => s.suggestScopes('name'), url: '/api/logs/scopes/suggest?name=name', response: [scope] },
-    { name: 'get a scope by id', call: s => s.getScopeById('id1'), url: '/api/logs/scopes/id1', response: scope },
-    { name: 'get an unknown scope', call: s => s.getScopeById('unknown'), url: '/api/logs/scopes/unknown', response: null },
-    { name: 'suggest items by name', call: s => s.suggestItems('name'), url: '/api/logs/items/suggest?name=name', response: [item] },
+    {
+      name: 'suggest scopes by name',
+      call: s => s.suggestScopes('name'),
+      url: '/internal/api/logs/scopes/suggest?name=name',
+      response: [scope]
+    },
+    { name: 'get a scope by id', call: s => s.getScopeById('id1'), url: '/internal/api/logs/scopes/id1', response: scope },
+    { name: 'get an unknown scope', call: s => s.getScopeById('unknown'), url: '/internal/api/logs/scopes/unknown', response: null },
+    {
+      name: 'suggest items by name',
+      call: s => s.suggestItems('name'),
+      url: '/internal/api/logs/items/suggest?name=name',
+      response: [item]
+    },
     {
       name: 'suggest items by name restricted to a scope',
       call: s => s.suggestItems('name', 'scopeId'),
-      url: '/api/logs/items/suggest?name=name&scopeId=scopeId',
+      url: '/internal/api/logs/items/suggest?name=name&scopeId=scopeId',
       response: [item]
     },
-    { name: 'get an item by id', call: s => s.getItemById('itemId1'), url: '/api/logs/items/itemId1', response: item },
-    { name: 'suggest groups by name', call: s => s.suggestGroups('name'), url: '/api/logs/groups/suggest?name=name', response: [group] },
+    { name: 'get an item by id', call: s => s.getItemById('itemId1'), url: '/internal/api/logs/items/itemId1', response: item },
+    {
+      name: 'suggest groups by name',
+      call: s => s.suggestGroups('name'),
+      url: '/internal/api/logs/groups/suggest?name=name',
+      response: [group]
+    },
     {
       name: 'suggest groups by name restricted to a scope',
       call: s => s.suggestGroups('name', 'scopeId'),
-      url: '/api/logs/groups/suggest?name=name&scopeId=scopeId',
+      url: '/internal/api/logs/groups/suggest?name=name&scopeId=scopeId',
       response: [group]
     },
-    { name: 'get a group by id', call: s => s.getGroupById('groupId1'), url: '/api/logs/groups/groupId1', response: group }
+    { name: 'get a group by id', call: s => s.getGroupById('groupId1'), url: '/internal/api/logs/groups/groupId1', response: group }
   ])('should $name', async ({ call, url, response }) => {
     const result = await expectHttp(http, call(service), { method: 'GET', url }, { response });
 

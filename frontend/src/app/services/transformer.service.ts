@@ -40,7 +40,7 @@ export class TransformerService {
    * What uses the transformers: the norths and the history queries
    */
   listUsages(): Observable<Array<TransformerUsage>> {
-    return this.http.get<Array<TransformerUsage>>(`/api/transformers/usages`);
+    return this.http.get<Array<TransformerUsage>>(`/internal/api/transformers/usages`);
   }
 
   /**
@@ -82,7 +82,7 @@ export class TransformerService {
    * @param testRequest - the test request with input data and options
    */
   test(command: CustomTransformerCommandDTO, testRequest: TransformerTestRequest): Observable<TransformerTestResponse> {
-    return this.http.post<TransformerTestResponse>(`/api/transformers/test`, { transformer: command, testRequest });
+    return this.http.post<TransformerTestResponse>(`/internal/api/transformers/test`, { transformer: command, testRequest });
   }
 
   /**
@@ -91,7 +91,7 @@ export class TransformerService {
    * @param testRequest - the input data and the transformer options
    */
   testTransformer(transformerId: string, testRequest: TransformerTestRequest): Observable<SouthConnectorItemTestResult> {
-    return this.http.post<SouthConnectorItemTestResult>(`/api/transformers/${transformerId}/test`, testRequest);
+    return this.http.post<SouthConnectorItemTestResult>(`/internal/api/transformers/${transformerId}/test`, testRequest);
   }
 
   /**
@@ -99,7 +99,7 @@ export class TransformerService {
    * comes back processed, or with why an operation failed on it
    */
   testFieldProcess(command: FieldProcessTestCommandDTO): Observable<Array<FieldProcessTestResultDTO>> {
-    return this.http.post<Array<FieldProcessTestResultDTO>>('/api/transformers/test/field-process', command);
+    return this.http.post<Array<FieldProcessTestResultDTO>>('/internal/api/transformers/test/field-process', command);
   }
 
   /**
@@ -107,6 +107,6 @@ export class TransformerService {
    * @param inputType - the input type to get template for
    */
   getInputTemplate(inputType: string): Observable<InputTemplate> {
-    return this.http.get<InputTemplate>(`/api/transformers/template/${inputType}`);
+    return this.http.get<InputTemplate>(`/internal/api/transformers/template/${inputType}`);
   }
 }

@@ -29,28 +29,28 @@ export class ConfigurationWorkflowService {
    * Get all configuration workflows for a south connector
    */
   list(southId: string): Observable<Array<ConfigurationWorkflowDTO>> {
-    return this.http.get<Array<ConfigurationWorkflowDTO>>(`/api/south/${southId}/workflows`);
+    return this.http.get<Array<ConfigurationWorkflowDTO>>(`/internal/api/south/${southId}/workflows`);
   }
 
   /**
    * Get a specific configuration workflow by ID
    */
   get(southId: string, workflowId: string): Observable<ConfigurationWorkflowDTO> {
-    return this.http.get<ConfigurationWorkflowDTO>(`/api/south/${southId}/workflows/${workflowId}`);
+    return this.http.get<ConfigurationWorkflowDTO>(`/internal/api/south/${southId}/workflows/${workflowId}`);
   }
 
   /**
    * Create a new configuration workflow
    */
   create(southId: string, command: ConfigurationWorkflowCommandDTO): Observable<ConfigurationWorkflowDTO> {
-    return this.http.post<ConfigurationWorkflowDTO>(`/api/south/${southId}/workflows`, command);
+    return this.http.post<ConfigurationWorkflowDTO>(`/internal/api/south/${southId}/workflows`, command);
   }
 
   /**
    * Update an existing configuration workflow
    */
   update(southId: string, workflowId: string, command: ConfigurationWorkflowCommandDTO): Observable<ConfigurationWorkflowDTO> {
-    return this.http.put<ConfigurationWorkflowDTO>(`/api/south/${southId}/workflows/${workflowId}`, command);
+    return this.http.put<ConfigurationWorkflowDTO>(`/internal/api/south/${southId}/workflows/${workflowId}`, command);
   }
 
   /**
@@ -60,7 +60,7 @@ export class ConfigurationWorkflowService {
     // The caller shows its own tailored error notification for this - ignored here so the global error
     // interceptor doesn't ALSO show a generic one for the same failure (which would double the notification).
     const context = ignoreErrorIfStatusIs(HttpStatusCode.BadRequest, HttpStatusCode.NotFound);
-    return this.http.delete<void>(`/api/south/${southId}/workflows/${workflowId}`, { context });
+    return this.http.delete<void>(`/internal/api/south/${southId}/workflows/${workflowId}`, { context });
   }
 
   /**
@@ -70,7 +70,7 @@ export class ConfigurationWorkflowService {
     // Same reasoning as delete() above - e.g. "Configuration workflow already running" gets the caller's
     // own tailored notification, not a second generic one from the interceptor.
     const context = ignoreErrorIfStatusIs(HttpStatusCode.BadRequest, HttpStatusCode.NotFound);
-    return this.http.post<WorkflowRunDTO>(`/api/south/${southId}/workflows/${workflowId}/run`, null, { context });
+    return this.http.post<WorkflowRunDTO>(`/internal/api/south/${southId}/workflows/${workflowId}/run`, null, { context });
   }
 
   /**
@@ -80,7 +80,7 @@ export class ConfigurationWorkflowService {
   preview(southId: string, workflowId: string): Observable<WorkflowPreviewResultDTO> {
     // Same reasoning as delete() above.
     const context = ignoreErrorIfStatusIs(HttpStatusCode.BadRequest, HttpStatusCode.NotFound);
-    return this.http.post<WorkflowPreviewResultDTO>(`/api/south/${southId}/workflows/${workflowId}/preview`, null, { context });
+    return this.http.post<WorkflowPreviewResultDTO>(`/internal/api/south/${southId}/workflows/${workflowId}/preview`, null, { context });
   }
 
   /**
@@ -100,7 +100,7 @@ export class ConfigurationWorkflowService {
     // Same reasoning as delete() above - the preview modal shows its own tailored notification.
     const context = ignoreErrorIfStatusIs(HttpStatusCode.BadRequest, HttpStatusCode.NotFound);
     return this.http.post<WorkflowPreviewResultDTO>(
-      `/api/south/${southId}/test/workflow-preview`,
+      `/internal/api/south/${southId}/test/workflow-preview`,
       { southSettings, workflowId, workflow: command },
       { params: this.formServerTrust.withTrustedFingerprint('south', { southType }), context }
     );
@@ -124,7 +124,7 @@ export class ConfigurationWorkflowService {
     if (searchParams.triggerTypes.length > 0) {
       params['triggerTypes'] = searchParams.triggerTypes.join(',');
     }
-    return this.http.get<Page<WorkflowRunDTO>>(`/api/south/${southId}/workflows/${workflowId}/runs`, { params });
+    return this.http.get<Page<WorkflowRunDTO>>(`/internal/api/south/${southId}/workflows/${workflowId}/runs`, { params });
   }
 
   /**
@@ -132,6 +132,6 @@ export class ConfigurationWorkflowService {
    * be sizeable for a workflow with many discovered records.
    */
   getRun(southId: string, workflowId: string, runId: string): Observable<WorkflowRunDetailDTO> {
-    return this.http.get<WorkflowRunDetailDTO>(`/api/south/${southId}/workflows/${workflowId}/runs/${runId}`);
+    return this.http.get<WorkflowRunDetailDTO>(`/internal/api/south/${southId}/workflows/${workflowId}/runs/${runId}`);
   }
 }

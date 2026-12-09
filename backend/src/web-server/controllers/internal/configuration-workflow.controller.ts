@@ -1,18 +1,18 @@
-import { Body, Controller, Delete, Get, Path, Post, Put, Query, Request, Route, SuccessResponse, Tags } from '@tsoa/runtime';
+import { Body, Controller, Delete, Get, Hidden, Path, Post, Put, Query, Request, Route, SuccessResponse } from '@tsoa/runtime';
 
 import type {
   ConfigurationWorkflowCommandDTO,
   ConfigurationWorkflowDTO,
   WorkflowPreviewResultDTO
-} from '../../../shared/model/api/configuration-workflow.model';
-import type { WorkflowRunDetailDTO, WorkflowRunDTO } from '../../../shared/model/api/workflow-run.model';
-import type { GetUserInfo, Instant, Page } from '../../../shared/model/common/types';
-import type { WorkflowRunSearchParam, WorkflowRunStatus, WorkflowRunTriggerType } from '../../../shared/model/domain/workflow-run.model';
+} from '../../../../shared/model/api/configuration-workflow.model';
+import type { WorkflowRunDetailDTO, WorkflowRunDTO } from '../../../../shared/model/api/workflow-run.model';
+import type { GetUserInfo, Instant, Page } from '../../../../shared/model/common/types';
+import type { WorkflowRunSearchParam, WorkflowRunStatus, WorkflowRunTriggerType } from '../../../../shared/model/domain/workflow-run.model';
 
-import type { ConfigurationWorkflowEntity } from '../../model/configuration-workflow.model';
-import type { WorkflowRunEntity } from '../../model/workflow-run.model';
-import { toScanModeDTO } from '../../service/scan-mode.service';
-import type { CustomExpressRequest } from '../express';
+import type { ConfigurationWorkflowEntity } from '../../../model/configuration-workflow.model';
+import type { WorkflowRunEntity } from '../../../model/workflow-run.model';
+import { toScanModeDTO } from '../../../service/scan-mode.service';
+import type { CustomExpressRequest } from '../../express';
 
 export function toConfigurationWorkflowDTO(entity: ConfigurationWorkflowEntity, getUserInfo: GetUserInfo): ConfigurationWorkflowDTO {
   return {
@@ -64,8 +64,8 @@ export function toWorkflowRunDetailDTO(entity: WorkflowRunEntity, getUserInfo: G
   };
 }
 
-@Route('/api/south')
-@Tags('Configuration Workflows')
+@Route('/internal/api/south')
+@Hidden()
 /**
  * @class ConfigurationWorkflowController
  * @description Endpoints for managing Configuration Workflows - discovering a south connector's data

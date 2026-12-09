@@ -1,4 +1,4 @@
-import { Controller, Get, Query, Request, Route, Tags } from '@tsoa/runtime';
+import { Controller, Get, Hidden, Query, Request, Route } from '@tsoa/runtime';
 
 import type {
   EngineMetricsPeriodDTO,
@@ -7,10 +7,10 @@ import type {
   MetricsHistoryDTO,
   NorthMetricsPeriodDTO,
   SouthMetricsPeriodDTO
-} from '../../../shared/model/api/metrics-history.model';
-import type { Instant } from '../../../shared/model/common/types';
+} from '../../../../shared/model/api/metrics-history.model';
+import type { Instant } from '../../../../shared/model/common/types';
 
-import type { CustomExpressRequest } from '../express';
+import type { CustomExpressRequest } from '../../express';
 
 /** The ids of a comma-separated list, none when it is missing or empty */
 const toIds = (ids: string | undefined): Array<string> =>
@@ -30,8 +30,8 @@ const abortSignal = (request: CustomExpressRequest): AbortSignal => {
   return controller.signal;
 };
 
-@Route('/api/metrics-history')
-@Tags('Metrics history')
+@Route('/internal/api/metrics-history')
+@Hidden()
 /**
  * Metrics History API
  * @description Endpoints reading the history of the metrics of the engine, the connectors and the history queries, and

@@ -26,7 +26,12 @@ describe('UserSettingsService', () => {
   test('should get the current user from the server', async () => {
     const user = testData.users.list[0];
 
-    const result = await expectHttp(http, service.currentUser(), { method: 'GET', url: '/api/users/current-user' }, { response: user });
+    const result = await expectHttp(
+      http,
+      service.currentUser(),
+      { method: 'GET', url: '/internal/api/users/current-user' },
+      { response: user }
+    );
 
     expect(result).toEqual(user);
   });
