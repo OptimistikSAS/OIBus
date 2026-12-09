@@ -911,12 +911,12 @@ logger. All messages appear prefixed with `CUSTOM TRANSFORMER:`.
 
 ### Limits {#limits}
 
-| Limit         | Value                                            |
-| ------------- | ------------------------------------------------ |
-| Memory        | 256 MB per execution                             |
-| Timeout       | Configurable in the transformer settings         |
-| Module access | Only `luxon`, `jsonpath-plus`, `papaparse`       |
-| Host access   | None (file system, network, and env are blocked) |
+| Limit         | Value                                                                                                                                                                                                   |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Memory        | 256 MB per execution                                                                                                                                                                                    |
+| Timeout       | Configurable in the transformer settings (2 s by default). It covers the code running and the promise of `transform` settling: a transform still running or waiting after it fails with a timeout error |
+| Module access | Only `luxon`, `jsonpath-plus`, `papaparse`                                                                                                                                                              |
+| Host access   | None (file system, network, and env are blocked)                                                                                                                                                        |
 
 ---
 
