@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import fs, { type ReadStream } from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import zlib from 'node:zlib';
@@ -28,7 +27,7 @@ import { createMock, flushPromises, type Mocked, mockModule, reloadModule } from
 import type NorthConnectorClass from './north-connector';
 import type NorthFileWriterClass from './north-file-writer/north-file-writer';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 type Transformers = NorthConnectorEntity<NorthSettings>['transformers'];
 

@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { before, beforeEach, describe, it, mock } from 'node:test';
 
 import {
@@ -21,7 +20,7 @@ import { createMock, createMockServices, fixTsoaModuleResolution, Mocked, mockMo
 import { CustomExpressRequest } from '../express';
 import type { TransformerController as TransformerControllerShape } from './transformer.controller';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 // The DTO mapper returns the entity as is, after asking for the user info like the real one
 const createTransformerServiceModuleMocks = () => ({

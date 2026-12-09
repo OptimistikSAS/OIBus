@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { createRequire } from 'node:module';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import type { SouthS7ItemSettings, SouthS7Settings } from '../../../shared/model/connector/south-settings.model';
@@ -15,7 +14,7 @@ import type S7Client from './s7-client/s7-client';
 import type { S7ClientOptions, S7ReadResult } from './s7-client/s7-client';
 import type SouthS7Class from './south-s7';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 class ConnectionError extends Error {
   code: string;

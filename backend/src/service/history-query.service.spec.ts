@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import type { TransformerDTO } from '../../shared/model/api/transformer.model';
@@ -45,7 +44,7 @@ import type TransformerService from './transformer.service';
 import type * as Utils from './utils';
 import { toSshHostKeyServerIdentity } from './utils-server-identity';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 // Looked up by id rather than by position: northManifestList order shifts whenever a connector is added.
 const fileWriterManifest = northManifestList.find(northManifest => northManifest.id === 'file-writer')!;

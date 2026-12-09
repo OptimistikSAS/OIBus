@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import https from 'node:https';
-import { createRequire } from 'node:module';
 import net from 'node:net';
 import tls from 'node:tls';
 import { afterEach, beforeEach, describe, it, type Mock, mock } from 'node:test';
@@ -16,7 +15,7 @@ import PinoLogger from '../tests/__mocks__/service/logger/logger.mock';
 import { createMock, flushPromises, Mocked, mockModule, reloadModule } from '../tests/utils/test-utils';
 import type ProxyServerClass from './proxy-server';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 // These objects stay the same for the whole file (the SUT keeps them): their functions are replaced in beforeEach
 const httpProxyExports = { __esModule: true, default: { createProxyServer: mock.fn<() => Mocked<httpProxy>>() } };

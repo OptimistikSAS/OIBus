@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { createRequire } from 'node:module';
 import os from 'node:os';
 import perfHooks from 'node:perf_hooks';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
@@ -18,7 +17,7 @@ import type { LogCounts } from '../logger/logger.service';
 import type OIAnalyticsClient from '../oia/oianalytics-client.service';
 import type MetricsHistoryServiceType from './metrics-history.service';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 const logger = new PinoLogger();
 const loggerService = { createChildLogger: () => logger, takeLogCounts: mock.fn((): Array<LogCounts> => []) };

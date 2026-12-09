@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import { NorthConnectorCommandDTO } from '../../shared/model/api/north-connector.model';
@@ -41,7 +40,7 @@ import type TransformerService from './transformer.service';
 import { toTransformerDTO } from './transformer.service';
 import { toSshHostKeyServerIdentity } from './utils-server-identity';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 const encryptionService = new EncryptionServiceMock();
 const northConnectorFactoryExports: Record<string, unknown> = { __esModule: true, createNorthOrchestrator: mock.fn() };

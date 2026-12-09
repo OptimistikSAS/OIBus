@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import type { OIBusContent, OIBusRecordListContent } from '../../../shared/model/common/content.model';
@@ -24,7 +23,7 @@ import type {
 } from './oledb-loader';
 import type SouthOLEDBClass from './south-oledb';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 const INFO: OleDbConnectionInfo = {
   provider: 'MSOLEDBSQL.1',

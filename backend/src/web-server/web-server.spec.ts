@@ -3,10 +3,8 @@ import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
-import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { after, afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import { ValidateError } from '@tsoa/runtime';
@@ -40,7 +38,7 @@ import testData from '../tests/utils/test-data';
 import { createMock, fixTsoaModuleResolution, Mocked, mockModule, reloadModule } from '../tests/utils/test-utils';
 import type WebServerClass from './web-server';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 const TEST_PORT = 19998;
 
@@ -50,7 +48,7 @@ const TEST_PORT = 19998;
 // an indefinitely-pending response under heavy coverage instrumentation) is not reliable. Creating
 // a real placeholder file here makes every test that (deliberately or incidentally) falls through
 // to this path deterministic and fast instead.
-const frontendIndexDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../frontend/browser');
+const frontendIndexDir = path.join(__dirname, '../../../frontend/browser');
 const frontendIndexPath = path.join(frontendIndexDir, 'index.html');
 let createdFrontendIndex = false;
 // A script of the frontend build, named with the hash of its content. Only ever created/deleted by its exact filename, in
@@ -63,7 +61,7 @@ const frontendChunk = "export const chunk = 'test';";
 // to the repo's real top-level `documentation/` directory when tests run from source (not dist),
 // so the placeholder MUST be a uniquely-named file we only ever create/delete by exact filename -
 // never mkdir/rmSync the directory itself, since that directory already exists for real.
-const documentationDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../documentation');
+const documentationDir = path.join(__dirname, '../../../documentation');
 const documentationMarkerPath = path.join(documentationDir, '__oibus_test_placeholder__.html');
 const documentationMarker = '<!doctype html><html><body>documentation placeholder</body></html>';
 let createdDocumentationMarker = false;

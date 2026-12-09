@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { createRequire } from 'node:module';
 import Stream from 'node:stream';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
@@ -31,7 +30,7 @@ import { createMock, flushPromises, type Mocked, mockModule, reloadModule, seq }
 import manifest from './manifest';
 import type SouthOPCUAClass from './south-opcua';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 class CustomStream extends Stream {
   terminate() {

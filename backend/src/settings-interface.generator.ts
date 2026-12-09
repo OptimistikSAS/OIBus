@@ -22,14 +22,14 @@ const PROXY_SETTINGS_IMPORT = "import { ProxySettings } from './proxy.model';\n"
 
 type ConnectorType = 'South' | 'North';
 
-export async function generateSettingsInterfaces() {
+export function generateSettingsInterfaces() {
   // create the destination file
   openSync(path.resolve(SOUTH_SETTINGS_DESTINATION_PATH), 'w');
-  await generateSettingsInterfacesForConnectorType('South');
+  generateSettingsInterfacesForConnectorType('South');
   openSync(path.resolve(NORTH_SETTINGS_DESTINATION_PATH), 'w');
-  await generateSettingsInterfacesForConnectorType('North');
+  generateSettingsInterfacesForConnectorType('North');
   openSync(path.resolve(TRANSFORMER_SETTINGS_DESTINATION_PATH), 'w');
-  await generateSettingsInterfacesForTransformers();
+  generateSettingsInterfacesForTransformers();
 }
 
 /**
@@ -38,7 +38,7 @@ export async function generateSettingsInterfaces() {
  * This function runs an all manifests and will generate the corresponding TypeScript interface declaration
  * in shared folder located in the root path of the project
  */
-export async function generateSettingsInterfacesForConnectorType(connectorType: ConnectorType) {
+export function generateSettingsInterfacesForConnectorType(connectorType: ConnectorType) {
   const manifests = listFiles(`./src/${connectorType.toLowerCase()}`)
     .filter(file => file.endsWith('manifest.ts'))
     .map(file => file.replace('./src', '.').replace('.ts', '.js'));
@@ -53,7 +53,8 @@ export async function generateSettingsInterfacesForConnectorType(connectorType: 
   };
 
   for (const manifestPath of manifests) {
-    const module = await import(manifestPath);
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const module = require(manifestPath);
     generateTypesForManifest(module.default, settingsTypesToGenerate, connectorType);
   }
   buildTypescriptFile(settingsTypesToGenerate, connectorType);
@@ -65,7 +66,7 @@ export async function generateSettingsInterfacesForConnectorType(connectorType: 
  * This function runs on all transformer manifests and will generate the corresponding TypeScript interface declaration
  * in shared folder located in the root path of the project
  */
-export async function generateSettingsInterfacesForTransformers() {
+export function generateSettingsInterfacesForTransformers() {
   const manifests = listFiles(`./src/transformers`)
     .filter(file => file.endsWith('manifest.ts'))
     .map(file => file.replace('./src', '.').replace('.ts', '.js'));
@@ -80,7 +81,8 @@ export async function generateSettingsInterfacesForTransformers() {
   };
 
   for (const manifestPath of manifests) {
-    const module = await import(manifestPath);
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const module = require(manifestPath);
     generateTypesForTransformerManifest(module.default, settingsTypesToGenerate);
   }
   buildTypescriptFile(settingsTypesToGenerate, 'Transformer');
@@ -493,7 +495,11 @@ export function runAsMain(): boolean {
     process.argv[1] != null &&
     (process.argv[1].endsWith('settings-interface.generator.ts') || process.argv[1].endsWith('settings-interface.generator.js'));
   if (isMain) {
-    generateSettingsInterfaces().catch(console.error);
+    try {
+      generateSettingsInterfaces();
+    } catch (error: unknown) {
+      console.error(error);
+    }
   }
   return isMain;
 }

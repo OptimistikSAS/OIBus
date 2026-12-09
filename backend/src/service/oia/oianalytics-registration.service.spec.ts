@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { createRequire } from 'node:module';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import { RegistrationSettingsCommandDTO } from '../../../shared/model/api/engine.model';
@@ -30,7 +29,7 @@ import type {
   toOIAnalyticsRegistrationDTO as toOIAnalyticsRegistrationDTOType
 } from './oianalytics-registration.service';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 /** The registration settings the repository saves: the permissions apply to all their commands */
 /** The registration settings of the form, as the requests to OIAnalytics use them: without the permissions */

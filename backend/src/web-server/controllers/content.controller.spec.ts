@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import type OIBusService from '../../service/oibus.service';
@@ -8,7 +7,7 @@ import { createMock, createMockServices, fixTsoaModuleResolution, Mocked, reload
 import { CustomExpressRequest } from '../express';
 import type { ContentController as ContentControllerShape } from './content.controller';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 let ContentController: typeof ContentControllerShape;
 

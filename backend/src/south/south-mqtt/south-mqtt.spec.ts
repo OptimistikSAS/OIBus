@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { createRequire } from 'node:module';
 import type { PeerCertificate } from 'node:tls';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
@@ -18,7 +17,7 @@ import testData from '../../tests/utils/test-data';
 import { createMock, flushPromises, type Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type SouthMQTTClass from './south-mqtt';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 class MqttClientMock extends EventEmitter {
   subscribeAsync = mock.fn(async (..._args: Array<unknown>) => undefined);

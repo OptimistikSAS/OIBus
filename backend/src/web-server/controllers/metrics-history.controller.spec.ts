@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { before, beforeEach, describe, it } from 'node:test';
 
 import type express from 'express';
@@ -9,7 +8,7 @@ import { createMock, createMockServices, fixTsoaModuleResolution, Mocked, reload
 import { CustomExpressRequest } from '../express';
 import type { MetricsHistoryController as MetricsHistoryControllerShape } from './metrics-history.controller';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 let MetricsHistoryController: typeof MetricsHistoryControllerShape;
 

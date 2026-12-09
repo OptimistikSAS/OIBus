@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import v8 from 'node:v8';
@@ -46,7 +45,7 @@ import type UserService from './user.service';
 import type * as Utils from './utils';
 import type { TlsServerTrust, TlsTrust } from './utils-tls';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 // ProxyServer mock — OIBusService uses `new ProxyServer(...)` in its constructor
 class MockProxyServer {

@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { before, beforeEach, describe, it, mock } from 'node:test';
 
 import {
@@ -21,7 +20,7 @@ import { createMock, createMockServices, fixTsoaModuleResolution, Mocked, mockMo
 import { CustomExpressRequest } from '../express';
 import type { EngineController as EngineControllerShape } from './engine.controller';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 let mockOIBusServiceModule: { toEngineSettingsDTO: ReturnType<typeof mock.fn>; UPSTREAM_PROXY_CERTIFICATE_NAME: string };
 let EngineController: typeof EngineControllerShape;

@@ -20,6 +20,32 @@ import eslintConfigPrettier from 'eslint-config-prettier';
 import simpleImportSort from 'eslint-plugin-simple-import-sort';
 import { builtinModules } from 'node:module';
 
+// Focused tests must never be committed
+const FOCUSED_TESTS = [
+  {
+    selector: "CallExpression[callee.name='fdescribe']",
+    message: 'Do not use focused test suites (fdescribe)'
+  },
+  {
+    selector: "CallExpression[callee.name='fit']",
+    message: 'Do not use focused tests (fit)'
+  },
+  {
+    selector: "MemberExpression[object.name='describe'][property.name='only']",
+    message: 'Do not use focused test suites (describe.only)'
+  },
+  {
+    selector: "MemberExpression[object.name='it'][property.name='only']",
+    message: 'Do not use focused tests (it.only)'
+  }
+];
+
+// The OIBus binary built by pkg cannot run a dynamic import() of its packaged code (specs and scripts never run in it)
+const DYNAMIC_IMPORT = {
+  selector: 'ImportExpression',
+  message: 'Use require() to load a module lazily: the OIBus binary built by pkg cannot run a dynamic import()'
+};
+
 // Export our config array, which is composed together thanks to the defineConfig utility function from eslint
 export default [
   { ignores: ['**/node_modules/', 'dist/'] },
@@ -62,25 +88,7 @@ export default [
         }
       ],
       'no-restricted-imports': ['error'],
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector: "CallExpression[callee.name='fdescribe']",
-          message: 'Do not use focused test suites (fdescribe)'
-        },
-        {
-          selector: "CallExpression[callee.name='fit']",
-          message: 'Do not use focused tests (fit)'
-        },
-        {
-          selector: "MemberExpression[object.name='describe'][property.name='only']",
-          message: 'Do not use focused test suites (describe.only)'
-        },
-        {
-          selector: "MemberExpression[object.name='it'][property.name='only']",
-          message: 'Do not use focused tests (it.only)'
-        }
-      ],
+      'no-restricted-syntax': ['error', ...FOCUSED_TESTS, DYNAMIC_IMPORT],
       'require-await': 'error'
     }
   }),
@@ -130,6 +138,7 @@ export default [
     // Flagging these as errors would produce hundreds of false positives.
     files: ['**/*.spec.ts', 'src/tests/**/*.ts'],
     rules: {
+      'no-restricted-syntax': ['error', ...FOCUSED_TESTS],
       'require-await': 'off',
       'require-yield': 'off'
     }

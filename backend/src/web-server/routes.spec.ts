@@ -3,7 +3,6 @@
  * TSOA-generated route registration code without testing individual controllers.
  */
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { before, describe, it, mock } from 'node:test';
 
 import express from 'express';
@@ -11,7 +10,7 @@ import express from 'express';
 import { fixTsoaModuleResolution, mockModule } from '../tests/utils/test-utils';
 import type * as Routes from './routes';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 describe('routes (TSOA-generated)', () => {
   let RegisterRoutes: typeof Routes.RegisterRoutes;

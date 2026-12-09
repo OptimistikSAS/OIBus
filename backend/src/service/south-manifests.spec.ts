@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { before, describe, it } from 'node:test';
 
 import { OIBusAttribute, OIBusObjectAttribute } from '../../shared/model/connector/form.model';
@@ -32,7 +31,7 @@ import { findInvalidSelectDefaults } from '../tests/utils/manifest-test-utils';
 import { mockModule, reloadModule } from '../tests/utils/test-utils';
 import { southManifestList } from './south-manifests';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 /**
  * The item attributes a workflow maps, by path (`name`, `scanModeId`, `settings.nodeId`...), and whether each

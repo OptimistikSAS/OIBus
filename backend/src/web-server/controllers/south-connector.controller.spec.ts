@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import type express from 'express';
@@ -29,7 +28,7 @@ import { createMock, createMockServices, fixTsoaModuleResolution, Mocked, mockMo
 import { CustomExpressRequest } from '../express';
 import type { SouthConnectorController as SouthConnectorControllerShape } from './south-connector.controller';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 // The DTO mappers return the entity as is, after asking for the user info like the real ones
 const createSouthServiceModuleMocks = () => ({

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import Module, { createRequire } from 'node:module';
+import Module from 'node:module';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
 import { reloadModule } from '../../tests/utils/test-utils';
 import type * as OdbcLoaderType from './odbc-loader';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 interface ModuleWithLoad {
   _load: (request: string, ...args: Array<unknown>) => unknown;

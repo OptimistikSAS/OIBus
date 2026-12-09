@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { createRequire } from 'node:module';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import { DateTime } from 'luxon';
@@ -19,7 +18,7 @@ import type OIAnalyticsClient from './oianalytics-client.service';
 import type OIAnalyticsMessageServiceType from './oianalytics-message.service';
 import type OIAnalyticsRegistrationService from './oianalytics-registration.service';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 // Shared logger reference updated by each beforeEach so the loggerService mock returns the active logger
 let activeLogger: LoggerMock | null = null;

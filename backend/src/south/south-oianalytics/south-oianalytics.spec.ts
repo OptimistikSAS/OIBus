@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import type { OIBusContent } from '../../../shared/model/common/content.model';
@@ -25,7 +24,7 @@ import testData from '../../tests/utils/test-data';
 import { createMock, type Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type SouthOIAnalyticsClass from './south-oianalytics';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 interface ParseDataResult {
   formattedResult: Array<unknown>;

@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { createRequire } from 'node:module';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import type DataStreamEngine from '../engine/data-stream-engine';
@@ -45,7 +44,7 @@ import type {
   toTransformerDTO as toTransformerDTOType
 } from './transformer.service';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 // OIBusCustomTransformer is used with `new`: each instance gets a fresh transform mock
 class MockOIBusCustomTransformer {

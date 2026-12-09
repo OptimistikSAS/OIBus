@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import { DateTime } from 'luxon';
@@ -31,7 +30,7 @@ import type SouthFolderScannerClass from './south-folder-scanner/south-folder-sc
 import type SouthMSSQLClass from './south-mssql/south-mssql';
 import type SouthOPCUAClass from './south-opcua/south-opcua';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 const buildGroup = (overrides: Partial<SouthItemGroupEntityLight> = {}): SouthItemGroupEntityLight => ({
   id: 'groupId1',

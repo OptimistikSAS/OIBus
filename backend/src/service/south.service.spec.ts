@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { createRequire } from 'node:module';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import type { Database } from 'better-sqlite3';
@@ -61,7 +60,7 @@ import type TransformerService from './transformer.service';
 import type * as Utils from './utils';
 import { toSshHostKeyServerIdentity, toX509ServerIdentity } from './utils-server-identity';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 const realUtils: typeof Utils = nodeRequire('./utils');
 // Only the CSV parsing, the group resolution (real by default) and the explore session id are controlled by the tests

@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { createRequire } from 'node:module';
 import { after, afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import type { CacheMetadataSource } from '../model/engine.model';
@@ -12,7 +11,7 @@ import type SandboxServiceClass from './sandbox.service';
 // always reaches it through a module mocked in its own spec, so it is exercised only by the last suite below.
 import { sandboxService as realSandboxService } from './sandbox.service';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 // Mocked module exports: the same objects for the whole file
 const utilsExports = {
