@@ -19,7 +19,7 @@ import type { Mocked } from '../tests/utils/test-utils';
 import { createMock, createMockServices, mockModule } from '../tests/utils/test-utils';
 import { createInjectServicesMiddleware } from './middlewares/services.middleware';
 import type * as Routes from './routes';
-import { createUploadMiddleware } from './upload';
+import { createUploadMiddleware, MAX_UPLOAD_FILE_SIZE } from './upload';
 
 const nodeRequire = require;
 
@@ -119,7 +119,7 @@ describe('routes.ts integration (real RegisterRoutes over HTTP)', () => {
     app.use(express.urlencoded({ extended: true, limit: '20mb' }));
 
     uploadFolder = fs.mkdtempSync(path.join(os.tmpdir(), 'oibus-uploads-'));
-    RegisterRoutes(app, { multer: createUploadMiddleware(uploadFolder) });
+    RegisterRoutes(app, { multer: createUploadMiddleware(uploadFolder, MAX_UPLOAD_FILE_SIZE) });
 
     // Minimal error handler mirroring web-server.ts, so controller-thrown domain errors turn into
     // deterministic HTTP responses instead of hanging/crashing the request.
@@ -214,7 +214,8 @@ describe('routes.ts integration (real RegisterRoutes over HTTP)', () => {
     assert.ok(res.status >= 200 && res.status < 500);
   });
 
-  it('caches two files of the same name uploaded at once, each with its own content', async () => {
+  // With a timeout: the requests wait for each other, so one not reaching the cache would leave the other waiting
+  it('caches two files of the same name uploaded at once, each with its own content', { timeout: 10_000 }, async () => {
     const cached: Array<{ filePath: string; filename: string | undefined; content: string }> = [];
     let arrived = 0;
     let releaseRequests: () => void;

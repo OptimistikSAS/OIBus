@@ -42,7 +42,7 @@ import authMiddleware from './middlewares/auth.middleware';
 import AuthenticationLimiter from './middlewares/authentication-limiter';
 import { createInjectServicesMiddleware } from './middlewares/services.middleware';
 import { RegisterRoutes } from './routes';
-import { createUploadMiddleware, MAX_UPLOAD_FILE_SIZE } from './upload';
+import { createUploadMiddleware, fileTooLargeMessage, MAX_UPLOAD_FILE_SIZE, rejectOversizedUpload } from './upload';
 
 // Endpoints that never require authentication: liveness/status checks used by monitoring
 // tools and load balancers before any credentials could be presented.
@@ -89,6 +89,7 @@ export default class WebServer {
   private readonly configImportService: ConfigImportService;
   private readonly ignoreIpFilters: boolean;
   private readonly uploadFolder: string;
+  private readonly maxUploadFileSize = MAX_UPLOAD_FILE_SIZE;
 
   constructor(
     settings: EngineSettings['webServer'],
@@ -286,15 +287,20 @@ export default class WebServer {
     this.app.use(this.handleBodyParserErrors.bind(this));
 
     // Routes
+    this.app.use('/api/content/file', rejectOversizedUpload(this.maxUploadFileSize));
     this.removeLeftoverUploads();
     this.setupRoutes(this.app);
     this.app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
       if (err instanceof multer.MulterError) {
         // An upload rejected by multer: too large (413), or not what the endpoint expects (400)
         if (err.code === 'LIMIT_FILE_SIZE') {
-          return res.status(413).json({ message: `The file is larger than the limit of ${MAX_UPLOAD_FILE_SIZE} bytes` });
+          return res.status(413).json({ message: fileTooLargeMessage(this.maxUploadFileSize) });
         }
         return res.status(400).json({ message: err.message });
+      }
+      if (err instanceof Error && 'type' in err && err.type === 'entity.too.large' && 'limit' in err) {
+        // A JSON or text body larger than the limit of the body parsers
+        return res.status(413).json({ message: `The request body is larger than the limit of ${err.limit} bytes` });
       }
       if (err instanceof NotFoundError) {
         // Not Found Error trigger by OIBus at the service layer if an entity is not found
@@ -388,7 +394,7 @@ export default class WebServer {
   }
 
   private setupRoutes(app: Express): void {
-    RegisterRoutes(app, { multer: createUploadMiddleware(this.uploadFolder) });
+    RegisterRoutes(app, { multer: createUploadMiddleware(this.uploadFolder, this.maxUploadFileSize) });
   }
 
   /**
