@@ -36,6 +36,7 @@ const auditEntry: AuditLogDTO = {
   newState: null,
   entity: { exists: true, name: 'North 1', parentId: null },
   user: { id: 'oianalytics', friendlyName: '' },
+  apiTokenName: null,
   createdAt: '2026-01-01T00:12:00.000Z'
 };
 

@@ -1,5 +1,6 @@
 import type { Request } from 'express';
 
+import type ApiTokenService from '../service/api-token.service';
 import type AuditService from '../service/audit.service';
 import type { CertificateService } from '../service/certificate.service';
 import type ConfigImportService from '../service/config-transfer/config-import.service';
@@ -21,6 +22,7 @@ import type UserService from '../service/user.service';
 interface CustomExpressRequest extends Request {
   user: { id: string; login: string };
   services: {
+    apiTokenService: ApiTokenService;
     auditService: AuditService;
     certificateService: CertificateService;
     configImportService: ConfigImportService;

@@ -46,6 +46,7 @@
         <div ngbDropdownMenu aria-labelledby="accountDropDown">
           <div class="dropdown-header oi-account-header">{{ user.login }}</div>
           <button type="button" ngbDropdownItem (click)="openSettings()" translate="nav.account.settings"></button>
+          <button type="button" ngbDropdownItem (click)="openApiTokens()" translate="nav.account.api-tokens"></button>
           <button type="button" ngbDropdownItem (click)="logout()" translate="nav.account.logout"></button>
         </div>
       </li>

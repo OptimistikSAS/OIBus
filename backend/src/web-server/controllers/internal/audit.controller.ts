@@ -23,6 +23,7 @@ export function toAuditLogDTO(
     newState: auditLog.newState,
     entity: getEntityInfo(auditLog),
     user: getUserInfo(auditLog.userId),
+    apiTokenName: auditLog.apiTokenName,
     createdAt: auditLog.createdAt
   };
 }

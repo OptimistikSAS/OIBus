@@ -50,7 +50,7 @@ describe('AuditRepository', () => {
 
   describe('record()', () => {
     it('should insert a CREATE audit log with a null previous state', () => {
-      repository.record('south_connector', 'south1', 'CREATE', null, { name: 'my south' }, 'userTest', 'audit1');
+      repository.record('south_connector', 'south1', 'CREATE', null, { name: 'my south' }, 'userTest', null, 'audit1');
 
       const result = repository.findByEntity('south_connector', 'south1');
       assert.strictEqual(result.length, 1);
@@ -62,25 +62,27 @@ describe('AuditRepository', () => {
         previousState: null,
         newState: { name: 'my south' },
         userId: 'userTest',
+        apiTokenName: null,
         createdAt: result[0].createdAt
       });
       assert.ok(result[0].createdAt);
     });
 
     it('should insert a DELETE audit log with a null new state', () => {
-      repository.record('north_connector', 'north1', 'DELETE', { name: 'my north' }, null, 'userTest', 'audit2');
+      repository.record('north_connector', 'north1', 'DELETE', { name: 'my north' }, null, 'userTest', 'Deployment script', 'audit2');
 
       const result = repository.findByEntity('north_connector', 'north1');
       assert.strictEqual(result.length, 1);
       assert.deepStrictEqual(result[0].previousState, { name: 'my north' });
       assert.strictEqual(result[0].newState, null);
       assert.strictEqual(result[0].action, 'DELETE');
+      assert.strictEqual(result[0].apiTokenName, 'Deployment script');
     });
 
     it('should insert an UPDATE audit log with both states populated and round-trip the JSON', () => {
       const previousState = { name: 'old name', settings: { port: 502 } };
       const newState = { name: 'new name', settings: { port: 503 } };
-      repository.record('south_connector', 'south2', 'UPDATE', previousState, newState, 'userTest', 'audit3');
+      repository.record('south_connector', 'south2', 'UPDATE', previousState, newState, 'userTest', null, 'audit3');
 
       const result = repository.findByEntity('south_connector', 'south2');
       assert.strictEqual(result.length, 1);

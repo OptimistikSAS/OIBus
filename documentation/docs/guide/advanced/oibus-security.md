@@ -20,7 +20,8 @@ characters**, of any kind. OIBus imposes no composition rule (uppercase letter, 
 long passphrase is both easier to remember and harder to guess.
 
 Changing a password requires the current password of the user who changes it: their own, and theirs too when
-they change the password of another user through the API.
+they change the password of another user. The users and their passwords are managed from the web interface only,
+never through the public API.
 
 ### Default Account {#default-account}
 
@@ -57,13 +58,13 @@ be re-entered after restarting OIBus. Treat `crypto.db` with the same care as a 
 
 OIBus uses five SQLite databases:
 
-| Database         | Contents                                                                                                                   |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| **`oibus.db`**   | All configuration: connectors, items, scan modes, allowed addresses, users (hashed passwords), encrypted secrets.          |
-| **`crypto.db`**  | Key from which the AES-256-GCM key that encrypts/decrypts the secrets is derived.                                          |
-| **`logs.db`**    | Runtime log entries. Stored under the `logs/` subfolder.                                                                   |
-| **`metrics.db`** | South/North/history-query runtime metrics, updated on every scan and every North send. Stored under the `logs/` subfolder. |
-| **`cache.db`**   | South connector cache (values pending transmission to North connectors). Stored under the `cache/` subfolder.              |
+| Database         | Contents                                                                                                                                       |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`oibus.db`**   | All configuration: connectors, items, scan modes, allowed addresses, users (hashed passwords), API tokens (hashed secrets), encrypted secrets. |
+| **`crypto.db`**  | Key from which the AES-256-GCM key that encrypts/decrypts the secrets is derived.                                                              |
+| **`logs.db`**    | Runtime log entries. Stored under the `logs/` subfolder.                                                                                       |
+| **`metrics.db`** | South/North/history-query runtime metrics, updated on every scan and every North send. Stored under the `logs/` subfolder.                     |
+| **`cache.db`**   | South connector cache (values pending transmission to North connectors). Stored under the `cache/` subfolder.                                  |
 
 Backing up both `oibus.db` and `crypto.db` together is necessary for a complete, restorable snapshot.
 
@@ -89,7 +90,7 @@ Running OIBus interactively (`go.bat`) then requires an administrator command pr
 
 ## Web Interface Authentication {#web-interface-authentication}
 
-The OIBus web interface supports two authentication methods:
+The OIBus web interface and API support three authentication methods:
 
 ### JWT (Primary) {#jwt-primary}
 
@@ -102,15 +103,51 @@ After a successful login, OIBus issues a **JWT signed with HS256** (HMAC-SHA256)
 - Contains the user's login and a fingerprint of their password hash (never the hash itself) — the token is
   automatically invalidated if the password changes.
 
+### API Tokens {#api-tokens}
+
+Scripts and integrations call the [OIBus API](../../api/index.mdx) (`/api`) with an **API token**, rather than with the
+password of a user. Each user creates and revokes their own tokens from the account menu (**API tokens**). A token:
+
+- **Acts as its user**, limited to its **scopes**, one or more of:
+
+  | Scope            | Allows                                                                                                                       |
+  | ---------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+  | **Read**         | The `GET` requests: reading the configuration, the status and the logs, exporting the configuration.                         |
+  | **Configure**    | The other requests (`POST`, `PUT`, `DELETE`): changing the configuration, the connectors and the engine.                     |
+  | **Push content** | The [content endpoints](../engine/engine-settings.mdx#content-endpoints) (`/api/content`), sending data to North connectors. |
+
+  A request outside the scopes of its token is refused with an HTTP 403 response. A North REST connector of another
+  OIBus sending data to this one only needs **Push content**.
+
+- Is **only accepted on the public API**: the web interface and its internal API (`/internal/api`) refuse it, so a token
+  can neither sign in, nor manage the users and their passwords, nor create other tokens.
+- **Expires** after the time chosen when creating it (30 days, 90 days, 1 year or a chosen date), or never. An expired
+  token is refused, and shown as expired until revoked.
+- Is refused from the next request on once **revoked**, and deleted with its user.
+- Has a **secret shown once**, when it is created: it is a random 256-bit value, prefixed with `oibus_`, of which OIBus
+  only stores a SHA-256 hash and the first characters (to tell the tokens apart). A lost secret cannot be retrieved:
+  revoke the token and create a new one.
+
+The token is sent in the `Authorization` header of each request:
+
+```bash
+curl https://localhost:2223/api/engine/info -H "Authorization: Bearer oibus_…"
+```
+
+OIBus records when and from which address each token was last used (at most once a minute), and the
+[audit trail](../engine/audit-trail.mdx) shows the changes made with a token with its name next to its user, as well as
+the creation and the revocation of the tokens.
+
 ### Basic Auth (API / CLI) {#basic-auth-api--cli}
 
 HTTP Basic Authentication is also accepted on every API endpoint except the public status endpoints
-(`/api/status`, `/api/engine/status`), which require no authentication. It is used by curl-based automation scripts
-(see [automated installation](../installation/disk-image.mdx)) and by tools that do not support JWT.
+(`/api/status`, `/api/engine/status`), which require no authentication. It is kept for the existing scripts and the tools
+that cannot send a token: a request authenticated this way has every right of its user, and sends their password.
 
 :::tip
-For scripted access, prefer a dedicated API approach and always run scripts on the OIBus host itself
-(`localhost`) so credentials are not transmitted over the network unencrypted.
+Prefer [API tokens](#api-tokens) for scripted access, with the fewest scopes the script needs, and call OIBus over
+HTTPS, or on the OIBus host itself (`localhost`), so that the token or the credentials are not transmitted over the
+network unencrypted.
 :::
 
 ### Failed Authentication Limits {#failed-authentication-limits}

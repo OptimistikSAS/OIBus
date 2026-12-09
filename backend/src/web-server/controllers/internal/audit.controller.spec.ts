@@ -28,6 +28,7 @@ const auditLog1 = {
   previousState: null,
   newState: { name: 'south1' },
   userId: 'user1',
+  apiTokenName: null,
   createdAt: '2020-01-01T00:00:00.000Z'
 };
 const auditLog2 = {
@@ -38,6 +39,7 @@ const auditLog2 = {
   previousState: { name: 'south1' },
   newState: { name: 'south1-renamed' },
   userId: 'user1',
+  apiTokenName: null,
   createdAt: '2020-01-02T00:00:00.000Z'
 };
 

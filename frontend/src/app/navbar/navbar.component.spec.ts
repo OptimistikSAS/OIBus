@@ -16,6 +16,7 @@ import { createMock, MockObject } from '../../test/vitest-create-mock';
 import { EngineService } from '../services/engine.service';
 import { CurrentUserService } from '../shared/current-user.service';
 import { MockModalService, provideModalTesting } from '../shared/mock-modal.service.testing';
+import { ApiTokensModalComponent } from '../user-settings/api-tokens/api-tokens-modal.component';
 import { EditUserSettingsComponent } from '../user-settings/edit-user-settings/edit-user-settings.component';
 import { NavbarComponent } from './navbar.component';
 
@@ -30,6 +31,7 @@ class NavbarComponentTester {
   readonly accountMenu = this.root.getByRole('button', { name: 'Account' });
   readonly logoutButton = this.root.getByRole('button', { name: 'Logout' });
   readonly settingsButton = this.root.getByRole('button', { name: 'User settings' });
+  readonly apiTokensButton = this.root.getByRole('button', { name: 'API tokens' });
   readonly documentationLink = this.root.getByRole('link', { name: 'Documentation' });
 }
 
@@ -140,6 +142,17 @@ describe('NavbarComponent', () => {
 
       expect(open).toHaveBeenCalledWith(EditUserSettingsComponent, expect.objectContaining({ size: 'lg', backdrop: 'static' }));
       expect(open.mock.calls[0][1]!.beforeDismiss!()).toBe(false);
+    });
+
+    test('should open the API tokens of the user in a modal', async () => {
+      const modalService = TestBed.inject(MockModalService<ApiTokensModalComponent>);
+      modalService.mockClosedModal(createMock(ApiTokensModalComponent));
+      const open = vi.spyOn(modalService, 'open');
+
+      await tester.accountMenu.click();
+      await tester.apiTokensButton.click();
+
+      expect(open).toHaveBeenCalledWith(ApiTokensModalComponent, { size: 'lg' });
     });
   });
 

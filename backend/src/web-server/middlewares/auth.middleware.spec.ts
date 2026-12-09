@@ -5,16 +5,19 @@ import { afterEach, beforeEach, describe, it, type Mock, mock } from 'node:test'
 import type { NextFunction, Response } from 'express';
 import jwt from 'jsonwebtoken';
 
+import type { ApiToken } from '../../model/api-token.model';
 import type { EngineSettings } from '../../model/engine.model';
 import type { User } from '../../model/user.model';
+import type ApiTokenService from '../../service/api-token.service';
 import { encryptionService } from '../../service/encryption.service';
 import type OIBusService from '../../service/oibus.service';
+import { currentApiTokenName } from '../../service/request-context';
 import type UserService from '../../service/user.service';
 import testData from '../../tests/utils/test-data';
 import type { Mocked } from '../../tests/utils/test-utils';
 import { createMock } from '../../tests/utils/test-utils';
 import type { CustomExpressRequest } from '../express';
-import { authMiddleware, passwordFingerprint } from './auth.middleware';
+import { authMiddleware, passwordFingerprint, requiredScope } from './auth.middleware';
 import type AuthenticationLimiter from './authentication-limiter';
 
 const basicAuthHeader = (user: string, pass: string) => 'Basic ' + Buffer.from(`${user}:${pass}`).toString('base64');
@@ -26,6 +29,7 @@ const FINGERPRINT = passwordFingerprint(HASHED);
 
 describe('authMiddleware', () => {
   let userService: Mocked<UserService>;
+  let apiTokenService: Mocked<ApiTokenService>;
   let getTokenSecret: Mock<() => Buffer>;
   let oIBusService: Mocked<OIBusService>;
   let authenticationLimiter: Mocked<AuthenticationLimiter>;
@@ -33,6 +37,7 @@ describe('authMiddleware', () => {
 
   beforeEach(() => {
     userService = createMock<UserService>();
+    apiTokenService = createMock<ApiTokenService>();
     getTokenSecret = mock.method(encryptionService, 'getTokenSecret', () => crypto.randomBytes(32));
     oIBusService = createMock<OIBusService>({ getEngineSettings: () => ({ webServer: { authTokenDuration: '7d' } }) as EngineSettings });
     authenticationLimiter = createMock<AuthenticationLimiter>({ retryAfter: () => 0 });
@@ -54,7 +59,7 @@ describe('authMiddleware', () => {
     const req = createMock<CustomExpressRequest>({ path, url, headers, query, method, ip: '1.2.3.4' });
     const res = createMock<Response>();
     res.status.mock.mockImplementation(() => res);
-    await authMiddleware(userService, oIBusService, authenticationLimiter)(req, res, mockNext);
+    await authMiddleware(userService, apiTokenService, oIBusService, authenticationLimiter)(req, res, mockNext);
     return { req, res };
   };
 
@@ -362,6 +367,111 @@ describe('authMiddleware', () => {
       assert.strictEqual(res.status.mock.calls[0].arguments[0], 500);
       assert.strictEqual(mockNext.mock.calls.length, 0);
       assert.strictEqual(consoleError.mock.calls.length, 1);
+    });
+  });
+  describe('API token', () => {
+    const TOKEN: ApiToken = {
+      id: 'token1',
+      name: 'script',
+      userId: FAKE_USER.id,
+      prefix: 'oibus_secret',
+      scopes: ['read'],
+      expiresAt: null,
+      lastUsedAt: null,
+      lastUsedAddress: null,
+      createdBy: FAKE_USER.id,
+      updatedBy: FAKE_USER.id,
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z'
+    };
+    const authorization = bearerHeader('oibus_secret');
+
+    beforeEach(() => {
+      apiTokenService.authenticate.mock.mockImplementation(() => ({ token: TOKEN, user: FAKE_USER }));
+    });
+
+    it('should authenticate the user of the token, and audit the request with the token', async () => {
+      let auditedToken: string | null = null;
+      mockNext.mock.mockImplementation(() => {
+        auditedToken = currentApiTokenName(FAKE_USER.id);
+      });
+
+      const { req } = await run('/api/scan-modes', { authorization });
+
+      assert.deepStrictEqual(apiTokenService.authenticate.mock.calls[0].arguments, ['oibus_secret', '1.2.3.4']);
+      assert.strictEqual(mockNext.mock.calls.length, 1);
+      assert.deepStrictEqual(req.user, { id: 'u1', login: 'alice' });
+      assert.strictEqual(auditedToken, 'script');
+      assert.strictEqual(currentApiTokenName(FAKE_USER.id), null);
+      assert.strictEqual(userService.verifyPassword.mock.calls.length, 0);
+    });
+
+    it('should refuse an unknown, revoked or expired token without asking for a password', async () => {
+      apiTokenService.authenticate.mock.mockImplementation(() => null);
+
+      const { res } = await run('/api/scan-modes', { authorization });
+
+      assert.strictEqual(mockNext.mock.calls.length, 0);
+      assert.strictEqual(res.status.mock.calls[0].arguments[0], 401);
+      assert.deepStrictEqual(res.json.mock.calls[0].arguments[0], { error: 'Invalid or expired API token', status: 401 });
+      assert.strictEqual(res.set.mock.calls.length, 0);
+    });
+
+    it('should refuse a token on the internal API', async () => {
+      const { res } = await run('/internal/api/users/current-user', { authorization });
+
+      assert.strictEqual(mockNext.mock.calls.length, 0);
+      assert.strictEqual(res.status.mock.calls[0].arguments[0], 403);
+      assert.deepStrictEqual(res.json.mock.calls[0].arguments[0], {
+        error: 'API tokens are only accepted on the public API (/api)',
+        status: 403
+      });
+    });
+
+    it('should refuse a request out of the scopes of the token', async () => {
+      const { res } = await run('/api/scan-modes', { authorization }, undefined, {}, 'POST');
+
+      assert.strictEqual(mockNext.mock.calls.length, 0);
+      assert.strictEqual(res.status.mock.calls[0].arguments[0], 403);
+      assert.deepStrictEqual(res.json.mock.calls[0].arguments[0], {
+        error: 'The API token does not have the "configure" scope this request needs',
+        status: 403
+      });
+    });
+
+    it('should refuse the token of a user who must change their password', async () => {
+      apiTokenService.authenticate.mock.mockImplementation(() => ({ token: TOKEN, user: { ...FAKE_USER, mustChangePassword: true } }));
+
+      const { res } = await run('/api/engine/info', { authorization });
+
+      assert.strictEqual(mockNext.mock.calls.length, 0);
+      assert.strictEqual(res.status.mock.calls[0].arguments[0], 403);
+    });
+
+    it('should leave the other bearer tokens to the sessions of the web UI', async () => {
+      await run('/api/scan-modes', { authorization: bearerHeader('eyJhbGciOiJIUzI1NiJ9.invalid') });
+
+      assert.strictEqual(apiTokenService.authenticate.mock.calls.length, 0);
+    });
+  });
+
+  describe('requiredScope()', () => {
+    it('should require the content scope on the content endpoints', () => {
+      assert.strictEqual(requiredScope('POST', '/api/content/file'), 'content');
+      assert.strictEqual(requiredScope('POST', '/api/content'), 'content');
+      assert.strictEqual(requiredScope('GET', '/api/content/anything'), 'content');
+    });
+
+    it('should require the read scope on the GET requests', () => {
+      assert.strictEqual(requiredScope('GET', '/api/south'), 'read');
+      assert.strictEqual(requiredScope('HEAD', '/api/south'), 'read');
+      assert.strictEqual(requiredScope('GET', '/api/contents'), 'read');
+    });
+
+    it('should require the configure scope on the other requests', () => {
+      for (const method of ['POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']) {
+        assert.strictEqual(requiredScope(method, '/api/south'), 'configure');
+      }
     });
   });
 });

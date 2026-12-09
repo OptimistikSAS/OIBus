@@ -71,6 +71,12 @@ export interface AuditLogDTO {
   user: UserInfo;
 
   /**
+   * The name of the API token the user made the change with, or `null` when they made it otherwise (web UI, password).
+   * @example "Deployment script"
+   */
+  apiTokenName: string | null;
+
+  /**
    * ISO timestamp of when the change was recorded.
    * @example "2026-01-01T00:00:00.000Z"
    */

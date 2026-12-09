@@ -11,6 +11,7 @@ import { PageTitleDirective } from '../services/page-title.directive';
 import { CurrentUserService } from '../shared/current-user.service';
 import { DocsUrlService } from '../shared/docs-url.service';
 import { ModalService } from '../shared/modal.service';
+import { ApiTokensModalComponent } from '../user-settings/api-tokens/api-tokens-modal.component';
 import { EditUserSettingsComponent } from '../user-settings/edit-user-settings/edit-user-settings.component';
 
 /** A page of the rail */
@@ -93,6 +94,11 @@ export class NavbarComponent {
       backdrop: 'static',
       beforeDismiss: () => settings?.canDismiss() ?? true
     }).componentInstance;
+  }
+
+  /** Opens the API tokens of the user, with which their scripts and integrations call the public API */
+  openApiTokens() {
+    this.modalService.open(ApiTokensModalComponent, { size: 'lg' });
   }
 
   logout() {

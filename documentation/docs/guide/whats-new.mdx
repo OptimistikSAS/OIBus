@@ -112,9 +112,14 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   standard validation, or against a trusted certificate of the certificate store (a certification authority, or the
   certificate of the proxy itself).
 - The [**OIBus API**](../api/index.mdx) (`/api`) is the public API: it manages the connectors, history queries, items,
-  scan modes, transformers, certificates, users, engine settings and registration, imports and exports the
-  configuration, searches the logs and receives content. Its documented endpoints are kept compatible between versions.
-  The web UI uses its own internal API (`/internal/api`), which is not documented and changes without notice.
+  scan modes, transformers, certificates, engine settings and registration, imports and exports the configuration,
+  searches the logs and receives content. Its documented endpoints are kept compatible between versions. The web UI uses
+  its own internal API (`/internal/api`), which is not documented and changes without notice: the users and their
+  passwords are managed from the web UI only.
+- Scripts and integrations call the OIBus API with [**API tokens**](./advanced/oibus-security.md#api-tokens) instead of
+  the password of a user. Created from the account menu, a token acts as its user, limited to its scopes (read,
+  configure, push content), expires after the time chosen or never, and can be revoked at any time. Its secret is shown
+  once and stored hashed, its last use is recorded, and the audit trail shows the changes made with it.
 - The [**content endpoints**](./engine/engine-settings.mdx#content-endpoints) of the OIBus API (`/api/content`) can be
   disabled, and their size limits (1 GiB for a file, 20 MiB for a JSON content by default) are set in the web server
   settings.
@@ -276,5 +281,5 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   the connection, item and transformer tests, the exploration of the data sources, the server identities, the caches,
   the engine metrics, the metrics history, the audit, the log suggestions, the OIAnalytics commands and the items
   synchronisations, as well as the users (`/api/users`: their management, the password changes, the sign-in and the
-  current user). A script calling one of them must use the [public API](../api/index.mdx) instead, authenticated with
-  Basic authentication.
+  current user). A script calling one of them must use the [public API](../api/index.mdx) instead, authenticated with an
+  [API token](./advanced/oibus-security.md#api-tokens) (or Basic authentication).

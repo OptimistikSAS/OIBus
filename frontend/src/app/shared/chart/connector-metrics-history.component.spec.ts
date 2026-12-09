@@ -30,6 +30,7 @@ const auditEntry = (createdAt: string): AuditLogDTO => ({
   newState: null,
   entity: { exists: true, name: 'South 1', parentId: null },
   user: { id: 'userId1', friendlyName: 'Admin' },
+  apiTokenName: null,
   createdAt
 });
 

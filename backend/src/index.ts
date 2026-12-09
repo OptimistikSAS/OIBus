@@ -12,6 +12,7 @@ import {
   migrateMetrics,
   migrateSouthCache
 } from './migration/migration-service';
+import ApiTokenService from './service/api-token.service';
 import CleanupService from './service/cache/cleanup.service';
 import CertificateService, { assertCertificateUsable } from './service/certificate.service';
 import ConfigImportService from './service/config-transfer/config-import.service';
@@ -299,6 +300,7 @@ export async function bootstrap(): Promise<void> {
   );
 
   const userService = new UserService(new JoiValidator(), repositoryService.userRepository);
+  const apiTokenService = new ApiTokenService(new JoiValidator(), repositoryService.apiTokenRepository, repositoryService.userRepository);
   const logService = new LogService(new JoiValidator(), repositoryService.logRepository);
   const oIBusService = new OIBusService(
     new JoiValidator(),
@@ -409,6 +411,7 @@ export async function bootstrap(): Promise<void> {
     logService,
     new MetricsHistoryReadService(repositoryService.metricsHistoryRepository),
     userService,
+    apiTokenService,
     oIAnalyticsRegistrationService,
     oIAnalyticsCommandService,
     oIBusService,

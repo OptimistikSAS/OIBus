@@ -1,0 +1,84 @@
+<div class="modal-header">
+  <h4 class="modal-title" translate="user-settings.api-tokens.create-title"></h4>
+  <button type="button" class="btn-close" [attr.aria-label]="'common.close' | translate" (click)="created() ? done() : cancel()"></button>
+</div>
+<div class="modal-body">
+  @if (created(); as created) {
+    <div class="alert alert-warning" role="alert" translate="user-settings.api-tokens.secret-warning"></div>
+    <label class="form-label" for="api-token-secret" translate="user-settings.api-tokens.secret"></label>
+    <div class="input-group">
+      <input id="api-token-secret" class="form-control font-monospace" readonly [value]="created.secret" />
+      <button
+        type="button"
+        class="btn btn-outline-secondary"
+        oiClipboardCopy
+        [string]="created.secret"
+        (click)="copied()"
+        [attr.aria-label]="'user-settings.api-tokens.copy-secret' | translate"
+      >
+        <span class="fa-solid fa-copy" aria-hidden="true"></span>
+      </button>
+    </div>
+    <div class="form-text" translate="user-settings.api-tokens.secret-usage"></div>
+  } @else {
+    <form id="create-api-token-form" [formGroup]="form" (ngSubmit)="create()">
+      <div class="form-group">
+        <label class="form-label" for="api-token-name" translate="user-settings.api-tokens.name"></label>
+        <input formControlName="name" class="form-control" id="api-token-name" />
+        <val-errors controlName="name" />
+      </div>
+      <fieldset class="form-group" formGroupName="scopes">
+        <legend class="form-label fs-6" translate="user-settings.api-tokens.scopes"></legend>
+        @for (scope of scopes; track scope) {
+          <div class="form-check">
+            <input [formControlName]="scope" type="checkbox" class="form-check-input" [id]="'api-token-scope-' + scope" />
+            <label class="form-check-label" [for]="'api-token-scope-' + scope">
+              {{ 'enums.api-token-scopes.' + scope | translate }}
+              <span class="form-text d-block mt-0">{{ 'user-settings.api-tokens.scope-descriptions.' + scope | translate }}</span>
+            </label>
+          </div>
+        }
+        <val-errors [control]="form.controls.scopes">
+          <ng-template valError="noScope">
+            <span translate="user-settings.api-tokens.no-scope"></span>
+          </ng-template>
+        </val-errors>
+      </fieldset>
+      <div class="form-group">
+        <label class="form-label" for="api-token-expiry" translate="user-settings.api-tokens.expiry"></label>
+        <select formControlName="expiry" class="form-select" id="api-token-expiry">
+          @for (expiry of expiries; track expiry) {
+            <option [value]="expiry">{{ 'user-settings.api-tokens.expiries.' + expiry | translate }}</option>
+          }
+        </select>
+      </div>
+      @if (form.controls.expiry.value === 'custom') {
+        <div class="form-group">
+          <label class="form-label" for="api-token-custom-expiry" translate="user-settings.api-tokens.custom-expiry"></label>
+          <oi-datetimepicker formControlName="customExpiry" id="api-token-custom-expiry" />
+          <val-errors controlName="customExpiry">
+            <ng-template valError="expiryInThePast">
+              <span translate="user-settings.api-tokens.expiry-in-the-past"></span>
+            </ng-template>
+          </val-errors>
+        </div>
+      }
+    </form>
+  }
+</div>
+<div class="modal-footer">
+  @if (created()) {
+    <button type="button" class="btn btn-primary" (click)="done()" translate="user-settings.api-tokens.done"></button>
+  } @else {
+    <div class="btn-group">
+      <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel"></button>
+      <button
+        type="submit"
+        [oi-save-button]="state"
+        form="create-api-token-form"
+        translationKey="user-settings.api-tokens.create"
+        iconClass="fa-plus"
+      ></button>
+    </div>
+  }
+</div>

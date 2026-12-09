@@ -18,6 +18,7 @@ const auditLog: AuditLogDTO = {
   newState: { name: 'new' },
   entity: { exists: true, name: 'South 1', parentId: null },
   user: { id: 'userId1', friendlyName: 'User 1' },
+  apiTokenName: null,
   createdAt: '2023-01-01T00:00:00.000Z'
 };
 

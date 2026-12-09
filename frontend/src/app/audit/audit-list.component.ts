@@ -56,6 +56,7 @@ export function auditEntityLink(entry: AuditLogDTO): Array<string> | null {
     case 'oianalytics_registration':
       return ['/engine', 'oianalytics'];
     case 'user':
+    case 'api_token':
       return null;
     case 'scan_mode':
       return ['/engine', 'scan-modes'];

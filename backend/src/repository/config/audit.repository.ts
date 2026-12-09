@@ -40,7 +40,8 @@ const ENTITY_REFERENCE_QUERIES: Record<AuditEntityType, string> = {
   engine_transformation: `SELECT name, NULL AS parent_id FROM engines WHERE id = ?;`,
   engine_proxy_server: `SELECT name, NULL AS parent_id FROM engines WHERE id = ?;`,
   engine_logging: `SELECT name, NULL AS parent_id FROM engines WHERE id = ?;`,
-  oianalytics_registration: `SELECT host AS name, NULL AS parent_id FROM registrations WHERE id = ?;`
+  oianalytics_registration: `SELECT host AS name, NULL AS parent_id FROM registrations WHERE id = ?;`,
+  api_token: `SELECT name, NULL AS parent_id FROM api_tokens WHERE id = ?;`
 };
 
 /**
@@ -60,10 +61,11 @@ export default class AuditRepository {
     previousState: Record<string, unknown> | null,
     newState: Record<string, unknown> | null,
     userId: string,
+    apiTokenName: string | null = null,
     id = generateRandomId(6)
   ): void {
-    const query = `INSERT INTO ${AUDIT_LOGS_TABLE} (id, entity_type, entity_id, action, previous_state, new_state, user_id, created_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
+    const query = `INSERT INTO ${AUDIT_LOGS_TABLE} (id, entity_type, entity_id, action, previous_state, new_state, user_id, api_token_name, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
     this.database
       .prepare(query)
       .run(
@@ -73,7 +75,8 @@ export default class AuditRepository {
         action,
         previousState !== null ? JSON.stringify(previousState) : null,
         newState !== null ? JSON.stringify(newState) : null,
-        userId
+        userId,
+        apiTokenName
       );
   }
 
@@ -164,6 +167,7 @@ export default class AuditRepository {
       previousState: result.previous_state !== null ? JSON.parse(result.previous_state) : null,
       newState: result.new_state !== null ? JSON.parse(result.new_state) : null,
       userId: result.user_id,
+      apiTokenName: result.api_token_name ?? null,
       createdAt: result.created_at
     };
   }

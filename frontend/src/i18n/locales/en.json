@@ -299,7 +299,8 @@
       "engine_transformation": "Engine – transformations",
       "engine_proxy_server": "Engine – proxy server",
       "engine_logging": "Engine – logging and audit",
-      "oianalytics_registration": "OIAnalytics registration"
+      "oianalytics_registration": "OIAnalytics registration",
+      "api_token": "API token"
     },
     "internal-scope-ids": {
       "engine": "Engine",
@@ -511,6 +512,11 @@
       "light": "Light",
       "dark": "Dark",
       "system": "Same as the system"
+    },
+    "api-token-scopes": {
+      "read": "Read",
+      "configure": "Configure",
+      "content": "Push content"
     }
   },
   "nav": {
@@ -525,6 +531,7 @@
     "account": {
       "logout": "Logout",
       "settings": "User settings",
+      "api-tokens": "API tokens",
       "title": "Account"
     },
     "tooltips": {
@@ -560,6 +567,47 @@
       "password-changed": "The password has been changed successfully",
       "error": "The password has not been changed. Make sure you enter the correct current password.",
       "change-required": "This account still has the OIBus default password: change it before going on."
+    },
+    "api-tokens": {
+      "title": "API tokens",
+      "description": "API tokens let your scripts and integrations call the OIBus API without your password. A token acts as you, limited to its scopes, and is refused on the web UI.",
+      "learn-more": "Learn more",
+      "none": "No API token yet",
+      "name": "Name",
+      "scopes": "Scopes",
+      "scope-descriptions": {
+        "read": "Read the configuration, the status and the logs (GET requests)",
+        "configure": "Change the configuration, the connectors and the engine (other requests)",
+        "content": "Push data into the North connectors (content endpoints)"
+      },
+      "no-scope": "Select at least one scope",
+      "expiry": "Expiry",
+      "expiries": {
+        "30": "30 days",
+        "90": "90 days",
+        "365": "1 year",
+        "custom": "Custom date",
+        "never": "Never expires"
+      },
+      "custom-expiry": "Expiry date",
+      "expiry-in-the-past": "The expiry date must be in the future",
+      "expires": "Expires",
+      "expired": "Expired",
+      "never": "Never",
+      "last-used": "Last used",
+      "last-used-from": "From {{ address }}",
+      "never-used": "Never used",
+      "create": "Create a token",
+      "create-title": "Create an API token",
+      "secret": "Secret",
+      "secret-warning": "Copy the secret of the token now: it is not stored, and will not be shown again.",
+      "secret-usage": "Send it in the Authorization header of the requests: Authorization: Bearer <secret>",
+      "copy-secret": "Copy the secret",
+      "secret-copied": "The secret has been copied",
+      "done": "Done",
+      "revoke": "Revoke",
+      "confirm-revocation": "Revoke the API token \"{{ name }}\"? The scripts and integrations using it will be refused from their next request.",
+      "revoked": "The API token \"{{ name }}\" has been revoked"
     }
   },
   "home": {
@@ -3956,7 +4004,8 @@
     "user": "User",
     "users": {
       "oianalytics": "OIAnalytics",
-      "system": "System"
+      "system": "System",
+      "with-api-token": "{{ user }} with the API token \"{{ token }}\""
     }
   },
   "logs": {

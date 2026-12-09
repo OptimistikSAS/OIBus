@@ -2917,7 +2917,8 @@
       "engine_transformation": "Moteur – transformations",
       "engine_proxy_server": "Moteur – serveur proxy",
       "engine_logging": "Moteur – journalisation et audit",
-      "oianalytics_registration": "Enregistrement OIAnalytics"
+      "oianalytics_registration": "Enregistrement OIAnalytics",
+      "api_token": "Jeton d'API"
     },
     "internal-scope-ids": {
       "engine": "Moteur",
@@ -3129,6 +3130,11 @@
       "light": "Clair",
       "dark": "Sombre",
       "system": "Celui du système"
+    },
+    "api-token-scopes": {
+      "read": "Lecture",
+      "configure": "Configuration",
+      "content": "Envoi de contenu"
     }
   },
   "history-query": {
@@ -3447,7 +3453,8 @@
     "user": "Utilisateur",
     "users": {
       "oianalytics": "OIAnalytics",
-      "system": "Système"
+      "system": "Système",
+      "with-api-token": "{{ user }} avec le jeton d'API « {{ token }} »"
     }
   },
   "logs": {
@@ -4312,6 +4319,7 @@
     "account": {
       "logout": "Déconnexion",
       "settings": "Paramètres utilisateur",
+      "api-tokens": "Jetons d'API",
       "title": "Compte"
     },
     "tooltips": {
@@ -4347,6 +4355,47 @@
       "password-changed": "Le mot de passe a été changé avec succès",
       "error": "Le mot de passe n'a pas été changé. Assurez-vous d'avoir saisi le mot de passe actuel correct.",
       "change-required": "Ce compte a encore le mot de passe par défaut d'OIBus : changez-le avant de continuer."
+    },
+    "api-tokens": {
+      "title": "Jetons d'API",
+      "description": "Les jetons d'API permettent à vos scripts et intégrations d'appeler l'API d'OIBus sans votre mot de passe. Un jeton agit en votre nom, limité à ses périmètres, et est refusé par l'interface web.",
+      "learn-more": "En savoir plus",
+      "none": "Aucun jeton d'API",
+      "name": "Nom",
+      "scopes": "Périmètres",
+      "scope-descriptions": {
+        "read": "Lire la configuration, l'état et les logs (requêtes GET)",
+        "configure": "Modifier la configuration, les connecteurs et le moteur (autres requêtes)",
+        "content": "Envoyer des données aux connecteurs North (endpoints de contenu)"
+      },
+      "no-scope": "Sélectionnez au moins un périmètre",
+      "expiry": "Expiration",
+      "expiries": {
+        "30": "30 jours",
+        "90": "90 jours",
+        "365": "1 an",
+        "custom": "Date personnalisée",
+        "never": "N'expire jamais"
+      },
+      "custom-expiry": "Date d'expiration",
+      "expiry-in-the-past": "La date d'expiration doit être dans le futur",
+      "expires": "Expire le",
+      "expired": "Expiré",
+      "never": "Jamais",
+      "last-used": "Dernière utilisation",
+      "last-used-from": "Depuis {{ address }}",
+      "never-used": "Jamais utilisé",
+      "create": "Créer un jeton",
+      "create-title": "Créer un jeton d'API",
+      "secret": "Secret",
+      "secret-warning": "Copiez le secret du jeton maintenant : il n'est pas conservé, et ne sera plus affiché.",
+      "secret-usage": "Envoyez-le dans l'en-tête Authorization des requêtes : Authorization: Bearer <secret>",
+      "copy-secret": "Copier le secret",
+      "secret-copied": "Le secret a été copié",
+      "done": "Terminé",
+      "revoke": "Révoquer",
+      "confirm-revocation": "Révoquer le jeton d'API « {{ name }} » ? Les scripts et intégrations qui l'utilisent seront refusés dès leur prochaine requête.",
+      "revoked": "Le jeton d'API « {{ name }} » a été révoqué"
     }
   },
   "enabled": "actif",

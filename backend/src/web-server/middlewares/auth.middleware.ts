@@ -6,14 +6,20 @@ import type { NextFunction, Request, Response } from 'express';
 import type { JwtPayload } from 'jsonwebtoken';
 import jwt from 'jsonwebtoken';
 
+import type { ApiTokenScope } from '../../../shared/model/domain/api-token.model';
+import { API_TOKEN_PREFIX } from '../../../shared/model/domain/api-token.model';
+
+import type ApiTokenService from '../../service/api-token.service';
 import { encryptionService } from '../../service/encryption.service';
 import type OIBusService from '../../service/oibus.service';
+import { runInRequestContext } from '../../service/request-context';
 import type UserService from '../../service/user.service';
 import type { CustomExpressRequest } from '../express';
 import type AuthenticationLimiter from './authentication-limiter';
 
 interface AuthConfig {
   userService: UserService;
+  apiTokenService: ApiTokenService;
   oIBusService: OIBusService;
   authenticationLimiter: AuthenticationLimiter;
 }
@@ -31,11 +37,26 @@ export const passwordFingerprint = (hashedPassword: string): string =>
  * shown around the form (the current user is answered before)
  */
 const isAllowedBeforePasswordChange = (req: Request, userId: string): boolean =>
-  (req.method === 'GET' && req.path === '/api/engine/info') || (req.method === 'POST' && req.path === `/internal/api/users/${userId}/password`);
+  (req.method === 'GET' && req.path === '/api/engine/info') ||
+  (req.method === 'POST' && req.path === `/internal/api/users/${userId}/password`);
 
 /** The sign-in of the web UI, which exchanges the credentials for a token, and its current user: internal API */
 const AUTHENTICATION_PATH = '/internal/api/users/authentication';
 const CURRENT_USER_PATH = '/internal/api/users/current-user';
+
+/** The content endpoints of the public API, which push data into the North connectors */
+const isContentEndpoint = (path: string): boolean => path === '/api/content' || path.startsWith('/api/content/');
+
+/**
+ * The scope an API token needs for a request of the public API: `content` for the content endpoints, `read` for the
+ * other `GET` (and `HEAD`) requests, `configure` for the other requests
+ */
+export const requiredScope = (method: string, path: string): ApiTokenScope => {
+  if (isContentEndpoint(path)) {
+    return 'content';
+  }
+  return method === 'GET' || method === 'HEAD' ? 'read' : 'configure';
+};
 
 // Helper function for authentication errors
 const createAuthError = (res: Response, message = 'Unauthorized', status = 401, challenge = true) => {
@@ -86,6 +107,27 @@ const createAuthMiddleware = (config: AuthConfig) => {
         }
 
         headerUser = { name: basicUser.name, pass: hashedPassword };
+      }
+      // API token: on the public API only, within its scopes. Its secret is random (256 bits) and checked by a hash lookup,
+      // so its failures are not limited like those of the passwords
+      else if (req.headers?.authorization?.startsWith(`Bearer ${API_TOKEN_PREFIX}`)) {
+        const authentication = config.apiTokenService.authenticate(req.headers.authorization.slice('Bearer '.length), req.ip ?? null);
+        if (!authentication) {
+          return createAuthError(res, 'Invalid or expired API token', 401, false);
+        }
+        if (!req.path.startsWith('/api/')) {
+          return createAuthError(res, 'API tokens are only accepted on the public API (/api)', 403, false);
+        }
+        const scope = requiredScope(req.method, req.path);
+        if (!authentication.token.scopes.includes(scope)) {
+          return createAuthError(res, `The API token does not have the "${scope}" scope this request needs`, 403, false);
+        }
+        if (authentication.user.mustChangePassword) {
+          return createAuthError(res, 'The password must be changed first', 403, false);
+        }
+        (req as CustomExpressRequest).user = { id: authentication.user.id, login: authentication.user.login };
+        // The changes made by the request are audited with the name of the token
+        return runInRequestContext({ userId: authentication.user.id, apiTokenName: authentication.token.name }, next);
       }
       // Bearer Token Auth
       else if (req.headers?.authorization?.startsWith('Bearer')) {
@@ -152,8 +194,13 @@ const createAuthMiddleware = (config: AuthConfig) => {
 };
 
 // Factory function to create the middleware with dependencies
-export const authMiddleware = (userService: UserService, oIBusService: OIBusService, authenticationLimiter: AuthenticationLimiter) => {
-  return createAuthMiddleware({ userService, oIBusService, authenticationLimiter });
+export const authMiddleware = (
+  userService: UserService,
+  apiTokenService: ApiTokenService,
+  oIBusService: OIBusService,
+  authenticationLimiter: AuthenticationLimiter
+) => {
+  return createAuthMiddleware({ userService, apiTokenService, oIBusService, authenticationLimiter });
 };
 
 export default authMiddleware;

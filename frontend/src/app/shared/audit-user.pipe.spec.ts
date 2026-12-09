@@ -22,6 +22,13 @@ describe('AuditUserPipe', () => {
     expect(pipe.transform({ id: 'user1', friendlyName: 'John Doe (john)' })).toBe('John Doe (john)');
   });
 
+  test('should display the API token the change was made with', () => {
+    const pipe = createPipe();
+    expect(pipe.transform({ id: 'user1', friendlyName: 'John Doe (john)' }, 'Deployment script')).toBe(
+      'John Doe (john) with the API token "Deployment script"'
+    );
+  });
+
   test('should fall back on the user id, or an empty string without user', () => {
     const pipe = createPipe();
     expect(pipe.transform({ id: 'user1', friendlyName: '' })).toBe('user1');
