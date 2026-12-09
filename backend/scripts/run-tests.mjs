@@ -1,4 +1,4 @@
-import { globSync } from 'node:fs';
+import { globSync, mkdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 
 // node --test's own CLI glob resolution is unreliable on Windows for recursive `**` patterns
@@ -12,7 +12,8 @@ if (files.length === 0) {
 
 // The coverage of the TypeScript sources, through the source maps of tsx (enable-source-maps in test.config.json): its
 // table after the results of the spec reporter (of test.config.json, to stdout), and coverage/lcov.info for the IDEs and
-// coverage viewers
+// coverage viewers. The test runner does not create the folder of a reporter destination.
+mkdirSync('coverage', { recursive: true });
 const result = spawnSync(
   process.execPath,
   [
