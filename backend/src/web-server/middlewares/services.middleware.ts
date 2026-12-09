@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 
+import type ApiTokenService from '../../service/api-token.service';
 import type AuditService from '../../service/audit.service';
 import type CertificateService from '../../service/certificate.service';
 import type ConfigImportService from '../../service/config-transfer/config-import.service';
@@ -20,6 +21,7 @@ import type UserService from '../../service/user.service';
 import type { CustomExpressRequest } from '../express';
 
 export function createInjectServicesMiddleware(
+  apiTokenService: ApiTokenService,
   auditService: AuditService,
   certificateService: CertificateService,
   configImportService: ConfigImportService,
@@ -40,6 +42,7 @@ export function createInjectServicesMiddleware(
 ) {
   return (req: Request, res: Response, next: NextFunction) => {
     (req as CustomExpressRequest).services = {
+      apiTokenService,
       auditService,
       certificateService,
       configImportService,

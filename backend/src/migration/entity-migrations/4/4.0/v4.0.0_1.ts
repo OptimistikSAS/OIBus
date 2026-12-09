@@ -4,6 +4,9 @@ const SOUTH_ITEMS_TABLE = 'south_items';
 const GROUP_ITEMS_TABLE = 'group_items';
 const SOUTH_ITEM_GROUPS_TABLE = 'south_item_groups';
 const CONFIGURATION_WORKFLOWS_TABLE = 'configuration_workflows';
+const USERS_TABLE = 'users';
+const API_TOKENS_TABLE = 'api_tokens';
+const AUDIT_LOGS_TABLE = 'audit_logs';
 
 /** The settings of an item of a group which are the ones of the group, the item's own being emptied */
 const GROUP_ITEM_COLUMNS = [
@@ -37,6 +40,8 @@ const GROUP_SCAN_MODE = `(SELECT g.scan_mode_id FROM ${GROUP_ITEMS_TABLE} gi JOI
  * range high where they differ from the group's, overriding them.
  *
  * The mappings of the configuration workflows no longer map the flag either.
+ *
+ * The API tokens are introduced (see `addApiTokens`).
  */
 export async function up(knex: Knex): Promise<void> {
   await moveCachingSettingsToGroups(knex);
@@ -61,6 +66,38 @@ export async function up(knex: Knex): Promise<void> {
       .where('id', workflow.id)
       .update({ item_field_mapping: JSON.stringify(mapping) });
   }
+
+  await addApiTokens(knex);
+}
+
+/**
+ * Introduces the API tokens, with which scripts and integrations call the public API without the password of a user:
+ *  1. A new `api_tokens` table. A token belongs to a user (deleted with them) and has a name unique for that user. Its
+ *     secret is never stored: only its SHA-256 hash (`secret_hash`, by which a request finds its token) and its first
+ *     characters (`prefix`), shown to tell the tokens apart. `scopes` is a JSON array of what the token may do,
+ *     `expires_at` is null for a token that never expires, and `last_used_at`/`last_used_address` record its last use.
+ *  2. `audit_logs.api_token_name`, the name of the API token a change was made with (null for the other changes).
+ */
+export async function addApiTokens(knex: Knex): Promise<void> {
+  await knex.schema.createTable(API_TOKENS_TABLE, table => {
+    table.string('id', 36).primary();
+    table.string('name').notNullable();
+    table.string('user_id').notNullable().references('id').inTable(USERS_TABLE).onDelete('CASCADE');
+    table.string('prefix').notNullable();
+    table.string('secret_hash').notNullable().unique();
+    table.text('scopes').notNullable();
+    table.string('expires_at').nullable();
+    table.string('last_used_at').nullable();
+    table.string('last_used_address').nullable();
+    table.string('created_by');
+    table.string('updated_by');
+    table.string('created_at').notNullable();
+    table.string('updated_at').notNullable();
+    table.unique(['user_id', 'name']);
+  });
+  await knex.schema.alterTable(AUDIT_LOGS_TABLE, table => {
+    table.string('api_token_name').nullable();
+  });
 }
 
 async function moveCachingSettingsToGroups(knex: Knex): Promise<void> {
@@ -115,10 +152,14 @@ function mostCommonValue(values: Array<string | number | null>): string | number
 }
 
 /**
- * Every item of a group syncs with it again. Their own settings, emptied, are not restored. The groups lose their caching
- * settings but the caching strategy
+ * The API tokens are removed. Every item of a group syncs with it again. Their own settings, emptied, are not restored.
+ * The groups lose their caching settings but the caching strategy
  */
 export async function down(knex: Knex): Promise<void> {
+  await knex.schema.alterTable(AUDIT_LOGS_TABLE, table => {
+    table.dropColumn('api_token_name');
+  });
+  await knex.schema.dropTableIfExists(API_TOKENS_TABLE);
   await knex.schema.alterTable(SOUTH_ITEM_GROUPS_TABLE, table => {
     table.dropColumns(...GROUP_CACHING_COLUMNS);
   });

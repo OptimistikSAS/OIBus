@@ -74,7 +74,7 @@
                 </span>
                 <span>{{ entry.createdAt | datetime: 'ff' }}</span>
               </td>
-              <td>{{ entry.user | auditUser }}</td>
+              <td>{{ entry.user | auditUser: entry.apiTokenName }}</td>
               <td class="text-truncate">
                 <span class="entity-type">{{ entry.entityType | auditEntityTypesEnum }}{{ 'common.colon-separator' | translate }}</span>
                 @let entityName = entry.entity.name || entry.entityId;

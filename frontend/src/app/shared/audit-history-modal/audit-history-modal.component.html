@@ -42,7 +42,7 @@
                 [translate]="'audit.actions.' + row.action"
               ></span>
               <span>{{ row.createdAt | datetime: 'ff' }}</span>
-              <span class="text-muted">{{ row.user | auditUser }}</span>
+              <span class="text-muted">{{ row.user | auditUser: row.apiTokenName }}</span>
             </div>
             <button
               type="button"

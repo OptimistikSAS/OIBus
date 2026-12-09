@@ -41,6 +41,7 @@ import {
   SshHostKeyServerIdentityDetails,
   X509ServerIdentityDetails
 } from '@oibus/shared/domain/server-identity.model';
+import { ApiTokenDTO } from '@oibus/shared/internal/api-token.model';
 import { DataFlowLinkDTO } from '@oibus/shared/internal/engine.model';
 import {
   EngineMetricsPeriodDTO,
@@ -2203,6 +2204,29 @@ const userCommand: UserCommandDTO = {
   theme: 'system'
 };
 
+const apiTokenList: Array<ApiTokenDTO> = [
+  {
+    id: 'apiTokenId1',
+    name: 'Export script',
+    prefix: 'oibus_AbCdEf',
+    scopes: ['read'],
+    expiresAt: '2027-03-01T00:00:00.000Z',
+    lastUsedAt: '2026-12-08T10:00:00.000Z',
+    lastUsedAddress: '192.168.1.10',
+    createdAt: '2026-12-01T00:00:00.000Z'
+  },
+  {
+    id: 'apiTokenId2',
+    name: 'Supervision push',
+    prefix: 'oibus_GhIjKl',
+    scopes: ['read', 'configure', 'content'],
+    expiresAt: null,
+    lastUsedAt: null,
+    lastUsedAddress: null,
+    createdAt: '2026-11-01T00:00:00.000Z'
+  }
+];
+
 const customTransformerList: Array<CustomTransformerDTO> = [
   {
     id: 'transformerId1',
@@ -3258,6 +3282,7 @@ const testData = {
   scanMode: { list: scanModeList, command: scanModeCommand },
   certificates: { list: certificateList, store: certificateStore, command: certificateCommand },
   users: { list: userList, command: userCommand },
+  apiTokens: { list: apiTokenList },
   transformers: { customList: customTransformerList, command: transformerCommand },
   engine: {
     command: engineCommand,

@@ -2,6 +2,7 @@ import type { Page } from '../../shared/model/common/types';
 
 import type { AuditAction, AuditEntityInfo, AuditEntityType, AuditLog, AuditSearchParam } from '../model/audit.model';
 import type AuditRepository from '../repository/config/audit.repository';
+import { currentApiTokenName } from './request-context';
 
 // Tracking fields, removed from every level of the snapshots (the entity itself and its sub entities: items, groups,
 // scan modes…) since the audit log records by itself who changed what and when
@@ -126,7 +127,7 @@ export default class AuditService {
     userId: string
   ): void {
     if (NON_AUDITABLE_USER_IDS.has(userId)) return;
-    this.auditRepository.record(entityType, entityId, action, strip(previousEntity), strip(newEntity), userId);
+    this.auditRepository.record(entityType, entityId, action, strip(previousEntity), strip(newEntity), userId, currentApiTokenName(userId));
   }
 
   search(searchParams: AuditSearchParam): Page<AuditLog> {

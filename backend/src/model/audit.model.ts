@@ -10,6 +10,8 @@ export interface AuditLog {
   previousState: Record<string, unknown> | null;
   newState: Record<string, unknown> | null;
   userId: string;
+  /** The name of the API token the change was made with, null when it was not */
+  apiTokenName: string | null;
   createdAt: string;
 }
 

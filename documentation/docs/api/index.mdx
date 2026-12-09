@@ -24,12 +24,33 @@ the self-signed certificate of a new OIBus must be trusted by the client (`curl 
 
 ## Authentication {#authentication}
 
-Every request must be authenticated. OIBus supports two methods:
+Every request must be authenticated, except the status endpoints (`/api/status`, `/api/engine/status`). OIBus supports
+three methods:
 
-| Method                 | When to use                                                                                                                                                                                                           |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **HTTP Basic Auth**    | Scripts and automation. Pass credentials as `Authorization: Basic <base64(login:password)>`. Prefer running scripts on the OIBus host (`localhost`) so credentials are not transmitted over the network in cleartext. |
-| **JWT (Bearer token)** | The sessions of the web UI, which obtains the token when the user signs in. Pass it as `Authorization: Bearer <token>`. Tokens are valid for 7 days by default and are invalidated if the password changes.           |
+| Method                 | When to use                                                                                                                                                                                                                                           |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **API token**          | Scripts and integrations. Create a token from the account menu of the web UI (**API tokens**), and pass it as `Authorization: Bearer oibus_…`. A token acts as its user, limited to its scopes; it expires after the time chosen, and can be revoked. |
+| **HTTP Basic Auth**    | The scripts written before the API tokens. Pass credentials as `Authorization: Basic <base64(login:password)>`: the request has every right of the user.                                                                                              |
+| **JWT (Bearer token)** | The sessions of the web UI, which obtains the token when the user signs in. Tokens are valid for 7 days by default and are invalidated if the password changes.                                                                                       |
+
+The scopes of an API token decide the requests it may make:
+
+| Scope       | Requests                                                          |
+| ----------- | ----------------------------------------------------------------- |
+| `read`      | `GET` requests, except the content endpoints                      |
+| `configure` | `POST`, `PUT` and `DELETE` requests, except the content endpoints |
+| `content`   | The content endpoints (`/api/content`)                            |
+
+A request the token has no scope for is refused with `403`, and an unknown, revoked or expired token with `401`. API
+tokens are not accepted by the internal API of the web UI (`/internal/api`). See
+[API tokens](../guide/advanced/oibus-security.md#api-tokens) for how they are stored and audited.
+
+```bash
+curl https://localhost:2223/api/south -H "Authorization: Bearer oibus_…"
+```
+
+Send the token or the credentials over HTTPS, or from the OIBus host itself (`localhost`), so that they are not
+transmitted over the network in cleartext.
 
 ## Common patterns {#common-patterns}
 
