@@ -447,11 +447,10 @@ export interface CustomTransformerCommandDTO {
 
   /**
    * The largest content (file or batch of records) given to the custom code, in MiB: a larger one is refused. At most half
-   * the memory of the sandbox of a custom transformer, set in the transformation settings of the engine. When omitted, a
-   * new transformer gets 64 MiB (or half the memory of the sandbox if lower), an existing one keeps its own.
+   * the memory of the sandbox of a custom transformer, set in the transformation settings of the engine.
    * @example 64
    */
-  maxInputSize?: number;
+  maxInputSize: number;
 }
 
 /**

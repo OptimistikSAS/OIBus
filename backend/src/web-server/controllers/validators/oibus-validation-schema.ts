@@ -264,7 +264,7 @@ const engineProxySchema: Joi.ObjectSchema = Joi.object({
 const engineSchema: Joi.ObjectSchema = Joi.object({
   general: engineGeneralSchema.required(),
   webServer: engineWebServerSchema.required(),
-  transformation: engineTransformationSchema.optional(),
+  transformation: engineTransformationSchema.required(),
   proxyServer: engineProxySchema.required(),
   logger: engineLoggerSchema.required()
 });
@@ -377,7 +377,7 @@ const transformerSchema: Joi.ObjectSchema = Joi.object({
   customManifest: Joi.object().required(),
   timeout: Joi.number().integer().min(100).required(),
   // In MiB, at most half the memory of the sandbox (checked against the engine settings by the transformer service)
-  maxInputSize: Joi.number().integer().min(1).optional()
+  maxInputSize: Joi.number().integer().min(1).required()
 });
 
 function cronValidator(value: string, helper: Joi.CustomHelpers) {

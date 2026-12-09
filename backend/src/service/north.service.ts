@@ -671,15 +671,8 @@ export const copyNorthConnectorCommandToNorthEntity = (
       runMinDelay: command.caching.throttling.runMinDelay,
       maxSize: command.caching.throttling.maxSize,
       maxNumberOfElements: command.caching.throttling.maxNumberOfElements,
-      // Optional in the command: the current ones are kept, the defaults given to a new north
-      maxQueuedContents:
-        command.caching.throttling.maxQueuedContents ??
-        currentSettings?.caching.throttling.maxQueuedContents ??
-        DEFAULT_NORTH_CACHE_QUEUE_LIMITS.maxQueuedContents,
-      maxQueuedContentSize:
-        command.caching.throttling.maxQueuedContentSize ??
-        currentSettings?.caching.throttling.maxQueuedContentSize ??
-        DEFAULT_NORTH_CACHE_QUEUE_LIMITS.maxQueuedContentSize
+      maxQueuedContents: command.caching.throttling.maxQueuedContents,
+      maxQueuedContentSize: command.caching.throttling.maxQueuedContentSize
     },
     error: {
       retryInterval: command.caching.error.retryInterval,

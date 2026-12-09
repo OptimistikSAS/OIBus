@@ -423,16 +423,21 @@ describe('Config Import Service', () => {
       ]);
     });
 
-    it('checks the custom transformers against the default memory when the file has no transformation settings', async () => {
-      const file = validFile();
-      delete file.config.engine.settings.transformation;
+    it('rejects a configuration without transformation settings, maximum input size or limits of the queue of a north', async () => {
+      const file = cloneFile();
+      const { transformation: _transformation, ...engineSettings } = file.config.engine.settings;
+      file.config.engine.settings = engineSettings as typeof file.config.engine.settings;
       const custom = file.config.transformers.find(transformer => transformer.type === 'custom')!;
-      (custom.settings as { maxInputSize?: number }).maxInputSize = 128;
+      delete (custom.settings as { maxInputSize?: number }).maxInputSize;
+      const north = file.config.northConnectors[0];
+      const { maxQueuedContents: _maxQueuedContents, ...throttling } = north.settings.caching.throttling;
+      north.settings.caching.throttling = throttling as typeof north.settings.caching.throttling;
 
-      await service.validateAndUpgrade(file, CURRENT_VERSION);
+      const messages = (await rejection(file)).validationErrors.map(entry => entry.message).join('\n');
 
-      (custom.settings as { maxInputSize?: number }).maxInputSize = 129;
-      assert.strictEqual((await rejection(file)).validationErrors[0].scope, 'transformer:custom');
+      assert.match(messages, /"engine.settings.transformation" is required/);
+      assert.match(messages, /maxInputSize" is required/);
+      assert.match(messages, /maxQueuedContents" is required/);
     });
 
     it('reports an unknown south connector type', async () => {

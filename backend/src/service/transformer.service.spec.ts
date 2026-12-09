@@ -323,21 +323,6 @@ describe('Transformer Service', () => {
       );
     };
 
-    it('should create a transformer with the default maximum input size when omitted', async () => {
-      const result = await service.create({ ...testData.transformers.command, maxInputSize: undefined }, 'userTest');
-
-      assert.strictEqual(result.maxInputSize, 64);
-      assert.strictEqual(transformerRepository.save.mock.calls[0].arguments[0].maxInputSize, 64);
-    });
-
-    it('should create a transformer with half the sandbox memory when lower than the default', async () => {
-      sandboxExports.sandboxService = createMock<SandboxService>({ memoryLimit: 100 });
-
-      const result = await service.create({ ...testData.transformers.command, maxInputSize: undefined }, 'userTest');
-
-      assert.strictEqual(result.maxInputSize, 50);
-    });
-
     it('should create a transformer accepting half the sandbox memory', async () => {
       const result = await service.create({ ...testData.transformers.command, maxInputSize: 128 }, 'userTest');
 
@@ -352,13 +337,6 @@ describe('Transformer Service', () => {
         )
       );
       assert.strictEqual(transformerRepository.save.mock.calls.length, 0);
-    });
-
-    it('should keep the maximum input size of the transformer when omitted', async () => {
-      await updateWith({ maxInputSize: undefined });
-
-      assert.strictEqual(transformerRepository.save.mock.calls[0].arguments[0].maxInputSize, customTransformer.maxInputSize);
-      assert.strictEqual(engine.reloadTransformer.mock.calls.length, 0);
     });
 
     it('should keep a maximum input size no longer fitting the sandbox memory when unchanged', async () => {
@@ -415,12 +393,6 @@ describe('Transformer Service', () => {
           `A custom transformer memory of 64 MiB accepts contents of 32 MiB at most: lower the maximum input size of the custom transformers "${customTransformer.name}" (64 MiB) first`
         )
       );
-    });
-
-    it('should test a custom transformer with the default maximum input size when omitted', async () => {
-      await service.test({ ...testData.transformers.command, maxInputSize: undefined }, { inputData: 'data' });
-
-      assert.strictEqual(MockOIBusCustomTransformer.lastTransformer!.maxInputSize, 64);
     });
 
     it('should not test a custom transformer accepting more than half the sandbox memory', async () => {
@@ -924,6 +896,7 @@ describe('Transformer Service', () => {
       customCode,
       language: 'javascript' as const,
       timeout: 2000,
+      maxInputSize: 64,
       customManifest
     };
 

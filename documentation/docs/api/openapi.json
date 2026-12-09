@@ -1621,7 +1621,7 @@
 					"maxInputSize": {
 						"type": "number",
 						"format": "double",
-						"description": "The largest content (file or batch of records) given to the custom code, in MiB: a larger one is refused. At most half\nthe memory of the sandbox of a custom transformer, set in the transformation settings of the engine. When omitted, a\nnew transformer gets 64 MiB (or half the memory of the sandbox if lower), an existing one keeps its own.",
+						"description": "The largest content (file or batch of records) given to the custom code, in MiB: a larger one is refused. At most half\nthe memory of the sandbox of a custom transformer, set in the transformation settings of the engine.",
 						"example": 64
 					}
 				},
@@ -1634,7 +1634,8 @@
 					"customCode",
 					"customManifest",
 					"language",
-					"timeout"
+					"timeout",
+					"maxInputSize"
 				],
 				"type": "object",
 				"additionalProperties": false
@@ -33236,13 +33237,13 @@
 									"maxQueuedContentSize": {
 										"type": "number",
 										"format": "double",
-										"description": "The most memory (in MiB) held by the contents waiting in the queue of the north to be cached: the content received\nwhile the queue is full is dropped with a warning. When omitted, a new north gets 64 MiB, an existing one keeps its own.",
+										"description": "The most memory (in MiB) held by the contents waiting in the queue of the north to be cached: the content received\nwhile the queue is full is dropped with a warning.",
 										"example": 64
 									},
 									"maxQueuedContents": {
 										"type": "number",
 										"format": "double",
-										"description": "The most contents waiting in the queue of the north to be cached: the content received while the queue is full is\ndropped with a warning. When omitted, a new north gets 100, an existing one keeps its own.",
+										"description": "The most contents waiting in the queue of the north to be cached: the content received while the queue is full is\ndropped with a warning.",
 										"example": 100
 									},
 									"maxNumberOfElements": {
@@ -33265,6 +33266,8 @@
 									}
 								},
 								"required": [
+									"maxQueuedContentSize",
+									"maxQueuedContents",
 									"maxNumberOfElements",
 									"maxSize",
 									"runMinDelay"
@@ -33511,13 +33514,13 @@
 									"maxQueuedContentSize": {
 										"type": "number",
 										"format": "double",
-										"description": "The most memory (in MiB) held by the contents waiting in the queue of the north to be cached: the content received\nwhile the queue is full is dropped with a warning. When omitted, a new north gets 64 MiB, an existing one keeps its own.",
+										"description": "The most memory (in MiB) held by the contents waiting in the queue of the north to be cached: the content received\nwhile the queue is full is dropped with a warning.",
 										"example": 64
 									},
 									"maxQueuedContents": {
 										"type": "number",
 										"format": "double",
-										"description": "The most contents waiting in the queue of the north to be cached: the content received while the queue is full is\ndropped with a warning. When omitted, a new north gets 100, an existing one keeps its own.",
+										"description": "The most contents waiting in the queue of the north to be cached: the content received while the queue is full is\ndropped with a warning.",
 										"example": 100
 									},
 									"maxNumberOfElements": {
@@ -33540,6 +33543,8 @@
 									}
 								},
 								"required": [
+									"maxQueuedContentSize",
+									"maxQueuedContents",
 									"maxNumberOfElements",
 									"maxSize",
 									"runMinDelay"
@@ -33788,13 +33793,13 @@
 									"maxQueuedContentSize": {
 										"type": "number",
 										"format": "double",
-										"description": "The most memory (in MiB) held by the contents waiting in the queue of the north to be cached: the content received\nwhile the queue is full is dropped with a warning. When omitted, a new north gets 64 MiB, an existing one keeps its own.",
+										"description": "The most memory (in MiB) held by the contents waiting in the queue of the north to be cached: the content received\nwhile the queue is full is dropped with a warning.",
 										"example": 64
 									},
 									"maxQueuedContents": {
 										"type": "number",
 										"format": "double",
-										"description": "The most contents waiting in the queue of the north to be cached: the content received while the queue is full is\ndropped with a warning. When omitted, a new north gets 100, an existing one keeps its own.",
+										"description": "The most contents waiting in the queue of the north to be cached: the content received while the queue is full is\ndropped with a warning.",
 										"example": 100
 									},
 									"maxNumberOfElements": {
@@ -33817,6 +33822,8 @@
 									}
 								},
 								"required": [
+									"maxQueuedContentSize",
+									"maxQueuedContents",
 									"maxNumberOfElements",
 									"maxSize",
 									"runMinDelay"
@@ -34008,13 +34015,13 @@
 									"maxQueuedContentSize": {
 										"type": "number",
 										"format": "double",
-										"description": "The most memory (in MiB) held by the contents waiting in the queue of the north to be cached: the content received\nwhile the queue is full is dropped with a warning. When omitted, a new north gets 64 MiB, an existing one keeps its own.",
+										"description": "The most memory (in MiB) held by the contents waiting in the queue of the north to be cached: the content received\nwhile the queue is full is dropped with a warning.",
 										"example": 64
 									},
 									"maxQueuedContents": {
 										"type": "number",
 										"format": "double",
-										"description": "The most contents waiting in the queue of the north to be cached: the content received while the queue is full is\ndropped with a warning. When omitted, a new north gets 100, an existing one keeps its own.",
+										"description": "The most contents waiting in the queue of the north to be cached: the content received while the queue is full is\ndropped with a warning.",
 										"example": 100
 									},
 									"maxNumberOfElements": {
@@ -34037,6 +34044,8 @@
 									}
 								},
 								"required": [
+									"maxQueuedContentSize",
+									"maxQueuedContents",
 									"maxNumberOfElements",
 									"maxSize",
 									"runMinDelay"
@@ -34240,13 +34249,13 @@
 									"maxQueuedContentSize": {
 										"type": "number",
 										"format": "double",
-										"description": "The most memory (in MiB) held by the contents waiting in the queue of the north to be cached: the content received\nwhile the queue is full is dropped with a warning. When omitted, a new north gets 64 MiB, an existing one keeps its own.",
+										"description": "The most memory (in MiB) held by the contents waiting in the queue of the north to be cached: the content received\nwhile the queue is full is dropped with a warning.",
 										"example": 64
 									},
 									"maxQueuedContents": {
 										"type": "number",
 										"format": "double",
-										"description": "The most contents waiting in the queue of the north to be cached: the content received while the queue is full is\ndropped with a warning. When omitted, a new north gets 100, an existing one keeps its own.",
+										"description": "The most contents waiting in the queue of the north to be cached: the content received while the queue is full is\ndropped with a warning.",
 										"example": 100
 									},
 									"maxNumberOfElements": {
@@ -34269,6 +34278,8 @@
 									}
 								},
 								"required": [
+									"maxQueuedContentSize",
+									"maxQueuedContents",
 									"maxNumberOfElements",
 									"maxSize",
 									"runMinDelay"
@@ -34510,13 +34521,13 @@
 									"maxQueuedContentSize": {
 										"type": "number",
 										"format": "double",
-										"description": "The most memory (in MiB) held by the contents waiting in the queue of the north to be cached: the content received\nwhile the queue is full is dropped with a warning. When omitted, a new north gets 64 MiB, an existing one keeps its own.",
+										"description": "The most memory (in MiB) held by the contents waiting in the queue of the north to be cached: the content received\nwhile the queue is full is dropped with a warning.",
 										"example": 64
 									},
 									"maxQueuedContents": {
 										"type": "number",
 										"format": "double",
-										"description": "The most contents waiting in the queue of the north to be cached: the content received while the queue is full is\ndropped with a warning. When omitted, a new north gets 100, an existing one keeps its own.",
+										"description": "The most contents waiting in the queue of the north to be cached: the content received while the queue is full is\ndropped with a warning.",
 										"example": 100
 									},
 									"maxNumberOfElements": {
@@ -34539,6 +34550,8 @@
 									}
 								},
 								"required": [
+									"maxQueuedContentSize",
+									"maxQueuedContents",
 									"maxNumberOfElements",
 									"maxSize",
 									"runMinDelay"
@@ -34807,13 +34820,13 @@
 									"maxQueuedContentSize": {
 										"type": "number",
 										"format": "double",
-										"description": "The most memory (in MiB) held by the contents waiting in the queue of the north to be cached: the content received\nwhile the queue is full is dropped with a warning. When omitted, a new north gets 64 MiB, an existing one keeps its own.",
+										"description": "The most memory (in MiB) held by the contents waiting in the queue of the north to be cached: the content received\nwhile the queue is full is dropped with a warning.",
 										"example": 64
 									},
 									"maxQueuedContents": {
 										"type": "number",
 										"format": "double",
-										"description": "The most contents waiting in the queue of the north to be cached: the content received while the queue is full is\ndropped with a warning. When omitted, a new north gets 100, an existing one keeps its own.",
+										"description": "The most contents waiting in the queue of the north to be cached: the content received while the queue is full is\ndropped with a warning.",
 										"example": 100
 									},
 									"maxNumberOfElements": {
@@ -34836,6 +34849,8 @@
 									}
 								},
 								"required": [
+									"maxQueuedContentSize",
+									"maxQueuedContents",
 									"maxNumberOfElements",
 									"maxSize",
 									"runMinDelay"
@@ -35113,13 +35128,13 @@
 									"maxQueuedContentSize": {
 										"type": "number",
 										"format": "double",
-										"description": "The most memory (in MiB) held by the contents waiting in the queue of the north to be cached: the content received\nwhile the queue is full is dropped with a warning. When omitted, a new north gets 64 MiB, an existing one keeps its own.",
+										"description": "The most memory (in MiB) held by the contents waiting in the queue of the north to be cached: the content received\nwhile the queue is full is dropped with a warning.",
 										"example": 64
 									},
 									"maxQueuedContents": {
 										"type": "number",
 										"format": "double",
-										"description": "The most contents waiting in the queue of the north to be cached: the content received while the queue is full is\ndropped with a warning. When omitted, a new north gets 100, an existing one keeps its own.",
+										"description": "The most contents waiting in the queue of the north to be cached: the content received while the queue is full is\ndropped with a warning.",
 										"example": 100
 									},
 									"maxNumberOfElements": {
@@ -35142,6 +35157,8 @@
 									}
 								},
 								"required": [
+									"maxQueuedContentSize",
+									"maxQueuedContents",
 									"maxNumberOfElements",
 									"maxSize",
 									"runMinDelay"
@@ -35426,13 +35443,13 @@
 									"maxQueuedContentSize": {
 										"type": "number",
 										"format": "double",
-										"description": "The most memory (in MiB) held by the contents waiting in the queue of the north to be cached: the content received\nwhile the queue is full is dropped with a warning. When omitted, a new north gets 64 MiB, an existing one keeps its own.",
+										"description": "The most memory (in MiB) held by the contents waiting in the queue of the north to be cached: the content received\nwhile the queue is full is dropped with a warning.",
 										"example": 64
 									},
 									"maxQueuedContents": {
 										"type": "number",
 										"format": "double",
-										"description": "The most contents waiting in the queue of the north to be cached: the content received while the queue is full is\ndropped with a warning. When omitted, a new north gets 100, an existing one keeps its own.",
+										"description": "The most contents waiting in the queue of the north to be cached: the content received while the queue is full is\ndropped with a warning.",
 										"example": 100
 									},
 									"maxNumberOfElements": {
@@ -35455,6 +35472,8 @@
 									}
 								},
 								"required": [
+									"maxQueuedContentSize",
+									"maxQueuedContents",
 									"maxNumberOfElements",
 									"maxSize",
 									"runMinDelay"
@@ -35838,13 +35857,13 @@
 									"maxQueuedContentSize": {
 										"type": "number",
 										"format": "double",
-										"description": "The most memory (in MiB) held by the contents waiting in the queue of the north to be cached: the content received\nwhile the queue is full is dropped with a warning. When omitted, a new north gets 64 MiB, an existing one keeps its own.",
+										"description": "The most memory (in MiB) held by the contents waiting in the queue of the north to be cached: the content received\nwhile the queue is full is dropped with a warning.",
 										"example": 64
 									},
 									"maxQueuedContents": {
 										"type": "number",
 										"format": "double",
-										"description": "The most contents waiting in the queue of the north to be cached: the content received while the queue is full is\ndropped with a warning. When omitted, a new north gets 100, an existing one keeps its own.",
+										"description": "The most contents waiting in the queue of the north to be cached: the content received while the queue is full is\ndropped with a warning.",
 										"example": 100
 									},
 									"maxNumberOfElements": {
@@ -35867,6 +35886,8 @@
 									}
 								},
 								"required": [
+									"maxQueuedContentSize",
+									"maxQueuedContents",
 									"maxNumberOfElements",
 									"maxSize",
 									"runMinDelay"
@@ -36098,13 +36119,13 @@
 									"maxQueuedContentSize": {
 										"type": "number",
 										"format": "double",
-										"description": "The most memory (in MiB) held by the contents waiting in the queue of the north to be cached: the content received\nwhile the queue is full is dropped with a warning. When omitted, a new north gets 64 MiB, an existing one keeps its own.",
+										"description": "The most memory (in MiB) held by the contents waiting in the queue of the north to be cached: the content received\nwhile the queue is full is dropped with a warning.",
 										"example": 64
 									},
 									"maxQueuedContents": {
 										"type": "number",
 										"format": "double",
-										"description": "The most contents waiting in the queue of the north to be cached: the content received while the queue is full is\ndropped with a warning. When omitted, a new north gets 100, an existing one keeps its own.",
+										"description": "The most contents waiting in the queue of the north to be cached: the content received while the queue is full is\ndropped with a warning.",
 										"example": 100
 									},
 									"maxNumberOfElements": {
@@ -36127,6 +36148,8 @@
 									}
 								},
 								"required": [
+									"maxQueuedContentSize",
+									"maxQueuedContents",
 									"maxNumberOfElements",
 									"maxSize",
 									"runMinDelay"
@@ -51236,7 +51259,7 @@
 					},
 					"transformation": {
 						"$ref": "#/components/schemas/EngineTransformationCommandDTO",
-						"description": "The memory and concurrency limits of the transformations. When omitted (callers predating these settings), the\ncurrent ones are kept."
+						"description": "The memory and concurrency limits of the transformations."
 					},
 					"proxyServer": {
 						"$ref": "#/components/schemas/EngineProxyCommandDTO"
@@ -51262,6 +51285,7 @@
 				"required": [
 					"general",
 					"webServer",
+					"transformation",
 					"proxyServer",
 					"logger",
 					"auditRetentionDuration",

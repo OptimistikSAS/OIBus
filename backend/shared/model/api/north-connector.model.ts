@@ -331,18 +331,18 @@ export interface NorthConnectorCommandTypedDTO<T extends OIBusNorthType, S> {
       maxNumberOfElements: number;
       /**
        * The most contents waiting in the queue of the north to be cached: the content received while the queue is full is
-       * dropped with a warning. When omitted, a new north gets 100, an existing one keeps its own.
+       * dropped with a warning.
        *
        * @example 100
        */
-      maxQueuedContents?: number;
+      maxQueuedContents: number;
       /**
        * The most memory (in MiB) held by the contents waiting in the queue of the north to be cached: the content received
-       * while the queue is full is dropped with a warning. When omitted, a new north gets 64 MiB, an existing one keeps its own.
+       * while the queue is full is dropped with a warning.
        *
        * @example 64
        */
-      maxQueuedContentSize?: number;
+      maxQueuedContentSize: number;
     };
     /**
      * The error handling configuration for caching.

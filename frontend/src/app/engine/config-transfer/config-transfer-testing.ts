@@ -63,6 +63,7 @@ export const configImportPreview: ConfigImportPreviewDTO = {
       ignoreRemoteUpdate: false,
       settings: {
         general: { name: 'OIBus', description: null },
+        transformation: { largeFileSize: 16, maxConcurrentLargeFiles: 2, maxConcurrentCustomTransformers: 3, customTransformerMemory: 256 },
         auditRetentionDuration: 90,
         metricsRetentionDuration: 30,
         webServer: { port: 2224, authTokenDuration: '7d' },

@@ -19,11 +19,7 @@ import type { OIBusObjectAttribute } from '../../shared/model/connector/form.mod
 import type { NorthSettings } from '../../shared/model/connector/north-settings.model';
 import type { InputType, TransformerManifest } from '../../shared/model/connector/transformer-manifest.model';
 import type { CacheMetadata, EngineTransformationSettings } from '../../shared/model/domain/engine.model';
-import {
-  DEFAULT_CUSTOM_TRANSFORMER_MAX_INPUT_SIZE,
-  DEFAULT_TRANSFORMATION_SETTINGS,
-  maxCustomTransformerInputSize
-} from '../../shared/model/domain/engine.model';
+import { DEFAULT_TRANSFORMATION_SETTINGS, maxCustomTransformerInputSize } from '../../shared/model/domain/engine.model';
 import type { TransformerSearchParam, TransformerUsage } from '../../shared/model/domain/transformer.model';
 
 import type { CacheMetadataSource } from '../model/engine.model';
@@ -175,9 +171,6 @@ export default class TransformerService {
 
     const transformer = { type: 'custom', createdBy, updatedBy: createdBy } as CustomTransformer;
     copyTransformerCommandToTransformerEntity(transformer, command);
-    transformer.maxInputSize =
-      command.maxInputSize ??
-      Math.min(DEFAULT_CUSTOM_TRANSFORMER_MAX_INPUT_SIZE, maxCustomTransformerInputSize(sandboxService.memoryLimit));
     this.assertInputSizeFits(transformer.maxInputSize, sandboxService.memoryLimit);
     this.transformerRepository.save(transformer, true);
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
@@ -200,7 +193,7 @@ export default class TransformerService {
       }
     }
 
-    const maxInputSize = command.maxInputSize ?? customTransformer.maxInputSize;
+    const { maxInputSize } = command;
     if (maxInputSize !== customTransformer.maxInputSize) {
       this.assertInputSizeFits(maxInputSize, sandboxService.memoryLimit);
     }
@@ -212,7 +205,6 @@ export default class TransformerService {
       maxInputSize !== customTransformer.maxInputSize;
     customTransformer.updatedBy = updatedBy;
     copyTransformerCommandToTransformerEntity(customTransformer, command);
-    customTransformer.maxInputSize = maxInputSize;
     this.transformerRepository.save(customTransformer, false);
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
 
@@ -271,9 +263,7 @@ export default class TransformerService {
       customManifest: command.customManifest,
       language: command.language,
       timeout: command.timeout,
-      maxInputSize:
-        command.maxInputSize ??
-        Math.min(DEFAULT_CUSTOM_TRANSFORMER_MAX_INPUT_SIZE, maxCustomTransformerInputSize(sandboxService.memoryLimit))
+      maxInputSize: command.maxInputSize
     } as CustomTransformer;
     this.assertInputSizeFits(transformer.maxInputSize, sandboxService.memoryLimit);
     const transformerInstance = new OIBusCustomTransformer(this.engine.logger, transformer, testRequest.options || {});
@@ -401,6 +391,7 @@ export const copyTransformerCommandToTransformerEntity = (transformer: CustomTra
   transformer.language = command.language;
   transformer.customManifest = command.customManifest;
   transformer.timeout = command.timeout;
+  transformer.maxInputSize = command.maxInputSize;
 };
 
 export const toTransformerDTO = (transformer: Transformer, getUserInfo: GetUserInfo): TransformerDTO => {

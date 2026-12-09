@@ -103,7 +103,7 @@ const transformerEntry = Joi.object({
       outputType: Joi.string().required(),
       language: Joi.string().required(),
       timeout: Joi.number().integer().min(100).required(),
-      maxInputSize: Joi.number().integer().min(1).optional(),
+      maxInputSize: Joi.number().integer().min(1).required(),
       customCode: Joi.string().required()
     }).required()
   }),
@@ -225,18 +225,7 @@ const cachingSchema = Joi.object({
   throttling: Joi.object({
     runMinDelay: Joi.number().required(),
     maxSize: Joi.number().required(),
-    maxNumberOfElements: Joi.number().required(),
-    // North connectors only, optional (exported before they existed): the defaults are given on import
-    maxQueuedContents: Joi.number()
-      .integer()
-      .min(NORTH_CACHE_QUEUE_LIMITS_BOUNDS.maxQueuedContents.min)
-      .max(NORTH_CACHE_QUEUE_LIMITS_BOUNDS.maxQueuedContents.max)
-      .optional(),
-    maxQueuedContentSize: Joi.number()
-      .integer()
-      .min(NORTH_CACHE_QUEUE_LIMITS_BOUNDS.maxQueuedContentSize.min)
-      .max(NORTH_CACHE_QUEUE_LIMITS_BOUNDS.maxQueuedContentSize.max)
-      .optional()
+    maxNumberOfElements: Joi.number().required()
   }).required(),
   error: Joi.object({
     retryInterval: Joi.number().required(),
@@ -250,6 +239,25 @@ const cachingSchema = Joi.object({
     maxSize: Joi.number().required()
   }).required()
 }).required();
+
+/** The caching of a north connector: the one of a history query, with the limits of the queue of the north */
+const northCachingSchema = cachingSchema.keys({
+  throttling: Joi.object({
+    runMinDelay: Joi.number().required(),
+    maxSize: Joi.number().required(),
+    maxNumberOfElements: Joi.number().required(),
+    maxQueuedContents: Joi.number()
+      .integer()
+      .min(NORTH_CACHE_QUEUE_LIMITS_BOUNDS.maxQueuedContents.min)
+      .max(NORTH_CACHE_QUEUE_LIMITS_BOUNDS.maxQueuedContents.max)
+      .required(),
+    maxQueuedContentSize: Joi.number()
+      .integer()
+      .min(NORTH_CACHE_QUEUE_LIMITS_BOUNDS.maxQueuedContentSize.min)
+      .max(NORTH_CACHE_QUEUE_LIMITS_BOUNDS.maxQueuedContentSize.max)
+      .required()
+  }).required()
+});
 
 const transformerSourceSchema = Joi.object({
   type: Joi.string().valid('south', 'oianalytics-setpoint', 'oibus-api').required(),
@@ -269,7 +277,7 @@ const northEntry = Joi.object({
     description: nullableString,
     enabled: Joi.boolean().required(),
     settings: settingsBlob,
-    caching: cachingSchema,
+    caching: northCachingSchema,
     transformers: Joi.array()
       .items(
         Joi.object({
@@ -341,8 +349,7 @@ export const CONFIG_SCHEMA = Joi.object({
     settings: Joi.object({
       general: engineGeneralSchema.required(),
       webServer: engineWebServerSchema.required(),
-      // Absent from the configurations predating it: the local one is then kept
-      transformation: engineTransformationSchema.optional(),
+      transformation: engineTransformationSchema.required(),
       proxyServer: engineProxySchema.required(),
       logger: importedEngineLoggerSchema.required()
     }).required()

@@ -432,22 +432,10 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
     assert.deepStrictEqual(engineRepository.get()!.transformation, transformation);
   });
 
-  it('keeps the local transformation settings when the configuration has none', async () => {
-    const beforeEngine = engineRepository.get()!;
+  it('imports the limits of the queue of the north connectors', async () => {
     const envelope = cloneEnvelope();
-    delete envelope.config.engine.settings.transformation;
-
-    await service.importConfiguration(envelope, importerId());
-
-    assert.deepStrictEqual(engineRepository.get()!.transformation, beforeEngine.transformation);
-  });
-
-  it('imports the limits of the queue of the north connectors, giving the defaults to those without', async () => {
-    const envelope = cloneEnvelope();
-    const [withLimits, withoutLimits] = envelope.config.northConnectors;
+    const [withLimits, unchanged] = envelope.config.northConnectors;
     withLimits.settings.caching.throttling = { ...withLimits.settings.caching.throttling, maxQueuedContents: 7, maxQueuedContentSize: 9 };
-    delete withoutLimits.settings.caching.throttling.maxQueuedContents;
-    delete withoutLimits.settings.caching.throttling.maxQueuedContentSize;
 
     await service.importConfiguration(envelope, importerId());
 
@@ -457,7 +445,7 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
       [7, 9]
     );
     assert.deepStrictEqual(
-      [throttling(withoutLimits.oIBusInternalId).maxQueuedContents, throttling(withoutLimits.oIBusInternalId).maxQueuedContentSize],
+      [throttling(unchanged.oIBusInternalId).maxQueuedContents, throttling(unchanged.oIBusInternalId).maxQueuedContentSize],
       [100, 64]
     );
   });
@@ -470,26 +458,6 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
     await service.importConfiguration(envelope, importerId());
 
     assert.strictEqual((transformerRepository.findById(customEntry.oIBusInternalId) as CustomTransformer).maxInputSize, 32);
-  });
-
-  it('gives the custom transformers without maximum input size the default, within half the custom transformer memory', async () => {
-    const envelope = cloneEnvelope();
-    const customEntries = envelope.config.transformers.filter(transformer => transformer.type === 'custom');
-    for (const customEntry of customEntries) {
-      delete (customEntry.settings as { maxInputSize?: number }).maxInputSize;
-    }
-    envelope.config.engine.settings.transformation = {
-      largeFileSize: 16,
-      maxConcurrentLargeFiles: 2,
-      maxConcurrentCustomTransformers: 3,
-      customTransformerMemory: 100
-    };
-
-    await service.importConfiguration(envelope, importerId());
-
-    for (const customEntry of customEntries) {
-      assert.strictEqual((transformerRepository.findById(customEntry.oIBusInternalId) as CustomTransformer).maxInputSize, 50);
-    }
   });
 
   it('imports the https settings disabled, and redirects to http when the local web server served https', async () => {
