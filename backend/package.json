@@ -54,6 +54,7 @@
     "@influxdata/influxdb3-client": "2.4.0",
     "@peculiar/x509": "2.2.0",
     "@smithy/node-http-handler": "4.14.2",
+    "@tsoa/runtime": "6.6.0",
     "ads-client": "2.2.0",
     "argon2": "0.45.2",
     "azure-kusto-data": "8.0.0",
@@ -100,7 +101,8 @@
     "reflect-metadata": "0.2.2",
     "ssh2-sftp-client": "13.0.1",
     "thread-stream": "4.2.1",
-    "tsoa": "6.6.0",
+    "tslib": "2.9.1",
+    "typescript": "6.0.3",
     "undici": "8.14.0",
     "yauzl": "3.4.0",
     "yazl": "3.3.1"
@@ -135,14 +137,12 @@
     "ncp": "2.0.0",
     "prettier": "3.10.1",
     "rimraf": "6.1.4",
-    "tslib": "2.9.1",
+    "tsoa": "6.6.0",
     "tsx": "4.23.15",
-    "typescript": "6.0.3",
     "typescript-eslint": "8.74.0"
   },
   "pkg": {
     "scripts": [
-      "node_modules/vm2/lib/setup-sandbox.js",
       "node_modules/thread-stream/lib/worker.js",
       "node_modules/pino/lib/worker.js",
       "node_modules/**/chalk/source/vendor/**/*.js"
@@ -156,10 +156,9 @@
       "dist/backend/src/migration/**/*.js",
       "dist/backend/shared/**/*.js",
       "node_modules/node-opcua-crypto/dist/source/index_web.js",
-      "node_modules/sqlite3/**/*.node",
       "node_modules/argon2/**/*.node",
       "node_modules/oracledb/**/*.node",
-      "node_modules/better-sqlite3/build/Release/better_sqlite3.node",
+      "node_modules/better-sqlite3/prebuilds/*.node",
       "node_modules/isolated-vm/prebuilds/**/*.node",
       "node_modules/isolated-vm/build/Release/*.node",
       "node_modules/odbc/**/*.node",
@@ -169,6 +168,11 @@
       "node_modules/luxon/build/global/luxon.min.js",
       "node_modules/jsonpath-plus/dist/index-browser-umd.min.cjs",
       "node_modules/papaparse/papaparse.min.js"
+    ],
+    "ignore": [
+      "**/node_modules/**/*.{ts,cts,mts,tsbuildinfo}",
+      "**/node_modules/**/*.{js,cjs,mjs,ts,cts,mts,css}.map",
+      "**/node_modules/**/*.{c,cc,cpp,h,hpp,gyp,gypi}"
     ]
   }
 }

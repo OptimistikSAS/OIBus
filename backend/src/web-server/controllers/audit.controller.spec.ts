@@ -7,7 +7,7 @@ import type { AuditLog, AuditSearchParam } from '../../model/audit.model';
 import type AuditService from '../../service/audit.service';
 import type UserService from '../../service/user.service';
 import type { Mocked } from '../../tests/utils/test-utils';
-import { createMock, createMockServices, fixTsoaModuleResolution, reloadModule } from '../../tests/utils/test-utils';
+import { createMock, createMockServices, reloadModule } from '../../tests/utils/test-utils';
 import type { CustomExpressRequest } from '../express';
 import type { AuditController as AuditControllerShape } from './audit.controller';
 
@@ -16,7 +16,6 @@ const nodeRequire = require;
 let AuditController: typeof AuditControllerShape;
 
 before(() => {
-  fixTsoaModuleResolution(nodeRequire);
   const mod = reloadModule<{ AuditController: typeof AuditControllerShape }>(nodeRequire, './audit.controller');
   AuditController = mod.AuditController;
 });

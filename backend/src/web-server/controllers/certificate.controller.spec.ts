@@ -10,7 +10,7 @@ import type CertificateService from '../../service/certificate.service';
 import type UserService from '../../service/user.service';
 import testData from '../../tests/utils/test-data';
 import type { Mocked } from '../../tests/utils/test-utils';
-import { createMock, createMockServices, fixTsoaModuleResolution, mockModule, reloadModule } from '../../tests/utils/test-utils';
+import { createMock, createMockServices, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type { CustomExpressRequest } from '../express';
 import type { CertificateController as CertificateControllerShape } from './certificate.controller';
 
@@ -28,7 +28,6 @@ const certificateServiceModule = createCertificateServiceModuleMocks();
 let CertificateController: typeof CertificateControllerShape;
 
 before(() => {
-  fixTsoaModuleResolution(nodeRequire);
   mockModule(nodeRequire, '../../service/certificate.service', certificateServiceModule);
   const mod = reloadModule<{ CertificateController: typeof CertificateControllerShape }>(nodeRequire, './certificate.controller');
   CertificateController = mod.CertificateController;

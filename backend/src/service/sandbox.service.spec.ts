@@ -483,12 +483,9 @@ describe('SandboxService - TypeScript compilation error', () => {
 
   before(() => {
     mockModule(nodeRequire, 'typescript', {
-      __esModule: true,
-      default: {
-        ...(realTypescript as object),
-        transpileModule: () => {
-          throw new Error('Unexpected token');
-        }
+      ...(realTypescript as object),
+      transpileModule: () => {
+        throw new Error('Unexpected token');
       }
     });
     SandboxService = reloadModule<{ default: typeof SandboxServiceClass }>(nodeRequire, './sandbox.service').default;

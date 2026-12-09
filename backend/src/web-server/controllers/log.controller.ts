@@ -1,5 +1,5 @@
+import { Controller, Get, Path, Query, Request, Route, Tags } from '@tsoa/runtime';
 import { DateTime } from 'luxon';
-import { Controller, Get, Path, Query, Request, Route, Tags } from 'tsoa';
 
 import type { LogDTO } from '../../../shared/model/api/logs.model';
 import type { Instant, Page } from '../../../shared/model/common/types';

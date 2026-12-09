@@ -7,7 +7,7 @@ import type ScanModeService from '../../service/scan-mode.service';
 import type UserService from '../../service/user.service';
 import testData from '../../tests/utils/test-data';
 import type { Mocked } from '../../tests/utils/test-utils';
-import { createMock, createMockServices, fixTsoaModuleResolution, mockModule, reloadModule } from '../../tests/utils/test-utils';
+import { createMock, createMockServices, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type { CustomExpressRequest } from '../express';
 import type { ScanModeController as ScanModeControllerShape } from './scan-mode.controller';
 
@@ -17,7 +17,6 @@ let mockScanModeServiceModule: Record<string, ReturnType<typeof mock.fn>>;
 let ScanModeController: typeof ScanModeControllerShape;
 
 before(() => {
-  fixTsoaModuleResolution(nodeRequire);
   mockScanModeServiceModule = {
     toScanModeDTO: mock.fn((scanMode: unknown, getUserInfo: (id: string) => void) => {
       getUserInfo('');

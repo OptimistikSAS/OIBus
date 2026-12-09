@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Put, Query, Request, Route, SuccessResponse, Tags } from 'tsoa';
+import { Body, Controller, Get, Post, Put, Query, Request, Route, SuccessResponse, Tags } from '@tsoa/runtime';
 
 import type { RegistrationSettingsCommandDTO, RegistrationSettingsDTO } from '../../../shared/model/api/engine.model';
 import type { ServerTrustStateDTO, TrustServerIdentityCommandDTO } from '../../../shared/model/api/server-identity.model';

@@ -1,4 +1,4 @@
-import { Controller, Get, Query, Request, Route, Tags } from 'tsoa';
+import { Controller, Get, Query, Request, Route, Tags } from '@tsoa/runtime';
 
 import type {
   EngineMetricsPeriodDTO,
