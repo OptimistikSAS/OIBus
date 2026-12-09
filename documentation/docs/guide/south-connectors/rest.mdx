@@ -141,15 +141,21 @@ The date/time format configuration for the body follows the same settings as [qu
 
 The `Return type` setting controls how OIBus interprets the server's response.
 
-| Setting     | Description                                                                                                                                                                                                                                                      | Example Value  |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| Return type | `body`: response is read as text; OIBus auto-detects JSON or XML from the `Content-Type` header. `file`: response body is saved byte for byte as a file (binary files such as PDF, ZIP or images included) using the `Content-Disposition` filename if provided. | `body`, `file` |
+| Setting     | Description                                                                                                                                                                                                                                                                                                                                                                                     | Example Value  |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| Return type | `body`: the response is saved byte for byte as a file named after the connector and the item, with a `.json` or `.xml` extension detected from the `Content-Type` header (or `.json` when the response of another type is JSON). `file`: the response is saved byte for byte as a file (binary files such as PDF, ZIP or images included) using the `Content-Disposition` filename if provided. | `body`, `file` |
 
 :::info Filename in file mode
 The file is named after the `filename*` parameter of the `Content-Disposition` header (an encoded name, such as
 `filename*=UTF-8''rapport%20%C3%A9t%C3%A9.pdf`), else after its `filename` parameter. Characters other than letters,
 digits, `-`, `_` and `.` are replaced by `-`. When the server does not provide a file name, the file is saved with an
 auto-generated name based on the connector name, item name, and a random identifier.
+:::
+
+:::info Charset of the response
+The response is cached as the server sent it, in its own charset. When OIBus reads it (to track the maximum instant,
+or to show it when an item is tested), it decodes it with the `charset` of the `Content-Type` header, else with the
+`encoding` of its XML declaration, else as UTF-8.
 :::
 
 :::info Testing an item in file mode
@@ -160,7 +166,9 @@ shown: only its size is.
 ### Tracking the Maximum Instant {#tracking-the-maximum-instant}
 
 When the return type is `body` and the response is JSON, OIBus can automatically track the most recent timestamp
-found in the response. This advances the `@StartTime` of the next query to avoid re-fetching already seen data.
+found in the response. This advances the `@StartTime` of the next query to avoid re-fetching already seen data. The
+response is parsed only to find this timestamp: it is cached unchanged. A response whose `Content-Type` is JSON but
+whose content is not fails the query.
 
 | Setting           | Description                                                                                 | Example Value         |
 | ----------------- | ------------------------------------------------------------------------------------------- | --------------------- |
