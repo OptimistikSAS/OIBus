@@ -147,7 +147,6 @@ export default class NorthOPCUA extends NorthConnector<NorthOPCUASettings> {
     } finally {
       if (session) {
         await session.close();
-        session = null;
       }
     }
     return { items };

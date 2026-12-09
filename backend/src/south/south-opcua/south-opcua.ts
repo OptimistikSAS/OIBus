@@ -1298,7 +1298,7 @@ export default class SouthOPCUA
   async directQuery(items: Array<SouthConnectorItemEntity<SouthOPCUAItemSettings>>): Promise<OIBusPointRecord | null> {
     const logCtx = workUnitLogCtx(items);
     const nodesToRead: Array<{ nodeId: NodeId; name: string; settings: SouthOPCUAItemSettings }> = [];
-    let content: Array<OIBusPointRecord> = [];
+    let content: Array<OIBusPointRecord>;
     for (const item of items) {
       if (item.settings.mode === 'da') {
         let nodeId;

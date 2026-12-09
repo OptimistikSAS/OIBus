@@ -51,7 +51,7 @@ export default class NorthSFTP extends NorthConnector<NorthSFTPSettings> {
   }
 
   async testConnection(): Promise<OIBusConnectionTestResult> {
-    let folderExists: false | 'd' | '-' | 'l' = false;
+    let folderExists: false | 'd' | '-' | 'l';
     const connectionOptions = await this.createConnectionOptions();
     try {
       const client = new sftpClient();

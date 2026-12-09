@@ -129,7 +129,7 @@ const CronTester = () => {
   const is6 = fields.length === 6;
   const nextRuns = useMemo(() => getNextRuns(expr), [expr]);
 
-  let description = '';
+  let description;
   let valid = false;
   try {
     description = cronstrue.toString(expr, { locale: CRONSTRUE_LOCALES[currentLocale] ?? 'en' });

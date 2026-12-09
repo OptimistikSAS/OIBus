@@ -967,7 +967,6 @@ export const processCacheFileContent = async (
       const remaining = sizeLimit - totalSize;
       if (remaining > 0) {
         chunks.push(bufferChunk.subarray(0, remaining));
-        totalSize += remaining;
       }
       truncated = true;
       break;
