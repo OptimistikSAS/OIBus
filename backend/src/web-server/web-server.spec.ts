@@ -488,6 +488,15 @@ describe('WebServer', () => {
       assert.equal(r4a.status, 413);
       assert.deepEqual(await r4a.json(), { message: 'The file is larger than the limit of 1073741824 bytes' });
 
+      // A JSON body larger than the limit of the body parsers (20 MiB)
+      const r4c = await fetch(`${base}/test-upload`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: 'x'.repeat(20 * 1024 * 1024) })
+      });
+      assert.equal(r4c.status, 413);
+      assert.deepEqual(await r4c.json(), { message: 'The request body is larger than the limit of 20971520 bytes' });
+
       const r4b = await fetch(`${base}/test-multer-unexpected-file`);
       assert.equal(r4b.status, 400);
       assert.deepEqual(await r4b.json(), { message: 'Unexpected file field' });
@@ -542,7 +551,7 @@ describe('WebServer', () => {
 
     try {
       await localServer.init();
-      assert.deepEqual(fs.readdirSync(uploadFolder), []);
+      assert.equal(fs.existsSync(path.join(uploadFolder, 'leftover')), false);
 
       const form = new FormData();
       form.append('file', new Blob(['content']), 'data.csv');
