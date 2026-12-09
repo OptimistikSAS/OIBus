@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
 
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 
 import { AUDIT_ENTITY_TYPES } from '../../../shared/model/domain/audit.model';
 
-import { AuditLog } from '../../model/audit.model';
+import type { AuditLog } from '../../model/audit.model';
 import { emptyDatabase, initDatabase } from '../../tests/utils/database-utils';
 import testData from '../../tests/utils/test-data';
 import AuditRepository from './audit.repository';

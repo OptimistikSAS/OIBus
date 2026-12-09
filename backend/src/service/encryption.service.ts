@@ -3,11 +3,11 @@ import os from 'node:os';
 
 import { DateTime } from 'luxon';
 
-import { CertificateOptions } from '../../shared/model/api/certificate.model';
-import { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
+import type { CertificateOptions } from '../../shared/model/api/certificate.model';
+import type { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
 import { withProxyAsObject } from '../../shared/model/connector/proxy.model';
-import { CryptoSettings } from '../../shared/model/domain/engine.model';
-import { OIAnalyticsEncryptedSecretDTO } from '../../shared/model/oia/command.model';
+import type { CryptoSettings } from '../../shared/model/domain/engine.model';
+import type { OIAnalyticsEncryptedSecretDTO } from '../../shared/model/oia/command.model';
 
 const SECRET_ENCRYPTION_ALGORITHM = 'aes-256-gcm';
 // An encrypted secret is the base64 of nonce | ciphertext | authentication tag

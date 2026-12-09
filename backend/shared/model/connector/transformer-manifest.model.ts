@@ -1,4 +1,4 @@
-import { OIBusObjectAttribute } from './form.model';
+import type { OIBusObjectAttribute } from './form.model';
 
 export const INPUT_TYPES = ['file', 'record-list'] as const;
 export type InputType = (typeof INPUT_TYPES)[number];

@@ -32,11 +32,11 @@ const ERROR_CODES = {
 type ErrorCodes = keyof typeof ERROR_CODES;
 
 class OracleDBError extends Error {
-  constructor(
-    message: string,
-    private code: string
-  ) {
+  private code: string;
+
+  constructor(message: string, code: string) {
     super();
+    this.code = code;
     this.name = 'SouthOracleError';
     this.message = message;
     this.code = code;

@@ -1,8 +1,8 @@
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 
-import { Page } from '../../../shared/model/common/types';
+import type { Page } from '../../../shared/model/common/types';
 
-import { AuditAction, AuditEntityType, AuditLog, AuditSearchParam } from '../../model/audit.model';
+import type { AuditAction, AuditEntityType, AuditLog, AuditSearchParam } from '../../model/audit.model';
 import { generateRandomId } from '../../service/utils';
 
 const AUDIT_LOGS_TABLE = 'audit_logs';
@@ -46,7 +46,11 @@ const ENTITY_REFERENCE_QUERIES: Record<AuditEntityType, string> = {
  * Repository used for recording and searching audit log entries
  */
 export default class AuditRepository {
-  constructor(private readonly database: Database) {}
+  private readonly database: Database;
+
+  constructor(database: Database) {
+    this.database = database;
+  }
 
   record(
     entityType: AuditEntityType,

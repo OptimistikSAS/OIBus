@@ -1,6 +1,7 @@
-import Database, { Database as DatabaseType } from 'better-sqlite3';
+import type { Database as DatabaseType } from 'better-sqlite3';
+import Database from 'better-sqlite3';
 
-import { OIBusInitConfig } from '../model/oibus-init-config.model';
+import type { OIBusInitConfig } from '../model/oibus-init-config.model';
 import SouthCacheRepository from '../repository/cache/south-cache.repository';
 import AuditRepository from '../repository/config/audit.repository';
 import CertificateRepository from '../repository/config/certificate.repository';

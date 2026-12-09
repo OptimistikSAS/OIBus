@@ -1,7 +1,7 @@
-import { Page } from '../../shared/model/common/types';
+import type { Page } from '../../shared/model/common/types';
 
-import { AuditAction, AuditEntityInfo, AuditEntityType, AuditLog, AuditSearchParam } from '../model/audit.model';
-import AuditRepository from '../repository/config/audit.repository';
+import type { AuditAction, AuditEntityInfo, AuditEntityType, AuditLog, AuditSearchParam } from '../model/audit.model';
+import type AuditRepository from '../repository/config/audit.repository';
 
 // Tracking fields, removed from every level of the snapshots (the entity itself and its sub entities: items, groups,
 // scan modes…) since the audit log records by itself who changed what and when
@@ -111,7 +111,11 @@ function nameFromSnapshot(auditLog: AuditLog): string | null {
 }
 
 export default class AuditService {
-  constructor(private readonly auditRepository: AuditRepository) {}
+  private readonly auditRepository: AuditRepository;
+
+  constructor(auditRepository: AuditRepository) {
+    this.auditRepository = auditRepository;
+  }
 
   record(
     entityType: AuditEntityType,

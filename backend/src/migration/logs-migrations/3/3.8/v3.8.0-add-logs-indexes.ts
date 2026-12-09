@@ -1,4 +1,4 @@
-import { Knex } from 'knex';
+import type { Knex } from 'knex';
 
 /**
  * One-time DB-shape upgrades for the logs database. Two unrelated things, but

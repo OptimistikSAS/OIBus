@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { GetUserInfo } from '../../shared/model/common/types';
-import { SouthItemSettings } from '../../shared/model/connector/south-settings.model';
+import type { GetUserInfo } from '../../shared/model/common/types';
+import type { SouthItemSettings } from '../../shared/model/connector/south-settings.model';
 
-import { HistoryQueryItemEntity } from '../model/histor-query.model';
+import type { HistoryQueryItemEntity } from '../model/histor-query.model';
 import testData from '../tests/utils/test-data';
 import { toHistoryQueryItemDTO } from './history-query-item-dto.utils';
 

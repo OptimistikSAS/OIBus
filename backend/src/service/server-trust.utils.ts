@@ -1,9 +1,9 @@
-import { ServerTrustCommandDTO, ServerTrustDTO, ServerTrustStateDTO } from '../../shared/model/api/server-identity.model';
-import { GetUserInfo } from '../../shared/model/common/types';
-import { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
-import { ServerIdentityType } from '../../shared/model/connector/server-identity-type.model';
-import { OIBusConnectionTestResult } from '../../shared/model/domain/engine.model';
-import {
+import type { ServerTrustCommandDTO, ServerTrustDTO, ServerTrustStateDTO } from '../../shared/model/api/server-identity.model';
+import type { GetUserInfo } from '../../shared/model/common/types';
+import type { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
+import type { ServerIdentityType } from '../../shared/model/connector/server-identity-type.model';
+import type { OIBusConnectionTestResult } from '../../shared/model/domain/engine.model';
+import type {
   PresentedServerIdentity,
   ServerIdentity,
   ServerIdentityTrustStatus,
@@ -12,7 +12,8 @@ import {
 } from '../../shared/model/domain/server-identity.model';
 
 import { OIBusValidationError } from '../model/types';
-import { describeServerIdentity, sameFingerprint, toTrustedServerIdentity, TrustedStoreEntry } from './utils-server-identity';
+import type { TrustedStoreEntry } from './utils-server-identity';
+import { describeServerIdentity, sameFingerprint, toTrustedServerIdentity } from './utils-server-identity';
 
 /**
  * The identity trusted in the form of a connector tested, explored or discovered (not saved yet): the identity the server

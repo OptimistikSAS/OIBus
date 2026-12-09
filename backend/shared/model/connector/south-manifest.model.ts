@@ -1,5 +1,5 @@
-import { OIBusArrayAttribute, OIBusObjectAttribute } from './form.model';
-import { ServerIdentityType } from './server-identity-type.model';
+import type { OIBusArrayAttribute, OIBusObjectAttribute } from './form.model';
+import type { ServerIdentityType } from './server-identity-type.model';
 
 /**
  * List of available categories for OIBus South connectors.

@@ -1,4 +1,4 @@
-import { OIBusRecord } from '../../shared/model/common/content.model';
+import type { OIBusRecord } from '../../shared/model/common/content.model';
 
 /**
  * The OIBus remote agent (ODBC, OLEDB) returns the query result as a CSV text: a header line, then one line per record.

@@ -1,6 +1,6 @@
 import { Controller, Get, Query, Request, Route, Tags } from 'tsoa';
 
-import {
+import type {
   EngineMetricsPeriodDTO,
   HistoryQueryMetricsPeriodDTO,
   LogCountsPeriodDTO,
@@ -8,9 +8,9 @@ import {
   NorthMetricsPeriodDTO,
   SouthMetricsPeriodDTO
 } from '../../../shared/model/api/metrics-history.model';
-import { Instant } from '../../../shared/model/common/types';
+import type { Instant } from '../../../shared/model/common/types';
 
-import { CustomExpressRequest } from '../express';
+import type { CustomExpressRequest } from '../express';
 
 /** The ids of a comma-separated list, none when it is missing or empty */
 const toIds = (ids: string | undefined): Array<string> =>

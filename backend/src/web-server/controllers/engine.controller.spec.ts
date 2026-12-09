@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { before, beforeEach, describe, it, mock } from 'node:test';
 
-import {
+import type {
   EngineGeneralCommandDTO,
   EngineLoggerCommandDTO,
   EngineProxyCommandDTO,
@@ -9,15 +9,16 @@ import {
   EngineSettingsUpdateResultDTO,
   EngineWebServerCommandDTO
 } from '../../../shared/model/api/engine.model';
-import { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
+import type { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
 
 import { OIBusTestingError, OIBusValidationError } from '../../model/types';
 import type CertificateService from '../../service/certificate.service';
 import type OIBusService from '../../service/oibus.service';
 import type UserService from '../../service/user.service';
 import testData from '../../tests/utils/test-data';
-import { createMock, createMockServices, fixTsoaModuleResolution, Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
-import { CustomExpressRequest } from '../express';
+import type { Mocked } from '../../tests/utils/test-utils';
+import { createMock, createMockServices, fixTsoaModuleResolution, mockModule, reloadModule } from '../../tests/utils/test-utils';
+import type { CustomExpressRequest } from '../express';
 import type { EngineController as EngineControllerShape } from './engine.controller';
 
 const nodeRequire = require;

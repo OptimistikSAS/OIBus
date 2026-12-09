@@ -26,14 +26,14 @@
 // THE SOFTWARE.
 
 import type { S7Address } from './s7-address';
+import type { S7ReadRequestItem } from './s7-protocol';
 import {
   S7_ACK_HEADER_LENGTH,
   S7_JOB_HEADER_LENGTH,
   S7_READ_PARAMETER_HEADER_LENGTH,
   S7_READ_REQUEST_ITEM_LENGTH,
   S7_READ_RESPONSE_ITEM_HEADER_LENGTH,
-  S7_TRANSPORT_SIZE_BYTE,
-  S7ReadRequestItem
+  S7_TRANSPORT_SIZE_BYTE
 } from './s7-protocol';
 
 /** Largest gap (in bytes) between two items still read as one block */

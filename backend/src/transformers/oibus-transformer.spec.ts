@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type { ReadStream } from 'node:fs';
-import { Readable } from 'node:stream';
+import type { Readable } from 'node:stream';
 import { describe, it } from 'node:test';
 
 import type { CacheMetadata } from '../../shared/model/domain/engine.model';

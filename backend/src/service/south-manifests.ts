@@ -1,4 +1,4 @@
-import { SouthConnectorManifest } from '../../shared/model/connector/south-manifest.model';
+import type { SouthConnectorManifest } from '../../shared/model/connector/south-manifest.model';
 
 import adsManifest from '../south/south-ads/manifest';
 import bacnetManifest from '../south/south-bacnet/manifest';

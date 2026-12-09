@@ -1,7 +1,8 @@
-import { DateTime, DateTimeUnit } from 'luxon';
+import type { DateTimeUnit } from 'luxon';
+import { DateTime } from 'luxon';
 
-import { Instant, Timezone } from '../../shared/model/common/types';
-import {
+import type { Instant, Timezone } from '../../shared/model/common/types';
+import type {
   FieldConvertType,
   FieldDatetimeOperation,
   FieldDatetimePrecision,

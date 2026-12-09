@@ -1,9 +1,9 @@
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 import { DateTime } from 'luxon';
 
-import { NorthConnectorMetrics } from '../../../shared/model/domain/engine.model';
+import type { NorthConnectorMetrics } from '../../../shared/model/domain/engine.model';
 
-import { Instant } from '../../model/types';
+import type { Instant } from '../../model/types';
 
 export const NORTH_METRICS_TABLE = 'north_metrics';
 
@@ -18,7 +18,11 @@ export type PersistedNorthConnectorMetrics = Omit<NorthConnectorMetrics, 'curren
  * Repository used for North connectors metrics
  */
 export default class NorthConnectorMetricsRepository {
-  constructor(private readonly _database: Database) {}
+  private readonly _database: Database;
+
+  constructor(_database: Database) {
+    this._database = _database;
+  }
 
   initMetrics(northId: string) {
     const foundMetrics = this.getMetrics(northId);

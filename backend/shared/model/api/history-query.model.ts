@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-empty-object-type */
-import { BaseEntity, Instant } from '../common/types';
-import { OIBusNorthType } from '../connector/north-manifest.model';
-import {
+import type { BaseEntity, Instant } from '../common/types';
+import type { OIBusNorthType } from '../connector/north-manifest.model';
+import type {
   NorthAmazonS3Settings,
   NorthAzureBlobSettings,
   NorthAzureDataExplorerSettings,
@@ -14,8 +14,8 @@ import {
   NorthRESTSettings,
   NorthSFTPSettings
 } from '../connector/north-settings.model';
-import { OIBusSouthType } from '../connector/south-manifest.model';
-import {
+import type { OIBusSouthType } from '../connector/south-manifest.model';
+import type {
   SouthADSItemSettings,
   SouthADSSettings,
   SouthBACnetItemSettings,
@@ -63,10 +63,10 @@ import {
   SouthSQLiteItemSettings,
   SouthSQLiteSettings
 } from '../connector/south-settings.model';
-import { HistoryQueryStatus } from '../domain/history-query.model';
-import { ScanModeDTO } from './scan-mode.model';
-import { ServerTrustCommandDTO, ServerTrustDTO } from './server-identity.model';
-import { HistoryTransformerCommandDTOWithOptions, HistoryTransformerDTOWithOptions } from './transformer.model';
+import type { HistoryQueryStatus } from '../domain/history-query.model';
+import type { ScanModeDTO } from './scan-mode.model';
+import type { ServerTrustCommandDTO, ServerTrustDTO } from './server-identity.model';
+import type { HistoryTransformerCommandDTOWithOptions, HistoryTransformerDTOWithOptions } from './transformer.model';
 
 /**
  * Lightweight Data Transfer Object for a history query.

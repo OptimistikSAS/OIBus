@@ -1,6 +1,6 @@
-import { ActivationWindow, ScanModeInterval, ScanModeType } from '../../shared/model/domain/scan-mode.model';
+import type { ActivationWindow, ScanModeInterval, ScanModeType } from '../../shared/model/domain/scan-mode.model';
 
-import { BaseEntity } from './types';
+import type { BaseEntity } from './types';
 
 export interface ScanMode extends BaseEntity {
   name: string;

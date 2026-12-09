@@ -1,15 +1,16 @@
 import { Body, Controller, Delete, Get, Path, Post, Put, Query, Request, Route, SuccessResponse, Tags } from 'tsoa';
 
-import {
+import type {
   ScanModeCommandDTO,
   ScanModeDTO,
   ScanModeNextExecutionsDTO,
   ValidatedCronExpression
 } from '../../../shared/model/api/scan-mode.model';
-import { ScanModeUsage } from '../../../shared/model/domain/scan-mode.model';
+import type { ScanModeUsage } from '../../../shared/model/domain/scan-mode.model';
 
-import ScanModeService, { toScanModeDTO } from '../../service/scan-mode.service';
-import { CustomExpressRequest } from '../express';
+import type ScanModeService from '../../service/scan-mode.service';
+import { toScanModeDTO } from '../../service/scan-mode.service';
+import type { CustomExpressRequest } from '../express';
 
 @Route('/api/scan-modes')
 @Tags('Scan Modes')

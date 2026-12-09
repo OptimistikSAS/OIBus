@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import { before, beforeEach, describe, it, mock } from 'node:test';
 
 import { createPageFromArray } from '../../../shared/model/common/types';
-import { CommandSearchParam } from '../../../shared/model/oia/command.model';
+import type { CommandSearchParam } from '../../../shared/model/oia/command.model';
 
 import type OIAnalyticsCommandService from '../../service/oia/oianalytics-command.service';
 import testData from '../../tests/utils/test-data';
-import { createMock, createMockServices, fixTsoaModuleResolution, Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
-import { CustomExpressRequest } from '../express';
+import type { Mocked } from '../../tests/utils/test-utils';
+import { createMock, createMockServices, fixTsoaModuleResolution, mockModule, reloadModule } from '../../tests/utils/test-utils';
+import type { CustomExpressRequest } from '../express';
 import type { OIAnalyticsCommandController as OIAnalyticsCommandControllerShape } from './oianalytics-command.controller';
 
 const nodeRequire = require;

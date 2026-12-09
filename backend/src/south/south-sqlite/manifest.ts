@@ -1,4 +1,4 @@
-import { SouthConnectorManifest } from '../../../shared/model/connector/south-manifest.model';
+import type { SouthConnectorManifest } from '../../../shared/model/connector/south-manifest.model';
 
 import { SQL_TABLE_RECORD_FIELDS } from '../sql-table-discovery';
 

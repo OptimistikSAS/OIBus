@@ -1,9 +1,9 @@
-import { SouthConnectorItemTypedDTO, SouthItemGroupDTO } from '../../shared/model/api/south-connector.model';
-import { GetUserInfo } from '../../shared/model/common/types';
-import { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
-import { SouthItemSettings } from '../../shared/model/connector/south-settings.model';
+import type { SouthConnectorItemTypedDTO, SouthItemGroupDTO } from '../../shared/model/api/south-connector.model';
+import type { GetUserInfo } from '../../shared/model/common/types';
+import type { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
+import type { SouthItemSettings } from '../../shared/model/connector/south-settings.model';
 
-import { SouthConnectorItemEntity, SouthConnectorItemEntityLight, SouthItemGroupEntityLight } from '../model/south-connector.model';
+import type { SouthConnectorItemEntity, SouthConnectorItemEntityLight, SouthItemGroupEntityLight } from '../model/south-connector.model';
 import { encryptionService } from './encryption.service';
 import { toScanModeDTO } from './scan-mode-dto.utils';
 import { southManifestList } from './south-manifests';

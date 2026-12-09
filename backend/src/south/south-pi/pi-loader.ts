@@ -3,7 +3,7 @@
  * imported statically — these types mirror the part of its API used by the PI south connector, and the module itself is
  * required lazily, only when a connection is opened.
  */
-import { Instant } from '../../../shared/model/common/types';
+import type { Instant } from '../../../shared/model/common/types';
 
 export interface PiServerInfo {
   name: string;

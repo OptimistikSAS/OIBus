@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import type { RoutingLink, RoutingPlan } from './passthrough-transformers';
 import {
   FILE_PASSTHROUGH,
   passthroughFor,
   planRouting,
   planSourceRouting,
   RECORD_LIST_PASSTHROUGH,
-  RoutingLink,
-  RoutingPlan,
   SETPOINT_PASSTHROUGH,
   southContentType
 } from './passthrough-transformers';

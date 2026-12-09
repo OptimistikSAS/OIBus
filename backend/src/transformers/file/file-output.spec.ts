@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import zlib from 'node:zlib';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
-import { FieldOperation } from '../../../shared/model/connector/field-process.model';
+import type { FieldOperation } from '../../../shared/model/connector/field-process.model';
 
 import testData from '../../tests/utils/test-data';
-import { buildFileOutputAttribute, FileOutputSettings, writeFile } from './file-output';
+import type { FileOutputSettings } from './file-output';
+import { buildFileOutputAttribute, writeFile } from './file-output';
 
 describe('File output', () => {
   const csvSettings: FileOutputSettings = {

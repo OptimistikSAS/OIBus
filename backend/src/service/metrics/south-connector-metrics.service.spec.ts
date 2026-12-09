@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import type SouthConnectorMetricsRepository from '../../repository/metrics/south-connector-metrics.repository';
 import SouthConnectorMock from '../../tests/__mocks__/south-connector.mock';
 import testData from '../../tests/utils/test-data';
-import { createMock, Mocked } from '../../tests/utils/test-utils';
+import type { Mocked } from '../../tests/utils/test-utils';
+import { createMock } from '../../tests/utils/test-utils';
 import SouthConnectorMetricsService from './south-connector-metrics.service';
 
 let southConnectorMetricsRepository: Mocked<SouthConnectorMetricsRepository>;

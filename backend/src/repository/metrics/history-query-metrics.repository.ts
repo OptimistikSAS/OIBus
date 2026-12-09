@@ -1,9 +1,9 @@
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 import { DateTime } from 'luxon';
 
-import { HistoryQueryMetrics } from '../../../shared/model/domain/engine.model';
+import type { HistoryQueryMetrics } from '../../../shared/model/domain/engine.model';
 
-import { Instant } from '../../model/types';
+import type { Instant } from '../../model/types';
 
 const HISTORY_QUERY_METRICS_TABLE = 'history_query_metrics';
 
@@ -21,7 +21,11 @@ export type PersistedHistoryQueryMetrics = Omit<HistoryQueryMetrics, 'north'> & 
  * Repository used for History Query Metrics
  */
 export default class HistoryQueryMetricsRepository {
-  constructor(private readonly _database: Database) {}
+  private readonly _database: Database;
+
+  constructor(_database: Database) {
+    this._database = _database;
+  }
 
   initMetrics(historyQueryId: string) {
     const foundMetrics = this.getMetrics(historyQueryId);

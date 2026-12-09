@@ -1,5 +1,5 @@
-import { OIBusContent } from '../common/content.model';
-import { Instant } from '../common/types';
+import type { OIBusContent } from '../common/content.model';
+import type { Instant } from '../common/types';
 
 /**
  * Recovery strategy used when a south connector reconnects after a long disconnection.

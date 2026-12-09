@@ -1,6 +1,6 @@
-import { Knex } from 'knex';
+import type { Knex } from 'knex';
 
-import { NorthAzureBlobSettingsAuthentication } from '../../../../../shared/model/connector/north-settings.model';
+import type { NorthAzureBlobSettingsAuthentication } from '../../../../../shared/model/connector/north-settings.model';
 
 const NORTH_CONNECTORS_TABLE = 'north_connectors';
 

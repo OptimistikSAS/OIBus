@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { Knex } from 'knex';
+import type { Knex } from 'knex';
 
 import { filesExists, getCommandLineArguments } from '../../../../service/utils';
 

@@ -1,4 +1,4 @@
-import { SouthDiscoveryTemplate } from '../../../shared/model/connector/south-manifest.model';
+import type { SouthDiscoveryTemplate } from '../../../shared/model/connector/south-manifest.model';
 
 /**
  * The analog, discrete and string tags of a Wonderware (AVEVA) Historian, read from its `Runtime` database, with their

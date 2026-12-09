@@ -1,18 +1,18 @@
 import { Body, Controller, Delete, Get, Path, Post, Put, Query, Request, Route, SuccessResponse, Tags } from 'tsoa';
 
-import {
+import type {
   ConfigurationWorkflowCommandDTO,
   ConfigurationWorkflowDTO,
   WorkflowPreviewResultDTO
 } from '../../../shared/model/api/configuration-workflow.model';
-import { WorkflowRunDetailDTO, WorkflowRunDTO } from '../../../shared/model/api/workflow-run.model';
-import { GetUserInfo, Instant, Page } from '../../../shared/model/common/types';
-import { WorkflowRunSearchParam, WorkflowRunStatus, WorkflowRunTriggerType } from '../../../shared/model/domain/workflow-run.model';
+import type { WorkflowRunDetailDTO, WorkflowRunDTO } from '../../../shared/model/api/workflow-run.model';
+import type { GetUserInfo, Instant, Page } from '../../../shared/model/common/types';
+import type { WorkflowRunSearchParam, WorkflowRunStatus, WorkflowRunTriggerType } from '../../../shared/model/domain/workflow-run.model';
 
-import { ConfigurationWorkflowEntity } from '../../model/configuration-workflow.model';
-import { WorkflowRunEntity } from '../../model/workflow-run.model';
+import type { ConfigurationWorkflowEntity } from '../../model/configuration-workflow.model';
+import type { WorkflowRunEntity } from '../../model/workflow-run.model';
 import { toScanModeDTO } from '../../service/scan-mode.service';
-import { CustomExpressRequest } from '../express';
+import type { CustomExpressRequest } from '../express';
 
 export function toConfigurationWorkflowDTO(entity: ConfigurationWorkflowEntity, getUserInfo: GetUserInfo): ConfigurationWorkflowDTO {
   return {

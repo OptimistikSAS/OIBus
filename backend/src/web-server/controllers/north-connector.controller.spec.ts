@@ -1,19 +1,20 @@
 import assert from 'node:assert/strict';
 import { before, beforeEach, describe, it, mock } from 'node:test';
 
-import { NorthConnectorCommandDTO } from '../../../shared/model/api/north-connector.model';
-import { StandardTransformerDTO, TransformerDTOWithOptions } from '../../../shared/model/api/transformer.model';
-import { OIBusNorthType } from '../../../shared/model/connector/north-manifest.model';
-import { CacheContentUpdateCommand, CacheSearchResult, FileCacheContent } from '../../../shared/model/domain/engine.model';
-import { ServerIdentity, ServerTrustState } from '../../../shared/model/domain/server-identity.model';
+import type { NorthConnectorCommandDTO } from '../../../shared/model/api/north-connector.model';
+import type { StandardTransformerDTO, TransformerDTOWithOptions } from '../../../shared/model/api/transformer.model';
+import type { OIBusNorthType } from '../../../shared/model/connector/north-manifest.model';
+import type { CacheContentUpdateCommand, CacheSearchResult, FileCacheContent } from '../../../shared/model/domain/engine.model';
+import type { ServerIdentity, ServerTrustState } from '../../../shared/model/domain/server-identity.model';
 
 import { OIBusTestingError, OIBusValidationError } from '../../model/types';
 import type NorthService from '../../service/north.service';
 import type OIBusService from '../../service/oibus.service';
 import type UserService from '../../service/user.service';
 import testData from '../../tests/utils/test-data';
-import { createMock, createMockServices, fixTsoaModuleResolution, Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
-import { CustomExpressRequest } from '../express';
+import type { Mocked } from '../../tests/utils/test-utils';
+import { createMock, createMockServices, fixTsoaModuleResolution, mockModule, reloadModule } from '../../tests/utils/test-utils';
+import type { CustomExpressRequest } from '../express';
 import type { NorthConnectorController as NorthConnectorControllerShape } from './north-connector.controller';
 
 const nodeRequire = require;

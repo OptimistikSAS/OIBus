@@ -1,4 +1,4 @@
-import { Knex } from 'knex';
+import type { Knex } from 'knex';
 
 const METRICS_HISTORY_SEQUENCE_TABLE = 'metrics_history_sequence';
 const ENGINE_METRICS_HISTORY_TABLE = 'engine_metrics_history';

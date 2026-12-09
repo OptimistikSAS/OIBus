@@ -1,7 +1,8 @@
 import { HttpProxyAgent } from 'http-proxy-agent';
 import { HttpsProxyAgent } from 'https-proxy-agent';
 
-import { DEFAULT_PROXY_SETTINGS, getApplicableProxyKeys, isValidProxyUrl, ProxySettings } from '../../shared/model/connector/proxy.model';
+import type { ProxySettings } from '../../shared/model/connector/proxy.model';
+import { DEFAULT_PROXY_SETTINGS, getApplicableProxyKeys, isValidProxyUrl } from '../../shared/model/connector/proxy.model';
 
 import { encryptionService } from './encryption.service';
 import type { ReqProxyOptions } from './http-request.utils';

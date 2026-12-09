@@ -1,7 +1,8 @@
-import { TransformerRecordListToOpcuaSettings } from '../../../shared/model/connector/transformer-settings.model';
+import type { TransformerRecordListToOpcuaSettings } from '../../../shared/model/connector/transformer-settings.model';
 
-import { OIBusOPCUAValue } from '../connector-types.model';
-import { readPointId, readValue, Row } from './point-record';
+import type { OIBusOPCUAValue } from '../connector-types.model';
+import type { Row } from './point-record';
+import { readPointId, readValue } from './point-record';
 
 /** Where the OPCUA values are read, and the node of each point */
 export type OPCUAMappingSettings = Pick<TransformerRecordListToOpcuaSettings, 'pointIdColumn' | 'valueColumn' | 'mapping'>;

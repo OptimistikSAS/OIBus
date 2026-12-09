@@ -1,9 +1,9 @@
-import { OIBusNorthType } from '../../shared/model/connector/north-manifest.model';
-import { NorthSettings } from '../../shared/model/connector/north-settings.model';
+import type { OIBusNorthType } from '../../shared/model/connector/north-manifest.model';
+import type { NorthSettings } from '../../shared/model/connector/north-settings.model';
 
-import { ScanMode } from './scan-mode.model';
-import { NorthTransformerWithOptions } from './transformer.model';
-import { BaseEntity } from './types';
+import type { ScanMode } from './scan-mode.model';
+import type { NorthTransformerWithOptions } from './transformer.model';
+import type { BaseEntity } from './types';
 
 export interface NorthConnectorEntityLight extends BaseEntity {
   name: string;

@@ -1,4 +1,4 @@
-import { TransformerManifest } from '../../../../shared/model/connector/transformer-manifest.model';
+import type { TransformerManifest } from '../../../../shared/model/connector/transformer-manifest.model';
 
 /**
  * Publishes the records whose point is mapped to a topic: the payload is the record without its point column (as JSON),

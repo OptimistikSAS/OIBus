@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
 
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 
 import { emptyDatabase, initDatabase } from '../../tests/utils/database-utils';
 import SouthCacheRepository from './south-cache.repository';

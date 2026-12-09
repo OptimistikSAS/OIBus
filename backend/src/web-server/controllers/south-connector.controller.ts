@@ -17,9 +17,9 @@ import {
   UploadedFile
 } from 'tsoa';
 
-import { ConfigurationWorkflowCommandDTO, WorkflowPreviewResultDTO } from '../../../shared/model/api/configuration-workflow.model';
-import { ServerTrustStateDTO, TrustServerIdentityCommandDTO } from '../../../shared/model/api/server-identity.model';
-import {
+import type { ConfigurationWorkflowCommandDTO, WorkflowPreviewResultDTO } from '../../../shared/model/api/configuration-workflow.model';
+import type { ServerTrustStateDTO, TrustServerIdentityCommandDTO } from '../../../shared/model/api/server-identity.model';
+import type {
   SouthConnectorCommandBodyDTO,
   SouthConnectorCommandDTO,
   SouthConnectorDTO,
@@ -34,24 +34,20 @@ import {
   SouthItemGroupDTO,
   SouthItemLastValueResponse
 } from '../../../shared/model/api/south-connector.model';
-import { OIBusRecord } from '../../../shared/model/common/content.model';
-import { Page } from '../../../shared/model/common/types';
-import { OIBusSouthType, SouthConnectorManifest, SouthType } from '../../../shared/model/connector/south-manifest.model';
-import { SouthItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
-import { OIBusConnectionTestResult, SouthConnectorMetrics } from '../../../shared/model/domain/engine.model';
-import { PresentedServerIdentity } from '../../../shared/model/domain/server-identity.model';
-import { SouthConnectorItemSearchParam, SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
+import type { OIBusRecord } from '../../../shared/model/common/content.model';
+import type { Page } from '../../../shared/model/common/types';
+import type { OIBusSouthType, SouthConnectorManifest, SouthType } from '../../../shared/model/connector/south-manifest.model';
+import type { SouthItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
+import type { OIBusConnectionTestResult, SouthConnectorMetrics } from '../../../shared/model/domain/engine.model';
+import type { PresentedServerIdentity } from '../../../shared/model/domain/server-identity.model';
+import type { SouthConnectorItemSearchParam, SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
 
 import { OIBusTestingError, OIBusValidationError } from '../../model/types';
 import { toServerTrustStateDTO } from '../../service/server-trust.utils';
-import SouthService, {
-  toSouthConnectorDTO,
-  toSouthConnectorItemDTO,
-  toSouthConnectorListDTO,
-  toSouthItemGroupDTO
-} from '../../service/south.service';
+import type SouthService from '../../service/south.service';
+import { toSouthConnectorDTO, toSouthConnectorItemDTO, toSouthConnectorListDTO, toSouthItemGroupDTO } from '../../service/south.service';
 import { itemToFlattenedCSV } from '../../service/utils';
-import { CustomExpressRequest } from '../express';
+import type { CustomExpressRequest } from '../express';
 
 /**
  * @interface SouthItemTestRequest

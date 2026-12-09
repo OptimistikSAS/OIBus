@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import { BlockList, isIPv4 } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import Stream from 'node:stream';
+import type Stream from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
 import cronparser from 'cron-parser';
@@ -15,22 +15,24 @@ import csv from 'papaparse';
 import yauzl from 'yauzl';
 import yazl from 'yazl';
 
-import { EngineSettingsDTO, OIBusInfo } from '../../shared/model/api/engine.model';
-import { HistoryQueryItemDTO } from '../../shared/model/api/history-query.model';
-import { ValidatedCronExpression } from '../../shared/model/api/scan-mode.model';
-import { SouthConnectorItemDTO } from '../../shared/model/api/south-connector.model';
-import { CsvCharacter, DateTimeType, Instant, Interval, Timezone } from '../../shared/model/common/types';
-import { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
-import { OIBusSouthType, SOUTH_SINGLE_ITEMS } from '../../shared/model/connector/south-manifest.model';
-import { SouthFolderScannerItemSettings, SouthItemSettings } from '../../shared/model/connector/south-settings.model';
+import type { EngineSettingsDTO, OIBusInfo } from '../../shared/model/api/engine.model';
+import type { HistoryQueryItemDTO } from '../../shared/model/api/history-query.model';
+import type { ValidatedCronExpression } from '../../shared/model/api/scan-mode.model';
+import type { SouthConnectorItemDTO } from '../../shared/model/api/south-connector.model';
+import type { CsvCharacter, DateTimeType, Instant, Interval, Timezone } from '../../shared/model/common/types';
+import type { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
+import type { OIBusSouthType } from '../../shared/model/connector/south-manifest.model';
+import { SOUTH_SINGLE_ITEMS } from '../../shared/model/connector/south-manifest.model';
+import type { SouthFolderScannerItemSettings, SouthItemSettings } from '../../shared/model/connector/south-settings.model';
 import { getAllowedAddressFamily } from '../../shared/model/domain/engine.model';
-import { SouthHistoryRecoveryStrategy } from '../../shared/model/domain/south-connector.model';
+import type { SouthHistoryRecoveryStrategy } from '../../shared/model/domain/south-connector.model';
 
-import { CacheMetadataSource, OIBusError } from '../model/engine.model';
+import type { CacheMetadataSource } from '../model/engine.model';
+import { OIBusError } from '../model/engine.model';
 import type { ILogger } from '../model/logger.model';
-import { OIBusInitConfig } from '../model/oibus-init-config.model';
-import { ScanMode } from '../model/scan-mode.model';
-import { SouthConnectorItemEntity, SouthItemGroupEntity, SouthItemGroupEntityLight } from '../model/south-connector.model';
+import type { OIBusInitConfig } from '../model/oibus-init-config.model';
+import type { ScanMode } from '../model/scan-mode.model';
+import type { SouthConnectorItemEntity, SouthItemGroupEntity, SouthItemGroupEntityLight } from '../model/south-connector.model';
 import { NotFoundError, OIBusValidationError } from '../model/types';
 
 /**

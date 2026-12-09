@@ -1,15 +1,14 @@
 import { DateTime } from 'luxon';
 
-import { Instant } from '../../../shared/model/common/types';
-import { NorthSettings } from '../../../shared/model/connector/north-settings.model';
-import { CacheMetadata, NorthConnectorMetrics } from '../../../shared/model/domain/engine.model';
+import type { Instant } from '../../../shared/model/common/types';
+import type { NorthSettings } from '../../../shared/model/connector/north-settings.model';
+import type { CacheMetadata, NorthConnectorMetrics } from '../../../shared/model/domain/engine.model';
 
-import { CacheSize } from '../../model/engine.model';
-import { NorthPeriodCounters } from '../../model/metrics-history.model';
-import NorthConnector from '../../north/north-connector';
-import NorthConnectorMetricsRepository, {
-  PersistedNorthConnectorMetrics
-} from '../../repository/metrics/north-connector-metrics.repository';
+import type { CacheSize } from '../../model/engine.model';
+import type { NorthPeriodCounters } from '../../model/metrics-history.model';
+import type NorthConnector from '../../north/north-connector';
+import type NorthConnectorMetricsRepository from '../../repository/metrics/north-connector-metrics.repository';
+import type { PersistedNorthConnectorMetrics } from '../../repository/metrics/north-connector-metrics.repository';
 import ConnectionTracker from './connection-tracker';
 import { applyNorthCacheContentSize, applyNorthConnect, applyNorthRunEnd, applyNorthRunStart } from './north-metrics-accumulator';
 import NorthPeriodAccumulator from './north-period-accumulator';
@@ -36,10 +35,12 @@ export default class NorthConnectorMetricsService {
   private readonly sends = new NorthPeriodAccumulator();
   private readonly connections = new ConnectionTracker();
 
-  constructor(
-    private readonly northConnector: NorthConnector<NorthSettings>,
-    private readonly northConnectorMetricsRepository: NorthConnectorMetricsRepository
-  ) {
+  private readonly northConnector: NorthConnector<NorthSettings>;
+  private readonly northConnectorMetricsRepository: NorthConnectorMetricsRepository;
+
+  constructor(northConnector: NorthConnector<NorthSettings>, northConnectorMetricsRepository: NorthConnectorMetricsRepository) {
+    this.northConnector = northConnector;
+    this.northConnectorMetricsRepository = northConnectorMetricsRepository;
     this.initMetrics();
     this.northConnector.metricsEvent.on('cache-size', this.onCacheSize);
     this.northConnector.metricsEvent.on('cache-content-size', this.onCacheContentSize);

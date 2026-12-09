@@ -4,15 +4,15 @@ import perfHooks, { type ELDHistogram, type EventLoopUtilization, type Performan
 
 import { DateTime } from 'luxon';
 
-import DataStreamEngine from '../../engine/data-stream-engine';
-import { EngineMetricsPeriod } from '../../model/metrics-history.model';
-import { Instant } from '../../model/types';
-import OIAnalyticsCommandRepository from '../../repository/config/oianalytics-command.repository';
-import OIAnalyticsMessageRepository from '../../repository/config/oianalytics-message.repository';
-import OIAnalyticsRegistrationRepository from '../../repository/config/oianalytics-registration.repository';
-import MetricsHistoryRepository from '../../repository/metrics/metrics-history.repository';
+import type DataStreamEngine from '../../engine/data-stream-engine';
+import type { EngineMetricsPeriod } from '../../model/metrics-history.model';
+import type { Instant } from '../../model/types';
+import type OIAnalyticsCommandRepository from '../../repository/config/oianalytics-command.repository';
+import type OIAnalyticsMessageRepository from '../../repository/config/oianalytics-message.repository';
+import type OIAnalyticsRegistrationRepository from '../../repository/config/oianalytics-registration.repository';
+import type MetricsHistoryRepository from '../../repository/metrics/metrics-history.repository';
 import { loggerService } from '../logger/logger.service';
-import OIAnalyticsClient from '../oia/oianalytics-client.service';
+import type OIAnalyticsClient from '../oia/oianalytics-client.service';
 
 /** Length of a period of the connector metrics */
 const CONNECTOR_PERIOD_MINUTES = 1;
@@ -102,12 +102,22 @@ export default class MetricsHistoryService {
   // Writes the periods in progress when the process exits without stopping the history (a restart of OIBus)
   private readonly onExit = () => this.stop();
 
+  private readonly metricsHistoryRepository: MetricsHistoryRepository;
+  private readonly engine: DataStreamEngine;
+  private readonly oIAnalytics: MetricsHistoryOIAnalytics;
+  private readonly paths: MetricsHistoryPaths;
+
   constructor(
-    private readonly metricsHistoryRepository: MetricsHistoryRepository,
-    private readonly engine: DataStreamEngine,
-    private readonly oIAnalytics: MetricsHistoryOIAnalytics,
-    private readonly paths: MetricsHistoryPaths
-  ) {}
+    metricsHistoryRepository: MetricsHistoryRepository,
+    engine: DataStreamEngine,
+    oIAnalytics: MetricsHistoryOIAnalytics,
+    paths: MetricsHistoryPaths
+  ) {
+    this.metricsHistoryRepository = metricsHistoryRepository;
+    this.engine = engine;
+    this.oIAnalytics = oIAnalytics;
+    this.paths = paths;
+  }
 
   start(): void {
     this.stop();

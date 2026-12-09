@@ -2,9 +2,9 @@ import { setImmediate } from 'node:timers/promises';
 
 import { DateTime } from 'luxon';
 
-import AuditRepository from '../repository/config/audit.repository';
-import EngineRepository from '../repository/config/engine.repository';
-import MetricsHistoryRepository from '../repository/metrics/metrics-history.repository';
+import type AuditRepository from '../repository/config/audit.repository';
+import type EngineRepository from '../repository/config/engine.repository';
+import type MetricsHistoryRepository from '../repository/metrics/metrics-history.repository';
 import { loggerService } from './logger/logger.service';
 
 const CLEAN_UP_INTERVAL = 3600 * 1000; // Every hour, matching CleanupService's cadence
@@ -21,11 +21,15 @@ export default class RetentionCleanupService {
   private running: Promise<void> | null = null;
   private stopping = false;
 
-  constructor(
-    private readonly auditRepository: AuditRepository,
-    private readonly metricsHistoryRepository: MetricsHistoryRepository,
-    private readonly engineRepository: EngineRepository
-  ) {}
+  private readonly auditRepository: AuditRepository;
+  private readonly metricsHistoryRepository: MetricsHistoryRepository;
+  private readonly engineRepository: EngineRepository;
+
+  constructor(auditRepository: AuditRepository, metricsHistoryRepository: MetricsHistoryRepository, engineRepository: EngineRepository) {
+    this.auditRepository = auditRepository;
+    this.metricsHistoryRepository = metricsHistoryRepository;
+    this.engineRepository = engineRepository;
+  }
 
   start(): Promise<void> {
     this.stopping = false;

@@ -1,9 +1,9 @@
 import { isDeepStrictEqual } from 'node:util';
 
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 import { DateTime } from 'luxon';
 
-import {
+import type {
   SouthConnectorCommandDTO,
   SouthConnectorItemCommandDTO,
   SouthConnectorItemDTO,
@@ -18,13 +18,9 @@ import {
   SouthItemLastValueResponse
 } from '../../shared/model/api/south-connector.model';
 // South imports
-import {
-  IOT_FAMILY_SOUTH_TYPES,
-  OIBusSouthType,
-  SOUTH_SINGLE_ITEMS,
-  SouthConnectorManifest
-} from '../../shared/model/connector/south-manifest.model';
-import {
+import type { OIBusSouthType, SouthConnectorManifest } from '../../shared/model/connector/south-manifest.model';
+import { IOT_FAMILY_SOUTH_TYPES, SOUTH_SINGLE_ITEMS } from '../../shared/model/connector/south-manifest.model';
+import type {
   SouthCachingStrategy,
   SouthConnectorItemQueryResult,
   SouthConnectorItemSearchParam,
@@ -38,17 +34,22 @@ import { encryptionService } from './encryption.service';
 import { southManifestList } from './south-manifests';
 export { southManifestList } from './south-manifests';
 
-import { OIBusContent, OIBusRecord } from '../../shared/model/common/content.model';
-import { GetUserInfo, Page } from '../../shared/model/common/types';
-import { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
-import { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
-import { OIBusConnectionTestResult, SouthConnectorMetrics } from '../../shared/model/domain/engine.model';
-import { PresentedServerIdentity, ServerIdentity, ServerTrust, ServerTrustState } from '../../shared/model/domain/server-identity.model';
+import type { OIBusContent, OIBusRecord } from '../../shared/model/common/content.model';
+import type { GetUserInfo, Page } from '../../shared/model/common/types';
+import type { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
+import type { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
+import type { OIBusConnectionTestResult, SouthConnectorMetrics } from '../../shared/model/domain/engine.model';
+import type {
+  PresentedServerIdentity,
+  ServerIdentity,
+  ServerTrust,
+  ServerTrustState
+} from '../../shared/model/domain/server-identity.model';
 
 import type DataStreamEngine from '../engine/data-stream-engine';
-import { ConfigurationWorkflowSouthCommand } from '../model/configuration-workflow.model';
-import { ScanMode } from '../model/scan-mode.model';
-import {
+import type { ConfigurationWorkflowSouthCommand } from '../model/configuration-workflow.model';
+import type { ScanMode } from '../model/scan-mode.model';
+import type {
   SouthConnectorEntity,
   SouthConnectorEntityLight,
   SouthConnectorItemEntity,
@@ -58,17 +59,17 @@ import {
   SouthItemGroupEntityLight
 } from '../model/south-connector.model';
 import { NotFoundError, OIBusValidationError } from '../model/types';
-import SouthCacheRepository from '../repository/cache/south-cache.repository';
-import NorthConnectorRepository from '../repository/config/north-connector.repository';
-import OIAnalyticsRegistrationRepository from '../repository/config/oianalytics-registration.repository';
-import ScanModeRepository from '../repository/config/scan-mode.repository';
-import SouthConnectorRepository from '../repository/config/south-connector.repository';
-import SouthItemGroupRepository from '../repository/config/south-item-group.repository';
-import LogRepository from '../repository/logs/log.repository';
-import SouthConnectorMetricsRepository from '../repository/metrics/south-connector-metrics.repository';
+import type SouthCacheRepository from '../repository/cache/south-cache.repository';
+import type NorthConnectorRepository from '../repository/config/north-connector.repository';
+import type OIAnalyticsRegistrationRepository from '../repository/config/oianalytics-registration.repository';
+import type ScanModeRepository from '../repository/config/scan-mode.repository';
+import type SouthConnectorRepository from '../repository/config/south-connector.repository';
+import type SouthItemGroupRepository from '../repository/config/south-item-group.repository';
+import type LogRepository from '../repository/logs/log.repository';
+import type SouthConnectorMetricsRepository from '../repository/metrics/south-connector-metrics.repository';
 import { toExploreError } from '../south/explore-error';
 import { buildSouth } from '../south/south-connector-factory';
-import JoiValidator from '../web-server/controllers/validators/joi.validator';
+import type JoiValidator from '../web-server/controllers/validators/joi.validator';
 import type CertificateService from './certificate.service';
 import {
   checkAddedFields,
@@ -95,28 +96,59 @@ import { toSouthConnectorItemDTO } from './south-connector-dto.utils';
 import SouthExploreSessionManager from './south-explore-session-manager';
 import type TransformerService from './transformer.service';
 import { checkGroups, checkScanMode, parseCsvImport, stringToBoolean } from './utils';
-import { sameFingerprint, TrustedStoreEntry } from './utils-server-identity';
+import type { TrustedStoreEntry } from './utils-server-identity';
+import { sameFingerprint } from './utils-server-identity';
 
 export default class SouthService {
   private readonly exploreSessionManager = new SouthExploreSessionManager();
 
+  private readonly validator: JoiValidator;
+  private readonly southConnectorRepository: SouthConnectorRepository;
+  private readonly logRepository: LogRepository;
+  private readonly southMetricsRepository: SouthConnectorMetricsRepository;
+  private readonly southCacheRepository: SouthCacheRepository;
+  private readonly scanModeRepository: ScanModeRepository;
+  private readonly oIAnalyticsRegistrationRepository: OIAnalyticsRegistrationRepository;
+  private readonly certificateService: CertificateService;
+  private readonly oIAnalyticsMessageService: OIAnalyticsMessageService;
+  private readonly engine: DataStreamEngine;
+  private readonly southItemGroupRepository: SouthItemGroupRepository;
+  private readonly transformerService: TransformerService;
+  private readonly northConnectorRepository: NorthConnectorRepository;
+  private readonly database: Database;
+
   constructor(
-    private readonly validator: JoiValidator,
-    private readonly southConnectorRepository: SouthConnectorRepository,
-    private readonly logRepository: LogRepository,
-    private readonly southMetricsRepository: SouthConnectorMetricsRepository,
-    private readonly southCacheRepository: SouthCacheRepository,
-    private readonly scanModeRepository: ScanModeRepository,
-    private readonly oIAnalyticsRegistrationRepository: OIAnalyticsRegistrationRepository,
-    private readonly certificateService: CertificateService,
-    private readonly oIAnalyticsMessageService: OIAnalyticsMessageService,
-    private readonly engine: DataStreamEngine,
-    private readonly southItemGroupRepository: SouthItemGroupRepository,
-    private readonly transformerService: TransformerService,
-    private readonly northConnectorRepository: NorthConnectorRepository,
+    validator: JoiValidator,
+    southConnectorRepository: SouthConnectorRepository,
+    logRepository: LogRepository,
+    southMetricsRepository: SouthConnectorMetricsRepository,
+    southCacheRepository: SouthCacheRepository,
+    scanModeRepository: ScanModeRepository,
+    oIAnalyticsRegistrationRepository: OIAnalyticsRegistrationRepository,
+    certificateService: CertificateService,
+    oIAnalyticsMessageService: OIAnalyticsMessageService,
+    engine: DataStreamEngine,
+    southItemGroupRepository: SouthItemGroupRepository,
+    transformerService: TransformerService,
+    northConnectorRepository: NorthConnectorRepository,
     /** The configuration database, to save items and the north transformers attached along with them in one transaction */
-    private readonly database: Database
-  ) {}
+    database: Database
+  ) {
+    this.validator = validator;
+    this.southConnectorRepository = southConnectorRepository;
+    this.logRepository = logRepository;
+    this.southMetricsRepository = southMetricsRepository;
+    this.southCacheRepository = southCacheRepository;
+    this.scanModeRepository = scanModeRepository;
+    this.oIAnalyticsRegistrationRepository = oIAnalyticsRegistrationRepository;
+    this.certificateService = certificateService;
+    this.oIAnalyticsMessageService = oIAnalyticsMessageService;
+    this.engine = engine;
+    this.southItemGroupRepository = southItemGroupRepository;
+    this.transformerService = transformerService;
+    this.northConnectorRepository = northConnectorRepository;
+    this.database = database;
+  }
 
   listManifest(): Array<SouthConnectorManifest> {
     return southManifestList;

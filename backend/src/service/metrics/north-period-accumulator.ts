@@ -1,6 +1,6 @@
 import { DateTime } from 'luxon';
 
-import { NorthPeriodCounters } from '../../model/metrics-history.model';
+import type { NorthPeriodCounters } from '../../model/metrics-history.model';
 import type { NorthMetricsEvents } from '../../north/north-connector';
 
 /** What a North sent during a period of the metrics history (its connections are followed apart) */

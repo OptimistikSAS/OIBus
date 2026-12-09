@@ -1,4 +1,4 @@
-import { SouthExploreErrorKind } from '../../shared/model/domain/south-connector.model';
+import type { SouthExploreErrorKind } from '../../shared/model/domain/south-connector.model';
 
 import { OIBusExploreError } from '../model/types';
 import { getErrorMessage } from '../service/utils';

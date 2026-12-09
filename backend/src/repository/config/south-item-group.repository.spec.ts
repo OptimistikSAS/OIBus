@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it, mock } from 'node:test';
 
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 
-import { SouthItemGroupCommand } from '../../model/south-connector.model';
-import AuditService from '../../service/audit.service';
+import type { SouthItemGroupCommand } from '../../model/south-connector.model';
+import type AuditService from '../../service/audit.service';
 import { emptyDatabase, initDatabase } from '../../tests/utils/database-utils';
 import testData from '../../tests/utils/test-data';
-import { createAuditServiceMock, Mocked } from '../../tests/utils/test-utils';
+import type { Mocked } from '../../tests/utils/test-utils';
+import { createAuditServiceMock } from '../../tests/utils/test-utils';
 import SouthConnectorRepository from './south-connector.repository';
 import SouthItemGroupRepository, { toSouthItemGroup } from './south-item-group.repository';
 

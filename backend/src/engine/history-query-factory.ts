@@ -1,19 +1,19 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { OIBusContent } from '../../shared/model/common/content.model';
-import { OIBusNorthType } from '../../shared/model/connector/north-manifest.model';
-import { NorthSettings } from '../../shared/model/connector/north-settings.model';
-import { OIBusSouthType } from '../../shared/model/connector/south-manifest.model';
-import { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
+import type { OIBusContent } from '../../shared/model/common/content.model';
+import type { OIBusNorthType } from '../../shared/model/connector/north-manifest.model';
+import type { NorthSettings } from '../../shared/model/connector/north-settings.model';
+import type { OIBusSouthType } from '../../shared/model/connector/south-manifest.model';
+import type { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
 
 import { CONTENT_FOLDER, METADATA_FOLDER } from '../model/engine.model';
-import { HistoryQueryEntity, HistoryQueryItemEntity } from '../model/histor-query.model';
-import { SouthConnectorItemEntity } from '../model/south-connector.model';
-import { Instant } from '../model/types';
+import type { HistoryQueryEntity, HistoryQueryItemEntity } from '../model/histor-query.model';
+import type { SouthConnectorItemEntity } from '../model/south-connector.model';
+import type { Instant } from '../model/types';
 import { buildNorth } from '../north/north-connector-factory';
-import SouthCacheRepository from '../repository/cache/south-cache.repository';
-import OIAnalyticsRegistrationRepository from '../repository/config/oianalytics-registration.repository';
+import type SouthCacheRepository from '../repository/cache/south-cache.repository';
+import type OIAnalyticsRegistrationRepository from '../repository/config/oianalytics-registration.repository';
 import CacheService from '../service/cache/cache.service';
 import type CertificateService from '../service/certificate.service';
 import { loggerService } from '../service/logger/logger.service';

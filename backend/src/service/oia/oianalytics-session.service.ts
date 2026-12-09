@@ -1,13 +1,12 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { OIBusObjectAttribute } from '../../../shared/model/connector/form.model';
-import { SouthItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
-import { CommandPermission } from '../../../shared/model/domain/engine.model';
-import { COMMAND_REQUIRED_PERMISSIONS, OIBusCommandType } from '../../../shared/model/oia/command.model';
-import {
-  OIBUS_INTERACTIVE_SESSION_REQUEST_REQUIRED_COMMANDS,
-  OIBUS_SERVER_TRUST_TARGET_COMMANDS,
+import type { OIBusObjectAttribute } from '../../../shared/model/connector/form.model';
+import type { SouthItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
+import type { CommandPermission } from '../../../shared/model/domain/engine.model';
+import type { OIBusCommandType } from '../../../shared/model/oia/command.model';
+import { COMMAND_REQUIRED_PERMISSIONS } from '../../../shared/model/oia/command.model';
+import type {
   OIBusBrowseRequestContent,
   OIBusCloseExploreRequestContent,
   OIBusGetServerTrustRequestContent,
@@ -21,9 +20,13 @@ import {
   OIBusTestSouthItemRequestContent,
   OIBusTrustServerIdentityRequestContent
 } from '../../../shared/model/oia/interactive-session.model';
+import {
+  OIBUS_INTERACTIVE_SESSION_REQUEST_REQUIRED_COMMANDS,
+  OIBUS_SERVER_TRUST_TARGET_COMMANDS
+} from '../../../shared/model/oia/interactive-session.model';
 
 import type { ILogger } from '../../model/logger.model';
-import { OIAnalyticsRegistration } from '../../model/oianalytics-registration.model';
+import type { OIAnalyticsRegistration } from '../../model/oianalytics-registration.model';
 import type ConfigurationWorkflowRunService from '../configuration-workflow-run.service';
 import { encryptionService } from '../encryption.service';
 import type HistoryQueryService from '../history-query.service';
@@ -80,16 +83,34 @@ const COMMAND_PERMISSION_LABELS: Readonly<Record<CommandPermission, string>> = {
 export default class OIAnalyticsSessionService {
   private readonly sessions = new Map<string, InteractiveSession>();
 
+  private oIAnalyticsRegistrationService: OIAnalyticsRegistrationService;
+  private oIAnalyticsClient: OIAnalyticsClient;
+  private southService: SouthService;
+  private northService: NorthService;
+  private historyQueryService: HistoryQueryService;
+  private configurationWorkflowRunService: ConfigurationWorkflowRunService;
+  private logger: ILogger;
+  private tmpFolder: string;
+
   constructor(
-    private oIAnalyticsRegistrationService: OIAnalyticsRegistrationService,
-    private oIAnalyticsClient: OIAnalyticsClient,
-    private southService: SouthService,
-    private northService: NorthService,
-    private historyQueryService: HistoryQueryService,
-    private configurationWorkflowRunService: ConfigurationWorkflowRunService,
-    private logger: ILogger,
-    private tmpFolder: string
-  ) {}
+    oIAnalyticsRegistrationService: OIAnalyticsRegistrationService,
+    oIAnalyticsClient: OIAnalyticsClient,
+    southService: SouthService,
+    northService: NorthService,
+    historyQueryService: HistoryQueryService,
+    configurationWorkflowRunService: ConfigurationWorkflowRunService,
+    logger: ILogger,
+    tmpFolder: string
+  ) {
+    this.oIAnalyticsRegistrationService = oIAnalyticsRegistrationService;
+    this.oIAnalyticsClient = oIAnalyticsClient;
+    this.southService = southService;
+    this.northService = northService;
+    this.historyQueryService = historyQueryService;
+    this.configurationWorkflowRunService = configurationWorkflowRunService;
+    this.logger = logger;
+    this.tmpFolder = tmpFolder;
+  }
 
   setLogger(logger: ILogger): void {
     this.logger = logger;

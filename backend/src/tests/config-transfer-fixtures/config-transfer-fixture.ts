@@ -1,8 +1,8 @@
 import path from 'node:path';
 
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 
-import { ConfigExportDTO, OIBusConfigurationDTO } from '../../../shared/model/oia/config-transfer.model';
+import type { ConfigExportDTO, OIBusConfigurationDTO } from '../../../shared/model/oia/config-transfer.model';
 
 import CertificateRepository from '../../repository/config/certificate.repository';
 import ConfigurationWorkflowRepository from '../../repository/config/configuration-workflow.repository';
@@ -16,7 +16,7 @@ import TransformerRepository from '../../repository/config/transformer.repositor
 import UserRepository from '../../repository/config/user.repository';
 import ConfigTransferService from '../../service/config-transfer/config-transfer.service';
 import ConfigTransferBuilderService from '../../service/config-transfer/config-transfer-builder.service';
-import OIAnalyticsRegistrationService from '../../service/oia/oianalytics-registration.service';
+import type OIAnalyticsRegistrationService from '../../service/oia/oianalytics-registration.service';
 import { createAuditServiceMock } from '../utils/test-utils';
 
 /**

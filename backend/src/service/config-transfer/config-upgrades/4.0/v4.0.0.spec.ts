@@ -5,7 +5,7 @@ import { describe, it } from 'node:test';
 
 import { CONFIG_TRANSFER_FIXTURES_DIR } from '../../../../tests/config-transfer-fixtures/config-transfer-fixture';
 import { createTestCertificate } from '../../../../tests/utils/certificate-utils';
-import { JsonObject } from '../config-upgrade';
+import type { JsonObject } from '../config-upgrade';
 import {
   addFolderMaxSizes,
   buildRecordListToCsvOptions,

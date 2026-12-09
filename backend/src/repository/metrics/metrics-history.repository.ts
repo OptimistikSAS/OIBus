@@ -1,6 +1,6 @@
-import { Database, Statement } from 'better-sqlite3';
+import type { Database, Statement } from 'better-sqlite3';
 
-import {
+import type {
   EngineMetricsPeriod,
   HistoryQueryMetricsPeriod,
   LogCountsPeriod,
@@ -258,7 +258,10 @@ export default class MetricsHistoryRepository {
   private readonly historyQueryStatement: Statement;
   private readonly deleteStatements: Array<Statement>;
 
-  constructor(private readonly database: Database) {
+  private readonly database: Database;
+
+  constructor(database: Database) {
+    this.database = database;
     this.nextSeqStatement = database.prepare(
       `UPDATE ${METRICS_HISTORY_SEQUENCE_TABLE} SET value = value + 1 WHERE id = 1 RETURNING value;`
     );

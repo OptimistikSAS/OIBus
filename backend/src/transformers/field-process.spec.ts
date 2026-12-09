@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { FieldDatetimePrecision, FieldOperation } from '../../shared/model/connector/field-process.model';
+import type { FieldDatetimePrecision, FieldOperation } from '../../shared/model/connector/field-process.model';
 
 import type { ILogger } from '../model/logger.model';
 import { createMock } from '../tests/utils/test-utils';

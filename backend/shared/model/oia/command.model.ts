@@ -1,23 +1,28 @@
-import { CertificateCommandDTO, CertificateRevokeCommandDTO } from '../api/certificate.model';
-import { EngineGeneralCommandDTO, EngineLoggerCommandDTO, EngineProxyCommandDTO, EngineWebServerCommandDTO } from '../api/engine.model';
-import { HistoryQueryCommandDTO, HistoryQueryItemCommandDTO } from '../api/history-query.model';
-import { NorthConnectorCommandDTO } from '../api/north-connector.model';
-import { ScanModeCommandDTO } from '../api/scan-mode.model';
-import { SouthConnectorCommandDTO, SouthConnectorItemCommandDTO } from '../api/south-connector.model';
-import { CustomTransformerCommandDTO, TransformerTestRequest } from '../api/transformer.model';
-import { Instant } from '../common/types';
-import { OIBusSouthType } from '../connector/south-manifest.model';
-import { SouthItemSettings, SouthSettings } from '../connector/south-settings.model';
-import { CertificateFormat, CertificateKind, CertificatePurpose } from '../domain/certificate.model';
-import {
+import type { CertificateCommandDTO, CertificateRevokeCommandDTO } from '../api/certificate.model';
+import type {
+  EngineGeneralCommandDTO,
+  EngineLoggerCommandDTO,
+  EngineProxyCommandDTO,
+  EngineWebServerCommandDTO
+} from '../api/engine.model';
+import type { HistoryQueryCommandDTO, HistoryQueryItemCommandDTO } from '../api/history-query.model';
+import type { NorthConnectorCommandDTO } from '../api/north-connector.model';
+import type { ScanModeCommandDTO } from '../api/scan-mode.model';
+import type { SouthConnectorCommandDTO, SouthConnectorItemCommandDTO } from '../api/south-connector.model';
+import type { CustomTransformerCommandDTO, TransformerTestRequest } from '../api/transformer.model';
+import type { Instant } from '../common/types';
+import type { OIBusSouthType } from '../connector/south-manifest.model';
+import type { SouthItemSettings, SouthSettings } from '../connector/south-settings.model';
+import type { CertificateFormat, CertificateKind, CertificatePurpose } from '../domain/certificate.model';
+import type {
   CacheContentUpdateCommand,
   CacheSearchParam,
   CommandPermission,
   DataFolderType,
   RegistrationCommandPermissions
 } from '../domain/engine.model';
-import { HistoryQueryStatus } from '../domain/history-query.model';
-import { SouthConnectorItemTestingSettings } from '../domain/south-connector.model';
+import type { HistoryQueryStatus } from '../domain/history-query.model';
+import type { SouthConnectorItemTestingSettings } from '../domain/south-connector.model';
 
 /**
  * List of possible OIBus command types.

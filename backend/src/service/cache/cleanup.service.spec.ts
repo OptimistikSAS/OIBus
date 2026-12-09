@@ -6,12 +6,12 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
 import { DateTime } from 'luxon';
 
-import { NorthSettings } from '../../../shared/model/connector/north-settings.model';
-import { SouthItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
+import type { NorthSettings } from '../../../shared/model/connector/north-settings.model';
+import type { SouthItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
 
 import type DataStreamEngine from '../../engine/data-stream-engine';
-import { HistoryQueryEntity } from '../../model/histor-query.model';
-import { NorthConnectorEntity } from '../../model/north-connector.model';
+import type { HistoryQueryEntity } from '../../model/histor-query.model';
+import type { NorthConnectorEntity } from '../../model/north-connector.model';
 import type HistoryQueryRepository from '../../repository/config/history-query.repository';
 import type NorthConnectorRepository from '../../repository/config/north-connector.repository';
 import type OIAnalyticsCommandRepository from '../../repository/config/oianalytics-command.repository';
@@ -19,7 +19,8 @@ import type OIAnalyticsMessageRepository from '../../repository/config/oianalyti
 import type SouthConnectorRepository from '../../repository/config/south-connector.repository';
 import LoggerMock from '../../tests/__mocks__/service/logger/logger.mock';
 import testData from '../../tests/utils/test-data';
-import { createMock, Mocked } from '../../tests/utils/test-utils';
+import type { Mocked } from '../../tests/utils/test-utils';
+import { createMock } from '../../tests/utils/test-utils';
 import CleanupService from './cleanup.service';
 
 describe('CleanupService', () => {

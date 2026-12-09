@@ -3,9 +3,9 @@ import { describe, it } from 'node:test';
 
 import { DateTime } from 'luxon';
 
-import { ActivationWindow } from '../../shared/model/domain/scan-mode.model';
+import type { ActivationWindow } from '../../shared/model/domain/scan-mode.model';
 
-import { ScanMode } from '../model/scan-mode.model';
+import type { ScanMode } from '../model/scan-mode.model';
 import {
   hasScheduleChanged,
   intervalToMs,

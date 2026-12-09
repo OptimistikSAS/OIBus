@@ -1,4 +1,4 @@
-import { FieldNumberOperator, FieldOperation } from '../../../../../shared/model/connector/field-process.model';
+import type { FieldNumberOperator, FieldOperation } from '../../../../../shared/model/connector/field-process.model';
 
 /**
  * Up to 3.9, a field of a transformer was processed by a JavaScript expression on `value`. From 4.0, it is processed by
@@ -169,7 +169,11 @@ function readTemplate(source: string, start: number): [Token, number] {
 class Parser {
   private index = 0;
 
-  constructor(private readonly tokens: Array<Token>) {}
+  private readonly tokens: Array<Token>;
+
+  constructor(tokens: Array<Token>) {
+    this.tokens = tokens;
+  }
 
   parseExpression(): Node {
     let node = this.parseMultiplicative();

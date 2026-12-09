@@ -3,9 +3,10 @@ import { setImmediate } from 'node:timers/promises';
 import Database from 'better-sqlite3';
 import build from 'pino-abstract-transport';
 
-import { LOG_RETENTION_LEVELS, LogRetention } from '../../../shared/model/domain/logs.model';
+import type { LogRetention } from '../../../shared/model/domain/logs.model';
+import { LOG_RETENTION_LEVELS } from '../../../shared/model/domain/logs.model';
 
-import { PinoLog } from '../../model/logs.model';
+import type { PinoLog } from '../../model/logs.model';
 import LogRepository from '../../repository/logs/log.repository';
 
 // The logs are kept for their retention, but never more than this number: a burst of logs (e.g. trace logs kept a day)
@@ -38,7 +39,10 @@ class SqliteTransport {
   private pruneTimeout: NodeJS.Timeout | null = null;
   private readonly logsDatabase;
 
-  constructor(private readonly options: SqliteOptions) {
+  private readonly options: SqliteOptions;
+
+  constructor(options: SqliteOptions) {
+    this.options = options;
     this.logsDatabase = Database(this.options.filename);
     // WAL + 2s busy timeout: this DB is opened by two threads (the main thread
     // for UI search + the logger worker for writes).

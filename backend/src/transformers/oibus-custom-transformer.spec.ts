@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
 import { before, beforeEach, describe, it } from 'node:test';
 
-import { OIBusPointRecord } from '../../shared/model/common/content.model';
+import type { OIBusPointRecord } from '../../shared/model/common/content.model';
 
-import { CustomTransformer } from '../model/transformer.model';
+import type { CustomTransformer } from '../model/transformer.model';
 import type SandboxService from '../service/sandbox.service';
 import type * as Utils from '../service/utils';
 import PinoLogger from '../tests/__mocks__/service/logger/logger.mock';

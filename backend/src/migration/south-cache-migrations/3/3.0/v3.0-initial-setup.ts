@@ -1,4 +1,4 @@
-import { Knex } from 'knex';
+import type { Knex } from 'knex';
 
 const SOUTH_CACHE_TABLE = 'cache_history';
 

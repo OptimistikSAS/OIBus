@@ -6,7 +6,7 @@ import socketTransport from 'pino-socket';
 import { messageBuilderFactory } from 'pino-syslog/lib/rfc5424';
 import { buildOptions } from 'pino-syslog/lib/utils';
 
-import { PinoLog } from '../../model/logs.model';
+import type { PinoLog } from '../../model/logs.model';
 
 export interface SyslogTransportOptions {
   host: string;
@@ -37,7 +37,10 @@ class SyslogTransport {
   private readonly pid = process.pid;
   private socket: Writable | null = null;
 
-  constructor(private readonly options: SyslogTransportOptions) {
+  private readonly options: SyslogTransportOptions;
+
+  constructor(options: SyslogTransportOptions) {
+    this.options = options;
     const syslogOpts = buildOptions({ appname: toSyslogField(options.appName), newline: true, enablePipelining: false });
     this.formatMessage = messageBuilderFactory(syslogOpts);
   }

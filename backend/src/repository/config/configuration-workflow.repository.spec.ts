@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
 
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 
-import { ConfigurationWorkflowCommand } from '../../model/configuration-workflow.model';
-import AuditService from '../../service/audit.service';
+import type { ConfigurationWorkflowCommand } from '../../model/configuration-workflow.model';
+import type AuditService from '../../service/audit.service';
 import { emptyDatabase, initDatabase } from '../../tests/utils/database-utils';
 import testData from '../../tests/utils/test-data';
-import { createAuditServiceMock, Mocked } from '../../tests/utils/test-utils';
+import type { Mocked } from '../../tests/utils/test-utils';
+import { createAuditServiceMock } from '../../tests/utils/test-utils';
 import ConfigurationWorkflowRepository from './configuration-workflow.repository';
 
 const TEST_DB_PATH = 'src/tests/test-config-configuration-workflow.db';

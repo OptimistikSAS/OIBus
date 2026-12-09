@@ -1,14 +1,13 @@
 import Joi from 'joi';
 
-import { FieldProcessTestResultDTO } from '../../shared/model/api/transformer.model';
+import type { FieldProcessTestResultDTO } from '../../shared/model/api/transformer.model';
+import type { FieldOperation, RecordFieldValue } from '../../shared/model/connector/field-process.model';
 import {
   FIELD_CONVERT_TYPES,
   FIELD_DATETIME_PRECISIONS,
   FIELD_DATETIME_TYPES,
   FIELD_NUMBER_OPERATORS,
-  FIELD_OPERATION_TYPES,
-  FieldOperation,
-  RecordFieldValue
+  FIELD_OPERATION_TYPES
 } from '../../shared/model/connector/field-process.model';
 
 import { applyFieldOperations } from '../transformers/field-process';

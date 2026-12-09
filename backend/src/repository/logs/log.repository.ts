@@ -1,12 +1,12 @@
 import { setImmediate } from 'node:timers/promises';
 
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 import { DateTime } from 'luxon';
 
-import { Page } from '../../../shared/model/common/types';
-import { Group, Item, LogLevel, LogSearchParam, Scope, ScopeType } from '../../../shared/model/domain/logs.model';
+import type { Page } from '../../../shared/model/common/types';
+import type { Group, Item, LogLevel, LogSearchParam, Scope, ScopeType } from '../../../shared/model/domain/logs.model';
 
-import { OIBusLog, PinoLog } from '../../model/logs.model';
+import type { OIBusLog, PinoLog } from '../../model/logs.model';
 
 export const LOG_TABLE = 'logs';
 const PAGE_SIZE = 50;
@@ -25,11 +25,15 @@ const LEVEL_FORMAT: Record<string, LogLevel> = {
  * Repository used for logs
  */
 export default class LogRepository {
+  private readonly database: Database;
+
   /**
    * The database is initialized by the SqliteTransport Pino Logger.
    * @param database
    */
-  constructor(private readonly database: Database) {}
+  constructor(database: Database) {
+    this.database = database;
+  }
 
   search(searchParams: LogSearchParam): Page<OIBusLog> {
     const queryParams = [];

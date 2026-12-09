@@ -1,8 +1,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { OIBusNorthType } from '../../shared/model/connector/north-manifest.model';
-import {
+import type { OIBusNorthType } from '../../shared/model/connector/north-manifest.model';
+import type {
   NorthAmazonS3Settings,
   NorthAzureBlobSettings,
   NorthAzureDataExplorerSettings,
@@ -18,8 +18,8 @@ import {
 } from '../../shared/model/connector/north-settings.model';
 
 import { CONTENT_FOLDER, METADATA_FOLDER } from '../model/engine.model';
-import { NorthConnectorEntity } from '../model/north-connector.model';
-import OIAnalyticsRegistrationRepository from '../repository/config/oianalytics-registration.repository';
+import type { NorthConnectorEntity } from '../model/north-connector.model';
+import type OIAnalyticsRegistrationRepository from '../repository/config/oianalytics-registration.repository';
 import CacheService from '../service/cache/cache.service';
 import type CertificateService from '../service/certificate.service';
 import { loggerService } from '../service/logger/logger.service';
@@ -27,7 +27,7 @@ import { createFolder } from '../service/utils';
 import NorthAmazonS3 from './north-amazon-s3/north-amazon-s3';
 import NorthAzureBlob from './north-azure-blob/north-azure-blob';
 import NorthAzureDataExplorer from './north-azure-data-explorer/north-azure-data-explorer';
-import NorthConnector from './north-connector';
+import type NorthConnector from './north-connector';
 import NorthConsole from './north-console/north-console';
 import NorthFileWriter from './north-file-writer/north-file-writer';
 import NorthModbus from './north-modbus/north-modbus';

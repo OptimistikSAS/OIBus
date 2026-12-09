@@ -3,7 +3,8 @@ import net from 'node:net';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import { parseS7Address } from './s7-address';
-import S7Client, { S7ClientOptions } from './s7-client';
+import type { S7ClientOptions } from './s7-client';
+import S7Client from './s7-client';
 import { encodeData, parseS7Pdu, S7FrameDecoder } from './s7-protocol';
 
 const CONNECTION_CONFIRM = Buffer.from('0300001611d00001000100c0010ac1020100c2020101', 'hex');

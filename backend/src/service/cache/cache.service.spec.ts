@@ -6,13 +6,13 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
-import { CacheContentUpdateCommand, CacheMetadata, DataFolderType } from '../../../shared/model/domain/engine.model';
+import type { CacheContentUpdateCommand, CacheMetadata, DataFolderType } from '../../../shared/model/domain/engine.model';
 
 import { CONTENT_FOLDER, METADATA_FOLDER } from '../../model/engine.model';
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
 import testData from '../../tests/utils/test-data';
 import { createMock, mockBaseFolders, mockModule, reloadModule, seq } from '../../tests/utils/test-utils';
-import DeferredPromise from '../deferred-promise';
+import type DeferredPromise from '../deferred-promise';
 import type LoggerService from '../logger/logger.service';
 import type * as Utils from '../utils';
 import type CacheServiceType from './cache.service';

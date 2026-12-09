@@ -7,15 +7,15 @@ import v8 from 'node:v8';
 import Database from 'better-sqlite3';
 import { DateTime } from 'luxon';
 
-import { HistoryQueryCommandDTO } from '../../../shared/model/api/history-query.model';
+import type { HistoryQueryCommandDTO } from '../../../shared/model/api/history-query.model';
 import type { ScanModeCommandDTO } from '../../../shared/model/api/scan-mode.model';
-import { ServerTrustCommandDTO } from '../../../shared/model/api/server-identity.model';
-import { SouthConnectorItemCommandDTO, SouthConnectorItemTestResult } from '../../../shared/model/api/south-connector.model';
-import { OIBusContent } from '../../../shared/model/common/content.model';
-import { Page } from '../../../shared/model/common/types';
-import { OIBusObjectAttribute } from '../../../shared/model/connector/form.model';
-import { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
-import {
+import type { ServerTrustCommandDTO } from '../../../shared/model/api/server-identity.model';
+import type { SouthConnectorItemCommandDTO, SouthConnectorItemTestResult } from '../../../shared/model/api/south-connector.model';
+import type { OIBusContent } from '../../../shared/model/common/content.model';
+import type { Page } from '../../../shared/model/common/types';
+import type { OIBusObjectAttribute } from '../../../shared/model/connector/form.model';
+import type { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
+import type {
   BaseOIBusCommandDTO,
   CommandSearchParam,
   OIBusCommandDTO,
@@ -23,11 +23,12 @@ import {
   OIBusUploadedFileCommandResult
 } from '../../../shared/model/oia/command.model';
 import type { ConfigImportResponseDTO } from '../../../shared/model/oia/config-transfer.model';
-import { OIBUS_SERVER_TRUST_TARGET_COMMANDS, OIBusServerTrustTarget } from '../../../shared/model/oia/interactive-session.model';
+import type { OIBusServerTrustTarget } from '../../../shared/model/oia/interactive-session.model';
+import { OIBUS_SERVER_TRUST_TARGET_COMMANDS } from '../../../shared/model/oia/interactive-session.model';
 
 import { version } from '../../../package.json';
 import type { ILogger } from '../../model/logger.model';
-import {
+import type {
   OIBusCommand,
   OIBusCreateCertificateCommand,
   OIBusCreateCustomTransformerCommand,
@@ -82,9 +83,9 @@ import {
   OIBusUpdateSouthConnectorStatusCommand,
   OIBusUpdateVersionCommand
 } from '../../model/oianalytics-command.model';
-import { OIAnalyticsRegistration } from '../../model/oianalytics-registration.model';
+import type { OIAnalyticsRegistration } from '../../model/oianalytics-registration.model';
 import { NotFoundError } from '../../model/types';
-import OIAnalyticsCommandRepository from '../../repository/config/oianalytics-command.repository';
+import type OIAnalyticsCommandRepository from '../../repository/config/oianalytics-command.repository';
 import type CertificateService from '../certificate.service';
 import type ConfigImportService from '../config-transfer/config-import.service';
 import { ConfigImportError } from '../config-transfer/config-import.service';
@@ -100,9 +101,10 @@ import type TransformerService from '../transformer.service';
 import { delay, getErrorMessage, getOIBusInfo, makeExecutable, sanitizeFilename, unzip, withTimeout, zipFile } from '../utils';
 import { isCommandAllowed } from './command-permissions.utils';
 import { OIANALYTICS_FETCH_COMMAND_TYPES } from './oianalytics.model';
-import OIAnalyticsClient from './oianalytics-client.service';
+import type OIAnalyticsClient from './oianalytics-client.service';
 import type OIAnalyticsMessageService from './oianalytics-message.service';
-import OIAnalyticsRegistrationService, { getPrivateCipherKeys } from './oianalytics-registration.service';
+import type OIAnalyticsRegistrationService from './oianalytics-registration.service';
+import { getPrivateCipherKeys } from './oianalytics-registration.service';
 import type OIAnalyticsSessionService from './oianalytics-session.service';
 
 const UPDATE_SETTINGS_FILE = 'update.json';
@@ -122,27 +124,64 @@ export default class OIAnalyticsCommandService {
   private stopped = false;
   public commandEvent: EventEmitter = new EventEmitter(); // Used to trigger command execution
 
+  private oIAnalyticsCommandRepository: OIAnalyticsCommandRepository;
+  private oIAnalyticsRegistrationService: OIAnalyticsRegistrationService;
+  private oIAnalyticsMessageService: OIAnalyticsMessageService;
+  private oIAnalyticsClient: OIAnalyticsClient;
+  private oIBusService: OIBusService;
+  private scanModeService: ScanModeService;
+  private certificateService: CertificateService;
+  private southService: SouthService;
+  private northService: NorthService;
+  private historyQueryService: HistoryQueryService;
+  private transformerService: TransformerService;
+  private configImportService: ConfigImportService;
+  private oIAnalyticsSessionService: OIAnalyticsSessionService;
+  private logger: ILogger;
+  private binaryFolder: string;
+  private logsDatabasePath: string;
+  private tmpFolder: string;
+  private ignoreRemoteUpdate: boolean;
+
   constructor(
-    private oIAnalyticsCommandRepository: OIAnalyticsCommandRepository,
-    private oIAnalyticsRegistrationService: OIAnalyticsRegistrationService,
-    private oIAnalyticsMessageService: OIAnalyticsMessageService,
-    private oIAnalyticsClient: OIAnalyticsClient,
-    private oIBusService: OIBusService,
-    private scanModeService: ScanModeService,
-    private certificateService: CertificateService,
-    private southService: SouthService,
-    private northService: NorthService,
-    private historyQueryService: HistoryQueryService,
-    private transformerService: TransformerService,
-    private configImportService: ConfigImportService,
-    private oIAnalyticsSessionService: OIAnalyticsSessionService,
-    private logger: ILogger,
-    private binaryFolder: string,
-    private logsDatabasePath: string,
-    private tmpFolder: string,
-    private ignoreRemoteUpdate: boolean,
+    oIAnalyticsCommandRepository: OIAnalyticsCommandRepository,
+    oIAnalyticsRegistrationService: OIAnalyticsRegistrationService,
+    oIAnalyticsMessageService: OIAnalyticsMessageService,
+    oIAnalyticsClient: OIAnalyticsClient,
+    oIBusService: OIBusService,
+    scanModeService: ScanModeService,
+    certificateService: CertificateService,
+    southService: SouthService,
+    northService: NorthService,
+    historyQueryService: HistoryQueryService,
+    transformerService: TransformerService,
+    configImportService: ConfigImportService,
+    oIAnalyticsSessionService: OIAnalyticsSessionService,
+    logger: ILogger,
+    binaryFolder: string,
+    logsDatabasePath: string,
+    tmpFolder: string,
+    ignoreRemoteUpdate: boolean,
     launcherVersion: string
   ) {
+    this.oIAnalyticsCommandRepository = oIAnalyticsCommandRepository;
+    this.oIAnalyticsRegistrationService = oIAnalyticsRegistrationService;
+    this.oIAnalyticsMessageService = oIAnalyticsMessageService;
+    this.oIAnalyticsClient = oIAnalyticsClient;
+    this.oIBusService = oIBusService;
+    this.scanModeService = scanModeService;
+    this.certificateService = certificateService;
+    this.southService = southService;
+    this.northService = northService;
+    this.historyQueryService = historyQueryService;
+    this.transformerService = transformerService;
+    this.configImportService = configImportService;
+    this.oIAnalyticsSessionService = oIAnalyticsSessionService;
+    this.logger = logger;
+    this.binaryFolder = binaryFolder;
+    this.logsDatabasePath = logsDatabasePath;
+    this.tmpFolder = tmpFolder;
+    this.ignoreRemoteUpdate = ignoreRemoteUpdate;
     const engineSettings = this.oIBusService.getEngineSettings();
     const currentUpgradeCommand = this.oIAnalyticsCommandRepository.list({
       status: ['RUNNING'],

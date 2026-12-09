@@ -43,7 +43,11 @@ export default [
           readonly: 'generic'
         }
       ],
+      // Type-only imports and exports are written as such, so that each file can be compiled alone, its types simply erased
+      '@typescript-eslint/consistent-type-exports': 'error',
+      '@typescript-eslint/consistent-type-imports': ['error', { disallowTypeAnnotations: false }],
       '@typescript-eslint/no-deprecated': 'error',
+      '@typescript-eslint/no-import-type-side-effects': 'error',
       '@typescript-eslint/no-unused-vars': [
         'error',
         {

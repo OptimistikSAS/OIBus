@@ -4,14 +4,18 @@ import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import { DateTime } from 'luxon';
 
-import { OIBusFullConfigurationCommandDTO, OIBusHistoryQueriesCommandDTO } from '../../../shared/model/oia/oianalytics-configuration.model';
+import type {
+  OIBusFullConfigurationCommandDTO,
+  OIBusHistoryQueriesCommandDTO
+} from '../../../shared/model/oia/oianalytics-configuration.model';
 
-import { OIAnalyticsMessageHistoryQueries, OIAnalyticsMessageSyncMetadata } from '../../model/oianalytics-message.model';
+import type { OIAnalyticsMessageHistoryQueries, OIAnalyticsMessageSyncMetadata } from '../../model/oianalytics-message.model';
 import type OIAnalyticsMessageRepository from '../../repository/config/oianalytics-message.repository';
 import LoggerMock from '../../tests/__mocks__/service/logger/logger.mock';
 import { createOIAnalyticsClientMock } from '../../tests/__mocks__/service/oia/oianalytics-client.mock';
 import testData from '../../tests/utils/test-data';
-import { createMock, flushPromises, Mocked, mockModule, reloadModule, seq } from '../../tests/utils/test-utils';
+import type { Mocked } from '../../tests/utils/test-utils';
+import { createMock, flushPromises, mockModule, reloadModule, seq } from '../../tests/utils/test-utils';
 import type ConfigTransferBuilderService from '../config-transfer/config-transfer-builder.service';
 import DeferredPromise from '../deferred-promise';
 import type OIAnalyticsClient from './oianalytics-client.service';

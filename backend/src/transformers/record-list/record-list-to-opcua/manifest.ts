@@ -1,5 +1,5 @@
-import { OIBusAttribute } from '../../../../shared/model/connector/form.model';
-import { TransformerManifest } from '../../../../shared/model/connector/transformer-manifest.model';
+import type { OIBusAttribute } from '../../../../shared/model/connector/form.model';
+import type { TransformerManifest } from '../../../../shared/model/connector/transformer-manifest.model';
 
 /**
  * The OPC UA values are written for the points mapped to a node: each point and its value are read from

@@ -1,6 +1,6 @@
-import { OIBusRecord } from '../common/content.model';
-import { Instant } from '../common/types';
-import { PresentedServerIdentity } from './server-identity.model';
+import type { OIBusRecord } from '../common/content.model';
+import type { Instant } from '../common/types';
+import type { PresentedServerIdentity } from './server-identity.model';
 
 /**
  * List of allowed durations for the authentication token lifetime, in the same

@@ -1,5 +1,7 @@
-import { COMMAND_PERMISSIONS, CommandPermission, RegistrationCommandPermissions } from '../../../shared/model/domain/engine.model';
-import { COMMAND_REQUIRED_PERMISSIONS, OIBUS_COMMAND_TYPES, OIBusCommandType } from '../../../shared/model/oia/command.model';
+import type { CommandPermission, RegistrationCommandPermissions } from '../../../shared/model/domain/engine.model';
+import { COMMAND_PERMISSIONS } from '../../../shared/model/domain/engine.model';
+import type { OIBusCommandType } from '../../../shared/model/oia/command.model';
+import { COMMAND_REQUIRED_PERMISSIONS, OIBUS_COMMAND_TYPES } from '../../../shared/model/oia/command.model';
 
 /*
  * OIBus stores, for each command, whether OIAnalytics is allowed to send it. OIBus and OIAnalytics only edit them through

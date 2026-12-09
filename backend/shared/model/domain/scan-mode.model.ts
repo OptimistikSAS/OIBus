@@ -1,4 +1,4 @@
-import { Instant, LocalTime, Timezone } from '../common/types';
+import type { Instant, LocalTime, Timezone } from '../common/types';
 
 export const SCAN_MODE_TYPES = ['cron', 'interval'] as const;
 /**

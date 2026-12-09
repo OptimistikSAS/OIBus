@@ -1,11 +1,11 @@
 import Papa from 'papaparse';
 
-import { CsvCharacter } from '../../../shared/model/common/types';
-import { OIBusObjectAttribute } from '../../../shared/model/connector/form.model';
+import type { CsvCharacter } from '../../../shared/model/common/types';
+import type { OIBusObjectAttribute } from '../../../shared/model/connector/form.model';
 
 import { convertDelimiter, injectIndices } from '../../service/utils';
 import { resolveJsonPath, resolveJsonPathRows } from '../json-path';
-import { Row } from '../record-list/point-record';
+import type { Row } from '../record-list/point-record';
 
 const KEY = 'configuration.oibus.manifest.transformers.file-input';
 

@@ -4,14 +4,15 @@ import https from 'node:https';
 import net from 'node:net';
 import tls from 'node:tls';
 
-import {
+import type {
   ServerCertificateValidation,
   ServerIdentity,
   ServerIdentityTrustStatus,
   X509ServerIdentityDetails
 } from '../../shared/model/domain/server-identity.model';
 
-import { checkServerNotRevoked, RevocationSource, toX509ServerIdentity } from './utils-server-identity';
+import type { RevocationSource } from './utils-server-identity';
+import { checkServerNotRevoked, toX509ServerIdentity } from './utils-server-identity';
 
 /** The settings of a TLS connector telling how it validates the certificate of its server */
 export interface TlsTrustSettings {
@@ -377,14 +378,26 @@ export interface TlsProbeTarget {
 export class TlsServerTrust {
   private lastProbe: { identity: ServerIdentity; status: ServerIdentityTrustStatus; isTrustedCertificate: boolean } | null = null;
 
+  private readonly getSettings: () => TlsTrustSettings;
+  private readonly getFormIdentity: () => ServerIdentity | null;
+  private readonly store: TrustStore;
+  private readonly getProbeTarget: () => TlsProbeTarget | null;
+  private readonly refuse: (presented: ServerIdentity, status: Exclude<ServerIdentityTrustStatus, 'trusted'>) => void;
+
   constructor(
-    private readonly getSettings: () => TlsTrustSettings,
-    private readonly getFormIdentity: () => ServerIdentity | null,
-    private readonly store: TrustStore,
-    private readonly getProbeTarget: () => TlsProbeTarget | null,
+    getSettings: () => TlsTrustSettings,
+    getFormIdentity: () => ServerIdentity | null,
+    store: TrustStore,
+    getProbeTarget: () => TlsProbeTarget | null,
     /** Refuses the certificate presented: kept as pending, until a user reviews and trusts it */
-    private readonly refuse: (presented: ServerIdentity, status: Exclude<ServerIdentityTrustStatus, 'trusted'>) => void
-  ) {}
+    refuse: (presented: ServerIdentity, status: Exclude<ServerIdentityTrustStatus, 'trusted'>) => void
+  ) {
+    this.getSettings = getSettings;
+    this.getFormIdentity = getFormIdentity;
+    this.store = store;
+    this.getProbeTarget = getProbeTarget;
+    this.refuse = refuse;
+  }
 
   /** The certificate trusted (see `getTrustedCertificate`) */
   private trustedCertificate(): string | null | undefined {

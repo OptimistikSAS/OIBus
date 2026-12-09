@@ -1,6 +1,6 @@
-import { Instant } from '../common/types';
-import { HistoryQueryStatus } from '../domain/history-query.model';
-import { ScopeType } from '../domain/logs.model';
+import type { Instant } from '../common/types';
+import type { HistoryQueryStatus } from '../domain/history-query.model';
+import type { ScopeType } from '../domain/logs.model';
 
 /**
  * The metrics history over a time range. The periods recorded by OIBus (1 minute for the connectors and history

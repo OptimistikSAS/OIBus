@@ -1,17 +1,17 @@
 import net from 'node:net';
 
 import { client } from 'jsmodbus';
-import ModbusTCPClient from 'jsmodbus/dist/modbus-tcp-client';
+import type ModbusTCPClient from 'jsmodbus/dist/modbus-tcp-client';
 import { DateTime } from 'luxon';
 
-import { OIBusContent, OIBusPointRecord } from '../../../shared/model/common/content.model';
-import { SouthItemSettings, SouthModbusItemSettings, SouthModbusSettings } from '../../../shared/model/connector/south-settings.model';
-import { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
-import { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
+import type { OIBusContent, OIBusPointRecord } from '../../../shared/model/common/content.model';
+import type { SouthItemSettings, SouthModbusItemSettings, SouthModbusSettings } from '../../../shared/model/connector/south-settings.model';
+import type { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
+import type { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
 
-import { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
-import { Instant } from '../../model/types';
-import SouthCacheRepository from '../../repository/cache/south-cache.repository';
+import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
+import type { Instant } from '../../model/types';
+import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import { getErrorMessage, workUnitLogCtx } from '../../service/utils';
 import {
   connectSocket,
@@ -24,7 +24,7 @@ import {
   readInputRegister
 } from '../../service/utils-modbus';
 import SouthConnector from '../south-connector';
-import { SouthDirectQuery } from '../south-interface';
+import type { SouthDirectQuery } from '../south-interface';
 
 // Modbus Application Protocol limits (spec v1.1b3, §6.1 / §6.2 / §6.3 / §6.4)
 const MAX_COIL_READ_COUNT = 2000; // FC01 / FC02

@@ -7,7 +7,7 @@ import v8 from 'node:v8';
 import argon2 from 'argon2';
 import { DateTime } from 'luxon';
 
-import {
+import type {
   DataFlowLinkDTO,
   DataFlowTransformerDTO,
   EngineGeneralCommandDTO,
@@ -21,10 +21,10 @@ import {
   HomeMetrics,
   OIBusInfo
 } from '../../shared/model/api/engine.model';
-import { ServerIdentityReviewDTO } from '../../shared/model/api/server-identity.model';
-import { OIBusContent } from '../../shared/model/common/content.model';
-import { GetUserInfo } from '../../shared/model/common/types';
-import {
+import type { ServerIdentityReviewDTO } from '../../shared/model/api/server-identity.model';
+import type { OIBusContent } from '../../shared/model/common/content.model';
+import type { GetUserInfo } from '../../shared/model/common/types';
+import type {
   CacheContentUpdateCommand,
   CacheSearchParam,
   CacheSearchResult,
@@ -32,21 +32,21 @@ import {
   EngineMetrics,
   FileCacheContent,
   OIBusConnectionTestResult,
-  usesTls,
   WebServerHttpsSettings
 } from '../../shared/model/domain/engine.model';
-import { PresentedServerIdentity } from '../../shared/model/domain/server-identity.model';
+import { usesTls } from '../../shared/model/domain/engine.model';
+import type { PresentedServerIdentity } from '../../shared/model/domain/server-identity.model';
 
-import DataStreamEngine from '../engine/data-stream-engine';
+import type DataStreamEngine from '../engine/data-stream-engine';
 import type { CertificateKeyPair } from '../model/certificate.model';
-import { EngineSettings } from '../model/engine.model';
+import type { EngineSettings } from '../model/engine.model';
 import type { ILogger } from '../model/logger.model';
 import type { SouthConnectorItemEntityLight } from '../model/south-connector.model';
 import type { SourceOriginSouth, Transformer } from '../model/transformer.model';
 import { NotFoundError, OIBusValidationError } from '../model/types';
-import EngineRepository from '../repository/config/engine.repository';
-import EngineMetricsRepository from '../repository/metrics/engine-metrics.repository';
-import JoiValidator from '../web-server/controllers/validators/joi.validator';
+import type EngineRepository from '../repository/config/engine.repository';
+import type EngineMetricsRepository from '../repository/metrics/engine-metrics.repository';
+import type JoiValidator from '../web-server/controllers/validators/joi.validator';
 import {
   engineGeneralSchema,
   engineLoggerSchema,
@@ -58,15 +58,16 @@ import ProxyServer, { testUpstreamProxyConnection, toUpstreamProxyTrust } from '
 import type CertificateService from './certificate.service';
 import { encryptionService } from './encryption.service';
 import { toEngineLoggerCommand, toEngineProxyCommand, toEngineSettingsCommand, toEngineWebServerCommand } from './engine-command.utils';
-import HistoryQueryService from './history-query.service';
+import type HistoryQueryService from './history-query.service';
 import { loggerService } from './logger/logger.service';
-import NorthService from './north.service';
+import type NorthService from './north.service';
 import type OIAnalyticsMessageService from './oia/oianalytics-message.service';
+import type OIAnalyticsRegistrationService from './oia/oianalytics-registration.service';
 import type { TrustCertificate } from './oia/oianalytics-registration.service';
-import OIAnalyticsRegistrationService from './oia/oianalytics-registration.service';
-import { StoreTrustSettings, testConnectionWithServerIdentity, trustFormIdentityInStore } from './server-trust.utils';
-import SouthService from './south.service';
-import UserService from './user.service';
+import type { StoreTrustSettings } from './server-trust.utils';
+import { testConnectionWithServerIdentity, trustFormIdentityInStore } from './server-trust.utils';
+import type SouthService from './south.service';
+import type UserService from './user.service';
 import { AddressAllowList, getOIBusInfo } from './utils';
 import { assertTlsCredentials } from './utils-certificate';
 const HEALTH_SIGNAL_INTERVAL = 1_800_000; // 30 minutes
@@ -103,21 +104,48 @@ export default class OIBusService {
   // Used to restart the Web server when its port or HTTPS settings change ('updated'), or to apply its other settings ('access-updated')
   public webServerChangeEvent: EventEmitter = new EventEmitter();
 
+  protected readonly validator: JoiValidator;
+  private engineRepository: EngineRepository;
+  private engineMetricsRepository: EngineMetricsRepository;
+  private certificateService: CertificateService;
+  private oIAnalyticsRegistrationService: OIAnalyticsRegistrationService;
+  private oIAnalyticsMessageService: OIAnalyticsMessageService;
+  private southService: SouthService;
+  private northService: NorthService;
+  private historyQueryService: HistoryQueryService;
+  private userService: UserService;
+  private engine: DataStreamEngine;
+  private readonly ignoreIpFilters: boolean;
+  private readonly ignoreRemoteUpdate: boolean;
+
   constructor(
-    protected readonly validator: JoiValidator,
-    private engineRepository: EngineRepository,
-    private engineMetricsRepository: EngineMetricsRepository,
-    private certificateService: CertificateService,
-    private oIAnalyticsRegistrationService: OIAnalyticsRegistrationService,
-    private oIAnalyticsMessageService: OIAnalyticsMessageService,
-    private southService: SouthService,
-    private northService: NorthService,
-    private historyQueryService: HistoryQueryService,
-    private userService: UserService,
-    private engine: DataStreamEngine,
-    private readonly ignoreIpFilters: boolean,
-    private readonly ignoreRemoteUpdate: boolean
+    validator: JoiValidator,
+    engineRepository: EngineRepository,
+    engineMetricsRepository: EngineMetricsRepository,
+    certificateService: CertificateService,
+    oIAnalyticsRegistrationService: OIAnalyticsRegistrationService,
+    oIAnalyticsMessageService: OIAnalyticsMessageService,
+    southService: SouthService,
+    northService: NorthService,
+    historyQueryService: HistoryQueryService,
+    userService: UserService,
+    engine: DataStreamEngine,
+    ignoreIpFilters: boolean,
+    ignoreRemoteUpdate: boolean
   ) {
+    this.validator = validator;
+    this.engineRepository = engineRepository;
+    this.engineMetricsRepository = engineMetricsRepository;
+    this.certificateService = certificateService;
+    this.oIAnalyticsRegistrationService = oIAnalyticsRegistrationService;
+    this.oIAnalyticsMessageService = oIAnalyticsMessageService;
+    this.southService = southService;
+    this.northService = northService;
+    this.historyQueryService = historyQueryService;
+    this.userService = userService;
+    this.engine = engine;
+    this.ignoreIpFilters = ignoreIpFilters;
+    this.ignoreRemoteUpdate = ignoreRemoteUpdate;
     this.metrics = this.engineMetricsRepository.getMetrics(this.getEngineSettings().id)!;
     this.logger = loggerService.createChildLogger('internal');
     this.proxyServer = new ProxyServer(this.ignoreIpFilters, https => this.getWebServerCredentials(https), this.certificateService);

@@ -1,18 +1,16 @@
-import { ReadStream } from 'node:fs';
+import type { ReadStream } from 'node:fs';
 
 import type { PipelineOptions } from '@azure/core-rest-pipeline';
 import { ClientSecretCredential, DefaultAzureCredential } from '@azure/identity';
-import { BlobServiceClient, StoragePipelineOptions, StorageSharedKeyCredential } from '@azure/storage-blob';
-import {
-  DataLakeServiceClient,
-  StoragePipelineOptions as DataLakePipelineOptions,
-  StorageSharedKeyCredential as DataLakeStorageSharedKeyCredential
-} from '@azure/storage-file-datalake';
+import type { StoragePipelineOptions } from '@azure/storage-blob';
+import { BlobServiceClient, StorageSharedKeyCredential } from '@azure/storage-blob';
+import type { StoragePipelineOptions as DataLakePipelineOptions } from '@azure/storage-file-datalake';
+import { DataLakeServiceClient, StorageSharedKeyCredential as DataLakeStorageSharedKeyCredential } from '@azure/storage-file-datalake';
 
-import { NorthAzureBlobSettings } from '../../../shared/model/connector/north-settings.model';
-import { CacheMetadata, OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
+import type { NorthAzureBlobSettings } from '../../../shared/model/connector/north-settings.model';
+import type { CacheMetadata, OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
 
-import { NorthConnectorEntity } from '../../model/north-connector.model';
+import type { NorthConnectorEntity } from '../../model/north-connector.model';
 import type CacheService from '../../service/cache/cache.service';
 import type CertificateService from '../../service/certificate.service';
 import { encryptionService } from '../../service/encryption.service';
@@ -25,12 +23,11 @@ export default class NorthAzureBlob extends NorthConnector<NorthAzureBlobSetting
   private blobClient: BlobServiceClient | null = null;
   private dataLakeClient: DataLakeServiceClient | null = null;
 
-  constructor(
-    connector: NorthConnectorEntity<NorthAzureBlobSettings>,
-    cacheService: CacheService,
-    private readonly certificateService: CertificateService
-  ) {
+  private readonly certificateService: CertificateService;
+
+  constructor(connector: NorthConnectorEntity<NorthAzureBlobSettings>, cacheService: CacheService, certificateService: CertificateService) {
     super(connector, cacheService);
+    this.certificateService = certificateService;
   }
 
   supportedTypes(): Array<string> {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { EngineLoggerCommandDTO, EngineProxyCommandDTO } from '../../shared/model/api/engine.model';
+import type { EngineLoggerCommandDTO, EngineProxyCommandDTO } from '../../shared/model/api/engine.model';
 
 import testData from '../tests/utils/test-data';
 import { toEngineLoggerCommand, toEngineProxyCommand, toEngineSettingsCommand, toEngineWebServerCommand } from './engine-command.utils';

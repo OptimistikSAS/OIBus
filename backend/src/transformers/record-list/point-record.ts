@@ -1,5 +1,5 @@
-import { OIBusRecord } from '../../../shared/model/common/content.model';
-import { Instant } from '../../../shared/model/common/types';
+import type { OIBusRecord } from '../../../shared/model/common/content.model';
+import type { Instant } from '../../../shared/model/common/types';
 
 import { convertDateTimeToInstant } from '../../service/utils';
 

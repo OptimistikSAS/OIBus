@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import * as x509 from '@peculiar/x509';
 import { DateTime } from 'luxon';
 
-import {
+import type {
   OIBusArrayAttribute,
   OIBusObjectAttribute,
   OIBusSecretAttribute,

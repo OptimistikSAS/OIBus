@@ -29,6 +29,7 @@ import { EventEmitter } from 'node:events';
 import net from 'node:net';
 
 import type { S7Address } from './s7-address';
+import type { S7Frame, S7Pdu } from './s7-protocol';
 import {
   encodeConnectionRequest,
   encodeReadVarRequest,
@@ -38,12 +39,11 @@ import {
   parseSetupCommunicationResponse,
   S7_ROSCTR_ACK,
   S7_ROSCTR_ACK_DATA,
-  S7Frame,
-  S7FrameDecoder,
-  S7Pdu
+  S7FrameDecoder
 } from './s7-protocol';
 import { planS7Read } from './s7-read-plan';
-import { decodeS7Value, S7Value } from './s7-values';
+import type { S7Value } from './s7-values';
+import { decodeS7Value } from './s7-values';
 
 export interface S7ClientOptions {
   host: string;
@@ -88,8 +88,11 @@ export default class S7Client extends EventEmitter<{ disconnect: [error: Error] 
   private negotiatedPduSize = 0;
   private negotiatedParallelJobs = 1;
 
-  constructor(private readonly options: S7ClientOptions) {
+  private readonly options: S7ClientOptions;
+
+  constructor(options: S7ClientOptions) {
     super();
+    this.options = options;
   }
 
   get isConnected(): boolean {

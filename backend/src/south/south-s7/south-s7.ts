@@ -1,22 +1,23 @@
 import { DateTime } from 'luxon';
 
-import { OIBusContent, OIBusPointRecord } from '../../../shared/model/common/content.model';
-import {
+import type { OIBusContent, OIBusPointRecord } from '../../../shared/model/common/content.model';
+import type {
   SouthItemSettings,
   SouthS7ItemSettings,
   SouthS7Settings,
   SouthS7SettingsConnectionType
 } from '../../../shared/model/connector/south-settings.model';
-import { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
-import { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
+import type { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
+import type { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
 
-import { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
-import { Instant } from '../../model/types';
-import SouthCacheRepository from '../../repository/cache/south-cache.repository';
+import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
+import type { Instant } from '../../model/types';
+import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import { getErrorMessage } from '../../service/utils';
 import SouthConnector from '../south-connector';
-import { SouthDirectQuery } from '../south-interface';
-import { parseS7Address, S7Address } from './s7-client/s7-address';
+import type { SouthDirectQuery } from '../south-interface';
+import type { S7Address } from './s7-client/s7-address';
+import { parseS7Address } from './s7-client/s7-address';
 import S7Client from './s7-client/s7-client';
 import { remoteTSAP } from './s7-client/s7-protocol';
 import { formatS7Value } from './s7-client/s7-values';

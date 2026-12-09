@@ -1,7 +1,7 @@
-import { HistoryQueryStatus } from '../../shared/model/domain/history-query.model';
-import { ScopeType } from '../../shared/model/domain/logs.model';
+import type { HistoryQueryStatus } from '../../shared/model/domain/history-query.model';
+import type { ScopeType } from '../../shared/model/domain/logs.model';
 
-import { Instant } from './types';
+import type { Instant } from './types';
 
 /**
  * The metrics of the engine and of its host over a period of the metrics history. Averages and maxima are computed from

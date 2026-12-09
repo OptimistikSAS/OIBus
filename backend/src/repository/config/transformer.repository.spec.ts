@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
 
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 
-import { CustomTransformer, StandardTransformer, Transformer } from '../../model/transformer.model';
-import AuditService from '../../service/audit.service';
+import type { CustomTransformer, StandardTransformer, Transformer } from '../../model/transformer.model';
+import type AuditService from '../../service/audit.service';
 import { emptyDatabase, initDatabase } from '../../tests/utils/database-utils';
 import testData from '../../tests/utils/test-data';
-import { createAuditServiceMock, Mocked, stripAuditFields } from '../../tests/utils/test-utils';
+import type { Mocked } from '../../tests/utils/test-utils';
+import { createAuditServiceMock, stripAuditFields } from '../../tests/utils/test-utils';
 import FileToFileTransformer from '../../transformers/file/file-to-file/file-to-file-transformer';
 import FileToModbusTransformer from '../../transformers/file/file-to-modbus/file-to-modbus-transformer';
 import FileToMQTTTransformer from '../../transformers/file/file-to-mqtt/file-to-mqtt-transformer';

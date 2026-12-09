@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-empty-object-type */
-import { BaseEntity } from '../common/types';
-import { OIBusNorthType } from '../connector/north-manifest.model';
-import {
+import type { BaseEntity } from '../common/types';
+import type { OIBusNorthType } from '../connector/north-manifest.model';
+import type {
   NorthAmazonS3Settings,
   NorthAzureBlobSettings,
   NorthAzureDataExplorerSettings,
@@ -14,9 +14,9 @@ import {
   NorthRESTSettings,
   NorthSFTPSettings
 } from '../connector/north-settings.model';
-import { ScanModeDTO } from './scan-mode.model';
-import { ServerTrustCommandDTO, ServerTrustDTO } from './server-identity.model';
-import { TransformerCommandDTOWithOptions, TransformerDTOWithOptions } from './transformer.model';
+import type { ScanModeDTO } from './scan-mode.model';
+import type { ServerTrustCommandDTO, ServerTrustDTO } from './server-identity.model';
+import type { TransformerCommandDTOWithOptions, TransformerDTOWithOptions } from './transformer.model';
 
 /**
  * Lightweight Data Transfer Object for a North connector.

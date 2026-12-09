@@ -1,10 +1,10 @@
-import { ConfigurationWorkflowCommandDTO } from '../api/configuration-workflow.model';
-import { Instant } from '../common/types';
-import { OIBusSouthType } from '../connector/south-manifest.model';
-import { SouthItemSettings, SouthSettings } from '../connector/south-settings.model';
-import { PresentedServerIdentity, ServerTrustState } from '../domain/server-identity.model';
-import { SouthConnectorExploreEntry, SouthConnectorItemTestingSettings } from '../domain/south-connector.model';
-import { OIBusCommandType } from './command.model';
+import type { ConfigurationWorkflowCommandDTO } from '../api/configuration-workflow.model';
+import type { Instant } from '../common/types';
+import type { OIBusSouthType } from '../connector/south-manifest.model';
+import type { SouthItemSettings, SouthSettings } from '../connector/south-settings.model';
+import type { PresentedServerIdentity, ServerTrustState } from '../domain/server-identity.model';
+import type { SouthConnectorExploreEntry, SouthConnectorItemTestingSettings } from '../domain/south-connector.model';
+import type { OIBusCommandType } from './command.model';
 
 /**
  * The operations OIAnalytics can request through an interactive session, opened by an `open-interactive-session`

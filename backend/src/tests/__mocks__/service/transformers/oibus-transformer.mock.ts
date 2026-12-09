@@ -1,10 +1,10 @@
-import { ReadStream } from 'node:fs';
-import { Readable } from 'node:stream';
+import type { ReadStream } from 'node:fs';
+import type { Readable } from 'node:stream';
 import { mock } from 'node:test';
 
-import { CacheMetadata } from '../../../../../shared/model/domain/engine.model';
+import type { CacheMetadata } from '../../../../../shared/model/domain/engine.model';
 
-import { CacheMetadataSource } from '../../../../model/engine.model';
+import type { CacheMetadataSource } from '../../../../model/engine.model';
 
 /**
  * Create a mock object for OIBus Transformer

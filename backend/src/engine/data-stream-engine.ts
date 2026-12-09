@@ -3,11 +3,11 @@ import path from 'node:path';
 import { CronJob } from 'cron';
 import { DateTime } from 'luxon';
 
-import { OIBusContent } from '../../shared/model/common/content.model';
-import { NorthSettings } from '../../shared/model/connector/north-settings.model';
-import { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
-import { CertificateUsage } from '../../shared/model/domain/certificate.model';
-import {
+import type { OIBusContent } from '../../shared/model/common/content.model';
+import type { NorthSettings } from '../../shared/model/connector/north-settings.model';
+import type { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
+import type { CertificateUsage } from '../../shared/model/domain/certificate.model';
+import type {
   CacheContentUpdateCommand,
   CacheSearchParam,
   CacheSearchResult,
@@ -17,33 +17,34 @@ import {
   NorthConnectorMetrics,
   SouthConnectorMetrics
 } from '../../shared/model/domain/engine.model';
-import { HistoryQueryStatus } from '../../shared/model/domain/history-query.model';
+import type { HistoryQueryStatus } from '../../shared/model/domain/history-query.model';
 
-import { ConfigurationWorkflowEntity } from '../model/configuration-workflow.model';
-import { HistoryQueryEntity, HistoryQueryEntityLight, HistoryQueryItemEntity } from '../model/histor-query.model';
-import {
+import type { ConfigurationWorkflowEntity } from '../model/configuration-workflow.model';
+import type { HistoryQueryEntity, HistoryQueryEntityLight, HistoryQueryItemEntity } from '../model/histor-query.model';
+import type {
   HistoryQueryMetricsPeriod,
   HistoryQueryPeriodCounters,
   NorthMetricsPeriod,
   SouthMetricsPeriod,
   SouthPeriodCounters
 } from '../model/metrics-history.model';
-import { NorthConnectorEntity, NorthConnectorEntityLight } from '../model/north-connector.model';
-import { ScanMode } from '../model/scan-mode.model';
-import { SouthConnectorEntity, SouthConnectorEntityLight, SouthConnectorItemEntity } from '../model/south-connector.model';
-import { Instant, NotFoundError } from '../model/types';
-import NorthConnector from '../north/north-connector';
+import type { NorthConnectorEntity, NorthConnectorEntityLight } from '../model/north-connector.model';
+import type { ScanMode } from '../model/scan-mode.model';
+import type { SouthConnectorEntity, SouthConnectorEntityLight, SouthConnectorItemEntity } from '../model/south-connector.model';
+import type { Instant } from '../model/types';
+import { NotFoundError } from '../model/types';
+import type NorthConnector from '../north/north-connector';
 import { buildNorth, createNorthOrchestrator, deleteNorthCache, initNorthCache } from '../north/north-connector-factory';
-import SouthCacheRepository from '../repository/cache/south-cache.repository';
-import ConfigurationWorkflowRepository from '../repository/config/configuration-workflow.repository';
-import HistoryQueryRepository from '../repository/config/history-query.repository';
-import NorthConnectorRepository from '../repository/config/north-connector.repository';
-import OIAnalyticsRegistrationRepository from '../repository/config/oianalytics-registration.repository';
-import ScanModeRepository from '../repository/config/scan-mode.repository';
-import SouthConnectorRepository from '../repository/config/south-connector.repository';
-import HistoryQueryMetricsRepository from '../repository/metrics/history-query-metrics.repository';
-import NorthConnectorMetricsRepository from '../repository/metrics/north-connector-metrics.repository';
-import SouthConnectorMetricsRepository from '../repository/metrics/south-connector-metrics.repository';
+import type SouthCacheRepository from '../repository/cache/south-cache.repository';
+import type ConfigurationWorkflowRepository from '../repository/config/configuration-workflow.repository';
+import type HistoryQueryRepository from '../repository/config/history-query.repository';
+import type NorthConnectorRepository from '../repository/config/north-connector.repository';
+import type OIAnalyticsRegistrationRepository from '../repository/config/oianalytics-registration.repository';
+import type ScanModeRepository from '../repository/config/scan-mode.repository';
+import type SouthConnectorRepository from '../repository/config/south-connector.repository';
+import type HistoryQueryMetricsRepository from '../repository/metrics/history-query-metrics.repository';
+import type NorthConnectorMetricsRepository from '../repository/metrics/north-connector-metrics.repository';
+import type SouthConnectorMetricsRepository from '../repository/metrics/south-connector-metrics.repository';
 import type CertificateService from '../service/certificate.service';
 import { clearProxyAgentCache } from '../service/http-request.utils';
 import { loggerService } from '../service/logger/logger.service';
@@ -62,9 +63,9 @@ import {
 import { southManifestList } from '../service/south-manifests';
 import { validateCronExpression } from '../service/utils';
 import { clearOIAnalyticsCredentialCache } from '../service/utils-oianalytics';
-import SouthConnector from '../south/south-connector';
+import type SouthConnector from '../south/south-connector';
 import { buildSouth, deleteSouthCache, initSouthCache } from '../south/south-connector-factory';
-import HistoryQuery from './history-query';
+import type HistoryQuery from './history-query';
 import { buildHistoryQuery, createHistoryQueryOrchestrator, deleteHistoryQueryCache, initHistoryQueryCache } from './history-query-factory';
 
 /** Whether a South did something during a period: a disabled South is written to the metrics history only then */
@@ -117,20 +118,45 @@ export default class DataStreamEngine {
   private readonly _logger = loggerService.createChildLogger('internal', 'engine');
   readonly baseFolder: string;
 
+  private northConnectorRepository: NorthConnectorRepository;
+  private northConnectorMetricsRepository: NorthConnectorMetricsRepository;
+  private southConnectorRepository: SouthConnectorRepository;
+  private southConnectorMetricsRepository: SouthConnectorMetricsRepository;
+  private historyQueryRepository: HistoryQueryRepository;
+  private historyQueryMetricsRepository: HistoryQueryMetricsRepository;
+  private southCacheRepository: SouthCacheRepository;
+  private certificateService: CertificateService;
+  private oIAnalyticsRegistrationRepository: OIAnalyticsRegistrationRepository;
+  private oianalyticsMessageService: OIAnalyticsMessageService;
+  private scanModeRepository: ScanModeRepository;
+  private configurationWorkflowRepository: ConfigurationWorkflowRepository;
+
   constructor(
-    private northConnectorRepository: NorthConnectorRepository,
-    private northConnectorMetricsRepository: NorthConnectorMetricsRepository,
-    private southConnectorRepository: SouthConnectorRepository,
-    private southConnectorMetricsRepository: SouthConnectorMetricsRepository,
-    private historyQueryRepository: HistoryQueryRepository,
-    private historyQueryMetricsRepository: HistoryQueryMetricsRepository,
-    private southCacheRepository: SouthCacheRepository,
-    private certificateService: CertificateService,
-    private oIAnalyticsRegistrationRepository: OIAnalyticsRegistrationRepository,
-    private oianalyticsMessageService: OIAnalyticsMessageService,
-    private scanModeRepository: ScanModeRepository,
-    private configurationWorkflowRepository: ConfigurationWorkflowRepository
+    northConnectorRepository: NorthConnectorRepository,
+    northConnectorMetricsRepository: NorthConnectorMetricsRepository,
+    southConnectorRepository: SouthConnectorRepository,
+    southConnectorMetricsRepository: SouthConnectorMetricsRepository,
+    historyQueryRepository: HistoryQueryRepository,
+    historyQueryMetricsRepository: HistoryQueryMetricsRepository,
+    southCacheRepository: SouthCacheRepository,
+    certificateService: CertificateService,
+    oIAnalyticsRegistrationRepository: OIAnalyticsRegistrationRepository,
+    oianalyticsMessageService: OIAnalyticsMessageService,
+    scanModeRepository: ScanModeRepository,
+    configurationWorkflowRepository: ConfigurationWorkflowRepository
   ) {
+    this.northConnectorRepository = northConnectorRepository;
+    this.northConnectorMetricsRepository = northConnectorMetricsRepository;
+    this.southConnectorRepository = southConnectorRepository;
+    this.southConnectorMetricsRepository = southConnectorMetricsRepository;
+    this.historyQueryRepository = historyQueryRepository;
+    this.historyQueryMetricsRepository = historyQueryMetricsRepository;
+    this.southCacheRepository = southCacheRepository;
+    this.certificateService = certificateService;
+    this.oIAnalyticsRegistrationRepository = oIAnalyticsRegistrationRepository;
+    this.oianalyticsMessageService = oianalyticsMessageService;
+    this.scanModeRepository = scanModeRepository;
+    this.configurationWorkflowRepository = configurationWorkflowRepository;
     this.baseFolder = path.resolve('./');
   }
 

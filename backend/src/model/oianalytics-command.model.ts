@@ -1,31 +1,31 @@
-import { CertificateCommandDTO, CertificateRevokeCommandDTO } from '../../shared/model/api/certificate.model';
-import {
+import type { CertificateCommandDTO, CertificateRevokeCommandDTO } from '../../shared/model/api/certificate.model';
+import type {
   EngineGeneralCommandDTO,
   EngineLoggerCommandDTO,
   EngineProxyCommandDTO,
   EngineWebServerCommandDTO
 } from '../../shared/model/api/engine.model';
-import { HistoryQueryCommandDTO, HistoryQueryItemCommandDTO } from '../../shared/model/api/history-query.model';
-import { NorthConnectorCommandDTO } from '../../shared/model/api/north-connector.model';
-import { ScanModeCommandDTO } from '../../shared/model/api/scan-mode.model';
-import { SouthConnectorCommandDTO, SouthConnectorItemCommandDTO } from '../../shared/model/api/south-connector.model';
-import { CustomTransformerCommandDTO, TransformerTestRequest } from '../../shared/model/api/transformer.model';
-import {
+import type { HistoryQueryCommandDTO, HistoryQueryItemCommandDTO } from '../../shared/model/api/history-query.model';
+import type { NorthConnectorCommandDTO } from '../../shared/model/api/north-connector.model';
+import type { ScanModeCommandDTO } from '../../shared/model/api/scan-mode.model';
+import type { SouthConnectorCommandDTO, SouthConnectorItemCommandDTO } from '../../shared/model/api/south-connector.model';
+import type { CustomTransformerCommandDTO, TransformerTestRequest } from '../../shared/model/api/transformer.model';
+import type {
   CacheContentUpdateCommand,
   CacheSearchParam,
   DataFolderType,
   RegistrationCommandPermissions
 } from '../../shared/model/domain/engine.model';
-import { HistoryQueryStatus } from '../../shared/model/domain/history-query.model';
-import { SouthConnectorItemTestingSettings } from '../../shared/model/domain/south-connector.model';
-import {
+import type { HistoryQueryStatus } from '../../shared/model/domain/history-query.model';
+import type { SouthConnectorItemTestingSettings } from '../../shared/model/domain/south-connector.model';
+import type {
   CertificateImportCommandContentDTO,
   OIBusCommandStatus,
   OIBusCommandType,
   OIBusTestTransformerItemCommandContent
 } from '../../shared/model/oia/command.model';
 
-import { BaseEntity, Instant } from './types';
+import type { BaseEntity, Instant } from './types';
 
 export interface BaseOIBusCommand extends BaseEntity {
   type: OIBusCommandType;

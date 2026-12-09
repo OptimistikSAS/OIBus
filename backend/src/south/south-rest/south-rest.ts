@@ -1,9 +1,10 @@
 import { JSONPath } from 'jsonpath-plus';
-import { DateTime, DurationLikeObject } from 'luxon';
+import type { DurationLikeObject } from 'luxon';
+import { DateTime } from 'luxon';
 
-import { OIBusContent } from '../../../shared/model/common/content.model';
-import { DateTimeType, Instant } from '../../../shared/model/common/types';
-import {
+import type { OIBusContent } from '../../../shared/model/common/content.model';
+import type { DateTimeType, Instant } from '../../../shared/model/common/types';
+import type {
   SouthItemSettings,
   SouthRestItemSettings,
   SouthRestItemSettingsBodyDateTimeInput,
@@ -12,30 +13,31 @@ import {
   SouthRestItemSettingsTrackingInstantDateTimeInput,
   SouthRestSettings
 } from '../../../shared/model/connector/south-settings.model';
-import { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
-import { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
-import { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
+import type { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
+import type { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
+import type { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
 
-import { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
-import SouthCacheRepository from '../../repository/cache/south-cache.repository';
+import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
+import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import type CertificateService from '../../service/certificate.service';
 import { encryptionService } from '../../service/encryption.service';
-import { HTTPRequest, ReqAuthOptions, ReqOptions, ReqProxyOptions, ReqResponse } from '../../service/http-request.utils';
+import type { ReqAuthOptions, ReqOptions, ReqProxyOptions, ReqResponse } from '../../service/http-request.utils';
+import { HTTPRequest } from '../../service/http-request.utils';
 import { toReqProxyOptions, toTlsProbeProxy } from '../../service/proxy.utils';
 import { toServerNotTrustedError } from '../../service/server-trust.utils';
+import type { QueryTimeVariablesUsage } from '../../service/utils';
 import {
   convertDateTimeToInstant,
   formatInstant,
   generateRandomId,
   getErrorMessage,
   getQueryTimeVariablesUsage,
-  QueryTimeVariablesUsage,
   sanitizeFilename,
   workUnitLogCtx
 } from '../../service/utils';
 import { TlsServerTrust } from '../../service/utils-tls';
 import SouthConnector from '../south-connector';
-import { SouthHistoryQuery } from '../south-interface';
+import type { SouthHistoryQuery } from '../south-interface';
 
 /**
  * Appends the endpoint to the host. `new URL(endpoint, host)` would drop the path of the host (e.g. the `/api` of
@@ -45,6 +47,8 @@ export const buildRequestUrl = (host: string, endpoint: string): URL =>
   new URL(`${host.replace(/\/+$/, '')}/${endpoint.replace(/^\/+/, '')}`);
 
 export default class SouthRest extends SouthConnector<SouthRestSettings, SouthRestItemSettings> implements SouthHistoryQuery {
+  private readonly certificateService: CertificateService;
+
   constructor(
     connector: SouthConnectorEntity<SouthRestSettings, SouthRestItemSettings>,
     engineAddContentCallback: (
@@ -55,30 +59,32 @@ export default class SouthRest extends SouthConnector<SouthRestSettings, SouthRe
     ) => Promise<void>,
     southCacheRepository: SouthCacheRepository,
     cacheFolderPath: string,
-    private readonly certificateService: CertificateService
+    certificateService: CertificateService
   ) {
     super(connector, engineAddContentCallback, southCacheRepository, cacheFolderPath);
+    this.certificateService = certificateService;
+    this.tlsServerTrust = new TlsServerTrust(
+      () => this.connector.settings,
+      () => this.formServerIdentity,
+      this.certificateService,
+      () => {
+        const { host, proxy, timeout } = this.connector.settings;
+        if (!/^https:\/\//i.test(host)) {
+          return null;
+        }
+        return {
+          url: host,
+          defaultPort: 443,
+          proxy: toTlsProbeProxy(proxy, this.certificateService),
+          timeoutMs: timeout * 1000
+        };
+      },
+      (presented, status) => this.serverIdentityVerifier.refuse(presented, status)
+    );
   }
 
   /** The validation of the certificate of the server (see `TlsServerTrust`) */
-  private readonly tlsServerTrust = new TlsServerTrust(
-    () => this.connector.settings,
-    () => this.formServerIdentity,
-    this.certificateService,
-    () => {
-      const { host, proxy, timeout } = this.connector.settings;
-      if (!/^https:\/\//i.test(host)) {
-        return null;
-      }
-      return {
-        url: host,
-        defaultPort: 443,
-        proxy: toTlsProbeProxy(proxy, this.certificateService),
-        timeoutMs: timeout * 1000
-      };
-    },
-    (presented, status) => this.serverIdentityVerifier.refuse(presented, status)
-  );
+  private readonly tlsServerTrust: TlsServerTrust;
 
   override async retrieveServerIdentity(): Promise<ServerIdentity | null> {
     return await this.tlsServerTrust.retrieveServerIdentity();

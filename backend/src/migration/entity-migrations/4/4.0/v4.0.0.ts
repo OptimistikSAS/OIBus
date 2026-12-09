@@ -4,21 +4,21 @@ import path from 'node:path';
 
 import argon2 from 'argon2';
 import Database from 'better-sqlite3';
-import { Knex } from 'knex';
+import type { Knex } from 'knex';
 
 // The configuration changes are shared with the config upgrade of the same version (applied to imported configurations)
+import type { Passthrough, RoutingLink } from '../../../../service/config-transfer/config-upgrades/4.0/passthrough-transformers';
 import {
   FILE_PASSTHROUGH,
   IGNORE_FUNCTION_NAME,
   ISO_FUNCTION_NAME,
-  Passthrough,
   passthroughFor,
   planRouting,
   planSourceRouting,
-  RoutingLink,
   SETPOINT_PASSTHROUGH,
   southContentType
 } from '../../../../service/config-transfer/config-upgrades/4.0/passthrough-transformers';
+import type { OldSqlItemSettings } from '../../../../service/config-transfer/config-upgrades/4.0/v4.0.0';
 import {
   buildRecordListToCsvOptions,
   collectPresentedCertificateIds,
@@ -39,7 +39,6 @@ import {
   keepsResolvedTransformer,
   MAX_PARALLEL_RUN_SOUTH_TYPES,
   OIANALYTICS_TRANSFORMER_FUNCTION_NAMES,
-  OldSqlItemSettings,
   POINT_SOUTH_TYPES,
   PREFIXING_NORTH_TYPES,
   PROXY_SETTINGS_HOLDERS,

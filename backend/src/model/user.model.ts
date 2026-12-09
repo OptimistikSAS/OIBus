@@ -1,6 +1,6 @@
-import { Theme } from '../../shared/model/common/types';
+import type { Theme } from '../../shared/model/common/types';
 
-import { BaseEntity } from './types';
+import type { BaseEntity } from './types';
 
 export interface User extends BaseEntity {
   login: string;

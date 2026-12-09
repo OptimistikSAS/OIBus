@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Path, Post, Put, Query, Request, Route, SuccessResponse, Tags } from 'tsoa';
 
-import { SouthConnectorItemTestResult } from '../../../shared/model/api/south-connector.model';
-import {
+import type { SouthConnectorItemTestResult } from '../../../shared/model/api/south-connector.model';
+import type {
   CustomTransformerCommandDTO,
   CustomTransformerDTO,
   FieldProcessTestCommandDTO,
@@ -11,15 +11,16 @@ import {
   TransformerTestRequest,
   TransformerTestResponse
 } from '../../../shared/model/api/transformer.model';
-import { OIBusDataType } from '../../../shared/model/common/content.model';
-import { Page } from '../../../shared/model/common/types';
-import { InputType, TransformerManifest } from '../../../shared/model/connector/transformer-manifest.model';
-import { TransformerSearchParam, TransformerUsage } from '../../../shared/model/domain/transformer.model';
+import type { OIBusDataType } from '../../../shared/model/common/content.model';
+import type { Page } from '../../../shared/model/common/types';
+import type { InputType, TransformerManifest } from '../../../shared/model/connector/transformer-manifest.model';
+import type { TransformerSearchParam, TransformerUsage } from '../../../shared/model/domain/transformer.model';
 
 import { OIBusTestingError } from '../../model/types';
 import { testFieldOperations } from '../../service/field-process.utils';
-import TransformerService, { toTransformerDTO } from '../../service/transformer.service';
-import { CustomExpressRequest } from '../express';
+import type TransformerService from '../../service/transformer.service';
+import { toTransformerDTO } from '../../service/transformer.service';
+import type { CustomExpressRequest } from '../express';
 
 @Route('/api/transformers')
 @Tags('Transformers')

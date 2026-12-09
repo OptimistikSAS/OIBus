@@ -1,9 +1,9 @@
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 import { DateTime } from 'luxon';
 
-import { EngineMetrics } from '../../../shared/model/domain/engine.model';
+import type { EngineMetrics } from '../../../shared/model/domain/engine.model';
 
-import { Instant } from '../../model/types';
+import type { Instant } from '../../model/types';
 
 export const ENGINE_METRICS_TABLE = 'engine_metrics';
 
@@ -11,7 +11,11 @@ export const ENGINE_METRICS_TABLE = 'engine_metrics';
  * Repository used for Engine metrics
  */
 export default class EngineMetricsRepository {
-  constructor(private readonly _database: Database) {}
+  private readonly _database: Database;
+
+  constructor(_database: Database) {
+    this._database = _database;
+  }
 
   initMetrics(engineId: string) {
     const foundMetrics = this.getMetrics(engineId);

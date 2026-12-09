@@ -1,4 +1,4 @@
-import { Knex } from 'knex';
+import type { Knex } from 'knex';
 const CERTIFICATES_TABLE = 'certificates';
 
 export async function up(knex: Knex): Promise<void> {

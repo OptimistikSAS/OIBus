@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
-import { ConfigurationWorkflowCommandDTO } from '../../../shared/model/api/configuration-workflow.model';
-import { ConfigExportDTO, OIBusConfigurationDTO } from '../../../shared/model/oia/config-transfer.model';
-import { OIAnalyticsSouthCommandDTO } from '../../../shared/model/oia/oianalytics-configuration.model';
+import type { ConfigurationWorkflowCommandDTO } from '../../../shared/model/api/configuration-workflow.model';
+import type { ConfigExportDTO, OIBusConfigurationDTO } from '../../../shared/model/oia/config-transfer.model';
+import type { OIAnalyticsSouthCommandDTO } from '../../../shared/model/oia/oianalytics-configuration.model';
 
 import type CertificateRepository from '../../repository/config/certificate.repository';
 import type ConfigurationWorkflowRepository from '../../repository/config/configuration-workflow.repository';
@@ -21,7 +21,8 @@ import type OIAnalyticsRegistrationService from '../oia/oianalytics-registration
 import ConfigImportService, { ConfigImportError } from './config-import.service';
 import ConfigTransferService from './config-transfer.service';
 import ConfigTransferBuilderService from './config-transfer-builder.service';
-import { ConfigUpgrade, forEachSouth, JsonObject } from './config-upgrades/config-upgrade';
+import type { ConfigUpgrade, JsonObject } from './config-upgrades/config-upgrade';
+import { forEachSouth } from './config-upgrades/config-upgrade';
 import { CONFIG_UPGRADES } from './config-upgrades/registry';
 
 /** Version of the importing OIBus the tests pin, independently of `package.json`. */

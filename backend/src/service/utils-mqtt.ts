@@ -1,15 +1,15 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import mqtt from 'mqtt';
+import type mqtt from 'mqtt';
 
-import { NorthMQTTSettings } from '../../shared/model/connector/north-settings.model';
-import { SouthMQTTItemSettings, SouthMQTTSettings } from '../../shared/model/connector/south-settings.model';
+import type { NorthMQTTSettings } from '../../shared/model/connector/north-settings.model';
+import type { SouthMQTTItemSettings, SouthMQTTSettings } from '../../shared/model/connector/south-settings.model';
 
 import type { ILogger } from '../model/logger.model';
-import { SouthConnectorItemEntity } from '../model/south-connector.model';
+import type { SouthConnectorItemEntity } from '../model/south-connector.model';
 import { encryptionService } from './encryption.service';
-import { TlsProbeTarget, TlsTrust } from './utils-tls';
+import type { TlsProbeTarget, TlsTrust } from './utils-tls';
 
 /** The default port of the MQTT brokers over TLS, by protocol of their URL */
 const TLS_DEFAULT_PORTS: Record<string, number> = { 'mqtts:': 8883, 'tls:': 8883, 'wss:': 443 };

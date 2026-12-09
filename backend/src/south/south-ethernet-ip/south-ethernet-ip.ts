@@ -1,27 +1,28 @@
-import { CIPDataType, ConnectionError, DiscoveredTag, Logger, PLC, TagValue, TimeoutError } from 'ethernet-ip';
+import type { DiscoveredTag, Logger, TagValue } from 'ethernet-ip';
+import { CIPDataType, ConnectionError, PLC, TimeoutError } from 'ethernet-ip';
 import { DateTime } from 'luxon';
 
-import { OIBusContent, OIBusPointRecord, OIBusRecord } from '../../../shared/model/common/content.model';
-import {
+import type { OIBusContent, OIBusPointRecord, OIBusRecord } from '../../../shared/model/common/content.model';
+import type {
   SouthEtherNetIPItemSettings,
   SouthEtherNetIPSettings,
   SouthItemSettings
 } from '../../../shared/model/connector/south-settings.model';
-import { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
-import {
+import type { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
+import type {
   SouthConnectorExploreEntry,
   SouthConnectorItemQueryResult,
   SouthConnectorItemTestingSettings
 } from '../../../shared/model/domain/south-connector.model';
 
 import type { ILogger } from '../../model/logger.model';
-import { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
-import { Instant } from '../../model/types';
-import SouthCacheRepository from '../../repository/cache/south-cache.repository';
+import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
+import type { Instant } from '../../model/types';
+import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import { getErrorMessage } from '../../service/utils';
 import { toExploreError } from '../explore-error';
 import SouthConnector from '../south-connector';
-import { SouthConfigurationDiscovery, SouthDirectQuery, SouthExplore } from '../south-interface';
+import type { SouthConfigurationDiscovery, SouthDirectQuery, SouthExplore } from '../south-interface';
 
 const PROGRAM_PREFIX = 'Program:';
 

@@ -1,8 +1,8 @@
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 
-import { Page } from '../../../shared/model/common/types';
+import type { Page } from '../../../shared/model/common/types';
 
-import {
+import type {
   WorkflowRunCounts,
   WorkflowRunEntity,
   WorkflowRunPayload,
@@ -32,7 +32,11 @@ const EMPTY_PAYLOAD: WorkflowRunPayload = { entries: [], records: [] };
  * has no `AuditService` wiring.
  */
 export default class WorkflowRunRepository {
-  constructor(private readonly database: Database) {}
+  private readonly database: Database;
+
+  constructor(database: Database) {
+    this.database = database;
+  }
 
   findById(id: string): WorkflowRunEntity | null {
     const query = `SELECT * FROM ${WORKFLOW_RUNS_TABLE} WHERE id = ?;`;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 
-import { OIBusObjectAttribute } from '../../../shared/model/connector/form.model';
+import type { OIBusObjectAttribute } from '../../../shared/model/connector/form.model';
 
 import type CertificateRepository from '../../repository/config/certificate.repository';
 import type ConfigurationWorkflowRepository from '../../repository/config/configuration-workflow.repository';
@@ -13,7 +13,8 @@ import type SouthConnectorRepository from '../../repository/config/south-connect
 import type TransformerRepository from '../../repository/config/transformer.repository';
 import type UserRepository from '../../repository/config/user.repository';
 import testData from '../../tests/utils/test-data';
-import { createMock, Mocked } from '../../tests/utils/test-utils';
+import type { Mocked } from '../../tests/utils/test-utils';
+import { createMock } from '../../tests/utils/test-utils';
 import { northManifestList } from '../north-manifests';
 import type OIAnalyticsRegistrationService from '../oia/oianalytics-registration.service';
 import { southManifestList } from '../south-manifests';

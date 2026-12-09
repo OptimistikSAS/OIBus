@@ -2,24 +2,27 @@ import crypto from 'node:crypto';
 
 import argon2 from 'argon2';
 
-import { ChangePasswordCommand, UserCommandDTO, UserDTO } from '../../shared/model/api/user.model';
-import { GetUserInfo, Language, Page, UserInfo } from '../../shared/model/common/types';
-import { UserSearchParam } from '../../shared/model/domain/user.model';
+import type { ChangePasswordCommand, UserCommandDTO, UserDTO } from '../../shared/model/api/user.model';
+import type { GetUserInfo, Language, Page, UserInfo } from '../../shared/model/common/types';
+import type { UserSearchParam } from '../../shared/model/domain/user.model';
 
 import { NotFoundError, OIBusValidationError } from '../model/types';
-import { User } from '../model/user.model';
-import UserRepository from '../repository/config/user.repository';
-import JoiValidator from '../web-server/controllers/validators/joi.validator';
+import type { User } from '../model/user.model';
+import type UserRepository from '../repository/config/user.repository';
+import type JoiValidator from '../web-server/controllers/validators/joi.validator';
 import { changePasswordSchema, userPasswordSchema, userSchema } from '../web-server/controllers/validators/oibus-validation-schema';
 
 export default class UserService {
   // Hash of a random password, verified for an unknown login: computed on first use, with the current hashing parameters
   private dummyHash: Promise<string> | null = null;
 
-  constructor(
-    protected readonly validator: JoiValidator,
-    private userRepository: UserRepository
-  ) {}
+  protected readonly validator: JoiValidator;
+  private userRepository: UserRepository;
+
+  constructor(validator: JoiValidator, userRepository: UserRepository) {
+    this.validator = validator;
+    this.userRepository = userRepository;
+  }
 
   list(): Array<User> {
     return this.userRepository.list();

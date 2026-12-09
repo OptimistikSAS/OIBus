@@ -1,4 +1,4 @@
-import { Knex } from 'knex';
+import type { Knex } from 'knex';
 
 /**
  * Make `south_item_cache.item_id` nullable and collapse existing "batched group" rows onto a

@@ -1,13 +1,13 @@
-import { OIBusRecord } from '../common/content.model';
-import { BaseEntity } from '../common/types';
-import {
+import type { OIBusRecord } from '../common/content.model';
+import type { BaseEntity } from '../common/types';
+import type {
   RecordAddedField,
   RecordFieldProcess,
   RecordFieldValues,
   RecordFilterCondition,
   WorkflowPreviewEntryStatus
 } from '../domain/configuration-workflow.model';
-import { ScanModeDTO } from './scan-mode.model';
+import type { ScanModeDTO } from './scan-mode.model';
 
 /**
  * A Configuration Workflow: discovers a data source, decides which of what it found actually

@@ -1,12 +1,12 @@
 import { DateTime } from 'luxon';
 import { Controller, Get, Path, Query, Request, Route, Tags } from 'tsoa';
 
-import { LogDTO } from '../../../shared/model/api/logs.model';
-import { Instant, Page } from '../../../shared/model/common/types';
-import { Group, Item, LogLevel, LogSearchParam, Scope, ScopeType } from '../../../shared/model/domain/logs.model';
+import type { LogDTO } from '../../../shared/model/api/logs.model';
+import type { Instant, Page } from '../../../shared/model/common/types';
+import type { Group, Item, LogLevel, LogSearchParam, Scope, ScopeType } from '../../../shared/model/domain/logs.model';
 
 import { toLogDTO } from '../../service/log.service';
-import { CustomExpressRequest } from '../express';
+import type { CustomExpressRequest } from '../express';
 
 @Route('/api/logs')
 @Tags('Logs')

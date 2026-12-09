@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { parseS7Address } from './s7-address';
-import { maxChunkLength, planS7Read, S7ReadPlan } from './s7-read-plan';
+import type { S7ReadPlan } from './s7-read-plan';
+import { maxChunkLength, planS7Read } from './s7-read-plan';
 
 const plan = (addresses: Array<string>, pduSize = 240) => planS7Read(addresses.map(parseS7Address), pduSize);
 

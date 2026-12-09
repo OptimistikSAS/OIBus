@@ -1,11 +1,16 @@
-import { SouthItemSettings } from '../../shared/model/connector/south-settings.model';
-import { AllowedAddress, AuthTokenDuration, ContentEndpointSettings, WebServerHttpsSettings } from '../../shared/model/domain/engine.model';
-import { LogLevel, LogRetention } from '../../shared/model/domain/logs.model';
-import { ServerCertificateValidation } from '../../shared/model/domain/server-identity.model';
+import type { SouthItemSettings } from '../../shared/model/connector/south-settings.model';
+import type {
+  AllowedAddress,
+  AuthTokenDuration,
+  ContentEndpointSettings,
+  WebServerHttpsSettings
+} from '../../shared/model/domain/engine.model';
+import type { LogLevel, LogRetention } from '../../shared/model/domain/logs.model';
+import type { ServerCertificateValidation } from '../../shared/model/domain/server-identity.model';
 
-import { HistoryQueryItemEntity } from './histor-query.model';
-import { SouthConnectorItemEntity } from './south-connector.model';
-import { BaseEntity, Instant } from './types';
+import type { HistoryQueryItemEntity } from './histor-query.model';
+import type { SouthConnectorItemEntity } from './south-connector.model';
+import type { BaseEntity, Instant } from './types';
 
 export interface EngineSettings extends BaseEntity {
   version: string;
@@ -105,11 +110,11 @@ export interface EngineSettingsCommand {
 
 export class OIBusError extends Error {
   readonly _isOIBusError = true;
-  constructor(
-    message: string,
-    readonly forceRetry: boolean
-  ) {
+  readonly forceRetry: boolean;
+
+  constructor(message: string, forceRetry: boolean) {
     super(message);
+    this.forceRetry = forceRetry;
   }
 }
 

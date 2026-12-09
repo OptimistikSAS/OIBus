@@ -1,17 +1,20 @@
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 
-import { Instant } from '../../../shared/model/common/types';
-import { DEFAULT_PROXY_SETTINGS, ProxyCertificateValidation, ProxySettings } from '../../../shared/model/connector/proxy.model';
-import { RegistrationStatus } from '../../../shared/model/domain/engine.model';
-import { ServerCertificateValidation } from '../../../shared/model/domain/server-identity.model';
-import { OIBUS_COMMAND_TYPES, OIBusCommandType } from '../../../shared/model/oia/command.model';
+import type { Instant } from '../../../shared/model/common/types';
+import type { ProxyCertificateValidation, ProxySettings } from '../../../shared/model/connector/proxy.model';
+import { DEFAULT_PROXY_SETTINGS } from '../../../shared/model/connector/proxy.model';
+import type { RegistrationStatus } from '../../../shared/model/domain/engine.model';
+import type { ServerCertificateValidation } from '../../../shared/model/domain/server-identity.model';
+import type { OIBusCommandType } from '../../../shared/model/oia/command.model';
+import { OIBUS_COMMAND_TYPES } from '../../../shared/model/oia/command.model';
 
-import {
+import type {
   OIAnalyticsRegistration,
   OIAnalyticsRegistrationEditCommand,
   OIAnalyticsRegistrationTokens
 } from '../../model/oianalytics-registration.model';
-import AuditService, { redactAuditSnapshots } from '../../service/audit.service';
+import type AuditService from '../../service/audit.service';
+import { redactAuditSnapshots } from '../../service/audit.service';
 import { getAllowedNewCommands, toAllowedCommands } from '../../service/oia/command-permissions.utils';
 import { generateRandomId } from '../../service/utils';
 
@@ -39,10 +42,12 @@ const toProxyColumnValues = (proxy: Required<ProxySettings>): Array<string | num
 ];
 
 export default class OIAnalyticsRegistrationRepository {
-  constructor(
-    private readonly database: Database,
-    private readonly auditService: AuditService
-  ) {
+  private readonly database: Database;
+  private readonly auditService: AuditService;
+
+  constructor(database: Database, auditService: AuditService) {
+    this.database = database;
+    this.auditService = auditService;
     this.createDefault({
       host: '',
       proxy: { ...DEFAULT_PROXY_SETTINGS },

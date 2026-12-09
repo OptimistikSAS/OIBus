@@ -1,4 +1,4 @@
-import {
+import type {
   HistoryQueryCommandDTO,
   HistoryQueryCommonDTO,
   HistoryQueryItemCommandDTO,
@@ -7,42 +7,42 @@ import {
   HistoryQueryNorthTypedDTO,
   HistoryQuerySouthTypedDTO
 } from '../../shared/model/api/history-query.model';
-import { SouthConnectorItemTestResult, SouthExploreStartResult } from '../../shared/model/api/south-connector.model';
-import { BaseEntity, GetUserInfo, Page } from '../../shared/model/common/types';
-import { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
-import { NorthConnectorManifest, OIBusNorthType } from '../../shared/model/connector/north-manifest.model';
-import { NorthSettings } from '../../shared/model/connector/north-settings.model';
-import { OIBusSouthType, SouthConnectorManifest } from '../../shared/model/connector/south-manifest.model';
-import { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
-import { HistoryQueryMetrics, OIBusConnectionTestResult } from '../../shared/model/domain/engine.model';
-import { HistoryQueryItemSearchParam } from '../../shared/model/domain/history-query.model';
-import { PresentedServerIdentity, ServerIdentity, ServerTrustState } from '../../shared/model/domain/server-identity.model';
-import { SouthConnectorItemTestingSettings } from '../../shared/model/domain/south-connector.model';
+import type { SouthConnectorItemTestResult, SouthExploreStartResult } from '../../shared/model/api/south-connector.model';
+import type { BaseEntity, GetUserInfo, Page } from '../../shared/model/common/types';
+import type { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
+import type { NorthConnectorManifest, OIBusNorthType } from '../../shared/model/connector/north-manifest.model';
+import type { NorthSettings } from '../../shared/model/connector/north-settings.model';
+import type { OIBusSouthType, SouthConnectorManifest } from '../../shared/model/connector/south-manifest.model';
+import type { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
+import type { HistoryQueryMetrics, OIBusConnectionTestResult } from '../../shared/model/domain/engine.model';
+import type { HistoryQueryItemSearchParam } from '../../shared/model/domain/history-query.model';
+import type { PresentedServerIdentity, ServerIdentity, ServerTrustState } from '../../shared/model/domain/server-identity.model';
+import type { SouthConnectorItemTestingSettings } from '../../shared/model/domain/south-connector.model';
 
 import type DataStreamEngine from '../engine/data-stream-engine';
-import { HistoryQueryEntity, HistoryQueryEntityLight, HistoryQueryItemEntity } from '../model/histor-query.model';
-import { ScanMode } from '../model/scan-mode.model';
-import { SouthConnectorItemEntityLight } from '../model/south-connector.model';
-import { HistoryTransformerWithOptions } from '../model/transformer.model';
+import type { HistoryQueryEntity, HistoryQueryEntityLight, HistoryQueryItemEntity } from '../model/histor-query.model';
+import type { ScanMode } from '../model/scan-mode.model';
+import type { SouthConnectorItemEntityLight } from '../model/south-connector.model';
+import type { HistoryTransformerWithOptions } from '../model/transformer.model';
 import { NotFoundError, OIBusValidationError } from '../model/types';
-import HistoryQueryRepository from '../repository/config/history-query.repository';
-import NorthConnectorRepository from '../repository/config/north-connector.repository';
-import ScanModeRepository from '../repository/config/scan-mode.repository';
-import SouthConnectorRepository from '../repository/config/south-connector.repository';
-import LogRepository from '../repository/logs/log.repository';
-import HistoryQueryMetricsRepository from '../repository/metrics/history-query-metrics.repository';
-import JoiValidator from '../web-server/controllers/validators/joi.validator';
+import type HistoryQueryRepository from '../repository/config/history-query.repository';
+import type NorthConnectorRepository from '../repository/config/north-connector.repository';
+import type ScanModeRepository from '../repository/config/scan-mode.repository';
+import type SouthConnectorRepository from '../repository/config/south-connector.repository';
+import type LogRepository from '../repository/logs/log.repository';
+import type HistoryQueryMetricsRepository from '../repository/metrics/history-query-metrics.repository';
+import type JoiValidator from '../web-server/controllers/validators/joi.validator';
 import { encryptionService } from './encryption.service';
 import { toHistoryQueryItemDTO } from './history-query-item-dto.utils';
 import type NorthService from './north.service';
 import { northManifestList } from './north-manifests';
 import type OIAnalyticsMessageService from './oia/oianalytics-message.service';
 import { toScanModeDTO } from './scan-mode-dto.utils';
+import type { StoreTrustSettings } from './server-trust.utils';
 import {
   getStoreTrustSettings,
   retrievePresentedServerIdentity,
   retrieveServerIdentityToTrust,
-  StoreTrustSettings,
   toServerTrustDTO,
   toStoreServerTrust,
   toTrustedEntrySettings,
@@ -53,23 +53,49 @@ import { southManifestList } from './south-manifests';
 import type TransformerService from './transformer.service';
 import { toTransformerDTO } from './transformer.service';
 import { checkScanMode, parseCsvImport, stringToBoolean } from './utils';
-import { TrustedStoreEntry } from './utils-server-identity';
+import type { TrustedStoreEntry } from './utils-server-identity';
 
 export default class HistoryQueryService {
+  private readonly validator: JoiValidator;
+  private readonly historyQueryRepository: HistoryQueryRepository;
+  private readonly northConnectorRepository: NorthConnectorRepository;
+  private readonly southConnectorRepository: SouthConnectorRepository;
+  private readonly scanModeRepository: ScanModeRepository;
+  private readonly logRepository: LogRepository;
+  private readonly historyQueryMetricsRepository: HistoryQueryMetricsRepository;
+  private readonly southService: SouthService;
+  private readonly northService: NorthService;
+  private readonly transformerService: TransformerService;
+  private readonly oIAnalyticsMessageService: OIAnalyticsMessageService;
+  private readonly engine: DataStreamEngine;
+
   constructor(
-    private readonly validator: JoiValidator,
-    private readonly historyQueryRepository: HistoryQueryRepository,
-    private readonly northConnectorRepository: NorthConnectorRepository,
-    private readonly southConnectorRepository: SouthConnectorRepository,
-    private readonly scanModeRepository: ScanModeRepository,
-    private readonly logRepository: LogRepository,
-    private readonly historyQueryMetricsRepository: HistoryQueryMetricsRepository,
-    private readonly southService: SouthService,
-    private readonly northService: NorthService,
-    private readonly transformerService: TransformerService,
-    private readonly oIAnalyticsMessageService: OIAnalyticsMessageService,
-    private readonly engine: DataStreamEngine
-  ) {}
+    validator: JoiValidator,
+    historyQueryRepository: HistoryQueryRepository,
+    northConnectorRepository: NorthConnectorRepository,
+    southConnectorRepository: SouthConnectorRepository,
+    scanModeRepository: ScanModeRepository,
+    logRepository: LogRepository,
+    historyQueryMetricsRepository: HistoryQueryMetricsRepository,
+    southService: SouthService,
+    northService: NorthService,
+    transformerService: TransformerService,
+    oIAnalyticsMessageService: OIAnalyticsMessageService,
+    engine: DataStreamEngine
+  ) {
+    this.validator = validator;
+    this.historyQueryRepository = historyQueryRepository;
+    this.northConnectorRepository = northConnectorRepository;
+    this.southConnectorRepository = southConnectorRepository;
+    this.scanModeRepository = scanModeRepository;
+    this.logRepository = logRepository;
+    this.historyQueryMetricsRepository = historyQueryMetricsRepository;
+    this.southService = southService;
+    this.northService = northService;
+    this.transformerService = transformerService;
+    this.oIAnalyticsMessageService = oIAnalyticsMessageService;
+    this.engine = engine;
+  }
 
   list(): Array<HistoryQueryEntityLight> {
     return this.historyQueryRepository.findAllHistoriesLight();

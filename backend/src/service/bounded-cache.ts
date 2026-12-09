@@ -8,10 +8,13 @@
 export class BoundedCache<K, V> {
   private readonly map = new Map<K, V>();
 
-  constructor(
-    private readonly maxSize: number,
-    private readonly onEvict?: (value: V) => void
-  ) {}
+  private readonly maxSize: number;
+  private readonly onEvict?: (value: V) => void;
+
+  constructor(maxSize: number, onEvict?: (value: V) => void) {
+    this.maxSize = maxSize;
+    this.onEvict = onEvict;
+  }
 
   get(key: K): V | undefined {
     const value = this.map.get(key);

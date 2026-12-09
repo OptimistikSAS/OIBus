@@ -1,5 +1,5 @@
-import { Knex } from 'knex';
-import CreateTableBuilder = Knex.CreateTableBuilder;
+import type { Knex } from 'knex';
+type CreateTableBuilder = Knex.CreateTableBuilder;
 
 const SOUTH_CONNECTORS_TABLE = 'south_connectors';
 const SOUTH_ITEMS_TABLE = 'south_items';

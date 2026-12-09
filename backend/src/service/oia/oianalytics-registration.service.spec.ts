@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
-import { RegistrationSettingsCommandDTO } from '../../../shared/model/api/engine.model';
-import { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
+import type { RegistrationSettingsCommandDTO } from '../../../shared/model/api/engine.model';
+import type { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
 import { COMMAND_REQUIRED_PERMISSIONS } from '../../../shared/model/oia/command.model';
 
-import { OIAnalyticsRegistration, OIAnalyticsRegistrationEditCommand } from '../../model/oianalytics-registration.model';
+import type { OIAnalyticsRegistration, OIAnalyticsRegistrationEditCommand } from '../../model/oianalytics-registration.model';
 import { NotFoundError, OIBusValidationError } from '../../model/types';
 import type CertificateRepository from '../../repository/config/certificate.repository';
 import type EngineRepository from '../../repository/config/engine.repository';
@@ -16,7 +16,8 @@ import type LoggerMock from '../../tests/__mocks__/service/logger/logger.mock';
 import { createOIAnalyticsClientMock } from '../../tests/__mocks__/service/oia/oianalytics-client.mock';
 import { createTestCertificate } from '../../tests/utils/certificate-utils';
 import testData from '../../tests/utils/test-data';
-import { createMock, flushPromises, Mocked, mockModule, reloadModule, seq } from '../../tests/utils/test-utils';
+import type { Mocked } from '../../tests/utils/test-utils';
+import { createMock, flushPromises, mockModule, reloadModule, seq } from '../../tests/utils/test-utils';
 import JoiValidator from '../../web-server/controllers/validators/joi.validator';
 import { toStoredProxySettings } from '../proxy.utils';
 import { getErrorMessage } from '../utils';

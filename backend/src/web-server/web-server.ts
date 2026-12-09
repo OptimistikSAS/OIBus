@@ -7,34 +7,35 @@ import bodyParser from 'body-parser';
 import cors from 'cors';
 import express from 'express';
 import rateLimit from 'express-rate-limit';
-import { Express } from 'express-serve-static-core';
+import type { Express } from 'express-serve-static-core';
 import helmet from 'helmet';
 import Joi from 'joi';
 import multer from 'multer';
 import { ValidateError } from 'tsoa';
 
-import { SouthExploreErrorResponse } from '../../shared/model/api/south-connector.model';
+import type { SouthExploreErrorResponse } from '../../shared/model/api/south-connector.model';
 
-import { EngineSettings } from '../model/engine.model';
+import type { EngineSettings } from '../model/engine.model';
 import type { ILogger } from '../model/logger.model';
 import { NotFoundError, OIBusExploreError, OIBusTestingError, OIBusValidationError } from '../model/types';
-import AuditService from '../service/audit.service';
-import CertificateService from '../service/certificate.service';
-import ConfigImportService, { ConfigImportError } from '../service/config-transfer/config-import.service';
-import ConfigTransferService from '../service/config-transfer/config-transfer.service';
-import ConfigurationWorkflowService from '../service/configuration-workflow.service';
-import ConfigurationWorkflowRunService from '../service/configuration-workflow-run.service';
-import HistoryQueryService from '../service/history-query.service';
-import LogService from '../service/log.service';
-import MetricsHistoryReadService from '../service/metrics-history-read.service';
-import NorthService from '../service/north.service';
-import OIAnalyticsCommandService from '../service/oia/oianalytics-command.service';
-import OIAnalyticsRegistrationService from '../service/oia/oianalytics-registration.service';
-import OIBusService from '../service/oibus.service';
-import ScanModeService from '../service/scan-mode.service';
-import SouthService from '../service/south.service';
-import TransformerService from '../service/transformer.service';
-import UserService from '../service/user.service';
+import type AuditService from '../service/audit.service';
+import type CertificateService from '../service/certificate.service';
+import type ConfigImportService from '../service/config-transfer/config-import.service';
+import { ConfigImportError } from '../service/config-transfer/config-import.service';
+import type ConfigTransferService from '../service/config-transfer/config-transfer.service';
+import type ConfigurationWorkflowService from '../service/configuration-workflow.service';
+import type ConfigurationWorkflowRunService from '../service/configuration-workflow-run.service';
+import type HistoryQueryService from '../service/history-query.service';
+import type LogService from '../service/log.service';
+import type MetricsHistoryReadService from '../service/metrics-history-read.service';
+import type NorthService from '../service/north.service';
+import type OIAnalyticsCommandService from '../service/oia/oianalytics-command.service';
+import type OIAnalyticsRegistrationService from '../service/oia/oianalytics-registration.service';
+import type OIBusService from '../service/oibus.service';
+import type ScanModeService from '../service/scan-mode.service';
+import type SouthService from '../service/south.service';
+import type TransformerService from '../service/transformer.service';
+import type UserService from '../service/user.service';
 import { AddressAllowList } from '../service/utils';
 import AllowedAddressesMiddleware from './middlewares/allowed-addresses.middleware';
 import authMiddleware from './middlewares/auth.middleware';
@@ -68,28 +69,65 @@ export default class WebServer {
   // Kept across the restarts of the web server, so that they do not reset the failed authentications
   private readonly authenticationLimiter = new AuthenticationLimiter();
 
+  private readonly auditService: AuditService;
+  private readonly scanModeService: ScanModeService;
+  private readonly certificateService: CertificateService;
+  private readonly logService: LogService;
+  private readonly metricsHistoryReadService: MetricsHistoryReadService;
+  private readonly userService: UserService;
+  private readonly oIAnalyticsRegistrationService: OIAnalyticsRegistrationService;
+  private readonly oIAnalyticsCommandService: OIAnalyticsCommandService;
+  private readonly oIBusService: OIBusService;
+  private readonly southService: SouthService;
+  private readonly northService: NorthService;
+  private readonly transformerService: TransformerService;
+  private readonly historyQueryService: HistoryQueryService;
+  private readonly configurationWorkflowService: ConfigurationWorkflowService;
+  private readonly configurationWorkflowRunService: ConfigurationWorkflowRunService;
+  private readonly configTransferService: ConfigTransferService;
+  private readonly configImportService: ConfigImportService;
+  private readonly ignoreIpFilters: boolean;
+
   constructor(
     settings: EngineSettings['webServer'],
-    private readonly auditService: AuditService,
-    private readonly scanModeService: ScanModeService,
-    private readonly certificateService: CertificateService,
-    private readonly logService: LogService,
-    private readonly metricsHistoryReadService: MetricsHistoryReadService,
-    private readonly userService: UserService,
-    private readonly oIAnalyticsRegistrationService: OIAnalyticsRegistrationService,
-    private readonly oIAnalyticsCommandService: OIAnalyticsCommandService,
-    private readonly oIBusService: OIBusService,
-    private readonly southService: SouthService,
-    private readonly northService: NorthService,
-    private readonly transformerService: TransformerService,
-    private readonly historyQueryService: HistoryQueryService,
-    private readonly configurationWorkflowService: ConfigurationWorkflowService,
-    private readonly configurationWorkflowRunService: ConfigurationWorkflowRunService,
-    private readonly configTransferService: ConfigTransferService,
-    private readonly configImportService: ConfigImportService,
-    private readonly ignoreIpFilters: boolean,
+    auditService: AuditService,
+    scanModeService: ScanModeService,
+    certificateService: CertificateService,
+    logService: LogService,
+    metricsHistoryReadService: MetricsHistoryReadService,
+    userService: UserService,
+    oIAnalyticsRegistrationService: OIAnalyticsRegistrationService,
+    oIAnalyticsCommandService: OIAnalyticsCommandService,
+    oIBusService: OIBusService,
+    southService: SouthService,
+    northService: NorthService,
+    transformerService: TransformerService,
+    historyQueryService: HistoryQueryService,
+    configurationWorkflowService: ConfigurationWorkflowService,
+    configurationWorkflowRunService: ConfigurationWorkflowRunService,
+    configTransferService: ConfigTransferService,
+    configImportService: ConfigImportService,
+    ignoreIpFilters: boolean,
     logger: ILogger
   ) {
+    this.auditService = auditService;
+    this.scanModeService = scanModeService;
+    this.certificateService = certificateService;
+    this.logService = logService;
+    this.metricsHistoryReadService = metricsHistoryReadService;
+    this.userService = userService;
+    this.oIAnalyticsRegistrationService = oIAnalyticsRegistrationService;
+    this.oIAnalyticsCommandService = oIAnalyticsCommandService;
+    this.oIBusService = oIBusService;
+    this.southService = southService;
+    this.northService = northService;
+    this.transformerService = transformerService;
+    this.historyQueryService = historyQueryService;
+    this.configurationWorkflowService = configurationWorkflowService;
+    this.configurationWorkflowRunService = configurationWorkflowRunService;
+    this.configTransferService = configTransferService;
+    this.configImportService = configImportService;
+    this.ignoreIpFilters = ignoreIpFilters;
     this._settings = settings;
     this._logger = logger;
     this.allowLists = toAllowLists(settings);

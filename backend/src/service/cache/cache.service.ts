@@ -1,14 +1,16 @@
 import { createHash, type Hash } from 'node:crypto';
-import { createReadStream, createWriteStream, ReadStream } from 'node:fs';
+import type { ReadStream } from 'node:fs';
+import { createReadStream, createWriteStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { Readable, Transform } from 'node:stream';
+import type { Readable } from 'node:stream';
+import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
 import { DateTime } from 'luxon';
 
 import type { Instant } from '../../../shared/model/common/types';
-import {
+import type {
   CacheContentUpdateCommand,
   CacheMetadata,
   CacheMetadataDataSource,
@@ -20,7 +22,8 @@ import {
 import type { ScopeType } from '../../../shared/model/domain/logs.model';
 
 import type { CacheSizeEvents } from '../../model/cache.service.model';
-import { CacheSize, CONTENT_FOLDER, METADATA_FOLDER } from '../../model/engine.model';
+import type { CacheSize } from '../../model/engine.model';
+import { CONTENT_FOLDER, METADATA_FOLDER } from '../../model/engine.model';
 import type { ILogger } from '../../model/logger.model';
 import DeferredPromise from '../deferred-promise';
 import { loggerService } from '../logger/logger.service';

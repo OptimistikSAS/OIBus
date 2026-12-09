@@ -1,22 +1,25 @@
-import { ReadStream } from 'node:fs';
-import { Readable } from 'node:stream';
+import type { ReadStream } from 'node:fs';
+import type { Readable } from 'node:stream';
 
-import { CacheMetadata } from '../../shared/model/domain/engine.model';
+import type { CacheMetadata } from '../../shared/model/domain/engine.model';
 
-import { CacheMetadataSource } from '../model/engine.model';
+import type { CacheMetadataSource } from '../model/engine.model';
 import type { ILogger } from '../model/logger.model';
-import { CustomTransformer } from '../model/transformer.model';
+import type { CustomTransformer } from '../model/transformer.model';
 import { sandboxService } from '../service/sandbox.service';
 import { generateRandomId, streamToString } from '../service/utils';
 import OIBusTransformer from './oibus-transformer';
 
 export default class OIBusCustomTransformer extends OIBusTransformer {
-  constructor(
-    protected logger: ILogger,
-    protected transformer: CustomTransformer,
-    protected _options: object
-  ) {
+  protected logger: ILogger;
+  protected transformer: CustomTransformer;
+  protected _options: object;
+
+  constructor(logger: ILogger, transformer: CustomTransformer, _options: object) {
     super(logger, transformer, transformer);
+    this.logger = logger;
+    this.transformer = transformer;
+    this._options = _options;
   }
 
   /**

@@ -1,13 +1,13 @@
 import { DateTime } from 'luxon';
 
-import { OIBusRecord } from '../../../shared/model/common/content.model';
-import { Instant } from '../../../shared/model/common/types';
-import { SouthItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
-import { SouthConnectorMetrics } from '../../../shared/model/domain/engine.model';
+import type { OIBusRecord } from '../../../shared/model/common/content.model';
+import type { Instant } from '../../../shared/model/common/types';
+import type { SouthItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
+import type { SouthConnectorMetrics } from '../../../shared/model/domain/engine.model';
 
-import { SouthPeriodCounters } from '../../model/metrics-history.model';
-import SouthConnectorMetricsRepository from '../../repository/metrics/south-connector-metrics.repository';
-import SouthConnector from '../../south/south-connector';
+import type { SouthPeriodCounters } from '../../model/metrics-history.model';
+import type SouthConnectorMetricsRepository from '../../repository/metrics/south-connector-metrics.repository';
+import type SouthConnector from '../../south/south-connector';
 import ConnectionTracker from './connection-tracker';
 
 /**
@@ -49,10 +49,15 @@ export default class SouthConnectorMetricsService {
   // When values or files were last retrieved (epoch ms, formatted only when taken), kept from one period to the next
   private lastRetrieval: number | null = null;
 
+  private readonly southConnector: SouthConnector<SouthSettings, SouthItemSettings>;
+  private readonly southConnectorMetricsRepository: SouthConnectorMetricsRepository;
+
   constructor(
-    private readonly southConnector: SouthConnector<SouthSettings, SouthItemSettings>,
-    private readonly southConnectorMetricsRepository: SouthConnectorMetricsRepository
+    southConnector: SouthConnector<SouthSettings, SouthItemSettings>,
+    southConnectorMetricsRepository: SouthConnectorMetricsRepository
   ) {
+    this.southConnector = southConnector;
+    this.southConnectorMetricsRepository = southConnectorMetricsRepository;
     this.initMetrics();
     this.southConnector.metricsEvent.on('connect', this.onConnect);
     this.southConnector.metricsEvent.on('disconnect', this.onDisconnect);

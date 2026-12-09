@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { SouthItemSettings } from '../../shared/model/connector/south-settings.model';
+import type { SouthItemSettings } from '../../shared/model/connector/south-settings.model';
 
-import { SouthConnectorItemEntity } from '../model/south-connector.model';
+import type { SouthConnectorItemEntity } from '../model/south-connector.model';
 import testData from '../tests/utils/test-data';
 import { toSouthConnectorItemDTO, toSouthItemGroupDTO, toSouthItemLightDTO } from './south-connector-dto.utils';
 

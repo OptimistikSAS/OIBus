@@ -1,9 +1,9 @@
-import { ProxySettings } from '../../shared/model/connector/proxy.model';
-import { RegistrationStatus } from '../../shared/model/domain/engine.model';
-import { ServerCertificateValidation } from '../../shared/model/domain/server-identity.model';
-import { OIBusCommandType } from '../../shared/model/oia/command.model';
+import type { ProxySettings } from '../../shared/model/connector/proxy.model';
+import type { RegistrationStatus } from '../../shared/model/domain/engine.model';
+import type { ServerCertificateValidation } from '../../shared/model/domain/server-identity.model';
+import type { OIBusCommandType } from '../../shared/model/oia/command.model';
 
-import { BaseEntity, Instant } from './types';
+import type { BaseEntity, Instant } from './types';
 
 export interface OIAnalyticsRegistration extends BaseEntity {
   host: string;

@@ -1,17 +1,18 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 
-import { ConfigurationWorkflowCommandDTO } from '../../shared/model/api/configuration-workflow.model';
+import type { ConfigurationWorkflowCommandDTO } from '../../shared/model/api/configuration-workflow.model';
 
 import type DataStreamEngine from '../engine/data-stream-engine';
-import { ConfigurationWorkflowEntity } from '../model/configuration-workflow.model';
+import type { ConfigurationWorkflowEntity } from '../model/configuration-workflow.model';
 import { NotFoundError, OIBusValidationError } from '../model/types';
 import type ConfigurationWorkflowRepository from '../repository/config/configuration-workflow.repository';
 import type ScanModeRepository from '../repository/config/scan-mode.repository';
 import type SouthConnectorRepository from '../repository/config/south-connector.repository';
 import LoggerMock from '../tests/__mocks__/service/logger/logger.mock';
 import testData from '../tests/utils/test-data';
-import { createMock, Mocked } from '../tests/utils/test-utils';
+import type { Mocked } from '../tests/utils/test-utils';
+import { createMock } from '../tests/utils/test-utils';
 import ConfigurationWorkflowService from './configuration-workflow.service';
 import type OIAnalyticsRegistrationService from './oia/oianalytics-registration.service';
 

@@ -1,15 +1,15 @@
-import { ReadStream } from 'node:fs';
-import { Readable } from 'node:stream';
+import type { ReadStream } from 'node:fs';
+import type { Readable } from 'node:stream';
 
-import { TransformerFileToMqttSettings } from '../../../../shared/model/connector/transformer-settings.model';
-import { CacheMetadata } from '../../../../shared/model/domain/engine.model';
+import type { TransformerFileToMqttSettings } from '../../../../shared/model/connector/transformer-settings.model';
+import type { CacheMetadata } from '../../../../shared/model/domain/engine.model';
 
-import { CacheMetadataSource } from '../../../model/engine.model';
+import type { CacheMetadataSource } from '../../../model/engine.model';
 import { generateRandomId, streamToString } from '../../../service/utils';
-import { OIBusMQTTValue } from '../../connector-types.model';
+import type { OIBusMQTTValue } from '../../connector-types.model';
 import { createFieldProcess } from '../../field-process';
 import OIBusTransformer from '../../oibus-transformer';
-import { Row } from '../../record-list/point-record';
+import type { Row } from '../../record-list/point-record';
 import { readFileRows } from '../file-input';
 
 export default class FileToMQTTTransformer extends OIBusTransformer {

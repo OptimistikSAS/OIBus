@@ -1,7 +1,8 @@
-import { Instant } from '../../../../../shared/model/common/types';
+import type { Instant } from '../../../../../shared/model/common/types';
 
 import type OIAnalyticsClient from '../../../../service/oia/oianalytics-client.service';
-import { createMock, Mocked } from '../../../utils/test-utils';
+import type { Mocked } from '../../../utils/test-utils';
+import { createMock } from '../../../utils/test-utils';
 
 /**
  * A mock of the OIAnalytics client, whose requests succeed with empty results

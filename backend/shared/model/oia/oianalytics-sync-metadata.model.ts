@@ -1,5 +1,5 @@
-import { OIBusRecord } from '../common/content.model';
-import { Instant } from '../common/types';
+import type { OIBusRecord } from '../common/content.model';
+import type { Instant } from '../common/types';
 
 /**
  * A record discovered by a synchronisation run, as pushed to OIAnalytics.

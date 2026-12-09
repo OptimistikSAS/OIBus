@@ -8,7 +8,7 @@ import { after, afterEach, before, beforeEach, describe, it, mock } from 'node:t
 
 import argon2 from 'argon2';
 import Database from 'better-sqlite3';
-import { Knex } from 'knex';
+import type { Knex } from 'knex';
 
 import { COMPRESSED_FILE_OPTIONS, toOIAnalyticsItemFileOptions } from '../../../../service/config-transfer/config-upgrades/4.0/v4.0.0';
 import EncryptionService from '../../../../service/encryption.service';

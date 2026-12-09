@@ -1,13 +1,14 @@
 import { DateTime } from 'luxon';
 
-import { OIBusRecord } from '../../../shared/model/common/content.model';
-import { CacheMetadata, HistoryQueryItemStatus, HistoryQueryMetrics } from '../../../shared/model/domain/engine.model';
+import type { OIBusRecord } from '../../../shared/model/common/content.model';
+import type { CacheMetadata, HistoryQueryItemStatus, HistoryQueryMetrics } from '../../../shared/model/domain/engine.model';
 
-import HistoryQuery from '../../engine/history-query';
-import { CacheSize } from '../../model/engine.model';
-import { HistoryQueryPeriodCounters } from '../../model/metrics-history.model';
-import { Instant } from '../../model/types';
-import HistoryQueryMetricsRepository, { PersistedHistoryQueryMetrics } from '../../repository/metrics/history-query-metrics.repository';
+import type HistoryQuery from '../../engine/history-query';
+import type { CacheSize } from '../../model/engine.model';
+import type { HistoryQueryPeriodCounters } from '../../model/metrics-history.model';
+import type { Instant } from '../../model/types';
+import type HistoryQueryMetricsRepository from '../../repository/metrics/history-query-metrics.repository';
+import type { PersistedHistoryQueryMetrics } from '../../repository/metrics/history-query-metrics.repository';
 import ConnectionTracker from './connection-tracker';
 import { applyNorthCacheContentSize, applyNorthConnect, applyNorthRunEnd, applyNorthRunStart } from './north-metrics-accumulator';
 import NorthPeriodAccumulator from './north-period-accumulator';
@@ -65,10 +66,12 @@ export default class HistoryQueryMetricsService {
   private readonly southConnections = new ConnectionTracker();
   private readonly northConnections = new ConnectionTracker();
 
-  constructor(
-    private readonly historyQuery: HistoryQuery,
-    private readonly historyQueryMetricsRepository: HistoryQueryMetricsRepository
-  ) {
+  private readonly historyQuery: HistoryQuery;
+  private readonly historyQueryMetricsRepository: HistoryQueryMetricsRepository;
+
+  constructor(historyQuery: HistoryQuery, historyQueryMetricsRepository: HistoryQueryMetricsRepository) {
+    this.historyQuery = historyQuery;
+    this.historyQueryMetricsRepository = historyQueryMetricsRepository;
     this.initMetrics();
     this.historyQuery.metricsEvent.on('north-connect', this.onNorthConnect);
     this.historyQuery.metricsEvent.on('north-disconnect', this.onNorthDisconnect);

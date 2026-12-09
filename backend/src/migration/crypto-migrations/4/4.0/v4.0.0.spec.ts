@@ -5,7 +5,8 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
 import Database from 'better-sqlite3';
-import knex, { Knex } from 'knex';
+import type { Knex } from 'knex';
+import knex from 'knex';
 
 import { up as initialSetup } from '../../3/3.0/v3.0-initial-setup';
 import { down, up } from './v4.0.0';

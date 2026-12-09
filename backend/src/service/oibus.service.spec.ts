@@ -5,16 +5,16 @@ import path from 'node:path';
 import v8 from 'node:v8';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
-import { EngineSettingsCommandDTO } from '../../shared/model/api/engine.model';
+import type { EngineSettingsCommandDTO } from '../../shared/model/api/engine.model';
 import type { NorthSettings } from '../../shared/model/connector/north-settings.model';
 import type { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
-import { CacheContentUpdateCommand } from '../../shared/model/domain/engine.model';
+import type { CacheContentUpdateCommand } from '../../shared/model/domain/engine.model';
 import type { PresentedServerIdentity, ServerIdentity } from '../../shared/model/domain/server-identity.model';
 
 import type DataStreamEngine from '../engine/data-stream-engine';
 import type HistoryQuery from '../engine/history-query';
 import type { Certificate, CertificateKeyPair } from '../model/certificate.model';
-import { EngineSettings } from '../model/engine.model';
+import type { EngineSettings } from '../model/engine.model';
 import type { NorthConnectorEntity } from '../model/north-connector.model';
 import type { SouthItemGroupEntity } from '../model/south-connector.model';
 import type { CustomTransformer, Transformer } from '../model/transformer.model';

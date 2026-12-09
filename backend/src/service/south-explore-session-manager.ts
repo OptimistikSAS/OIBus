@@ -1,5 +1,5 @@
-import { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
-import { SouthConnectorExploreEntry } from '../../shared/model/domain/south-connector.model';
+import type { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
+import type { SouthConnectorExploreEntry } from '../../shared/model/domain/south-connector.model';
 
 import type SouthConnector from '../south/south-connector';
 import { generateRandomId } from './utils';
@@ -27,10 +27,13 @@ interface ExploreSession {
 export default class SouthExploreSessionManager {
   private readonly sessions = new Map<string, ExploreSession>();
 
-  constructor(
-    private readonly idleTimeout: number = DEFAULT_IDLE_TIMEOUT,
-    private readonly maxSessions: number = DEFAULT_MAX_SESSIONS
-  ) {}
+  private readonly idleTimeout: number;
+  private readonly maxSessions: number;
+
+  constructor(idleTimeout: number = DEFAULT_IDLE_TIMEOUT, maxSessions: number = DEFAULT_MAX_SESSIONS) {
+    this.idleTimeout = idleTimeout;
+    this.maxSessions = maxSessions;
+  }
 
   /**
    * Register an already-connected South connector as a new explore session, stopped when the session

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import { MINIMUM_SUPPORTED_VERSION } from '../config-import.service';
-import { ConfigUpgrade } from './config-upgrade';
+import type { ConfigUpgrade } from './config-upgrade';
 import { CONFIG_UPGRADES, getUpgradesBetween } from './registry';
 import { compareVersions } from './version-compare';
 

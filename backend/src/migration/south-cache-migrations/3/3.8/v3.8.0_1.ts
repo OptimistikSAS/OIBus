@@ -1,4 +1,4 @@
-import { Knex } from 'knex';
+import type { Knex } from 'knex';
 
 /**
  * Repair migration for `south_item_cache_*` tables created by an earlier build of the

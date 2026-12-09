@@ -1,9 +1,10 @@
 import { EventEmitter } from 'node:events';
-import { Mock, mock } from 'node:test';
+import type { Mock } from 'node:test';
+import { mock } from 'node:test';
 
 import type { OIBusContent, OIBusRecord } from '../../../shared/model/common/content.model';
 import type { Instant } from '../../../shared/model/common/types';
-import { SouthItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
+import type { SouthItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
 import type { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
 import type {
   SouthConnectorExploreEntry,
@@ -12,8 +13,7 @@ import type {
 } from '../../../shared/model/domain/south-connector.model';
 
 import type { ScanMode } from '../../model/scan-mode.model';
-import type { SouthConnectorItemEntity } from '../../model/south-connector.model';
-import { SouthConnectorEntity } from '../../model/south-connector.model';
+import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import SouthConnector from '../../south/south-connector';
 

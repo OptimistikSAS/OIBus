@@ -12,7 +12,8 @@ declare module 'pino-syslog/lib/utils' {
     pinoLevelToSyslogSeverity: Map<number, number>;
   }
   function buildOptions(options?: Record<string, unknown>): SyslogOptions;
-  export { buildOptions, SyslogOptions };
+  export type { SyslogOptions };
+  export { buildOptions };
 }
 
 declare module 'pino-syslog/lib/rfc5424' {

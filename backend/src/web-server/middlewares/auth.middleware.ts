@@ -1,14 +1,16 @@
 import crypto from 'node:crypto';
 
-import basicAuth, { BasicAuthResult } from 'basic-auth';
-import { NextFunction, Request, Response } from 'express';
-import jwt, { JwtPayload } from 'jsonwebtoken';
+import type { BasicAuthResult } from 'basic-auth';
+import basicAuth from 'basic-auth';
+import type { NextFunction, Request, Response } from 'express';
+import type { JwtPayload } from 'jsonwebtoken';
+import jwt from 'jsonwebtoken';
 
 import { encryptionService } from '../../service/encryption.service';
 import type OIBusService from '../../service/oibus.service';
-import UserService from '../../service/user.service';
-import { CustomExpressRequest } from '../express';
-import AuthenticationLimiter from './authentication-limiter';
+import type UserService from '../../service/user.service';
+import type { CustomExpressRequest } from '../express';
+import type AuthenticationLimiter from './authentication-limiter';
 
 interface AuthConfig {
   userService: UserService;

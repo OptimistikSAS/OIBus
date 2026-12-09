@@ -1,8 +1,8 @@
-import { ConfigurationWorkflowCommandDTO } from '../../shared/model/api/configuration-workflow.model';
-import { OIBusRecord } from '../../shared/model/common/content.model';
-import { RecordFieldValue } from '../../shared/model/connector/field-process.model';
+import type { ConfigurationWorkflowCommandDTO } from '../../shared/model/api/configuration-workflow.model';
+import type { OIBusRecord } from '../../shared/model/common/content.model';
+import type { RecordFieldValue } from '../../shared/model/connector/field-process.model';
 
-import { RecordAddedField, RecordFieldProcess, RecordFilterCondition } from '../model/configuration-workflow.model';
+import type { RecordAddedField, RecordFieldProcess, RecordFilterCondition } from '../model/configuration-workflow.model';
 import type { ILogger } from '../model/logger.model';
 import { OIBusValidationError } from '../model/types';
 import { applyFieldOperations } from '../transformers/field-process';

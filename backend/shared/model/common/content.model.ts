@@ -1,4 +1,4 @@
-import { Instant } from './types';
+import type { Instant } from './types';
 
 /**
  * List of possible OIBus data types.

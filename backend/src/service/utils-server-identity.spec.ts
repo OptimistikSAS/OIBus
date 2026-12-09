@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import os from 'node:os';
 import { before, describe, it } from 'node:test';
 
-import { ServerIdentity, X509ServerIdentityDetails } from '../../shared/model/domain/server-identity.model';
+import type { ServerIdentity, X509ServerIdentityDetails } from '../../shared/model/domain/server-identity.model';
 
 import { createTestCertificate, type TestCertificate } from '../tests/utils/certificate-utils';
 import { encryptionService } from './encryption.service';

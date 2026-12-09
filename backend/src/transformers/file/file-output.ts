@@ -2,10 +2,10 @@ import zlib from 'node:zlib';
 
 import csv from 'papaparse';
 
-import { OIBusAttribute, OIBusObjectAttribute } from '../../../shared/model/connector/form.model';
-import { TransformerRecordListToFileSettings } from '../../../shared/model/connector/transformer-settings.model';
+import type { OIBusAttribute, OIBusObjectAttribute } from '../../../shared/model/connector/form.model';
+import type { TransformerRecordListToFileSettings } from '../../../shared/model/connector/transformer-settings.model';
 
-import { CacheMetadataSource } from '../../model/engine.model';
+import type { CacheMetadataSource } from '../../model/engine.model';
 import type { ILogger } from '../../model/logger.model';
 import {
   applyFilenameVariables,
@@ -16,7 +16,7 @@ import {
   sanitizeFilename
 } from '../../service/utils';
 import { createFieldProcess } from '../field-process';
-import { Row } from '../record-list/point-record';
+import type { Row } from '../record-list/point-record';
 
 const OUTPUT_KEY = 'configuration.oibus.manifest.transformers.file-output';
 const FIELDS_KEY = 'configuration.oibus.manifest.transformers.file-fields';

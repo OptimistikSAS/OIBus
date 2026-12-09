@@ -1,4 +1,4 @@
-import { TransformerManifest } from '../../../../shared/model/connector/transformer-manifest.model';
+import type { TransformerManifest } from '../../../../shared/model/connector/transformer-manifest.model';
 
 import { oianalyticsPayloadAttributes } from '../../record-list/record-list-to-oianalytics/manifest';
 import { fileInputAttribute } from '../file-input';

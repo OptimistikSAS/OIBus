@@ -1,14 +1,14 @@
-import { OIBusSouthType } from '../../shared/model/connector/south-manifest.model';
-import { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
-import {
+import type { OIBusSouthType } from '../../shared/model/connector/south-manifest.model';
+import type { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
+import type {
   SouthCachingStrategy,
   SouthCachingThresholdType,
   SouthHistoryEmptyIntervalStrategy,
   SouthHistoryRecoveryStrategy
 } from '../../shared/model/domain/south-connector.model';
 
-import { ScanMode } from './scan-mode.model';
-import { BaseEntity } from './types';
+import type { ScanMode } from './scan-mode.model';
+import type { BaseEntity } from './types';
 
 export interface SouthConnectorEntityLight extends BaseEntity {
   name: string;

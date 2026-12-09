@@ -1,8 +1,8 @@
-import { ConfigurationWorkflowCommandDTO } from '../../../shared/model/api/configuration-workflow.model';
-import { HistoryQueryCommandDTO } from '../../../shared/model/api/history-query.model';
-import { Language } from '../../../shared/model/common/types';
-import { OIBusObjectAttribute } from '../../../shared/model/connector/form.model';
-import {
+import type { ConfigurationWorkflowCommandDTO } from '../../../shared/model/api/configuration-workflow.model';
+import type { HistoryQueryCommandDTO } from '../../../shared/model/api/history-query.model';
+import type { Language } from '../../../shared/model/common/types';
+import type { OIBusObjectAttribute } from '../../../shared/model/connector/form.model';
+import type {
   OIAnalyticsCertificateCommandDTO,
   OIAnalyticsEngineCommandDTO,
   OIAnalyticsNorthCommandDTO,
@@ -15,17 +15,17 @@ import {
   OIBusHistoryQueriesCommandDTO
 } from '../../../shared/model/oia/oianalytics-configuration.model';
 
-import { ConfigurationWorkflowEntity } from '../../model/configuration-workflow.model';
-import { OIAnalyticsRegistration } from '../../model/oianalytics-registration.model';
-import CertificateRepository from '../../repository/config/certificate.repository';
-import ConfigurationWorkflowRepository from '../../repository/config/configuration-workflow.repository';
-import EngineRepository from '../../repository/config/engine.repository';
-import HistoryQueryRepository from '../../repository/config/history-query.repository';
-import NorthConnectorRepository from '../../repository/config/north-connector.repository';
-import ScanModeRepository from '../../repository/config/scan-mode.repository';
-import SouthConnectorRepository from '../../repository/config/south-connector.repository';
-import TransformerRepository from '../../repository/config/transformer.repository';
-import UserRepository from '../../repository/config/user.repository';
+import type { ConfigurationWorkflowEntity } from '../../model/configuration-workflow.model';
+import type { OIAnalyticsRegistration } from '../../model/oianalytics-registration.model';
+import type CertificateRepository from '../../repository/config/certificate.repository';
+import type ConfigurationWorkflowRepository from '../../repository/config/configuration-workflow.repository';
+import type EngineRepository from '../../repository/config/engine.repository';
+import type HistoryQueryRepository from '../../repository/config/history-query.repository';
+import type NorthConnectorRepository from '../../repository/config/north-connector.repository';
+import type ScanModeRepository from '../../repository/config/scan-mode.repository';
+import type SouthConnectorRepository from '../../repository/config/south-connector.repository';
+import type TransformerRepository from '../../repository/config/transformer.repository';
+import type UserRepository from '../../repository/config/user.repository';
 import { encryptionService } from '../encryption.service';
 import { northManifestList } from '../north-manifests';
 import { getPartialCommandPermissions, toCommandPermissions } from '../oia/command-permissions.utils';
@@ -52,19 +52,43 @@ interface CachingEntity {
  * connectivity of its own — it only reads from the local repositories.
  */
 export default class ConfigTransferBuilderService {
+  private engineRepository: EngineRepository;
+  private scanModeRepository: ScanModeRepository;
+  private certificateRepository: CertificateRepository;
+  private userRepository: UserRepository;
+  private southRepository: SouthConnectorRepository;
+  private northRepository: NorthConnectorRepository;
+  private historyQueryRepository: HistoryQueryRepository;
+  private transformerRepository: TransformerRepository;
+  private configurationWorkflowRepository: ConfigurationWorkflowRepository;
+  private readonly ignoreIpFilters: boolean;
+  private readonly ignoreRemoteUpdate: boolean;
+
   constructor(
-    private engineRepository: EngineRepository,
-    private scanModeRepository: ScanModeRepository,
-    private certificateRepository: CertificateRepository,
-    private userRepository: UserRepository,
-    private southRepository: SouthConnectorRepository,
-    private northRepository: NorthConnectorRepository,
-    private historyQueryRepository: HistoryQueryRepository,
-    private transformerRepository: TransformerRepository,
-    private configurationWorkflowRepository: ConfigurationWorkflowRepository,
-    private readonly ignoreIpFilters: boolean,
-    private readonly ignoreRemoteUpdate: boolean
-  ) {}
+    engineRepository: EngineRepository,
+    scanModeRepository: ScanModeRepository,
+    certificateRepository: CertificateRepository,
+    userRepository: UserRepository,
+    southRepository: SouthConnectorRepository,
+    northRepository: NorthConnectorRepository,
+    historyQueryRepository: HistoryQueryRepository,
+    transformerRepository: TransformerRepository,
+    configurationWorkflowRepository: ConfigurationWorkflowRepository,
+    ignoreIpFilters: boolean,
+    ignoreRemoteUpdate: boolean
+  ) {
+    this.engineRepository = engineRepository;
+    this.scanModeRepository = scanModeRepository;
+    this.certificateRepository = certificateRepository;
+    this.userRepository = userRepository;
+    this.southRepository = southRepository;
+    this.northRepository = northRepository;
+    this.historyQueryRepository = historyQueryRepository;
+    this.transformerRepository = transformerRepository;
+    this.configurationWorkflowRepository = configurationWorkflowRepository;
+    this.ignoreIpFilters = ignoreIpFilters;
+    this.ignoreRemoteUpdate = ignoreRemoteUpdate;
+  }
 
   buildFullConfiguration(registration: OIAnalyticsRegistration): OIBusFullConfigurationCommandDTO {
     return {

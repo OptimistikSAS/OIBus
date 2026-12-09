@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
-import { AuditLog } from '../model/audit.model';
-import AuditRepository from '../repository/config/audit.repository';
+import type { AuditLog } from '../model/audit.model';
+import type AuditRepository from '../repository/config/audit.repository';
 import AuditService, { redactAuditSnapshots } from './audit.service';
 
 let auditRepository: {

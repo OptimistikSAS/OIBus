@@ -1,17 +1,18 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
 
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 
-import { OIBusAttribute } from '../../../shared/model/connector/form.model';
+import type { OIBusAttribute } from '../../../shared/model/connector/form.model';
 
-import { Certificate } from '../../model/certificate.model';
-import AuditService from '../../service/audit.service';
+import type { Certificate } from '../../model/certificate.model';
+import type AuditService from '../../service/audit.service';
 import { northManifestList } from '../../service/north-manifests';
 import { southManifestList } from '../../service/south-manifests';
 import { emptyDatabase, initDatabase } from '../../tests/utils/database-utils';
 import testData from '../../tests/utils/test-data';
-import { createAuditServiceMock, Mocked, stripAuditFields } from '../../tests/utils/test-utils';
+import type { Mocked } from '../../tests/utils/test-utils';
+import { createAuditServiceMock, stripAuditFields } from '../../tests/utils/test-utils';
 import CertificateRepository from './certificate.repository';
 
 const TEST_DB_PATH = 'src/tests/test-config-certificate.db';

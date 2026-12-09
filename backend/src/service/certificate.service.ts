@@ -1,30 +1,27 @@
-import {
+import type {
   CertificateCommandDTO,
   CertificateDTO,
   CertificateExportFormat,
   CertificateOptions,
   SshHostKeyImportCommandDTO
 } from '../../shared/model/api/certificate.model';
-import { GetUserInfo } from '../../shared/model/common/types';
-import { OIBusAttribute, OIBusCertificateAttribute, OIBusObjectAttribute } from '../../shared/model/connector/form.model';
-import { getApplicableProxyKeys, ProxySettings, toProxyObjectAttribute } from '../../shared/model/connector/proxy.model';
-import {
-  CertificateKeyType,
-  CertificatePurpose,
-  CertificateUsage,
-  KEY_PAIR_CERTIFICATE_PURPOSES
-} from '../../shared/model/domain/certificate.model';
-import {
+import type { GetUserInfo } from '../../shared/model/common/types';
+import type { OIBusAttribute, OIBusCertificateAttribute, OIBusObjectAttribute } from '../../shared/model/connector/form.model';
+import type { ProxySettings } from '../../shared/model/connector/proxy.model';
+import { getApplicableProxyKeys, toProxyObjectAttribute } from '../../shared/model/connector/proxy.model';
+import type { CertificateKeyType, CertificatePurpose, CertificateUsage } from '../../shared/model/domain/certificate.model';
+import { KEY_PAIR_CERTIFICATE_PURPOSES } from '../../shared/model/domain/certificate.model';
+import type {
   ServerIdentity,
   SshHostKeyServerIdentityDetails,
   X509ServerIdentityDetails
 } from '../../shared/model/domain/server-identity.model';
 
-import { Certificate, CertificateImportCommand, CertificateKeyPair } from '../model/certificate.model';
+import type { Certificate, CertificateImportCommand, CertificateKeyPair } from '../model/certificate.model';
 import type { ILogger } from '../model/logger.model';
 import { NotFoundError, OIBusValidationError } from '../model/types';
-import CertificateRepository from '../repository/config/certificate.repository';
-import JoiValidator from '../web-server/controllers/validators/joi.validator';
+import type CertificateRepository from '../repository/config/certificate.repository';
+import type JoiValidator from '../web-server/controllers/validators/joi.validator';
 import {
   certificateImportSchema,
   certificatePrivateKeyExportSchema,
@@ -54,19 +51,30 @@ import {
   splitPemChain,
   toRevocationList
 } from './utils-certificate';
-import { RevocationList, sameFingerprint } from './utils-server-identity';
+import type { RevocationList } from './utils-server-identity';
+import { sameFingerprint } from './utils-server-identity';
 
 export default class CertificateService {
   // restarts what uses a certificate revoked or reinstated, so that it stops or starts again presenting or trusting it (set
   // by the engine, see `index.ts`)
   private revocationListener: ((usages: Array<CertificateUsage>, revoked: boolean) => Promise<void>) | null = null;
 
+  protected readonly validator: JoiValidator;
+  private certificateRepository: CertificateRepository;
+  private oIAnalyticsMessageService: OIAnalyticsMessageService;
+  private logger: ILogger;
+
   constructor(
-    protected readonly validator: JoiValidator,
-    private certificateRepository: CertificateRepository,
-    private oIAnalyticsMessageService: OIAnalyticsMessageService,
-    private logger: ILogger
-  ) {}
+    validator: JoiValidator,
+    certificateRepository: CertificateRepository,
+    oIAnalyticsMessageService: OIAnalyticsMessageService,
+    logger: ILogger
+  ) {
+    this.validator = validator;
+    this.certificateRepository = certificateRepository;
+    this.oIAnalyticsMessageService = oIAnalyticsMessageService;
+    this.logger = logger;
+  }
 
   list(): Array<Certificate> {
     return this.certificateRepository.list();

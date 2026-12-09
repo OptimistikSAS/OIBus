@@ -1,12 +1,13 @@
-import { ReadStream } from 'node:fs';
-import { Readable } from 'node:stream';
+import type { ReadStream } from 'node:fs';
+import type { Readable } from 'node:stream';
 
-import { TransformerRecordListToFileSettings } from '../../../../shared/model/connector/transformer-settings.model';
-import { CacheMetadata } from '../../../../shared/model/domain/engine.model';
+import type { TransformerRecordListToFileSettings } from '../../../../shared/model/connector/transformer-settings.model';
+import type { CacheMetadata } from '../../../../shared/model/domain/engine.model';
 
-import { CacheMetadataSource } from '../../../model/engine.model';
+import type { CacheMetadataSource } from '../../../model/engine.model';
 import { streamToString } from '../../../service/utils';
-import { FileOutputSettings, writeFile } from '../../file/file-output';
+import type { FileOutputSettings } from '../../file/file-output';
+import { writeFile } from '../../file/file-output';
 import OIBusTransformer from '../../oibus-transformer';
 import { toRows } from '../point-record';
 

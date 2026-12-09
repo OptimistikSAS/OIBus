@@ -4,8 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import knexFactory, { Knex } from 'knex';
-import { compareMigrationFilenames } from '../../migration/migration-service';
+import type { Knex } from 'knex';
+import knexFactory from 'knex';
 
 export interface MigrationFileRef {
   file: string;

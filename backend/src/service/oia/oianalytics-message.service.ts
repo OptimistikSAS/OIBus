@@ -2,16 +2,19 @@ import { EventEmitter } from 'node:events';
 
 import { DateTime } from 'luxon';
 
-import { OIBusFullConfigurationCommandDTO, OIBusHistoryQueriesCommandDTO } from '../../../shared/model/oia/oianalytics-configuration.model';
+import type {
+  OIBusFullConfigurationCommandDTO,
+  OIBusHistoryQueriesCommandDTO
+} from '../../../shared/model/oia/oianalytics-configuration.model';
 
-import { OIAnalyticsMessage } from '../../model/oianalytics-message.model';
-import OIAnalyticsMessageRepository from '../../repository/config/oianalytics-message.repository';
-import ConfigTransferBuilderService from '../config-transfer/config-transfer-builder.service';
+import type { OIAnalyticsMessage } from '../../model/oianalytics-message.model';
+import type OIAnalyticsMessageRepository from '../../repository/config/oianalytics-message.repository';
+import type ConfigTransferBuilderService from '../config-transfer/config-transfer-builder.service';
 import DeferredPromise from '../deferred-promise';
 import { loggerService } from '../logger/logger.service';
 import { getErrorMessage } from '../utils';
-import OIAnalyticsClient from './oianalytics-client.service';
-import OIAnalyticsRegistrationService from './oianalytics-registration.service';
+import type OIAnalyticsClient from './oianalytics-client.service';
+import type OIAnalyticsRegistrationService from './oianalytics-registration.service';
 
 const STOP_TIMEOUT = 30_000;
 
@@ -26,12 +29,22 @@ export default class OIAnalyticsMessageService {
 
   private readonly logger = loggerService.createChildLogger('internal');
 
+  private oIAnalyticsMessageRepository: OIAnalyticsMessageRepository;
+  private oIAnalyticsRegistrationService: OIAnalyticsRegistrationService;
+  private oIAnalyticsClient: OIAnalyticsClient;
+  private configTransferBuilderService: ConfigTransferBuilderService;
+
   constructor(
-    private oIAnalyticsMessageRepository: OIAnalyticsMessageRepository,
-    private oIAnalyticsRegistrationService: OIAnalyticsRegistrationService,
-    private oIAnalyticsClient: OIAnalyticsClient,
-    private configTransferBuilderService: ConfigTransferBuilderService
-  ) {}
+    oIAnalyticsMessageRepository: OIAnalyticsMessageRepository,
+    oIAnalyticsRegistrationService: OIAnalyticsRegistrationService,
+    oIAnalyticsClient: OIAnalyticsClient,
+    configTransferBuilderService: ConfigTransferBuilderService
+  ) {
+    this.oIAnalyticsMessageRepository = oIAnalyticsMessageRepository;
+    this.oIAnalyticsRegistrationService = oIAnalyticsRegistrationService;
+    this.oIAnalyticsClient = oIAnalyticsClient;
+    this.configTransferBuilderService = configTransferBuilderService;
+  }
 
   start(): void {
     this.registrationEventHandler = () => {

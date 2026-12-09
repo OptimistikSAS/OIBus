@@ -1,23 +1,24 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it, mock } from 'node:test';
 
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 
-import { SouthItemSettings, SouthOIAnalyticsSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
+import type { SouthItemSettings, SouthOIAnalyticsSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
 
-import { ConfigurationWorkflowCommand } from '../../model/configuration-workflow.model';
-import { ScanMode } from '../../model/scan-mode.model';
-import {
+import type { ConfigurationWorkflowCommand } from '../../model/configuration-workflow.model';
+import type { ScanMode } from '../../model/scan-mode.model';
+import type {
   SouthConnectorEntity,
   SouthConnectorItemEntity,
   SouthItemGroupCommand,
   SouthItemGroupEntityLight
 } from '../../model/south-connector.model';
 import { NotFoundError } from '../../model/types';
-import AuditService from '../../service/audit.service';
+import type AuditService from '../../service/audit.service';
 import { emptyDatabase, initDatabase } from '../../tests/utils/database-utils';
 import testData from '../../tests/utils/test-data';
-import { createAuditServiceMock, Mocked, stripAuditFields } from '../../tests/utils/test-utils';
+import type { Mocked } from '../../tests/utils/test-utils';
+import { createAuditServiceMock, stripAuditFields } from '../../tests/utils/test-utils';
 import ConfigurationWorkflowRepository from './configuration-workflow.repository';
 import SouthConnectorRepository, { toItemEntityFromJoinedRow, toSouthItemGroupLight } from './south-connector.repository';
 import SouthItemGroupRepository from './south-item-group.repository';

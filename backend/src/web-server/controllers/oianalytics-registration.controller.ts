@@ -1,14 +1,14 @@
 import { Body, Controller, Get, Post, Put, Query, Request, Route, SuccessResponse, Tags } from 'tsoa';
 
-import { RegistrationSettingsCommandDTO, RegistrationSettingsDTO } from '../../../shared/model/api/engine.model';
-import { ServerTrustStateDTO, TrustServerIdentityCommandDTO } from '../../../shared/model/api/server-identity.model';
-import { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
-import { PresentedServerIdentity, ServerIdentity } from '../../../shared/model/domain/server-identity.model';
+import type { RegistrationSettingsCommandDTO, RegistrationSettingsDTO } from '../../../shared/model/api/engine.model';
+import type { ServerTrustStateDTO, TrustServerIdentityCommandDTO } from '../../../shared/model/api/server-identity.model';
+import type { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
+import type { PresentedServerIdentity, ServerIdentity } from '../../../shared/model/domain/server-identity.model';
 
 import { OIBusTestingError, OIBusValidationError } from '../../model/types';
 import { toOIAnalyticsRegistrationDTO } from '../../service/oia/oianalytics-registration.service';
 import { toServerTrustStateDTO } from '../../service/server-trust.utils';
-import { CustomExpressRequest } from '../express';
+import type { CustomExpressRequest } from '../express';
 
 /** Adds the certificate a server presents to the certificate store, under this name (see `CertificateService`) */
 type TrustServerIdentity = (identity: ServerIdentity, name: string) => { id: string };

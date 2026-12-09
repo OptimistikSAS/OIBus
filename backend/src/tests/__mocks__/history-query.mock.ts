@@ -1,8 +1,8 @@
 import { EventEmitter } from 'node:events';
 import { mock } from 'node:test';
 
-import { NorthSettings } from '../../../shared/model/connector/north-settings.model';
-import { SouthItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
+import type { NorthSettings } from '../../../shared/model/connector/north-settings.model';
+import type { SouthItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
 import type {
   CacheContentUpdateCommand,
   CacheSearchParam,
@@ -13,7 +13,7 @@ import type {
 
 import HistoryQuery from '../../engine/history-query';
 import type { CacheSize } from '../../model/engine.model';
-import { HistoryQueryEntity } from '../../model/histor-query.model';
+import type { HistoryQueryEntity } from '../../model/histor-query.model';
 import type NorthConnector from '../../north/north-connector';
 import ServerIdentityVerifier from '../../service/server-identity-verifier';
 import type SouthConnector from '../../south/south-connector';

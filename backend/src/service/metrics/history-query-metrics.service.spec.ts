@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import type HistoryQueryMetricsRepository from '../../repository/metrics/history-query-metrics.repository';
 import HistoryQueryMock from '../../tests/__mocks__/history-query.mock';
 import testData from '../../tests/utils/test-data';
-import { createMock, Mocked } from '../../tests/utils/test-utils';
+import type { Mocked } from '../../tests/utils/test-utils';
+import { createMock } from '../../tests/utils/test-utils';
 import HistoryQueryMetricsService from './history-query-metrics.service';
 
 let historyQueryMetricsRepository: Mocked<HistoryQueryMetricsRepository>;

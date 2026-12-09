@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
 import { beforeEach, describe, it } from 'node:test';
 
-import { FieldOperation } from '../../../../shared/model/connector/field-process.model';
+import type { FieldOperation } from '../../../../shared/model/connector/field-process.model';
 
 import PinoLogger from '../../../tests/__mocks__/service/logger/logger.mock';
 import testData from '../../../tests/utils/test-data';
-import { OIBusMQTTValue } from '../../connector-types.model';
+import type { OIBusMQTTValue } from '../../connector-types.model';
 import FileToMQTTTransformer from './file-to-mqtt-transformer';
 import fileToMqttManifest from './manifest';
 

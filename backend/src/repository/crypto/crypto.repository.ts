@@ -1,8 +1,8 @@
 import crypto from 'node:crypto';
 
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 
-import { CryptoSettings } from '../../../shared/model/domain/engine.model';
+import type { CryptoSettings } from '../../../shared/model/domain/engine.model';
 
 export const CRYPTO_TABLE = 'crypto';
 
@@ -10,7 +10,11 @@ export const CRYPTO_TABLE = 'crypto';
  * Repository used for engine settings
  */
 export default class CryptoRepository {
-  constructor(private readonly database: Database) {}
+  private readonly database: Database;
+
+  constructor(database: Database) {
+    this.database = database;
+  }
 
   getCryptoSettings(oibusId: string): CryptoSettings | null {
     const query = `SELECT security_key, token_secret FROM ${CRYPTO_TABLE} WHERE id = ?;`;

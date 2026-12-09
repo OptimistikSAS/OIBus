@@ -1,4 +1,4 @@
-import { TransformerManifest } from '../../../../shared/model/connector/transformer-manifest.model';
+import type { TransformerManifest } from '../../../../shared/model/connector/transformer-manifest.model';
 
 import { buildFileInputAttribute } from '../file-input';
 import { buildFilenameAttribute, buildFileOutputAttribute, fileFieldsAttributes } from '../file-output';

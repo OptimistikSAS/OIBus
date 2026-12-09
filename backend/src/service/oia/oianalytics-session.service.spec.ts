@@ -4,16 +4,18 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
-import { CommandPermission } from '../../../shared/model/domain/engine.model';
-import { PresentedServerIdentity, ServerTrustState } from '../../../shared/model/domain/server-identity.model';
-import { COMMAND_REQUIRED_PERMISSIONS, OIBusCommandType } from '../../../shared/model/oia/command.model';
-import { OIBusInteractiveSessionRequestDTO } from '../../../shared/model/oia/interactive-session.model';
+import type { CommandPermission } from '../../../shared/model/domain/engine.model';
+import type { PresentedServerIdentity, ServerTrustState } from '../../../shared/model/domain/server-identity.model';
+import type { OIBusCommandType } from '../../../shared/model/oia/command.model';
+import { COMMAND_REQUIRED_PERMISSIONS } from '../../../shared/model/oia/command.model';
+import type { OIBusInteractiveSessionRequestDTO } from '../../../shared/model/oia/interactive-session.model';
 
-import { OIAnalyticsRegistration } from '../../model/oianalytics-registration.model';
+import type { OIAnalyticsRegistration } from '../../model/oianalytics-registration.model';
 import EncryptionServiceMock from '../../tests/__mocks__/service/encryption-service.mock';
 import LoggerMock from '../../tests/__mocks__/service/logger/logger.mock';
 import testData from '../../tests/utils/test-data';
-import { createMock, flushPromises, Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
+import type { Mocked } from '../../tests/utils/test-utils';
+import { createMock, flushPromises, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type ConfigurationWorkflowRunService from '../configuration-workflow-run.service';
 import type HistoryQueryService from '../history-query.service';
 import type NorthService from '../north.service';

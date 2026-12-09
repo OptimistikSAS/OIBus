@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
-import { NorthOIAnalyticsSettingsSpecificSettings } from '../../shared/model/connector/north-settings.model';
+import type { NorthOIAnalyticsSettingsSpecificSettings } from '../../shared/model/connector/north-settings.model';
 
 import { AZURE_CERTIFICATE_KEY_TYPES } from '../model/certificate.model';
-import { OIAnalyticsRegistration } from '../model/oianalytics-registration.model';
+import type { OIAnalyticsRegistration } from '../model/oianalytics-registration.model';
 import { NotFoundError } from '../model/types';
 import { createMockResponse } from '../tests/__mocks__/undici.mock';
 import { createTestCertificate } from '../tests/utils/certificate-utils';

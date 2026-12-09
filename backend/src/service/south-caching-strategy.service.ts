@@ -2,9 +2,9 @@ import { isDeepStrictEqual } from 'node:util';
 
 import { DateTime } from 'luxon';
 
-import { SouthCachingStrategy, SouthCachingThresholdType } from '../../shared/model/domain/south-connector.model';
+import type { SouthCachingStrategy, SouthCachingThresholdType } from '../../shared/model/domain/south-connector.model';
 
-import { Instant } from '../model/types';
+import type { Instant } from '../model/types';
 
 export interface CachingStrategyDecisionInput {
   cachingStrategy: SouthCachingStrategy;

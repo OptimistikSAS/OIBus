@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import type { ReadStream } from 'node:fs';
 import { mock } from 'node:test';
 
-import { NorthSettings } from '../../../shared/model/connector/north-settings.model';
+import type { NorthSettings } from '../../../shared/model/connector/north-settings.model';
 import type {
   CacheContentUpdateCommand,
   CacheMetadata,
@@ -14,7 +14,7 @@ import type {
 } from '../../../shared/model/domain/engine.model';
 
 import type { CacheSize } from '../../model/engine.model';
-import { NorthConnectorEntity } from '../../model/north-connector.model';
+import type { NorthConnectorEntity } from '../../model/north-connector.model';
 import type { ScanMode } from '../../model/scan-mode.model';
 import NorthConnector from '../../north/north-connector';
 import type CacheService from '../../service/cache/cache.service';

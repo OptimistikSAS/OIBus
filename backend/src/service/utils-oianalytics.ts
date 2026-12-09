@@ -1,12 +1,12 @@
 import { ClientCertificateCredential, ClientSecretCredential, type TokenCredential } from '@azure/identity';
 
-import { NorthOIAnalyticsSettingsSpecificSettings } from '../../shared/model/connector/north-settings.model';
-import { SouthOIAnalyticsSettingsSpecificSettings } from '../../shared/model/connector/south-settings.model';
+import type { NorthOIAnalyticsSettingsSpecificSettings } from '../../shared/model/connector/north-settings.model';
+import type { SouthOIAnalyticsSettingsSpecificSettings } from '../../shared/model/connector/south-settings.model';
 import { usesTls } from '../../shared/model/domain/engine.model';
 
-import { OIAnalyticsRegistration } from '../model/oianalytics-registration.model';
+import type { OIAnalyticsRegistration } from '../model/oianalytics-registration.model';
 import { BoundedCache } from './bounded-cache';
-import { ReqAuthOptions, ReqOptions, ReqProxyOptions, ReqResponse } from './http-request.utils';
+import type { ReqAuthOptions, ReqOptions, ReqProxyOptions, ReqResponse } from './http-request.utils';
 
 // Bounded well above any realistic number of distinct AAD credential configs in use at once, so
 // eviction only ever kicks in for genuinely stale entries left behind by connector reconfiguration.
@@ -18,15 +18,16 @@ export function clearOIAnalyticsCredentialCache(): void {
 }
 import { DateTime } from 'luxon';
 
-import { OIBusPointRecord } from '../../shared/model/common/content.model';
+import type { OIBusPointRecord } from '../../shared/model/common/content.model';
 
 import { AZURE_CERTIFICATE_KEY_TYPES } from '../model/certificate.model';
-import { Instant } from '../model/types';
+import type { Instant } from '../model/types';
 import type CertificateService from './certificate.service';
 import { encryptionService } from './encryption.service';
 import { toReqProxyOptions, toTlsProbeProxy } from './proxy.utils';
 import { getErrorMessage } from './utils';
-import { isCertificateError, TlsProbeTarget, TlsTrustSettings, TrustStore } from './utils-tls';
+import type { TlsProbeTarget, TlsTrustSettings, TrustStore } from './utils-tls';
+import { isCertificateError } from './utils-tls';
 
 export interface OIATimeValues {
   type: string;

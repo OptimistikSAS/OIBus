@@ -4,10 +4,11 @@ import net from 'node:net';
 import tls from 'node:tls';
 import { after, before, describe, it, mock } from 'node:test';
 
-import { ServerIdentity, X509ServerIdentityDetails } from '../../shared/model/domain/server-identity.model';
+import type { ServerIdentity, X509ServerIdentityDetails } from '../../shared/model/domain/server-identity.model';
 
 import { createTestCertificate, type TestCertificate } from '../tests/utils/certificate-utils';
-import { RevocationSource, SERVER_REVOKED_ERROR_CODE, toX509ServerIdentity } from './utils-server-identity';
+import type { RevocationSource } from './utils-server-identity';
+import { SERVER_REVOKED_ERROR_CODE, toX509ServerIdentity } from './utils-server-identity';
 import {
   getRevocationSourceId,
   getTrustedCertificate,

@@ -1,18 +1,19 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
 
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 
-import { NorthSettings } from '../../../shared/model/connector/north-settings.model';
+import type { NorthSettings } from '../../../shared/model/connector/north-settings.model';
 
-import { NorthConnectorEntity } from '../../model/north-connector.model';
-import { SouthItemGroupEntity } from '../../model/south-connector.model';
-import { NorthTransformerWithOptions, SourceOriginAPI, SourceOriginSouth, TransformerSource } from '../../model/transformer.model';
+import type { NorthConnectorEntity } from '../../model/north-connector.model';
+import type { SouthItemGroupEntity } from '../../model/south-connector.model';
+import type { NorthTransformerWithOptions, SourceOriginAPI, SourceOriginSouth, TransformerSource } from '../../model/transformer.model';
 import { NotFoundError } from '../../model/types';
-import AuditService from '../../service/audit.service';
+import type AuditService from '../../service/audit.service';
 import { emptyDatabase, initDatabase } from '../../tests/utils/database-utils';
 import testData from '../../tests/utils/test-data';
-import { createAuditServiceMock, Mocked, stripAuditFields } from '../../tests/utils/test-utils';
+import type { Mocked } from '../../tests/utils/test-utils';
+import { createAuditServiceMock, stripAuditFields } from '../../tests/utils/test-utils';
 import NorthConnectorRepository from './north-connector.repository';
 import SouthItemGroupRepository from './south-item-group.repository';
 import TransformerRepository from './transformer.repository';

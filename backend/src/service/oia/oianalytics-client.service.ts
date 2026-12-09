@@ -4,19 +4,20 @@ import { pipeline } from 'node:stream/promises';
 
 import { DateTime } from 'luxon';
 
-import { OIBusInfo, RegistrationSettingsCommandDTO } from '../../../shared/model/api/engine.model';
-import { Instant } from '../../../shared/model/common/types';
-import { PresentedServerIdentity, ServerIdentity } from '../../../shared/model/domain/server-identity.model';
-import { OIBusCommandType } from '../../../shared/model/oia/command.model';
-import {
+import type { OIBusInfo, RegistrationSettingsCommandDTO } from '../../../shared/model/api/engine.model';
+import type { Instant } from '../../../shared/model/common/types';
+import type { PresentedServerIdentity, ServerIdentity } from '../../../shared/model/domain/server-identity.model';
+import type { OIBusCommandType } from '../../../shared/model/oia/command.model';
+import type {
   OIBusInteractiveSessionRequestCompletionDTO,
   OIBusInteractiveSessionRequestDTO
 } from '../../../shared/model/oia/interactive-session.model';
 
-import { OIBusCommand } from '../../model/oianalytics-command.model';
-import { OIAnalyticsRegistration } from '../../model/oianalytics-registration.model';
+import type { OIBusCommand } from '../../model/oianalytics-command.model';
+import type { OIAnalyticsRegistration } from '../../model/oianalytics-registration.model';
 import { encryptionService } from '../encryption.service';
-import { HTTPRequest, ReqOptions, ReqResponse } from '../http-request.utils';
+import type { ReqOptions, ReqResponse } from '../http-request.utils';
+import { HTTPRequest } from '../http-request.utils';
 import { toStoredProxySettings } from '../proxy.utils';
 import { generateRandomId } from '../utils';
 import {
@@ -29,8 +30,9 @@ import {
   testOIAnalyticsConnection,
   toRegistrationNotTrustedError
 } from '../utils-oianalytics';
-import { TlsServerTrust, TrustStore } from '../utils-tls';
-import { OIAnalyticsCheckRegistrationDTO, OIAnalyticsFetchCommandDTO, OIAnalyticsTokensDTO } from './oianalytics.model';
+import type { TrustStore } from '../utils-tls';
+import { TlsServerTrust } from '../utils-tls';
+import type { OIAnalyticsCheckRegistrationDTO, OIAnalyticsFetchCommandDTO, OIAnalyticsTokensDTO } from './oianalytics.model';
 
 const OIANALYTICS_TIMEOUT = 30_000;
 const OIANALYTICS_DOWNLOAD_TIMEOUT = 900_000; // 15 minutes
@@ -111,7 +113,11 @@ export default class OIAnalyticsClient {
   private linkStatistics = { requests: 0, failedRequests: 0 };
   private lastContact: Instant | null = null;
 
-  constructor(private readonly store: TrustStore) {}
+  private readonly store: TrustStore;
+
+  constructor(store: TrustStore) {
+    this.store = store;
+  }
 
   /**
    * The identity OIAnalytics presented at the last request refused because its certificate does not validate as the

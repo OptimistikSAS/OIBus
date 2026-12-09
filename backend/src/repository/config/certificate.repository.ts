@@ -1,9 +1,10 @@
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 
-import { CertificateUsage } from '../../../shared/model/domain/certificate.model';
+import type { CertificateUsage } from '../../../shared/model/domain/certificate.model';
 
-import { Certificate } from '../../model/certificate.model';
-import AuditService, { redactAuditSnapshots } from '../../service/audit.service';
+import type { Certificate } from '../../model/certificate.model';
+import type AuditService from '../../service/audit.service';
+import { redactAuditSnapshots } from '../../service/audit.service';
 
 const CERTIFICATES_TABLE = 'certificates';
 
@@ -11,10 +12,13 @@ const CERTIFICATES_TABLE = 'certificates';
  * Repository used for managing certificates within OIBus
  */
 export default class CertificateRepository {
-  constructor(
-    private readonly database: Database,
-    private readonly auditService: AuditService
-  ) {}
+  private readonly database: Database;
+  private readonly auditService: AuditService;
+
+  constructor(database: Database, auditService: AuditService) {
+    this.database = database;
+    this.auditService = auditService;
+  }
 
   list(): Array<Certificate> {
     const query = `SELECT id,

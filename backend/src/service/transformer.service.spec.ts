@@ -3,12 +3,13 @@ import fs from 'node:fs';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import type DataStreamEngine from '../engine/data-stream-engine';
-import { CustomTransformer, StandardTransformer } from '../model/transformer.model';
+import type { CustomTransformer, StandardTransformer } from '../model/transformer.model';
 import { NotFoundError, OIBusValidationError } from '../model/types';
 import type TransformerRepository from '../repository/config/transformer.repository';
 import LoggerMock from '../tests/__mocks__/service/logger/logger.mock';
 import testData from '../tests/utils/test-data';
-import { createMock, Mocked, mockModule, reloadModule } from '../tests/utils/test-utils';
+import type { Mocked } from '../tests/utils/test-utils';
+import { createMock, mockModule, reloadModule } from '../tests/utils/test-utils';
 import FileToFileTransformer from '../transformers/file/file-to-file/file-to-file-transformer';
 import fileToFileManifest from '../transformers/file/file-to-file/manifest';
 import FileToModbusTransformer from '../transformers/file/file-to-modbus/file-to-modbus-transformer';

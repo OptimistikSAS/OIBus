@@ -4,8 +4,8 @@ import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'no
 
 import type { Database } from 'better-sqlite3';
 
-import { ConfigurationWorkflowCommandDTO } from '../../shared/model/api/configuration-workflow.model';
-import {
+import type { ConfigurationWorkflowCommandDTO } from '../../shared/model/api/configuration-workflow.model';
+import type {
   SouthConnectorCommandDTO,
   SouthConnectorFolderScannerCommandDTO,
   SouthConnectorFolderScannerItemCommandDTO,
@@ -13,14 +13,14 @@ import {
   SouthConnectorRESTCommandDTO,
   SouthItemGroupCommandDTO
 } from '../../shared/model/api/south-connector.model';
-import { OIBusContent } from '../../shared/model/common/content.model';
+import type { OIBusContent } from '../../shared/model/common/content.model';
 import { OIBUS_SOUTH_TYPES } from '../../shared/model/connector/south-manifest.model';
-import { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
-import { ServerIdentity, SshHostKeyServerIdentityDetails } from '../../shared/model/domain/server-identity.model';
+import type { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
+import type { ServerIdentity, SshHostKeyServerIdentityDetails } from '../../shared/model/domain/server-identity.model';
 
 import type DataStreamEngine from '../engine/data-stream-engine';
-import { Certificate } from '../model/certificate.model';
-import {
+import type { Certificate } from '../model/certificate.model';
+import type {
   SouthConnectorEntityLight,
   SouthConnectorItemEntity,
   SouthConnectorListEntity,
@@ -41,7 +41,8 @@ import PinoLogger from '../tests/__mocks__/service/logger/logger.mock';
 import SouthConnectorMock from '../tests/__mocks__/south-connector.mock';
 import { createTestCertificate } from '../tests/utils/certificate-utils';
 import testData from '../tests/utils/test-data';
-import { createMock, Mocked, mockModule, reloadModule, seq } from '../tests/utils/test-utils';
+import type { Mocked } from '../tests/utils/test-utils';
+import { createMock, mockModule, reloadModule, seq } from '../tests/utils/test-utils';
 import type JoiValidator from '../web-server/controllers/validators/joi.validator';
 import type CertificateService from './certificate.service';
 import type SouthConnectorMetricsService from './metrics/south-connector-metrics.service';

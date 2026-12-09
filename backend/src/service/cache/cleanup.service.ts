@@ -5,11 +5,11 @@ import { DateTime } from 'luxon';
 
 import type DataStreamEngine from '../../engine/data-stream-engine';
 import type { ILogger } from '../../model/logger.model';
-import HistoryQueryRepository from '../../repository/config/history-query.repository';
-import NorthConnectorRepository from '../../repository/config/north-connector.repository';
-import OIAnalyticsCommandRepository from '../../repository/config/oianalytics-command.repository';
-import OIAnalyticsMessageRepository from '../../repository/config/oianalytics-message.repository';
-import SouthConnectorRepository from '../../repository/config/south-connector.repository';
+import type HistoryQueryRepository from '../../repository/config/history-query.repository';
+import type NorthConnectorRepository from '../../repository/config/north-connector.repository';
+import type OIAnalyticsCommandRepository from '../../repository/config/oianalytics-command.repository';
+import type OIAnalyticsMessageRepository from '../../repository/config/oianalytics-message.repository';
+import type SouthConnectorRepository from '../../repository/config/south-connector.repository';
 
 const CLEAN_UP_INTERVAL = 3600 * 1000; // Every hour
 
@@ -29,16 +29,29 @@ export default class CleanupService {
   private readonly dataFolder: string;
   private cleanUpInterval: NodeJS.Timeout | null = null;
 
+  private readonly historyQueryRepository: HistoryQueryRepository;
+  private readonly northConnectorRepository: NorthConnectorRepository;
+  private readonly southConnectorRepository: SouthConnectorRepository;
+  private readonly oianalyticsMessageRepository: OIAnalyticsMessageRepository;
+  private readonly oianalyticsCommandRepository: OIAnalyticsCommandRepository;
+  private readonly dataStreamEngine: DataStreamEngine;
+
   constructor(
     logger: ILogger,
     baseCacheFolder: string,
-    private readonly historyQueryRepository: HistoryQueryRepository,
-    private readonly northConnectorRepository: NorthConnectorRepository,
-    private readonly southConnectorRepository: SouthConnectorRepository,
-    private readonly oianalyticsMessageRepository: OIAnalyticsMessageRepository,
-    private readonly oianalyticsCommandRepository: OIAnalyticsCommandRepository,
-    private readonly dataStreamEngine: DataStreamEngine
+    historyQueryRepository: HistoryQueryRepository,
+    northConnectorRepository: NorthConnectorRepository,
+    southConnectorRepository: SouthConnectorRepository,
+    oianalyticsMessageRepository: OIAnalyticsMessageRepository,
+    oianalyticsCommandRepository: OIAnalyticsCommandRepository,
+    dataStreamEngine: DataStreamEngine
   ) {
+    this.historyQueryRepository = historyQueryRepository;
+    this.northConnectorRepository = northConnectorRepository;
+    this.southConnectorRepository = southConnectorRepository;
+    this.oianalyticsMessageRepository = oianalyticsMessageRepository;
+    this.oianalyticsCommandRepository = oianalyticsCommandRepository;
+    this.dataStreamEngine = dataStreamEngine;
     this.logger = logger;
     this.dataFolder = path.resolve(baseCacheFolder);
   }

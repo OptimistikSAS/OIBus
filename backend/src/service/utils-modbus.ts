@@ -1,9 +1,9 @@
-import net from 'node:net';
+import type net from 'node:net';
 
-import ModbusTCPClient from 'jsmodbus/dist/modbus-tcp-client';
+import type ModbusTCPClient from 'jsmodbus/dist/modbus-tcp-client';
 
-import { NorthModbusSettings } from '../../shared/model/connector/north-settings.model';
-import {
+import type { NorthModbusSettings } from '../../shared/model/connector/north-settings.model';
+import type {
   SouthModbusItemSettingsDataDataType,
   SouthModbusSettings,
   SouthModbusSettingsEndianness

@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { before, beforeEach, describe, it, mock } from 'node:test';
 
-import { ScanModeCommandDTO, ValidatedCronExpression } from '../../../shared/model/api/scan-mode.model';
+import type { ScanModeCommandDTO, ValidatedCronExpression } from '../../../shared/model/api/scan-mode.model';
 
 import type ScanModeService from '../../service/scan-mode.service';
 import type UserService from '../../service/user.service';
 import testData from '../../tests/utils/test-data';
-import { createMock, createMockServices, fixTsoaModuleResolution, Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
-import { CustomExpressRequest } from '../express';
+import type { Mocked } from '../../tests/utils/test-utils';
+import { createMock, createMockServices, fixTsoaModuleResolution, mockModule, reloadModule } from '../../tests/utils/test-utils';
+import type { CustomExpressRequest } from '../express';
 import type { ScanModeController as ScanModeControllerShape } from './scan-mode.controller';
 
 const nodeRequire = require;

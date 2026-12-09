@@ -1,6 +1,6 @@
 import { DateTime } from 'luxon';
 
-import {
+import type {
   EngineMetricsPeriodDTO,
   HistoryQueryMetricsPeriodDTO,
   LogCountsPeriodDTO,
@@ -8,11 +8,11 @@ import {
   NorthMetricsPeriodDTO,
   SouthMetricsPeriodDTO
 } from '../../shared/model/api/metrics-history.model';
-import { Instant } from '../../shared/model/common/types';
+import type { Instant } from '../../shared/model/common/types';
 
-import { MetricsHistorySearchParam } from '../model/metrics-history.model';
+import type { MetricsHistorySearchParam } from '../model/metrics-history.model';
 import { OIBusValidationError } from '../model/types';
-import MetricsHistoryRepository from '../repository/metrics/metrics-history.repository';
+import type MetricsHistoryRepository from '../repository/metrics/metrics-history.repository';
 
 const MINUTE = 60_000;
 const DAY = 1_440 * MINUTE;
@@ -50,7 +50,11 @@ export default class MetricsHistoryReadService {
   /** The turn of the last read queued: the reads of all the requests take turns, one per turn of the event loop */
   private lastTurn: Promise<void> = Promise.resolve();
 
-  constructor(private readonly metricsHistoryRepository: MetricsHistoryRepository) {}
+  private readonly metricsHistoryRepository: MetricsHistoryRepository;
+
+  constructor(metricsHistoryRepository: MetricsHistoryRepository) {
+    this.metricsHistoryRepository = metricsHistoryRepository;
+  }
 
   getEngineMetrics(
     start: Instant | undefined,

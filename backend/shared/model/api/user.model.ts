@@ -1,4 +1,4 @@
-import { BaseEntity, Language, Theme, Timezone } from '../common/types';
+import type { BaseEntity, Language, Theme, Timezone } from '../common/types';
 
 /**
  * Data Transfer Object for a user.

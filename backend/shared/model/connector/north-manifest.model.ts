@@ -1,6 +1,6 @@
-import { OIBusDataType } from '../common/content.model';
-import { OIBusObjectAttribute } from './form.model';
-import { ServerIdentityType } from './server-identity-type.model';
+import type { OIBusDataType } from '../common/content.model';
+import type { OIBusObjectAttribute } from './form.model';
+import type { ServerIdentityType } from './server-identity-type.model';
 
 /**
  * List of available categories for OIBus North connectors.

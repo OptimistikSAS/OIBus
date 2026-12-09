@@ -1,22 +1,23 @@
 import { DateTime } from 'luxon';
 
-import { OIBusContent, OIBusPointRecord, OIBusRecord } from '../../../shared/model/common/content.model';
-import { Instant } from '../../../shared/model/common/types';
-import { SouthItemSettings, SouthPIItemSettings, SouthPISettings } from '../../../shared/model/connector/south-settings.model';
-import { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
-import {
+import type { OIBusContent, OIBusPointRecord, OIBusRecord } from '../../../shared/model/common/content.model';
+import type { Instant } from '../../../shared/model/common/types';
+import type { SouthItemSettings, SouthPIItemSettings, SouthPISettings } from '../../../shared/model/connector/south-settings.model';
+import type { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
+import type {
   SouthConnectorExploreEntry,
   SouthConnectorItemQueryResult,
   SouthConnectorItemTestingSettings
 } from '../../../shared/model/domain/south-connector.model';
 
-import { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
-import SouthCacheRepository from '../../repository/cache/south-cache.repository';
+import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
+import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import { getErrorMessage, workUnitLogCtx } from '../../service/utils';
 import { toExploreError } from '../explore-error';
 import SouthConnector from '../south-connector';
-import { SouthConfigurationDiscovery, SouthExplore, SouthHistoryQuery } from '../south-interface';
-import { AfAttributesResult, AfNode, loadPi, PiConnection, PiPoint, PiPointValues, PiValue } from './pi-loader';
+import type { SouthConfigurationDiscovery, SouthExplore, SouthHistoryQuery } from '../south-interface';
+import type { AfAttributesResult, AfNode, PiConnection, PiPoint, PiPointValues, PiValue } from './pi-loader';
+import { loadPi } from './pi-loader';
 
 /** Explore node of the PI Data Archive, whose children are its point sources */
 const PI_NODE_ID = 'pi';

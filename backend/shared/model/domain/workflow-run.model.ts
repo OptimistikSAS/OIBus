@@ -1,4 +1,4 @@
-import { Instant } from '../common/types';
+import type { Instant } from '../common/types';
 
 export const WORKFLOW_RUN_STATUSES = ['RUNNING', 'COMPLETED', 'ERRORED'] as const;
 /**

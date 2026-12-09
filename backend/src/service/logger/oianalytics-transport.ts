@@ -1,12 +1,12 @@
 import Database from 'better-sqlite3';
 import build from 'pino-abstract-transport';
 
-import { CryptoSettings } from '../../../shared/model/domain/engine.model';
-import { ScopeType } from '../../../shared/model/domain/logs.model';
+import type { CryptoSettings } from '../../../shared/model/domain/engine.model';
+import type { ScopeType } from '../../../shared/model/domain/logs.model';
 
-import { PinoLog } from '../../model/logs.model';
-import { OIAnalyticsRegistration } from '../../model/oianalytics-registration.model';
-import { Instant } from '../../model/types';
+import type { PinoLog } from '../../model/logs.model';
+import type { OIAnalyticsRegistration } from '../../model/oianalytics-registration.model';
+import type { Instant } from '../../model/types';
 import { encryptionService } from '../encryption.service';
 import { HTTPRequest } from '../http-request.utils';
 import { toRevocationList } from '../utils-certificate';

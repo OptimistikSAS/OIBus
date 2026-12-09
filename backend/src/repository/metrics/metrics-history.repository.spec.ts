@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
 
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 
-import { EngineMetricsPeriod, HistoryQueryMetricsPeriod, NorthMetricsPeriod, SouthMetricsPeriod } from '../../model/metrics-history.model';
+import type {
+  EngineMetricsPeriod,
+  HistoryQueryMetricsPeriod,
+  NorthMetricsPeriod,
+  SouthMetricsPeriod
+} from '../../model/metrics-history.model';
 import { emptyDatabase, initDatabase } from '../../tests/utils/database-utils';
 import MetricsHistoryRepository, {
   ENGINE_METRICS_HISTORY_TABLE,

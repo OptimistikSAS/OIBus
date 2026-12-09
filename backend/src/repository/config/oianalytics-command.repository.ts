@@ -1,11 +1,11 @@
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 import { DateTime } from 'luxon';
 
-import { Instant, Page } from '../../../shared/model/common/types';
-import { CommandSearchParam, OIBusCommandStatus, OIBusCommandType } from '../../../shared/model/oia/command.model';
+import type { Instant, Page } from '../../../shared/model/common/types';
+import type { CommandSearchParam, OIBusCommandStatus, OIBusCommandType } from '../../../shared/model/oia/command.model';
 
-import { OIBusCommand } from '../../model/oianalytics-command.model';
-import { OIAnalyticsFetchCommandDTO } from '../../service/oia/oianalytics.model';
+import type { OIBusCommand } from '../../model/oianalytics-command.model';
+import type { OIAnalyticsFetchCommandDTO } from '../../service/oia/oianalytics.model';
 
 const COMMANDS_TABLE = 'commands';
 
@@ -15,7 +15,11 @@ const PAGE_SIZE = 50;
  * Repository used for managing commands within OIBus
  */
 export default class OIAnalyticsCommandRepository {
-  constructor(private readonly database: Database) {}
+  private readonly database: Database;
+
+  constructor(database: Database) {
+    this.database = database;
+  }
 
   findAll(): Array<OIBusCommand> {
     const query = `SELECT *

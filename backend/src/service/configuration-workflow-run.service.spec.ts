@@ -1,23 +1,24 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
-import { ConfigurationWorkflowCommandDTO } from '../../shared/model/api/configuration-workflow.model';
-import { OIBusRecord } from '../../shared/model/common/content.model';
-import { SouthItemSettings } from '../../shared/model/connector/south-settings.model';
+import type { ConfigurationWorkflowCommandDTO } from '../../shared/model/api/configuration-workflow.model';
+import type { OIBusRecord } from '../../shared/model/common/content.model';
+import type { SouthItemSettings } from '../../shared/model/connector/south-settings.model';
 
 import type DataStreamEngine from '../engine/data-stream-engine';
-import { ConfigurationWorkflowEntity } from '../model/configuration-workflow.model';
-import { ItemPointMetadataEntity } from '../model/item-point-metadata.model';
-import { SouthConnectorItemEntity } from '../model/south-connector.model';
+import type { ConfigurationWorkflowEntity } from '../model/configuration-workflow.model';
+import type { ItemPointMetadataEntity } from '../model/item-point-metadata.model';
+import type { SouthConnectorItemEntity } from '../model/south-connector.model';
 import { OIBusValidationError } from '../model/types';
-import { WorkflowRunEntity } from '../model/workflow-run.model';
+import type { WorkflowRunEntity } from '../model/workflow-run.model';
 import type ItemPointMetadataRepository from '../repository/config/item-point-metadata.repository';
 import type SouthConnectorRepository from '../repository/config/south-connector.repository';
 import type WorkflowRunRepository from '../repository/config/workflow-run.repository';
 import LoggerMock from '../tests/__mocks__/service/logger/logger.mock';
 import SouthConnectorMock from '../tests/__mocks__/south-connector.mock';
 import testData from '../tests/utils/test-data';
-import { createMock, Mocked } from '../tests/utils/test-utils';
+import type { Mocked } from '../tests/utils/test-utils';
+import { createMock } from '../tests/utils/test-utils';
 import type ConfigurationWorkflowService from './configuration-workflow.service';
 import ConfigurationWorkflowRunService from './configuration-workflow-run.service';
 import type OIAnalyticsMessageService from './oia/oianalytics-message.service';

@@ -1,4 +1,4 @@
-import { LogLevel, ScopeType } from '../domain/logs.model';
+import type { LogLevel, ScopeType } from '../domain/logs.model';
 
 /**
  * Data Transfer Object for a log entry.

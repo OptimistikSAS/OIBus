@@ -1,17 +1,19 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
 
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 
-import { DEFAULT_PROXY_SETTINGS, ProxySettings } from '../../../shared/model/connector/proxy.model';
+import type { ProxySettings } from '../../../shared/model/connector/proxy.model';
+import { DEFAULT_PROXY_SETTINGS } from '../../../shared/model/connector/proxy.model';
 import { OIBUS_COMMAND_TYPES } from '../../../shared/model/oia/command.model';
 
-import { OIAnalyticsRegistration, OIAnalyticsRegistrationEditCommand } from '../../model/oianalytics-registration.model';
-import AuditService from '../../service/audit.service';
+import type { OIAnalyticsRegistration, OIAnalyticsRegistrationEditCommand } from '../../model/oianalytics-registration.model';
+import type AuditService from '../../service/audit.service';
 import { toCommandPermissions } from '../../service/oia/command-permissions.utils';
 import { emptyDatabase, initDatabase } from '../../tests/utils/database-utils';
 import testData from '../../tests/utils/test-data';
-import { createAuditServiceMock, Mocked, stripAuditFields } from '../../tests/utils/test-utils';
+import type { Mocked } from '../../tests/utils/test-utils';
+import { createAuditServiceMock, stripAuditFields } from '../../tests/utils/test-utils';
 import OianalyticsRegistrationRepository from './oianalytics-registration.repository';
 
 const TEST_DB_PATH = 'src/tests/test-config-registration.db';

@@ -1,13 +1,13 @@
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 
-import { Instant, Page } from '../../../shared/model/common/types';
-import {
+import type { Instant, Page } from '../../../shared/model/common/types';
+import type {
   OIAnalyticsMessageSearchParam,
   OIAnalyticsMessageStatus,
   OIAnalyticsMessageType
 } from '../../../shared/model/oia/oianalytics-message.model';
 
-import { OIAnalyticsMessage, OIAnalyticsMessageSyncMetadata } from '../../model/oianalytics-message.model';
+import type { OIAnalyticsMessage, OIAnalyticsMessageSyncMetadata } from '../../model/oianalytics-message.model';
 import { generateRandomId } from '../../service/utils';
 
 const OIANALYTICS_MESSAGE_TABLE = 'oianalytics_messages';
@@ -18,7 +18,11 @@ const PAGE_SIZE = 50;
  * Repository used for managing actions that need to be managed for OIAnalytics communication
  */
 export default class OIAnalyticsMessageRepository {
-  constructor(private readonly database: Database) {}
+  private readonly database: Database;
+
+  constructor(database: Database) {
+    this.database = database;
+  }
 
   search(searchParams: OIAnalyticsMessageSearchParam, page: number): Page<OIAnalyticsMessage> {
     const queryParams = [];

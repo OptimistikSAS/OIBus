@@ -1,9 +1,9 @@
-import { HistoryQueryItemTypedDTO } from '../../shared/model/api/history-query.model';
-import { GetUserInfo } from '../../shared/model/common/types';
-import { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
-import { SouthItemSettings } from '../../shared/model/connector/south-settings.model';
+import type { HistoryQueryItemTypedDTO } from '../../shared/model/api/history-query.model';
+import type { GetUserInfo } from '../../shared/model/common/types';
+import type { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
+import type { SouthItemSettings } from '../../shared/model/connector/south-settings.model';
 
-import { HistoryQueryItemEntity } from '../model/histor-query.model';
+import type { HistoryQueryItemEntity } from '../model/histor-query.model';
 import { encryptionService } from './encryption.service';
 import { southManifestList } from './south-manifests';
 

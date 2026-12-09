@@ -1,29 +1,30 @@
 import net from 'node:net';
 
 import { DateTime } from 'luxon';
+import type { ClientConfig } from 'pg';
 import * as pg from 'pg';
-import { ClientConfig } from 'pg';
 
-import { OIBusContent, OIBusRecord } from '../../../shared/model/common/content.model';
-import { Instant } from '../../../shared/model/common/types';
-import {
+import type { OIBusContent, OIBusRecord } from '../../../shared/model/common/content.model';
+import type { Instant } from '../../../shared/model/common/types';
+import type {
   SouthItemSettings,
   SouthPostgreSQLItemSettings,
   SouthPostgreSQLSettings
 } from '../../../shared/model/connector/south-settings.model';
-import { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
-import { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
-import {
+import type { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
+import type { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
+import type {
   SouthConnectorExploreEntry,
   SouthConnectorItemQueryResult,
   SouthConnectorItemTestingSettings
 } from '../../../shared/model/domain/south-connector.model';
 
-import { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
-import SouthCacheRepository from '../../repository/cache/south-cache.repository';
+import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
+import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import type CertificateService from '../../service/certificate.service';
 import { encryptionService } from '../../service/encryption.service';
 import { toServerNotTrustedError } from '../../service/server-trust.utils';
+import type { QueryTimeVariablesUsage } from '../../service/utils';
 import {
   convertDateTimeToInstant,
   extractDiscoveryQuery,
@@ -32,12 +33,11 @@ import {
   getErrorMessage,
   getSqlQueryTimeVariablesUsage,
   logQuery,
-  QueryTimeVariablesUsage,
   workUnitLogCtx
 } from '../../service/utils';
 import { TlsServerTrust } from '../../service/utils-tls';
 import SouthConnector from '../south-connector';
-import { SouthConfigurationDiscovery, SouthExplore, SouthHistoryQuery } from '../south-interface';
+import type { SouthConfigurationDiscovery, SouthExplore, SouthHistoryQuery } from '../south-interface';
 import { POSTGRESQL_DIALECT } from '../sql-dialects';
 import {
   discoverTables,
@@ -68,6 +68,8 @@ export default class SouthPostgreSQL
   private pool: pg.Pool | null = null;
   private poolEnabled = false;
 
+  private readonly certificateService: CertificateService;
+
   constructor(
     connector: SouthConnectorEntity<SouthPostgreSQLSettings, SouthPostgreSQLItemSettings>,
     engineAddContentCallback: (
@@ -78,34 +80,36 @@ export default class SouthPostgreSQL
     ) => Promise<void>,
     southCacheRepository: SouthCacheRepository,
     cacheFolderPath: string,
-    private readonly certificateService: CertificateService
+    certificateService: CertificateService
   ) {
     super(connector, engineAddContentCallback, southCacheRepository, cacheFolderPath);
+    this.certificateService = certificateService;
+    this.tlsServerTrust = new TlsServerTrust(
+      () => ({
+        certificateValidation: this.connector.settings.connectionSettings.certificateValidation ?? 'standard',
+        trustedCertificateId: this.connector.settings.connectionSettings.trustedCertificateId
+      }),
+      () => this.formServerIdentity,
+      this.certificateService,
+      () => {
+        const { sslMode, host, port, connectionTimeout } = this.connector.settings.connectionSettings;
+        if (!sslMode) {
+          return null;
+        }
+        return {
+          url: `postgresql://${net.isIPv6(host) ? `[${host}]` : host}:${port}`,
+          defaultPort: 5432,
+          proxy: null,
+          timeoutMs: connectionTimeout,
+          startTls: 'postgresql'
+        };
+      },
+      (presented, status) => this.serverIdentityVerifier.refuse(presented, status)
+    );
   }
 
   /** The validation of the certificate of the server, with TLS (`sslMode`) (see `TlsServerTrust`) */
-  private readonly tlsServerTrust = new TlsServerTrust(
-    () => ({
-      certificateValidation: this.connector.settings.connectionSettings.certificateValidation ?? 'standard',
-      trustedCertificateId: this.connector.settings.connectionSettings.trustedCertificateId
-    }),
-    () => this.formServerIdentity,
-    this.certificateService,
-    () => {
-      const { sslMode, host, port, connectionTimeout } = this.connector.settings.connectionSettings;
-      if (!sslMode) {
-        return null;
-      }
-      return {
-        url: `postgresql://${net.isIPv6(host) ? `[${host}]` : host}:${port}`,
-        defaultPort: 5432,
-        proxy: null,
-        timeoutMs: connectionTimeout,
-        startTls: 'postgresql'
-      };
-    },
-    (presented, status) => this.serverIdentityVerifier.refuse(presented, status)
-  );
+  private readonly tlsServerTrust: TlsServerTrust;
 
   override async retrieveServerIdentity(): Promise<ServerIdentity | null> {
     return await this.tlsServerTrust.retrieveServerIdentity();

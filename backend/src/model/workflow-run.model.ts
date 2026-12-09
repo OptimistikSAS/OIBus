@@ -1,17 +1,16 @@
-import { OIBusRecord } from '../../shared/model/common/content.model';
-import { WorkflowPreviewEntryStatus } from '../../shared/model/domain/configuration-workflow.model';
-import { WorkflowRunCounts, WorkflowRunStatus, WorkflowRunTriggerType } from '../../shared/model/domain/workflow-run.model';
+import type { OIBusRecord } from '../../shared/model/common/content.model';
+import type { WorkflowPreviewEntryStatus } from '../../shared/model/domain/configuration-workflow.model';
+import type { WorkflowRunCounts, WorkflowRunStatus, WorkflowRunTriggerType } from '../../shared/model/domain/workflow-run.model';
 
 // Re-exported so existing backend-internal consumers don't need to know these live in the shared model -
 // see the equivalent note in configuration-workflow.model.ts.
-export {
-  WORKFLOW_RUN_STATUSES,
-  WORKFLOW_RUN_TRIGGER_TYPES,
+export type {
   WorkflowRunCounts,
   WorkflowRunSearchParam,
   WorkflowRunStatus,
   WorkflowRunTriggerType
 } from '../../shared/model/domain/workflow-run.model';
+export { WORKFLOW_RUN_STATUSES, WORKFLOW_RUN_TRIGGER_TYPES } from '../../shared/model/domain/workflow-run.model';
 
 /** One discovered record of a local workflow run and how it was classified (same shape as `WorkflowPreviewEntryDTO`). */
 export interface WorkflowRunEntry {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 
-import { ServerIdentity } from '../../shared/model/domain/server-identity.model';
+import type { ServerIdentity } from '../../shared/model/domain/server-identity.model';
 
 import PinoLogger from '../tests/__mocks__/service/logger/logger.mock';
 import ServerIdentityVerifier from './server-identity-verifier';

@@ -1,7 +1,7 @@
-import Joi, { AnySchema } from 'joi';
+import type { AnySchema } from 'joi';
+import Joi from 'joi';
 
-import {
-  isEnabledOnPlatform,
+import type {
   OIBusArrayAttribute,
   OIBusAttribute,
   OIBusAttributeValidator,
@@ -18,6 +18,7 @@ import {
   OIBusStringSelectAttribute,
   OIBusTimezoneAttribute
 } from '../../../../shared/model/connector/form.model';
+import { isEnabledOnPlatform } from '../../../../shared/model/connector/form.model';
 
 import { FIELD_OPERATIONS_SCHEMA } from '../../../service/field-process.utils';
 import { getCurrentPlatform } from '../../../service/utils';

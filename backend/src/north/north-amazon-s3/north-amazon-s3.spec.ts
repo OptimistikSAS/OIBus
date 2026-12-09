@@ -19,10 +19,18 @@ const nodeRequire = require;
 
 // The commands only keep their input, so that the test can compare what is sent
 class PutObjectCommand {
-  constructor(readonly input: unknown) {}
+  readonly input: unknown;
+
+  constructor(input: unknown) {
+    this.input = input;
+  }
 }
 class HeadBucketCommand {
-  constructor(readonly input: unknown) {}
+  readonly input: unknown;
+
+  constructor(input: unknown) {
+    this.input = input;
+  }
 }
 
 const buildSettings = (settings: Partial<NorthAmazonS3Settings> = {}): NorthAmazonS3Settings => ({

@@ -1,17 +1,18 @@
 import assert from 'node:assert/strict';
 import { before, beforeEach, describe, it } from 'node:test';
 
-import { ConfigurationWorkflowCommandDTO, WorkflowPreviewResultDTO } from '../../../shared/model/api/configuration-workflow.model';
+import type { ConfigurationWorkflowCommandDTO, WorkflowPreviewResultDTO } from '../../../shared/model/api/configuration-workflow.model';
 import { createPageFromArray } from '../../../shared/model/common/types';
 
-import { ConfigurationWorkflowEntity } from '../../model/configuration-workflow.model';
-import { WorkflowRunEntity } from '../../model/workflow-run.model';
+import type { ConfigurationWorkflowEntity } from '../../model/configuration-workflow.model';
+import type { WorkflowRunEntity } from '../../model/workflow-run.model';
 import type ConfigurationWorkflowService from '../../service/configuration-workflow.service';
 import type ConfigurationWorkflowRunService from '../../service/configuration-workflow-run.service';
 import type UserService from '../../service/user.service';
 import testData from '../../tests/utils/test-data';
-import { createMock, createMockServices, fixTsoaModuleResolution, Mocked, reloadModule } from '../../tests/utils/test-utils';
-import { CustomExpressRequest } from '../express';
+import type { Mocked } from '../../tests/utils/test-utils';
+import { createMock, createMockServices, fixTsoaModuleResolution, reloadModule } from '../../tests/utils/test-utils';
+import type { CustomExpressRequest } from '../express';
 import type { ConfigurationWorkflowController as ConfigurationWorkflowControllerShape } from './configuration-workflow.controller';
 
 const nodeRequire = require;

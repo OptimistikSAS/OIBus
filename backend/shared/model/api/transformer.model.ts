@@ -1,9 +1,9 @@
-import { Instant, UserInfo } from '../common/types';
-import { FieldOperation, RecordFieldValue } from '../connector/field-process.model';
-import { OIBusObjectAttribute } from '../connector/form.model';
-import { InputType, OutputType } from '../connector/transformer-manifest.model';
-import { DataSourceType, TransformerLanguage } from '../domain/transformer.model';
-import { ItemLightDTO, SouthConnectorLightDTO, SouthItemGroupLightDTO } from './south-connector.model';
+import type { Instant, UserInfo } from '../common/types';
+import type { FieldOperation, RecordFieldValue } from '../connector/field-process.model';
+import type { OIBusObjectAttribute } from '../connector/form.model';
+import type { InputType, OutputType } from '../connector/transformer-manifest.model';
+import type { DataSourceType, TransformerLanguage } from '../domain/transformer.model';
+import type { ItemLightDTO, SouthConnectorLightDTO, SouthItemGroupLightDTO } from './south-connector.model';
 
 export interface InputTemplate {
   type: InputType;

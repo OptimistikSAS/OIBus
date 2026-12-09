@@ -3,17 +3,16 @@ import { EventEmitter } from 'node:events';
 
 import { DateTime } from 'luxon';
 
-import { RegistrationSettingsCommandDTO, RegistrationSettingsDTO } from '../../../shared/model/api/engine.model';
-import { GetUserInfo } from '../../../shared/model/common/types';
-import { ProxySettings } from '../../../shared/model/connector/proxy.model';
-import {
-  COMMAND_PERMISSIONS,
+import type { RegistrationSettingsCommandDTO, RegistrationSettingsDTO } from '../../../shared/model/api/engine.model';
+import type { GetUserInfo } from '../../../shared/model/common/types';
+import type { ProxySettings } from '../../../shared/model/connector/proxy.model';
+import type {
   CommandPermission,
   OIBusConnectionTestResult,
-  RegistrationCommandPermissions,
-  usesTls
+  RegistrationCommandPermissions
 } from '../../../shared/model/domain/engine.model';
-import {
+import { COMMAND_PERMISSIONS, usesTls } from '../../../shared/model/domain/engine.model';
+import type {
   PresentedServerIdentity,
   ServerIdentity,
   ServerTrustState,
@@ -21,23 +20,23 @@ import {
 } from '../../../shared/model/domain/server-identity.model';
 
 import type { ILogger } from '../../model/logger.model';
-import {
+import type {
   OIAnalyticsRegistration,
   OIAnalyticsRegistrationEditCommand,
   OIAnalyticsRegistrationTokens
 } from '../../model/oianalytics-registration.model';
 import { NotFoundError, OIBusValidationError } from '../../model/types';
-import CertificateRepository from '../../repository/config/certificate.repository';
-import EngineRepository from '../../repository/config/engine.repository';
-import OIAnalyticsRegistrationRepository from '../../repository/config/oianalytics-registration.repository';
-import JoiValidator from '../../web-server/controllers/validators/joi.validator';
+import type CertificateRepository from '../../repository/config/certificate.repository';
+import type EngineRepository from '../../repository/config/engine.repository';
+import type OIAnalyticsRegistrationRepository from '../../repository/config/oianalytics-registration.repository';
+import type JoiValidator from '../../web-server/controllers/validators/joi.validator';
 import { oianalyticsRegistrationSettingsSchema, registrationSchema } from '../../web-server/controllers/validators/oibus-validation-schema';
 import { checkSelectedCertificate } from '../certificate.service';
 import { encryptionService } from '../encryption.service';
 import { toStoredProxySettings } from '../proxy.utils';
+import type { StoreTrustSettings } from '../server-trust.utils';
 import {
   retrieveServerIdentityToTrust,
-  StoreTrustSettings,
   testConnectionWithServerIdentity,
   toStoreServerTrust,
   trustFormIdentityInStore
@@ -49,8 +48,9 @@ import {
   toAllowedCommands,
   toCommandPermissions
 } from './command-permissions.utils';
-import { OIAnalyticsTokensDTO } from './oianalytics.model';
-import OIAnalyticsClient, {
+import type { OIAnalyticsTokensDTO } from './oianalytics.model';
+import type OIAnalyticsClient from './oianalytics-client.service';
+import {
   formServerIdentity,
   OIAnalyticsInvalidGrantError,
   OIAnalyticsTokenRefreshUnsupportedError,
@@ -154,14 +154,28 @@ export default class OIAnalyticsRegistrationService {
   private ongoingTokenRefresh: Promise<void> | null = null;
   public registrationEvent: EventEmitter = new EventEmitter(); // Used to trigger logger on (un)registration
 
+  protected readonly validator: JoiValidator;
+  private oIAnalyticsClient: OIAnalyticsClient;
+  private oIAnalyticsRegistrationRepository: OIAnalyticsRegistrationRepository;
+  private engineRepository: EngineRepository;
+  private certificateRepository: CertificateRepository;
+  private logger: ILogger;
+
   constructor(
-    protected readonly validator: JoiValidator,
-    private oIAnalyticsClient: OIAnalyticsClient,
-    private oIAnalyticsRegistrationRepository: OIAnalyticsRegistrationRepository,
-    private engineRepository: EngineRepository,
-    private certificateRepository: CertificateRepository,
-    private logger: ILogger
-  ) {}
+    validator: JoiValidator,
+    oIAnalyticsClient: OIAnalyticsClient,
+    oIAnalyticsRegistrationRepository: OIAnalyticsRegistrationRepository,
+    engineRepository: EngineRepository,
+    certificateRepository: CertificateRepository,
+    logger: ILogger
+  ) {
+    this.validator = validator;
+    this.oIAnalyticsClient = oIAnalyticsClient;
+    this.oIAnalyticsRegistrationRepository = oIAnalyticsRegistrationRepository;
+    this.engineRepository = engineRepository;
+    this.certificateRepository = certificateRepository;
+    this.logger = logger;
+  }
 
   start() {
     const registrationSettings = this.oIAnalyticsRegistrationRepository.get()!;

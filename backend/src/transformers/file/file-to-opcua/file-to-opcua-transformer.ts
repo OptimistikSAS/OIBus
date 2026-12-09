@@ -1,10 +1,10 @@
-import { ReadStream } from 'node:fs';
-import { Readable } from 'node:stream';
+import type { ReadStream } from 'node:fs';
+import type { Readable } from 'node:stream';
 
-import { TransformerFileToOpcuaSettings } from '../../../../shared/model/connector/transformer-settings.model';
-import { CacheMetadata } from '../../../../shared/model/domain/engine.model';
+import type { TransformerFileToOpcuaSettings } from '../../../../shared/model/connector/transformer-settings.model';
+import type { CacheMetadata } from '../../../../shared/model/domain/engine.model';
 
-import { CacheMetadataSource } from '../../../model/engine.model';
+import type { CacheMetadataSource } from '../../../model/engine.model';
 import { generateRandomId, streamToString } from '../../../service/utils';
 import OIBusTransformer from '../../oibus-transformer';
 import { toOPCUAValues } from '../../record-list/opcua-values';

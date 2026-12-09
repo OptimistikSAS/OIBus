@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { forEachHistoryQuery, forEachHistoryQueryItem, forEachNorth, forEachSouth, forEachSouthItem, JsonObject } from './config-upgrade';
+import type { JsonObject } from './config-upgrade';
+import { forEachHistoryQuery, forEachHistoryQueryItem, forEachNorth, forEachSouth, forEachSouthItem } from './config-upgrade';
 
 const config = (): JsonObject => ({
   southConnectors: [

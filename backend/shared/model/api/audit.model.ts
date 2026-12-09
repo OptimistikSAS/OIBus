@@ -1,5 +1,5 @@
-import { UserInfo } from '../common/types';
-import { AuditAction, AuditEntityType } from '../domain/audit.model';
+import type { UserInfo } from '../common/types';
+import type { AuditAction, AuditEntityType } from '../domain/audit.model';
 
 /**
  * Information about the entity an audit log entry relates to, resolved at read time.

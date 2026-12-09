@@ -1,9 +1,9 @@
-import { OIBusRecord } from '../../shared/model/common/content.model';
-import { Instant } from '../../shared/model/common/types';
-import { SouthItemSettings } from '../../shared/model/connector/south-settings.model';
-import { SouthConnectorExploreEntry } from '../../shared/model/domain/south-connector.model';
+import type { OIBusRecord } from '../../shared/model/common/content.model';
+import type { Instant } from '../../shared/model/common/types';
+import type { SouthItemSettings } from '../../shared/model/connector/south-settings.model';
+import type { SouthConnectorExploreEntry } from '../../shared/model/domain/south-connector.model';
 
-import { SouthConnectorItemEntity } from '../model/south-connector.model';
+import type { SouthConnectorItemEntity } from '../model/south-connector.model';
 
 export interface SouthDirectQuery {
   directQuery(items: Array<SouthConnectorItemEntity<SouthItemSettings>>): Promise<unknown | null>;

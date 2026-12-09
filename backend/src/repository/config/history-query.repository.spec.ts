@@ -1,18 +1,19 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it, mock } from 'node:test';
 
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 
-import { NorthSettings } from '../../../shared/model/connector/north-settings.model';
-import { SouthItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
+import type { NorthSettings } from '../../../shared/model/connector/north-settings.model';
+import type { SouthItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
 
-import { HistoryQueryEntity, HistoryQueryItemEntity } from '../../model/histor-query.model';
-import { HistoryTransformerWithOptions } from '../../model/transformer.model';
+import type { HistoryQueryEntity, HistoryQueryItemEntity } from '../../model/histor-query.model';
+import type { HistoryTransformerWithOptions } from '../../model/transformer.model';
 import { NotFoundError } from '../../model/types';
-import AuditService from '../../service/audit.service';
+import type AuditService from '../../service/audit.service';
 import { emptyDatabase, initDatabase } from '../../tests/utils/database-utils';
 import testData from '../../tests/utils/test-data';
-import { createAuditServiceMock, Mocked, stripAuditFields } from '../../tests/utils/test-utils';
+import type { Mocked } from '../../tests/utils/test-utils';
+import { createAuditServiceMock, stripAuditFields } from '../../tests/utils/test-utils';
 import HistoryQueryRepository from './history-query.repository';
 
 const TEST_DB_PATH = 'src/tests/test-config-history-query.db';

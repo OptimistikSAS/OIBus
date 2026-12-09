@@ -1,5 +1,5 @@
-import { OIBusRecord } from '../../shared/model/common/content.model';
-import { SouthConnectorExploreEntry } from '../../shared/model/domain/south-connector.model';
+import type { OIBusRecord } from '../../shared/model/common/content.model';
+import type { SouthConnectorExploreEntry } from '../../shared/model/domain/south-connector.model';
 
 /** How a SQL connector writes the names of its tables and columns, and reads its date/time columns. */
 export interface SqlDialect {

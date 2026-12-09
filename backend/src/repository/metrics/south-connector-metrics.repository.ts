@@ -1,9 +1,9 @@
-import { Database } from 'better-sqlite3';
+import type { Database } from 'better-sqlite3';
 import { DateTime } from 'luxon';
 
-import { SouthConnectorMetrics } from '../../../shared/model/domain/engine.model';
+import type { SouthConnectorMetrics } from '../../../shared/model/domain/engine.model';
 
-import { Instant } from '../../model/types';
+import type { Instant } from '../../model/types';
 
 export const SOUTH_METRICS_TABLE = 'south_metrics';
 
@@ -11,7 +11,11 @@ export const SOUTH_METRICS_TABLE = 'south_metrics';
  * Repository used for South connectors metrics
  */
 export default class SouthConnectorMetricsRepository {
-  constructor(private readonly _database: Database) {}
+  private readonly _database: Database;
+
+  constructor(_database: Database) {
+    this._database = _database;
+  }
 
   initMetrics(southId: string) {
     const foundMetrics = this.getMetrics(southId);

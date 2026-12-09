@@ -2,19 +2,19 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 
-import { Knex } from 'knex';
+import type { Knex } from 'knex';
 
-import { NorthFileWriterSettings, NorthSettings } from '../../../../../shared/model/connector/north-settings.model';
-import {
+import type { NorthFileWriterSettings, NorthSettings } from '../../../../../shared/model/connector/north-settings.model';
+import type {
   SouthFolderScannerSettings,
   SouthItemSettings,
   SouthMSSQLSettings,
   SouthSettings
 } from '../../../../../shared/model/connector/south-settings.model';
 
-import { HistoryQueryEntity } from '../../../../model/histor-query.model';
-import { NorthConnectorEntity } from '../../../../model/north-connector.model';
-import { SouthConnectorEntity } from '../../../../model/south-connector.model';
+import type { HistoryQueryEntity } from '../../../../model/histor-query.model';
+import type { NorthConnectorEntity } from '../../../../model/north-connector.model';
+import type { SouthConnectorEntity } from '../../../../model/south-connector.model';
 import { buildSchemaBefore, createMigrationSchemaHarness } from '../../../../tests/utils/migration-test-utils';
 import testData from '../../../../tests/utils/test-data';
 import { buildNorthEntity, buildSouthEntity } from '../../../../tests/utils/test-utils';
