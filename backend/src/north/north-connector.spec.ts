@@ -553,6 +553,31 @@ describe('NorthConnector', () => {
     });
   });
 
+  it('should move to the error folder, without sending it, a content that does not match its metadata', async () => {
+    cacheService.getCacheContentToSend.mock.mockImplementation(async () => contentToHandle);
+    cacheService.checkCacheContent.mock.mockImplementation(async () => '50 bytes instead of 100');
+    const handleContentMock = mock.fn(async () => undefined);
+    north.handleContent = handleContentMock;
+    const runEnd = mock.fn();
+    north.metricsEvent.on('run-end', runEnd);
+
+    await north.handleContentWrapper();
+
+    assert.deepStrictEqual(cacheService.checkCacheContent.mock.calls[0].arguments, [contentToHandle.filename, contentToHandle.metadata]);
+    assert.strictEqual(handleContentMock.mock.calls.length, 0);
+    assert.ok(
+      logged(logger.error, `Content of cache entry "${contentToHandle.filename}" does not match its metadata (50 bytes instead of 100)`)
+    );
+    assert.deepStrictEqual(cacheService.updateCacheContent.mock.calls[0].arguments[0], {
+      cache: { remove: [], move: [{ to: 'error', filename: contentToHandle.filename }] },
+      archive: { remove: [], move: [] },
+      error: { remove: [], move: [] }
+    });
+    assert.strictEqual(runEnd.mock.calls[0].arguments[0].action, 'errored');
+    // Not retried: the next run takes the next content
+    assert.strictEqual(north['contentBeingSent'], null);
+  });
+
   it('should handle content and archive it when handled', async () => {
     north.connectorConfiguration.caching.archive.enabled = true;
     cacheService.getCacheContentToSend.mock.mockImplementation(async () => contentToHandle);

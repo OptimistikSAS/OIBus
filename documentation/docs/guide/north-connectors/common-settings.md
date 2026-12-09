@@ -73,6 +73,13 @@ error responses (e.g. authentication or rate-limiting errors) that are expected 
 a misconfigured API key, a temporary outage — is fixed, rather than moving the data to the error folder.
 :::
 
+:::note Integrity check
+OIBus records the SHA-256 hash of each content it caches, and checks it before sending the content or merging it with
+other cached content. A content altered since it was cached (disk error, truncation after a power loss, manual edit) is
+moved to the error folder at once, without retry, and an error is logged. Content cached by a version without this check
+is not checked.
+:::
+
 ### Archive {#archive}
 
 Enable archiving to retain transmitted data:

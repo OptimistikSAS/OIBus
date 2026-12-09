@@ -448,14 +448,15 @@ export default abstract class NorthConnector<T extends NorthSettings> {
 
     if (!this.supportedTypes().includes(contentToSend.metadata.contentType)) {
       this.logger.error(`Unsupported data type: ${contentToSend.metadata.contentType} (file ${contentToSend.filename})`);
-      this.metricsEvent.emit('run-end', {
-        lastRunDuration: DateTime.now().toMillis() - runStart.toMillis(),
-        metadata: contentToSend.metadata,
-        action: 'errored'
-      });
-      await this.manageErrorContent(contentToSend);
-      this.contentBeingSent = null;
-      this.errorCount = 0;
+      await this.moveUnsendableContentToError(contentToSend, runStart);
+      return;
+    }
+    // Altered since it was cached (disk error, truncation after a power loss, manual edit): sending it would deliver wrong
+    // data, and retrying it would not help. Kept in the error folder for inspection, never deleted
+    const mismatch = await this.cacheService.checkCacheContent(contentToSend.filename, contentToSend.metadata);
+    if (mismatch) {
+      this.logger.error(`Content of cache entry "${contentToSend.filename}" does not match its metadata (${mismatch})`);
+      await this.moveUnsendableContentToError(contentToSend, runStart);
       return;
     }
     const fileStream = createReadStream(path.join(this.getCacheFolder(), CONTENT_FOLDER, contentToSend.filename));
@@ -512,6 +513,18 @@ export default abstract class NorthConnector<T extends NorthSettings> {
       }
       // Otherwise keep `contentBeingSent` and `errorCount` so the next run retries the same content
     }
+  }
+
+  /** Move to the error folder, without retrying it, a content that can never be sent as it is. */
+  private async moveUnsendableContentToError(content: { filename: string; metadata: CacheMetadata }, runStart: DateTime): Promise<void> {
+    this.metricsEvent.emit('run-end', {
+      lastRunDuration: DateTime.now().toMillis() - runStart.toMillis(),
+      metadata: content.metadata,
+      action: 'errored'
+    });
+    await this.manageErrorContent(content);
+    this.contentBeingSent = null;
+    this.errorCount = 0;
   }
 
   private async manageErrorContent(content: { filename: string; metadata: CacheMetadata }) {

@@ -1,3 +1,4 @@
+import { createHash, type Hash } from 'node:crypto';
 import { createReadStream, createWriteStream, ReadStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -47,6 +48,30 @@ const TEMPORARY_FILE_SUFFIX = '.tmp';
 const RENAME_RETRYABLE_CODES = new Set(['EACCES', 'EBUSY', 'EPERM']);
 
 const isTemporaryFile = (filename: string): boolean => filename.endsWith(TEMPORARY_FILE_SUFFIX);
+// Hash of the content kept in its metadata, to detect a content altered since it was cached (disk error, truncation after a
+// power loss, manual edit)
+const CONTENT_HASH_ALGORITHM = 'sha256';
+
+const formatContentHash = (hash: Hash): string => `${CONTENT_HASH_ALGORITHM}:${hash.digest('hex')}`;
+
+/**
+ * Why a content does not match its metadata, or null when it does. The size is compared first: a truncated content is
+ * detected without hashing it. Content cached without a hash (by an older version) is not checked: its size may not be exact.
+ */
+const findContentMismatch = async (
+  metadata: CacheMetadata,
+  size: number,
+  computeHash: () => string | Promise<string>
+): Promise<string | null> => {
+  if (!metadata.contentHash) {
+    return null;
+  }
+  if (size !== metadata.contentSize) {
+    return `${size} bytes instead of ${metadata.contentSize}`;
+  }
+  const contentHash = await computeHash();
+  return contentHash === metadata.contentHash ? null : `hash ${contentHash} instead of ${metadata.contentHash}`;
+};
 
 /** Creation time in ms, to sort the queue without parsing dates in the comparator. Unparsable dates sort first. */
 const createdAtMillis = (metadata: CacheMetadata): number => {
@@ -643,6 +668,30 @@ export default class CacheService {
     }
   }
 
+  /**
+   * Return why the content of a cache entry no longer matches its metadata (size or hash), or null when it does. A
+   * content that cannot be read (locked...) is not reported: the send reads it next, and reports and retries the error.
+   */
+  async checkCacheContent(filename: string, metadata: CacheMetadata): Promise<string | null> {
+    if (!metadata.contentHash) {
+      return null;
+    }
+    const contentPath = path.join(this.cacheFolder, CONTENT_FOLDER, filename);
+    try {
+      const { size } = await fs.stat(contentPath);
+      return await findContentMismatch(metadata, size, async () => {
+        const hash = createHash(CONTENT_HASH_ALGORITHM);
+        for await (const chunk of createReadStream(contentPath)) {
+          hash.update(chunk as Buffer);
+        }
+        return formatContentHash(hash);
+      });
+    } catch (error: unknown) {
+      this.logger.debug(`Could not check the content of cache entry "${filename}": ${(error as Error).message}`);
+      return null;
+    }
+  }
+
   private removeEntryWithoutContent(entry: { filename: string; metadata: CacheMetadata }): void {
     this.logger.error(
       `Content file of cache entry "${entry.filename}" (${entry.metadata.contentFile}) not found: removing it from the cache`
@@ -936,15 +985,19 @@ export default class CacheService {
     //   - Stream:  pipe through a counting Transform during the write.
     let contentSize: number;
     let metadata: CacheMetadata;
+    // Hashed while written, like the size: no second read of the content
+    const hash = createHash(CONTENT_HASH_ALGORITHM);
     try {
       if (Buffer.isBuffer(output)) {
         await fs.writeFile(contentPath, output, { flag: 'w' });
         contentSize = output.length;
+        hash.update(output);
       } else {
         let bytes = 0;
         const counter = new Transform({
           transform(chunk: Buffer, _enc, cb) {
             bytes += chunk.length;
+            hash.update(chunk);
             cb(null, chunk);
           }
         });
@@ -955,6 +1008,7 @@ export default class CacheService {
       metadata = {
         contentFile: details.contentFilename || `${filename}.json`,
         contentSize,
+        contentHash: formatContentHash(hash),
         // The file was just written, so "now" matches the kernel-reported ctime
         // we used to fetch via fs.stat — but without the syscall.
         createdAt: DateTime.now().toUTC().toISO()!,
@@ -1229,8 +1283,14 @@ export default class CacheService {
     for (const data of queueItems) {
       try {
         const filePath = path.join(this.cacheFolder, CONTENT_FOLDER, data.filename);
-        const fileContent = await fs.readFile(filePath, { encoding: 'utf-8' });
-        const content: unknown = JSON.parse(fileContent);
+        const fileContent = await fs.readFile(filePath);
+        const mismatch = await findContentMismatch(data.metadata, fileContent.length, () =>
+          formatContentHash(createHash(CONTENT_HASH_ALGORITHM).update(fileContent))
+        );
+        if (mismatch) {
+          throw new Error(`content does not match its metadata (${mismatch})`);
+        }
+        const content: unknown = JSON.parse(fileContent.toString('utf-8'));
         // Only arrays can be merged: other content (e.g. the OIAnalytics compact format) is valid and sent as it is.
         // Stop there to keep the sending order
         if (!Array.isArray(content)) {
@@ -1257,12 +1317,19 @@ export default class CacheService {
             break;
           }
         }
-      } catch (error) {
-        this.logger.error(`Error while reading file "${data.filename}": ${(error as Error).message}`);
-        this.removeCacheContentFromQueue(data.filename);
-        if (await this.deleteCacheEntry('cache', data.filename, data.metadata.contentSize)) {
-          this.cacheSize.cache -= data.metadata.contentSize;
+      } catch (error: unknown) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+          // Nothing left to keep: only its metadata is removed
+          this.logger.error(`Error while reading file "${data.filename}": ${(error as Error).message}`);
+          this.removeCacheContentFromQueue(data.filename);
+          if (await this.deleteCacheEntry('cache', data.filename, data.metadata.contentSize)) {
+            this.cacheSize.cache -= data.metadata.contentSize;
+          }
+          continue;
         }
+        // Unreadable or altered content is kept for inspection, never deleted: it used to be removed with the values it held
+        this.logger.error(`Error while reading file "${data.filename}": ${(error as Error).message}. Moving it to the error folder`);
+        await this.moveContent('cache', 'error', data.filename);
       }
     }
 
@@ -1276,7 +1343,8 @@ export default class CacheService {
 
     // 1. Write Content. Atomically: the file already holds values, a crash during an in-place rewrite truncated it and lost
     // them all
-    await this.writeFileAtomically(contentPath, JSON.stringify(newContent));
+    const data = JSON.stringify(newContent);
+    await this.writeFileAtomically(contentPath, data);
 
     // 2. Get new size
     const fileStat = await fs.stat(contentPath);
@@ -1285,6 +1353,7 @@ export default class CacheService {
     const newMetadata: CacheMetadata = {
       ...fileData.metadata,
       contentSize: fileStat.size,
+      contentHash: formatContentHash(createHash(CONTENT_HASH_ALGORITHM).update(data)),
       numberOfElement: newContent.length
       // Keep original createdAt and contentType
     };

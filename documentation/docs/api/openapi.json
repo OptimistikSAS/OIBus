@@ -44448,6 +44448,11 @@
 						"description": "The size of the content in bytes.",
 						"example": 1024
 					},
+					"contentHash": {
+						"type": "string",
+						"description": "The hash of the content, as `<algorithm>:<hex digest>`, checked before the content is sent or merged to detect a\ncontent altered since it was cached. Absent for content cached by a version without it, which is not checked.",
+						"example": "sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+					},
 					"numberOfElement": {
 						"type": "number",
 						"format": "double",
@@ -52884,7 +52889,7 @@
 	},
 	"info": {
 		"title": "OIBus API",
-		"version": "3.9.8",
+		"version": "3.9.9",
 		"description": "OIBus API is a RESTful interface for managing industrial data flows. It allows you to configure connectors, schedule data collection, transform and route data, monitor system health, and secure communications. Designed for developers and system integrators, it enables seamless integration between industrial systems and enterprise applications.",
 		"license": {
 			"name": "EUPL"

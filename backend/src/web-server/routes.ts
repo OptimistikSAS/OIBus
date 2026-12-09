@@ -9427,6 +9427,7 @@ const models: TsoaRoute.Models = {
         "properties": {
             "contentFile": {"dataType":"string","required":true},
             "contentSize": {"dataType":"double","required":true},
+            "contentHash": {"dataType":"string"},
             "numberOfElement": {"dataType":"double","required":true},
             "createdAt": {"ref":"Instant","required":true},
             "contentType": {"dataType":"string","required":true},
