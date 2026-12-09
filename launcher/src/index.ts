@@ -2,7 +2,7 @@ import path from 'node:path';
 
 import Launcher from './launcher';
 import UserRepository from './user.repository';
-import { parseBooleanOption, parseCommandLineOptions, removeLauncherOnlyArguments } from './utils';
+import { readLauncherOptions, removeLauncherOnlyArguments } from './utils';
 
 const workDir = path.resolve(process.cwd(), 'binaries');
 const updateDir = path.resolve(process.cwd(), 'update');
@@ -11,12 +11,15 @@ const backupDir = path.resolve(process.cwd(), 'backup');
 let launcher: Launcher | null = null;
 
 const main = async (): Promise<void> => {
-  const options = parseCommandLineOptions(process.argv.slice(2));
-  const config = options.get('config');
-  const version = parseBooleanOption(options.get('version'));
-  // given alone, as documented, or with a value
-  const resetPassword = parseBooleanOption(options.get('reset-password'));
-  const resolvedConfig = path.resolve(typeof config === 'string' ? config : './');
+  let options: ReturnType<typeof readLauncherOptions>;
+  try {
+    options = readLauncherOptions(process.argv.slice(2));
+  } catch (error: unknown) {
+    console.error(`Invalid command line: ${(error as Error).message}`);
+    process.exitCode = 1;
+    return;
+  }
+  const { config: resolvedConfig, version, resetPassword } = options;
 
   if (resetPassword) {
     try {

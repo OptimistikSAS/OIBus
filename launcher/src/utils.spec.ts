@@ -4,12 +4,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, it, mock } from 'node:test';
 
+import { version } from '../package.json';
 import {
   createFolder,
   delay,
   filesExists,
-  parseBooleanOption,
   parseCommandLineOptions,
+  readBooleanOption,
+  readLauncherOptions,
   removeLauncherOnlyArguments,
   replaceConfigArgumentWithAbsolutePath
 } from './utils';
@@ -54,13 +56,44 @@ describe('replaceConfigArgumentWithAbsolutePath', () => {
     assert.ok(!result.includes('--config'));
   });
 
-  it('handles multiple --config occurrences by replacing the first one', () => {
-    const args = ['node', 'script.js', '--config', './data1', '--config', './data2'];
-    const absolutePath = '/absolute/path';
-    const result = replaceConfigArgumentWithAbsolutePath(args, absolutePath);
+  it('replaces the path of --config=', () => {
+    assert.deepStrictEqual(replaceConfigArgumentWithAbsolutePath(['script.js', '--config=./data', '--other', 'value'], '/absolute/data'), [
+      'script.js',
+      '--config=/absolute/data',
+      '--other',
+      'value',
+      '--launcherVersion',
+      version
+    ]);
+  });
 
-    const firstConfigIndex = result.indexOf('--config');
-    assert.strictEqual(result[firstConfigIndex + 1], absolutePath);
+  it('adds the path after a --config without value, and keeps the next option', () => {
+    assert.deepStrictEqual(replaceConfigArgumentWithAbsolutePath(['--config', '--ignoreRemoteUpdate', 'true'], '/absolute/data'), [
+      '--config',
+      '/absolute/data',
+      '--ignoreRemoteUpdate',
+      'true',
+      '--launcherVersion',
+      version
+    ]);
+    assert.deepStrictEqual(replaceConfigArgumentWithAbsolutePath(['--config'], '/absolute/data'), [
+      '--config',
+      '/absolute/data',
+      '--launcherVersion',
+      version
+    ]);
+  });
+
+  it('gives --launcherVersion before --, and passes on what follows -- as it is', () => {
+    assert.deepStrictEqual(replaceConfigArgumentWithAbsolutePath(['--config', './data', '--', '--config', 'other'], '/absolute/data'), [
+      '--config',
+      '/absolute/data',
+      '--launcherVersion',
+      version,
+      '--',
+      '--config',
+      'other'
+    ]);
   });
 });
 
@@ -229,99 +262,79 @@ describe('parseCommandLineOptions', () => {
     );
   });
 
-  it('keeps the value after the first =, leaves out the other arguments and keeps the last of a repeated option', () => {
+  it('keeps the value after the first = and leaves out the other arguments', () => {
     assert.deepStrictEqual(
-      parseCommandLineOptions(['positional', '--config=a=b', '-x', '--config=c', '--empty=']),
+      parseCommandLineOptions(['positional', '--config=a=b', '-x', '--empty=']),
       new Map<string, string | true>([
-        ['config', 'c'],
+        ['config', 'a=b'],
         ['empty', '']
       ])
     );
   });
+
+  it('leaves out everything after --', () => {
+    assert.deepStrictEqual(
+      parseCommandLineOptions(['--config', 'X', '--', '--reset-password', '--config', 'Y']),
+      new Map<string, string | true>([['config', 'X']])
+    );
+  });
+
+  it('throws when an option is given more than once', () => {
+    assert.throws(() => parseCommandLineOptions(['--config', 'a', '--config=b']), { message: 'Option --config is given more than once' });
+  });
 });
 
-describe('parseBooleanOption', () => {
-  it('returns true for boolean true', () => {
-    assert.strictEqual(parseBooleanOption(true), true);
+describe('readBooleanOption', () => {
+  const read = (value: string | true | undefined) =>
+    readBooleanOption(new Map<string, string | true>(value === undefined ? [] : [['option', value]]), 'option');
+
+  it('is on when given alone or with a true value', () => {
+    for (const value of [true, 'true', 'TRUE', '1', 'yes', 'Y'] as const) {
+      assert.strictEqual(read(value), true, String(value));
+    }
   });
 
-  it('returns false for boolean false', () => {
-    assert.strictEqual(parseBooleanOption(false), false);
+  it('is off when not given or with a false value', () => {
+    for (const value of [undefined, 'false', 'False', '0', 'no', 'N'] as const) {
+      assert.strictEqual(read(value), false, String(value));
+    }
   });
 
-  it('returns true for string "true"', () => {
-    assert.strictEqual(parseBooleanOption('true'), true);
+  it('throws for another value', () => {
+    for (const value of ['on', 'enabled', '']) {
+      assert.throws(() => read(value), { message: `Option --option must be true or false, not "${value}"` }, value);
+    }
+  });
+});
+
+describe('readLauncherOptions', () => {
+  it('reads the data folder as an absolute path, --version and --reset-password', () => {
+    assert.deepStrictEqual(readLauncherOptions(['--config', './data', '--version', '--reset-password', 'false']), {
+      config: path.resolve('./data'),
+      version: true,
+      resetPassword: false
+    });
+    assert.deepStrictEqual(readLauncherOptions([]), { config: path.resolve('./'), version: false, resetPassword: false });
   });
 
-  it('returns true for string "TRUE" (case insensitive)', () => {
-    assert.strictEqual(parseBooleanOption('TRUE'), true);
+  it('keeps the default data folder when --config is given without a value', () => {
+    assert.strictEqual(readLauncherOptions(['--config', '--version']).config, path.resolve('./'));
   });
 
-  it('returns true for string "True"', () => {
-    assert.strictEqual(parseBooleanOption('True'), true);
+  it('checks the values of the boolean options of OIBus before starting it', () => {
+    for (const name of ['ignoreIpFilters', 'ignoreRemoteUpdate', 'ignoreRemoteConfig']) {
+      assert.throws(() => readLauncherOptions([`--${name}`, 'on']), { message: `Option --${name} must be true or false, not "on"` });
+      assert.doesNotThrow(() => readLauncherOptions([`--${name}`, 'true']));
+    }
   });
 
-  it('returns true for string "1"', () => {
-    assert.strictEqual(parseBooleanOption('1'), true);
+  it('throws when the data folder is given more than once', () => {
+    assert.throws(() => readLauncherOptions(['--config', 'a', '--config', 'b']), { message: 'Option --config is given more than once' });
   });
 
-  it('returns true for string "yes"', () => {
-    assert.strictEqual(parseBooleanOption('yes'), true);
-  });
-
-  it('returns true for string "YES"', () => {
-    assert.strictEqual(parseBooleanOption('YES'), true);
-  });
-
-  it('returns true for string "y"', () => {
-    assert.strictEqual(parseBooleanOption('y'), true);
-  });
-
-  it('returns true for string "Y"', () => {
-    assert.strictEqual(parseBooleanOption('Y'), true);
-  });
-
-  it('returns false for string "false"', () => {
-    assert.strictEqual(parseBooleanOption('false'), false);
-  });
-
-  it('returns false for string "0"', () => {
-    assert.strictEqual(parseBooleanOption('0'), false);
-  });
-
-  it('returns false for string "no"', () => {
-    assert.strictEqual(parseBooleanOption('no'), false);
-  });
-
-  it('returns true for number 1', () => {
-    assert.strictEqual(parseBooleanOption(1), true);
-  });
-
-  it('returns false for number 0', () => {
-    assert.strictEqual(parseBooleanOption(0), false);
-  });
-
-  it('returns false for number 2', () => {
-    assert.strictEqual(parseBooleanOption(2), false);
-  });
-
-  it('returns false for null', () => {
-    assert.strictEqual(parseBooleanOption(null), false);
-  });
-
-  it('returns false for undefined', () => {
-    assert.strictEqual(parseBooleanOption(undefined), false);
-  });
-
-  it('returns false for empty string', () => {
-    assert.strictEqual(parseBooleanOption(''), false);
-  });
-
-  it('returns false for object', () => {
-    assert.strictEqual(parseBooleanOption({}), false);
-  });
-
-  it('returns false for array', () => {
-    assert.strictEqual(parseBooleanOption([]), false);
+  it('throws when --launcherVersion is given', () => {
+    assert.throws(() => readLauncherOptions(['--launcherVersion', '1.0.0']), {
+      message: 'Option --launcherVersion is given by the launcher'
+    });
   });
 });
