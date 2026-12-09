@@ -146,8 +146,10 @@ The `Return type` setting controls how OIBus interprets the server's response.
 | Return type | `body`: response is read as text; OIBus auto-detects JSON or XML from the `Content-Type` header. `file`: response body is saved byte for byte as a file (binary files such as PDF, ZIP or images included) using the `Content-Disposition` filename if provided. | `body`, `file` |
 
 :::info Filename in file mode
-When the server does not provide a `Content-Disposition` header, the file is saved with an auto-generated name
-based on the connector name, item name, and a random identifier.
+The file is named after the `filename*` parameter of the `Content-Disposition` header (an encoded name, such as
+`filename*=UTF-8''rapport%20%C3%A9t%C3%A9.pdf`), else after its `filename` parameter. Characters other than letters,
+digits, `-`, `_` and `.` are replaced by `-`. When the server does not provide a file name, the file is saved with an
+auto-generated name based on the connector name, item name, and a random identifier.
 :::
 
 :::info Testing an item in file mode

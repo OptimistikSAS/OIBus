@@ -52,6 +52,52 @@ import type { SouthHistoryQuery } from '../south-interface';
 export const buildRequestUrl = (host: string, endpoint: string): URL =>
   new URL(`${host.replace(/\/+$/, '')}/${endpoint.replace(/^\/+/, '')}`);
 
+/** Decodes the percent-encoding of an RFC 5987 value with its charset, null when it is invalid */
+const decodeExtendedValue = (charset: string, encoded: string): string | null => {
+  const bytes: Array<number> = [];
+  for (let index = 0; index < encoded.length; index++) {
+    if (encoded[index] === '%') {
+      const hex = encoded.slice(index + 1, index + 3);
+      if (!/^[0-9a-fA-F]{2}$/.test(hex)) {
+        return null;
+      }
+      bytes.push(parseInt(hex, 16));
+      index += 2;
+    } else {
+      bytes.push(...Buffer.from(encoded[index], 'utf8'));
+    }
+  }
+  try {
+    return new TextDecoder(charset || 'utf-8', { fatal: true }).decode(Uint8Array.from(bytes));
+  } catch {
+    // An unknown charset, or bytes invalid in it
+    return null;
+  }
+};
+
+/**
+ * The name of a file given by a `Content-Disposition` header (RFC 6266), not sanitized: the extended `filename*`
+ * parameter (RFC 5987, e.g. `UTF-8''rapport%20%C3%A9t%C3%A9.pdf`) first, decoded, then the `filename` parameter.
+ * Null when it has none, or only an invalid `filename*`.
+ */
+export const getContentDispositionFilename = (contentDisposition: string): string | null => {
+  let filename: string | null = null;
+  let extendedFilename: string | null = null;
+  // A quoted value may contain a semicolon
+  for (const [, name, value] of contentDisposition.matchAll(/(?:^|;)\s*([^\s;=]+)\s*=\s*("(?:[^"\\]|\\.)*"|[^;]*)/g)) {
+    // A quoted value without its closing quote is taken as is, without its opening quote
+    const unquoted = /^".*"$/s.test(value) ? value.slice(1, -1).replace(/\\(.)/g, '$1') : value.replace(/^"/, '').trim();
+    if (name.toLowerCase() === 'filename*' && extendedFilename === null) {
+      // charset'language'percent-encoded value
+      const extendedValue = unquoted.match(/^([^']*)'[^']*'(.*)$/);
+      extendedFilename = extendedValue ? decodeExtendedValue(extendedValue[1], extendedValue[2]) : null;
+    } else if (name.toLowerCase() === 'filename' && filename === null) {
+      filename = unquoted;
+    }
+  }
+  return extendedFilename || filename;
+};
+
 /**
  * The response of a request: with the `file` return type, the response downloaded byte for byte to a temporary file
  * (`filePath`), which the caller removes; otherwise, the response read as text (`content`)
@@ -314,13 +360,11 @@ export default class SouthRest extends SouthConnector<SouthRestSettings, SouthRe
     let filename = sanitizeFilename(`${this.connector.name}-${item.name}-${generateRandomId(10)}`);
     if (item.settings.returnType === 'file') {
       const contentDisposition = response.headers['content-disposition'] as string | undefined;
-      if (contentDisposition) {
-        const filenameMatch = contentDisposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
-        // An empty name (`filename=""`) keeps the generated one
-        const name = filenameMatch?.[1] ? sanitizeFilename(filenameMatch[1]) : '';
-        if (name) {
-          filename = name;
-        }
+      const name = contentDisposition ? getContentDispositionFilename(contentDisposition) : null;
+      // An empty name (`filename=""`) keeps the generated one
+      const sanitizedName = name ? sanitizeFilename(name) : '';
+      if (sanitizedName) {
+        filename = sanitizedName;
       }
       if (toDisplay) {
         const content = Buffer.from(await response.body.arrayBuffer());
