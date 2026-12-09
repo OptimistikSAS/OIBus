@@ -1,3 +1,9 @@
+import { isUtf8 } from 'node:buffer';
+import { createWriteStream } from 'node:fs';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { pipeline } from 'node:stream/promises';
+
 import { JSONPath } from 'jsonpath-plus';
 import type { DurationLikeObject } from 'luxon';
 import { DateTime } from 'luxon';
@@ -45,6 +51,14 @@ import type { SouthHistoryQuery } from '../south-interface';
  */
 export const buildRequestUrl = (host: string, endpoint: string): URL =>
   new URL(`${host.replace(/\/+$/, '')}/${endpoint.replace(/^\/+/, '')}`);
+
+/**
+ * The response of a request: with the `file` return type, the response downloaded byte for byte to a temporary file
+ * (`filePath`), which the caller removes; otherwise, the response read as text (`content`)
+ */
+export type SouthRestResponse = { filename: string; maxInstant: Instant | null } & (
+  { filePath: string; content?: never } | { content: string; filePath?: never }
+);
 
 export default class SouthRest extends SouthConnector<SouthRestSettings, SouthRestItemSettings> implements SouthHistoryQuery {
   private readonly certificateService: CertificateService;
@@ -153,7 +167,9 @@ export default class SouthRest extends SouthConnector<SouthRestSettings, SouthRe
     const startTime = testingSettings.history!.startTime;
     const endTime = testingSettings.history!.endTime;
     const queryStart = DateTime.now().toMillis();
-    const { filename, content } = await this.queryData(item, startTime, endTime);
+    // Shown, not cached: a downloaded file is read in memory (an item tested in the form of a connector not saved yet has
+    // no tmp folder)
+    const { filename, content } = await this.queryData(item, startTime, endTime, true);
     const queryDuration = DateTime.now().toMillis() - queryStart;
     return {
       result: { type: 'file', filename, content },
@@ -162,6 +178,15 @@ export default class SouthRest extends SouthConnector<SouthRestSettings, SouthRe
       connectionDuration: 0,
       queryDuration
     };
+  }
+
+  /** Removes a temporary file, logging the error when it cannot be removed */
+  private async removeFile(filePath: string, items: Array<SouthConnectorItemEntity<SouthRestItemSettings>>): Promise<void> {
+    try {
+      await fs.rm(filePath, { force: true });
+    } catch (error: unknown) {
+      this.logger.error(workUnitLogCtx(items), `Error while removing file "${filePath}": ${getErrorMessage(error)}`);
+    }
   }
 
   /**
@@ -183,26 +208,46 @@ export default class SouthRest extends SouthConnector<SouthRestSettings, SouthRe
   ): Promise<{ trackedInstant: Instant | null; value: unknown | null }> {
     const logCtx = workUnitLogCtx(items);
     const startRequest = DateTime.now();
-    const { filename, content, maxInstant } = await this.queryData(items[0], startTime, endTime);
+    const response = await this.queryData(items[0], startTime, endTime);
     const requestDuration = DateTime.now().toMillis() - startRequest.toMillis();
+    const { filename, filePath, maxInstant } = response;
 
-    // The response is sent as a file held in memory, named after the response
-    const size = Buffer.byteLength(content);
-    if (size > 0) {
-      this.logger.info(logCtx, `Downloaded file (${size} bytes) in ${requestDuration} ms`);
-      await this.addContent({ type: 'file', filename, content }, startRequest.toUTC().toISO(), [items[0]]);
-    } else {
-      this.logger.debug(logCtx, `Empty file downloaded. Request done in ${requestDuration} ms`);
+    // A downloaded file is cached from the disk, a body read as text as a file held in memory
+    try {
+      const size = filePath !== undefined ? (await fs.stat(filePath)).size : Buffer.byteLength(response.content);
+      if (size > 0) {
+        this.logger.info(logCtx, `Downloaded file (${size} bytes) in ${requestDuration} ms`);
+        await this.addContent(
+          filePath !== undefined ? { type: 'file', filePath, filename } : { type: 'file', filename, content: response.content },
+          startRequest.toUTC().toISO(),
+          [items[0]]
+        );
+      } else {
+        this.logger.debug(logCtx, `Empty file downloaded. Request done in ${requestDuration} ms`);
+      }
+    } finally {
+      if (filePath !== undefined) {
+        await this.removeFile(filePath, [items[0]]);
+      }
     }
 
-    return { trackedInstant: maxInstant, value: content };
+    // A downloaded file is not kept in memory: it has no last value to save
+    return { trackedInstant: maxInstant, value: filePath !== undefined ? null : response.content };
   }
 
+  /**
+   * Sends the request of an item. With the `file` return type, the response is downloaded byte for byte to a temporary
+   * file of the South, which the caller removes; otherwise it is read as text.
+   *
+   * To display the response (`toDisplay`, the test of an item), a downloaded file is read in memory instead, as text: a
+   * file that is not valid UTF-8 (a PDF, a ZIP, an image…) cannot be shown as text, only its size is.
+   */
   async queryData(
     item: SouthConnectorItemEntity<SouthRestItemSettings>,
     startTime: Instant,
-    endTime: Instant
-  ): Promise<{ filename: string; content: string; maxInstant: Instant | null }> {
+    endTime: Instant,
+    toDisplay = false
+  ): Promise<SouthRestResponse> {
     const host = this.connector.settings.host;
     const requestUrl = buildRequestUrl(host, item.settings.endpoint);
 
@@ -271,12 +316,29 @@ export default class SouthRest extends SouthConnector<SouthRestSettings, SouthRe
       const contentDisposition = response.headers['content-disposition'] as string | undefined;
       if (contentDisposition) {
         const filenameMatch = contentDisposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
-        if (filenameMatch && filenameMatch[1]) {
-          filename = sanitizeFilename(filenameMatch[1]);
+        // An empty name (`filename=""`) keeps the generated one
+        const name = filenameMatch?.[1] ? sanitizeFilename(filenameMatch[1]) : '';
+        if (name) {
+          filename = name;
         }
       }
-      const content = Buffer.from(await response.body.arrayBuffer()).toString();
-      return { filename, content, maxInstant: null };
+      if (toDisplay) {
+        const content = Buffer.from(await response.body.arrayBuffer());
+        return {
+          filename,
+          content: isUtf8(content) ? content.toString('utf8') : `Binary content (${content.length} bytes), not shown`,
+          maxInstant: null
+        };
+      }
+      // A unique name, without the name of the file (carried by `filename`), which could be too long for the filesystem
+      const filePath = path.resolve(this.tmpFolder, generateRandomId());
+      try {
+        await pipeline(response.body, createWriteStream(filePath));
+      } catch (error: unknown) {
+        await this.removeFile(filePath, [item]);
+        throw error;
+      }
+      return { filename, filePath, maxInstant: null };
     }
 
     const contentType = ((response.headers['content-type'] as string) || '').toLowerCase();
