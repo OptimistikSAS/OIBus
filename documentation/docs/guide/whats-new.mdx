@@ -62,6 +62,8 @@ the caches, and a configuration exported from OIBus 3.9 can be imported. A few c
 - The failed send attempts of a cached content are counted across restarts, and the cache explorer shows them with the
   error of the last one, why a content is in the error folder, and the transformer that produced each content.
 - The cache explorer returns at most 10,000 contents per folder, and says how many more match the search.
+- The name of a cached content is normalized: the Amazon S3 and Azure Blob North connectors never store a file outside
+  their folder.
 
 ## Windows Drivers Without the OIBus Agent {#windows-drivers-without-the-oibus-agent}
 

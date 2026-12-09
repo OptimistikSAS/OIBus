@@ -21,6 +21,11 @@ Configure the following parameters to connect to your Amazon S3 bucket:
 | **Access key** | Authentication key for connecting to the Amazon S3 bucket.      | `AKIAIOSFODNN7EXAMPLE` |
 | **Secret key** | Secret key associated with the access key.                      | `••••••••`             |
 
+Each file is stored in this folder under its name in the cache, sub-folders included (such as those the Folder Scanner
+South keeps), separated by `/`: a `\` in a name separates sub-folders too, on Windows as on Linux. The `.` and `..`
+segments, a drive letter and a leading `/` or `\` are removed from the name when the content is cached, so a file never
+ends up outside the folder.
+
 ### Proxy Configuration {#proxy-configuration}
 
 If your network infrastructure requires requests to pass through a proxy server to reach Amazon S3, enable
