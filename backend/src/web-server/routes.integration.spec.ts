@@ -269,17 +269,17 @@ describe('routes.ts integration (real RegisterRoutes over HTTP)', () => {
   // "'<name>' is required" check; an unmatched value against an enum ref does the same for query/path.
   describe('routes.ts outer catch: validation failures reach next(err)', () => {
     it('UserController_create: missing body', async () => {
-      const res = await fetch(`${baseUrl}/api/users`, { method: 'POST' });
+      const res = await fetch(`${baseUrl}/internal/api/users`, { method: 'POST' });
       assert.equal(res.status, 400);
     });
 
     it('UserController_update: missing body', async () => {
-      const res = await fetch(`${baseUrl}/api/users/test-id`, { method: 'PUT' });
+      const res = await fetch(`${baseUrl}/internal/api/users/test-id`, { method: 'PUT' });
       assert.equal(res.status, 400);
     });
 
     it('UserController_updatePassword: missing body', async () => {
-      const res = await fetch(`${baseUrl}/api/users/test-id/password`, { method: 'POST' });
+      const res = await fetch(`${baseUrl}/internal/api/users/test-id/password`, { method: 'POST' });
       assert.equal(res.status, 400);
     });
 

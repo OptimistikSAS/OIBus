@@ -4,7 +4,7 @@ import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { beforeEach, describe, expect, test } from 'vitest';
 
-import { UserDTO } from '@oibus/shared/api/user.model';
+import { UserDTO } from '@oibus/shared/internal/user.model';
 
 import { EmptyRouteComponent } from '../../test/empty-route.component';
 import testData from '../../test/test-data';

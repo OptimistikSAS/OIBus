@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict';
 import { before, beforeEach, describe, it, mock } from 'node:test';
 
-import type { ChangePasswordCommand, UserCommandDTO } from '../../../shared/model/api/user.model';
-import { createPageFromArray } from '../../../shared/model/common/types';
-import type { UserSearchParam } from '../../../shared/model/domain/user.model';
+import type { UserCommandDTO } from '../../../../shared/model/api/user.model';
+import { createPageFromArray } from '../../../../shared/model/common/types';
+import type { UserSearchParam } from '../../../../shared/model/domain/user.model';
+import type { ChangePasswordCommand } from '../../../../shared/model/internal/user.model';
 
-import type UserService from '../../service/user.service';
-import testData from '../../tests/utils/test-data';
-import type { Mocked } from '../../tests/utils/test-utils';
-import { createMock, createMockServices, mockModule, reloadModule } from '../../tests/utils/test-utils';
-import type { CustomExpressRequest } from '../express';
+import type UserService from '../../../service/user.service';
+import testData from '../../../tests/utils/test-data';
+import type { Mocked } from '../../../tests/utils/test-utils';
+import { createMock, createMockServices, mockModule, reloadModule } from '../../../tests/utils/test-utils';
+import type { CustomExpressRequest } from '../../express';
 import type { UserController as UserControllerShape } from './user.controller';
 
 const nodeRequire = require;
@@ -24,7 +25,7 @@ before(() => {
       return user;
     })
   };
-  mockModule(nodeRequire, '../../service/user.service', mockUserServiceModule);
+  mockModule(nodeRequire, '../../../service/user.service', mockUserServiceModule);
   const mod = reloadModule<{ UserController: typeof UserControllerShape }>(nodeRequire, './user.controller');
   UserController = mod.UserController;
 });

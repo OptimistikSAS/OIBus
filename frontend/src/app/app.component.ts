@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnDestroy, OnIn
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterOutlet } from '@angular/router';
 
-import { UserDTO } from '@oibus/shared/api/user.model';
+import { UserDTO } from '@oibus/shared/internal/user.model';
 
 import { NavbarComponent } from './navbar/navbar.component';
 import { BreadcrumbComponent } from './shared/breadcrumb/breadcrumb.component';

@@ -5,7 +5,8 @@ import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
-import { UserCommandDTO, UserDTO } from '@oibus/shared/api/user.model';
+import { UserCommandDTO } from '@oibus/shared/api/user.model';
+import { UserDTO } from '@oibus/shared/internal/user.model';
 
 import { provideI18nTesting } from '../../../i18n/mock-i18n';
 import testData from '../../../test/test-data';

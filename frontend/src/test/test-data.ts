@@ -31,7 +31,7 @@ import {
   SouthConnectorListDTO
 } from '@oibus/shared/api/south-connector.model';
 import { CustomTransformerCommandDTO, CustomTransformerDTO } from '@oibus/shared/api/transformer.model';
-import { UserCommandDTO, UserDTO } from '@oibus/shared/api/user.model';
+import { UserCommandDTO } from '@oibus/shared/api/user.model';
 import { NorthConnectorManifest } from '@oibus/shared/connector/north-manifest.model';
 import { SouthConnectorManifest } from '@oibus/shared/connector/south-manifest.model';
 import { EngineMetrics, HistoryQueryMetrics, NorthConnectorMetrics, SouthConnectorMetrics } from '@oibus/shared/domain/engine.model';
@@ -51,6 +51,7 @@ import {
   SouthMetricsPeriodDTO
 } from '@oibus/shared/internal/metrics-history.model';
 import { ServerIdentityReviewDTO, ServerTrustStateDTO } from '@oibus/shared/internal/server-identity.model';
+import { UserDTO } from '@oibus/shared/internal/user.model';
 import { OIBusCommandDTO } from '@oibus/shared/oia/command.model';
 
 const DATE_1 = '2020-03-15T00:00:00.000Z';

@@ -1,22 +1,25 @@
-import { Body, Controller, Delete, Get, Path, Post, Put, Query, Request, Route, SuccessResponse, Tags } from '@tsoa/runtime';
+import { Body, Controller, Delete, Get, Hidden, Path, Post, Put, Query, Request, Route, SuccessResponse } from '@tsoa/runtime';
 
-import type { ChangePasswordCommand, UserCommandDTO, UserDTO } from '../../../shared/model/api/user.model';
-import type { Page } from '../../../shared/model/common/types';
-import type { UserSearchParam } from '../../../shared/model/domain/user.model';
+import type { UserCommandDTO } from '../../../../shared/model/api/user.model';
+import type { Page } from '../../../../shared/model/common/types';
+import type { UserSearchParam } from '../../../../shared/model/domain/user.model';
+import type { ChangePasswordCommand, UserDTO } from '../../../../shared/model/internal/user.model';
 
-import { toUserDTO } from '../../service/user.service';
-import type { CustomExpressRequest } from '../express';
+import { toUserDTO } from '../../../service/user.service';
+import type { CustomExpressRequest } from '../../express';
 
 interface UserWithPassword {
   user: UserCommandDTO;
   password: string;
 }
 
-@Route('/api/users')
-@Tags('Users')
+@Route('/internal/api/users')
+@Hidden()
 /**
- * User Management API
- * @description Endpoints for managing user accounts and authentication
+ * @class UserController
+ * @description Endpoints the web UI uses to manage the users: an internal API, changing without notice. The users are not
+ * managed through the public API: an integration authenticated with an API token must not create a user or change a
+ * password, which would give it every right
  */
 export class UserController extends Controller {
   /**
