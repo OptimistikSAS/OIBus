@@ -320,6 +320,44 @@ describe('SandboxService', () => {
       await assert.rejects(async () => sandboxService.execute('', source, 'timeout.txt', transformer, {}, logger), /\[TIMEOUT_ERROR\]/);
     });
 
+    it('should stop a transform whose promise never settles after its timeout and dispose of its isolate', async () => {
+      const transformer = buildTransformer(
+        `
+          async function transform() {
+            await new Promise(() => {});
+          }
+        `,
+        100
+      );
+
+      const startTime = Date.now();
+      await assert.rejects(
+        async () => sandboxService.execute('', source, 'never-settles.txt', transformer, {}, logger),
+        new Error(
+          '[TIMEOUT_ERROR] Custom code execution failed: Script execution timed out: the transform did not settle within 100 ms'
+        )
+      );
+
+      assert.ok(Date.now() - startTime < 2000, 'Expected the run to stop soon after its timeout');
+      // The metrics are logged only for an isolate still alive at the end of the run: the deadline disposed of it
+      assert.ok(!hasMetricsLog(logger), 'Expected no "Sandbox Execution Metrics" trace log for a disposed isolate');
+    });
+
+    it('should return the result of a transform that settles before its timeout', async () => {
+      const transformer = buildTransformer(
+        `
+          async function transform(content) {
+            await Promise.resolve();
+            return { data: content.toUpperCase(), filename: 'async.txt' };
+          }
+        `,
+        5000
+      );
+
+      const result = await sandboxService.execute('async', source, 'async.txt', transformer, {}, logger);
+      assert.strictEqual(result.output, 'ASYNC');
+    });
+
     it('should map sandbox console.log to the host logger', async () => {
       const transformer = buildTransformer(
         `

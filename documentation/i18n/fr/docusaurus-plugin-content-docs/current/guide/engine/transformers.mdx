@@ -954,12 +954,12 @@ journal (logger) d'OIBus. Tous les messages apparaissent préfixés par `CUSTOM 
 
 ### Limites {#limits}
 
-| Limite             | Valeur                                                                   |
-| ------------------ | ------------------------------------------------------------------------ |
-| Mémoire            | 256 Mo par exécution                                                     |
-| Délai d'expiration | Configurable dans les paramètres du transformateur                       |
-| Accès aux modules  | Uniquement `luxon`, `jsonpath-plus`, `papaparse`                         |
-| Accès à l'hôte     | Aucun (système de fichiers, réseau et variables d'environnement bloqués) |
+| Limite             | Valeur                                                                                                                                                                                                                                   |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mémoire            | 256 Mo par exécution                                                                                                                                                                                                                     |
+| Délai d'expiration | Configurable dans les paramètres du transformateur (2 s par défaut). Il couvre l'exécution du code et l'attente de la promesse de `transform` : une transformation encore en cours ou en attente au-delà échoue avec une erreur de délai |
+| Accès aux modules  | Uniquement `luxon`, `jsonpath-plus`, `papaparse`                                                                                                                                                                                         |
+| Accès à l'hôte     | Aucun (système de fichiers, réseau et variables d'environnement bloqués)                                                                                                                                                                 |
 
 ---
 
