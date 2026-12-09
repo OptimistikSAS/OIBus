@@ -2,7 +2,7 @@ import type { ReadStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import type { ConnectOptions } from 'ssh2-sftp-client';
+import type { SftpConnectConfig } from 'ssh2-sftp-client';
 import sftpClient from 'ssh2-sftp-client';
 
 import type { NorthSFTPSettings } from '../../../shared/model/connector/north-settings.model';
@@ -106,7 +106,7 @@ export default class NorthSFTP extends NorthConnector<NorthSFTPSettings> {
     await client.end();
   }
 
-  private async createConnectionOptions(): Promise<ConnectOptions> {
+  private async createConnectionOptions(): Promise<SftpConnectConfig> {
     switch (this.connector.settings.authentication) {
       case 'private-key':
         return {
