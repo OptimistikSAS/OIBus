@@ -17,7 +17,8 @@ import type { CustomExpressRequest } from '../express';
 export class ContentController extends Controller {
   /**
    * Uploads a file and adds it to the specified North connector(s) cache.
-   * The file will be processed according to the North connector's configuration.
+   * The file will be processed according to the North connector's configuration, and cached under the name sent by the client.
+   * A file larger than 1 GiB is rejected (413).
    * @summary Inject a file into North connector cache(s) queue
    * @param northId One or more North connector IDs, comma-separated (e.g. `id1,id2`). The file is queued in every listed connector.
    * @param dataSourceId An arbitrary identifier for the external source pushing the file. Used for tracing and logging.
@@ -34,10 +35,12 @@ export class ContentController extends Controller {
       throw new OIBusValidationError('Missing file');
     }
     const oIBusService = request.services.oIBusService;
+    // The upload is stored under a random name: the Norths cache it under the name sent by the client (when there is one)
+    const content: OIBusFileContent = { type: 'file', filePath: file.path, filename: file.originalname || undefined };
     try {
       const normalizedNorthIds = northId.split(',').filter(id => id.trim() !== '');
       for (const id of normalizedNorthIds) {
-        await oIBusService.addExternalContent(id, dataSourceId, { type: 'file', filePath: file.path });
+        await oIBusService.addExternalContent(id, dataSourceId, content);
       }
     } finally {
       // Cleanup: This block runs NO MATTER WHAT (success or failure)
