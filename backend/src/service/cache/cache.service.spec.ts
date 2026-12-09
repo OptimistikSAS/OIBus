@@ -264,8 +264,12 @@ describe('CacheService', () => {
       const source = new PassThrough();
       const adding = addContent(source, { contentType: 'file', contentFilename: 'slow.csv' });
       source.write('first part,');
-      await new Promise(resolve => setImmediate(resolve));
-      const [writing] = await contentFiles();
+      // The write stream opens its file asynchronously: wait until it holds the first part (slower on Windows)
+      let writing: string | undefined;
+      while (!writing || (await fs.readFile(path.join(contentFolder, writing), 'utf-8')) !== 'first part,') {
+        await new Promise(resolve => setImmediate(resolve));
+        [writing] = await contentFiles();
+      }
       await makeOld(writing);
 
       await service['sweep']();
