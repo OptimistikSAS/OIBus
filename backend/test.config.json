@@ -1,10 +1,10 @@
 {
   "$schema": "https://nodejs.org/dist/v26.3.0/docs/node-config-schema.json",
   "nodeOptions": {
-    "import": ["tsx"]
+    "import": ["tsx"],
+    "enable-source-maps": true
   },
   "test": {
-    "experimental-test-coverage": false,
     "test-reporter": "spec",
     "test-coverage-exclude": [
       "src/**/*.spec.ts",
