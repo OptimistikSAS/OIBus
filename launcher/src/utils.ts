@@ -4,26 +4,33 @@ import path from 'node:path';
 import { version } from '../package.json';
 
 /**
- * The arguments OIBus is started with: those of the launcher, with the data folder as an absolute path, since OIBus runs
- * in another folder, followed by `--launcherVersion`. What follows `--` is passed on as it is.
+ * The arguments OIBus is started with: those of the launcher, with the data folder of the launcher as an absolute path,
+ * given even when the launcher has none (OIBus runs in another folder, where `./` is not the same), followed by
+ * `--launcherVersion`. What follows `--` is passed on as it is.
  */
 export const replaceConfigArgumentWithAbsolutePath = (argumentsList: Array<string>, absoluteConfigPath: string): Array<string> => {
   const end = argumentsList.indexOf('--');
   const options = end === -1 ? argumentsList : argumentsList.slice(0, end);
   const args: Array<string> = [];
+  let configGiven = false;
   for (let index = 0; index < options.length; index++) {
     const argument = options[index];
     if (argument === '--config') {
+      configGiven = true;
       args.push(argument, absoluteConfigPath);
       // skip its value, unless it has none
       if (index + 1 < options.length && !options[index + 1].startsWith('--')) {
         index++;
       }
     } else if (argument.startsWith('--config=')) {
+      configGiven = true;
       args.push(`--config=${absoluteConfigPath}`);
     } else {
       args.push(argument);
     }
+  }
+  if (!configGiven) {
+    args.push('--config', absoluteConfigPath);
   }
   args.push('--launcherVersion', version);
   return end === -1 ? args : [...args, ...argumentsList.slice(end)];
