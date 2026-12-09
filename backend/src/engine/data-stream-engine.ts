@@ -487,6 +487,8 @@ export default class DataStreamEngine {
         archiveSize: 0
       });
     }
+    // Not opened again by a cache search or a retention still running: its folder could not be removed on Windows
+    northConnector.north.disposeCache();
     await deleteNorthCache(northEntity.id, this.baseFolder);
     northConnector.metrics.destroy();
     this.northConnectors.delete(northEntity.id);
@@ -813,6 +815,8 @@ export default class DataStreamEngine {
         archiveSize: 0
       });
     }
+    // Not opened again by a cache search or a retention still running: its folder could not be removed on Windows
+    historyQuery.historyQuery.disposeCache();
     await deleteHistoryQueryCache(historyEntity.id, this.baseFolder);
     historyQuery.metrics.destroy();
     this.historyQueries.delete(historyEntity.id);
@@ -906,6 +910,19 @@ export default class DataStreamEngine {
       return await this.getNorth(id).north.updateCacheContent(updateCommand);
     }
     await this.getHistoryQuery(id).historyQuery.updateCacheContent(updateCommand);
+  }
+
+  /** Remove the content errored or archived for longer than its retention duration, in hours (0: kept forever). */
+  async removeExpiredCacheContent(
+    type: 'north' | 'history',
+    id: string,
+    errorRetentionDuration: number,
+    archiveRetentionDuration: number
+  ): Promise<void> {
+    if (type === 'north') {
+      return await this.getNorth(id).north.removeExpiredCacheContent(errorRetentionDuration, archiveRetentionDuration);
+    }
+    await this.getHistoryQuery(id).historyQuery.removeExpiredCacheContent(errorRetentionDuration, archiveRetentionDuration);
   }
 
   /** Called by ScanModeService.create() — install the new scan mode's shared schedule. */

@@ -7,7 +7,7 @@ import type { NorthSettings } from '../../shared/model/connector/north-settings.
 import type { OIBusSouthType } from '../../shared/model/connector/south-manifest.model';
 import type { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
 
-import { CONTENT_FOLDER, METADATA_FOLDER } from '../model/engine.model';
+import { CONTENT_FOLDER } from '../model/engine.model';
 import type { HistoryQueryEntity, HistoryQueryItemEntity } from '../model/histor-query.model';
 import type { SouthConnectorItemEntity } from '../model/south-connector.model';
 import type { Instant } from '../model/types';
@@ -122,21 +122,13 @@ export const buildHistoryQuery = (
 };
 
 export const initHistoryQueryCache = async (id: string, northType: OIBusNorthType, southType: OIBusSouthType, baseFolder: string) => {
+  // Cache, errored and archived content share one content folder: their state is kept in the metadata.db of the north
   await createFolder(path.join(baseFolder, 'cache', `history-${id}`, 'north'));
-  await createFolder(path.join(baseFolder, 'cache', `history-${id}`, 'north', METADATA_FOLDER));
   await createFolder(path.join(baseFolder, 'cache', `history-${id}`, 'north', CONTENT_FOLDER));
   await createFolder(path.join(baseFolder, 'cache', `history-${id}`, 'north', 'tmp'));
   if (northType === 'opcua') {
     await createFolder(path.join(baseFolder, 'cache', `history-${id}`, 'north', 'opcua'));
   }
-
-  await createFolder(path.join(baseFolder, 'error', `history-${id}`, 'north'));
-  await createFolder(path.join(baseFolder, 'error', `history-${id}`, 'north', METADATA_FOLDER));
-  await createFolder(path.join(baseFolder, 'error', `history-${id}`, 'north', CONTENT_FOLDER));
-
-  await createFolder(path.join(baseFolder, 'archive', `history-${id}`, 'north'));
-  await createFolder(path.join(baseFolder, 'archive', `history-${id}`, 'north', METADATA_FOLDER));
-  await createFolder(path.join(baseFolder, 'archive', `history-${id}`, 'north', CONTENT_FOLDER));
 
   await createFolder(path.join(baseFolder, 'cache', `history-${id}`, 'south'));
   // The south only writes transient files in its tmp folder, deleted once cached. Nothing runs yet for this history
@@ -153,12 +145,7 @@ export const initHistoryQueryCache = async (id: string, northType: OIBusNorthTyp
 
 export const createHistoryQueryOrchestrator = (baseFolder: string, historyId: string, name: string): CacheService => {
   const logger = loggerService.createChildLogger('history-query', historyId, name);
-  return new CacheService(
-    logger,
-    path.join(baseFolder, 'cache', `history-${historyId}`, 'north'),
-    path.join(baseFolder, 'error', `history-${historyId}`, 'north'),
-    path.join(baseFolder, 'archive', `history-${historyId}`, 'north')
-  );
+  return new CacheService(logger, path.join(baseFolder, 'cache', `history-${historyId}`, 'north'));
 };
 
 export const deleteHistoryQueryCache = async (id: string, baseFolder: string) => {

@@ -17,7 +17,7 @@ import type {
   NorthSFTPSettings
 } from '../../shared/model/connector/north-settings.model';
 
-import { CONTENT_FOLDER, METADATA_FOLDER } from '../model/engine.model';
+import { CONTENT_FOLDER } from '../model/engine.model';
 import type { NorthConnectorEntity } from '../model/north-connector.model';
 import type OIAnalyticsRegistrationRepository from '../repository/config/oianalytics-registration.repository';
 import CacheService from '../service/cache/cache.service';
@@ -77,21 +77,13 @@ export const buildNorth = (
 };
 
 export const initNorthCache = async (id: string, type: OIBusNorthType, baseFolder: string) => {
+  // Cache, errored and archived content share one content folder: their state is kept in the metadata.db of the north
   await createFolder(path.join(baseFolder, 'cache', `north-${id}`));
-  await createFolder(path.join(baseFolder, 'cache', `north-${id}`, METADATA_FOLDER));
   await createFolder(path.join(baseFolder, 'cache', `north-${id}`, CONTENT_FOLDER));
   await createFolder(path.join(baseFolder, 'cache', `north-${id}`, 'tmp'));
   if (type === 'opcua') {
     await createFolder(path.join(baseFolder, 'cache', `north-${id}`, 'opcua'));
   }
-
-  await createFolder(path.join(baseFolder, 'error', `north-${id}`));
-  await createFolder(path.join(baseFolder, 'error', `north-${id}`, METADATA_FOLDER));
-  await createFolder(path.join(baseFolder, 'error', `north-${id}`, CONTENT_FOLDER));
-
-  await createFolder(path.join(baseFolder, 'archive', `north-${id}`));
-  await createFolder(path.join(baseFolder, 'archive', `north-${id}`, METADATA_FOLDER));
-  await createFolder(path.join(baseFolder, 'archive', `north-${id}`, CONTENT_FOLDER));
 };
 
 export const deleteNorthCache = async (id: string, baseFolder: string) => {
@@ -102,10 +94,5 @@ export const deleteNorthCache = async (id: string, baseFolder: string) => {
 
 export const createNorthOrchestrator = (baseFolder: string, id: string, name: string): CacheService => {
   const logger = loggerService.createChildLogger('north', id, name);
-  return new CacheService(
-    logger,
-    path.join(baseFolder, 'cache', `north-${id}`),
-    path.join(baseFolder, 'error', `north-${id}`),
-    path.join(baseFolder, 'archive', `north-${id}`)
-  );
+  return new CacheService(logger, path.join(baseFolder, 'cache', `north-${id}`));
 };

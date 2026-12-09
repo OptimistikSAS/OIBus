@@ -737,6 +737,19 @@ describe('HistoryQuery enabled', () => {
     assert.deepStrictEqual(north.getFileFromCache.mock.calls[0].arguments, ['cache', 'file']);
   });
 
+  it('should remove the expired cache content', async () => {
+    await historyQuery.removeExpiredCacheContent(1, 2);
+    assert.deepStrictEqual(
+      north.removeExpiredCacheContent.mock.calls.map(c => c.arguments),
+      [[1, 2]]
+    );
+  });
+
+  it('should dispose of the north cache', () => {
+    historyQuery.disposeCache();
+    assert.strictEqual(north.disposeCache.mock.calls.length, 1);
+  });
+
   it('should update cache', async () => {
     const updateCommand: CacheContentUpdateCommand = {
       cache: { remove: [], move: [] },

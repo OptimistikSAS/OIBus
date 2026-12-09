@@ -5,7 +5,7 @@ import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import type { NorthSettings } from '../../shared/model/connector/north-settings.model';
 
-import { CONTENT_FOLDER, METADATA_FOLDER } from '../model/engine.model';
+import { CONTENT_FOLDER } from '../model/engine.model';
 import type NorthConnector from '../north/north-connector';
 import type SouthCacheRepository from '../repository/cache/south-cache.repository';
 import type OIAnalyticsRegistrationRepository from '../repository/config/oianalytics-registration.repository';
@@ -245,31 +245,14 @@ describe('HistoryQueryFactory', () => {
     it('should create all necessary folders for standard types', async () => {
       await factory.initHistoryQueryCache(id, 'file-writer', 'modbus', baseFolder);
 
-      const calledPaths = createdFolders();
-
-      // North cache folders
-      assert.ok(calledPaths.includes(path.join(baseFolder, 'cache', historyPath, 'north')));
-      assert.ok(calledPaths.includes(path.join(baseFolder, 'cache', historyPath, 'north', METADATA_FOLDER)));
-      assert.ok(calledPaths.includes(path.join(baseFolder, 'cache', historyPath, 'north', CONTENT_FOLDER)));
-      assert.ok(calledPaths.includes(path.join(baseFolder, 'cache', historyPath, 'north', 'tmp')));
-
-      // North error folders
-      assert.ok(calledPaths.includes(path.join(baseFolder, 'error', historyPath, 'north')));
-      assert.ok(calledPaths.includes(path.join(baseFolder, 'error', historyPath, 'north', METADATA_FOLDER)));
-      assert.ok(calledPaths.includes(path.join(baseFolder, 'error', historyPath, 'north', CONTENT_FOLDER)));
-
-      // North archive folders
-      assert.ok(calledPaths.includes(path.join(baseFolder, 'archive', historyPath, 'north')));
-      assert.ok(calledPaths.includes(path.join(baseFolder, 'archive', historyPath, 'north', METADATA_FOLDER)));
-      assert.ok(calledPaths.includes(path.join(baseFolder, 'archive', historyPath, 'north', CONTENT_FOLDER)));
-
-      // South cache folders
-      assert.ok(calledPaths.includes(path.join(baseFolder, 'cache', historyPath, 'south')));
-      assert.ok(calledPaths.includes(path.join(baseFolder, 'cache', historyPath, 'south', 'tmp')));
-
-      // OPCUA-specific folders must NOT be created for non-opcua types
-      assert.ok(!calledPaths.includes(path.join(baseFolder, 'cache', historyPath, 'north', 'opcua')));
-      assert.ok(!calledPaths.includes(path.join(baseFolder, 'cache', historyPath, 'south', 'opcua')));
+      // Cache, errored and archived content of the north share one content folder
+      assert.deepStrictEqual(createdFolders(), [
+        path.join(baseFolder, 'cache', historyPath, 'north'),
+        path.join(baseFolder, 'cache', historyPath, 'north', CONTENT_FOLDER),
+        path.join(baseFolder, 'cache', historyPath, 'north', 'tmp'),
+        path.join(baseFolder, 'cache', historyPath, 'south'),
+        path.join(baseFolder, 'cache', historyPath, 'south', 'tmp')
+      ]);
     });
 
     it('should create opcua specific folders if types are opcua', async () => {
@@ -286,10 +269,7 @@ describe('HistoryQueryFactory', () => {
       factory.createHistoryQueryOrchestrator(baseFolder, id, 'test-name');
 
       assert.ok(cacheServiceCtorArgs !== null, 'CacheService constructor should have been called');
-      const [, cachePath, errorPath, archivePath] = cacheServiceCtorArgs;
-      assert.strictEqual(cachePath, path.join(baseFolder, 'cache', historyPath, 'north'));
-      assert.strictEqual(errorPath, path.join(baseFolder, 'error', historyPath, 'north'));
-      assert.strictEqual(archivePath, path.join(baseFolder, 'archive', historyPath, 'north'));
+      assert.deepStrictEqual(cacheServiceCtorArgs.slice(1), [path.join(baseFolder, 'cache', historyPath, 'north')]);
     });
   });
 

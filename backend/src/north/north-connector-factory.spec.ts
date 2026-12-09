@@ -124,15 +124,15 @@ describe('North Connector Factory', () => {
     it('should create necessary folders for standard connector', async () => {
       await factory.initNorthCache(id, 'file-writer', baseFolder);
 
-      const calledPaths = utilsExports.createFolder.mock.calls.map(c => c.arguments[0]);
-      for (const folder of ['cache', 'error', 'archive']) {
-        assert.ok(calledPaths.includes(path.join(baseFolder, folder, `north-${id}`)));
-        assert.ok(calledPaths.includes(path.join(baseFolder, folder, `north-${id}`, 'metadata')));
-        assert.ok(calledPaths.includes(path.join(baseFolder, folder, `north-${id}`, 'content')));
-      }
-      assert.ok(calledPaths.includes(path.join(baseFolder, 'cache', `north-${id}`, 'tmp')));
-      // Should NOT create opcua folder
-      assert.ok(!calledPaths.includes(path.join(baseFolder, 'cache', `north-${id}`, 'opcua')));
+      // Cache, errored and archived content share one content folder
+      assert.deepStrictEqual(
+        utilsExports.createFolder.mock.calls.map(c => c.arguments[0]),
+        [
+          path.join(baseFolder, 'cache', `north-${id}`),
+          path.join(baseFolder, 'cache', `north-${id}`, 'content'),
+          path.join(baseFolder, 'cache', `north-${id}`, 'tmp')
+        ]
+      );
     });
 
     it('should create additional folder for opcua connector', async () => {
@@ -175,9 +175,7 @@ describe('North Connector Factory', () => {
 
       assert.strictEqual(ctorCalls['cache-service']?.length, 1);
       const args = ctorCalls['cache-service'][0];
-      assert.strictEqual(args[1], path.join(baseFolder, 'cache', `north-${id}`));
-      assert.strictEqual(args[2], path.join(baseFolder, 'error', `north-${id}`));
-      assert.strictEqual(args[3], path.join(baseFolder, 'archive', `north-${id}`));
+      assert.deepStrictEqual(args.slice(1), [path.join(baseFolder, 'cache', `north-${id}`)]);
       assert.ok(result instanceof MockCacheService);
     });
   });

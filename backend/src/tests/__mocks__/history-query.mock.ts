@@ -60,4 +60,8 @@ export default class HistoryQueryMock extends HistoryQuery {
     async (_folder: DataFolderType, _filename: string): Promise<FileCacheContent> => ({}) as FileCacheContent
   );
   override updateCacheContent = mock.fn(async (_updateCommand: CacheContentUpdateCommand): Promise<void> => undefined);
+  override disposeCache = mock.fn((): void => undefined);
+  override removeExpiredCacheContent = mock.fn(
+    async (_errorRetentionDuration: number, _archiveRetentionDuration: number): Promise<void> => undefined
+  );
 }
