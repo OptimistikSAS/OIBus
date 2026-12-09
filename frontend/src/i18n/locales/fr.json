@@ -387,6 +387,8 @@
             "language": "Langage",
             "custom-manifest": "Options",
             "timeout": "Délai d'exécution",
+            "max-input-size": "Taille maximale en entrée",
+            "max-input-size-hint": "Le plus gros fichier ou lot d'enregistrements transmis au code : au plus {{ limit }} Mio, la moitié de la mémoire d'un transformateur personnalisé fixée dans les paramètres du moteur.",
             "select-language": "Sélectionnez d'abord un langage de programmation.",
             "test": "Test",
             "tooltips": {

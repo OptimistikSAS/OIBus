@@ -193,6 +193,12 @@ export const TRANSFORMATION_SETTINGS_BOUNDS: Record<keyof EngineTransformationSe
 export const maxCustomTransformerInputSize = (customTransformerMemory: number): number => Math.floor(customTransformerMemory / 2);
 
 /**
+ * The largest content a custom transformer accepts by default, in MiB (see `CustomTransformerDTO.maxInputSize`), when the
+ * memory of its sandbox allows it.
+ */
+export const DEFAULT_CUSTOM_TRANSFORMER_MAX_INPUT_SIZE = 64;
+
+/**
  * List of possible registration statuses.
  */
 export const REGISTRATION_STATUS = ['NOT_REGISTERED', 'PENDING', 'REGISTERED'] as const;

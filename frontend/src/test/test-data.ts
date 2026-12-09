@@ -982,6 +982,7 @@ const northList: Array<NorthConnectorDTO> = [
             }
           },
           timeout: 2000,
+          maxInputSize: 64,
           createdBy: {
             id: '',
             friendlyName: ''
@@ -1056,6 +1057,7 @@ const northList: Array<NorthConnectorDTO> = [
             }
           },
           timeout: 2000,
+          maxInputSize: 64,
           createdBy: {
             id: '',
             friendlyName: ''
@@ -1097,6 +1099,7 @@ const northList: Array<NorthConnectorDTO> = [
             }
           },
           timeout: 2000,
+          maxInputSize: 64,
           createdBy: {
             id: '',
             friendlyName: ''
@@ -1478,6 +1481,7 @@ const historyQueryList: Array<HistoryQueryDTO> = [
             }
           },
           timeout: 2000,
+          maxInputSize: 64,
           createdBy: {
             id: '',
             friendlyName: ''
@@ -1532,6 +1536,7 @@ const historyQueryList: Array<HistoryQueryDTO> = [
             }
           },
           timeout: 2000,
+          maxInputSize: 64,
           createdBy: {
             id: '',
             friendlyName: ''
@@ -2211,6 +2216,7 @@ const customTransformerList: Array<CustomTransformerDTO> = [
     customCode: 'console.log("Hello World");',
     language: 'javascript',
     timeout: 2000,
+    maxInputSize: 64,
     manifest: {
       type: 'object',
       key: 'transformers.options',
@@ -2244,6 +2250,7 @@ const customTransformerList: Array<CustomTransformerDTO> = [
     customCode: 'console.log("Hello World");',
     language: 'javascript',
     timeout: 2000,
+    maxInputSize: 64,
     manifest: {
       type: 'object',
       key: 'transformers.options',
@@ -2278,6 +2285,7 @@ const transformerCommand: CustomTransformerCommandDTO = {
   customCode: 'console.log("Hello World");',
   language: 'javascript',
   timeout: 2000,
+  maxInputSize: 64,
   customManifest: {
     type: 'object',
     key: 'transformers.options',

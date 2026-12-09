@@ -2284,6 +2284,14 @@ export const upgrade: ConfigUpgrade = {
     if (engineSettings) {
       setMissing(engineSettings, 'auditRetentionDuration', 90);
       setMissing(engineSettings, 'metricsRetentionDuration', 30);
+      // The limits of the transformations they had (mirrors `addTransformationLimits`): the 64 MiB given to the custom
+      // transformers below fit in this memory, whatever the memory of the OIBus importing the configuration
+      setMissing(engineSettings, 'transformation', {
+        largeFileSize: 16,
+        maxConcurrentLargeFiles: 2,
+        maxConcurrentCustomTransformers: 3,
+        customTransformerMemory: 256
+      });
       if (engineSettings.general) setMissing(engineSettings.general as JsonObject, 'description', null);
       // The proxy server can serve HTTPS, and the forward proxy validate the certificate of an https:// upstream proxy
       const proxyServer = engineSettings.proxyServer as JsonObject | undefined;
@@ -2405,6 +2413,10 @@ export const upgrade: ConfigUpgrade = {
     // the users keep the light theme they had (mirrors `addUserTheme` in the entity migration)
     for (const user of asObjects(config.users)) {
       setMissing(user.settings as JsonObject, 'theme', 'light');
+    }
+    // the custom transformers keep the largest content they accepted (mirrors `addCustomTransformerMaxInputSize`)
+    for (const transformer of asObjects(config.transformers)) {
+      if (transformer.type === 'custom') setMissing(transformer.settings as JsonObject, 'maxInputSize', 64);
     }
 
     return config;

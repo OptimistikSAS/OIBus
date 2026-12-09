@@ -10,13 +10,6 @@ import { sandboxService } from '../service/sandbox.service';
 import { generateRandomId } from '../service/utils';
 import OIBusTransformer from './oibus-transformer';
 
-/**
- * The largest content a custom transformer accepts, in bytes. Its sandbox has 256 MB of memory, which must hold the
- * content copied as a string (up to two bytes per character), what the code makes of it (parsed JSON or CSV objects
- * usually take several times the size of their text) and the output.
- */
-export const MAX_CUSTOM_TRANSFORMER_INPUT_SIZE = 64 * 1024 * 1024;
-
 export default class OIBusCustomTransformer extends OIBusTransformer {
   protected logger: ILogger;
   protected transformer: CustomTransformer;
@@ -30,22 +23,23 @@ export default class OIBusCustomTransformer extends OIBusTransformer {
   }
 
   /**
-   * Stream entry point — collects the content (refusing it once it exceeds `MAX_CUSTOM_TRANSFORMER_INPUT_SIZE`, before
-   * reading the rest) and hands the string to the sandbox.
+   * Stream entry point — collects the content (refusing it once it exceeds the maximum input size of the transformer,
+   * before reading the rest) and hands the string to the sandbox.
    */
   async transform(
     data: ReadStream | Readable,
     source: CacheMetadataSource,
     filename: string | null
   ): Promise<{ metadata: CacheMetadata; output: Buffer }> {
+    const maxInputSize = this.maxInputSizeInBytes();
     const chunks: Array<Buffer> = [];
     let size = 0;
     for await (const chunk of data) {
       const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as string);
       size += buffer.length;
-      if (size > MAX_CUSTOM_TRANSFORMER_INPUT_SIZE) {
+      if (size > maxInputSize) {
         // Leaving the loop destroys the stream: the rest of the file is not read
-        throw this.tooLargeError(`more than ${MAX_CUSTOM_TRANSFORMER_INPUT_SIZE} bytes`, filename);
+        throw this.tooLargeError(`more than ${maxInputSize} bytes`, filename);
       }
       chunks.push(buffer);
     }
@@ -69,7 +63,7 @@ export default class OIBusCustomTransformer extends OIBusTransformer {
 
   private async runSandbox(text: string, source: CacheMetadataSource, filename: string | null) {
     const size = Buffer.byteLength(text, 'utf8');
-    if (size > MAX_CUSTOM_TRANSFORMER_INPUT_SIZE) {
+    if (size > this.maxInputSizeInBytes()) {
       throw this.tooLargeError(`${size} bytes`, filename);
     }
     const result = await sandboxService.execute(
@@ -86,11 +80,19 @@ export default class OIBusCustomTransformer extends OIBusTransformer {
     return { ...result, output };
   }
 
+  /**
+   * The largest content given to the sandbox, set in MiB in the transformer. Its sandbox must hold the content copied as a
+   * string (up to two bytes per character), what the code makes of it (parsed JSON or CSV objects usually take several
+   * times the size of their text) and the output.
+   */
+  private maxInputSizeInBytes(): number {
+    return this.transformer.maxInputSize * 1024 * 1024;
+  }
+
   private tooLargeError(size: string, filename: string | null): Error {
-    const limitMb = MAX_CUSTOM_TRANSFORMER_INPUT_SIZE / 1024 / 1024;
     return new Error(
       `Content${filename ? ` "${filename}"` : ''} too large for the custom transformer "${this.transformer.name}": ${size}, ` +
-        `the limit is ${limitMb} MB (its sandbox has 256 MB of memory)`
+        `the limit is ${this.transformer.maxInputSize} MiB (its sandbox has ${sandboxService.memoryLimit} MiB of memory)`
     );
   }
 }

@@ -20,6 +20,8 @@ export interface CustomTransformer extends BaseEntity, BaseTransformer {
   language: TransformerLanguage;
   customManifest: OIBusObjectAttribute;
   timeout: number;
+  /** In MiB */
+  maxInputSize: number;
 }
 
 export interface StandardTransformer extends BaseTransformer {

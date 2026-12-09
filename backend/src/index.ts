@@ -310,6 +310,7 @@ export async function bootstrap(): Promise<void> {
     southService,
     northService,
     historyQueryService,
+    transformerService,
     userService,
     dataStreamEngine,
     ignoreIpFilters,

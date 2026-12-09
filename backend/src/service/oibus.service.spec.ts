@@ -41,6 +41,7 @@ import type OIBusServiceType from './oibus.service';
 import type { toEngineSettingsDTO as toEngineSettingsDTOType } from './oibus.service';
 import type ServerIdentityVerifier from './server-identity-verifier';
 import type SouthService from './south.service';
+import type TransformerService from './transformer.service';
 import type UserService from './user.service';
 import type * as Utils from './utils';
 import type { TlsServerTrust, TlsTrust } from './utils-tls';
@@ -119,6 +120,7 @@ describe('OIBus Service', () => {
   let southService: Mocked<SouthService>;
   let northService: Mocked<NorthService>;
   let historyQueryService: Mocked<HistoryQueryService>;
+  let transformerService: Mocked<TransformerService>;
   let logger: LoggerMock;
   let engine: Mocked<DataStreamEngine>;
   let encryptionService: EncryptionServiceMock;
@@ -146,6 +148,7 @@ describe('OIBus Service', () => {
     southService = createMock<SouthService>();
     northService = createMock<NorthService>();
     historyQueryService = createMock<HistoryQueryService>();
+    transformerService = createMock<TransformerService>();
     engine = createMock<DataStreamEngine>({ logger: new LoggerMock() });
 
     utilsExports.getOIBusInfo = mock.fn(realUtils.getOIBusInfo);
@@ -169,6 +172,7 @@ describe('OIBus Service', () => {
       southService,
       northService,
       historyQueryService,
+      transformerService,
       createMock<UserService>(),
       engine,
       false,
@@ -389,9 +393,22 @@ describe('OIBus Service', () => {
 
     await service.updateEngineTransformation(command, testData.users.list[0].id);
 
+    assert.deepStrictEqual(transformerService.assertCustomTransformersFit.mock.calls[0].arguments, [128]);
     assert.deepStrictEqual(engineRepository.updateTransformation.mock.calls[0].arguments, [command, testData.users.list[0].id]);
     assert.deepStrictEqual(transformerServiceExports.applyTransformationSettings.mock.calls[0].arguments, [command]);
     assert.strictEqual(oIAnalyticsMessageService.createFullConfigMessageIfNotPending.mock.calls.length, 1);
+  });
+
+  it('should not update the engine transformation settings when a custom transformer accepts larger contents', async () => {
+    const command = { largeFileSize: 8, maxConcurrentLargeFiles: 1, maxConcurrentCustomTransformers: 2, customTransformerMemory: 64 };
+    transformerService.assertCustomTransformersFit.mock.mockImplementation(() => {
+      throw new OIBusValidationError('too large');
+    });
+
+    await assert.rejects(service.updateEngineTransformation(command, testData.users.list[0].id), new OIBusValidationError('too large'));
+
+    assert.strictEqual(engineRepository.updateTransformation.mock.calls.length, 0);
+    assert.strictEqual(transformerServiceExports.applyTransformationSettings.mock.calls.length, 0);
   });
 
   it('should apply the transformation settings of the engine settings updated', async () => {
@@ -403,11 +420,22 @@ describe('OIBus Service', () => {
     };
     const command: EngineSettingsCommandDTO = { ...JSON.parse(JSON.stringify(testData.engine.command)), transformation };
     engineRepository.get.mock.mockImplementation(() => ({ ...testData.engine.settings, transformation }));
+    // The settings before the update, with another memory
+    engineRepository.get.mock.mockImplementationOnce(() => testData.engine.settings);
 
     await service.updateEngineSettings(command, testData.users.list[0].id);
 
+    assert.deepStrictEqual(transformerService.assertCustomTransformersFit.mock.calls[0].arguments, [128]);
     assert.deepStrictEqual(engineRepository.update.mock.calls[0].arguments[0].transformation, transformation);
     assert.deepStrictEqual(transformerServiceExports.applyTransformationSettings.mock.calls[0].arguments, [transformation]);
+  });
+
+  it('should not check the custom transformers when the engine settings keep their memory', async () => {
+    engineRepository.get.mock.mockImplementation(() => testData.engine.settings);
+
+    await service.updateEngineSettings(JSON.parse(JSON.stringify(testData.engine.command)), testData.users.list[0].id);
+
+    assert.strictEqual(transformerService.assertCustomTransformersFit.mock.calls.length, 0);
   });
 
   it('should update engine web server port without redirect when port unchanged', async () => {
@@ -493,6 +521,7 @@ describe('OIBus Service', () => {
       southService,
       northService,
       historyQueryService,
+      transformerService,
       createMock<UserService>(),
       engine,
       true,

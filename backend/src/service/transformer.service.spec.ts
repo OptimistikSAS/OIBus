@@ -3,6 +3,7 @@ import fs, { type ReadStream, type Stats } from 'node:fs';
 import fsAsync from 'node:fs/promises';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
+import type { CustomTransformerCommandDTO } from '../../shared/model/api/transformer.model';
 import type { OIBusContent } from '../../shared/model/common/content.model';
 import type { CacheMetadata } from '../../shared/model/domain/engine.model';
 import { DEFAULT_TRANSFORMATION_SETTINGS } from '../../shared/model/domain/engine.model';
@@ -63,6 +64,11 @@ const sandboxExports = { __esModule: true, sandboxService: createMock<SandboxSer
 
 // OIBusCustomTransformer is used with `new`: each instance gets a fresh transform mock
 class MockOIBusCustomTransformer {
+  // The transformer given to the last instance
+  static lastTransformer: CustomTransformer | null = null;
+  constructor(_logger: unknown, transformer: CustomTransformer) {
+    MockOIBusCustomTransformer.lastTransformer = transformer;
+  }
   transform = mock.fn(async () => ({
     metadata: { contentType: 'file', numberOfElement: 1 },
     output: JSON.stringify({ data: [{ pointId: 'test', timestamp: '2023-01-01T00:00:00Z', value: 42 }] })
@@ -125,6 +131,7 @@ describe('Transformer Service', () => {
     validatorValidateMock = mock.method(validator, 'validate', async () => undefined);
 
     transformerRepository.list.mock.mockImplementation(() => []);
+    sandboxExports.sandboxService = createMock<SandboxService>({ memoryLimit: 256 });
 
     // Reset custom transformer mock — keep the same stable class reference so
     // that the already-loaded SUT module still sees a valid constructor.
@@ -304,6 +311,128 @@ describe('Transformer Service', () => {
       () => service.update(testData.transformers.list[0].id, command, 'userTest'),
       new OIBusValidationError(`Transformer name "Duplicate Name" already exists`)
     );
+  });
+
+  describe('maximum input size', () => {
+    const updateWith = async (changes: Partial<CustomTransformerCommandDTO>) => {
+      transformerRepository.findById.mock.mockImplementation(() => JSON.parse(JSON.stringify(customTransformer)));
+      await service.update(
+        customTransformer.id,
+        { ...testData.transformers.command, name: customTransformer.name, ...changes },
+        'userTest'
+      );
+    };
+
+    it('should create a transformer with the default maximum input size when omitted', async () => {
+      const result = await service.create({ ...testData.transformers.command, maxInputSize: undefined }, 'userTest');
+
+      assert.strictEqual(result.maxInputSize, 64);
+      assert.strictEqual(transformerRepository.save.mock.calls[0].arguments[0].maxInputSize, 64);
+    });
+
+    it('should create a transformer with half the sandbox memory when lower than the default', async () => {
+      sandboxExports.sandboxService = createMock<SandboxService>({ memoryLimit: 100 });
+
+      const result = await service.create({ ...testData.transformers.command, maxInputSize: undefined }, 'userTest');
+
+      assert.strictEqual(result.maxInputSize, 50);
+    });
+
+    it('should create a transformer accepting half the sandbox memory', async () => {
+      const result = await service.create({ ...testData.transformers.command, maxInputSize: 128 }, 'userTest');
+
+      assert.strictEqual(result.maxInputSize, 128);
+    });
+
+    it('should not create a transformer accepting more than half the sandbox memory', async () => {
+      await assert.rejects(
+        service.create({ ...testData.transformers.command, maxInputSize: 129 }, 'userTest'),
+        new OIBusValidationError(
+          'The maximum input size (129 MiB) can not exceed half the custom transformer memory set in the engine settings: 128 MiB for 256 MiB'
+        )
+      );
+      assert.strictEqual(transformerRepository.save.mock.calls.length, 0);
+    });
+
+    it('should keep the maximum input size of the transformer when omitted', async () => {
+      await updateWith({ maxInputSize: undefined });
+
+      assert.strictEqual(transformerRepository.save.mock.calls[0].arguments[0].maxInputSize, customTransformer.maxInputSize);
+      assert.strictEqual(engine.reloadTransformer.mock.calls.length, 0);
+    });
+
+    it('should keep a maximum input size no longer fitting the sandbox memory when unchanged', async () => {
+      sandboxExports.sandboxService = createMock<SandboxService>({ memoryLimit: 64 });
+
+      await updateWith({ maxInputSize: customTransformer.maxInputSize });
+
+      assert.strictEqual(transformerRepository.save.mock.calls.length, 1);
+    });
+
+    it('should not update a transformer to accept more than half the sandbox memory', async () => {
+      await assert.rejects(
+        updateWith({ maxInputSize: 200 }),
+        new OIBusValidationError(
+          'The maximum input size (200 MiB) can not exceed half the custom transformer memory set in the engine settings: 128 MiB for 256 MiB'
+        )
+      );
+      assert.strictEqual(transformerRepository.save.mock.calls.length, 0);
+    });
+
+    it('should reload the transformer when its maximum input size changes', async () => {
+      await updateWith({ maxInputSize: 32 });
+
+      assert.strictEqual(transformerRepository.save.mock.calls[0].arguments[0].maxInputSize, 32);
+      assert.deepStrictEqual(engine.reloadTransformer.mock.calls[0].arguments, [customTransformer.id]);
+    });
+
+    it('should reload the transformer when its timeout changes', async () => {
+      await updateWith({ timeout: 5000 });
+
+      assert.deepStrictEqual(engine.reloadTransformer.mock.calls[0].arguments, [customTransformer.id]);
+    });
+
+    it('should accept custom transformers fitting the sandbox memory', () => {
+      transformerRepository.list.mock.mockImplementation(() => testData.transformers.list);
+
+      assert.doesNotThrow(() => service.assertCustomTransformersFit(128));
+    });
+
+    it('should refuse a sandbox memory too low for the custom transformers', () => {
+      const other = { ...(testData.transformers.list[1] as CustomTransformer), maxInputSize: 32 };
+      const standard: StandardTransformer = {
+        id: 'standardId',
+        type: 'standard',
+        inputType: 'record-list',
+        outputType: 'file',
+        functionName: 'record-list-to-file'
+      };
+      transformerRepository.list.mock.mockImplementation(() => [customTransformer, other, standard]);
+
+      assert.throws(
+        () => service.assertCustomTransformersFit(64),
+        new OIBusValidationError(
+          `A custom transformer memory of 64 MiB accepts contents of 32 MiB at most: lower the maximum input size of the custom transformers "${customTransformer.name}" (64 MiB) first`
+        )
+      );
+    });
+
+    it('should test a custom transformer with the default maximum input size when omitted', async () => {
+      await service.test({ ...testData.transformers.command, maxInputSize: undefined }, { inputData: 'data' });
+
+      assert.strictEqual(MockOIBusCustomTransformer.lastTransformer!.maxInputSize, 64);
+    });
+
+    it('should not test a custom transformer accepting more than half the sandbox memory', async () => {
+      MockOIBusCustomTransformer.lastTransformer = null;
+      await assert.rejects(
+        service.test({ ...testData.transformers.command, maxInputSize: 129 }, { inputData: 'data' }),
+        new OIBusValidationError(
+          'The maximum input size (129 MiB) can not exceed half the custom transformer memory set in the engine settings: 128 MiB for 256 MiB'
+        )
+      );
+      assert.strictEqual(MockOIBusCustomTransformer.lastTransformer, null);
+    });
   });
 
   it('should not update if the transformer is a standard one', async () => {
@@ -939,6 +1068,7 @@ describe('Transformer Service', () => {
       outputType: customTransformer.outputType,
       customCode: customTransformer.customCode,
       timeout: customTransformer.timeout,
+      maxInputSize: customTransformer.maxInputSize,
       manifest: customTransformer.customManifest,
       createdBy: getUserInfo(customTransformer.createdBy),
       updatedBy: getUserInfo(customTransformer.updatedBy),

@@ -9,13 +9,16 @@ import { Observable, startWith, switchMap } from 'rxjs';
 import { CustomTransformerCommandDTO, CustomTransformerDTO, TransformerDTO } from '@oibus/shared/api/transformer.model';
 import { OIBusAttribute } from '@oibus/shared/connector/form.model';
 import { INPUT_TYPES, InputType, OUTPUT_TYPES, OutputType } from '@oibus/shared/connector/transformer-manifest.model';
+import { DEFAULT_CUSTOM_TRANSFORMER_MAX_INPUT_SIZE, maxCustomTransformerInputSize } from '@oibus/shared/domain/engine.model';
 import { CUSTOM_TRANSFORMER_LANGUAGES, TransformerLanguage } from '@oibus/shared/domain/transformer.model';
 
+import { EngineService } from '../../../services/engine.service';
 import { TransformerService } from '../../../services/transformer.service';
 import { ConfirmationService } from '../../../shared/confirmation.service';
 import { OI_FORM_VALIDATION_DIRECTIVES } from '../../../shared/form/form-validation-directives';
 import { ManifestAttributesArrayComponent } from '../../../shared/form/manifest-builder/manifest-attributes-array/manifest-attributes-array.component';
 import { OiCodeBlockComponent } from '../../../shared/form/oi-code-block/oi-code-block.component';
+import { positiveInteger } from '../../../shared/form/validators';
 import { OibusInputDataTypeEnumPipe } from '../../../shared/oibus-input-data-type-enum.pipe';
 import { OibusOutputDataTypeEnumPipe } from '../../../shared/oibus-output-data-type-enum.pipe';
 import { OIBusTransformerLanguageEnumPipe } from '../../../shared/oibus-transformer-language-enum.pipe';
@@ -48,6 +51,7 @@ export class EditTransformerModalComponent {
   private readonly unsavedChangesConfirmation = inject(UnsavedChangesConfirmationService);
   private readonly confirmationService = inject(ConfirmationService);
   private readonly fb = inject(NonNullableFormBuilder);
+  private readonly engineService = inject(EngineService);
 
   readonly mode = signal<'create' | 'edit'>('create');
   readonly state = new ObservableState();
@@ -57,6 +61,8 @@ export class EditTransformerModalComponent {
   readonly inputTypes = INPUT_TYPES;
   readonly outputTypes = OUTPUT_TYPES;
   readonly languages = CUSTOM_TRANSFORMER_LANGUAGES;
+  /** The largest maximum input size, half the custom transformer memory set in the engine settings: null until known */
+  readonly maxInputSizeLimit = signal<number | null>(null);
 
   readonly form = this.fb.group({
     name: ['', Validators.required],
@@ -64,6 +70,7 @@ export class EditTransformerModalComponent {
     inputType: [null as InputType | null, Validators.required],
     outputType: [null as OutputType | null, Validators.required],
     timeout: [2000, [Validators.required, Validators.min(100)]],
+    maxInputSize: [DEFAULT_CUSTOM_TRANSFORMER_MAX_INPUT_SIZE, [Validators.required, positiveInteger, Validators.min(1)]],
     language: [null as TransformerLanguage | null, Validators.required],
     customCode: ['', Validators.required],
     attributes: this.fb.control([] as Array<OIBusAttribute>)
@@ -74,6 +81,20 @@ export class EditTransformerModalComponent {
   readonly language = toSignal(this.form.controls.language.valueChanges, { initialValue: this.form.controls.language.value });
 
   constructor() {
+    this.engineService
+      .getEngineSettings()
+      .pipe(takeUntilDestroyed())
+      .subscribe(settings => {
+        const limit = maxCustomTransformerInputSize(settings.transformation.customTransformerMemory);
+        this.maxInputSizeLimit.set(limit);
+        const control = this.form.controls.maxInputSize;
+        control.setValidators([Validators.required, positiveInteger, Validators.min(1), Validators.max(limit)]);
+        // A new transformer gets the default, within the memory of the sandbox
+        if (this.mode() === 'create' && control.pristine) {
+          control.setValue(Math.min(DEFAULT_CUSTOM_TRANSFORMER_MAX_INPUT_SIZE, limit));
+        }
+        control.updateValueAndValidity();
+      });
     this.form.controls.language.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
       if (this.mode() === 'create') {
         this.generateCodeTemplate();
@@ -93,6 +114,7 @@ export class EditTransformerModalComponent {
       name: formValue.name!,
       description: formValue.description!,
       timeout: formValue.timeout!,
+      maxInputSize: formValue.maxInputSize!,
       customCode: formValue.customCode!,
       customManifest: {
         type: 'object',
@@ -177,6 +199,7 @@ function transform(inputData, source, filename, options) {
       name: transformer.name,
       description: transformer.description,
       timeout: transformer.timeout,
+      maxInputSize: transformer.maxInputSize,
       customCode: transformer.customCode,
       attributes: transformer.manifest.attributes,
       inputType: transformer.inputType,

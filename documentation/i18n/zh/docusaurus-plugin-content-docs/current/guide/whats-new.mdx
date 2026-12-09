@@ -41,7 +41,7 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
 - **OIAnalytics 载荷**的选项按引用、时间戳和值分组。
 - 项的转换器可以分步骤配置，并**针对真实的项进行测试**，可从 North 连接器或项本身进行。
 - 转换数据所用的内存受到限制：同时转换的大文件数、同时运行的自定义转换器数以及自定义转换器的内存，均在引擎的
-  [**转换设置**](./engine/engine-settings.mdx#transformations)中配置。
+  [**转换设置**](./engine/engine-settings.mdx#transformations)中配置，交给自定义转换器的最大内容在其设置中配置。
 - 为 IoT 类 South 连接器（OPC UA、OPC Classic、Modbus、ADS、S7、EtherNet/IP、MQTT、BACnet）提供按项设置的
   [**缓存策略**](./south-connectors/common-settings.md#caching-strategy)（全部值、变化时或阈值，可设置最大缓存间隔），
   并可查看每个项的最新值。

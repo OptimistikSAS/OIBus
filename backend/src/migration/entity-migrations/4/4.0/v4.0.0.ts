@@ -165,7 +165,8 @@ export const STEPS: Array<(knex: Knex) => Promise<void>> = [
   addUserTheme,
   addMissingTransformerTimeouts,
   addContentEndpointLimits,
-  addTransformationLimits
+  addTransformationLimits,
+  addCustomTransformerMaxInputSize
 ];
 
 export async function up(knex: Knex): Promise<void> {
@@ -186,6 +187,7 @@ export async function up(knex: Knex): Promise<void> {
  * is enabled.
  */
 export async function down(knex: Knex): Promise<void> {
+  await dropColumns(knex, TRANSFORMERS_TABLE, ['max_input_size']);
   await dropColumns(knex, ENGINES_TABLE, [
     'transformation_large_file_size',
     'transformation_max_concurrent_large_files',
@@ -2530,6 +2532,17 @@ export async function addTransformationLimits(knex: Knex): Promise<void> {
     t.integer('transformation_max_concurrent_custom_transformers').notNullable().defaultTo(3);
     t.integer('transformation_custom_transformer_memory').notNullable().defaultTo(256);
   });
+}
+
+/**
+ * The largest content given to a custom transformer becomes a setting of each custom transformer, in MiB, starting with
+ * the value it had: 64 MiB. The standard transformers have none.
+ */
+export async function addCustomTransformerMaxInputSize(knex: Knex): Promise<void> {
+  await knex.schema.alterTable(TRANSFORMERS_TABLE, t => {
+    t.integer('max_input_size');
+  });
+  await knex(TRANSFORMERS_TABLE).where('type', 'custom').update({ max_input_size: 64 });
 }
 
 /** Name of the certificate imported in the store for the OPC UA connectors */

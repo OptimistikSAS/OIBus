@@ -8,6 +8,11 @@ import type { TransformerSourceCommandDTO } from '../../../shared/model/api/tran
 import type { OIBusObjectAttribute } from '../../../shared/model/connector/form.model';
 import type { NorthSettings } from '../../../shared/model/connector/north-settings.model';
 import type { SouthItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
+import {
+  DEFAULT_CUSTOM_TRANSFORMER_MAX_INPUT_SIZE,
+  DEFAULT_TRANSFORMATION_SETTINGS,
+  maxCustomTransformerInputSize
+} from '../../../shared/model/domain/engine.model';
 import type {
   ConfigExportDTO,
   ConfigImportEntityValidationError,
@@ -286,6 +291,26 @@ export default class ConfigImportService {
     const { webServer, proxyServer } = config.engine.settings;
     if (proxyServer.enabled && proxyServer.port === webServer.port) {
       errors.push({ scope: 'engine', message: `Web server port and proxy port can not be the same (${webServer.port})` });
+    }
+
+    // Same rule as the transformer and engine transformation settings endpoints
+    const customTransformerMemory = this.importedCustomTransformerMemory(config);
+    for (const transformer of config.transformers) {
+      const maxInputSize = (transformer.settings as { maxInputSize?: number }).maxInputSize;
+      if (
+        transformer.type === 'custom' &&
+        maxInputSize !== undefined &&
+        maxInputSize > maxCustomTransformerInputSize(customTransformerMemory)
+      ) {
+        errors.push({
+          scope: `transformer:${transformer.type}`,
+          entityId: transformer.oIBusInternalId,
+          entityName: (transformer.settings as { name?: string }).name,
+          message:
+            `The maximum input size (${maxInputSize} MiB) can not exceed half the custom transformer memory: ` +
+            `${maxCustomTransformerInputSize(customTransformerMemory)} MiB for ${customTransformerMemory} MiB`
+        });
+      }
     }
 
     for (const south of config.southConnectors) {
@@ -845,6 +870,11 @@ export default class ConfigImportService {
    */
   private recreateTransformers(config: OIBusConfigurationDTO, importedBy: string, warnings: Array<string>): Map<string, string> {
     const transformerIdMap = new Map<string, string>();
+    // A file without maximum input size (exported before it existed) gets the default, within the memory of the sandbox
+    const defaultMaxInputSize = Math.min(
+      DEFAULT_CUSTOM_TRANSFORMER_MAX_INPUT_SIZE,
+      maxCustomTransformerInputSize(this.importedCustomTransformerMemory(config))
+    );
 
     for (const transformer of config.transformers) {
       if (transformer.type === 'standard') {
@@ -865,6 +895,7 @@ export default class ConfigImportService {
         outputType: CustomTransformer['outputType'];
         language: CustomTransformer['language'];
         timeout: number;
+        maxInputSize?: number;
         customCode: string;
       };
       const customTransformer: CustomTransformer = {
@@ -878,6 +909,7 @@ export default class ConfigImportService {
         language: settings.language,
         customManifest: transformer.manifest,
         timeout: settings.timeout,
+        maxInputSize: settings.maxInputSize ?? defaultMaxInputSize,
         createdBy: importedBy,
         updatedBy: importedBy,
         createdAt: '',
@@ -892,6 +924,15 @@ export default class ConfigImportService {
     }
 
     return transformerIdMap;
+  }
+
+  /** The memory of the sandbox of a custom transformer once imported (in MiB): the imported one, or else the local one */
+  private importedCustomTransformerMemory(config: OIBusConfigurationDTO): number {
+    return (
+      config.engine.settings.transformation?.customTransformerMemory ??
+      this.engineRepository?.get()?.transformation.customTransformerMemory ??
+      DEFAULT_TRANSFORMATION_SETTINGS.customTransformerMemory
+    );
   }
 
   private buildSouthEntity(entry: OIAnalyticsSouthCommandDTO, importedBy: string): SouthConnectorEntity<SouthSettings, SouthItemSettings> {

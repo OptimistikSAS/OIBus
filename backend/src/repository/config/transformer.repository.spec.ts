@@ -172,6 +172,15 @@ describe('TransformerRepository', () => {
     ]);
   });
 
+  it('should give the default maximum input size to a custom transformer without one', () => {
+    const transformer = customTransformer('', 'without max input size');
+    repository.save(transformer, true);
+    database.prepare('UPDATE transformers SET max_input_size = NULL WHERE id = ?').run(transformer.id);
+
+    assert.strictEqual((repository.findById(transformer.id) as CustomTransformer).maxInputSize, 64);
+    database.prepare('DELETE FROM transformers WHERE id = ?').run(transformer.id);
+  });
+
   it('should preserve a caller-supplied id when creating a transformer (config import)', () => {
     const importedTransformer = customTransformer('preserved-transformer-id', 'imported transformer');
     repository.save(importedTransformer, true);

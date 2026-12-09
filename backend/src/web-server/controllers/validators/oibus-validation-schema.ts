@@ -375,7 +375,9 @@ const transformerSchema: Joi.ObjectSchema = Joi.object({
   language: Joi.string().required(),
   customCode: Joi.string().required(),
   customManifest: Joi.object().required(),
-  timeout: Joi.number().integer().min(100).required()
+  timeout: Joi.number().integer().min(100).required(),
+  // In MiB, at most half the memory of the sandbox (checked against the engine settings by the transformer service)
+  maxInputSize: Joi.number().integer().min(1).optional()
 });
 
 function cronValidator(value: string, helper: Joi.CustomHelpers) {
