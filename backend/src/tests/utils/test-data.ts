@@ -1181,7 +1181,9 @@ const northConnectorCommand: NorthConnectorCommandDTO = {
     throttling: {
       runMinDelay: 200,
       maxSize: 30,
-      maxNumberOfElements: 10_000
+      maxNumberOfElements: 10_000,
+      maxQueuedContents: 100,
+      maxQueuedContentSize: 64
     },
     error: {
       retryInterval: 1_000,
@@ -1714,6 +1716,7 @@ const engineSettingsCommand: EngineSettingsCommandDTO = {
     username: null,
     password: null
   },
+  transformation: { largeFileSize: 32, maxConcurrentLargeFiles: 4, maxConcurrentCustomTransformers: 6, customTransformerMemory: 512 },
   logger: engineLoggerCommand
 };
 const engineMetrics: EngineMetrics = {

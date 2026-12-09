@@ -1276,7 +1276,9 @@ const northCommand: NorthConnectorCommandDTO = {
     throttling: {
       runMinDelay: 200,
       maxSize: 30,
-      maxNumberOfElements: 10000
+      maxNumberOfElements: 10000,
+      maxQueuedContents: 100,
+      maxQueuedContentSize: 64
     },
     error: {
       retryInterval: 1000,
@@ -2327,6 +2329,7 @@ const engineCommand: EngineSettingsCommandDTO = {
     username: null,
     password: null
   },
+  transformation: { largeFileSize: 16, maxConcurrentLargeFiles: 2, maxConcurrentCustomTransformers: 3, customTransformerMemory: 256 },
   logger: {
     auditRetentionDuration: 90,
     metricsRetentionDuration: 30,
@@ -2721,7 +2724,9 @@ const oIBusCommandList: Array<OIBusCommandDTO> = [
         throttling: {
           runMinDelay: 200,
           maxSize: 30,
-          maxNumberOfElements: 10000
+          maxNumberOfElements: 10000,
+          maxQueuedContents: 100,
+          maxQueuedContentSize: 64
         },
         error: {
           retryInterval: 1000,
@@ -2905,7 +2910,9 @@ const oIBusCommandList: Array<OIBusCommandDTO> = [
         throttling: {
           runMinDelay: 200,
           maxSize: 30,
-          maxNumberOfElements: 10000
+          maxNumberOfElements: 10000,
+          maxQueuedContents: 100,
+          maxQueuedContentSize: 64
         },
         error: {
           retryInterval: 1000,

@@ -125,7 +125,7 @@ export const toEngineLoggerCommand = (
 export const toEngineSettingsCommand = (
   command: EngineSettingsCommandDTO,
   secrets: EngineSecrets,
-  current: { webServer: EngineWebServerCommand; transformation: EngineTransformationCommand; proxyServer: EngineProxyCommand }
+  current: { webServer: EngineWebServerCommand; proxyServer: EngineProxyCommand }
 ): EngineSettingsCommand => {
   const { auditRetentionDuration: _audit, metricsRetentionDuration: _metrics, ...logger } = toEngineLoggerCommand(command.logger, secrets);
   return {
@@ -133,8 +133,7 @@ export const toEngineSettingsCommand = (
     metricsRetentionDuration: command.metricsRetentionDuration,
     general: { name: command.general.name, description: command.general.description },
     webServer: toEngineWebServerCommand(command.webServer, current.webServer),
-    // Optional in the API command (callers predating it, like OIAnalytics, don't send it): the current one is then kept
-    transformation: command.transformation ? toEngineTransformationCommand(command.transformation) : current.transformation,
+    transformation: toEngineTransformationCommand(command.transformation),
     proxyServer: toEngineProxyCommand(command.proxyServer, secrets, current.proxyServer),
     logger
   };
