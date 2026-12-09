@@ -1,4 +1,4 @@
-import type { ReadStream } from 'node:fs';
+import type { Readable } from 'node:stream';
 
 import type { OIBusRecord } from '../../../shared/model/common/content.model';
 import type { NorthConsoleSettings } from '../../../shared/model/connector/north-settings.model';
@@ -35,13 +35,13 @@ export default class NorthConsole extends NorthConnector<NorthConsoleSettings> {
     return Promise.resolve({ items: [] });
   }
 
-  async handleContent(fileStream: ReadStream, cacheMetadata: CacheMetadata): Promise<void> {
+  async handleContent(contentStream: Readable, cacheMetadata: CacheMetadata): Promise<void> {
     switch (cacheMetadata.contentType) {
       case 'file':
         return this.handleFile(cacheMetadata);
 
       case 'record-list':
-        return this.handleValues(JSON.parse(await streamToString(fileStream)) as Array<OIBusRecord>);
+        return this.handleValues(JSON.parse(await streamToString(contentStream)) as Array<OIBusRecord>);
     }
   }
 

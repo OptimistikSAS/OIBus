@@ -1,4 +1,4 @@
-import type { ReadStream } from 'node:fs';
+import type { Readable } from 'node:stream';
 
 import mqtt from 'mqtt';
 import type { IConnackPacket, QoS } from 'mqtt-packet';
@@ -153,11 +153,11 @@ export default class NorthMQTT extends NorthConnector<NorthMQTTSettings> {
     this.disconnecting = false;
   }
 
-  async handleContent(fileStream: ReadStream, _cacheMetadata: CacheMetadata): Promise<void> {
+  async handleContent(contentStream: Readable, _cacheMetadata: CacheMetadata): Promise<void> {
     if (this.reconnectTimeout) {
       throw new OIBusError('Connector is reconnecting...', true);
     }
-    const values = JSON.parse(await streamToString(fileStream)) as Array<OIBusMQTTValue>;
+    const values = JSON.parse(await streamToString(contentStream)) as Array<OIBusMQTTValue>;
     for (const value of values) {
       try {
         if (!this.client) {

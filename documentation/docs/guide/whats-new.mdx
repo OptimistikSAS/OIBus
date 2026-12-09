@@ -56,6 +56,9 @@ the caches, and a configuration exported from OIBus 3.9 can be imported. A few c
 - The database South connectors run their queries **in parallel** over a connection pool.
 - The cache, error and archive folders of a North connector each have their own maximum size, and the cached data
   keeps the data source it comes from.
+- The cache of a North connector keeps the metadata of its content in a database, `metadata.db`: it starts in seconds
+  with a million contents waiting, and the contents are grouped when they are sent instead of being rewritten into one
+  file, so a crash while preparing a send no longer loses nor duplicates cached data.
 
 ## Windows Drivers Without the OIBus Agent {#windows-drivers-without-the-oibus-agent}
 
@@ -137,7 +140,7 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
 - **S7**: the connect and request timeouts are applied, with a new S7comm client.
 - **Files**: a file bigger than the maximum size no longer stalls the Folder Scanner, FTP and SFTP South connectors,
   and the preserved files of a recursive SFTP scan are tracked by their relative path.
-- **North cache**: content that cannot be compacted is no longer deleted.
+- **North cache**: content that cannot be read is kept in the error folder instead of being deleted.
 - **CSV**: a non-breaking space is no longer used as a delimiter, and a file using another delimiter is detected when
   importing items.
 - **OIAnalytics**: the OIAnalytics North only accepts files and OIAnalytics values, the scope of the Azure AD client
@@ -151,6 +154,9 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
 ## Before Upgrading {#before-upgrading}
 
 - **Back up the data folder** of OIBus: the migrations are not reversible.
+- **Plan the first start of a large cache**: on its first start, OIBus imports the data waiting in the cache of each
+  North connector into its new database, in about 4 minutes per million cached contents. A North connector starts
+  sending once its cache is imported.
 - **Docker**: the image no longer contains a shell nor a package manager. Commands run in the container
   (`docker exec ... sh`) no longer work, and an image adding system packages (`FROM ghcr.io/optimistiksas/oibus` then
   `RUN apt-get install ...`) must instead start from its own base and copy OIBus into it

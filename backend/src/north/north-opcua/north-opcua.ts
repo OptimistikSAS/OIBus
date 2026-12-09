@@ -1,4 +1,4 @@
-import type { ReadStream } from 'node:fs';
+import type { Readable } from 'node:stream';
 
 import type { ClientSession } from 'node-opcua';
 import { AttributeIds, DataType, MessageSecurityMode, OPCUAClient, resolveNodeId, StatusCodes, UserTokenType } from 'node-opcua';
@@ -205,11 +205,11 @@ export default class NorthOPCUA extends NorthConnector<NorthOPCUASettings> {
     return await createOPCUASession(this.connector.settings.url, userIdentity, options, this.connector.settings.connectionTimeout);
   }
 
-  async handleContent(fileStream: ReadStream, _cacheMetadata: CacheMetadata): Promise<void> {
+  async handleContent(contentStream: Readable, _cacheMetadata: CacheMetadata): Promise<void> {
     if (this.reconnectTimeout) {
       throw new OIBusError('Connector is reconnecting...', true);
     }
-    const values = JSON.parse(await streamToString(fileStream)) as Array<OIBusOPCUAValue>;
+    const values = JSON.parse(await streamToString(contentStream)) as Array<OIBusOPCUAValue>;
     for (const value of values) {
       let nodeId;
       try {

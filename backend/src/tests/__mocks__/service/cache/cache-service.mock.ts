@@ -1,3 +1,5 @@
+import { Readable } from 'node:stream';
+
 import type { CacheSizeEvents } from '../../../../model/cache.service.model';
 import type CacheService from '../../../../service/cache/cache.service';
 import TypedEventEmitter from '../../../../service/typed-event-emitter';
@@ -9,7 +11,8 @@ import { createMock, type Mocked } from '../../../utils/test-utils';
 export function createCacheServiceMock(): Mocked<CacheService> {
   return createMock<CacheService>({
     getCacheContentToSend: async () => null,
-    checkCacheContent: async () => null,
+    createContentStream: () => Readable.from([]),
+    isStillCached: () => true,
     getNumberOfElementsInQueue: () => 0,
     getNumberOfRawFilesInQueue: () => 0,
     cacheIsEmpty: () => true,

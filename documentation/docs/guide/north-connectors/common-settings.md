@@ -50,11 +50,11 @@ Configure when data is sent to the target application:
 
 Control data transmission to avoid overwhelming the target or network:
 
-| Setting                                 | Description                                                                                                                               | Example Value |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| **Minimum delay between transmissions** | Time (in milliseconds) to wait between transmissions.                                                                                     | `1000`        |
-| **Maximum number of elements**          | Maximum number of elements sent in a single transmission. `0` means no limit. Cached content is merged into one transmission up to 32 MB. | `10000`       |
-| **Maximum storage size**                | Maximum size (in MB) for cache + error + archive. Excess data is discarded once the limit is reached. `0` means no limit.                 | `1000`        |
+| Setting                                 | Description                                                                                                                                                                                                                             | Example Value |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| **Minimum delay between transmissions** | Time (in milliseconds) to wait between transmissions.                                                                                                                                                                                   | `1000`        |
+| **Maximum number of elements**          | Maximum number of elements sent in a single transmission. `0` means no limit. Cached contents of the same type and data source are grouped into one transmission, up to 32 MB; a content is never split, and files are sent one by one. | `10000`       |
+| **Maximum storage size**                | Maximum size (in MB) for cache + error + archive. Excess data is discarded once the limit is reached. `0` means no limit.                                                                                                               | `1000`        |
 
 ### Errors {#errors}
 
@@ -74,8 +74,7 @@ a misconfigured API key, a temporary outage — is fixed, rather than moving the
 :::
 
 :::note Integrity check
-OIBus records the SHA-256 hash of each content it caches, and checks it before sending the content or merging it with
-other cached content. A content altered since it was cached (disk error, truncation after a power loss, manual edit) is
+OIBus records the SHA-256 hash of each content it caches, and checks it before sending the content. A content altered since it was cached (disk error, truncation after a power loss, manual edit) is
 moved to the error folder at once, without retry, and an error is logged. Content cached by a version without this check
 is not checked.
 :::

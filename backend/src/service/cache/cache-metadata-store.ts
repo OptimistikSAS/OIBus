@@ -213,14 +213,6 @@ export default class CacheMetadataStore {
     }
   }
 
-  /** Insert an entry and delete others in one transaction: a merge of entries is never half done. */
-  replace(entry: CacheEntry, removedIds: ReadonlyArray<string>): void {
-    this.database.transaction(() => {
-      this.insertStatement.run(entry);
-      this.deleteIds(removedIds);
-    })();
-  }
-
   /** Move entries to another state in one transaction. */
   moveTo(ids: ReadonlyArray<string>, state: DataFolderType, now: number, errorReason: string | null = null): void {
     this.database.transaction(() => {
