@@ -4,8 +4,8 @@ import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 
-import { ServerTrustStateDTO } from '@oibus/shared/api/server-identity.model';
 import { PresentedServerIdentity } from '@oibus/shared/domain/server-identity.model';
+import { ServerTrustStateDTO } from '@oibus/shared/internal/server-identity.model';
 
 import { provideI18nTesting } from '../../../../i18n/mock-i18n';
 import testData from '../../../../test/test-data';

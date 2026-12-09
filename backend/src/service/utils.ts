@@ -16,7 +16,6 @@ import yazl from 'yazl';
 
 import type { EngineSettingsDTO, OIBusInfo } from '../../shared/model/api/engine.model';
 import type { HistoryQueryItemDTO } from '../../shared/model/api/history-query.model';
-import type { ValidatedCronExpression } from '../../shared/model/api/scan-mode.model';
 import type { SouthConnectorItemDTO } from '../../shared/model/api/south-connector.model';
 import type { CsvCharacter, DateTimeType, Instant, Interval, Timezone } from '../../shared/model/common/types';
 import type { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
@@ -26,6 +25,7 @@ import type { SouthFolderScannerItemSettings, SouthItemSettings } from '../../sh
 import { getAllowedAddressFamily } from '../../shared/model/domain/engine.model';
 import { toCachingCsvCell } from '../../shared/model/domain/south-caching.model';
 import type { SouthHistoryRecoveryStrategy } from '../../shared/model/domain/south-connector.model';
+import type { ValidatedCronExpression } from '../../shared/model/internal/scan-mode.model';
 
 import type { CacheMetadataSource } from '../model/engine.model';
 import { OIBusError } from '../model/engine.model';

@@ -19,7 +19,7 @@ import { TranslateDirective, TranslatePipe, TranslateService } from '@ngx-transl
 import { combineLatest, first, firstValueFrom, map, Observable, of, Subject, switchMap, tap } from 'rxjs';
 
 import { CertificateDTO } from '@oibus/shared/api/certificate.model';
-import { ConfigurationWorkflowCommandDTO, ConfigurationWorkflowDTO } from '@oibus/shared/api/configuration-workflow.model';
+import { ConfigurationWorkflowCommandDTO } from '@oibus/shared/api/configuration-workflow.model';
 import { ScanModeDTO } from '@oibus/shared/api/scan-mode.model';
 import {
   SouthConnectorCommandDTO,
@@ -30,6 +30,7 @@ import {
   SouthItemGroupCommandDTO
 } from '@oibus/shared/api/south-connector.model';
 import { OIBusSouthType, SouthConnectorManifest, SouthType } from '@oibus/shared/connector/south-manifest.model';
+import { ConfigurationWorkflowDTO } from '@oibus/shared/internal/configuration-workflow.model';
 
 import { CertificateService } from '../../services/certificate.service';
 import { ConfigurationWorkflowService } from '../../services/configuration-workflow.service';

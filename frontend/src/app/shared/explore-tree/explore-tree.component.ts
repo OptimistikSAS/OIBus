@@ -6,10 +6,10 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, OnDestroy,
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 
-import { SouthExploreBrowseResult, SouthExploreErrorResponse, SouthExploreStartResult } from '@oibus/shared/api/south-connector.model';
 import { OIBusSouthType } from '@oibus/shared/connector/south-manifest.model';
 import { SouthSettings } from '@oibus/shared/connector/south-settings.model';
 import { SouthConnectorExploreEntry, SouthConnectorExploreFieldKind } from '@oibus/shared/domain/south-connector.model';
+import { SouthExploreBrowseResult, SouthExploreErrorResponse, SouthExploreStartResult } from '@oibus/shared/internal/south-connector.model';
 
 import { SouthConnectorService } from '../../services/south-connector.service';
 import { DatetimePipe } from '../datetime.pipe';

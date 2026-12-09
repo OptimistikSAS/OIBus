@@ -264,10 +264,7 @@
           "certificateChain": null,
           "expiry": "2020-03-15T00:00:00.000Z",
           "kind": "key-pair",
-          "purposes": [
-            "server-authentication",
-            "client-authentication"
-          ],
+          "purposes": ["server-authentication", "client-authentication"],
           "status": "active",
           "revokedAt": null,
           "revokedBy": null,
@@ -294,10 +291,7 @@
           "certificateChain": null,
           "expiry": "2020-03-20T00:00:00.000Z",
           "kind": "key-pair",
-          "purposes": [
-            "server-authentication",
-            "client-authentication"
-          ],
+          "purposes": ["server-authentication", "client-authentication"],
           "status": "active",
           "revokedAt": null,
           "revokedBy": null,
@@ -420,9 +414,7 @@
               "discoveryScope": {
                 "rootNodeId": "ns=1;s=Root"
               },
-              "identityKeyFields": [
-                "nodeId"
-              ],
+              "identityKeyFields": ["nodeId"],
               "fieldProcesses": [
                 {
                   "field": "name",
@@ -577,10 +569,7 @@
               "eligibilityFilter": [],
               "itemFieldMapping": null,
               "pushToOIAnalytics": true,
-              "pushedFields": [
-                "tag_name",
-                "unit"
-              ],
+              "pushedFields": ["tag_name", "unit"],
               "scanModeId": null,
               "enabled": false
             }
@@ -948,23 +937,17 @@
                 {
                   "referralPathFromRoot": "fileType",
                   "targetPathFromRoot": "delimiter",
-                  "values": [
-                    "csv"
-                  ]
+                  "values": ["csv"]
                 },
                 {
                   "referralPathFromRoot": "fileType",
                   "targetPathFromRoot": "hasHeader",
-                  "values": [
-                    "csv"
-                  ]
+                  "values": ["csv"]
                 },
                 {
                   "referralPathFromRoot": "fileType",
                   "targetPathFromRoot": "rowIteratorPath",
-                  "values": [
-                    "json"
-                  ]
+                  "values": ["json"]
                 }
               ],
               "validators": [
@@ -979,10 +962,7 @@
                   "key": "fileType",
                   "translationKey": "configuration.oibus.manifest.transformers.file-input.file-type",
                   "defaultValue": "csv",
-                  "selectableValues": [
-                    "csv",
-                    "json"
-                  ],
+                  "selectableValues": ["csv", "json"],
                   "validators": [
                     {
                       "type": "REQUIRED",
@@ -1000,15 +980,7 @@
                   "key": "delimiter",
                   "translationKey": "configuration.oibus.manifest.transformers.file-input.delimiter",
                   "defaultValue": "SEMI_COLON",
-                  "selectableValues": [
-                    "DOT",
-                    "SEMI_COLON",
-                    "COLON",
-                    "COMMA",
-                    "SLASH",
-                    "TAB",
-                    "PIPE"
-                  ],
+                  "selectableValues": ["DOT", "SEMI_COLON", "COLON", "COMMA", "SLASH", "TAB", "PIPE"],
                   "validators": [
                     {
                       "type": "REQUIRED",
@@ -1079,10 +1051,7 @@
               "key": "payloadType",
               "translationKey": "configuration.oibus.manifest.transformers.file-to-mqtt.payload-type",
               "defaultValue": "object",
-              "selectableValues": [
-                "value",
-                "object"
-              ],
+              "selectableValues": ["value", "object"],
               "validators": [
                 {
                   "type": "REQUIRED",
@@ -1191,23 +1160,17 @@
             {
               "referralPathFromRoot": "payloadType",
               "targetPathFromRoot": "objectFields",
-              "values": [
-                "object"
-              ]
+              "values": ["object"]
             },
             {
               "referralPathFromRoot": "payloadType",
               "targetPathFromRoot": "valueField",
-              "values": [
-                "value"
-              ]
+              "values": ["value"]
             },
             {
               "referralPathFromRoot": "payloadType",
               "targetPathFromRoot": "valueProcess",
-              "values": [
-                "value"
-              ]
+              "values": ["value"]
             }
           ],
           "validators": [],
@@ -1242,23 +1205,17 @@
                 {
                   "referralPathFromRoot": "fileType",
                   "targetPathFromRoot": "delimiter",
-                  "values": [
-                    "csv"
-                  ]
+                  "values": ["csv"]
                 },
                 {
                   "referralPathFromRoot": "fileType",
                   "targetPathFromRoot": "hasHeader",
-                  "values": [
-                    "csv"
-                  ]
+                  "values": ["csv"]
                 },
                 {
                   "referralPathFromRoot": "fileType",
                   "targetPathFromRoot": "rowIteratorPath",
-                  "values": [
-                    "json"
-                  ]
+                  "values": ["json"]
                 }
               ],
               "validators": [
@@ -1273,10 +1230,7 @@
                   "key": "fileType",
                   "translationKey": "configuration.oibus.manifest.transformers.file-input.file-type",
                   "defaultValue": "csv",
-                  "selectableValues": [
-                    "csv",
-                    "json"
-                  ],
+                  "selectableValues": ["csv", "json"],
                   "validators": [
                     {
                       "type": "REQUIRED",
@@ -1294,15 +1248,7 @@
                   "key": "delimiter",
                   "translationKey": "configuration.oibus.manifest.transformers.file-input.delimiter",
                   "defaultValue": "SEMI_COLON",
-                  "selectableValues": [
-                    "DOT",
-                    "SEMI_COLON",
-                    "COLON",
-                    "COMMA",
-                    "SLASH",
-                    "TAB",
-                    "PIPE"
-                  ],
+                  "selectableValues": ["DOT", "SEMI_COLON", "COLON", "COMMA", "SLASH", "TAB", "PIPE"],
                   "validators": [
                     {
                       "type": "REQUIRED",
@@ -1385,23 +1331,17 @@
                 {
                   "referralPathFromRoot": "fileType",
                   "targetPathFromRoot": "delimiter",
-                  "values": [
-                    "csv"
-                  ]
+                  "values": ["csv"]
                 },
                 {
                   "referralPathFromRoot": "fileType",
                   "targetPathFromRoot": "hasHeader",
-                  "values": [
-                    "csv"
-                  ]
+                  "values": ["csv"]
                 },
                 {
                   "referralPathFromRoot": "fileType",
                   "targetPathFromRoot": "rowIteratorPath",
-                  "values": [
-                    "json"
-                  ]
+                  "values": ["json"]
                 }
               ],
               "validators": [
@@ -1416,11 +1356,7 @@
                   "key": "fileType",
                   "translationKey": "configuration.oibus.manifest.transformers.file-input.file-type",
                   "defaultValue": "other",
-                  "selectableValues": [
-                    "csv",
-                    "json",
-                    "other"
-                  ],
+                  "selectableValues": ["csv", "json", "other"],
                   "validators": [
                     {
                       "type": "REQUIRED",
@@ -1438,15 +1374,7 @@
                   "key": "delimiter",
                   "translationKey": "configuration.oibus.manifest.transformers.file-input.delimiter",
                   "defaultValue": "SEMI_COLON",
-                  "selectableValues": [
-                    "DOT",
-                    "SEMI_COLON",
-                    "COLON",
-                    "COMMA",
-                    "SLASH",
-                    "TAB",
-                    "PIPE"
-                  ],
+                  "selectableValues": ["DOT", "SEMI_COLON", "COLON", "COMMA", "SLASH", "TAB", "PIPE"],
                   "validators": [
                     {
                       "type": "REQUIRED",
@@ -1507,44 +1435,32 @@
                 {
                   "referralPathFromRoot": "fileType",
                   "targetPathFromRoot": "header",
-                  "values": [
-                    "csv"
-                  ]
+                  "values": ["csv"]
                 },
                 {
                   "referralPathFromRoot": "fileType",
                   "targetPathFromRoot": "delimiter",
-                  "values": [
-                    "csv"
-                  ]
+                  "values": ["csv"]
                 },
                 {
                   "referralPathFromRoot": "fileType",
                   "targetPathFromRoot": "newline",
-                  "values": [
-                    "csv"
-                  ]
+                  "values": ["csv"]
                 },
                 {
                   "referralPathFromRoot": "fileType",
                   "targetPathFromRoot": "quoteChar",
-                  "values": [
-                    "csv"
-                  ]
+                  "values": ["csv"]
                 },
                 {
                   "referralPathFromRoot": "fileType",
                   "targetPathFromRoot": "escapeChar",
-                  "values": [
-                    "csv"
-                  ]
+                  "values": ["csv"]
                 },
                 {
                   "referralPathFromRoot": "fileType",
                   "targetPathFromRoot": "nullValue",
-                  "values": [
-                    "csv"
-                  ]
+                  "values": ["csv"]
                 }
               ],
               "validators": [
@@ -1559,10 +1475,7 @@
                   "key": "fileType",
                   "translationKey": "configuration.oibus.manifest.transformers.file-output.file-type",
                   "defaultValue": "csv",
-                  "selectableValues": [
-                    "csv",
-                    "json"
-                  ],
+                  "selectableValues": ["csv", "json"],
                   "validators": [
                     {
                       "type": "REQUIRED",
@@ -1580,12 +1493,7 @@
                   "key": "encoding",
                   "translationKey": "configuration.oibus.manifest.transformers.file-output.encoding",
                   "defaultValue": "UTF_8",
-                  "selectableValues": [
-                    "UTF_8",
-                    "UTF_8_BOM",
-                    "LATIN_1",
-                    "UTF_16_LE"
-                  ],
+                  "selectableValues": ["UTF_8", "UTF_8_BOM", "LATIN_1", "UTF_16_LE"],
                   "validators": [
                     {
                       "type": "REQUIRED",
@@ -1637,15 +1545,7 @@
                   "key": "delimiter",
                   "translationKey": "configuration.oibus.manifest.transformers.file-output.delimiter",
                   "defaultValue": "COMMA",
-                  "selectableValues": [
-                    "DOT",
-                    "SEMI_COLON",
-                    "COLON",
-                    "COMMA",
-                    "SLASH",
-                    "TAB",
-                    "PIPE"
-                  ],
+                  "selectableValues": ["DOT", "SEMI_COLON", "COLON", "COMMA", "SLASH", "TAB", "PIPE"],
                   "validators": [
                     {
                       "type": "REQUIRED",
@@ -1663,11 +1563,7 @@
                   "key": "newline",
                   "translationKey": "configuration.oibus.manifest.transformers.file-output.newline",
                   "defaultValue": "LF",
-                  "selectableValues": [
-                    "CRLF",
-                    "LF",
-                    "CR"
-                  ],
+                  "selectableValues": ["CRLF", "LF", "CR"],
                   "validators": [
                     {
                       "type": "REQUIRED",
@@ -1685,11 +1581,7 @@
                   "key": "quoteChar",
                   "translationKey": "configuration.oibus.manifest.transformers.file-output.quote-char",
                   "defaultValue": "NONE",
-                  "selectableValues": [
-                    "DOUBLE_QUOTE",
-                    "SINGLE_QUOTE",
-                    "NONE"
-                  ],
+                  "selectableValues": ["DOUBLE_QUOTE", "SINGLE_QUOTE", "NONE"],
                   "validators": [
                     {
                       "type": "REQUIRED",
@@ -1707,10 +1599,7 @@
                   "key": "escapeChar",
                   "translationKey": "configuration.oibus.manifest.transformers.file-output.escape-char",
                   "defaultValue": "DOUBLE_QUOTE",
-                  "selectableValues": [
-                    "BACKSLASH",
-                    "DOUBLE_QUOTE"
-                  ],
+                  "selectableValues": ["BACKSLASH", "DOUBLE_QUOTE"],
                   "validators": [
                     {
                       "type": "REQUIRED",
@@ -1859,33 +1748,22 @@
             {
               "referralPathFromRoot": "input.fileType",
               "targetPathFromRoot": "output",
-              "values": [
-                "csv",
-                "json"
-              ]
+              "values": ["csv", "json"]
             },
             {
               "referralPathFromRoot": "input.fileType",
               "targetPathFromRoot": "keepOtherFields",
-              "values": [
-                "csv",
-                "json"
-              ]
+              "values": ["csv", "json"]
             },
             {
               "referralPathFromRoot": "input.fileType",
               "targetPathFromRoot": "fields",
-              "values": [
-                "csv",
-                "json"
-              ]
+              "values": ["csv", "json"]
             },
             {
               "referralPathFromRoot": "input.fileType",
               "targetPathFromRoot": "compression",
-              "values": [
-                "other"
-              ]
+              "values": ["other"]
             }
           ],
           "validators": [],
@@ -2004,10 +1882,7 @@
                     "key": "modbusType",
                     "translationKey": "configuration.oibus.manifest.transformers.record-list-to-modbus.mapping.modbus-type",
                     "defaultValue": "register",
-                    "selectableValues": [
-                      "coil",
-                      "register"
-                    ],
+                    "selectableValues": ["coil", "register"],
                     "validators": [
                       {
                         "type": "REQUIRED",
@@ -2067,10 +1942,7 @@
               "key": "payload",
               "translationKey": "configuration.oibus.manifest.transformers.record-list-to-mqtt.payload",
               "defaultValue": "record",
-              "selectableValues": [
-                "record",
-                "value"
-              ],
+              "selectableValues": ["record", "value"],
               "validators": [
                 {
                   "type": "REQUIRED",
@@ -2165,9 +2037,7 @@
             {
               "referralPathFromRoot": "payload",
               "targetPathFromRoot": "valueColumn",
-              "values": [
-                "value"
-              ]
+              "values": ["value"]
             }
           ],
           "validators": [],
@@ -2481,44 +2351,32 @@
                 {
                   "referralPathFromRoot": "fileType",
                   "targetPathFromRoot": "header",
-                  "values": [
-                    "csv"
-                  ]
+                  "values": ["csv"]
                 },
                 {
                   "referralPathFromRoot": "fileType",
                   "targetPathFromRoot": "delimiter",
-                  "values": [
-                    "csv"
-                  ]
+                  "values": ["csv"]
                 },
                 {
                   "referralPathFromRoot": "fileType",
                   "targetPathFromRoot": "newline",
-                  "values": [
-                    "csv"
-                  ]
+                  "values": ["csv"]
                 },
                 {
                   "referralPathFromRoot": "fileType",
                   "targetPathFromRoot": "quoteChar",
-                  "values": [
-                    "csv"
-                  ]
+                  "values": ["csv"]
                 },
                 {
                   "referralPathFromRoot": "fileType",
                   "targetPathFromRoot": "escapeChar",
-                  "values": [
-                    "csv"
-                  ]
+                  "values": ["csv"]
                 },
                 {
                   "referralPathFromRoot": "fileType",
                   "targetPathFromRoot": "nullValue",
-                  "values": [
-                    "csv"
-                  ]
+                  "values": ["csv"]
                 }
               ],
               "validators": [
@@ -2533,10 +2391,7 @@
                   "key": "fileType",
                   "translationKey": "configuration.oibus.manifest.transformers.file-output.file-type",
                   "defaultValue": "csv",
-                  "selectableValues": [
-                    "csv",
-                    "json"
-                  ],
+                  "selectableValues": ["csv", "json"],
                   "validators": [
                     {
                       "type": "REQUIRED",
@@ -2554,12 +2409,7 @@
                   "key": "encoding",
                   "translationKey": "configuration.oibus.manifest.transformers.file-output.encoding",
                   "defaultValue": "UTF_8",
-                  "selectableValues": [
-                    "UTF_8",
-                    "UTF_8_BOM",
-                    "LATIN_1",
-                    "UTF_16_LE"
-                  ],
+                  "selectableValues": ["UTF_8", "UTF_8_BOM", "LATIN_1", "UTF_16_LE"],
                   "validators": [
                     {
                       "type": "REQUIRED",
@@ -2611,15 +2461,7 @@
                   "key": "delimiter",
                   "translationKey": "configuration.oibus.manifest.transformers.file-output.delimiter",
                   "defaultValue": "COMMA",
-                  "selectableValues": [
-                    "DOT",
-                    "SEMI_COLON",
-                    "COLON",
-                    "COMMA",
-                    "SLASH",
-                    "TAB",
-                    "PIPE"
-                  ],
+                  "selectableValues": ["DOT", "SEMI_COLON", "COLON", "COMMA", "SLASH", "TAB", "PIPE"],
                   "validators": [
                     {
                       "type": "REQUIRED",
@@ -2637,11 +2479,7 @@
                   "key": "newline",
                   "translationKey": "configuration.oibus.manifest.transformers.file-output.newline",
                   "defaultValue": "LF",
-                  "selectableValues": [
-                    "CRLF",
-                    "LF",
-                    "CR"
-                  ],
+                  "selectableValues": ["CRLF", "LF", "CR"],
                   "validators": [
                     {
                       "type": "REQUIRED",
@@ -2659,11 +2497,7 @@
                   "key": "quoteChar",
                   "translationKey": "configuration.oibus.manifest.transformers.file-output.quote-char",
                   "defaultValue": "NONE",
-                  "selectableValues": [
-                    "DOUBLE_QUOTE",
-                    "SINGLE_QUOTE",
-                    "NONE"
-                  ],
+                  "selectableValues": ["DOUBLE_QUOTE", "SINGLE_QUOTE", "NONE"],
                   "validators": [
                     {
                       "type": "REQUIRED",
@@ -2681,10 +2515,7 @@
                   "key": "escapeChar",
                   "translationKey": "configuration.oibus.manifest.transformers.file-output.escape-char",
                   "defaultValue": "DOUBLE_QUOTE",
-                  "selectableValues": [
-                    "BACKSLASH",
-                    "DOUBLE_QUOTE"
-                  ],
+                  "selectableValues": ["BACKSLASH", "DOUBLE_QUOTE"],
                   "validators": [
                     {
                       "type": "REQUIRED",
@@ -2935,23 +2766,17 @@
                 {
                   "referralPathFromRoot": "fileType",
                   "targetPathFromRoot": "delimiter",
-                  "values": [
-                    "csv"
-                  ]
+                  "values": ["csv"]
                 },
                 {
                   "referralPathFromRoot": "fileType",
                   "targetPathFromRoot": "hasHeader",
-                  "values": [
-                    "csv"
-                  ]
+                  "values": ["csv"]
                 },
                 {
                   "referralPathFromRoot": "fileType",
                   "targetPathFromRoot": "rowIteratorPath",
-                  "values": [
-                    "json"
-                  ]
+                  "values": ["json"]
                 }
               ],
               "validators": [
@@ -2966,10 +2791,7 @@
                   "key": "fileType",
                   "translationKey": "configuration.oibus.manifest.transformers.file-input.file-type",
                   "defaultValue": "csv",
-                  "selectableValues": [
-                    "csv",
-                    "json"
-                  ],
+                  "selectableValues": ["csv", "json"],
                   "validators": [
                     {
                       "type": "REQUIRED",
@@ -2987,15 +2809,7 @@
                   "key": "delimiter",
                   "translationKey": "configuration.oibus.manifest.transformers.file-input.delimiter",
                   "defaultValue": "SEMI_COLON",
-                  "selectableValues": [
-                    "DOT",
-                    "SEMI_COLON",
-                    "COLON",
-                    "COMMA",
-                    "SLASH",
-                    "TAB",
-                    "PIPE"
-                  ],
+                  "selectableValues": ["DOT", "SEMI_COLON", "COLON", "COMMA", "SLASH", "TAB", "PIPE"],
                   "validators": [
                     {
                       "type": "REQUIRED",
@@ -3140,10 +2954,7 @@
                     "key": "modbusType",
                     "translationKey": "configuration.oibus.manifest.transformers.record-list-to-modbus.mapping.modbus-type",
                     "defaultValue": "register",
-                    "selectableValues": [
-                      "coil",
-                      "register"
-                    ],
+                    "selectableValues": ["coil", "register"],
                     "validators": [
                       {
                         "type": "REQUIRED",
@@ -3193,23 +3004,17 @@
                 {
                   "referralPathFromRoot": "fileType",
                   "targetPathFromRoot": "delimiter",
-                  "values": [
-                    "csv"
-                  ]
+                  "values": ["csv"]
                 },
                 {
                   "referralPathFromRoot": "fileType",
                   "targetPathFromRoot": "hasHeader",
-                  "values": [
-                    "csv"
-                  ]
+                  "values": ["csv"]
                 },
                 {
                   "referralPathFromRoot": "fileType",
                   "targetPathFromRoot": "rowIteratorPath",
-                  "values": [
-                    "json"
-                  ]
+                  "values": ["json"]
                 }
               ],
               "validators": [
@@ -3224,10 +3029,7 @@
                   "key": "fileType",
                   "translationKey": "configuration.oibus.manifest.transformers.file-input.file-type",
                   "defaultValue": "csv",
-                  "selectableValues": [
-                    "csv",
-                    "json"
-                  ],
+                  "selectableValues": ["csv", "json"],
                   "validators": [
                     {
                       "type": "REQUIRED",
@@ -3245,15 +3047,7 @@
                   "key": "delimiter",
                   "translationKey": "configuration.oibus.manifest.transformers.file-input.delimiter",
                   "defaultValue": "SEMI_COLON",
-                  "selectableValues": [
-                    "DOT",
-                    "SEMI_COLON",
-                    "COLON",
-                    "COMMA",
-                    "SLASH",
-                    "TAB",
-                    "PIPE"
-                  ],
+                  "selectableValues": ["DOT", "SEMI_COLON", "COLON", "COMMA", "SLASH", "TAB", "PIPE"],
                   "validators": [
                     {
                       "type": "REQUIRED",
@@ -3430,23 +3224,17 @@
                 {
                   "referralPathFromRoot": "fileType",
                   "targetPathFromRoot": "delimiter",
-                  "values": [
-                    "csv"
-                  ]
+                  "values": ["csv"]
                 },
                 {
                   "referralPathFromRoot": "fileType",
                   "targetPathFromRoot": "hasHeader",
-                  "values": [
-                    "csv"
-                  ]
+                  "values": ["csv"]
                 },
                 {
                   "referralPathFromRoot": "fileType",
                   "targetPathFromRoot": "rowIteratorPath",
-                  "values": [
-                    "json"
-                  ]
+                  "values": ["json"]
                 }
               ],
               "validators": [
@@ -3461,10 +3249,7 @@
                   "key": "fileType",
                   "translationKey": "configuration.oibus.manifest.transformers.file-input.file-type",
                   "defaultValue": "csv",
-                  "selectableValues": [
-                    "csv",
-                    "json"
-                  ],
+                  "selectableValues": ["csv", "json"],
                   "validators": [
                     {
                       "type": "REQUIRED",
@@ -3482,15 +3267,7 @@
                   "key": "delimiter",
                   "translationKey": "configuration.oibus.manifest.transformers.file-input.delimiter",
                   "defaultValue": "SEMI_COLON",
-                  "selectableValues": [
-                    "DOT",
-                    "SEMI_COLON",
-                    "COLON",
-                    "COMMA",
-                    "SLASH",
-                    "TAB",
-                    "PIPE"
-                  ],
+                  "selectableValues": ["DOT", "SEMI_COLON", "COLON", "COMMA", "SLASH", "TAB", "PIPE"],
                   "validators": [
                     {
                       "type": "REQUIRED",

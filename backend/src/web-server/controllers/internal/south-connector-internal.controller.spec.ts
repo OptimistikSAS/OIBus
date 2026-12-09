@@ -4,14 +4,10 @@ import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import type express from 'express';
 
-import type {
-  SouthConnectorItemCommandDTO,
-  SouthConnectorItemDTO,
-  SouthExploreBrowseResult,
-  SouthExploreStartResult
-} from '../../../../shared/model/api/south-connector.model';
+import type { SouthConnectorItemCommandDTO, SouthConnectorItemDTO } from '../../../../shared/model/api/south-connector.model';
 import type { OIBusContent } from '../../../../shared/model/common/content.model';
 import type { ServerIdentity, ServerTrustState } from '../../../../shared/model/domain/server-identity.model';
+import type { SouthExploreBrowseResult, SouthExploreStartResult } from '../../../../shared/model/internal/south-connector.model';
 
 import { OIBusExploreError, OIBusTestingError, OIBusValidationError } from '../../../model/types';
 import type ConfigurationWorkflowRunService from '../../../service/configuration-workflow-run.service';

@@ -7,8 +7,8 @@ import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 
-import { AuditLogDTO } from '@oibus/shared/api/audit.model';
-import { HistoryQueryMetricsPeriodDTO, MetricsHistoryDTO, SouthMetricsPeriodDTO } from '@oibus/shared/api/metrics-history.model';
+import { AuditLogDTO } from '@oibus/shared/internal/audit.model';
+import { HistoryQueryMetricsPeriodDTO, MetricsHistoryDTO, SouthMetricsPeriodDTO } from '@oibus/shared/internal/metrics-history.model';
 
 import { provideI18nTesting } from '../../i18n/mock-i18n';
 import testData from '../../test/test-data';

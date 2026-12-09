@@ -14,7 +14,7 @@ import { NgbActiveModal, NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { map, Observable, of, switchMap, take } from 'rxjs';
 
-import { ScanModeCommandDTO, ScanModeDTO, ValidatedCronExpression } from '@oibus/shared/api/scan-mode.model';
+import { ScanModeCommandDTO, ScanModeDTO } from '@oibus/shared/api/scan-mode.model';
 import { Instant, LocalTime, Timezone } from '@oibus/shared/common/types';
 import {
   ActivationWindow,
@@ -24,6 +24,7 @@ import {
   IntervalUnit,
   ScanModeType
 } from '@oibus/shared/domain/scan-mode.model';
+import { ValidatedCronExpression } from '@oibus/shared/internal/scan-mode.model';
 
 import { ScanModeService } from '../../../services/scan-mode.service';
 import { isOvernightWindow, summarizeActivationWindow } from '../../../shared/activation-window-summary';

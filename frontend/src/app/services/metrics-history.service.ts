@@ -3,6 +3,7 @@ import { inject, Service } from '@angular/core';
 
 import { Observable } from 'rxjs';
 
+import { Instant } from '@oibus/shared/common/types';
 import {
   EngineMetricsPeriodDTO,
   HistoryQueryMetricsPeriodDTO,
@@ -10,8 +11,7 @@ import {
   MetricsHistoryDTO,
   NorthMetricsPeriodDTO,
   SouthMetricsPeriodDTO
-} from '@oibus/shared/api/metrics-history.model';
-import { Instant } from '@oibus/shared/common/types';
+} from '@oibus/shared/internal/metrics-history.model';
 
 /** A time range of the metrics history: the start is included, the end excluded */
 export interface MetricsTimeRange {

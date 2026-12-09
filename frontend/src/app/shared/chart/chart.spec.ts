@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { MetricsHistoryDTO, SouthMetricsPeriodDTO } from '@oibus/shared/api/metrics-history.model';
+import { MetricsHistoryDTO, SouthMetricsPeriodDTO } from '@oibus/shared/internal/metrics-history.model';
 
 import testData from '../../../test/test-data';
 import { entitySeries, formatChartValue, hasValues, seriesValues, shownEntities, timelineOf } from './chart';

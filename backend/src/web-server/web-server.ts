@@ -13,7 +13,7 @@ import helmet from 'helmet';
 import Joi from 'joi';
 import multer from 'multer';
 
-import type { SouthExploreErrorResponse } from '../../shared/model/api/south-connector.model';
+import type { SouthExploreErrorResponse } from '../../shared/model/internal/south-connector.model';
 
 import type { EngineSettings } from '../model/engine.model';
 import type { ILogger } from '../model/logger.model';

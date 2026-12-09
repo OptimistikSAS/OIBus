@@ -2,7 +2,7 @@ import { inject, LOCALE_ID } from '@angular/core';
 
 import { TranslateService } from '@ngx-translate/core';
 
-import { AuditLogDTO } from '@oibus/shared/api/audit.model';
+import { AuditLogDTO } from '@oibus/shared/internal/audit.model';
 
 import { MetricsTimeRange } from '../../services/metrics-history.service';
 import { CurrentUserService } from '../current-user.service';

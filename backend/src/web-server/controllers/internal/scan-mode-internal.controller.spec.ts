@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { before, beforeEach, describe, it, mock } from 'node:test';
 
-import type { ValidatedCronExpression } from '../../../../shared/model/api/scan-mode.model';
+import type { ValidatedCronExpression } from '../../../../shared/model/internal/scan-mode.model';
 
 import type ScanModeService from '../../../service/scan-mode.service';
 import type UserService from '../../../service/user.service';

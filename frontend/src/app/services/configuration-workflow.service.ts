@@ -3,16 +3,13 @@ import { inject, Service } from '@angular/core';
 
 import { Observable } from 'rxjs';
 
-import {
-  ConfigurationWorkflowCommandDTO,
-  ConfigurationWorkflowDTO,
-  WorkflowPreviewResultDTO
-} from '@oibus/shared/api/configuration-workflow.model';
-import { WorkflowRunDetailDTO, WorkflowRunDTO } from '@oibus/shared/api/workflow-run.model';
+import { ConfigurationWorkflowCommandDTO, WorkflowPreviewResultDTO } from '@oibus/shared/api/configuration-workflow.model';
 import { Page } from '@oibus/shared/common/types';
 import { OIBusSouthType } from '@oibus/shared/connector/south-manifest.model';
 import { SouthSettings } from '@oibus/shared/connector/south-settings.model';
 import { WorkflowRunSearchParam } from '@oibus/shared/domain/workflow-run.model';
+import { ConfigurationWorkflowDTO } from '@oibus/shared/internal/configuration-workflow.model';
+import { WorkflowRunDetailDTO, WorkflowRunDTO } from '@oibus/shared/internal/workflow-run.model';
 
 import { ignoreErrorIfStatusIs } from '../shared/error-interceptor.service';
 import { FormServerTrustService } from '../shared/server-trust/form-server-trust.service';

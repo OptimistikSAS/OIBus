@@ -1,6 +1,5 @@
 import Joi from 'joi';
 
-import type { FieldProcessTestResultDTO } from '../../shared/model/api/transformer.model';
 import type { FieldOperation, RecordFieldValue } from '../../shared/model/connector/field-process.model';
 import {
   FIELD_CONVERT_TYPES,
@@ -9,6 +8,7 @@ import {
   FIELD_NUMBER_OPERATORS,
   FIELD_OPERATION_TYPES
 } from '../../shared/model/connector/field-process.model';
+import type { FieldProcessTestResultDTO } from '../../shared/model/internal/transformer.model';
 
 import { applyFieldOperations } from '../transformers/field-process';
 

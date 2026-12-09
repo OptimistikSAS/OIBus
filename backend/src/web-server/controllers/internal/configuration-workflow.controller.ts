@@ -1,13 +1,10 @@
 import { Body, Controller, Delete, Get, Hidden, Path, Post, Put, Query, Request, Route, SuccessResponse } from '@tsoa/runtime';
 
-import type {
-  ConfigurationWorkflowCommandDTO,
-  ConfigurationWorkflowDTO,
-  WorkflowPreviewResultDTO
-} from '../../../../shared/model/api/configuration-workflow.model';
-import type { WorkflowRunDetailDTO, WorkflowRunDTO } from '../../../../shared/model/api/workflow-run.model';
+import type { ConfigurationWorkflowCommandDTO, WorkflowPreviewResultDTO } from '../../../../shared/model/api/configuration-workflow.model';
 import type { GetUserInfo, Instant, Page } from '../../../../shared/model/common/types';
 import type { WorkflowRunSearchParam, WorkflowRunStatus, WorkflowRunTriggerType } from '../../../../shared/model/domain/workflow-run.model';
+import type { ConfigurationWorkflowDTO } from '../../../../shared/model/internal/configuration-workflow.model';
+import type { WorkflowRunDetailDTO, WorkflowRunDTO } from '../../../../shared/model/internal/workflow-run.model';
 
 import type { ConfigurationWorkflowEntity } from '../../../model/configuration-workflow.model';
 import type { WorkflowRunEntity } from '../../../model/workflow-run.model';

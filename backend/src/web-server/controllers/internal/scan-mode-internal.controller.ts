@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Hidden, Post, Query, Request, Route } from '@tsoa/runtime';
 
-import type { ScanModeNextExecutionsDTO, ValidatedCronExpression } from '../../../../shared/model/api/scan-mode.model';
 import type { ScanModeUsage } from '../../../../shared/model/domain/scan-mode.model';
+import type { ScanModeNextExecutionsDTO, ValidatedCronExpression } from '../../../../shared/model/internal/scan-mode.model';
 
 import type ScanModeService from '../../../service/scan-mode.service';
 import type { CustomExpressRequest } from '../../express';

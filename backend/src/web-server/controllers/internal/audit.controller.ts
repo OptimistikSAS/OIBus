@@ -1,7 +1,7 @@
 import { Controller, Get, Hidden, Path, Query, Request, Route } from '@tsoa/runtime';
 
-import type { AuditLogDTO } from '../../../../shared/model/api/audit.model';
 import type { Page, UserInfo } from '../../../../shared/model/common/types';
+import type { AuditLogDTO } from '../../../../shared/model/internal/audit.model';
 
 import type { AuditAction, AuditEntityInfo, AuditEntityType, AuditLog, AuditSearchParam } from '../../../model/audit.model';
 import type { CustomExpressRequest } from '../../express';

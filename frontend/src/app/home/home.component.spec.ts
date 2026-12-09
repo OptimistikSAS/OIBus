@@ -5,7 +5,7 @@ import { EMPTY, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
-import { HomeMetrics } from '@oibus/shared/api/engine.model';
+import { HomeMetrics } from '@oibus/shared/internal/engine.model';
 
 import { provideI18nTesting } from '../../i18n/mock-i18n';
 import testData from '../../test/test-data';

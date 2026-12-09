@@ -4,14 +4,14 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { TranslateDirective, TranslateService } from '@ngx-translate/core';
 import { catchError, forkJoin, map, Observable, of } from 'rxjs';
 
+import { AuditEntityType } from '@oibus/shared/domain/audit.model';
 import {
   HistoryQueryMetricsPeriodDTO,
   LogCountsPeriodDTO,
   MetricsHistoryDTO,
   NorthMetricsPeriodDTO,
   SouthMetricsPeriodDTO
-} from '@oibus/shared/api/metrics-history.model';
-import { AuditEntityType } from '@oibus/shared/domain/audit.model';
+} from '@oibus/shared/internal/metrics-history.model';
 
 import { AuditService } from '../../services/audit.service';
 import { MetricsHistoryService, MetricsTimeRange } from '../../services/metrics-history.service';

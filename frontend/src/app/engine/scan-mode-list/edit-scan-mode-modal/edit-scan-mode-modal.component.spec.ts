@@ -6,7 +6,8 @@ import { isObservable, of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
-import { ScanModeCommandDTO, ScanModeDTO, ValidatedCronExpression } from '@oibus/shared/api/scan-mode.model';
+import { ScanModeCommandDTO, ScanModeDTO } from '@oibus/shared/api/scan-mode.model';
+import { ValidatedCronExpression } from '@oibus/shared/internal/scan-mode.model';
 
 import { provideI18nTesting } from '../../../../i18n/mock-i18n';
 import testData from '../../../../test/test-data';

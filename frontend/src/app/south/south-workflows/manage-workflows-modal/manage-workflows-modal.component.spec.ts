@@ -7,10 +7,11 @@ import { Observable, of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, Mock, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
-import { ConfigurationWorkflowCommandDTO, ConfigurationWorkflowDTO } from '@oibus/shared/api/configuration-workflow.model';
+import { ConfigurationWorkflowCommandDTO } from '@oibus/shared/api/configuration-workflow.model';
 import { ScanModeDTO } from '@oibus/shared/api/scan-mode.model';
-import { WorkflowRunDTO } from '@oibus/shared/api/workflow-run.model';
 import { SouthItemSettings } from '@oibus/shared/connector/south-settings.model';
+import { ConfigurationWorkflowDTO } from '@oibus/shared/internal/configuration-workflow.model';
+import { WorkflowRunDTO } from '@oibus/shared/internal/workflow-run.model';
 
 import { provideI18nTesting } from '../../../../i18n/mock-i18n';
 import { buildSouthItemGroup, buildWorkflow, buildWorkflowCommand } from '../../../../test/builders';
