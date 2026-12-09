@@ -138,7 +138,7 @@ describe('WebServer', () => {
           res.json({ size: req.file!.size });
         });
         app.post('/api/content/content', (req, res) => {
-          res.json({ length: (req.body as { content: string }).content.length });
+          res.json({ length: (req.body as { content?: string } | undefined)?.content?.length ?? null });
         });
         app.get('/test-multer-file-size', (_req, _res, next) => next(new multer.MulterError('LIMIT_FILE_SIZE', 'file')));
         app.get('/test-multer-unexpected-file', (_req, _res, next) => next(new multer.MulterError('LIMIT_UNEXPECTED_FILE', 'other')));
@@ -363,6 +363,37 @@ describe('WebServer', () => {
 
       assert.deepEqual(await postContent('/api/content/content', 1.5 * MEBIBYTE), { status: 200, body: { length: 1.5 * MEBIBYTE } });
       assert.strictEqual(stop.mock.calls.length, 0);
+    });
+
+    it('should read the JSON body of the content endpoint only once authenticated, and when they are enabled', async () => {
+      await startServer(TEST_PORT + 43);
+      oIBusService.webServerChangeEvent.emit('access-updated', withLimits(1024, 1));
+      const post = (headers: Record<string, string>) =>
+        fetch(`http://localhost:${localPort}/api/content/content`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...headers },
+          body: JSON.stringify({ content: 'x'.repeat(1.5 * MEBIBYTE) })
+        });
+
+      assert.equal((await post({})).status, 401);
+      oIBusService.webServerChangeEvent.emit('access-updated', {
+        ...withLimits(1024, 1),
+        contentEndpoint: { ...withLimits(1024, 1).contentEndpoint, enabled: false }
+      });
+      assert.equal((await post({ authorization })).status, 403);
+    });
+
+    it('should not read a body of another type than JSON sent to the content endpoint', async () => {
+      await startServer(TEST_PORT + 44);
+      oIBusService.webServerChangeEvent.emit('access-updated', withLimits(1024, 1));
+
+      const response = await fetch(`http://localhost:${localPort}/api/content/content`, {
+        method: 'POST',
+        headers: { authorization, 'Content-Type': 'text/plain' },
+        body: 'x'.repeat(1.5 * MEBIBYTE)
+      });
+
+      assert.deepEqual({ status: response.status, body: await response.json() }, { status: 200, body: { length: null } });
     });
 
     it('should apply the limits of the settings it starts with', async () => {
