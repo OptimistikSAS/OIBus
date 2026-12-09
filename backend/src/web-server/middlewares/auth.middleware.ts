@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 
-import type { BasicAuthResult } from 'basic-auth';
-import basicAuth from 'basic-auth';
+import type { Credentials } from 'basic-auth';
+import { parse as parseBasicAuth } from 'basic-auth';
 import type { NextFunction, Request, Response } from 'express';
 import type { JwtPayload } from 'jsonwebtoken';
 import jwt from 'jsonwebtoken';
@@ -58,10 +58,10 @@ const createAuthMiddleware = (config: AuthConfig) => {
     const unauthorizedStatus = shouldChallenge ? 401 : 403;
     const unauthorizedMessage = shouldChallenge ? 'Unauthorized' : 'Invalid credentials';
     try {
-      let headerUser: BasicAuthResult | undefined;
+      let headerUser: Credentials | undefined;
       // Basic Auth
       if (req.headers?.authorization?.startsWith('Basic')) {
-        const basicUser = basicAuth(req);
+        const basicUser = parseBasicAuth(req.headers.authorization);
         if (!basicUser || !basicUser.name || !basicUser.pass) {
           return createAuthError(res, unauthorizedMessage, unauthorizedStatus, shouldChallenge);
         }
