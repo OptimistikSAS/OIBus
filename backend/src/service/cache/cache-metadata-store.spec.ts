@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
+import { migrateNorthCache } from '../../migration/migration-service';
 import type { CacheEntry } from './cache-metadata-store';
 import CacheMetadataStore, { CACHE_DATABASE_FILE, generateCacheEntryId } from './cache-metadata-store';
 
@@ -31,7 +32,12 @@ describe('CacheMetadataStore', () => {
 
   beforeEach(async () => {
     folder = await fs.mkdtemp(path.join(os.tmpdir(), 'oibus-cache-store-'));
+    await migrateNorthCache(path.join(folder, CACHE_DATABASE_FILE));
     store = new CacheMetadataStore(path.join(folder, CACHE_DATABASE_FILE));
+  });
+
+  it('should not create a database that its migrations did not create', () => {
+    assert.throws(() => new CacheMetadataStore(path.join(folder, 'missing.db')), /unable to open database file/);
   });
 
   afterEach(async () => {

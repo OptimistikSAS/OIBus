@@ -7,6 +7,7 @@ import type { NorthSettings } from '../../shared/model/connector/north-settings.
 import type { OIBusSouthType } from '../../shared/model/connector/south-manifest.model';
 import type { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
 
+import { migrateNorthCache } from '../migration/migration-service';
 import { CONTENT_FOLDER } from '../model/engine.model';
 import type { HistoryQueryEntity, HistoryQueryItemEntity } from '../model/histor-query.model';
 import type { SouthConnectorItemEntity } from '../model/south-connector.model';
@@ -15,6 +16,7 @@ import { buildNorth } from '../north/north-connector-factory';
 import type SouthCacheRepository from '../repository/cache/south-cache.repository';
 import type OIAnalyticsRegistrationRepository from '../repository/config/oianalytics-registration.repository';
 import CacheService from '../service/cache/cache.service';
+import { CACHE_DATABASE_FILE } from '../service/cache/cache-metadata-store';
 import type CertificateService from '../service/certificate.service';
 import { loggerService } from '../service/logger/logger.service';
 import { createFolder } from '../service/utils';
@@ -141,6 +143,8 @@ export const initHistoryQueryCache = async (id: string, northType: OIBusNorthTyp
   if (southType === 'opcua') {
     await createFolder(path.join(baseFolder, 'cache', `history-${id}`, 'south', 'opcua'));
   }
+  // Creates or updates the database before the cache uses it. Last: when it fails, the other folders are created
+  await migrateNorthCache(path.join(baseFolder, 'cache', `history-${id}`, 'north', CACHE_DATABASE_FILE));
 };
 
 export const createHistoryQueryOrchestrator = (baseFolder: string, historyId: string, name: string): CacheService => {
