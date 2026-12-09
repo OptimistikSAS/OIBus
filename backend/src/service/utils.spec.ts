@@ -127,14 +127,56 @@ describe('Service utils', () => {
       );
     });
 
-    it('should keep the value after the first =, leave out the other arguments and keep the last of a repeated option', () => {
+    it('should keep the value after the first = and leave out the other arguments', () => {
       assert.deepStrictEqual(
-        utils.parseCommandLineOptions(['positional', '--config=a=b', '-x', '--config=c', '--empty=']),
+        utils.parseCommandLineOptions(['positional', '--config=a=b', '-x', '--empty=']),
         new Map<string, string | true>([
-          ['config', 'c'],
+          ['config', 'a=b'],
           ['empty', '']
         ])
       );
+    });
+
+    it('should leave out everything after --', () => {
+      assert.deepStrictEqual(
+        utils.parseCommandLineOptions(['--config', 'X', '--', '--ignoreIpFilters', '--config', 'Y']),
+        new Map<string, string | true>([['config', 'X']])
+      );
+    });
+
+    it('should throw when an option is given more than once', () => {
+      for (const args of [
+        ['--config', 'a', '--config', 'b'],
+        ['--config=a', '--config', 'b'],
+        ['--version', '--version=true']
+      ]) {
+        assert.throws(() => utils.parseCommandLineOptions(args), {
+          message: `Option --${args[0].slice(2).split('=')[0]} is given more than once`
+        });
+      }
+    });
+  });
+
+  describe('readBooleanOption', () => {
+    const read = (value: string | true | undefined) =>
+      utils.readBooleanOption(new Map<string, string | true>(value === undefined ? [] : [['option', value]]), 'option');
+
+    it('should be on when given alone or with a true value', () => {
+      for (const value of [true, 'true', 'TRUE', '1', 'yes', 'Y'] as const) {
+        assert.strictEqual(read(value), true, String(value));
+      }
+    });
+
+    it('should be off when not given or with a false value', () => {
+      for (const value of [undefined, 'false', 'False', '0', 'no', 'N'] as const) {
+        assert.strictEqual(read(value), false, String(value));
+      }
+    });
+
+    it('should throw for another value', () => {
+      for (const value of ['on', 'enabled', '']) {
+        assert.throws(() => read(value), { message: `Option --option must be true or false, not "${value}"` }, value);
+      }
     });
   });
 
@@ -203,6 +245,12 @@ describe('Service utils', () => {
       assert.strictEqual(result.ignoreIpFilters, false);
       assert.strictEqual(result.ignoreRemoteUpdate, false);
       assert.strictEqual(result.version, false);
+    });
+
+    it('should throw for a boolean option given with another value than true or false', () => {
+      process.argv = ['node', 'oibus', '--ignoreRemoteUpdate', 'on'];
+
+      assert.throws(() => utils.getCommandLineArguments(), { message: 'Option --ignoreRemoteUpdate must be true or false, not "on"' });
     });
 
     it('should keep the default of a text option given alone, and read a number as text', () => {

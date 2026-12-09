@@ -36,34 +36,58 @@ import { NotFoundError, OIBusValidationError } from '../model/types';
 
 /**
  * The options of a command line: `--name value`, `--name=value`, or `--name` alone, which is `true`. The argument after an
- * option is its value unless it is another option. The other arguments are left out, and the last of a repeated option wins.
+ * option is its value unless it is another option. The other arguments are left out, and so is everything after `--`.
+ * @throws Error when an option is given more than once: which one counts would be a guess
  */
 export const parseCommandLineOptions = (args: Array<string>): Map<string, string | true> => {
   const options = new Map<string, string | true>();
-  for (let index = 0; index < args.length; index++) {
+  for (let index = 0; index < args.length && args[index] !== '--'; index++) {
     const argument = args[index];
     if (!argument.startsWith('--')) {
       continue;
     }
     const separator = argument.indexOf('=');
+    const name = argument.slice(2, separator === -1 ? undefined : separator);
+    if (options.has(name)) {
+      throw new Error(`Option --${name} is given more than once`);
+    }
     if (separator !== -1) {
-      options.set(argument.slice(2, separator), argument.slice(separator + 1));
+      options.set(name, argument.slice(separator + 1));
     } else if (index + 1 < args.length && !args[index + 1].startsWith('--')) {
-      options.set(argument.slice(2), args[index + 1]);
+      options.set(name, args[index + 1]);
       index++;
     } else {
-      options.set(argument.slice(2), true);
+      options.set(name, true);
     }
   }
   return options;
 };
 
-/** Whether a command line option is on: given alone, or with `true`, `1`, `yes` or `y` */
-const isOptionEnabled = (value: string | true | undefined): boolean =>
-  value === true || ['true', '1', 'yes', 'y'].includes(value?.toLowerCase() ?? '');
+const TRUE_VALUES = ['true', '1', 'yes', 'y'];
+const FALSE_VALUES = ['false', '0', 'no', 'n'];
+
+/**
+ * Whether a command line option is on: given alone or with `true`, `1`, `yes` or `y`, off when not given or with `false`,
+ * `0`, `no` or `n`
+ * @throws Error for another value: reading it as on or off would be a guess, and some options turn a protection off
+ */
+export const readBooleanOption = (options: Map<string, string | true>, name: string): boolean => {
+  const value = options.get(name);
+  if (value === undefined || value === true) {
+    return value === true;
+  }
+  if (TRUE_VALUES.includes(value.toLowerCase())) {
+    return true;
+  }
+  if (FALSE_VALUES.includes(value.toLowerCase())) {
+    return false;
+  }
+  throw new Error(`Option --${name} must be true or false, not "${value}"`);
+};
 
 /**
  * The options OIBus is started with (the launcher adds `--launcherVersion`)
+ * @throws Error when an option is given more than once, or a boolean one with another value than true or false
  */
 export const getCommandLineArguments = () => {
   const options = parseCommandLineOptions(process.argv.slice(2));
@@ -74,10 +98,10 @@ export const getCommandLineArguments = () => {
   };
   return {
     configFile: path.resolve(textOption('config', './')),
-    version: isOptionEnabled(options.get('version')),
-    ignoreIpFilters: isOptionEnabled(options.get('ignoreIpFilters')),
-    ignoreRemoteUpdate: isOptionEnabled(options.get('ignoreRemoteUpdate')),
-    ignoreRemoteConfig: isOptionEnabled(options.get('ignoreRemoteConfig')),
+    version: readBooleanOption(options, 'version'),
+    ignoreIpFilters: readBooleanOption(options, 'ignoreIpFilters'),
+    ignoreRemoteUpdate: readBooleanOption(options, 'ignoreRemoteUpdate'),
+    ignoreRemoteConfig: readBooleanOption(options, 'ignoreRemoteConfig'),
     launcherVersion: textOption('launcherVersion', '3.4.0')
   };
 };

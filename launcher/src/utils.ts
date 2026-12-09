@@ -3,19 +3,30 @@ import path from 'node:path';
 
 import { version } from '../package.json';
 
+/**
+ * The arguments OIBus is started with: those of the launcher, with the data folder as an absolute path, since OIBus runs
+ * in another folder, followed by `--launcherVersion`. What follows `--` is passed on as it is.
+ */
 export const replaceConfigArgumentWithAbsolutePath = (argumentsList: Array<string>, absoluteConfigPath: string): Array<string> => {
-  const args = [...argumentsList];
-  const foundIndex = args.findIndex(element => element === '--config');
-  // Find the index of the target element
-  const targetIndex = args.indexOf('--config');
-
-  if (targetIndex !== -1) {
-    // Insert the new element after the target element
-    args[foundIndex + 1] = absoluteConfigPath;
+  const end = argumentsList.indexOf('--');
+  const options = end === -1 ? argumentsList : argumentsList.slice(0, end);
+  const args: Array<string> = [];
+  for (let index = 0; index < options.length; index++) {
+    const argument = options[index];
+    if (argument === '--config') {
+      args.push(argument, absoluteConfigPath);
+      // skip its value, unless it has none
+      if (index + 1 < options.length && !options[index + 1].startsWith('--')) {
+        index++;
+      }
+    } else if (argument.startsWith('--config=')) {
+      args.push(`--config=${absoluteConfigPath}`);
+    } else {
+      args.push(argument);
+    }
   }
-  args.push('--launcherVersion');
-  args.push(version);
-  return args;
+  args.push('--launcherVersion', version);
+  return end === -1 ? args : [...args, ...argumentsList.slice(end)];
 };
 
 export const removeLauncherOnlyArguments = (args: Array<string>): Array<string> => {
@@ -40,42 +51,82 @@ export const removeLauncherOnlyArguments = (args: Array<string>): Array<string> 
 
 /**
  * The options of a command line: `--name value`, `--name=value`, or `--name` alone, which is `true`. The argument after an
- * option is its value unless it is another option. The other arguments are left out, and the last of a repeated option wins.
+ * option is its value unless it is another option. The other arguments are left out, and so is everything after `--`.
+ * @throws Error when an option is given more than once: which one counts would be a guess
  */
 export const parseCommandLineOptions = (args: Array<string>): Map<string, string | true> => {
   const options = new Map<string, string | true>();
-  for (let index = 0; index < args.length; index++) {
+  for (let index = 0; index < args.length && args[index] !== '--'; index++) {
     const argument = args[index];
     if (!argument.startsWith('--')) {
       continue;
     }
     const separator = argument.indexOf('=');
+    const name = argument.slice(2, separator === -1 ? undefined : separator);
+    if (options.has(name)) {
+      throw new Error(`Option --${name} is given more than once`);
+    }
     if (separator !== -1) {
-      options.set(argument.slice(2, separator), argument.slice(separator + 1));
+      options.set(name, argument.slice(separator + 1));
     } else if (index + 1 < args.length && !args[index + 1].startsWith('--')) {
-      options.set(argument.slice(2), args[index + 1]);
+      options.set(name, args[index + 1]);
       index++;
     } else {
-      options.set(argument.slice(2), true);
+      options.set(name, true);
     }
   }
   return options;
 };
 
+const TRUE_VALUES = ['true', '1', 'yes', 'y'];
+const FALSE_VALUES = ['false', '0', 'no', 'n'];
+
 /**
- * Parse a boolean option from various input types
+ * Whether a command line option is on: given alone or with `true`, `1`, `yes` or `y`, off when not given or with `false`,
+ * `0`, `no` or `n`
+ * @throws Error for another value: reading it as on or off would be a guess, and some options turn a protection off
  */
-export const parseBooleanOption = (value: unknown): boolean => {
-  if (typeof value === 'boolean') {
-    return value;
+export const readBooleanOption = (options: Map<string, string | true>, name: string): boolean => {
+  const value = options.get(name);
+  if (value === undefined || value === true) {
+    return value === true;
   }
-  if (typeof value === 'string') {
-    return ['true', '1', 'yes', 'y'].includes(value.toLowerCase());
+  if (TRUE_VALUES.includes(value.toLowerCase())) {
+    return true;
   }
-  if (typeof value === 'number') {
-    return value === 1;
+  if (FALSE_VALUES.includes(value.toLowerCase())) {
+    return false;
   }
-  return false;
+  throw new Error(`Option --${name} must be true or false, not "${value}"`);
+};
+
+/**
+ * The boolean options of OIBus, which the launcher passes on. Their values are checked before OIBus starts: it would stop
+ * at once, and the launcher would start it again and again.
+ */
+const OIBUS_BOOLEAN_OPTIONS = ['ignoreIpFilters', 'ignoreRemoteUpdate', 'ignoreRemoteConfig'];
+
+/**
+ * The options of the launcher: its data folder, as an absolute path, whether it only shows the versions, and whether it
+ * resets the admin user
+ * @throws Error when an option is given more than once, a boolean one with another value than true or false, or
+ * `--launcherVersion`, which the launcher gives OIBus itself
+ */
+export const readLauncherOptions = (args: Array<string>): { config: string; version: boolean; resetPassword: boolean } => {
+  const options = parseCommandLineOptions(args);
+  if (options.has('launcherVersion')) {
+    throw new Error('Option --launcherVersion is given by the launcher');
+  }
+  for (const name of OIBUS_BOOLEAN_OPTIONS) {
+    readBooleanOption(options, name);
+  }
+  const config = options.get('config');
+  return {
+    config: path.resolve(typeof config === 'string' ? config : './'),
+    version: readBooleanOption(options, 'version'),
+    // given alone, as documented, or with a value
+    resetPassword: readBooleanOption(options, 'reset-password')
+  };
 };
 
 /**
