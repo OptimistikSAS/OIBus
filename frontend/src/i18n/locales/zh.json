@@ -2344,6 +2344,9 @@
       "content-endpoint-hint": "允许外部系统通过 OIBus API（/api/content）向 North 推送文件和 JSON 内容。禁用后，这些调用将被拒绝，OIBus API 也不会作为转换器来源提供。",
       "content-endpoint-allowed-addresses": "内容端点允许的地址",
       "content-endpoint-allowed-addresses-hint": "允许推送内容的远程地址，将代替 Web 服务器的允许地址进行检查。始终允许本地连接。",
+      "content-endpoint-max-file-size": "最大文件大小",
+      "content-endpoint-max-content-size": "最大 JSON 内容大小",
+      "content-endpoint-size-hint": "更大的文件（POST /api/content/file）或 JSON 内容（POST /api/content/content）将被拒绝。修改对后续调用生效。",
       "allowed-addresses-hint": "允许访问 OIBus Web 界面和 API（内容端点除外）的远程地址。始终允许本地连接。地址可以是 IP 地址（192.168.1.10）或 CIDR 表示法的地址范围（192.168.1.0/24、fd00::/8）。",
       "protocol": "协议"
     },
@@ -4033,6 +4036,7 @@
       "s": "s",
       "hr": "hr",
       "MB": "MB",
+      "MiB": "MiB",
       "days": "天"
     },
     "tooltips": {

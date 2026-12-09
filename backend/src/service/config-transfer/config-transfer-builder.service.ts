@@ -197,7 +197,9 @@ export default class ConfigTransferBuilderService {
           allowedAddresses: engine.webServer.allowedAddresses.map(allowed => ({ ...allowed })),
           contentEndpoint: {
             enabled: engine.webServer.contentEndpoint.enabled,
-            allowedAddresses: engine.webServer.contentEndpoint.allowedAddresses.map(allowed => ({ ...allowed }))
+            allowedAddresses: engine.webServer.contentEndpoint.allowedAddresses.map(allowed => ({ ...allowed })),
+            maxFileSize: engine.webServer.contentEndpoint.maxFileSize,
+            maxContentSize: engine.webServer.contentEndpoint.maxContentSize
           }
         },
         proxyServer: {

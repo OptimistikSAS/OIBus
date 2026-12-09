@@ -51,6 +51,16 @@ Web 服务器的**允许的地址**是允许访问 OIBus Web 界面和 API（内
 内容端点有自己的**允许的地址**，即允许推送内容的系统：将代替 Web 服务器的允许地址进行检查，这样这些系统无法访问 Web
 界面，Web 界面的用户也无法推送内容。
 
+其大小限制（单位 MiB）也在此设置：
+
+- **最大文件大小**：推送到 `POST /api/content/file` 的最大文件，默认为 1024 MiB（1 GiB）。更大的文件请通过其他方式发送，例如通过
+  [Folder Scanner](../south-connectors/folder-scanner.mdx) 扫描的文件夹。
+- **最大 JSON 内容大小**：推送到 `POST /api/content/content` 的最大 JSON，默认为 20 MiB。
+
+更大的文件或 JSON 内容将被拒绝（HTTP 413）。与内容端点的其他设置一样，限制的修改对后续调用生效，无需重启 Web 服务器。
+
+推送的文件以客户端发送的名称缓存。OIBus 在缓存之前将其存储在数据文件夹的 `cache/tmp/uploads` 文件夹中，并在启动时删除其中的残留文件。
+
 ## 代理服务器 {#proxy-server}
 
 OIBus 可以充当**代理服务器**，将 HTTP(S) 请求转发到目标主机。当两个 OIBus 实例部署在不同网络中时，此功能特别有用：

@@ -5476,11 +5476,13 @@ const models: TsoaRoute.Models = {
         "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "ContentEndpointSettings": {
+    "ContentEndpointCommandDTO": {
         "dataType": "refObject",
         "properties": {
             "enabled": {"dataType":"boolean","required":true},
             "allowedAddresses": {"dataType":"array","array":{"dataType":"refObject","ref":"AllowedAddress"},"required":true},
+            "maxFileSize": {"dataType":"double"},
+            "maxContentSize": {"dataType":"double"},
         },
         "additionalProperties": false,
     },
@@ -5492,7 +5494,7 @@ const models: TsoaRoute.Models = {
             "authTokenDuration": {"ref":"AuthTokenDuration","required":true},
             "https": {"ref":"WebServerHttpsSettings"},
             "allowedAddresses": {"dataType":"array","array":{"dataType":"refObject","ref":"AllowedAddress"}},
-            "contentEndpoint": {"ref":"ContentEndpointSettings"},
+            "contentEndpoint": {"ref":"ContentEndpointCommandDTO"},
         },
         "additionalProperties": false,
     },
@@ -10954,6 +10956,17 @@ const models: TsoaRoute.Models = {
         "properties": {
             "items": {"dataType":"array","array":{"dataType":"refAlias","ref":"HistoryQueryItemCommandDTO"},"required":true},
             "errors": {"dataType":"array","array":{"dataType":"nestedObjectLiteral","nestedProperties":{"error":{"dataType":"string","required":true},"item":{"ref":"Record_string.string_","required":true}}},"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "ContentEndpointSettings": {
+        "dataType": "refObject",
+        "properties": {
+            "enabled": {"dataType":"boolean","required":true},
+            "allowedAddresses": {"dataType":"array","array":{"dataType":"refObject","ref":"AllowedAddress"},"required":true},
+            "maxFileSize": {"dataType":"double","required":true},
+            "maxContentSize": {"dataType":"double","required":true},
         },
         "additionalProperties": false,
     },

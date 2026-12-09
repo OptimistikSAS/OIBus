@@ -23,6 +23,12 @@ import { PortRedirectModalComponent } from '../../shared/port-redirect-modal/por
 import { EditEngineWebServerModalComponent } from './edit-engine-web-server-modal.component';
 
 const HTTP: EngineSettingsDTO['webServer']['https'] = { enabled: false, certificateId: null };
+const CONTENT_ENDPOINT: EngineSettingsDTO['webServer']['contentEndpoint'] = {
+  enabled: false,
+  allowedAddresses: [],
+  maxFileSize: 1024,
+  maxContentSize: 20
+};
 
 class EditEngineWebServerModalTester {
   readonly fixture = TestBed.createComponent(EditEngineWebServerModalComponent);
@@ -32,6 +38,8 @@ class EditEngineWebServerModalTester {
   readonly httpsEnabled = this.root.getByLabelText('Serve HTTPS');
   readonly certificate = this.root.getByLabelText('Certificate', { exact: true });
   readonly enableContentEndpoint = this.root.getByLabelText('Enable the content endpoints');
+  readonly maxFileSize = this.root.getByLabelText('Maximum file size');
+  readonly maxContentSize = this.root.getByLabelText('Maximum JSON content size');
   readonly addWebServerAddress = this.root.getByCss('#web-server-add');
   readonly addContentEndpointAddress = this.root.getByCss('#content-endpoint-add');
   readonly addresses = this.root.getByRole('textbox', { name: 'Address' });
@@ -42,7 +50,7 @@ class EditEngineWebServerModalTester {
 
   initialize(
     https: EngineSettingsDTO['webServer']['https'] = HTTP,
-    contentEndpoint: EngineSettingsDTO['webServer']['contentEndpoint'] = { enabled: false, allowedAddresses: [] },
+    contentEndpoint: EngineSettingsDTO['webServer']['contentEndpoint'] = CONTENT_ENDPOINT,
     allowedAddresses: EngineSettingsDTO['webServer']['allowedAddresses'] = []
   ) {
     this.fixture.componentInstance.initialize(
@@ -129,7 +137,7 @@ describe('EditEngineWebServerModalComponent', () => {
       authTokenDuration: '30d',
       https: HTTP,
       allowedAddresses: [],
-      contentEndpoint: { enabled: false, allowedAddresses: [] }
+      contentEndpoint: { enabled: false, allowedAddresses: [], maxFileSize: 1024, maxContentSize: 20 }
     });
     expect(notificationService.success).toHaveBeenCalledWith('engine.updated');
     expect(activeModal.close).toHaveBeenCalled();
@@ -138,7 +146,7 @@ describe('EditEngineWebServerModalComponent', () => {
   test('should initialize and save the content endpoint setting, keeping its allowed addresses', async () => {
     engineService.updateEngineWebServer.mockReturnValue(of({ needsRedirect: false, newPort: null, newProtocol: null }));
     const tester = new EditEngineWebServerModalTester();
-    tester.initialize(HTTP, { enabled: true, allowedAddresses: [{ address: '10.0.0.12', description: 'MES' }] });
+    tester.initialize(HTTP, { ...CONTENT_ENDPOINT, enabled: true, allowedAddresses: [{ address: '10.0.0.12', description: 'MES' }] });
 
     await expect.element(tester.enableContentEndpoint).toBeChecked();
     await expect.element(tester.addresses).toHaveValue('10.0.0.12');
@@ -151,8 +159,49 @@ describe('EditEngineWebServerModalComponent', () => {
       authTokenDuration: '1d',
       https: HTTP,
       allowedAddresses: [],
-      contentEndpoint: { enabled: false, allowedAddresses: [{ address: '10.0.0.12', description: 'MES' }] }
+      contentEndpoint: {
+        enabled: false,
+        allowedAddresses: [{ address: '10.0.0.12', description: 'MES' }],
+        maxFileSize: 1024,
+        maxContentSize: 20
+      }
     });
+  });
+
+  test('should initialize and save the size limits of the content endpoints, shown when they are enabled', async () => {
+    engineService.updateEngineWebServer.mockReturnValue(of({ needsRedirect: false, newPort: null, newProtocol: null }));
+    const tester = new EditEngineWebServerModalTester();
+    tester.initialize(HTTP, { ...CONTENT_ENDPOINT, maxFileSize: 512, maxContentSize: 50 });
+
+    await expect.element(tester.maxFileSize).not.toBeInTheDocument();
+    await expect.element(tester.maxContentSize).not.toBeInTheDocument();
+    await tester.enableContentEndpoint.click();
+    await expect.element(tester.maxFileSize).toHaveValue(512);
+    await expect.element(tester.maxContentSize).toHaveValue(50);
+    await tester.maxFileSize.fill('2048');
+    await tester.maxContentSize.fill('100');
+    await tester.saveButton.click();
+
+    expect(engineService.updateEngineWebServer).toHaveBeenCalledWith({
+      port: 2223,
+      authTokenDuration: '1d',
+      https: HTTP,
+      allowedAddresses: [],
+      contentEndpoint: { enabled: true, allowedAddresses: [], maxFileSize: 2048, maxContentSize: 100 }
+    });
+  });
+
+  test('should not save size limits of the content endpoints below 1 MiB', async () => {
+    const tester = new EditEngineWebServerModalTester();
+    tester.initialize(HTTP, { ...CONTENT_ENDPOINT, enabled: true });
+
+    await tester.maxFileSize.fill('0');
+    await tester.maxContentSize.fill('');
+    await tester.saveButton.click();
+
+    await expect.element(tester.root.getByText('This field must be at least 1')).toBeInTheDocument();
+    await expect.element(tester.root.getByText('This field is required')).toBeInTheDocument();
+    expect(engineService.updateEngineWebServer).not.toHaveBeenCalled();
   });
 
   test('should edit the addresses allowed on the web server', async () => {
@@ -178,7 +227,7 @@ describe('EditEngineWebServerModalComponent', () => {
         { address: '192.168.1.0/24', description: 'Plant' },
         { address: 'fd00::/8', description: 'IPv6 network' }
       ],
-      contentEndpoint: { enabled: false, allowedAddresses: [] }
+      contentEndpoint: { enabled: false, allowedAddresses: [], maxFileSize: 1024, maxContentSize: 20 }
     });
   });
 
@@ -221,14 +270,19 @@ describe('EditEngineWebServerModalComponent', () => {
       authTokenDuration: '1d',
       https: HTTP,
       allowedAddresses: [],
-      contentEndpoint: { enabled: true, allowedAddresses: [{ address: '10.0.0.12', description: '' }] }
+      contentEndpoint: {
+        enabled: true,
+        allowedAddresses: [{ address: '10.0.0.12', description: '' }],
+        maxFileSize: 1024,
+        maxContentSize: 20
+      }
     });
   });
 
   test('should leave out the invalid addresses of the disabled content endpoints', async () => {
     engineService.updateEngineWebServer.mockReturnValue(of({ needsRedirect: false, newPort: null, newProtocol: null }));
     const tester = new EditEngineWebServerModalTester();
-    tester.initialize(HTTP, { enabled: true, allowedAddresses: [{ address: '10.0.0.12', description: 'MES' }] });
+    tester.initialize(HTTP, { ...CONTENT_ENDPOINT, enabled: true, allowedAddresses: [{ address: '10.0.0.12', description: 'MES' }] });
 
     await tester.addContentEndpointAddress.click();
     await tester.addContentEndpointAddress.click();
@@ -241,7 +295,12 @@ describe('EditEngineWebServerModalComponent', () => {
       authTokenDuration: '1d',
       https: HTTP,
       allowedAddresses: [],
-      contentEndpoint: { enabled: false, allowedAddresses: [{ address: '10.0.0.12', description: 'MES' }] }
+      contentEndpoint: {
+        enabled: false,
+        allowedAddresses: [{ address: '10.0.0.12', description: 'MES' }],
+        maxFileSize: 1024,
+        maxContentSize: 20
+      }
     });
   });
 
@@ -269,7 +328,7 @@ describe('EditEngineWebServerModalComponent', () => {
       authTokenDuration: '1d',
       https: HTTP,
       allowedAddresses: [],
-      contentEndpoint: { enabled: false, allowedAddresses: [] }
+      contentEndpoint: { enabled: false, allowedAddresses: [], maxFileSize: 1024, maxContentSize: 20 }
     });
     expect(activeModal.close).toHaveBeenCalled();
     expect(openSpy).toHaveBeenCalledWith(PortRedirectModalComponent, { backdrop: 'static', keyboard: false });
@@ -299,7 +358,7 @@ describe('EditEngineWebServerModalComponent', () => {
       authTokenDuration: '1d',
       https: { ...HTTP, enabled: true, certificateId: testData.certificates.list[0].id },
       allowedAddresses: [],
-      contentEndpoint: { enabled: false, allowedAddresses: [] }
+      contentEndpoint: { enabled: false, allowedAddresses: [], maxFileSize: 1024, maxContentSize: 20 }
     });
     expect(redirectComponent.initialize).toHaveBeenCalledWith(2223, 'https');
   });
@@ -328,7 +387,7 @@ describe('EditEngineWebServerModalComponent', () => {
       authTokenDuration: '1d',
       https: { ...https, enabled: false },
       allowedAddresses: [],
-      contentEndpoint: { enabled: false, allowedAddresses: [] }
+      contentEndpoint: { enabled: false, allowedAddresses: [], maxFileSize: 1024, maxContentSize: 20 }
     });
   });
 

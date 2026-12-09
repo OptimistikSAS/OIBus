@@ -20,6 +20,7 @@ import {
 } from '../../../../tests/utils/migration-test-utils';
 import {
   addCertificatePurposesAndRevocation,
+  addContentEndpointLimits,
   addContentEndpointSetting,
   addDatabaseConnectionSettings,
   addEmptyIntervalStrategies,
@@ -5709,6 +5710,60 @@ describe('Entity migration v4.0.0: addMissingTransformerTimeouts', () => {
         { id: 'without-timeout', timeout: 2000 }
       ]
     );
+  });
+});
+
+describe('Entity migration v4.0.0: addContentEndpointLimits', () => {
+  const harness = createMigrationSchemaHarness({
+    buildSchema: db => buildSchemaBeforeStep(addContentEndpointLimits, db)
+  });
+  let db: Knex;
+
+  before(() => harness.before());
+  after(() => harness.after());
+
+  beforeEach(async () => {
+    await harness.beforeEach();
+    db = harness.getDb();
+    await db('engines').insert({
+      id: 'test-engine-id',
+      name: 'Test Engine',
+      port: 2223,
+      auth_token_duration: '7d',
+      log_console_level: 'silent',
+      log_file_level: 'silent',
+      log_file_max_file_size: 50,
+      log_file_number_of_files: 5,
+      log_database_level: 'silent',
+      log_loki_level: 'silent',
+      log_loki_interval: 60,
+      log_oia_level: 'silent',
+      log_oia_interval: 10,
+      proxy_enabled: 0,
+      proxy_port: 9000,
+      oibus_version: '3.9.0',
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z'
+    });
+  });
+  afterEach(() => harness.afterEach());
+
+  it('should give the content endpoints the limits they had: 1 GiB for a file, 20 MiB for a JSON body', async () => {
+    await addContentEndpointLimits(db);
+
+    assert.deepStrictEqual(
+      await db('engines').where('id', 'test-engine-id').first('content_endpoint_max_file_size', 'content_endpoint_max_content_size'),
+      { content_endpoint_max_file_size: 1024, content_endpoint_max_content_size: 20 }
+    );
+  });
+
+  it('should drop the columns on down', async () => {
+    await runStepsFrom(addContentEndpointLimits, db);
+    await down(db);
+
+    const columns = await columnNames(db, 'engines');
+    assert.ok(!columns.includes('content_endpoint_max_file_size'));
+    assert.ok(!columns.includes('content_endpoint_max_content_size'));
   });
 });
 

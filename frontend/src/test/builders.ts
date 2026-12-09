@@ -121,7 +121,7 @@ export function buildEngineSettings(overrides: Partial<EngineSettingsDTO> = {}):
       authTokenDuration: '7d',
       https: { enabled: false, certificateId: null },
       allowedAddresses: [],
-      contentEndpoint: { enabled: false, allowedAddresses: [] }
+      contentEndpoint: { enabled: false, allowedAddresses: [], maxFileSize: 1024, maxContentSize: 20 }
     },
     proxyServer: {
       enabled: true,

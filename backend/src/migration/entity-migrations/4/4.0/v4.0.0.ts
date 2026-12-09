@@ -163,7 +163,8 @@ export const STEPS: Array<(knex: Knex) => Promise<void>> = [
   addMetricsRetention,
   replaceMaxNumberOfLogsByLogRetention,
   addUserTheme,
-  addMissingTransformerTimeouts
+  addMissingTransformerTimeouts,
+  addContentEndpointLimits
 ];
 
 export async function up(knex: Knex): Promise<void> {
@@ -184,6 +185,7 @@ export async function up(knex: Knex): Promise<void> {
  * is enabled.
  */
 export async function down(knex: Knex): Promise<void> {
+  await dropColumns(knex, ENGINES_TABLE, ['content_endpoint_max_file_size', 'content_endpoint_max_content_size']);
   await knex.schema.alterTable(REGISTRATIONS_TABLE, table => {
     table.boolean('accept_unauthorized').defaultTo(false);
   });
@@ -2496,6 +2498,17 @@ export async function addUserTheme(knex: Knex): Promise<void> {
  */
 export async function addMissingTransformerTimeouts(knex: Knex): Promise<void> {
   await knex(TRANSFORMERS_TABLE).where('type', 'custom').whereNull('timeout').update({ timeout: 2000 });
+}
+
+/**
+ * The size limits of the content endpoints become settings, in MiB, starting with the values they had: 1 GiB for an
+ * uploaded file, 20 MiB for a JSON body.
+ */
+export async function addContentEndpointLimits(knex: Knex): Promise<void> {
+  await knex.schema.alterTable(ENGINES_TABLE, t => {
+    t.integer('content_endpoint_max_file_size').notNullable().defaultTo(1024);
+    t.integer('content_endpoint_max_content_size').notNullable().defaultTo(20);
+  });
 }
 
 /** Name of the certificate imported in the store for the OPC UA connectors */
