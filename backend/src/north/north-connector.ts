@@ -864,6 +864,17 @@ export default abstract class NorthConnector<T extends NorthSettings> {
     await this.updateCacheAndEnforceSizes(updateCommand);
   }
 
+  /** Remove the content errored or archived for longer than its retention duration, in hours (0: kept forever). */
+  async removeExpiredCacheContent(errorRetentionDuration: number, archiveRetentionDuration: number): Promise<void> {
+    await this.cacheService.removeExpiredContent('error', errorRetentionDuration);
+    await this.cacheService.removeExpiredContent('archive', archiveRetentionDuration);
+  }
+
+  /** Close the cache for good, before its folder is removed: it is never opened again. */
+  disposeCache(): void {
+    this.cacheService.dispose();
+  }
+
   /**
    * Release transport resources and stop the cache's debounce timers.
    * Subclasses MAY override to close their HTTP client / socket / session;

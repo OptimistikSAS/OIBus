@@ -474,6 +474,15 @@ export default class HistoryQuery {
     await this.north.updateCacheContent(updateCommand);
   }
 
+  async removeExpiredCacheContent(errorRetentionDuration: number, archiveRetentionDuration: number): Promise<void> {
+    await this.north.removeExpiredCacheContent(errorRetentionDuration, archiveRetentionDuration);
+  }
+
+  /** Close the north cache for good, before its folder is removed: it is never opened again. */
+  disposeCache(): void {
+    this.north.disposeCache();
+  }
+
   private computeCurrentProgress(data: {
     currentIntervalStart: Instant;
     currentIntervalEnd: Instant;

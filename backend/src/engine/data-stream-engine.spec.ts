@@ -405,6 +405,8 @@ describe('DataStreamEngine', () => {
       await engine.deleteNorth(testData.north.list[0]);
 
       assert.strictEqual(spyStop.mock.calls.length, 1);
+      // Closed for good before its folder is removed
+      assert.strictEqual(mockedNorth1.disposeCache.mock.calls.length, 1);
       assert.strictEqual(mocks.north.deleteNorthCache.mock.calls.length, 1);
       assert.strictEqual(northConnectorMetricsService.destroy.mock.calls.length, 1);
       assert.throws(() => engine.getNorth(testData.north.list[0].id));
@@ -778,6 +780,8 @@ describe('DataStreamEngine', () => {
       await engine.deleteHistoryQuery(config);
 
       assert.strictEqual(spyStop.mock.calls.length, 1);
+      // Closed for good before its folder is removed
+      assert.strictEqual(mockedHistoryQuery1.disposeCache.mock.calls.length, 1);
       assert.strictEqual(mocks.history.deleteHistoryQueryCache.mock.calls.length, 1);
       assert.strictEqual(historyQueryMetricsService.destroy.mock.calls.length, 1);
       assert.throws(() => engine.getHistoryQuery(config.id));
@@ -1112,6 +1116,22 @@ describe('DataStreamEngine', () => {
       await engine.updateCacheContent('history', testData.historyQueries.list[0].id, cmd);
       assert.strictEqual(mockedHistoryQuery1.updateCacheContent.mock.calls.length, 1);
       assert.deepStrictEqual(mockedHistoryQuery1.updateCacheContent.mock.calls[0].arguments, [cmd]);
+    });
+
+    it('should remove the expired cache content (North)', async () => {
+      await engine.removeExpiredCacheContent('north', testData.north.list[0].id, 1, 2);
+      assert.deepStrictEqual(
+        mockedNorth1.removeExpiredCacheContent.mock.calls.map(c => c.arguments),
+        [[1, 2]]
+      );
+    });
+
+    it('should remove the expired cache content (History)', async () => {
+      await engine.removeExpiredCacheContent('history', testData.historyQueries.list[0].id, 3, 4);
+      assert.deepStrictEqual(
+        mockedHistoryQuery1.removeExpiredCacheContent.mock.calls.map(c => c.arguments),
+        [[3, 4]]
+      );
     });
   });
 

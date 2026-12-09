@@ -50,11 +50,11 @@ Configurez le moment où les données sont envoyées à l'application cible :
 
 Contrôlez la transmission des données pour éviter de surcharger la cible ou le réseau :
 
-| Paramètre                                  | Description                                                                                                                                                         | Exemple de valeur |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| **Délai minimum entre deux transmissions** | Temps (en millisecondes) à attendre entre les transmissions.                                                                                                        | `1000`            |
-| **Nombre maximal d'éléments**              | Nombre maximum d'éléments envoyés dans une seule transmission.                                                                                                      | `10000`           |
-| **Taille maximale de stockage**            | Taille maximale (en Mo) pour le cache + les erreurs + l'archive. Les données excédentaires sont supprimées une fois la limite atteinte. `0` signifie aucune limite. | `1000`            |
+| Paramètre                                  | Description                                                                                                                                                          | Exemple de valeur |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| **Délai minimum entre deux transmissions** | Temps (en millisecondes) à attendre entre les transmissions.                                                                                                         | `1000`            |
+| **Nombre maximal d'éléments**              | Nombre maximum d'éléments envoyés dans une seule transmission. `0` signifie aucune limite. Les contenus en cache sont regroupés dans une transmission jusqu'à 32 Mo. | `10000`           |
+| **Taille maximale de stockage**            | Taille maximale (en Mo) pour le cache + les erreurs + l'archive. Les données excédentaires sont supprimées une fois la limite atteinte. `0` signifie aucune limite.  | `1000`            |
 
 ### Erreurs {#errors}
 
@@ -79,10 +79,6 @@ OIBus enregistre l'empreinte SHA-256 de chaque contenu mis en cache, et la véri
 fusionner avec d'autres contenus en cache. Un contenu modifié depuis sa mise en cache (erreur disque, troncature après une
 coupure de courant, modification manuelle) est déplacé immédiatement vers le dossier d'erreurs, sans nouvelle tentative,
 et une erreur est journalisée. Le contenu mis en cache par une version sans ce contrôle n'est pas vérifié.
-
-Au démarrage, un contenu en cache dont les métadonnées sont illisibles est reconstruit à partir de son contenu et déplacé
-vers le dossier d'erreurs, pour être vérifié avant d'être renvoyé. Les contenus en erreur et archivés sont reconstruits sur
-place.
 :::
 
 ### Archive {#archive}
