@@ -36,7 +36,7 @@ export function generateSettingsInterfaces() {
 export function generateSettingsInterfacesForConnectorType(connectorType: ConnectorType) {
   const manifests = listFiles(`./src/${connectorType.toLowerCase()}`)
     .filter(file => file.endsWith('manifest.ts'))
-    .map(file => file.replace('./src', '.').replace('.ts', '.js'));
+    .map(file => file.replace('./src', '.').replace(/\.ts$/, ''));
 
   const settingsTypesToGenerate: TypeGenerationDescription = {
     imports: new Set<string>(),
@@ -64,7 +64,7 @@ export function generateSettingsInterfacesForConnectorType(connectorType: Connec
 export function generateSettingsInterfacesForTransformers() {
   const manifests = listFiles(`./src/transformers`)
     .filter(file => file.endsWith('manifest.ts'))
-    .map(file => file.replace('./src', '.').replace('.ts', '.js'));
+    .map(file => file.replace('./src', '.').replace(/\.ts$/, ''));
 
   const settingsTypesToGenerate: TypeGenerationDescription = {
     imports: new Set<string>(),
@@ -486,9 +486,7 @@ export interface Enums {
 
 // Only auto-run when invoked directly as a script, not when imported as a module in tests.
 export function runAsMain(): boolean {
-  const isMain =
-    process.argv[1] != null &&
-    (process.argv[1].endsWith('settings-interface.generator.ts') || process.argv[1].endsWith('settings-interface.generator.js'));
+  const isMain = process.argv[1] != null && process.argv[1].endsWith('settings-interface.generator.ts');
   if (isMain) {
     try {
       generateSettingsInterfaces();

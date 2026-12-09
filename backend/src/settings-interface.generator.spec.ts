@@ -575,7 +575,7 @@ describe('settings-interface.generator', () => {
   // (covers the `for (const manifestPath of manifests) { require(...) }`
   // loop body, which is never exercised when the src dirs are empty)
   //
-  // `require('./<x>/manifest.js')` inside settings-interface.generator.ts resolves
+  // `require('./<x>/manifest')` inside settings-interface.generator.ts resolves
   // relative to *that module's own location* (backend/src/), not to process.cwd() — so a
   // fake manifest file placed only under a temp cwd would never actually be found. To make
   // the require genuinely succeed we drop a small, uniquely-named fixture folder directly
@@ -738,7 +738,7 @@ describe('settings-interface.generator', () => {
 
     it('returns true and triggers generation when invoked as the main script', async () => {
       const original = process.argv[1];
-      process.argv[1] = '/some/path/settings-interface.generator.js';
+      process.argv[1] = '/some/path/settings-interface.generator.ts';
       process.chdir(tmpDir);
       try {
         assert.equal(runAsMain(), true);
