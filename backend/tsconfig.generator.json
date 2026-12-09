@@ -1,8 +1,0 @@
-{
-  "extends": "./tsconfig.json",
-  "compilerOptions": {
-    "outDir": "./dist/interface-generator"
-  },
-  "files": ["src/index.ts", "src/@types/database-drivers.d.ts", "src/settings-interface.generator.ts"],
-  "exclude": ["./**/*.spec.ts"]
-}
