@@ -8,13 +8,14 @@ import { map } from 'rxjs';
 
 import { CertificateDTO } from '@oibus/shared/api/certificate.model';
 import { EngineSettingsDTO } from '@oibus/shared/api/engine.model';
-import { AuthTokenDuration } from '@oibus/shared/domain/engine.model';
+import { AuthTokenDuration, CONTENT_ENDPOINT_MAX_CONTENT_SIZE, CONTENT_ENDPOINT_MAX_FILE_SIZE } from '@oibus/shared/domain/engine.model';
 
 import { CertificateCreator } from '../../certificates/certificate-creator.service';
 import { CertificateService } from '../../services/certificate.service';
 import { EngineService } from '../../services/engine.service';
 import { OI_FORM_VALIDATION_DIRECTIVES } from '../../shared/form/form-validation-directives';
 import { SelectOrCreateComponent } from '../../shared/form/select-or-create/select-or-create.component';
+import { positiveInteger } from '../../shared/form/validators';
 import { ModalService } from '../../shared/modal.service';
 import { NotificationService } from '../../shared/notification.service';
 import { PortRedirectModalComponent } from '../../shared/port-redirect-modal/port-redirect-modal.component';
@@ -77,8 +78,14 @@ export class EditEngineWebServerModalComponent {
     contentEndpointEnabled: [false as boolean],
     contentEndpointAllowedAddresses: allowedAddressesForm(this.fb),
     // In MiB
-    contentEndpointMaxFileSize: [1024 as number | null, [Validators.required, Validators.min(1)]],
-    contentEndpointMaxContentSize: [20 as number | null, [Validators.required, Validators.min(1)]]
+    contentEndpointMaxFileSize: [
+      1024 as number | null,
+      [Validators.required, positiveInteger, Validators.max(CONTENT_ENDPOINT_MAX_FILE_SIZE)]
+    ],
+    contentEndpointMaxContentSize: [
+      20 as number | null,
+      [Validators.required, positiveInteger, Validators.max(CONTENT_ENDPOINT_MAX_CONTENT_SIZE)]
+    ]
   });
 
   /** Signals of the controls showing fields, for the template (the form is also patched by `initialize()`) */

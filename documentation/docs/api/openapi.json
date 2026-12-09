@@ -24403,13 +24403,13 @@
 					"maxFileSize": {
 						"type": "number",
 						"format": "double",
-						"description": "The largest file accepted by `POST /api/content/file`, in MiB. When omitted (callers predating this setting), the\ncurrent one is kept.",
+						"description": "The largest file accepted by `POST /api/content/file`, in MiB, from 1 to 1048576 (1 TiB). When omitted (callers\npredating this setting), the current one is kept.",
 						"example": 1024
 					},
 					"maxContentSize": {
 						"type": "number",
 						"format": "double",
-						"description": "The largest JSON body accepted by `POST /api/content/content`, in MiB. When omitted (callers predating this setting),\nthe current one is kept.",
+						"description": "The largest JSON body accepted by `POST /api/content/content`, in MiB, from 1 to 256. When omitted (callers predating\nthis setting), the current one is kept.",
 						"example": 20
 					}
 				},
@@ -50368,13 +50368,13 @@
 					"maxFileSize": {
 						"type": "number",
 						"format": "double",
-						"description": "The largest file accepted by `POST /api/content/file`, in MiB. A larger file is rejected (413).",
+						"description": "The largest file accepted by `POST /api/content/file`, in MiB (at most `CONTENT_ENDPOINT_MAX_FILE_SIZE`). A larger\nfile is rejected (413).",
 						"example": 1024
 					},
 					"maxContentSize": {
 						"type": "number",
 						"format": "double",
-						"description": "The largest JSON body accepted by `POST /api/content/content`, in MiB. A larger body is rejected (413).",
+						"description": "The largest JSON body accepted by `POST /api/content/content`, in MiB (at most `CONTENT_ENDPOINT_MAX_CONTENT_SIZE`).\nA larger body is rejected (413).",
 						"example": 20
 					}
 				},

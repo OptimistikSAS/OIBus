@@ -91,6 +91,17 @@ export function validRegex(control: AbstractControl): { invalidRegex: true } | n
 }
 
 /**
+ * Validator to check that a number is a positive integer (an empty value is left to `Validators.required`)
+ */
+export function positiveInteger(control: AbstractControl): { invalidPositiveInteger: true } | null {
+  const value = control.value;
+  if (value === null || value === undefined || value === '') {
+    return null;
+  }
+  return Number.isInteger(value) && value > 0 ? null : { invalidPositiveInteger: true };
+}
+
+/**
  * Validator to check if a string is a validjson
  * Returns
  * - null if the string is valid

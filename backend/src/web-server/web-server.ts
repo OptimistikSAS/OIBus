@@ -236,24 +236,15 @@ export default class WebServer {
     // CORS middleware
     this.app.use(this.setupCors());
 
-    // The JSON body sent to the content endpoint has the size limit of the settings: parsed first, it is not parsed again
-    // by the body parsers of the rest of the API
-    this.app.use('/api/content/content', (req, res, next) => this.contentBodyParser(req, res, next));
-
-    // Body parser for Express
-    this.app.use(
-      bodyParser.json({
-        limit: '20mb',
-        strict: true
-      })
-    );
-    this.app.use(
-      bodyParser.text({
-        limit: '20mb'
-      })
-    );
-    this.app.use(express.json({ limit: '20mb' }));
-    this.app.use(express.urlencoded({ extended: true, limit: '20mb' }));
+    // Body parser for Express. The content endpoints read their body once authenticated, with their own limits (see below)
+    for (const parser of [
+      bodyParser.json({ limit: '20mb', strict: true }),
+      bodyParser.text({ limit: '20mb' }),
+      express.json({ limit: '20mb' }),
+      express.urlencoded({ extended: true, limit: '20mb' })
+    ]) {
+      this.app.use((req, res, next) => (isContentEndpoint(req.path) ? next() : parser(req, res, next)));
+    }
 
     // Create a function to check if a path is an API route
     const isApiRoute = (path: string) => {
@@ -298,6 +289,10 @@ export default class WebServer {
       }
       return next();
     });
+
+    // The JSON body sent to the content endpoint is read once the request is authenticated, with the size limit of the
+    // settings. Another type of body is not read: the endpoint rejects it
+    this.app.use('/api/content/content', (req, res, next) => this.contentBodyParser(req, res, next));
 
     // Routes
     // The file sent to the content endpoint has the size limit of the settings, the other uploads a fixed one
@@ -525,6 +520,9 @@ const toAllowLists = (settings: EngineSettings['webServer']): { webServer: Addre
   webServer: new AddressAllowList(settings.allowedAddresses.map(allowed => allowed.address)),
   contentEndpoint: new AddressAllowList(settings.contentEndpoint.allowedAddresses.map(allowed => allowed.address))
 });
+
+/** The content endpoints, as `app.use('/api/content', …)` matches them */
+const isContentEndpoint = (path: string): boolean => path === '/api/content' || path.startsWith('/api/content/');
 
 const toContentBodyParser = (settings: EngineSettings['webServer']): express.RequestHandler =>
   bodyParser.json({ limit: settings.contentEndpoint.maxContentSize * MEBIBYTE, strict: true });
