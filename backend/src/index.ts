@@ -420,6 +420,8 @@ export async function bootstrap(): Promise<void> {
     configTransferService,
     configImportService,
     ignoreIpFilters,
+    // In the data folder rather than the temporary folder of the system, which other users can read and may be held in memory
+    path.resolve(CACHE_FOLDER, 'tmp', 'uploads'),
     loggerService.createChildLogger('internal', 'web-server')
   );
   await server.init();

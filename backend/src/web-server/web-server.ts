@@ -1,4 +1,4 @@
-import os from 'node:os';
+import fs from 'node:fs';
 import * as Http from 'http';
 import * as Https from 'https';
 import path from 'path';
@@ -42,6 +42,7 @@ import authMiddleware from './middlewares/auth.middleware';
 import AuthenticationLimiter from './middlewares/authentication-limiter';
 import { createInjectServicesMiddleware } from './middlewares/services.middleware';
 import { RegisterRoutes } from './routes';
+import { createUploadMiddleware, MAX_UPLOAD_FILE_SIZE } from './upload';
 
 // Endpoints that never require authentication: liveness/status checks used by monitoring
 // tools and load balancers before any credentials could be presented.
@@ -87,6 +88,7 @@ export default class WebServer {
   private readonly configTransferService: ConfigTransferService;
   private readonly configImportService: ConfigImportService;
   private readonly ignoreIpFilters: boolean;
+  private readonly uploadFolder: string;
 
   constructor(
     settings: EngineSettings['webServer'],
@@ -108,6 +110,7 @@ export default class WebServer {
     configTransferService: ConfigTransferService,
     configImportService: ConfigImportService,
     ignoreIpFilters: boolean,
+    uploadFolder: string,
     logger: ILogger
   ) {
     this.auditService = auditService;
@@ -128,6 +131,7 @@ export default class WebServer {
     this.configTransferService = configTransferService;
     this.configImportService = configImportService;
     this.ignoreIpFilters = ignoreIpFilters;
+    this.uploadFolder = uploadFolder;
     this._settings = settings;
     this._logger = logger;
     this.allowLists = toAllowLists(settings);
@@ -290,8 +294,16 @@ export default class WebServer {
     });
 
     // Routes
+    this.removeLeftoverUploads();
     this.setupRoutes(this.app);
     this.app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
+      if (err instanceof multer.MulterError) {
+        // An upload rejected by multer: too large (413), or not what the endpoint expects (400)
+        if (err.code === 'LIMIT_FILE_SIZE') {
+          return res.status(413).json({ message: `The file is larger than the limit of ${MAX_UPLOAD_FILE_SIZE} bytes` });
+        }
+        return res.status(400).json({ message: err.message });
+      }
       if (err instanceof NotFoundError) {
         // Not Found Error trigger by OIBus at the service layer if an entity is not found
         return res.status(404).json({ error: err.message });
@@ -385,26 +397,19 @@ export default class WebServer {
   }
 
   private setupRoutes(app: Express): void {
-    // 1. Configure Disk Storage
-    const storage = multer.diskStorage({
-      destination: (req, file, cb) => {
-        // Save to the operating system's default temporary directory
-        cb(null, os.tmpdir());
-      },
-      filename: (req, file, cb) => {
-        // Create a unique filename to prevent collisions if 2 users upload files with the same name
-        cb(null, file.originalname);
-      }
-    });
-    RegisterRoutes(app, {
-      multer: multer({
-        storage,
-        limits: {
-          fieldNameSize: 255
-          // any other multer config
-        }
-      })
-    });
+    RegisterRoutes(app, { multer: createUploadMiddleware(this.uploadFolder) });
+  }
+
+  /**
+   * Remove the uploads left by a previous run: an upload is removed once its request is handled, unless OIBus stopped
+   * meanwhile.
+   */
+  private removeLeftoverUploads(): void {
+    try {
+      fs.rmSync(this.uploadFolder, { recursive: true, force: true });
+    } catch (error: unknown) {
+      this.logger.warn(`Could not remove the uploads left in "${this.uploadFolder}": ${(error as Error).message}`);
+    }
   }
 
   private handle404(req: express.Request, res: express.Response): void {

@@ -152,6 +152,9 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
 - **Windows installer**: the OIBus services and processes are stopped before the files are replaced on upgrade, and
   the installer waits for the service to run before reporting a failure.
 - **Logs**: an error of a log transport no longer stops OIBus.
+- **Uploads**: two files of the same name uploaded at once (to the [content endpoint](./engine/engine-settings.mdx#content-endpoints)
+  or to import items, a configuration or a certificate) no longer overwrite each other. An uploaded file is limited to
+  1 GiB, and is stored in the data folder instead of the temporary folder of the system.
 - **Launcher**: `oibus-launcher --reset-password --config <data folder>` resets the password of the admin user, as
   documented, instead of starting OIBus.
 
