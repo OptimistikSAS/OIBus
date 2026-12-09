@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import nodeFs, { type ReadStream, type WriteStream } from 'node:fs';
 import fs from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import streamPromises from 'node:stream/promises';
 import { after, afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
@@ -17,7 +16,7 @@ import testData from '../../tests/utils/test-data';
 import { buildNorthEntity, createMock, type Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type NorthFileWriterClass from './north-file-writer';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 const readStream = {} as ReadStream;
 const metadata = (contentFile: string, contentSize = 1234): CacheMetadata => ({

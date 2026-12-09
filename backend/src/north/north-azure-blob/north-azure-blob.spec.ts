@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import type { ReadStream } from 'node:fs';
-import { createRequire } from 'node:module';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import type { BlobServiceClient, BlockBlobClient, ContainerClient } from '@azure/storage-blob';
@@ -18,7 +17,7 @@ import testData from '../../tests/utils/test-data';
 import { buildNorthEntity, createMock, type Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type NorthAzureBlobClass from './north-azure-blob';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 // The stream is only handed to the (mocked) Azure clients
 const readStream = {} as ReadStream;

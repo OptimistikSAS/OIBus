@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { before, beforeEach, describe, it } from 'node:test';
 
 import { ConfigurationWorkflowCommandDTO, WorkflowPreviewResultDTO } from '../../../shared/model/api/configuration-workflow.model';
@@ -15,7 +14,7 @@ import { createMock, createMockServices, fixTsoaModuleResolution, Mocked, reload
 import { CustomExpressRequest } from '../express';
 import type { ConfigurationWorkflowController as ConfigurationWorkflowControllerShape } from './configuration-workflow.controller';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 let ConfigurationWorkflowController: typeof ConfigurationWorkflowControllerShape;
 

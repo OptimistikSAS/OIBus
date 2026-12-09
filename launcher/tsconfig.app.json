@@ -1,8 +1,7 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "outDir": "./dist",
-    "module": "CommonJS"
+    "outDir": "./dist"
   },
   "files": [
     "src/index.ts",

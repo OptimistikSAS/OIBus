@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
@@ -24,7 +23,7 @@ import testData from '../../tests/utils/test-data';
 import { createMock, type Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type SouthSftpClass from './south-sftp';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 interface SftpCallbacks {
   error?: (error: unknown) => void;

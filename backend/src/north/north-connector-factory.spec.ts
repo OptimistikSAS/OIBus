@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
@@ -15,7 +14,7 @@ import PinoLogger from '../tests/__mocks__/service/logger/logger.mock';
 import { buildNorthEntity, createMock, mockModule, reloadModule } from '../tests/utils/test-utils';
 import type * as NorthConnectorFactory from './north-connector-factory';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 describe('North Connector Factory', () => {
   const certificateService = createMock<CertificateService>();

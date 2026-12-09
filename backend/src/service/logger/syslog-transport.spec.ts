@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import os from 'node:os';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import { reloadModule } from '../../tests/utils/test-utils';
 import type { SyslogTransportOptions } from './syslog-transport';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 type CreateTransport = (opts: SyslogTransportOptions) => Promise<unknown>;
 type ToSyslogField = (value: string | undefined | null) => string;

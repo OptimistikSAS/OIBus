@@ -4,14 +4,13 @@
  * never starts real databases, HTTP servers, or connectivity.
  */
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
 import LoggerMock from './tests/__mocks__/service/logger/logger.mock';
 import { flushPromises, mockModule, reloadModule } from './tests/utils/test-utils';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 interface IndexModule {
   bootstrap: () => Promise<void>;

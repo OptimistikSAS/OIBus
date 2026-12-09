@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { before, beforeEach, describe, it, mock } from 'node:test';
 
 import { ChangePasswordCommand, UserCommandDTO } from '../../../shared/model/api/user.model';
@@ -12,7 +11,7 @@ import { createMock, createMockServices, fixTsoaModuleResolution, Mocked, mockMo
 import { CustomExpressRequest } from '../express';
 import type { UserController as UserControllerShape } from './user.controller';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 let mockUserServiceModule: Record<string, ReturnType<typeof mock.fn>>;
 let UserController: typeof UserControllerShape;

@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { ReadStream } from 'node:fs';
-import { createRequire } from 'node:module';
 import { PassThrough, Readable } from 'node:stream';
 import zlib from 'node:zlib';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
@@ -20,7 +19,7 @@ import testData from '../../tests/utils/test-data';
 import { assertContains, buildNorthEntity, createMock, type Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type NorthOIAnalyticsClass from './north-oianalytics';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 const toReadStream = (stream: Readable) => stream as ReadStream;
 const fileStreamOf = (content: string) => toReadStream(Readable.from([Buffer.from(content)]));

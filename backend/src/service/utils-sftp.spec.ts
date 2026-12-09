@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { createRequire } from 'node:module';
 import { before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import type SftpClient from 'ssh2-sftp-client';
@@ -15,7 +14,7 @@ import type CertificateService from './certificate.service';
 import ServerIdentityVerifier from './server-identity-verifier';
 import type * as UtilsSftp from './utils-sftp';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 /** A host key in the SSH wire format: the length of the key type, the key type, then the key */
 const sshHostKey = (keyType: string): Buffer => {

@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { before, beforeEach, describe, it, mock } from 'node:test';
 
 import { ScanModeCommandDTO, ValidatedCronExpression } from '../../../shared/model/api/scan-mode.model';
@@ -11,7 +10,7 @@ import { createMock, createMockServices, fixTsoaModuleResolution, Mocked, mockMo
 import { CustomExpressRequest } from '../express';
 import type { ScanModeController as ScanModeControllerShape } from './scan-mode.controller';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 let mockScanModeServiceModule: Record<string, ReturnType<typeof mock.fn>>;
 let ScanModeController: typeof ScanModeControllerShape;

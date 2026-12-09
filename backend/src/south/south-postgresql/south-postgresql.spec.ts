@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import { DateTime } from 'luxon';
@@ -25,7 +24,7 @@ import testData from '../../tests/utils/test-data';
 import { createMock, flushPromises, type Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type SouthPostgreSQLClass from './south-postgresql';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 // Error messages handled by the test function
 // With the expected error messages to throw

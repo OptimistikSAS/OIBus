@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import type { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
@@ -9,7 +8,7 @@ import type { SouthExplore } from '../south/south-interface';
 import { createMock, flushPromises, mockModule, reloadModule } from '../tests/utils/test-utils';
 import type SouthExploreSessionManagerType from './south-explore-session-manager';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 // Mocked module exports: the same object for the whole file, its function is replaced before each test
 const utilsExports = { generateRandomId: (): string => '' };

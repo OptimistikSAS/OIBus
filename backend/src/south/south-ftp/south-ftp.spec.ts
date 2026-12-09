@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import type { Writable } from 'node:stream';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
@@ -19,7 +18,7 @@ import testData from '../../tests/utils/test-data';
 import { createMock, type Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type SouthFtpClass from './south-ftp';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 const buildItem = (id: string, settings: Partial<SouthFTPItemSettings>): SouthConnectorItemEntity<SouthFTPItemSettings> => ({
   id,
