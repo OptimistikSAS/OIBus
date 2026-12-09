@@ -5,6 +5,12 @@ import reactHooksPlugin from 'eslint-plugin-react-hooks';
 import prettierConfig from 'eslint-config-prettier';
 import * as mdx from 'eslint-plugin-mdx';
 import prettierPlugin from 'eslint-plugin-prettier';
+import { createRequire } from 'node:module';
+
+// eslint-plugin-react does not support ESLint 10 yet (its peer dependency stops at ESLint 9): its version detection
+// ('detect'), react/jsx-filename-extension and react/forward-ref-uses-ref call context methods ESLint 10 removed. The
+// React version is given instead, as installed; do not enable those two rules before a release supports ESLint 10
+const { version: reactVersion } = createRequire(import.meta.url)('react/package.json');
 
 export default [
   // Base ESLint recommended config
@@ -46,7 +52,7 @@ export default [
     },
     settings: {
       react: {
-        version: 'detect'
+        version: reactVersion
       }
     }
   },
