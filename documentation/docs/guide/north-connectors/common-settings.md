@@ -66,11 +66,18 @@ Manage how OIBus handles transmission failures:
 | **Number of retry**                     | Number of retry attempts before moving failed data to the error folder.        | `3`           |
 | **Retention duration for errored data** | Duration (in hours) to retain errored data. Set to `0` to retain indefinitely. | `72`          |
 
+The failed attempts of a content are kept in the cache, so a content that keeps failing reaches the error folder even if
+OIBus restarts in between. Moving a content back to the cache from the cache explorer gives it all its retries again.
+The cache explorer shows the failed attempts of each content waiting to be sent and the error of the last one, why each
+content of the error folder is there, and the transformer that produced each content.
+
 :::tip Retryable Send
 Some North connectors, such as the [OIAnalytics North Connector](./oianalytics.md), will **indefinitely retry** sending
 data for specific errors, even after the retry count is exceeded. This covers network failures as well as certain HTTP
 error responses (e.g. authentication or rate-limiting errors) that are expected to resolve once the underlying issue —
-a misconfigured API key, a temporary outage — is fixed, rather than moving the data to the error folder.
+a misconfigured API key, a temporary outage — is fixed, rather than moving the data to the error folder. These
+failures are not counted as failed attempts: once their cause is fixed, a content failing for another reason still gets
+all its retries.
 :::
 
 :::note Integrity check

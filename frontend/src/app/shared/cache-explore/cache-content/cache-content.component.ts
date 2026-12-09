@@ -7,7 +7,7 @@ import { switchMap } from 'rxjs';
 
 import { CacheOperation } from '@oibus/shared/api/engine.model';
 import { createPageFromArray } from '@oibus/shared/common/types';
-import { CacheMetadata, DataFolderType } from '@oibus/shared/domain/engine.model';
+import { CacheContentEntry, CacheMetadata, DataFolderType } from '@oibus/shared/domain/engine.model';
 
 import { DatetimePipe } from '../../datetime.pipe';
 import { FileSizePipe } from '../../file-size.pipe';
@@ -44,7 +44,9 @@ const enum ColumnSortState {
 })
 export class CacheContentComponent {
   readonly cacheType = input.required<DataFolderType>();
-  readonly cacheContentFiles = input.required<Array<{ filename: string; metadata: CacheMetadata }>>();
+  readonly cacheContentFiles = input.required<Array<CacheContentEntry>>();
+  // The names of the transformers of the contents, by id: a transformer no longer known is shown by its id
+  readonly transformerNames = input<ReadonlyMap<string, string>>(new Map());
   readonly size = input.required<number>();
   readonly state = input.required<ObservableState>();
   readonly operation = output<CacheOperation>();
@@ -136,6 +138,10 @@ export class CacheContentComponent {
       }
       return newSet;
     });
+  }
+
+  transformerLabel(transformerId: string | null): string {
+    return transformerId ? (this.transformerNames().get(transformerId) ?? transformerId) : '';
   }
 
   // --- Sorting Logic ---

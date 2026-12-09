@@ -104,7 +104,11 @@ const cacheSearchResult: CacheSearchResult = {
         numberOfElement: 1,
         createdAt: testData.constants.dates.DATE_1,
         contentType: 'record-list'
-      }
+      },
+      attempts: 0,
+      lastAttemptAt: null,
+      errorReason: null,
+      transformerId: null
     }
   ],
   error: [],

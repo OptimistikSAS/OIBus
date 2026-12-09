@@ -12,6 +12,7 @@ import { provideI18nTesting } from '../../../i18n/mock-i18n';
 import testData from '../../../test/test-data';
 import { createMock, MockObject, stubRoute } from '../../../test/vitest-create-mock';
 import { HistoryQueryService } from '../../services/history-query.service';
+import { TransformerService } from '../../services/transformer.service';
 import { FileContentModalComponent } from '../../shared/cache-explore/cache-content/file-content-modal/file-content-modal.component';
 import { CacheExploreComponent } from '../../shared/cache-explore/cache-explore.component';
 import { provideCurrentUser } from '../../shared/current-user-testing';
@@ -53,10 +54,13 @@ const cacheContent: CacheSearchResult = {
 describe('ExploreHistoryCacheComponent', () => {
   let historyQueryService: MockObject<HistoryQueryService>;
   let notificationService: MockObject<NotificationService>;
+  let transformerService: MockObject<TransformerService>;
 
   beforeEach(() => {
     historyQueryService = createMock(HistoryQueryService);
     notificationService = createMock(NotificationService);
+    transformerService = createMock(TransformerService);
+    transformerService.list.mockReturnValue(of(testData.transformers.customList));
     historyQueryService.findById.mockReturnValue(of(historyQuery));
     historyQueryService.searchCacheContent.mockReturnValue(of(cacheContent));
 
@@ -67,7 +71,8 @@ describe('ExploreHistoryCacheComponent', () => {
         provideModalTesting(),
         { provide: ActivatedRoute, useValue: stubRoute({ params: { historyQueryId: historyQuery.id } }) },
         { provide: HistoryQueryService, useValue: historyQueryService },
-        { provide: NotificationService, useValue: notificationService }
+        { provide: NotificationService, useValue: notificationService },
+        { provide: TransformerService, useValue: transformerService }
       ]
     });
   });
@@ -92,6 +97,36 @@ describe('ExploreHistoryCacheComponent', () => {
       maxNumberOfFilesReturned: 50
     });
     await expect.element(tester.cacheExplore).toBeInTheDocument();
+  });
+
+  test('should show the name of the transformer of each cached content', async () => {
+    const [transformer] = testData.transformers.customList;
+    historyQueryService.searchCacheContent.mockReturnValue(
+      of({
+        ...cacheContent,
+        cache: [
+          {
+            filename: 'file1',
+            metadata: {
+              contentFile: 'file1.json',
+              contentSize: 10,
+              numberOfElement: 1,
+              createdAt: '2023-01-01T10:00:00.000Z',
+              contentType: 'any'
+            },
+            attempts: 0,
+            lastAttemptAt: null,
+            errorReason: null,
+            transformerId: transformer.id
+          }
+        ]
+      })
+    );
+    const tester = new ExploreHistoryCacheComponentTester();
+
+    await tester.searchButton.click();
+
+    await expect.element(tester.root.getByCss('#cache td.transformer')).toHaveTextContent(transformer.name);
   });
 
   test('should not search when the form is invalid', async () => {

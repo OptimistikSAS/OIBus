@@ -5,17 +5,12 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 
 import { CacheOperation } from '@oibus/shared/api/engine.model';
-import { CacheMetadata, DataFolderType } from '@oibus/shared/domain/engine.model';
+import { CacheContentEntry, DataFolderType } from '@oibus/shared/domain/engine.model';
 
 import { provideI18nTesting } from '../../../../i18n/mock-i18n';
 import { provideCurrentUser } from '../../current-user-testing';
 import { ObservableState } from '../../save-button/save-button.component';
 import { CacheContentComponent } from './cache-content.component';
-
-interface CacheFile {
-  filename: string;
-  metadata: CacheMetadata;
-}
 
 @Component({
   selector: 'oi-test-cache-content-component',
@@ -23,6 +18,7 @@ interface CacheFile {
     <oi-cache-content
       [cacheType]="cacheType()"
       [cacheContentFiles]="files()"
+      [transformerNames]="transformerNames"
       [size]="size()"
       (operation)="operations.set([...operations(), $event])"
       [state]="state"
@@ -33,8 +29,9 @@ interface CacheFile {
 })
 class TestComponent {
   readonly cacheType = signal<DataFolderType>('cache');
-  readonly files = signal<Array<CacheFile>>([]);
+  readonly files = signal<Array<CacheContentEntry>>([]);
   readonly size = signal(0);
+  readonly transformerNames = new Map([['transformer-1', 'JSON to CSV']]);
   readonly state = new ObservableState();
   readonly operations = signal<Array<CacheOperation>>([]);
 }
@@ -46,6 +43,10 @@ class CacheContentComponentTester {
   readonly title = this.root.getByCss('.oi-section-title');
   readonly rows = this.root.getByCss('tbody tr');
   readonly filenames = this.root.getByCss('tbody td.filename');
+  readonly transformers = this.root.getByCss('tbody td.transformer');
+  readonly attempts = this.root.getByCss('tbody td.attempts');
+  readonly errorReasons = this.root.getByCss('tbody td.error-reason');
+  readonly headers = this.root.getByCss('thead th');
   readonly emptyContainer = this.root.getByCss('.oi-grey-container');
   readonly selectAllButton = this.root.getByRole('button', { name: 'Select all' });
   readonly unselectAllButton = this.root.getByRole('button', { name: 'Unselect all' });
@@ -70,14 +71,18 @@ class CacheContentComponentTester {
   }
 }
 
-function cacheFile(index: number, contentFile: string, contentSize: number, createdAt: string): CacheFile {
+function cacheFile(index: number, contentFile: string, contentSize: number, createdAt: string): CacheContentEntry {
   return {
     filename: `file-${index}.json`,
-    metadata: { contentFile, contentSize, numberOfElement: 1, createdAt, contentType: 'file' }
+    metadata: { contentFile, contentSize, numberOfElement: 1, createdAt, contentType: 'file' },
+    attempts: 0,
+    lastAttemptAt: null,
+    errorReason: null,
+    transformerId: null
   };
 }
 
-const files: Array<CacheFile> = [
+const files: Array<CacheContentEntry> = [
   cacheFile(1, 'b.csv', 300, '2024-01-01T10:00:00.000Z'),
   cacheFile(2, 'c.csv', 100, '2024-01-03T10:00:00.000Z'),
   cacheFile(3, 'a.csv', 200, '2024-01-02T10:00:00.000Z')
@@ -114,6 +119,37 @@ describe('CacheContentComponent', () => {
     await tester.expectFilenames(['c.csv', 'a.csv', 'b.csv']);
     await expect.element(tester.rows.nth(0)).toMatchTextContent(/100 B/);
     await expect.element(tester.pages).not.toBeInTheDocument();
+  });
+
+  test('should display the transformer and the failed attempts of the files in cache', async () => {
+    tester.host.files.set([
+      { ...files[0], transformerId: 'transformer-1', attempts: 2, lastAttemptAt: '2024-01-04T10:00:00.000Z', errorReason: 'HTTP 413' },
+      { ...files[1], transformerId: 'removed-transformer' },
+      files[2]
+    ]);
+
+    await tester.expectFilenames(['c.csv', 'a.csv', 'b.csv']);
+    expect(tester.headers.elements().map(header => header.textContent?.trim())).toEqual([
+      '',
+      'Creation date',
+      'Filename',
+      'Size',
+      'Transformer',
+      'Failed attempts',
+      ''
+    ]);
+    expect(tester.transformers.elements().map(cell => cell.textContent?.trim())).toEqual(['removed-transformer', '', 'JSON to CSV']);
+    expect(tester.attempts.elements().map(cell => cell.textContent?.trim())).toEqual(['0', '0', '2']);
+    await expect.element(tester.errorReasons).toHaveLength(0);
+  });
+
+  test('should display why the files are in error', async () => {
+    tester.host.cacheType.set('error');
+    tester.host.files.set([{ ...files[0], attempts: 4, errorReason: 'HTTP 413' }, files[1]]);
+
+    await tester.expectFilenames(['c.csv', 'b.csv']);
+    expect(tester.errorReasons.elements().map(cell => cell.textContent?.trim())).toEqual(['', 'HTTP 413']);
+    await expect.element(tester.attempts).toHaveLength(0);
   });
 
   test('should paginate the files', async () => {
