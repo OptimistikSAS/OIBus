@@ -31,7 +31,7 @@ export const passwordFingerprint = (hashedPassword: string): string =>
  * shown around the form (the current user is answered before)
  */
 const isAllowedBeforePasswordChange = (req: Request, userId: string): boolean =>
-  (req.method === 'GET' && req.path === '/api/engine/info') || (req.method === 'POST' && req.path === `/api/users/${userId}/password`);
+  (req.method === 'GET' && req.path === '/api/engine/info') || (req.method === 'POST' && req.path === `/internal/api/users/${userId}/password`);
 
 /** The sign-in of the web UI, which exchanges the credentials for a token, and its current user: internal API */
 const AUTHENTICATION_PATH = '/internal/api/users/authentication';

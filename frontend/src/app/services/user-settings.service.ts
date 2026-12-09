@@ -3,7 +3,8 @@ import { inject, Service } from '@angular/core';
 
 import { Observable } from 'rxjs';
 
-import { ChangePasswordCommand, UserCommandDTO, UserDTO } from '@oibus/shared/api/user.model';
+import { UserCommandDTO } from '@oibus/shared/api/user.model';
+import { ChangePasswordCommand, UserDTO } from '@oibus/shared/internal/user.model';
 
 @Service()
 export class UserSettingsService {
@@ -15,10 +16,10 @@ export class UserSettingsService {
   }
 
   update(userId: string, command: UserCommandDTO): Observable<void> {
-    return this.http.put<void>(`/api/users/${userId}`, command);
+    return this.http.put<void>(`/internal/api/users/${userId}`, command);
   }
 
   updatePassword(userId: string, command: ChangePasswordCommand): Observable<void> {
-    return this.http.post<void>(`/api/users/${userId}/password`, command);
+    return this.http.post<void>(`/internal/api/users/${userId}/password`, command);
   }
 }

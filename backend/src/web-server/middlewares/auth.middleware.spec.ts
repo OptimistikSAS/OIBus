@@ -207,14 +207,14 @@ describe('authMiddleware', () => {
     });
 
     it('should refuse to change the password of another user', async () => {
-      const { res } = await run('/api/users/other/password', { authorization: bearerHeader('token') }, undefined, {}, 'POST');
+      const { res } = await run('/internal/api/users/other/password', { authorization: bearerHeader('token') }, undefined, {}, 'POST');
 
       assert.strictEqual(res.status.mock.calls[0].arguments[0], 403);
       assert.strictEqual(mockNext.mock.calls.length, 0);
     });
 
     it('should let a user who must change their password change it', async () => {
-      await run('/api/users/u1/password', { authorization: bearerHeader('token') }, undefined, {}, 'POST');
+      await run('/internal/api/users/u1/password', { authorization: bearerHeader('token') }, undefined, {}, 'POST');
 
       assert.strictEqual(mockNext.mock.calls.length, 1);
     });

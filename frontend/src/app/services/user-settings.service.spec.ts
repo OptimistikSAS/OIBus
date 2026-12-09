@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
-import { ChangePasswordCommand } from '@oibus/shared/api/user.model';
+import { ChangePasswordCommand } from '@oibus/shared/internal/user.model';
 
 import { expectHttp } from '../../test/http-testing';
 import testData from '../../test/test-data';
@@ -39,7 +39,12 @@ describe('UserSettingsService', () => {
   test('should update the user settings', async () => {
     const command = testData.users.command;
 
-    const result = await expectHttp(http, service.update('id1', command), { method: 'PUT', url: '/api/users/id1' }, { body: command });
+    const result = await expectHttp(
+      http,
+      service.update('id1', command),
+      { method: 'PUT', url: '/internal/api/users/id1' },
+      { body: command }
+    );
 
     expect(result).toBeNull();
   });
@@ -50,7 +55,7 @@ describe('UserSettingsService', () => {
     const result = await expectHttp(
       http,
       service.updatePassword('id1', command),
-      { method: 'POST', url: '/api/users/id1/password' },
+      { method: 'POST', url: '/internal/api/users/id1/password' },
       { body: command }
     );
 

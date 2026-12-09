@@ -3,8 +3,8 @@ import { inject, Service } from '@angular/core';
 
 import { catchError, Observable, of, shareReplay, switchMap } from 'rxjs';
 
-import { UserDTO } from '@oibus/shared/api/user.model';
 import { Timezone } from '@oibus/shared/common/types';
+import { UserDTO } from '@oibus/shared/internal/user.model';
 
 import { ignoreErrorIfStatusIs } from './error-interceptor.service';
 import { WindowService } from './window.service';

@@ -5,8 +5,9 @@ import { NgbActiveModal, NgbTypeahead } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { firstValueFrom, Observable, of, switchMap, tap, timer } from 'rxjs';
 
-import { UserCommandDTO, UserDTO } from '@oibus/shared/api/user.model';
+import { UserCommandDTO } from '@oibus/shared/api/user.model';
 import { Language, LANGUAGES, Theme, THEMES, Timezone } from '@oibus/shared/common/types';
+import { UserDTO } from '@oibus/shared/internal/user.model';
 
 import { UserSettingsService } from '../../services/user-settings.service';
 import { CurrentUserService } from '../../shared/current-user.service';

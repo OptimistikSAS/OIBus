@@ -49,10 +49,6 @@
         "description": "Endpoints for searching the logs"
       },
       {
-        "name": "Users",
-        "description": "Endpoints for managing user accounts and authentication"
-      },
-      {
         "name": "OIAnalytics Registration",
         "description": "Endpoints for managing the registration of OIBus to OIAnalytics"
       },

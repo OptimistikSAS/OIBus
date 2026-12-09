@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
 import { OIBusInfo } from '@oibus/shared/api/engine.model';
-import { UserDTO } from '@oibus/shared/api/user.model';
+import { UserDTO } from '@oibus/shared/internal/user.model';
 
 import { provideI18nTesting } from '../../i18n/mock-i18n';
 import { EmptyRouteComponent } from '../../test/empty-route.component';
