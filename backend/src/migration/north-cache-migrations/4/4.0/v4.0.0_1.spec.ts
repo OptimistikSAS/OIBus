@@ -238,6 +238,7 @@ describe('North cache migration v4.0.0_1', () => {
 
     await migrate('north-n1');
 
+    // In the order of their state (cache, error, archive), then of their creation
     const entries = await readEntries('north-n1');
     const contentTime = (filename: string) => entries.find(entry => entry.id.endsWith(filename))!.createdAt;
     assert.deepStrictEqual(
@@ -275,7 +276,7 @@ describe('North cache migration v4.0.0_1', () => {
           numberOfElement: 0,
           contentHash: null
         }
-      ].sort((a, b) => a.id.localeCompare(b.id) || 0)
+      ]
     );
     assert.match(
       entries.find(entry => entry.id.endsWith('values000001'))!.errorReason!,
