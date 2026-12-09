@@ -802,6 +802,12 @@ export interface CacheMetadataDataSource {
   name: string;
 }
 
+/** The most entries a search of the cache returns per folder, whatever it asks: they are read at once and sent together */
+export const MAX_CACHE_SEARCH_RESULTS = 10_000;
+
+/** The most entries of a folder a search of the cache counts in its totals: the count reads every row it counts */
+export const MAX_CACHE_SEARCH_TOTAL = 100_000;
+
 /**
  * Parameters for searching the cache.
  */
@@ -825,7 +831,8 @@ export interface CacheSearchParam {
   nameContains: string | undefined;
 
   /**
-   * The maximum number of file to return. Default to 0, meaning no limit
+   * The maximum number of files to return per folder, at most 10,000 (also when 0 or missing)
+   * @example 1000
    */
   maxNumberOfFilesReturned: number;
 }
@@ -872,6 +879,26 @@ export interface CacheSearchResult {
   error: Array<CacheContentEntry>;
   archive: Array<CacheContentEntry>;
   cache: Array<CacheContentEntry>;
+  /**
+   * The number of entries of each folder the search matches, including those not returned beyond the limit, counted up to
+   * 100,000: a total of 100,000 means at least as many
+   */
+  totals: CacheSearchTotals;
+}
+
+export interface CacheSearchTotals {
+  /**
+   * @example 12000
+   */
+  cache: number;
+  /**
+   * @example 0
+   */
+  error: number;
+  /**
+   * @example 0
+   */
+  archive: number;
 }
 
 /** A content of the cache of a North connector, as shown in its cache explorer */

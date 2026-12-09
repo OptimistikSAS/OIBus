@@ -4100,6 +4100,7 @@
     },
     "snapshot-warning": "The displayed data is a snapshot from {{ snapshotDate }}. The state of the cache may have changed in OIBus since the search.",
     "unsaved-changes": "You have unsaved changes.",
+    "not-shown": "{{ count }} more recent contents match the search but are not shown. Narrow the search to see them.",
     "save-changes": "Save changes",
     "discard-changes": "Discard changes",
     "cache-updated": "Cache updated",

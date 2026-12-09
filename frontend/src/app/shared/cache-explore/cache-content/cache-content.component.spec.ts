@@ -20,6 +20,8 @@ import { CacheContentComponent } from './cache-content.component';
       [cacheContentFiles]="files()"
       [transformerNames]="transformerNames"
       [size]="size()"
+      [notShown]="notShown()"
+      [notShownAtLeast]="notShownAtLeast()"
       (operation)="operations.set([...operations(), $event])"
       [state]="state"
     />
@@ -31,6 +33,8 @@ class TestComponent {
   readonly cacheType = signal<DataFolderType>('cache');
   readonly files = signal<Array<CacheContentEntry>>([]);
   readonly size = signal(0);
+  readonly notShown = signal(0);
+  readonly notShownAtLeast = signal(false);
   readonly transformerNames = new Map([['transformer-1', 'JSON to CSV']]);
   readonly state = new ObservableState();
   readonly operations = signal<Array<CacheOperation>>([]);
@@ -56,6 +60,7 @@ class CacheContentComponentTester {
   readonly sortByName = this.root.getByRole('button', { name: 'Filename' });
   readonly sortBySize = this.root.getByRole('button', { name: 'Size' });
   readonly pages = this.root.getByRole('navigation');
+  readonly notShown = this.root.getByCss('#not-shown');
 
   checkbox(filename: string) {
     return this.root.getByRole('checkbox', { name: filename });
@@ -119,6 +124,21 @@ describe('CacheContentComponent', () => {
     await tester.expectFilenames(['c.csv', 'a.csv', 'b.csv']);
     await expect.element(tester.rows.nth(0)).toMatchTextContent(/100 B/);
     await expect.element(tester.pages).not.toBeInTheDocument();
+  });
+
+  test('should say how many contents are not shown', async () => {
+    tester.host.files.set(files);
+    await expect.element(tester.notShown).not.toBeInTheDocument();
+
+    tester.host.notShown.set(12000);
+
+    await expect
+      .element(tester.notShown)
+      .toHaveTextContent('12,000 more recent contents match the search but are not shown. Narrow the search to see them.');
+
+    tester.host.notShownAtLeast.set(true);
+
+    await expect.element(tester.notShown).toMatchTextContent(/^12,000\+ more recent contents/);
   });
 
   test('should display the transformer and the failed attempts of the files in cache', async () => {

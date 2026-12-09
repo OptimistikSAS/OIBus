@@ -366,7 +366,14 @@ const updateHistoryCacheCommand = buildCommand<OIBusUpdateHistoryCacheContentCom
   historyQueryId: 'historyId1',
   commandContent: cacheUpdate
 });
-const cacheSearchResult: CacheSearchResult = { searchDate: FAKE_NOW, metrics: testData.north.metrics, error: [], archive: [], cache: [] };
+const cacheSearchResult: CacheSearchResult = {
+  searchDate: FAKE_NOW,
+  metrics: testData.north.metrics,
+  error: [],
+  archive: [],
+  cache: [],
+  totals: { cache: 0, error: 0, archive: 0 }
+};
 const cacheFileContent: FileCacheContent = {
   content: 'content',
   contentFilename: 'my_file.txt',

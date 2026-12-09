@@ -45,7 +45,15 @@
                   class="form-label"
                   translate="explore-cache.search.max-number-of-files-returned"
                 ></label>
-                <input type="number" class="form-control" id="max-number-of-files-returned" formControlName="maxNumberOfFilesReturned" />
+                <input
+                  type="number"
+                  class="form-control"
+                  id="max-number-of-files-returned"
+                  formControlName="maxNumberOfFilesReturned"
+                  min="1"
+                  [max]="maxNumberOfFiles"
+                />
+                <val-errors controlName="maxNumberOfFilesReturned" />
               </div>
             </div>
             <div class="d-flex justify-content-end mt-3">

@@ -3328,6 +3328,7 @@
     },
     "snapshot-warning": "Les données affichées correspondent à un instantané du {{ snapshotDate }}. L'état du cache a pu changer dans OIBus depuis la recherche.",
     "unsaved-changes": "Vous avez des modifications non enregistrées.",
+    "not-shown": "{{ count }} contenus plus récents correspondent à la recherche mais ne sont pas affichés. Affinez la recherche pour les voir.",
     "save-changes": "Enregistrer les modifications",
     "discard-changes": "Annuler les modifications",
     "cache-updated": "Cache mis à jour",

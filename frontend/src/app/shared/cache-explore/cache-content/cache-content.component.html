@@ -11,6 +11,16 @@
     </h5>
   </div>
 
+  @if (notShown() > 0) {
+    <p class="not-shown" id="not-shown">
+      <i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i>
+      <span
+        translate="explore-cache.not-shown"
+        [translateParams]="{ count: (notShown() | number) + (notShownAtLeast() ? '+' : '') }"
+      ></span>
+    </p>
+  }
+
   @if (files.length !== 0) {
     <!-- Selection controls, and the actions on the selected files -->
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">

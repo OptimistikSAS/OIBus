@@ -10,6 +10,7 @@ import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 import Database from 'better-sqlite3';
 
 import type { CacheContentUpdateCommand } from '../../../shared/model/domain/engine.model';
+import { MAX_CACHE_SEARCH_RESULTS, MAX_CACHE_SEARCH_TOTAL } from '../../../shared/model/domain/engine.model';
 
 import { migrateNorthCache } from '../../migration/migration-service';
 import type { CacheSize } from '../../model/engine.model';
@@ -871,6 +872,36 @@ describe('CacheService', () => {
         limited.cache.map(entry => entry.filename),
         [first.filename]
       );
+      // The totals count the entries matched beyond the limit
+      assert.deepStrictEqual(limited.totals, { cache: 2, error: 0, archive: 1 });
+      assert.deepStrictEqual(result.totals, { cache: 1, error: 0, archive: 1 });
+      assert.deepStrictEqual(byName.totals, { cache: 1, error: 0, archive: 0 });
+    });
+
+    it('should cap the number of entries returned per folder', async () => {
+      const searchMock = mock.method(service['store'], 'search');
+      for (const maxNumberOfFilesReturned of [0, Number.NaN, 50_000, 10_000, 5, 2.5]) {
+        await service.searchCacheContent({ ...allEntries, maxNumberOfFilesReturned });
+      }
+
+      const limits = searchMock.mock.calls.filter((_, i) => i % 3 === 0).map(call => call.arguments[1].limit);
+      assert.deepStrictEqual(limits, [10_000, 10_000, 10_000, 10_000, 5, 2]);
+      assert.strictEqual(MAX_CACHE_SEARCH_RESULTS, 10_000);
+    });
+
+    it('should count the entries of each folder up to a maximum', async () => {
+      const countMock = mock.method(service['store'], 'countSearch');
+      await service.searchCacheContent(allEntries);
+
+      assert.deepStrictEqual(
+        countMock.mock.calls.map(call => [call.arguments[0], call.arguments[2]]),
+        [
+          ['cache', MAX_CACHE_SEARCH_TOTAL],
+          ['error', MAX_CACHE_SEARCH_TOTAL],
+          ['archive', MAX_CACHE_SEARCH_TOTAL]
+        ]
+      );
+      assert.strictEqual(MAX_CACHE_SEARCH_TOTAL, 100_000);
     });
 
     it('should read the content of an entry', async () => {

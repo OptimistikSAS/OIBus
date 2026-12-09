@@ -275,6 +275,31 @@ describe('CacheMetadataStore', () => {
     assert.deepStrictEqual(ids(store.search('error', { ...all, nameContains: 'def' })), ['defzzz']);
   });
 
+  it('should count the entries of a state a search matches, whatever its limit', () => {
+    store.insert(entry('abcDEF', { createdAt: 1 }));
+    store.insert(entry('xyz', { createdAt: 2 }));
+    store.insert(entry('defghi', { createdAt: 3 }));
+    store.insert(entry('defzzz', { createdAt: 4, state: 'error' }));
+    const all = { nameContains: null, createdFrom: null, createdTo: null, limit: 1 };
+
+    assert.strictEqual(store.countSearch('cache', all, 10), 3);
+    assert.strictEqual(store.countSearch('cache', { ...all, nameContains: 'Def' }, 10), 2);
+    assert.strictEqual(store.countSearch('cache', { ...all, createdFrom: 2, createdTo: 2 }, 10), 1);
+    assert.strictEqual(store.countSearch('error', all, 10), 1);
+    assert.strictEqual(store.countSearch('archive', all, 10), 0);
+    // Counted up to a maximum
+    assert.strictEqual(store.countSearch('cache', all, 2), 2);
+  });
+
+  it('should search the entries by the name of their content file', () => {
+    store.insert(entry('id1', { contentFile: 'sub/Data.csv', createdAt: 1 }));
+    store.insert(entry('id2', { contentFile: 'other.csv', createdAt: 2 }));
+    const search = { nameContains: 'data', createdFrom: null, createdTo: null, limit: 0 };
+
+    assert.deepStrictEqual(ids(store.search('cache', search)), ['id1']);
+    assert.strictEqual(store.countSearch('cache', search, 10), 1);
+  });
+
   it('should generate ids that sort in creation order', () => {
     mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
     try {

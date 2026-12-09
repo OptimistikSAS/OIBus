@@ -19,7 +19,7 @@ export function createCacheServiceMock(): Mocked<CacheService> {
     cacheIsEmpty: () => true,
     cacheIsFull: () => false,
     getCacheContentSizes: () => ({ cache: 0, error: 0, archive: 0 }),
-    searchCacheContent: async () => ({ searchDate: '', error: [], archive: [], cache: [] }),
+    searchCacheContent: async () => ({ searchDate: '', error: [], archive: [], cache: [], totals: { cache: 0, error: 0, archive: 0 } }),
     cacheFolder: 'cache',
     cacheSizeEventEmitter: new TypedEventEmitter<CacheSizeEvents>()
   });

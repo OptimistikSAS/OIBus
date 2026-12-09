@@ -77,7 +77,8 @@ const cacheSearchResult: CacheSearchResult = {
     }
   ],
   error: [],
-  archive: []
+  archive: [],
+  totals: { cache: 0, error: 0, archive: 0 }
 };
 const fileCacheContent: FileCacheContent = {
   content: '{}',
