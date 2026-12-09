@@ -168,6 +168,28 @@ describe('NorthConnector', () => {
     assert.strictEqual(mockListener.mock.calls[0].arguments[0], 512);
   });
 
+  it('should not add its listeners twice when started again without a stop', async () => {
+    // A north disabled at startup is started again when enabled
+    north.connectorConfiguration = { ...north.connectorConfiguration, enabled: false };
+    await north.start();
+    north.connectorConfiguration = { ...north.connectorConfiguration, enabled: true };
+    await north.start();
+    const cacheSizeListener = mock.fn();
+    const cacheContentSizeListener = mock.fn();
+    north.metricsEvent.on('cache-size', cacheSizeListener);
+    north.metricsEvent.on('cache-content-size', cacheContentSizeListener);
+    const runMock = mock.fn(async (_taskDescription: { id: string; name: string }) => undefined);
+    north.run = runMock;
+
+    cacheService.cacheSizeEventEmitter.emit('cache-size', { cache: 1, error: 2, archive: 3 });
+    cacheService.cacheSizeEventEmitter.emit('cache-content-size', 512);
+    north.addTaskToQueue({ id: testData.scanMode.list[0].id, name: testData.scanMode.list[0].name });
+
+    assert.strictEqual(cacheSizeListener.mock.calls.length, 1);
+    assert.strictEqual(cacheContentSizeListener.mock.calls.length, 1);
+    assert.strictEqual(runMock.mock.calls.length, 1);
+  });
+
   it('should add to queue when the triggered scan mode matches the configured trigger scan mode', async () => {
     const addTaskToQueueMock = mock.fn((_taskDescription: { id: string; name: string }) => undefined);
     north.addTaskToQueue = addTaskToQueueMock;
@@ -380,6 +402,8 @@ describe('NorthConnector', () => {
     assert.ok(logged(logger.info, `"${testData.north.list[0].name}" (${testData.north.list[0].id}) disconnected`));
     // Not stopping: a lost connection
     assert.deepStrictEqual(disconnectListener.mock.calls[0].arguments, [{ expected: false }]);
+    // The cache keeps running for the reconnection: only stop() stops it
+    assert.strictEqual(cacheService.stop.mock.calls.length, 0);
   });
 
   it('should properly stop', async () => {
@@ -388,7 +412,19 @@ describe('NorthConnector', () => {
     await north.stop();
     assert.ok(logged(logger.debug, `Stopping "${testData.north.list[0].name}" (${testData.north.list[0].id})...`));
     assert.strictEqual(disconnectMock.mock.calls.length, 1);
+    assert.strictEqual(cacheService.stop.mock.calls.length, 1);
     assert.ok(logged(logger.info, `"${testData.north.list[0].name}" stopped`));
+  });
+
+  it('should stop the cache even when the disconnection fails', async () => {
+    north.disconnect = mock.fn(async () => {
+      throw new Error('disconnect error');
+    });
+
+    await assert.rejects(north.stop(), /disconnect error/);
+
+    assert.strictEqual(cacheService.stop.mock.calls.length, 1);
+    assert.strictEqual(north['stopping'], false);
   });
 
   it('should properly stop with running task', async () => {
@@ -406,6 +442,7 @@ describe('NorthConnector', () => {
     assert.ok(logged(logger.debug, `Stopping "${testData.north.list[0].name}" (${testData.north.list[0].id})...`));
     assert.ok(logged(logger.debug, 'Waiting for task to finish'));
     assert.strictEqual(disconnectMock.mock.calls.length, 0);
+    assert.strictEqual(cacheService.stop.mock.calls.length, 0);
 
     north.run({ id: 'trigger1', name: 'Another trigger' });
     assert.ok(logged(logger.debug, 'Task "Another trigger" not run because the connector is stopping or a run is already in progress'));
@@ -413,6 +450,7 @@ describe('NorthConnector', () => {
     resolvePromise();
     await flushPromises();
     assert.strictEqual(disconnectMock.mock.calls.length, 1);
+    assert.strictEqual(cacheService.stop.mock.calls.length, 1);
     assert.ok(logged(logger.info, `"${testData.north.list[0].name}" stopped`));
   });
 

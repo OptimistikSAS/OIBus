@@ -10,12 +10,13 @@ import type { CacheMetadata } from '../../../shared/model/domain/engine.model';
 import type { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
 
 import type { NorthConnectorEntity } from '../../model/north-connector.model';
+import type CacheService from '../../service/cache/cache.service';
 import type CertificateService from '../../service/certificate.service';
 import type * as Utils from '../../service/utils';
 import { createCacheServiceMock } from '../../tests/__mocks__/service/cache/cache-service.mock';
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
 import testData from '../../tests/utils/test-data';
-import { buildNorthEntity, createMock, type Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
+import { buildNorthEntity, createMock, flushPromises, type Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type { OIBusMQTTValue } from '../../transformers/connector-types.model';
 import type NorthMQTTClass from './north-mqtt';
 
@@ -46,6 +47,7 @@ const values: Array<OIBusMQTTValue> = [
 describe('NorthMQTT', () => {
   let NorthMQTT: typeof NorthMQTTClass;
   let north: NorthMQTTClass;
+  let cacheService: Mocked<CacheService>;
   let certificateService: Mocked<CertificateService>;
   let configuration: NorthConnectorEntity<NorthMQTTSettings>;
   let logger: PinoLogger;
@@ -104,7 +106,8 @@ describe('NorthMQTT', () => {
       trustedCertificateId: null
     });
     certificateService = createMock<CertificateService>();
-    north = new NorthMQTT(configuration, createCacheServiceMock(), certificateService);
+    cacheService = createCacheServiceMock();
+    north = new NorthMQTT(configuration, cacheService, certificateService);
   });
 
   afterEach(() => {
@@ -197,6 +200,38 @@ describe('NorthMQTT', () => {
 
     assert.ok(logger.debug.mock.calls.some(c => c.arguments[0] === 'MQTT Client closed unintentionally'));
     assert.strictEqual(disconnectMock.mock.calls.length, 1);
+  });
+
+  it('should keep the cache running when the connection is lost and reconnected', async () => {
+    const cacheSizeListener = mock.fn();
+    const cacheContentSizeListener = mock.fn();
+    north.metricsEvent.on('cache-size', cacheSizeListener);
+    north.metricsEvent.on('cache-content-size', cacheContentSizeListener);
+    await north.start();
+
+    mqttClient.emit('close');
+    await flushPromises();
+    mock.timers.tick(configuration.settings.reconnectPeriod);
+    await flushPromises();
+
+    assert.strictEqual(connectAsync.mock.calls.length, 2);
+    // Started once and never stopped (a stop clears its sweep and its listeners): its size events still reach the north metrics
+    assert.strictEqual(cacheService.start.mock.calls.length, 1);
+    assert.strictEqual(cacheService.stop.mock.calls.length, 0);
+    const cacheSize = { cache: 1, error: 2, archive: 3 };
+    cacheService.cacheSizeEventEmitter.emit('cache-size', cacheSize);
+    cacheService.cacheSizeEventEmitter.emit('cache-content-size', 4);
+    assert.deepStrictEqual(
+      cacheSizeListener.mock.calls.map(c => c.arguments),
+      [[cacheSize]]
+    );
+    assert.deepStrictEqual(
+      cacheContentSizeListener.mock.calls.map(c => c.arguments),
+      [[4]]
+    );
+
+    await north.stop();
+    assert.strictEqual(cacheService.stop.mock.calls.length, 1);
   });
 
   it('should handle intentional close event', async () => {
