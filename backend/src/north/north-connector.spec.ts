@@ -455,6 +455,22 @@ describe('NorthConnector', () => {
     assert.deepStrictEqual(cacheService.updateCacheContent.mock.calls[0].arguments[0], updateCommand);
   });
 
+  it('should remove the expired content of the error and archive folders', async () => {
+    await north.removeExpiredCacheContent(1, 2);
+    assert.deepStrictEqual(
+      cacheService.removeExpiredContent.mock.calls.map(c => c.arguments),
+      [
+        ['error', 1],
+        ['archive', 2]
+      ]
+    );
+  });
+
+  it('should dispose of the cache', () => {
+    north.disposeCache();
+    assert.strictEqual(cacheService.dispose.mock.calls.length, 1);
+  });
+
   it('should refresh logger on refreshLogger()', async () => {
     const refreshedLogger = new PinoLogger();
     const createChildLogger = mock.method(loggerService, 'createChildLogger', () => refreshedLogger);

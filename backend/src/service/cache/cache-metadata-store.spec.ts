@@ -1,0 +1,229 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, it, mock } from 'node:test';
+
+import type { CacheEntry } from './cache-metadata-store';
+import CacheMetadataStore, { CACHE_DATABASE_FILE, generateCacheEntryId } from './cache-metadata-store';
+
+const entry = (id: string, overrides: Partial<CacheEntry> = {}): CacheEntry => ({
+  id,
+  state: 'cache',
+  contentFile: `${id}.json`,
+  contentSize: 100,
+  contentHash: `sha256:${id}`,
+  contentType: 'time-values',
+  numberOfElement: 10,
+  createdAt: 1_000,
+  stateChangedAt: 1_000,
+  dataSourceId: null,
+  dataSourceName: null,
+  errorReason: null,
+  ...overrides
+});
+
+const ids = (entries: Array<CacheEntry>): Array<string> => entries.map(e => e.id);
+
+describe('CacheMetadataStore', () => {
+  let folder: string;
+  let store: CacheMetadataStore;
+
+  beforeEach(async () => {
+    folder = await fs.mkdtemp(path.join(os.tmpdir(), 'oibus-cache-store-'));
+    store = new CacheMetadataStore(path.join(folder, CACHE_DATABASE_FILE));
+  });
+
+  afterEach(async () => {
+    store.close();
+    await fs.rm(folder, { recursive: true, force: true });
+  });
+
+  it('should keep its rows when the database is opened again', () => {
+    store.insert(entry('a', { dataSourceId: 'south1', dataSourceName: 'South 1', errorReason: null }));
+    store.close();
+    store = new CacheMetadataStore(path.join(folder, CACHE_DATABASE_FILE));
+
+    assert.deepStrictEqual(store.get('a'), entry('a', { dataSourceId: 'south1', dataSourceName: 'South 1' }));
+    assert.strictEqual(store.exists('a'), true);
+    assert.strictEqual(store.get('unknown'), null);
+    assert.strictEqual(store.exists('unknown'), false);
+  });
+
+  it('should refuse two entries with the same id', () => {
+    store.insert(entry('a'));
+    assert.throws(() => store.insert(entry('a')), /UNIQUE constraint failed/);
+  });
+
+  it('should compute the totals of each state, raw files apart', () => {
+    assert.deepStrictEqual(store.totals(), {
+      cache: { count: 0, size: 0, elements: 0, rawFiles: 0 },
+      error: { count: 0, size: 0, elements: 0, rawFiles: 0 },
+      archive: { count: 0, size: 0, elements: 0, rawFiles: 0 }
+    });
+
+    store.insert(entry('a', { contentSize: 10, numberOfElement: 3 }));
+    store.insert(entry('b', { contentSize: 20, numberOfElement: 4 }));
+    store.insert(entry('c', { contentSize: 30, contentType: 'file', numberOfElement: 0 }));
+    store.insert(entry('d', { state: 'error', contentSize: 40, numberOfElement: 5 }));
+    store.insert(entry('e', { state: 'archive', contentSize: 50, contentType: 'file', numberOfElement: 0 }));
+
+    assert.deepStrictEqual(store.totals(), {
+      cache: { count: 3, size: 60, elements: 7, rawFiles: 1 },
+      error: { count: 1, size: 40, elements: 5, rawFiles: 0 },
+      archive: { count: 1, size: 50, elements: 0, rawFiles: 1 }
+    });
+  });
+
+  it('should return the oldest entry of a state, by creation time then id', () => {
+    assert.strictEqual(store.oldest('cache'), null);
+    store.insert(entry('b', { createdAt: 2 }));
+    store.insert(entry('c', { createdAt: 1 }));
+    store.insert(entry('a', { createdAt: 1 }));
+    store.insert(entry('z', { createdAt: 0, state: 'error' }));
+
+    assert.strictEqual(store.oldest('cache')!.id, 'a');
+    assert.strictEqual(store.oldest('error')!.id, 'z');
+    assert.strictEqual(store.oldest('archive'), null);
+  });
+
+  describe('nextBatch', () => {
+    const NO_SIZE_LIMIT = Number.MAX_SAFE_INTEGER;
+
+    it('should return nothing when the cache is empty', () => {
+      store.insert(entry('a', { state: 'error' }));
+      assert.deepStrictEqual(store.nextBatch(100, NO_SIZE_LIMIT), []);
+    });
+
+    it('should return a raw file alone', () => {
+      store.insert(entry('a', { contentType: 'file', numberOfElement: 0, createdAt: 1 }));
+      store.insert(entry('b', { contentType: 'file', numberOfElement: 0, createdAt: 2 }));
+      assert.deepStrictEqual(ids(store.nextBatch(100, NO_SIZE_LIMIT)), ['a']);
+    });
+
+    it('should return alone an entry that fills a batch', () => {
+      store.insert(entry('a', { numberOfElement: 100, createdAt: 1 }));
+      store.insert(entry('b', { numberOfElement: 1, createdAt: 2 }));
+      assert.deepStrictEqual(ids(store.nextBatch(100, NO_SIZE_LIMIT)), ['a']);
+    });
+
+    it('should group the entries of the same type and data source, up to the maximum, without splitting one', () => {
+      store.insert(entry('a', { numberOfElement: 40, createdAt: 1, dataSourceId: 's1' }));
+      store.insert(entry('b', { numberOfElement: 40, createdAt: 2, dataSourceId: 's2' }));
+      store.insert(entry('c', { numberOfElement: 40, createdAt: 3, dataSourceId: 's1' }));
+      store.insert(entry('d', { numberOfElement: 10, createdAt: 4, dataSourceId: 's1', contentType: 'other' }));
+      store.insert(entry('e', { numberOfElement: 30, createdAt: 5, dataSourceId: 's1' }));
+      store.insert(entry('f', { numberOfElement: 1, createdAt: 6, dataSourceId: 's1', state: 'error' }));
+
+      assert.deepStrictEqual(ids(store.nextBatch(100, NO_SIZE_LIMIT)), ['a', 'c']);
+      assert.deepStrictEqual(ids(store.nextBatch(110, NO_SIZE_LIMIT)), ['a', 'c', 'e']);
+    });
+
+    it('should group entries without a data source together', () => {
+      store.insert(entry('a', { createdAt: 1 }));
+      store.insert(entry('b', { createdAt: 2, dataSourceId: 's1' }));
+      store.insert(entry('c', { createdAt: 3 }));
+      assert.deepStrictEqual(ids(store.nextBatch(100, NO_SIZE_LIMIT)), ['a', 'c']);
+    });
+
+    it('should group every entry of the same type without a maximum, over several pages of candidates', () => {
+      for (let i = 0; i < 1_200; i++) {
+        store.insert(entry(`id${String(i).padStart(5, '0')}`, { numberOfElement: 1, createdAt: i }));
+      }
+      assert.strictEqual(store.nextBatch(0, NO_SIZE_LIMIT).length, 1_200);
+      assert.strictEqual(store.nextBatch(700, NO_SIZE_LIMIT).length, 700);
+    });
+
+    it('should group entries up to a total content size, and return alone an entry bigger than it', () => {
+      store.insert(entry('a', { contentSize: 40, createdAt: 1 }));
+      store.insert(entry('b', { contentSize: 40, createdAt: 2 }));
+      store.insert(entry('c', { contentSize: 40, createdAt: 3 }));
+      assert.deepStrictEqual(ids(store.nextBatch(0, 100)), ['a', 'b']);
+      assert.deepStrictEqual(ids(store.nextBatch(0, 30)), ['a']);
+    });
+  });
+
+  it('should insert an entry and delete others in one transaction', () => {
+    store.insert(entry('a'));
+    store.insert(entry('b'));
+    store.replace(entry('merged', { numberOfElement: 20 }), ['a', 'b']);
+    assert.deepStrictEqual(ids(store.search('cache', { nameContains: null, createdFrom: null, createdTo: null, limit: 0 })), ['merged']);
+
+    // Nothing is deleted when the insert fails
+    store.insert(entry('c'));
+    assert.throws(() => store.replace(entry('merged'), ['c']));
+    assert.strictEqual(store.exists('c'), true);
+  });
+
+  it('should move entries to another state, by chunks', () => {
+    const allIds = Array.from({ length: 1_100 }, (_, i) => `id${i}`);
+    for (const id of allIds) {
+      store.insert(entry(id));
+    }
+    store.moveTo(allIds, 'error', 5_000, 'failed');
+
+    assert.strictEqual(store.totals().error.count, 1_100);
+    assert.deepStrictEqual(store.get('id1099'), entry('id1099', { state: 'error', stateChangedAt: 5_000, errorReason: 'failed' }));
+
+    store.moveTo(['id0'], 'cache', 6_000);
+    assert.deepStrictEqual(store.get('id0'), entry('id0', { state: 'cache', stateChangedAt: 6_000, errorReason: null }));
+  });
+
+  it('should remove entries, by chunks', () => {
+    const allIds = Array.from({ length: 1_100 }, (_, i) => `id${i}`);
+    for (const id of allIds) {
+      store.insert(entry(id));
+    }
+    store.remove(allIds.slice(1));
+    assert.deepStrictEqual(ids(store.search('cache', { nameContains: null, createdFrom: null, createdTo: null, limit: 0 })), ['id0']);
+  });
+
+  it('should list the entries of a state changed first', () => {
+    store.insert(entry('a', { state: 'error', stateChangedAt: 3 }));
+    store.insert(entry('b', { state: 'error', stateChangedAt: 1 }));
+    store.insert(entry('c', { state: 'error', stateChangedAt: 2 }));
+    store.insert(entry('d', { state: 'archive', stateChangedAt: 0 }));
+
+    assert.deepStrictEqual(ids(store.oldestChanged('error', 10, 2)), ['b', 'c']);
+    assert.deepStrictEqual(ids(store.oldestChanged('error', 2, 10)), ['b', 'c']);
+  });
+
+  it('should list the entries of a state created first', () => {
+    store.insert(entry('a', { createdAt: 3 }));
+    store.insert(entry('b', { createdAt: 1 }));
+    store.insert(entry('c', { createdAt: 2, state: 'archive' }));
+
+    assert.deepStrictEqual(ids(store.oldestCreated('cache', 10, 10)), ['b', 'a']);
+    assert.deepStrictEqual(ids(store.oldestCreated('cache', 2, 10)), ['b']);
+    assert.deepStrictEqual(ids(store.oldestCreated('cache', 10, 1)), ['b']);
+  });
+
+  it('should search the entries of a state by name and creation time', () => {
+    store.insert(entry('abcDEF', { createdAt: 1 }));
+    store.insert(entry('xyz', { createdAt: 2 }));
+    store.insert(entry('defghi', { createdAt: 3 }));
+    store.insert(entry('defzzz', { createdAt: 4, state: 'error' }));
+    const all = { nameContains: null, createdFrom: null, createdTo: null, limit: 0 };
+
+    assert.deepStrictEqual(ids(store.search('cache', all)), ['abcDEF', 'xyz', 'defghi']);
+    assert.deepStrictEqual(ids(store.search('cache', { ...all, nameContains: 'Def' })), ['abcDEF', 'defghi']);
+    assert.deepStrictEqual(ids(store.search('cache', { ...all, createdFrom: 2 })), ['xyz', 'defghi']);
+    assert.deepStrictEqual(ids(store.search('cache', { ...all, createdTo: 2 })), ['abcDEF', 'xyz']);
+    assert.deepStrictEqual(ids(store.search('cache', { ...all, limit: 1 })), ['abcDEF']);
+    assert.deepStrictEqual(ids(store.search('error', { ...all, nameContains: 'def' })), ['defzzz']);
+  });
+
+  it('should generate ids that sort in creation order', () => {
+    mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
+    try {
+      const first = generateCacheEntryId();
+      mock.timers.tick(1);
+      const second = generateCacheEntryId();
+      assert.match(first, /^[0-9a-z]{9}[0-9a-zA-Z]{7}$/);
+      assert.ok(first < second);
+      assert.notStrictEqual(generateCacheEntryId(), generateCacheEntryId());
+    } finally {
+      mock.timers.reset();
+    }
+  });
+});

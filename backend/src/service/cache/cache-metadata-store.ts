@@ -1,0 +1,296 @@
+import type { Database as DatabaseType, Statement } from 'better-sqlite3';
+import Database from 'better-sqlite3';
+
+import type { DataFolderType } from '../../../shared/model/domain/engine.model';
+
+import { generateRandomId } from '../utils';
+
+/**
+ * A cache entry of a north, as stored in its `metadata.db`. Its content is the file named after its id, in the content
+ * folder of the north. Its state is the folder it used to be in: cache (to send), error or archive.
+ */
+export interface CacheEntry {
+  id: string;
+  state: DataFolderType;
+  contentFile: string;
+  contentSize: number;
+  contentHash: string | null;
+  contentType: string;
+  numberOfElement: number;
+  // Milliseconds since the epoch: the queue is sent in creation order
+  createdAt: number;
+  // Milliseconds since the epoch: errored and archived entries are kept for a retention duration from their move
+  stateChangedAt: number;
+  dataSourceId: string | null;
+  dataSourceName: string | null;
+  errorReason: string | null;
+}
+
+/** What the entries of one state hold. Raw files are counted apart from the elements of the other content types. */
+export interface CacheStateTotals {
+  count: number;
+  size: number;
+  elements: number;
+  rawFiles: number;
+}
+
+export interface CacheEntrySearch {
+  nameContains: string | null;
+  createdFrom: number | null;
+  createdTo: number | null;
+  // 0: no limit
+  limit: number;
+}
+
+interface CacheEntryRow {
+  id: string;
+  state: DataFolderType;
+  content_file: string;
+  content_size: number;
+  content_hash: string | null;
+  content_type: string;
+  number_of_element: number;
+  created_at: number;
+  state_changed_at: number;
+  data_source_id: string | null;
+  data_source_name: string | null;
+  error_reason: string | null;
+}
+
+export const CACHE_DATABASE_FILE = 'metadata.db';
+const DATA_FOLDERS: ReadonlyArray<DataFolderType> = ['cache', 'error', 'archive'];
+// Rows read at once when building a batch: enough for most batches, small enough to stop early
+const BATCH_CANDIDATES_PAGE = 500;
+// SQLite limits the number of parameters of a statement: ids are updated or deleted by chunks
+const IDS_PER_STATEMENT = 500;
+
+const toEntry = (row: CacheEntryRow): CacheEntry => ({
+  id: row.id,
+  state: row.state,
+  contentFile: row.content_file,
+  contentSize: row.content_size,
+  contentHash: row.content_hash,
+  contentType: row.content_type,
+  numberOfElement: row.number_of_element,
+  createdAt: row.created_at,
+  stateChangedAt: row.state_changed_at,
+  dataSourceId: row.data_source_id,
+  dataSourceName: row.data_source_name,
+  errorReason: row.error_reason
+});
+
+/**
+ * Id of a new cache entry, also the name of its content file: the creation time in base 36, then random characters. Ids
+ * sort in creation order, so rows inserted and removed together sit on the same pages of the table: with random ids, removing
+ * 1,000 rows wrote about 1,000 pages and blocked the event loop for tens of milliseconds.
+ */
+export const generateCacheEntryId = (): string => `${Date.now().toString(36).padStart(9, '0')}${generateRandomId(7)}`;
+
+/**
+ * The metadata of the cache entries of one north, in its own SQLite database. A row is what makes an entry exist: its
+ * content file is written before the row is inserted, and removed after the row is deleted. Every method is synchronous:
+ * callers working on many rows go by chunks, and let the event loop run in between.
+ */
+export default class CacheMetadataStore {
+  private readonly database: DatabaseType;
+  private readonly insertStatement: Statement<[CacheEntry]>;
+  private readonly getStatement: Statement<[string], CacheEntryRow>;
+  private readonly totalsStatement: Statement<[], { state: DataFolderType; raw: number; count: number; size: number; elements: number }>;
+  private readonly oldestStatement: Statement<[DataFolderType], CacheEntryRow>;
+  private readonly candidatesStatement: Statement<[string, string | null, number, number], CacheEntryRow>;
+  private readonly oldestChangedStatement: Statement<[DataFolderType, number, number], CacheEntryRow>;
+  private readonly oldestCreatedStatement: Statement<[DataFolderType, number, number], CacheEntryRow>;
+  private readonly searchStatement: Statement<
+    [DataFolderType, string | null, string | null, number | null, number | null, number | null, number | null, number],
+    CacheEntryRow
+  >;
+
+  constructor(databasePath: string) {
+    this.database = new Database(databasePath);
+    // Same settings as logs.db and metrics.db: a process crash loses nothing, a power cut may lose the last transactions
+    this.database.pragma('journal_mode = WAL');
+    this.database.pragma('synchronous = NORMAL');
+    this.database.exec(`
+      CREATE TABLE IF NOT EXISTS cache_entries (
+        id TEXT PRIMARY KEY,
+        state TEXT NOT NULL,
+        content_file TEXT NOT NULL,
+        content_size INTEGER NOT NULL,
+        content_hash TEXT,
+        content_type TEXT NOT NULL,
+        number_of_element INTEGER NOT NULL,
+        created_at INTEGER NOT NULL,
+        state_changed_at INTEGER NOT NULL,
+        data_source_id TEXT,
+        data_source_name TEXT,
+        error_reason TEXT
+      ) WITHOUT ROWID;
+      CREATE INDEX IF NOT EXISTS cache_entries_queue ON cache_entries (state, created_at);
+      CREATE INDEX IF NOT EXISTS cache_entries_retention ON cache_entries (state, state_changed_at);
+    `);
+    this.insertStatement = this.database.prepare(
+      `INSERT INTO cache_entries (id, state, content_file, content_size, content_hash, content_type, number_of_element, created_at,
+         state_changed_at, data_source_id, data_source_name, error_reason)
+       VALUES (@id, @state, @contentFile, @contentSize, @contentHash, @contentType, @numberOfElement, @createdAt, @stateChangedAt,
+         @dataSourceId, @dataSourceName, @errorReason)`
+    );
+    this.getStatement = this.database.prepare(`SELECT * FROM cache_entries WHERE id = ?`);
+    this.totalsStatement = this.database.prepare(
+      `SELECT state, content_type = 'file' AS raw, COUNT(*) AS count, COALESCE(SUM(content_size), 0) AS size,
+         COALESCE(SUM(number_of_element), 0) AS elements
+       FROM cache_entries GROUP BY state, raw`
+    );
+    this.oldestStatement = this.database.prepare(`SELECT * FROM cache_entries WHERE state = ? ORDER BY created_at, id LIMIT 1`);
+    this.candidatesStatement = this.database.prepare(
+      `SELECT * FROM cache_entries WHERE state = 'cache' AND content_type = ? AND data_source_id IS ?
+       ORDER BY created_at, id LIMIT ? OFFSET ?`
+    );
+    this.oldestChangedStatement = this.database.prepare(
+      `SELECT * FROM cache_entries WHERE state = ? AND state_changed_at <= ? ORDER BY state_changed_at, id LIMIT ?`
+    );
+    this.oldestCreatedStatement = this.database.prepare(
+      `SELECT * FROM cache_entries WHERE state = ? AND created_at <= ? ORDER BY created_at, id LIMIT ?`
+    );
+    this.searchStatement = this.database.prepare(
+      `SELECT * FROM cache_entries
+       WHERE state = ? AND (? IS NULL OR instr(upper(id), upper(?)) > 0)
+         AND (? IS NULL OR created_at >= ?) AND (? IS NULL OR created_at <= ?)
+       ORDER BY created_at, id LIMIT ?`
+    );
+  }
+
+  insert(entry: CacheEntry): void {
+    this.insertStatement.run(entry);
+  }
+
+  get(id: string): CacheEntry | null {
+    const row = this.getStatement.get(id);
+    return row ? toEntry(row) : null;
+  }
+
+  exists(id: string): boolean {
+    return this.getStatement.get(id) !== undefined;
+  }
+
+  /** What the entries of each state hold. Reads every row: called once at startup, the cache service keeps them up to date. */
+  totals(): Record<DataFolderType, CacheStateTotals> {
+    const totals = {} as Record<DataFolderType, CacheStateTotals>;
+    for (const state of DATA_FOLDERS) {
+      totals[state] = { count: 0, size: 0, elements: 0, rawFiles: 0 };
+    }
+    for (const row of this.totalsStatement.all()) {
+      const stateTotals = totals[row.state];
+      stateTotals.count += row.count;
+      stateTotals.size += row.size;
+      if (row.raw) {
+        stateTotals.rawFiles += row.count;
+      } else {
+        stateTotals.elements += row.elements;
+      }
+    }
+    return totals;
+  }
+
+  /** The entry of a state created first, the next one to send for the cache. */
+  oldest(state: DataFolderType): CacheEntry | null {
+    const row = this.oldestStatement.get(state);
+    return row ? toEntry(row) : null;
+  }
+
+  /**
+   * The next entries to send as one batch: the oldest entry in cache, with the following entries of the same content type
+   * and data source while their elements add up to at most `maxElements` (0: no limit) and their content to at most `maxSize`
+   * bytes. Raw files are sent alone, and so is an entry that fills a batch by itself. An entry is never split across two batches.
+   */
+  nextBatch(maxElements: number, maxSize: number): Array<CacheEntry> {
+    const head = this.oldestStatement.get('cache');
+    if (!head) {
+      return [];
+    }
+    if (head.content_type === 'file' || (maxElements > 0 && head.number_of_element >= maxElements)) {
+      return [toEntry(head)];
+    }
+    const batch: Array<CacheEntry> = [];
+    let elements = 0;
+    let size = 0;
+    for (let offset = 0; ; offset += BATCH_CANDIDATES_PAGE) {
+      const candidates = this.candidatesStatement.all(head.content_type, head.data_source_id, BATCH_CANDIDATES_PAGE, offset);
+      for (const candidate of candidates) {
+        const full = (maxElements > 0 && elements + candidate.number_of_element > maxElements) || size + candidate.content_size > maxSize;
+        if (full && batch.length > 0) {
+          return batch;
+        }
+        batch.push(toEntry(candidate));
+        elements += candidate.number_of_element;
+        size += candidate.content_size;
+      }
+      if (candidates.length < BATCH_CANDIDATES_PAGE) {
+        return batch;
+      }
+    }
+  }
+
+  /** Insert an entry and delete others in one transaction: a merge of entries is never half done. */
+  replace(entry: CacheEntry, removedIds: ReadonlyArray<string>): void {
+    this.database.transaction(() => {
+      this.insertStatement.run(entry);
+      this.deleteIds(removedIds);
+    })();
+  }
+
+  /** Move entries to another state in one transaction. */
+  moveTo(ids: ReadonlyArray<string>, state: DataFolderType, now: number, errorReason: string | null = null): void {
+    this.database.transaction(() => {
+      for (let i = 0; i < ids.length; i += IDS_PER_STATEMENT) {
+        const chunk = ids.slice(i, i + IDS_PER_STATEMENT);
+        this.database
+          .prepare(
+            `UPDATE cache_entries SET state = ?, state_changed_at = ?, error_reason = ? WHERE id IN (${chunk.map(() => '?').join(',')})`
+          )
+          .run(state, now, errorReason, ...chunk);
+      }
+    })();
+  }
+
+  /** Delete the rows of entries in one transaction. Their content files are removed by the caller, after. */
+  remove(ids: ReadonlyArray<string>): void {
+    this.database.transaction(() => this.deleteIds(ids))();
+  }
+
+  /** At most `limit` entries of a state that changed state at or before `changedBefore`, the first changed first. */
+  oldestChanged(state: DataFolderType, changedBefore: number, limit: number): Array<CacheEntry> {
+    return this.oldestChangedStatement.all(state, changedBefore, limit).map(toEntry);
+  }
+
+  /** At most `limit` entries of a state created at or before `createdBefore`, the first created first. */
+  oldestCreated(state: DataFolderType, createdBefore: number, limit: number): Array<CacheEntry> {
+    return this.oldestCreatedStatement.all(state, createdBefore, limit).map(toEntry);
+  }
+
+  /** Entries of a state whose id contains a text (case ignored) and created in a range, the first created first. */
+  search(state: DataFolderType, search: CacheEntrySearch): Array<CacheEntry> {
+    return this.searchStatement
+      .all(
+        state,
+        search.nameContains,
+        search.nameContains,
+        search.createdFrom,
+        search.createdFrom,
+        search.createdTo,
+        search.createdTo,
+        search.limit > 0 ? search.limit : -1
+      )
+      .map(toEntry);
+  }
+
+  close(): void {
+    this.database.close();
+  }
+
+  private deleteIds(ids: ReadonlyArray<string>): void {
+    for (let i = 0; i < ids.length; i += IDS_PER_STATEMENT) {
+      const chunk = ids.slice(i, i + IDS_PER_STATEMENT);
+      this.database.prepare(`DELETE FROM cache_entries WHERE id IN (${chunk.map(() => '?').join(',')})`).run(...chunk);
+    }
+  }
+}

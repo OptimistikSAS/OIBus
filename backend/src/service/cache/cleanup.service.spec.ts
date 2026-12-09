@@ -180,71 +180,52 @@ describe('CleanupService', () => {
   });
 
   describe('cleanNorthConnectors (Retention Policy)', () => {
-    it('should apply retention policy and update content', async () => {
-      const north: NorthConnectorEntity<NorthSettings> = {
-        ...testData.north.list[0],
-        id: 'n1',
-        caching: {
-          ...testData.north.list[0].caching,
-          error: { ...testData.north.list[0].caching.error, retentionDuration: 1 },
-          archive: { ...testData.north.list[0].caching.archive, retentionDuration: 5 }
-        }
-      };
-      northConnectorRepository.findAllNorthFull.mock.mockImplementation(() => [north]);
-
-      const errorFiles = ['file1.json', 'file2.json'];
-      const archiveFiles = ['file3.json', 'file4.json'];
-
-      mock.method(fs, 'readdir', async (p: unknown) => {
-        const pathStr = String(p);
-        if (pathStr.includes(path.join('error', 'north-n1', 'metadata'))) return errorFiles;
-        if (pathStr.includes(path.join('archive', 'north-n1', 'metadata'))) return archiveFiles;
-        return [];
-      });
-
-      const now = DateTime.fromISO(testData.constants.dates.FAKE_NOW);
-      mock.method(fs, 'stat', async (p: unknown) => {
-        const pathStr = String(p);
-        if (pathStr.includes('file1')) return { mtimeMs: now.toMillis() };
-        if (pathStr.includes('file2')) return { mtimeMs: now.minus({ hours: 2 }).toMillis() };
-        if (pathStr.includes('file3')) return { mtimeMs: now.minus({ hours: 2 }).toMillis() };
-        if (pathStr.includes('file4')) return { mtimeMs: now.minus({ hours: 6 }).toMillis() };
-        return { mtimeMs: 0 };
-      });
-
-      await service['cleanNorthConnectors']();
-
-      assert.deepStrictEqual(engine.updateCacheContent.mock.calls[0].arguments, [
-        'north',
-        'n1',
-        {
-          error: { remove: ['file2.json'], move: [] },
-          archive: { remove: ['file4.json'], move: [] },
-          cache: { remove: [], move: [] }
-        }
-      ]);
+    const northWithRetention = (errorRetention: number, archiveRetention: number): NorthConnectorEntity<NorthSettings> => ({
+      ...testData.north.list[0],
+      id: 'n1',
+      caching: {
+        ...testData.north.list[0].caching,
+        error: { ...testData.north.list[0].caching.error, retentionDuration: errorRetention },
+        archive: { ...testData.north.list[0].caching.archive, retentionDuration: archiveRetention }
+      }
     });
 
-    it('should skip folders if retention is 0 (optimization)', async () => {
-      const north: NorthConnectorEntity<NorthSettings> = {
-        ...testData.north.list[0],
-        id: 'n1',
-        caching: {
-          ...testData.north.list[0].caching,
-          error: { ...testData.north.list[0].caching.error, retentionDuration: 0 },
-          archive: { ...testData.north.list[0].caching.archive, retentionDuration: 0 }
-        }
-      };
-      northConnectorRepository.findAllNorthFull.mock.mockImplementation(() => [north]);
+    it('should remove the expired content of each north', async () => {
+      northConnectorRepository.findAllNorthFull.mock.mockImplementation(() => [northWithRetention(1, 5)]);
 
       await service['cleanNorthConnectors']();
 
-      assert.strictEqual(engine.updateCacheContent.mock.calls.length, 0);
+      assert.deepStrictEqual(engine.removeExpiredCacheContent.mock.calls[0].arguments, ['north', 'n1', 1, 5]);
+    });
+
+    it('should skip a north whose content is kept forever', async () => {
+      northConnectorRepository.findAllNorthFull.mock.mockImplementation(() => [northWithRetention(0, 0)]);
+
+      await service['cleanNorthConnectors']();
+
+      assert.strictEqual(engine.removeExpiredCacheContent.mock.calls.length, 0);
+    });
+
+    it('should log a north whose expired content cannot be removed, and go on', async () => {
+      northConnectorRepository.findAllNorthFull.mock.mockImplementation(() => [
+        northWithRetention(1, 0),
+        { ...northWithRetention(1, 0), id: 'n2' }
+      ]);
+      engine.removeExpiredCacheContent.mock.mockImplementationOnce(async () => {
+        throw new Error('north not found');
+      });
+
+      await service['cleanNorthConnectors']();
+
+      assert.strictEqual(engine.removeExpiredCacheContent.mock.calls.length, 2);
+      assert.deepStrictEqual(logger.error.mock.calls[0].arguments, [
+        'Could not remove the expired cache content of north "n1": north not found'
+      ]);
     });
   });
 
   describe('cleanHistoryQueries (Retention Policy)', () => {
-    it('should apply retention policy including subpath "north"', async () => {
+    it('should remove the expired content of each history query', async () => {
       const history: HistoryQueryEntity<SouthSettings, NorthSettings, SouthItemSettings> = {
         ...testData.historyQueries.list[0],
         id: 'h1',
@@ -256,72 +237,9 @@ describe('CleanupService', () => {
       };
       historyQueryRepository.findAllHistoriesFull.mock.mockImplementation(() => [history]);
 
-      const files = ['old.json'];
-      const targetPath = path.join('error', 'history-h1', 'north', 'metadata');
-
-      mock.method(fs, 'readdir', async (p: unknown) => {
-        if (String(p).includes(targetPath)) return files;
-        return [];
-      });
-
-      const oldMtime = DateTime.fromISO(testData.constants.dates.FAKE_NOW).minus({ hours: 25 }).toMillis();
-      mock.method(fs, 'stat', async () => ({ mtimeMs: oldMtime }));
-
       await service['cleanHistoryQueries']();
 
-      assert.deepStrictEqual(engine.updateCacheContent.mock.calls[0].arguments, [
-        'history',
-        'h1',
-        {
-          error: { remove: ['old.json'], move: [] },
-          archive: { remove: [], move: [] },
-          cache: { remove: [], move: [] }
-        }
-      ]);
-    });
-  });
-
-  describe('retrieveFilesToDelete (Low Level)', () => {
-    it('should skip files whose stat fails (e.g. raced with manual removal) without breaking the scan', async () => {
-      mock.method(fs, 'readdir', async () => ['vanished.json', 'kept.json']);
-      mock.method(fs, 'stat', async (p: unknown) => {
-        if (String(p).includes('vanished')) throw new Error('ENOENT');
-        return { mtimeMs: DateTime.fromISO(testData.constants.dates.FAKE_NOW).toMillis() };
-      });
-
-      const files = await service['retrieveFilesToDelete']('some/folder', 10);
-      assert.deepStrictEqual(files, []);
-      assert.ok(logger.trace.mock.calls.some((c: { arguments: Array<unknown> }) => String(c.arguments[0]).includes('stat failed')));
-    });
-
-    it('should handle missing folders gracefully', async () => {
-      mock.method(fs, 'readdir', async () => {
-        throw new Error('ENOENT');
-      });
-
-      const files = await service['retrieveFilesToDelete']('missing/folder', 10);
-      assert.deepStrictEqual(files, []);
-    });
-
-    it('should return empty when the folder exists but is empty', async () => {
-      mock.method(fs, 'readdir', async () => []);
-      const statMock = mock.method(fs, 'stat', mock.fn());
-
-      const files = await service['retrieveFilesToDelete']('empty/folder', 10);
-      assert.deepStrictEqual(files, []);
-      assert.strictEqual(statMock.mock.calls.length, 0);
-    });
-
-    it('should select files older than retention based on mtime', async () => {
-      mock.method(fs, 'readdir', async () => ['fresh.json', 'old.json']);
-      const now = DateTime.fromISO(testData.constants.dates.FAKE_NOW);
-      mock.method(fs, 'stat', async (p: unknown) => {
-        if (String(p).includes('fresh')) return { mtimeMs: now.toMillis() };
-        return { mtimeMs: now.minus({ hours: 100 }).toMillis() };
-      });
-
-      const files = await service['retrieveFilesToDelete']('some/folder', 10);
-      assert.deepStrictEqual(files, ['old.json']);
+      assert.deepStrictEqual(engine.removeExpiredCacheContent.mock.calls[0].arguments, ['history', 'h1', 24, 0]);
     });
   });
 

@@ -16,13 +16,12 @@ const CLEAN_UP_INTERVAL = 3600 * 1000; // Every hour
 const FOLDERS = {
   CACHE: 'cache',
   ERROR: 'error',
-  ARCHIVE: 'archive',
-  METADATA: 'metadata',
-  CONTENT: 'content'
+  ARCHIVE: 'archive'
 } as const;
 
 /**
- * Clean up archive and error folders after retention duration
+ * Remove the folders of deleted connectors, the content errored or archived for longer than its retention duration, and old
+ * OIAnalytics messages and commands
  */
 export default class CleanupService {
   private logger: ILogger;
@@ -136,53 +135,25 @@ export default class CleanupService {
     const histories = this.historyQueryRepository.findAllHistoriesFull();
 
     for (const history of histories) {
-      // History queries store data in a 'north' subfolder inside their main folder
       await this.applyRetentionPolicy(
         'history',
         history.id,
         history.caching.error.retentionDuration,
-        history.caching.archive.retentionDuration,
-        'north'
+        history.caching.archive.retentionDuration
       );
     }
   }
 
-  /**
-   * Core logic to check both Error and Archive folders for a single entity
-   * and send a single update command if files need removal.
-   */
-  private async applyRetentionPolicy(
-    type: 'north' | 'history',
-    entityId: string,
-    errorRetention: number,
-    archiveRetention: number,
-    subPath = ''
-  ) {
-    // Folder names follow the pattern "type-entityId"
-    const folderName = `${type}-${entityId}`;
-
-    const [errorFiles, archiveFiles] = await Promise.all([
-      this.scanFolderForDeletion(path.join(this.dataFolder, FOLDERS.ERROR, folderName, subPath), errorRetention),
-      this.scanFolderForDeletion(path.join(this.dataFolder, FOLDERS.ARCHIVE, folderName, subPath), archiveRetention)
-    ]);
-
-    // If we found files to delete in either folder, send ONE command
-    if (errorFiles.length > 0 || archiveFiles.length > 0) {
-      await this.dataStreamEngine.updateCacheContent(type, entityId, {
-        error: { remove: errorFiles, move: [] },
-        archive: { remove: archiveFiles, move: [] },
-        cache: { remove: [], move: [] }
-      });
+  /** Remove the content errored or archived for longer than its retention duration (in hours, 0: kept forever). */
+  private async applyRetentionPolicy(type: 'north' | 'history', entityId: string, errorRetention: number, archiveRetention: number) {
+    if (errorRetention <= 0 && archiveRetention <= 0) {
+      return;
     }
-  }
-
-  private scanFolderForDeletion(targetFolder: string, retentionDuration: number): Promise<Array<string>> {
-    // Optimization: Skip disk IO entirely if retention is disabled (0)
-    if (retentionDuration <= 0) {
-      return Promise.resolve([]);
+    try {
+      await this.dataStreamEngine.removeExpiredCacheContent(type, entityId, errorRetention, archiveRetention);
+    } catch (error: unknown) {
+      this.logger.error(`Could not remove the expired cache content of ${type} "${entityId}": ${(error as Error).message}`);
     }
-
-    return this.retrieveFilesToDelete(targetFolder, retentionDuration);
   }
 
   private cleanOIAnalyticsData() {
@@ -206,45 +177,6 @@ export default class CleanupService {
         end: sevenDaysAgo
       })
       .forEach(c => this.oianalyticsCommandRepository.delete(c.id));
-  }
-
-  private async retrieveFilesToDelete(folderPath: string, retentionDuration: number): Promise<Array<string>> {
-    const metadataFolder = path.join(folderPath, FOLDERS.METADATA);
-    let filenames: Array<string> = [];
-
-    try {
-      filenames = await fs.readdir(metadataFolder);
-    } catch {
-      return []; // Folder doesn't exist or is empty
-    }
-    if (filenames.length === 0) {
-      return [];
-    }
-
-    // Files in error/archive are never modified after they're written
-    // (compaction only touches the cache folder), so mtime is effectively the
-    // creation time. Corrupt metadata files used to be auto-deleted here as a
-    // side effect of JSON.parse failing; that path is already handled by
-    // `cache.service.start()` at process start, so we can drop the backstop.
-    const retentionMs = retentionDuration * 3600 * 1000;
-    const deletionThreshold = Date.now() - retentionMs;
-
-    const decisions = await Promise.all(
-      filenames.map(async filename => {
-        const metadataPath = path.join(metadataFolder, filename);
-        try {
-          const stat = await fs.stat(metadataPath);
-          return stat.mtimeMs <= deletionThreshold ? filename : null;
-        } catch (error: unknown) {
-          // File vanished between readdir and stat (concurrent cleanup, manual
-          // removal, etc). Nothing to do — log at trace and skip.
-          this.logger.trace(`stat failed for "${metadataPath}": ${(error as Error).message}`);
-          return null;
-        }
-      })
-    );
-
-    return decisions.filter((f): f is string => f !== null);
   }
 
   private extractIdFromFolderName(folderName: string): string | null {
