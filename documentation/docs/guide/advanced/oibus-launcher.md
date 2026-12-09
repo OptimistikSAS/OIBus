@@ -87,7 +87,7 @@ twice, before starting OIBus.
 
 ### `--config` {#--config}
 
-Path to the OIBus data folder. Defaults to `./` if omitted.
+Path to the OIBus data folder, relative to the folder the launcher runs in. Defaults to that folder if omitted.
 
 ```bash
 oibus-launcher --config /path/to/OIBusData
