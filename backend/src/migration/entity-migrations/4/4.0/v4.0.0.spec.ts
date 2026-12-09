@@ -22,6 +22,7 @@ import {
   addCertificatePurposesAndRevocation,
   addContentEndpointLimits,
   addContentEndpointSetting,
+  addCustomTransformerMaxInputSize,
   addDatabaseConnectionSettings,
   addEmptyIntervalStrategies,
   addEngineDescription,
@@ -5830,6 +5831,51 @@ describe('Entity migration v4.0.0: addTransformationLimits', () => {
 
     const columns = await columnNames(db, 'engines');
     assert.ok(!columns.some(column => column.startsWith('transformation_')));
+  });
+});
+
+describe('Entity migration v4.0.0: addCustomTransformerMaxInputSize', () => {
+  const harness = createMigrationSchemaHarness({
+    buildSchema: db => buildSchemaBeforeStep(addCustomTransformerMaxInputSize, db)
+  });
+  let db: Knex;
+
+  before(() => harness.before());
+  after(() => harness.after());
+
+  beforeEach(async () => {
+    await harness.beforeEach();
+    db = harness.getDb();
+    await db('transformers').insert([
+      {
+        id: 'custom',
+        type: 'custom',
+        input_type: 'any',
+        output_type: 'any',
+        name: 'a',
+        custom_code: '',
+        language: 'javascript',
+        timeout: 2000
+      },
+      { id: 'standard', type: 'standard', input_type: 'any', output_type: 'any', function_name: 'any-to-any' }
+    ]);
+  });
+  afterEach(() => harness.afterEach());
+
+  it('should give the custom transformers the largest content they accepted: 64 MiB', async () => {
+    await addCustomTransformerMaxInputSize(db);
+
+    assert.deepStrictEqual(await db('transformers').whereIn('id', ['custom', 'standard']).select('id', 'max_input_size').orderBy('id'), [
+      { id: 'custom', max_input_size: 64 },
+      { id: 'standard', max_input_size: null }
+    ]);
+  });
+
+  it('should drop the column on down', async () => {
+    await runStepsFrom(addCustomTransformerMaxInputSize, db);
+    await down(db);
+
+    assert.ok(!(await columnNames(db, 'transformers')).includes('max_input_size'));
   });
 });
 

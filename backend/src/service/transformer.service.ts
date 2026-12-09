@@ -19,7 +19,11 @@ import type { OIBusObjectAttribute } from '../../shared/model/connector/form.mod
 import type { NorthSettings } from '../../shared/model/connector/north-settings.model';
 import type { InputType, TransformerManifest } from '../../shared/model/connector/transformer-manifest.model';
 import type { CacheMetadata, EngineTransformationSettings } from '../../shared/model/domain/engine.model';
-import { DEFAULT_TRANSFORMATION_SETTINGS } from '../../shared/model/domain/engine.model';
+import {
+  DEFAULT_CUSTOM_TRANSFORMER_MAX_INPUT_SIZE,
+  DEFAULT_TRANSFORMATION_SETTINGS,
+  maxCustomTransformerInputSize
+} from '../../shared/model/domain/engine.model';
 import type { TransformerSearchParam, TransformerUsage } from '../../shared/model/domain/transformer.model';
 
 import type { CacheMetadataSource } from '../model/engine.model';
@@ -170,7 +174,11 @@ export default class TransformerService {
     }
 
     const transformer = { type: 'custom', createdBy, updatedBy: createdBy } as CustomTransformer;
-    await copyTransformerCommandToTransformerEntity(transformer, command);
+    copyTransformerCommandToTransformerEntity(transformer, command);
+    transformer.maxInputSize =
+      command.maxInputSize ??
+      Math.min(DEFAULT_CUSTOM_TRANSFORMER_MAX_INPUT_SIZE, maxCustomTransformerInputSize(sandboxService.memoryLimit));
+    this.assertInputSizeFits(transformer.maxInputSize, sandboxService.memoryLimit);
     this.transformerRepository.save(transformer, true);
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
     return transformer;
@@ -192,10 +200,19 @@ export default class TransformerService {
       }
     }
 
+    const maxInputSize = command.maxInputSize ?? customTransformer.maxInputSize;
+    if (maxInputSize !== customTransformer.maxInputSize) {
+      this.assertInputSizeFits(maxInputSize, sandboxService.memoryLimit);
+    }
     const manifestChanged = JSON.stringify(command.customManifest) !== JSON.stringify(customTransformer.customManifest);
-    const codeChanged = command.customCode !== customTransformer.customCode;
+    // The north connectors and history queries keep their transformers: reload them to run the new code with its limits
+    const codeChanged =
+      command.customCode !== customTransformer.customCode ||
+      command.timeout !== customTransformer.timeout ||
+      maxInputSize !== customTransformer.maxInputSize;
     customTransformer.updatedBy = updatedBy;
-    await copyTransformerCommandToTransformerEntity(customTransformer, command);
+    copyTransformerCommandToTransformerEntity(customTransformer, command);
+    customTransformer.maxInputSize = maxInputSize;
     this.transformerRepository.save(customTransformer, false);
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
 
@@ -203,6 +220,33 @@ export default class TransformerService {
       await this.engine.removeAndReloadTransformer(transformerId, updatedBy);
     } else if (codeChanged) {
       await this.engine.reloadTransformer(transformerId);
+    }
+  }
+
+  /**
+   * Throws an OIBusValidationError when a custom transformer would accept contents too large for the memory of its sandbox
+   * (in MiB): with the memory given, when the transformation settings of the engine change.
+   */
+  assertCustomTransformersFit(customTransformerMemory: number): void {
+    const tooLarge = this.transformerRepository
+      .list()
+      .filter((transformer): transformer is CustomTransformer => transformer.type === 'custom')
+      .filter(transformer => transformer.maxInputSize > maxCustomTransformerInputSize(customTransformerMemory));
+    if (tooLarge.length > 0) {
+      throw new OIBusValidationError(
+        `A custom transformer memory of ${customTransformerMemory} MiB accepts contents of ${maxCustomTransformerInputSize(customTransformerMemory)} MiB at most: ` +
+          `lower the maximum input size of the custom transformers ${tooLarge.map(transformer => `"${transformer.name}" (${transformer.maxInputSize} MiB)`).join(', ')} first`
+      );
+    }
+  }
+
+  private assertInputSizeFits(maxInputSize: number, customTransformerMemory: number): void {
+    const limit = maxCustomTransformerInputSize(customTransformerMemory);
+    if (maxInputSize > limit) {
+      throw new OIBusValidationError(
+        `The maximum input size (${maxInputSize} MiB) can not exceed half the custom transformer memory set in the engine ` +
+          `settings: ${limit} MiB for ${customTransformerMemory} MiB`
+      );
     }
   }
 
@@ -226,8 +270,12 @@ export default class TransformerService {
       customCode: command.customCode,
       customManifest: command.customManifest,
       language: command.language,
-      timeout: command.timeout
+      timeout: command.timeout,
+      maxInputSize:
+        command.maxInputSize ??
+        Math.min(DEFAULT_CUSTOM_TRANSFORMER_MAX_INPUT_SIZE, maxCustomTransformerInputSize(sandboxService.memoryLimit))
     } as CustomTransformer;
+    this.assertInputSizeFits(transformer.maxInputSize, sandboxService.memoryLimit);
     const transformerInstance = new OIBusCustomTransformer(this.engine.logger, transformer, testRequest.options || {});
 
     // Execute the transformer
@@ -378,6 +426,7 @@ export const toTransformerDTO = (transformer: Transformer, getUserInfo: GetUserI
         language: transformer.language,
         manifest: transformer.customManifest,
         timeout: transformer.timeout,
+        maxInputSize: transformer.maxInputSize,
         createdBy: getUserInfo(transformer.createdBy),
         updatedBy: getUserInfo(transformer.updatedBy),
         createdAt: transformer.createdAt,

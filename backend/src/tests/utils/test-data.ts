@@ -78,6 +78,7 @@ const transformerCommandDTO: CustomTransformerCommandDTO = {
   customCode: 'console.log("Hello World");',
   language: 'javascript',
   timeout: 2000,
+  maxInputSize: 64,
   customManifest: {
     type: 'object',
     key: 'transformers.options',
@@ -102,6 +103,7 @@ const transformers: Array<Transformer> = [
     customCode: 'console.log("Hello World");',
     language: 'javascript',
     timeout: 2000,
+    maxInputSize: 64,
     customManifest: {
       type: 'object',
       key: 'transformers.options',
@@ -129,6 +131,7 @@ const transformers: Array<Transformer> = [
     customCode: 'console.log("Hello World");',
     language: 'javascript',
     timeout: 2000,
+    maxInputSize: 64,
     customManifest: {
       type: 'object',
       key: 'transformers.options',
@@ -156,6 +159,7 @@ const transformers: Array<Transformer> = [
     customCode: 'console.log("Hello World");',
     language: 'javascript',
     timeout: 2000,
+    maxInputSize: 64,
     customManifest: {
       type: 'object',
       key: 'transformers.options',
@@ -185,6 +189,7 @@ const customTransformers: Array<CustomTransformerDTO> = [
     customCode: 'console.log("Hello World");',
     language: 'javascript',
     timeout: 2000,
+    maxInputSize: 64,
     manifest: {
       type: 'object',
       key: 'transformers.options',
@@ -212,6 +217,7 @@ const customTransformers: Array<CustomTransformerDTO> = [
     customCode: 'console.log("Hello World");',
     language: 'javascript',
     timeout: 2000,
+    maxInputSize: 64,
     manifest: {
       type: 'object',
       key: 'transformers.options',

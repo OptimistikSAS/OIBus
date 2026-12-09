@@ -679,6 +679,7 @@ const createTransformer = async (database: knex.Knex, transformer: Transformer) 
           custom_code: transformer.customCode,
           language: transformer.language,
           timeout: transformer.timeout,
+          max_input_size: transformer.maxInputSize,
           custom_manifest: JSON.stringify(transformer.customManifest)
         })
         .into('transformers');

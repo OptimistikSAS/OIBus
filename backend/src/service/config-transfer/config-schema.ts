@@ -102,6 +102,7 @@ const transformerEntry = Joi.object({
       outputType: Joi.string().required(),
       language: Joi.string().required(),
       timeout: Joi.number().integer().min(100).required(),
+      maxInputSize: Joi.number().integer().min(1).optional(),
       customCode: Joi.string().required()
     }).required()
   }),
