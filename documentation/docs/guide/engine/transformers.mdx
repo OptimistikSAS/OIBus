@@ -911,13 +911,13 @@ logger. All messages appear prefixed with `CUSTOM TRANSFORMER:`.
 
 ### Limits {#limits}
 
-| Limit         | Value                                                                                                                                                                                                   |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Memory        | 256 MB per execution                                                                                                                                                                                    |
-| Runs at once  | 3 custom transformers at most, in all the North connectors and history queries: the others wait their turn, and a run waiting for more than 10 s is logged as a warning, with the transformers running  |
-| Timeout       | Configurable in the transformer settings (2 s by default). It covers the code running and the promise of `transform` settling: a transform still running or waiting after it fails with a timeout error |
-| Module access | Only `luxon`, `jsonpath-plus`, `papaparse`                                                                                                                                                              |
-| Host access   | None (file system, network, and env are blocked)                                                                                                                                                        |
+| Limit         | Value                                                                                                                                                                                                                                                                                                            |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Memory        | 256 MB per execution                                                                                                                                                                                                                                                                                             |
+| Runs at once  | 3 custom transformers at most, in all the North connectors and history queries: the others wait their turn, and a run waiting for more than 10 s is logged as a warning, with the transformers running                                                                                                           |
+| Timeout       | Configurable in the transformer settings (2 s for a transformer created without one). It applies to the top-level code and to the call of `transform` separately, until its promise settles: code still running or waiting after it fails with a timeout error. The time a run waits for its turn is not counted |
+| Module access | Only `luxon`, `jsonpath-plus`, `papaparse`                                                                                                                                                                                                                                                                       |
+| Host access   | None (file system, network, and env are blocked)                                                                                                                                                                                                                                                                 |
 
 ---
 
