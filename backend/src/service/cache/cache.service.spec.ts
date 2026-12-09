@@ -995,6 +995,164 @@ describe('CacheService', () => {
     }
   });
 
+  it('should not delete an entry whose metadata cannot be read when reading it', async () => {
+    readFileMock.mock.mockImplementation(async () => '{"contentFile":');
+
+    assert.strictEqual(await service['readCacheMetadataFile']('error', 'file'), null);
+
+    assert.strictEqual(rmMock.mock.calls.length, 0);
+    assert.ok(logger.error.mock.calls.some(c => String(c.arguments[0]).startsWith('Error while reading file')));
+  });
+
+  describe('entries whose metadata cannot be read at startup', () => {
+    let baseFolder: string;
+    let folders: Record<DataFolderType, string>;
+
+    beforeEach(async () => {
+      // On a real disk: the rebuild reads, writes and moves files
+      mock.restoreAll();
+      baseFolder = await fs.mkdtemp(path.join(os.tmpdir(), 'oibus-cache-'));
+      folders = { cache: path.join(baseFolder, 'cache'), error: path.join(baseFolder, 'error'), archive: path.join(baseFolder, 'archive') };
+      for (const folder of Object.values(folders)) {
+        await fs.mkdir(path.join(folder, CONTENT_FOLDER), { recursive: true });
+        await fs.mkdir(path.join(folder, METADATA_FOLDER), { recursive: true });
+      }
+      service = new CacheService(logger, folders.cache, folders.error, folders.archive);
+    });
+
+    afterEach(async () => {
+      await fs.rm(baseFolder, { recursive: true, force: true });
+    });
+
+    const writeEntry = async (folder: DataFolderType, filename: string, metadata: string, content: string) => {
+      await fs.writeFile(path.join(folders[folder], METADATA_FOLDER, filename), metadata);
+      await fs.writeFile(path.join(folders[folder], CONTENT_FOLDER, filename), content);
+    };
+    const writeReadableEntry = (folder: DataFolderType, filename: string, contentType: string) => {
+      const content = JSON.stringify([{ id: filename }]);
+      return writeEntry(folder, filename, JSON.stringify({ ...fileList[0].metadata, contentSize: content.length, contentType }), content);
+    };
+    const listFolder = async (folder: DataFolderType) => ({
+      metadata: (await fs.readdir(path.join(folders[folder], METADATA_FOLDER))).sort(),
+      content: (await fs.readdir(path.join(folders[folder], CONTENT_FOLDER))).sort()
+    });
+    const readMetadata = async (folder: DataFolderType, filename: string) =>
+      JSON.parse(await fs.readFile(path.join(folders[folder], METADATA_FOLDER, filename), 'utf8'));
+    const modificationTime = async (folder: DataFolderType, filename: string) =>
+      new Date((await fs.stat(path.join(folders[folder], CONTENT_FOLDER, filename))).mtimeMs).toISOString();
+
+    it('should rebuild a cache entry of values as the value type of the north, and move it to the error folder', async () => {
+      const content = JSON.stringify([{ id: 1 }, { id: 2 }]);
+      await writeReadableEntry('cache', 'readable', 'oianalytics');
+      await writeReadableEntry('archive', 'sent-file', 'file');
+      await writeEntry('cache', 'broken', '', content);
+      const createdAt = await modificationTime('cache', 'broken');
+
+      await service.start();
+
+      assert.deepStrictEqual(await listFolder('cache'), { metadata: ['readable'], content: ['readable'] });
+      assert.deepStrictEqual(await listFolder('error'), { metadata: ['broken'], content: ['broken'] });
+      assert.deepStrictEqual(await readMetadata('error', 'broken'), {
+        contentFile: 'broken.json',
+        contentSize: content.length,
+        contentHash: sha256(content),
+        numberOfElement: 2,
+        createdAt,
+        contentType: 'oianalytics',
+        dataSource: null
+      });
+      // Not sent before it is checked: only the readable entry is queued
+      assert.deepStrictEqual(
+        service['queue'].map(entry => entry.filename),
+        ['readable']
+      );
+      assert.strictEqual(service.getCacheContentSizes().error, content.length);
+      assert.ok(
+        logger.warn.mock.calls.some(
+          c =>
+            c.arguments[0] ===
+            'Metadata of cache entry "broken" cannot be read: rebuilt from its content as oianalytics, and moved to the error folder'
+        )
+      );
+    });
+
+    it('should rebuild in place, as a raw file, an archived content that is not JSON', async () => {
+      await writeReadableEntry('cache', 'readable', 'oianalytics');
+      await writeEntry('archive', 'raw', '{"contentFile":', 'a;b\n1;2');
+
+      await service.start();
+
+      assert.deepStrictEqual(await listFolder('archive'), { metadata: ['raw'], content: ['raw'] });
+      const metadata = await readMetadata('archive', 'raw');
+      assert.strictEqual(metadata.contentFile, 'raw');
+      assert.strictEqual(metadata.contentType, 'file');
+      assert.strictEqual(metadata.numberOfElement, 0);
+      assert.strictEqual(service.getCacheContentSizes().archive, 'a;b\n1;2'.length);
+      assert.ok(
+        logger.warn.mock.calls.some(
+          c => c.arguments[0] === 'Metadata of archive entry "raw" cannot be read: rebuilt from its content as file'
+        )
+      );
+    });
+
+    it('should rebuild values as a raw file when the north caches several value types, or none', async () => {
+      await writeReadableEntry('cache', 'values', 'oianalytics');
+      await writeReadableEntry('cache', 'messages', 'mqtt');
+      // JSON, but not cache metadata
+      await writeEntry('cache', 'broken', '[]', JSON.stringify([{ id: 1 }]));
+
+      await service.start();
+
+      const metadata = await readMetadata('error', 'broken');
+      assert.strictEqual(metadata.contentType, 'file');
+      assert.strictEqual(metadata.contentFile, 'broken.json');
+      assert.strictEqual(metadata.numberOfElement, 0);
+    });
+
+    it('should remove an entry whose metadata cannot be read and whose content is empty', async () => {
+      await writeEntry('error', 'empty', '', '');
+
+      await service.start();
+
+      assert.deepStrictEqual(await listFolder('error'), { metadata: [], content: [] });
+      assert.ok(
+        logger.warn.mock.calls.some(
+          c => c.arguments[0] === 'Metadata of error entry "empty" cannot be read and its content is empty: removed'
+        )
+      );
+    });
+
+    it('should remove instead of rebuilding an entry already being removed', async () => {
+      await writeEntry('cache', 'removed', '', JSON.stringify([{ id: 1 }]));
+      await fs.writeFile(
+        path.join(folders.cache, 'pending-removals.json'),
+        JSON.stringify({ cache: [['removed', 0]], error: [], archive: [] })
+      );
+
+      await service.start();
+
+      assert.deepStrictEqual(await listFolder('cache'), { metadata: [], content: [] });
+      assert.deepStrictEqual(await listFolder('error'), { metadata: [], content: [] });
+    });
+
+    it('should leave for the next startup an entry whose metadata cannot be read for now', async () => {
+      await writeEntry('cache', 'locked', JSON.stringify(fileList[0].metadata), 'content');
+      const realReadFile = fs.readFile;
+      mock.method(fs, 'readFile', async (filePath: string, options: unknown) => {
+        if (filePath === path.join(folders.cache, METADATA_FOLDER, 'locked')) {
+          throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' });
+        }
+        return realReadFile(filePath, options as BufferEncoding);
+      });
+
+      await service.start();
+
+      assert.deepStrictEqual(await listFolder('cache'), { metadata: ['locked'], content: ['locked'] });
+      assert.deepStrictEqual(await listFolder('error'), { metadata: [], content: [] });
+      assert.strictEqual(service.cacheIsEmpty(), true);
+    });
+  });
+
   it('should not send again after a restart an entry removed whose files could not be deleted', async () => {
     // On a real disk: the removal to retry must survive a new instance of the service
     mock.restoreAll();
@@ -1989,7 +2147,11 @@ describe('CacheService', () => {
 
       await service['removeContent']('archive', filename);
 
-      assert.strictEqual(rmMock.mock.calls.length, 0);
+      // Removed as requested, even without readable metadata
+      assert.deepStrictEqual(
+        rmMock.mock.calls.map(c => c.arguments[0]),
+        [path.join(service.archiveFolder, METADATA_FOLDER, filename), path.join(service.archiveFolder, CONTENT_FOLDER, filename)]
+      );
     });
   });
 
