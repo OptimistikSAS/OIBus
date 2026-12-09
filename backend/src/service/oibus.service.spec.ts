@@ -70,6 +70,8 @@ const realUtils: typeof Utils = nodeRequire('./utils');
 const utilsExports = { ...realUtils, getOIBusInfo: mock.fn(realUtils.getOIBusInfo) };
 const utilsCertificateExports = { assertTlsCredentials: mock.fn() };
 const encryptionExports = { __esModule: true, encryptionService: new EncryptionServiceMock() };
+// Applies the transformation settings to the transformations: not loaded, it would load every transformer and the sandbox
+const transformerServiceExports = { __esModule: true, applyTransformationSettings: mock.fn() };
 const loggerExports: { __esModule: true; loggerService: Mocked<LoggerService> } = {
   __esModule: true,
   loggerService: createMock<LoggerService>()
@@ -92,6 +94,7 @@ before(() => {
   mockModule(nodeRequire, '../web-server/proxy-server', proxyServerExports);
   mockModule(nodeRequire, './encryption.service', encryptionExports);
   mockModule(nodeRequire, './logger/logger.service', loggerExports);
+  mockModule(nodeRequire, './transformer.service', transformerServiceExports);
   mockModule(nodeRequire, 'argon2', {
     __esModule: true,
     default: { hash: mock.fn(async (pass: string) => `argon2hash:${pass}`) }
@@ -147,6 +150,7 @@ describe('OIBus Service', () => {
 
     utilsExports.getOIBusInfo = mock.fn(realUtils.getOIBusInfo);
     utilsCertificateExports.assertTlsCredentials = mock.fn();
+    transformerServiceExports.applyTransformationSettings = mock.fn();
     encryptionService = encryptionExports.encryptionService = new EncryptionServiceMock();
 
     mock.method(process, 'cpuUsage', () => ({ user: 1000, system: 1000 }));
@@ -188,8 +192,18 @@ describe('OIBus Service', () => {
       (id: string) => testData.historyQueries.list.find(el => el.id === id) ?? testData.historyQueries.list[0]
     );
 
+    // The transformation settings are applied before the norths and history queries start transforming their data
+    let appliedBeforeEngineStart = false;
+    engine.start.mock.mockImplementation(async () => {
+      appliedBeforeEngineStart = transformerServiceExports.applyTransformationSettings.mock.calls.length === 1;
+    });
+
     await service.start();
 
+    assert.deepStrictEqual(transformerServiceExports.applyTransformationSettings.mock.calls[0].arguments, [
+      testData.engine.settings.transformation
+    ]);
+    assert.ok(appliedBeforeEngineStart);
     assert.strictEqual(engine.start.mock.calls.length, 1);
     assert.deepStrictEqual(engine.start.mock.calls[0].arguments, [
       testData.north.list,
@@ -366,6 +380,34 @@ describe('OIBus Service', () => {
     assert.strictEqual(loggerService.stop.mock.calls.length, 1);
     assert.strictEqual(loggerService.start.mock.calls.length, 1);
     assert.strictEqual(oIAnalyticsMessageService.createFullConfigMessageIfNotPending.mock.calls.length, 1);
+  });
+
+  it('should update the engine transformation settings and apply them without restart', async () => {
+    const command = { largeFileSize: 8, maxConcurrentLargeFiles: 1, maxConcurrentCustomTransformers: 2, customTransformerMemory: 128 };
+    const updated = { ...testData.engine.settings, transformation: command };
+    engineRepository.get.mock.mockImplementation(() => updated);
+
+    await service.updateEngineTransformation(command, testData.users.list[0].id);
+
+    assert.deepStrictEqual(engineRepository.updateTransformation.mock.calls[0].arguments, [command, testData.users.list[0].id]);
+    assert.deepStrictEqual(transformerServiceExports.applyTransformationSettings.mock.calls[0].arguments, [command]);
+    assert.strictEqual(oIAnalyticsMessageService.createFullConfigMessageIfNotPending.mock.calls.length, 1);
+  });
+
+  it('should apply the transformation settings of the engine settings updated', async () => {
+    const transformation = {
+      largeFileSize: 8,
+      maxConcurrentLargeFiles: 1,
+      maxConcurrentCustomTransformers: 2,
+      customTransformerMemory: 128
+    };
+    const command: EngineSettingsCommandDTO = { ...JSON.parse(JSON.stringify(testData.engine.command)), transformation };
+    engineRepository.get.mock.mockImplementation(() => ({ ...testData.engine.settings, transformation }));
+
+    await service.updateEngineSettings(command, testData.users.list[0].id);
+
+    assert.deepStrictEqual(engineRepository.update.mock.calls[0].arguments[0].transformation, transformation);
+    assert.deepStrictEqual(transformerServiceExports.applyTransformationSettings.mock.calls[0].arguments, [transformation]);
   });
 
   it('should update engine web server port without redirect when port unchanged', async () => {
@@ -1375,6 +1417,7 @@ describe('OIBus Service', () => {
           allowedAddresses: engineSettings.webServer.allowedAddresses,
           contentEndpoint: engineSettings.webServer.contentEndpoint
         },
+        transformation: engineSettings.transformation,
         proxyServer: {
           enabled: engineSettings.proxyServer.enabled,
           port: engineSettings.proxyServer.port,

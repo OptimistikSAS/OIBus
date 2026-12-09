@@ -15,7 +15,8 @@ import {
   AUTH_TOKEN_DURATIONS,
   CONTENT_ENDPOINT_MAX_CONTENT_SIZE,
   CONTENT_ENDPOINT_MAX_FILE_SIZE,
-  getAllowedAddressFamily
+  getAllowedAddressFamily,
+  TRANSFORMATION_SETTINGS_BOUNDS
 } from '../../../../shared/model/domain/engine.model';
 import type { ScanModeInterval } from '../../../../shared/model/domain/scan-mode.model';
 import { INTERVAL_UNITS, SCAN_MODE_TYPES } from '../../../../shared/model/domain/scan-mode.model';
@@ -207,6 +208,17 @@ const engineWebServerSchema: Joi.ObjectSchema = Joi.object({
   }).optional()
 });
 
+const boundedInteger = ({ min, max }: { min: number; max: number }): Joi.NumberSchema => Joi.number().integer().min(min).max(max);
+
+const engineTransformationSchema: Joi.ObjectSchema = Joi.object({
+  // In MiB
+  largeFileSize: boundedInteger(TRANSFORMATION_SETTINGS_BOUNDS.largeFileSize).required(),
+  maxConcurrentLargeFiles: boundedInteger(TRANSFORMATION_SETTINGS_BOUNDS.maxConcurrentLargeFiles).required(),
+  maxConcurrentCustomTransformers: boundedInteger(TRANSFORMATION_SETTINGS_BOUNDS.maxConcurrentCustomTransformers).required(),
+  // In MiB
+  customTransformerMemory: boundedInteger(TRANSFORMATION_SETTINGS_BOUNDS.customTransformerMemory).required()
+});
+
 /** The URL of a proxy: an `http://` or `https://` one (see `PROXY_URL_PATTERN`) */
 const proxyUrlSchema = (): Joi.StringSchema =>
   Joi.string()
@@ -252,6 +264,7 @@ const engineProxySchema: Joi.ObjectSchema = Joi.object({
 const engineSchema: Joi.ObjectSchema = Joi.object({
   general: engineGeneralSchema.required(),
   webServer: engineWebServerSchema.required(),
+  transformation: engineTransformationSchema.optional(),
   proxyServer: engineProxySchema.required(),
   logger: engineLoggerSchema.required()
 });
@@ -400,6 +413,7 @@ export {
   engineLoggerSchema,
   engineProxySchema,
   engineSchema,
+  engineTransformationSchema,
   engineWebServerSchema,
   oianalyticsRegistrationSettingsSchema,
   registrationSchema,

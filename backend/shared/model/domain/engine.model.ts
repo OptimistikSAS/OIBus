@@ -134,6 +134,65 @@ export interface ContentEndpointSettings {
 }
 
 /**
+ * Settings of the engine bounding the memory and the concurrency of the transformations, shared by every North and
+ * history query. A change applies without restart: to the transformations starting next, the running ones finishing with
+ * the previous settings.
+ */
+export interface EngineTransformationSettings {
+  /**
+   * The size from which a file on disk is a large file, in MiB: the transformers read a whole file in memory, so at most
+   * `maxConcurrentLargeFiles` large files are transformed at once.
+   * @example 16
+   */
+  largeFileSize: number;
+
+  /**
+   * The most large files transformed at once, by all the Norths and history queries.
+   * @example 2
+   */
+  maxConcurrentLargeFiles: number;
+
+  /**
+   * The most custom transformers running at once, by all the Norths and history queries, each one in a sandbox of
+   * `customTransformerMemory`: the others wait their turn.
+   * @example 3
+   */
+  maxConcurrentCustomTransformers: number;
+
+  /**
+   * The memory of the sandbox of a custom transformer run, in MiB: a run needing more fails. It must be at least twice
+   * the largest content a custom transformer accepts (`maxInputSize`).
+   * @example 256
+   */
+  customTransformerMemory: number;
+}
+
+/** The transformation settings OIBus had before they were settings, given to a new OIBus */
+export const DEFAULT_TRANSFORMATION_SETTINGS: EngineTransformationSettings = {
+  largeFileSize: 16,
+  maxConcurrentLargeFiles: 2,
+  maxConcurrentCustomTransformers: 3,
+  customTransformerMemory: 256
+};
+
+/** The bounds of each transformation setting (see `EngineTransformationSettings`) */
+export const TRANSFORMATION_SETTINGS_BOUNDS: Record<keyof EngineTransformationSettings, { min: number; max: number }> = {
+  // In MiB: 1 TiB
+  largeFileSize: { min: 1, max: 1024 * 1024 },
+  maxConcurrentLargeFiles: { min: 1, max: 64 },
+  maxConcurrentCustomTransformers: { min: 1, max: 64 },
+  // In MiB: the sandbox needs some memory for its libraries, and the V8 heap of a sandbox can't reach 16 GiB
+  customTransformerMemory: { min: 32, max: 16 * 1024 }
+};
+
+/**
+ * The largest content a custom transformer can accept, in MiB, with this memory of its sandbox (see
+ * `EngineTransformationSettings.customTransformerMemory`): half of it, the sandbox having to hold the content copied as
+ * a string, what the code makes of it and the output.
+ */
+export const maxCustomTransformerInputSize = (customTransformerMemory: number): number => Math.floor(customTransformerMemory / 2);
+
+/**
  * List of possible registration statuses.
  */
 export const REGISTRATION_STATUS = ['NOT_REGISTERED', 'PENDING', 'REGISTERED'] as const;

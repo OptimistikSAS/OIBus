@@ -7,6 +7,7 @@ import type {
   ContentEndpointSettings,
   DataFolderType,
   EngineMetrics,
+  EngineTransformationSettings,
   NorthConnectorMetrics,
   RegistrationCommandPermissions,
   RegistrationStatus,
@@ -99,6 +100,11 @@ export interface EngineSettingsDTO extends BaseEntity {
      */
     contentEndpoint: ContentEndpointSettings;
   };
+
+  /**
+   * The memory and concurrency limits of the transformations, shared by every North and history query.
+   */
+  transformation: EngineTransformationSettings;
 
   /**
    * Proxy server settings.
@@ -516,6 +522,12 @@ export interface EngineSettingsCommandDTO {
 
   webServer: EngineWebServerCommandDTO;
 
+  /**
+   * The memory and concurrency limits of the transformations. When omitted (callers predating these settings), the
+   * current ones are kept.
+   */
+  transformation?: EngineTransformationCommandDTO;
+
   proxyServer: EngineProxyCommandDTO;
 
   logger: EngineLoggerCommandDTO;
@@ -551,6 +563,38 @@ export interface EngineGeneralCommandDTO {
    * @example "Collects the data of the production lines of plant A"
    */
   description: string | null;
+}
+
+/**
+ * Engine transformation command Data Transfer Object.
+ * Used as the request body for updating only the memory and concurrency limits of the transformations (see
+ * `EngineTransformationSettings`).
+ */
+export interface EngineTransformationCommandDTO {
+  /**
+   * The size from which a file on disk is a large file, in MiB.
+   * @example 16
+   */
+  largeFileSize: number;
+
+  /**
+   * The most large files transformed at once, by all the Norths and history queries.
+   * @example 2
+   */
+  maxConcurrentLargeFiles: number;
+
+  /**
+   * The most custom transformers running at once, by all the Norths and history queries.
+   * @example 3
+   */
+  maxConcurrentCustomTransformers: number;
+
+  /**
+   * The memory of the sandbox of a custom transformer run, in MiB. It must be at least twice the largest content a custom
+   * transformer accepts (`maxInputSize`).
+   * @example 256
+   */
+  customTransformerMemory: number;
 }
 
 /**

@@ -1,6 +1,7 @@
 import type { Database } from 'better-sqlite3';
 
 import type { AllowedAddress, AuthTokenDuration } from '../../../shared/model/domain/engine.model';
+import { DEFAULT_TRANSFORMATION_SETTINGS } from '../../../shared/model/domain/engine.model';
 import type { LogLevel, LogRetention } from '../../../shared/model/domain/logs.model';
 import { DEFAULT_LOG_RETENTION } from '../../../shared/model/domain/logs.model';
 import type { ServerCertificateValidation } from '../../../shared/model/domain/server-identity.model';
@@ -13,6 +14,7 @@ import type {
   EngineProxyCommand,
   EngineSettings,
   EngineSettingsCommand,
+  EngineTransformationCommand,
   EngineWebServerCommand
 } from '../../model/engine.model';
 import type AuditService from '../../service/audit.service';
@@ -20,6 +22,14 @@ import { redactAuditSnapshots } from '../../service/audit.service';
 import { generateRandomId } from '../../service/utils';
 
 const ENGINES_TABLE = 'engines';
+
+/** The values of the transformation_* columns, in their order in the queries */
+const transformationValues = (transformation: EngineTransformationCommand): [number, number, number, number] => [
+  transformation.largeFileSize,
+  transformation.maxConcurrentLargeFiles,
+  transformation.maxConcurrentCustomTransformers,
+  transformation.customTransformerMemory
+];
 
 /** The values of the log_database_*_retention columns, in their order in the queries */
 const retentionValues = (retention: LogRetention): [number, number, number, number] => [
@@ -29,8 +39,17 @@ const retentionValues = (retention: LogRetention): [number, number, number, numb
   retention.trace
 ];
 
-type EngineAuditSection = Extract<AuditEntityType, 'engine_general' | 'engine_web_server' | 'engine_proxy_server' | 'engine_logging'>;
-const ALL_ENGINE_SECTIONS: Array<EngineAuditSection> = ['engine_general', 'engine_web_server', 'engine_proxy_server', 'engine_logging'];
+type EngineAuditSection = Extract<
+  AuditEntityType,
+  'engine_general' | 'engine_web_server' | 'engine_transformation' | 'engine_proxy_server' | 'engine_logging'
+>;
+const ALL_ENGINE_SECTIONS: Array<EngineAuditSection> = [
+  'engine_general',
+  'engine_web_server',
+  'engine_transformation',
+  'engine_proxy_server',
+  'engine_logging'
+];
 
 /**
  * Each engine settings section is audited as its own entity, matching what users edit (engine name, web server,
@@ -46,6 +65,10 @@ const ENGINE_SECTIONS: Record<
   },
   engine_web_server: {
     extract: settings => ({ ...settings.webServer }),
+    redact: section => section
+  },
+  engine_transformation: {
+    extract: settings => ({ ...settings.transformation }),
     redact: section => section
   },
   engine_proxy_server: {
@@ -93,6 +116,7 @@ const DEFAULT_ENGINE_SETTINGS: Omit<
       maxContentSize: 20
     }
   },
+  transformation: { ...DEFAULT_TRANSFORMATION_SETTINGS },
   proxyServer: {
     enabled: false,
     port: 9000,
@@ -180,7 +204,8 @@ export default class EngineRepository {
     const query =
       'SELECT id, name, description, port, auth_token_duration, https_enabled, https_certificate_id, ' +
       'allowed_addresses, enable_content_endpoint, content_endpoint_allowed_addresses, content_endpoint_max_file_size, content_endpoint_max_content_size, ' +
-      'audit_retention_duration, metrics_retention_duration, oibus_version, ' +
+      'transformation_large_file_size, transformation_max_concurrent_large_files, transformation_max_concurrent_custom_transformers, ' +
+      'transformation_custom_transformer_memory, audit_retention_duration, metrics_retention_duration, oibus_version, ' +
       'oibus_launcher_version, proxy_enabled, proxy_port, proxy_https_enabled, proxy_https_certificate_id, ' +
       'forward_proxy_enabled, forward_proxy_url, forward_proxy_certificate_validation, forward_proxy_trusted_certificate_id, ' +
       'forward_proxy_username, forward_proxy_password, proxy_username, proxy_password, proxy_allowed_addresses, ' +
@@ -205,6 +230,8 @@ export default class EngineRepository {
       `UPDATE ${ENGINES_TABLE} SET name = ?, description = ?, port = ?, auth_token_duration = ?, https_enabled = ?, ` +
       'https_certificate_id = ?, allowed_addresses = ?, enable_content_endpoint = ?, ' +
       'content_endpoint_allowed_addresses = ?, content_endpoint_max_file_size = ?, content_endpoint_max_content_size = ?, ' +
+      'transformation_large_file_size = ?, transformation_max_concurrent_large_files = ?, ' +
+      'transformation_max_concurrent_custom_transformers = ?, transformation_custom_transformer_memory = ?, ' +
       'audit_retention_duration = ?, metrics_retention_duration = ?, proxy_enabled = ?, proxy_port = ?, ' +
       'proxy_https_enabled = ?, proxy_https_certificate_id = ?, forward_proxy_enabled = ?, forward_proxy_url = ?, ' +
       'forward_proxy_certificate_validation = ?, forward_proxy_trusted_certificate_id = ?, forward_proxy_username = ?, forward_proxy_password = ?, proxy_username = ?, proxy_password = ?, ' +
@@ -243,6 +270,7 @@ export default class EngineRepository {
         JSON.stringify(command.webServer.contentEndpoint.allowedAddresses),
         command.webServer.contentEndpoint.maxFileSize,
         command.webServer.contentEndpoint.maxContentSize,
+        ...transformationValues(command.transformation),
         command.auditRetentionDuration,
         command.metricsRetentionDuration,
         +command.proxyServer.enabled,
@@ -312,6 +340,17 @@ export default class EngineRepository {
         updatedBy
       );
     this.recordSectionChanges(before, this.get(), updatedBy, ['engine_web_server']);
+  }
+
+  updateTransformation(command: EngineTransformationCommand, updatedBy: string): void {
+    const before = this.get();
+    const query =
+      `UPDATE ${ENGINES_TABLE} SET transformation_large_file_size = ?, transformation_max_concurrent_large_files = ?, ` +
+      `transformation_max_concurrent_custom_transformers = ?, transformation_custom_transformer_memory = ?, ` +
+      `updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') ` +
+      `WHERE rowid=(SELECT MIN(rowid) FROM ${ENGINES_TABLE});`;
+    this.database.prepare(query).run(...transformationValues(command), updatedBy);
+    this.recordSectionChanges(before, this.get(), updatedBy, ['engine_transformation']);
   }
 
   updateProxy(command: EngineProxyCommand, updatedBy: string): void {
@@ -413,7 +452,8 @@ export default class EngineRepository {
       `INSERT INTO ${ENGINES_TABLE} (id, name, description, oibus_version, oibus_launcher_version, port, auth_token_duration, https_enabled, ` +
       'https_certificate_id, allowed_addresses, enable_content_endpoint, content_endpoint_allowed_addresses, ' +
       'content_endpoint_max_file_size, content_endpoint_max_content_size, ' +
-      'audit_retention_duration, metrics_retention_duration, proxy_enabled, proxy_port, proxy_https_enabled, proxy_https_certificate_id, ' +
+      'transformation_large_file_size, transformation_max_concurrent_large_files, transformation_max_concurrent_custom_transformers, ' +
+      'transformation_custom_transformer_memory, audit_retention_duration, metrics_retention_duration, proxy_enabled, proxy_port, proxy_https_enabled, proxy_https_certificate_id, ' +
       'forward_proxy_enabled, forward_proxy_url, forward_proxy_certificate_validation, forward_proxy_trusted_certificate_id, ' +
       'forward_proxy_username, forward_proxy_password, proxy_username, proxy_password, proxy_allowed_addresses, ' +
       'log_console_level, log_file_level, log_file_max_file_size, log_file_number_of_files, log_database_level, ' +
@@ -421,7 +461,7 @@ export default class EngineRepository {
       'log_loki_username, log_loki_password, log_oia_level, log_oia_interval, ' +
       'log_syslog_level, log_syslog_host, log_syslog_port, log_syslog_protocol, ' +
       `created_by, updated_by, created_at, updated_at) ` +
-      `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
+      `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
     this.database
       .prepare(query)
       .run(
@@ -439,6 +479,7 @@ export default class EngineRepository {
         JSON.stringify(command.webServer.contentEndpoint.allowedAddresses),
         command.webServer.contentEndpoint.maxFileSize,
         command.webServer.contentEndpoint.maxContentSize,
+        ...transformationValues(command.transformation),
         command.auditRetentionDuration,
         command.metricsRetentionDuration,
         +command.proxyServer.enabled,
@@ -527,6 +568,12 @@ export default class EngineRepository {
           maxFileSize: result.content_endpoint_max_file_size as number,
           maxContentSize: result.content_endpoint_max_content_size as number
         }
+      },
+      transformation: {
+        largeFileSize: result.transformation_large_file_size as number,
+        maxConcurrentLargeFiles: result.transformation_max_concurrent_large_files as number,
+        maxConcurrentCustomTransformers: result.transformation_max_concurrent_custom_transformers as number,
+        customTransformerMemory: result.transformation_custom_transformer_memory as number
       },
       proxyServer: {
         enabled: Boolean(result.proxy_enabled),

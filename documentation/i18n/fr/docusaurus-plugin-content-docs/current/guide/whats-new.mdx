@@ -51,6 +51,9 @@ changements demandent tout de même votre attention : voir [Avant la mise à niv
 - Les options du **payload OIAnalytics** sont regroupées par référence, horodatage et valeur.
 - Le transformateur d'un élément se configure et se **teste sur un élément réel** par étapes, depuis le connecteur
   North ou depuis l'élément lui-même.
+- La mémoire utilisée pour transformer les données est bornée : les gros fichiers et les transformateurs personnalisés
+  transformés à la fois, et la mémoire des transformateurs personnalisés, se règlent dans les
+  [**paramètres de transformation**](./engine/engine-settings.mdx#transformations) du moteur.
 - Une [**stratégie de mise en cache**](./south-connectors/common-settings.md#caching-strategy) par élément (toutes les
   valeurs, au changement ou par seuil, avec un intervalle maximal de mise en cache) pour les connecteurs South IoT
   (OPC UA, OPC Classic, Modbus, ADS, S7, EtherNet/IP, MQTT, BACnet), et la dernière valeur de chaque élément.

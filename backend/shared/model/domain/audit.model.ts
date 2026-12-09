@@ -27,6 +27,7 @@ export const AUDIT_ENTITY_TYPES = [
   'transformer',
   'engine_general',
   'engine_web_server',
+  'engine_transformation',
   'engine_proxy_server',
   'engine_logging',
   'oianalytics_registration'

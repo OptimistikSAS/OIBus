@@ -288,6 +288,7 @@ describe('AuditListComponent', () => {
       { entry: entry('engine_web_server', true, null), link: ['/engine'] },
       { entry: entry('engine_proxy_server', true, null), link: ['/engine'] },
       { entry: entry('engine_logging', true, null), link: ['/engine'] },
+      { entry: entry('engine_transformation', true, null), link: ['/engine'] },
       { entry: entry('oianalytics_registration', true, null), link: ['/engine', 'oianalytics'] },
       // users and deleted entities: no link
       { entry: entry('user', true, null), link: null },

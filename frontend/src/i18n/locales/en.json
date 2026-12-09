@@ -286,6 +286,7 @@
       "transformer": "Transformer",
       "engine_general": "Engine – general settings",
       "engine_web_server": "Engine – web server",
+      "engine_transformation": "Engine – transformations",
       "engine_proxy_server": "Engine – proxy server",
       "engine_logging": "Engine – logging and audit",
       "oianalytics_registration": "OIAnalytics registration"
@@ -898,6 +899,16 @@
       "content-endpoint-size-hint": "A larger file (POST /api/content/file) or JSON content (POST /api/content/content) is rejected. The changes apply to the next calls.",
       "allowed-addresses-hint": "The remote addresses allowed to reach the web interface and the API of OIBus, the content endpoints excepted. Local connections are always allowed. An address is an IP address (192.168.1.10) or a range in CIDR notation (192.168.1.0/24, fd00::/8).",
       "protocol": "Protocol"
+    },
+    "transformation-settings": {
+      "title": "Transformations",
+      "hint": "Limits shared by every North and history query, bounding the memory used to transform data. The changes apply without restart to the transformations starting next.",
+      "large-file-size": "Large file size",
+      "max-concurrent-large-files": "Large files transformed at once",
+      "large-file-hint": "A transformer reads a whole file in memory: from this size on, a file on disk waits for its turn to be transformed.",
+      "max-concurrent-custom-transformers": "Custom transformers running at once",
+      "custom-transformer-memory": "Custom transformer memory",
+      "custom-transformer-hint": "Each run of a custom transformer has its own sandbox, with this memory: a run needing more fails, and the others wait for their turn. It must be at least twice the largest content a custom transformer accepts."
     },
     "proxy-settings": {
       "title": "Proxy server",
