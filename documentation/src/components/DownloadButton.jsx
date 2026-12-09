@@ -1,5 +1,3 @@
-import PropTypes from 'prop-types';
-
 const DownloadButton = ({ children, link, color = '#009ee0' }) => (
   <div
     style={{
@@ -27,11 +25,5 @@ const DownloadButton = ({ children, link, color = '#009ee0' }) => (
     </a>
   </div>
 );
-
-DownloadButton.propTypes = {
-  link: PropTypes.string.isRequired,
-  color: PropTypes.string,
-  children: PropTypes.node.isRequired
-};
 
 export default DownloadButton;
