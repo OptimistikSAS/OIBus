@@ -144,6 +144,20 @@ describe('launcher index (main)', () => {
     assert.strictEqual(launcherConstructorArgs![3], path.resolve('./'));
   });
 
+  it('starts nothing and sets exitCode=1 when the command line is invalid', async () => {
+    process.argv = ['node', 'index.js', '--config', './my-data', '--ignoreRemoteUpdate', 'on'];
+
+    await load();
+
+    assert.strictEqual(launcherConstructorArgs, null);
+    assert.strictEqual(resetAdminMock.mock.calls.length, 0);
+    const errorCall = (console.error as unknown as ReturnType<typeof mock.fn>).mock.calls.find(call =>
+      (call.arguments[0] as string).includes('Invalid command line: Option --ignoreRemoteUpdate must be true or false, not "on"')
+    );
+    assert.ok(errorCall, 'should log why the command line is invalid');
+    assert.strictEqual(process.exitCode, 1);
+  });
+
   it('logs an error and sets exitCode=1 when resetAdmin fails', async () => {
     resetAdminMock.mock.mockImplementation(() => Promise.reject(new Error('db is locked')));
     process.argv = ['node', 'index.js', '--reset-password=true'];

@@ -80,6 +80,11 @@ All arguments passed to `oibus-launcher` (except `--reset-password`) are forward
 process. The launcher also automatically injects `--launcherVersion <version>` so OIBus knows which
 launcher version is managing it.
 
+The options that turn something on or off (`--version`, `--reset-password`, `--ignoreIpFilters`,
+`--ignoreRemoteUpdate`, `--ignoreRemoteConfig`) are on when given alone or with `true`, and off with `false` (`1` and
+`0`, `yes` and `no`, `y` and `n` work too). The launcher stops with an error for another value, or for an option given
+twice, before starting OIBus.
+
 ### `--config` {#--config}
 
 Path to the OIBus data folder. Defaults to `./` if omitted.

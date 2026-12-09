@@ -152,10 +152,19 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
 - **Windows installer**: the OIBus services and processes are stopped before the files are replaced on upgrade, and
   the installer waits for the service to run before reporting a failure.
 - **Logs**: an error of a log transport no longer stops OIBus.
+- **Launcher**: `oibus-launcher --reset-password --config <data folder>` resets the password of the admin user, as
+  documented, instead of starting OIBus.
 
 ## Before Upgrading {#before-upgrading}
 
 - **Back up the data folder** of OIBus: the migrations are not reversible.
+- **Check the command line of OIBus**, in its service or Docker command. The options turning something on or off
+  (`--ignoreIpFilters`, `--ignoreRemoteUpdate`, `--ignoreRemoteConfig`, `--version`, `--reset-password`) are on when
+  given alone or with `true`, `1`, `yes` or `y`, and off with `false`, `0`, `no` or `n`: `--ignoreIpFilters false`
+  turned the IP filters off, and another value, or an option given twice, now stops the launcher with an error. A data
+  folder given as `--config=<relative path>` was looked for in the `binaries` folder: it is now looked for from the
+  folder the launcher runs in, as with `--config <relative path>`. A command line keeping `--reset-password`, which did
+  nothing, now resets the password of the admin user and does not start OIBus.
 - **Plan the first start of a large cache**: on its first start, OIBus imports the data waiting in the cache of each
   North connector into its new database, in about 4 minutes per million cached contents. A North connector starts
   sending once its cache is imported.
