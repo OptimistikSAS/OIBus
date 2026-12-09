@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 
 import { DateTime } from 'luxon';
-import type { ConnectOptions, FileInfo } from 'ssh2-sftp-client';
+import type { FileInfo, SftpConnectConfig } from 'ssh2-sftp-client';
 import sftpClient from 'ssh2-sftp-client';
 
 import type { OIBusContent, OIBusPointRecord } from '../../../shared/model/common/content.model';
@@ -502,7 +502,7 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
     });
   }
 
-  private async createConnectionOptions(): Promise<ConnectOptions> {
+  private async createConnectionOptions(): Promise<SftpConnectConfig> {
     switch (this.connector.settings.authentication) {
       case 'private-key':
         return {

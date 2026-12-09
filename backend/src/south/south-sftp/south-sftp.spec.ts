@@ -841,7 +841,7 @@ describe('SouthSFTP', () => {
         { name: 'old.csv', modifyTime: 1000 } as FileInfo,
         { name: 'recent.csv', modifyTime: 2000 } as FileInfo
       ]);
-      sftpClient.get.mock.mockImplementation(async () => Buffer.from('a;b'));
+      sftpClient.get.mock.mockImplementation((async () => Buffer.from('a;b')) as never);
 
       const result = await south.testItem(configuration.items[0], {
         ...testData.south.itemTestingSettings,

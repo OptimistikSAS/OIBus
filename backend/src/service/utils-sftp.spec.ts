@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import { before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import type SftpClient from 'ssh2-sftp-client';
-import type { ConnectOptions } from 'ssh2-sftp-client';
+import type { SftpConnectConfig } from 'ssh2-sftp-client';
 
 import type { ServerIdentity } from '../../shared/model/domain/server-identity.model';
 
@@ -119,7 +119,7 @@ describe('Service utils SFTP', () => {
         store,
         verifier
       );
-      sftpClient.connect.mock.mockImplementation(async (options: ConnectOptions) => {
+      sftpClient.connect.mock.mockImplementation(async (options: SftpConnectConfig) => {
         (options.hostVerifier as (key: Buffer) => boolean)(hostKey);
         throw new Error('Host denied (verification failed)');
       });
@@ -174,7 +174,7 @@ describe('Service utils SFTP', () => {
   describe('retrieveSshServerIdentity', () => {
     /** Makes the connection present this host key: the host verifier refuses it, so ssh2 fails the connection */
     const presentHostKey = (hostKey: Buffer) =>
-      sftpClient.connect.mock.mockImplementation(async (options: ConnectOptions) => {
+      sftpClient.connect.mock.mockImplementation(async (options: SftpConnectConfig) => {
         (options.hostVerifier as (key: Buffer) => boolean)(hostKey);
         throw new Error('Host denied (verification failed)');
       });
