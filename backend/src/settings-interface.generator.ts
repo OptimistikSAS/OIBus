@@ -491,7 +491,9 @@ export function runAsMain(): boolean {
     try {
       generateSettingsInterfaces();
     } catch (error: unknown) {
+      // The script fails, so that the scripts chained after it do not run on the settings files it left half written
       console.error(error);
+      process.exitCode = 1;
     }
   }
   return isMain;
