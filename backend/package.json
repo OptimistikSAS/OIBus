@@ -99,7 +99,7 @@
     "pino-socket": "8.0.0",
     "pino-syslog": "4.0.0",
     "reflect-metadata": "0.2.2",
-    "ssh2-sftp-client": "12.1.1",
+    "ssh2-sftp-client": "13.0.1",
     "thread-stream": "4.2.1",
     "tsoa": "6.6.0",
     "undici": "8.14.0",
