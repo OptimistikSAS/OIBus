@@ -747,5 +747,26 @@ describe('settings-interface.generator', () => {
         process.chdir(origCwd);
       }
     });
+
+    it('logs the error and fails the script when the generation fails', async () => {
+      const original = process.argv[1];
+      const originalExitCode = process.exitCode;
+      // No folder to write the settings files to: the generation throws
+      const emptyDir = await fs.mkdtemp(path.join(os.tmpdir(), 'oibus-gen-spec-empty-'));
+      const consoleError = mock.method(console, 'error', () => undefined);
+      process.argv[1] = '/some/path/settings-interface.generator.ts';
+      process.chdir(emptyDir);
+      try {
+        assert.equal(runAsMain(), true);
+        assert.equal(process.exitCode, 1);
+        assert.equal(consoleError.mock.callCount(), 1);
+      } finally {
+        consoleError.mock.restore();
+        process.exitCode = originalExitCode;
+        process.argv[1] = original;
+        process.chdir(origCwd);
+        await fs.rm(emptyDir, { recursive: true, force: true });
+      }
+    });
   });
 });
