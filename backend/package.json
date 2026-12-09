@@ -112,6 +112,7 @@
     "odbc": "2.6.0"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@types/better-sqlite3": "9.6.0",
     "@types/cors": "2.8.19",
     "@types/http-proxy": "1.17.17",
