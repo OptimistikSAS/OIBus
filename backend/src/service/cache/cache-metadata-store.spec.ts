@@ -143,6 +143,29 @@ describe('CacheMetadataStore', () => {
       assert.strictEqual(store.nextBatch(700, NO_SIZE_LIMIT).length, 700);
     });
 
+    it('should go on from the last entry of a page, in creation order then id, skipping the other data sources', () => {
+      // Created at the same time across the pages: the order of the ids breaks the tie
+      const expected: Array<string> = [];
+      for (let i = 0; i < 1_200; i++) {
+        const id = `id${String(i).padStart(5, '0')}`;
+        const dataSourceId = i % 3 === 0 ? 's2' : 's1';
+        store.insert(entry(id, { numberOfElement: 1, createdAt: Math.floor(i / 600), dataSourceId }));
+        if (dataSourceId === 's1' && id !== 'id00700') expected.push(id);
+      }
+      // The oldest entry, of s2, and an entry of s1 are not in cache anymore
+      store.moveTo(['id00000', 'id00700'], 'archive', 1);
+
+      assert.deepStrictEqual(ids(store.nextBatch(0, NO_SIZE_LIMIT)), expected);
+    });
+
+    it('should read the candidates of a batch through the index of the entries in cache', () => {
+      const candidates = store['candidatesStatement'];
+      const plan = store['database'].prepare(`EXPLAIN QUERY PLAN ${candidates.source}`).all('time-values', null, 0, '', 1) as Array<{
+        detail: string;
+      }>;
+      assert.match(plan.map(row => row.detail).join('\n'), /USING INDEX cache_entries_batch/);
+    });
+
     it('should group entries up to a total content size, and return alone an entry bigger than it', () => {
       store.insert(entry('a', { contentSize: 40, createdAt: 1 }));
       store.insert(entry('b', { contentSize: 40, createdAt: 2 }));

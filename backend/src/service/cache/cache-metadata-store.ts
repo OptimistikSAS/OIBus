@@ -69,7 +69,8 @@ interface CacheEntryRow {
 
 export const CACHE_DATABASE_FILE = 'metadata.db';
 const DATA_FOLDERS: ReadonlyArray<DataFolderType> = ['cache', 'error', 'archive'];
-// Rows read at once when building a batch: enough for most batches, small enough to stop early
+// Rows read at once when building a batch: enough for most batches, small enough to stop early. Each page goes on from the
+// last row of the previous one (keyset): with OFFSET, each page read again every row before it
 const BATCH_CANDIDATES_PAGE = 500;
 // SQLite limits the number of parameters of a statement: ids are updated or deleted by chunks
 const IDS_PER_STATEMENT = 500;
@@ -110,7 +111,7 @@ export default class CacheMetadataStore {
   private readonly getStatement: Statement<[string], CacheEntryRow>;
   private readonly totalsStatement: Statement<[], { state: DataFolderType; raw: number; count: number; size: number; elements: number }>;
   private readonly oldestStatement: Statement<[DataFolderType], CacheEntryRow>;
-  private readonly candidatesStatement: Statement<[string, string | null, number, number], CacheEntryRow>;
+  private readonly candidatesStatement: Statement<[string, string | null, number, string, number], CacheEntryRow>;
   private readonly oldestChangedStatement: Statement<[DataFolderType, number, number], CacheEntryRow>;
   private readonly oldestCreatedStatement: Statement<[DataFolderType, number, number], CacheEntryRow>;
   private readonly searchStatement: Statement<
@@ -137,9 +138,10 @@ export default class CacheMetadataStore {
        FROM cache_entries GROUP BY state, raw`
     );
     this.oldestStatement = this.database.prepare(`SELECT * FROM cache_entries WHERE state = ? ORDER BY created_at, id LIMIT 1`);
+    // Reads the index cache_entries_batch: the entries of the other content types and data sources are not scanned
     this.candidatesStatement = this.database.prepare(
-      `SELECT * FROM cache_entries WHERE state = 'cache' AND content_type = ? AND data_source_id IS ?
-       ORDER BY created_at, id LIMIT ? OFFSET ?`
+      `SELECT * FROM cache_entries WHERE state = 'cache' AND content_type = ? AND data_source_id IS ? AND (created_at, id) > (?, ?)
+       ORDER BY created_at, id LIMIT ?`
     );
     this.oldestChangedStatement = this.database.prepare(
       `SELECT * FROM cache_entries WHERE state = ? AND state_changed_at <= ? ORDER BY state_changed_at, id LIMIT ?`
@@ -206,14 +208,21 @@ export default class CacheMetadataStore {
     if (head.content_type === 'file' || (maxElements > 0 && head.number_of_element >= maxElements)) {
       return [toEntry(head)];
     }
-    const batch: Array<CacheEntry> = [];
-    let elements = 0;
-    let size = 0;
-    for (let offset = 0; ; offset += BATCH_CANDIDATES_PAGE) {
-      const candidates = this.candidatesStatement.all(head.content_type, head.data_source_id, BATCH_CANDIDATES_PAGE, offset);
+    // The head is in the batch even when bigger than maxSize: an entry is never split
+    const batch: Array<CacheEntry> = [toEntry(head)];
+    let elements = head.number_of_element;
+    let size = head.content_size;
+    let last = head;
+    while (true) {
+      const candidates = this.candidatesStatement.all(
+        head.content_type,
+        head.data_source_id,
+        last.created_at,
+        last.id,
+        BATCH_CANDIDATES_PAGE
+      );
       for (const candidate of candidates) {
-        const full = (maxElements > 0 && elements + candidate.number_of_element > maxElements) || size + candidate.content_size > maxSize;
-        if (full && batch.length > 0) {
+        if ((maxElements > 0 && elements + candidate.number_of_element > maxElements) || size + candidate.content_size > maxSize) {
           return batch;
         }
         batch.push(toEntry(candidate));
@@ -223,6 +232,7 @@ export default class CacheMetadataStore {
       if (candidates.length < BATCH_CANDIDATES_PAGE) {
         return batch;
       }
+      last = candidates[candidates.length - 1];
     }
   }
 
