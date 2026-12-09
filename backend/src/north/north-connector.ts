@@ -78,7 +78,8 @@ export interface NorthMetricsEvents {
  *    the wrapper handles retry + error-folder routing.
  *  - `testConnection()`: probe for the UI's "test" button.
  *  - Optionally override `connect()` / `disconnect()` for protocol setup —
- *    call `super.*` to keep the cache lifecycle correct.
+ *    call `super.*` to keep the connection metrics (and the initial send
+ *    trigger of `connect()`) correct.
  *
  * **Transformer routing** (in `cacheContent` → `findTransformer`)
  *  - Resolution priority: items-level → group-level → south-level fallback.
@@ -136,6 +137,10 @@ export default abstract class NorthConnector<T extends NorthSettings> {
 
   private onCacheContentSize = (contentSize: number) => {
     this.metricsEvent.emit('cache-content-size', contentSize);
+  };
+
+  private onRun = async (taskDescription: { id: string; name: string }) => {
+    await this.run(taskDescription);
   };
 
   /** Live cache/error/archive folder sizes, read from the cache service (the authoritative source). */
@@ -255,14 +260,16 @@ export default abstract class NorthConnector<T extends NorthSettings> {
   /**
    * Wire up event listeners and start the cache. Always boots the cache (so
    * the UI can search cached/error/archive even when the connector is
-   * disabled); only calls `connect()` when enabled.
+   * disabled); only calls `connect()` when enabled. A disabled north is started again when enabled, without a stop: the
+   * listeners are removed before being added, so that they are never added twice.
    */
   async start(): Promise<void> {
+    this.cacheService.cacheSizeEventEmitter.off('cache-size', this.onCacheSize);
+    this.cacheService.cacheSizeEventEmitter.off('cache-content-size', this.onCacheContentSize);
+    this.taskRunnerEvent.off('run', this.onRun);
     this.cacheService.cacheSizeEventEmitter.on('cache-size', this.onCacheSize);
     this.cacheService.cacheSizeEventEmitter.on('cache-content-size', this.onCacheContentSize);
-    this.taskRunnerEvent.on('run', async (taskDescription: { id: string; name: string }) => {
-      await this.run(taskDescription);
-    });
+    this.taskRunnerEvent.on('run', this.onRun);
     this.logger.debug(`North connector "${this.connector.name}" enabled`);
     this.serverIdentityVerifier.reset();
     await this.cacheService.start();
@@ -876,14 +883,12 @@ export default abstract class NorthConnector<T extends NorthSettings> {
   }
 
   /**
-   * Release transport resources and stop the cache's debounce timers.
-   * Subclasses MAY override to close their HTTP client / socket / session;
-   * overrides should call `super.disconnect()` so the cache shuts down its
-   * internal timers cleanly.
+   * Release transport resources. Also called on a lost connection before a reconnection, so it leaves the cache
+   * running: only `stop()` stops it. Subclasses MAY override to close their HTTP client / socket / session;
+   * overrides should call `super.disconnect()` so the disconnection is counted in the metrics.
    */
   disconnect(): Promise<void> {
     this.metricsEvent.emit('disconnect', { expected: this.stopping });
-    this.cacheService.stop();
     this.logger.info(`"${this.connector.name}" (${this.connector.id}) disconnected`);
     return Promise.resolve();
   }
@@ -892,7 +897,7 @@ export default abstract class NorthConnector<T extends NorthSettings> {
    * Graceful shutdown. Symmetric to South's `stop()`:
    *  1. Flip `stopping` and detach the queue listener.
    *  2. Wait for any in-flight `run()` to finish.
-   *  3. Clear the queue, disconnect.
+   *  3. Clear the queue, disconnect, stop the cache (started again by `start()`).
    */
   async stop(): Promise<void> {
     this.stopping = true;
@@ -908,9 +913,13 @@ export default abstract class NorthConnector<T extends NorthSettings> {
 
     this.taskJobQueue = [];
 
-    await this.disconnect();
-
-    this.stopping = false;
+    try {
+      await this.disconnect();
+    } finally {
+      // Also when the disconnection fails: the cache of a deleted north must be closed before its folder is removed
+      this.cacheService.stop();
+      this.stopping = false;
+    }
     this.logger.info(`"${this.connector.name}" stopped`);
   }
 

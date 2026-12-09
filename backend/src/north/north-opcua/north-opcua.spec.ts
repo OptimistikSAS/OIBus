@@ -13,12 +13,13 @@ import type { NorthOPCUASettings } from '../../../shared/model/connector/north-s
 import type { CacheMetadata } from '../../../shared/model/domain/engine.model';
 import type { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
 
+import type CacheService from '../../service/cache/cache.service';
 import type CertificateService from '../../service/certificate.service';
 import type * as Utils from '../../service/utils';
 import { createCacheServiceMock } from '../../tests/__mocks__/service/cache/cache-service.mock';
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
 import testData from '../../tests/utils/test-data';
-import { buildNorthEntity, createMock, mockModule, reloadModule, seq } from '../../tests/utils/test-utils';
+import { buildNorthEntity, createMock, flushPromises, type Mocked, mockModule, reloadModule, seq } from '../../tests/utils/test-utils';
 import type { OIBusOPCUAValue } from '../../transformers/connector-types.model';
 import type NorthOPCUAClass from './north-opcua';
 
@@ -37,6 +38,7 @@ const metadata: CacheMetadata = {
 type AsyncMock = Mock<(...args: Array<unknown>) => Promise<unknown>>;
 
 describe('NorthOPCUA', () => {
+  let cacheService: Mocked<CacheService>;
   let certificateService: CertificateService;
   let NorthOPCUA: typeof NorthOPCUAClass;
   let north: NorthOPCUAClass;
@@ -114,6 +116,7 @@ describe('NorthOPCUA', () => {
     Object.assign(utilsExports, { streamToString, delay: async () => undefined });
     mock.timers.enable({ apis: ['Date', 'setTimeout'], now: new Date(testData.constants.dates.FAKE_NOW) });
 
+    cacheService = createCacheServiceMock();
     certificateService = createMock<CertificateService>();
     north = new NorthOPCUA(
       buildNorthEntity<NorthOPCUASettings>('opcua', {
@@ -126,7 +129,7 @@ describe('NorthOPCUA', () => {
         securityPolicy: 'none',
         keepSessionAlive: false
       }),
-      createCacheServiceMock(),
+      cacheService,
       certificateService
     );
   });
@@ -382,6 +385,41 @@ describe('NorthOPCUA', () => {
     assert.strictEqual(disconnectMock.mock.calls.length, 1);
     // reconnect timeout should be set
     assert.notStrictEqual(north['reconnectTimeout'], null);
+  });
+
+  it('should keep the cache running when the connection is lost and reconnected', async () => {
+    const cacheSizeListener = mock.fn();
+    const cacheContentSizeListener = mock.fn();
+    north.metricsEvent.on('cache-size', cacheSizeListener);
+    north.metricsEvent.on('cache-content-size', cacheContentSizeListener);
+    await north.start();
+    prepareContent([{ nodeId: 'tag1', value: 123 }]);
+    sessionRead.mock.mockImplementation(async () => {
+      throw new Error('Connection Lost');
+    });
+
+    await assert.rejects(north.handleContent(readStream, metadata), /Connection Lost/);
+    mock.timers.tick(north.connectorConfiguration.settings.retryInterval);
+    await flushPromises();
+
+    assert.strictEqual(createOPCUASession.mock.calls.length, 2);
+    // Started once and never stopped (a stop clears its sweep and its listeners): its size events still reach the north metrics
+    assert.strictEqual(cacheService.start.mock.calls.length, 1);
+    assert.strictEqual(cacheService.stop.mock.calls.length, 0);
+    const cacheSize = { cache: 1, error: 2, archive: 3 };
+    cacheService.cacheSizeEventEmitter.emit('cache-size', cacheSize);
+    cacheService.cacheSizeEventEmitter.emit('cache-content-size', 4);
+    assert.deepStrictEqual(
+      cacheSizeListener.mock.calls.map(c => c.arguments),
+      [[cacheSize]]
+    );
+    assert.deepStrictEqual(
+      cacheContentSizeListener.mock.calls.map(c => c.arguments),
+      [[4]]
+    );
+
+    await north.stop();
+    assert.strictEqual(cacheService.stop.mock.calls.length, 1);
   });
 
   it('should properly test connection', async () => {
