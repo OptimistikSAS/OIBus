@@ -71,6 +71,7 @@ import type {
   OIBusUpdateEngineGeneralCommand,
   OIBusUpdateEngineLoggerCommand,
   OIBusUpdateEngineProxyCommand,
+  OIBusUpdateEngineTransformationCommand,
   OIBusUpdateEngineWebServerCommand,
   OIBusUpdateHistoryCacheContentCommand,
   OIBusUpdateHistoryQueryCommand,
@@ -448,6 +449,9 @@ export default class OIAnalyticsCommandService {
             await this.executeUpdateEngineLoggerCommand(command, privateKeys);
           }
           break;
+        case 'update-engine-transformation':
+          await this.executeUpdateEngineTransformationCommand(command);
+          break;
         case 'import-configuration':
           await this.executeImportConfigurationCommand(command, registration);
           break;
@@ -777,6 +781,15 @@ export default class OIAnalyticsCommandService {
       command.id,
       DateTime.now().toUTC().toISO(),
       'Engine logger settings updated successfully'
+    );
+  }
+
+  private async executeUpdateEngineTransformationCommand(command: OIBusUpdateEngineTransformationCommand) {
+    await this.oIBusService.updateEngineTransformation(command.commandContent, 'oianalytics');
+    this.oIAnalyticsCommandRepository.markAsCompleted(
+      command.id,
+      DateTime.now().toUTC().toISO(),
+      'Engine transformation settings updated successfully'
     );
   }
 
@@ -1698,6 +1711,12 @@ export const toOIBusCommandDTO = (command: OIBusCommand): OIBusCommandDTO => {
         commandContent: command.commandContent
       };
     case 'update-engine-logger':
+      return {
+        ...toBaseOIBusCommandDTO(command),
+        type: command.type,
+        commandContent: command.commandContent
+      };
+    case 'update-engine-transformation':
       return {
         ...toBaseOIBusCommandDTO(command),
         type: command.type,

@@ -24037,6 +24037,7 @@
 					"update-engine-web-server",
 					"update-engine-proxy",
 					"update-engine-logger",
+					"update-engine-transformation",
 					"import-configuration",
 					"open-interactive-session",
 					"dump-memory",
@@ -25030,6 +25031,118 @@
 					"commandContent": {
 						"$ref": "#/components/schemas/EngineLoggerCommandDTO",
 						"description": "The content of the command, including the logging parameters."
+					}
+				},
+				"required": [
+					"id",
+					"type",
+					"status",
+					"ack",
+					"retrievedDate",
+					"completedDate",
+					"result",
+					"targetVersion",
+					"commandContent"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"EngineTransformationCommandDTO": {
+				"description": "Engine transformation command Data Transfer Object.\nUsed as the request body for updating only the memory and concurrency limits of the transformations (see\n`EngineTransformationSettings`).",
+				"properties": {
+					"largeFileSize": {
+						"type": "number",
+						"format": "double",
+						"description": "The size from which a file on disk is a large file, in MiB.",
+						"example": 16
+					},
+					"maxConcurrentLargeFiles": {
+						"type": "number",
+						"format": "double",
+						"description": "The most large files transformed at once, by all the Norths and history queries.",
+						"example": 2
+					},
+					"maxConcurrentCustomTransformers": {
+						"type": "number",
+						"format": "double",
+						"description": "The most custom transformers running at once, by all the Norths and history queries.",
+						"example": 3
+					},
+					"customTransformerMemory": {
+						"type": "number",
+						"format": "double",
+						"description": "The memory of the sandbox of a custom transformer run, in MiB. It must be at least twice the largest content a custom\ntransformer accepts (`maxInputSize`).",
+						"example": 256
+					}
+				},
+				"required": [
+					"largeFileSize",
+					"maxConcurrentLargeFiles",
+					"maxConcurrentCustomTransformers",
+					"customTransformerMemory"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"OIBusUpdateEngineTransformationCommandDTO": {
+				"description": "Command DTO for updating only the transformation settings: the memory and concurrency limits of the transformations.",
+				"properties": {
+					"id": {
+						"type": "string",
+						"description": "The unique identifier of the command.",
+						"example": "cmd123"
+					},
+					"type": {
+						"type": "string",
+						"enum": [
+							"update-engine-transformation"
+						],
+						"nullable": false,
+						"description": "The type of the command."
+					},
+					"status": {
+						"$ref": "#/components/schemas/OIBusCommandStatus",
+						"description": "The current status of the command."
+					},
+					"ack": {
+						"type": "boolean",
+						"description": "Whether the command has been acknowledged.",
+						"example": true
+					},
+					"retrievedDate": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/Instant"
+							}
+						],
+						"nullable": true,
+						"description": "The date and time when the command was retrieved.",
+						"example": "2023-10-31T12:34:56.789Z"
+					},
+					"completedDate": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/Instant"
+							}
+						],
+						"nullable": true,
+						"description": "The date and time when the command was completed.",
+						"example": "2023-10-31T12:35:56.789Z"
+					},
+					"result": {
+						"type": "string",
+						"nullable": true,
+						"description": "The result of the command execution.",
+						"example": "Success"
+					},
+					"targetVersion": {
+						"type": "string",
+						"description": "The OIBus version the command was issued for.",
+						"example": "3.7.0"
+					},
+					"commandContent": {
+						"$ref": "#/components/schemas/EngineTransformationCommandDTO",
+						"description": "The content of the command, including the transformation settings."
 					}
 				},
 				"required": [
@@ -41461,6 +41574,9 @@
 						"$ref": "#/components/schemas/OIBusUpdateEngineLoggerCommandDTO"
 					},
 					{
+						"$ref": "#/components/schemas/OIBusUpdateEngineTransformationCommandDTO"
+					},
+					{
 						"$ref": "#/components/schemas/OIBusImportConfigurationCommandDTO"
 					},
 					{
@@ -51207,43 +51323,6 @@
 					"needsRedirect",
 					"newPort",
 					"newProtocol"
-				],
-				"type": "object",
-				"additionalProperties": false
-			},
-			"EngineTransformationCommandDTO": {
-				"description": "Engine transformation command Data Transfer Object.\nUsed as the request body for updating only the memory and concurrency limits of the transformations (see\n`EngineTransformationSettings`).",
-				"properties": {
-					"largeFileSize": {
-						"type": "number",
-						"format": "double",
-						"description": "The size from which a file on disk is a large file, in MiB.",
-						"example": 16
-					},
-					"maxConcurrentLargeFiles": {
-						"type": "number",
-						"format": "double",
-						"description": "The most large files transformed at once, by all the Norths and history queries.",
-						"example": 2
-					},
-					"maxConcurrentCustomTransformers": {
-						"type": "number",
-						"format": "double",
-						"description": "The most custom transformers running at once, by all the Norths and history queries.",
-						"example": 3
-					},
-					"customTransformerMemory": {
-						"type": "number",
-						"format": "double",
-						"description": "The memory of the sandbox of a custom transformer run, in MiB. It must be at least twice the largest content a custom\ntransformer accepts (`maxInputSize`).",
-						"example": 256
-					}
-				},
-				"required": [
-					"largeFileSize",
-					"maxConcurrentLargeFiles",
-					"maxConcurrentCustomTransformers",
-					"customTransformerMemory"
 				],
 				"type": "object",
 				"additionalProperties": false

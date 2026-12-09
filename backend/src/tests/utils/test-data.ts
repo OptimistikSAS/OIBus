@@ -4,6 +4,7 @@ import type {
   EngineLoggerCommandDTO,
   EngineProxyCommandDTO,
   EngineSettingsCommandDTO,
+  EngineTransformationCommandDTO,
   EngineWebServerCommandDTO,
   OIBusInfo,
   RegistrationSettingsCommandDTO
@@ -1699,6 +1700,12 @@ const engineLoggerCommand: EngineLoggerCommandDTO = {
     protocol: 'udp4'
   }
 };
+const engineTransformationCommand: EngineTransformationCommandDTO = {
+  largeFileSize: 32,
+  maxConcurrentLargeFiles: 4,
+  maxConcurrentCustomTransformers: 6,
+  customTransformerMemory: 512
+};
 const engineSettingsCommand: EngineSettingsCommandDTO = {
   general: { name: 'updated OIBus', description: 'updated description' },
   auditRetentionDuration: null,
@@ -1716,7 +1723,7 @@ const engineSettingsCommand: EngineSettingsCommandDTO = {
     username: null,
     password: null
   },
-  transformation: { largeFileSize: 32, maxConcurrentLargeFiles: 4, maxConcurrentCustomTransformers: 6, customTransformerMemory: 512 },
+  transformation: engineTransformationCommand,
   logger: engineLoggerCommand
 };
 const engineMetrics: EngineMetrics = {
@@ -2425,6 +2432,7 @@ export default Object.freeze({
     webServerCommand: engineWebServerCommand,
     proxyCommand: engineProxyCommand,
     loggerCommand: engineLoggerCommand,
+    transformationCommand: engineTransformationCommand,
     metrics: engineMetrics,
     oIBusInfo
   },

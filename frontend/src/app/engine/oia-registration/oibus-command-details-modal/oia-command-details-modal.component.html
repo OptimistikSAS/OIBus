@@ -61,6 +61,9 @@
             @case ('update-engine-logger') {
               <ng-container [ngTemplateOutlet]="content" [ngTemplateOutletContext]="{ $implicit: cmd.commandContent }" />
             }
+            @case ('update-engine-transformation') {
+              <ng-container [ngTemplateOutlet]="content" [ngTemplateOutletContext]="{ $implicit: cmd.commandContent }" />
+            }
             @case ('dump-memory') {}
             @case ('retrieve-logs-database') {}
             @case ('import-configuration') {
