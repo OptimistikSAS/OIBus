@@ -10,6 +10,7 @@ import type { NorthSettings } from '../../../shared/model/connector/north-settin
 import type { SouthItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
 import {
   DEFAULT_CUSTOM_TRANSFORMER_MAX_INPUT_SIZE,
+  DEFAULT_NORTH_CACHE_QUEUE_LIMITS,
   DEFAULT_TRANSFORMATION_SETTINGS,
   maxCustomTransformerInputSize
 } from '../../../shared/model/domain/engine.model';
@@ -1026,7 +1027,7 @@ export default class ConfigImportService {
       description: command.description,
       enabled: false,
       settings: command.settings as unknown as NorthSettings,
-      caching: this.buildCachingEntity(command.caching),
+      caching: this.buildNorthCachingEntity(command.caching),
       transformers,
       createdBy: importedBy,
       updatedBy: importedBy,
@@ -1065,7 +1066,13 @@ export default class ConfigImportService {
    */
   private buildCachingEntity(caching: {
     trigger: { scanModeId: string; numberOfElements: number; numberOfFiles: number };
-    throttling: { runMinDelay: number; maxSize: number; maxNumberOfElements: number };
+    throttling: {
+      runMinDelay: number;
+      maxSize: number;
+      maxNumberOfElements: number;
+      maxQueuedContents?: number;
+      maxQueuedContentSize?: number;
+    };
     error: { retryInterval: number; retryCount: number; retentionDuration: number; maxSize: number };
     archive: { enabled: boolean; retentionDuration: number; maxSize: number };
   }): {
@@ -1080,9 +1087,28 @@ export default class ConfigImportService {
         numberOfElements: caching.trigger.numberOfElements,
         numberOfFiles: caching.trigger.numberOfFiles
       },
-      throttling: { ...caching.throttling },
+      throttling: {
+        runMinDelay: caching.throttling.runMinDelay,
+        maxSize: caching.throttling.maxSize,
+        maxNumberOfElements: caching.throttling.maxNumberOfElements
+      },
       error: { ...caching.error },
       archive: { ...caching.archive }
+    };
+  }
+
+  /** `buildCachingEntity` with the limits of the queue of the north: the defaults when the file has none */
+  private buildNorthCachingEntity(
+    caching: OIAnalyticsNorthCommandDTO['settings']['caching']
+  ): NorthConnectorEntity<NorthSettings>['caching'] {
+    const entity = this.buildCachingEntity(caching);
+    return {
+      ...entity,
+      throttling: {
+        ...entity.throttling,
+        maxQueuedContents: caching.throttling.maxQueuedContents ?? DEFAULT_NORTH_CACHE_QUEUE_LIMITS.maxQueuedContents,
+        maxQueuedContentSize: caching.throttling.maxQueuedContentSize ?? DEFAULT_NORTH_CACHE_QUEUE_LIMITS.maxQueuedContentSize
+      }
     };
   }
 

@@ -449,6 +449,25 @@ describe('Config Import Service', () => {
       );
     });
 
+    it('rejects limits of the queue of a north connector out of their bounds', async () => {
+      const file = cloneFile();
+      const north = file.config.northConnectors[0];
+      north.settings.caching.throttling = {
+        ...north.settings.caching.throttling,
+        maxQueuedContents: 100_001,
+        maxQueuedContentSize: 16_385
+      };
+
+      const error = await rejection(file);
+
+      const northErrors = error.validationErrors.filter(entry => entry.entityId === north.oIBusInternalId);
+      assert.ok(
+        northErrors.some(entry => /maxQueuedContents/.test(entry.message)),
+        JSON.stringify(error.validationErrors)
+      );
+      assert.ok(northErrors.some(entry => /maxQueuedContentSize/.test(entry.message)));
+    });
+
     it('reports an unknown north connector type', async () => {
       const file = cloneFile();
       const north = file.config.northConnectors[0];

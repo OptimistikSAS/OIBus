@@ -943,7 +943,9 @@ const northList: Array<NorthConnectorDTO> = [
       throttling: {
         runMinDelay: 200,
         maxSize: 30,
-        maxNumberOfElements: 10000
+        maxNumberOfElements: 10000,
+        maxQueuedContents: 100,
+        maxQueuedContentSize: 64
       },
       error: {
         retryInterval: 1000,
@@ -1186,7 +1188,9 @@ const northList: Array<NorthConnectorDTO> = [
       throttling: {
         runMinDelay: 200,
         maxSize: 30,
-        maxNumberOfElements: 10000
+        maxNumberOfElements: 10000,
+        maxQueuedContents: 100,
+        maxQueuedContentSize: 64
       },
       error: {
         retryInterval: 1000,

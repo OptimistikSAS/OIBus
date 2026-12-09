@@ -68,7 +68,7 @@ const insertSouth = async (db: Knex, south: SouthConnectorEntity<SouthSettings, 
   });
 };
 
-const cachingColumns = (caching: NorthConnectorEntity<NorthSettings>['caching']) => ({
+const cachingColumns = (caching: HistoryQueryEntity<SouthSettings, NorthSettings, SouthItemSettings>['caching']) => ({
   caching_trigger_schedule: caching.trigger.scanMode.id,
   caching_trigger_number_of_elements: caching.trigger.numberOfElements,
   caching_trigger_number_of_files: caching.trigger.numberOfFiles,

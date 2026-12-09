@@ -3524,6 +3524,9 @@
         "run-min-delay": "两次发送之间的最小延迟",
         "max-size": "缓存最大大小（0 = 无限制）",
         "max-number-of-elements": "最大元素数量",
+        "max-queued-contents": "等待缓存的最大内容数",
+        "max-queued-content-size": "等待缓存的内容的最大内存",
+        "queue-hint": "North 连接器在转换和缓存先前内容时收到的内容会在内存中等待：超出这些限制时，它们会被丢弃并记录警告。修改立即生效。",
         "value": "最小运行延迟：{{ runMinDelay }} 毫秒 / 最大缓存大小：{{ maxSize }} MB / 最大元素数量：{{ maxNumberOfElements }}"
       },
       "error": {

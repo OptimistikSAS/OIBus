@@ -43,10 +43,6 @@ import FileToFileTransformer, { otherFileName } from '../transformers/file/file-
 const WAIT_TASK_ID = 'wait';
 // Minimum delay between two warnings about content waiting for cache space, see NorthConnector.waitForCacheSpace
 const CACHE_SPACE_WARNING_INTERVAL_MS = 60_000;
-/** The most contents waiting in the queue of a north to be cached, see NorthConnector.queueContent */
-export const MAX_QUEUED_CONTENTS = 100;
-/** The most memory held by the contents waiting in the queue of a north to be cached, in bytes, see NorthConnector.queueContent */
-export const MAX_QUEUED_CONTENT_SIZE = 64 * 1024 * 1024;
 // Minimum delay between two warnings about content dropped because the queue is full, see NorthConnector.queueContent
 const QUEUE_FULL_WARNING_INTERVAL_MS = 60_000;
 
@@ -617,8 +613,9 @@ export default abstract class NorthConnector<T extends NorthSettings> {
   /**
    * Queue content to be cached (see `cacheContent`), in the order received, and return at once: a north slow to
    * transform or cache content does not delay the souths nor the other norths. The content arriving while the queue holds
-   * `MAX_QUEUED_CONTENTS`, or would make the queue and the content being cached hold more than `MAX_QUEUED_CONTENT_SIZE`
-   * of memory, is dropped with a warning, as when the cache is full; an empty queue accepts any content, whatever its size.
+   * `caching.throttling.maxQueuedContents` contents, or would make the queue and the content being cached hold more than
+   * `caching.throttling.maxQueuedContentSize` MiB of memory, is dropped with a warning, as when the cache is full; an empty
+   * queue accepts any content, whatever its size. The limits are read for each content: a change applies at once.
    *
    * The content is cached even while the north is stopped (its settings being updated, for example), as `cacheContent`
    * was. Returns false when the content is dropped. Either way, `done` is called once the north no longer needs it.
@@ -628,9 +625,10 @@ export default abstract class NorthConnector<T extends NorthSettings> {
       content.done();
       return false;
     }
+    const { maxQueuedContents, maxQueuedContentSize } = this.connector.caching.throttling;
     if (
       this.cacheQueue.length > 0 &&
-      (this.cacheQueue.length >= MAX_QUEUED_CONTENTS || this.cacheQueueSize + content.size > MAX_QUEUED_CONTENT_SIZE)
+      (this.cacheQueue.length >= maxQueuedContents || this.cacheQueueSize + content.size > maxQueuedContentSize * 1024 * 1024)
     ) {
       this.dropQueuedContent('the queue of content to cache is full');
       content.done();

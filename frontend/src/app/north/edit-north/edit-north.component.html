@@ -144,6 +144,30 @@
                   <val-errors controlName="maxSize" />
                 </div>
               </div>
+              <!-- Max queued contents -->
+              <div class="col-4">
+                <div class="form-group">
+                  <label class="form-label" for="max-queued-contents" translate="north.caching.throttling.max-queued-contents"></label>
+                  <input type="number" formControlName="maxQueuedContents" id="max-queued-contents" class="form-control" />
+                  <val-errors controlName="maxQueuedContents" />
+                </div>
+              </div>
+              <!-- Max queued content size -->
+              <div class="col-4">
+                <div class="form-group">
+                  <label
+                    class="form-label"
+                    for="max-queued-content-size"
+                    translate="north.caching.throttling.max-queued-content-size"
+                  ></label>
+                  <div class="input-group">
+                    <input type="number" formControlName="maxQueuedContentSize" id="max-queued-content-size" class="form-control" />
+                    <span class="input-group-text" translate="common.unit.MiB"></span>
+                  </div>
+                  <val-errors controlName="maxQueuedContentSize" />
+                </div>
+              </div>
+              <div class="form-text" translate="north.caching.throttling.queue-hint"></div>
             </div>
             <h6 class="oi-group-title" translate="north.caching.error.title"></h6>
             <div formGroupName="error" class="row">

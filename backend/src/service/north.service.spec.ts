@@ -340,6 +340,52 @@ describe('North Service', () => {
     );
   });
 
+  describe('limits of the queue of the north', () => {
+    const withQueueLimits = (limits: { maxQueuedContents?: number; maxQueuedContentSize?: number }): NorthConnectorCommandDTO => {
+      const command: NorthConnectorCommandDTO = JSON.parse(JSON.stringify(testData.north.command));
+      command.caching.throttling = { ...command.caching.throttling, ...limits };
+      return command;
+    };
+    const savedThrottling = () => northConnectorRepository.saveNorth.mock.calls[0].arguments[0].caching.throttling;
+
+    it('should create a north connector with the default limits when omitted', async () => {
+      await service.create(testData.north.command, null, 'userTest');
+
+      assert.strictEqual(savedThrottling().maxQueuedContents, 100);
+      assert.strictEqual(savedThrottling().maxQueuedContentSize, 64);
+    });
+
+    it('should create a north connector with the limits given', async () => {
+      await service.create(withQueueLimits({ maxQueuedContents: 10, maxQueuedContentSize: 8 }), null, 'userTest');
+
+      assert.strictEqual(savedThrottling().maxQueuedContents, 10);
+      assert.strictEqual(savedThrottling().maxQueuedContentSize, 8);
+    });
+
+    it('should keep the limits of the north updated when omitted', async () => {
+      const north = JSON.parse(JSON.stringify(testData.north.list[0]));
+      north.caching.throttling = { ...north.caching.throttling, maxQueuedContents: 7, maxQueuedContentSize: 9 };
+      northConnectorRepository.findNorthById.mock.mockImplementation(() => north);
+
+      await service.update(north.id, testData.north.command, 'userTest');
+
+      assert.strictEqual(savedThrottling().maxQueuedContents, 7);
+      assert.strictEqual(savedThrottling().maxQueuedContentSize, 9);
+    });
+
+    it('should not save a north connector with limits out of their bounds', async () => {
+      await assert.rejects(
+        service.create(withQueueLimits({ maxQueuedContents: 0 }), null, 'userTest'),
+        new OIBusValidationError('The caching throttling "maxQueuedContents" must be an integer between 1 and 100000')
+      );
+      await assert.rejects(
+        service.update(testData.north.list[0].id, withQueueLimits({ maxQueuedContentSize: 1.5 }), 'userTest'),
+        new OIBusValidationError('The caching throttling "maxQueuedContentSize" must be an integer between 1 and 16384')
+      );
+      assert.strictEqual(northConnectorRepository.saveNorth.mock.calls.length, 0);
+    });
+  });
+
   it('should update a north connector', async () => {
     northConnectorRepository.findAllNorth.mock.mockImplementation(() => testData.north.list);
     await service.update(testData.north.list[0].id, testData.north.command, 'userTest');
@@ -814,7 +860,9 @@ describe('North Service', () => {
           throttling: {
             runMinDelay: northEntity.caching.throttling.runMinDelay,
             maxSize: northEntity.caching.throttling.maxSize,
-            maxNumberOfElements: northEntity.caching.throttling.maxNumberOfElements
+            maxNumberOfElements: northEntity.caching.throttling.maxNumberOfElements,
+            maxQueuedContents: northEntity.caching.throttling.maxQueuedContents,
+            maxQueuedContentSize: northEntity.caching.throttling.maxQueuedContentSize
           },
           error: {
             retryInterval: northEntity.caching.error.retryInterval,

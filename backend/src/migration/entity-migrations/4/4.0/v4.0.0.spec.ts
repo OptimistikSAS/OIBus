@@ -31,6 +31,7 @@ import {
   addItemAndWorkflowDescriptions,
   addMetricsRetention,
   addMissingTransformerTimeouts,
+  addNorthCacheQueueLimits,
   addOIAnalyticsReferenceProcess,
   addOPCUATimeoutsAndSubscriptionSettings,
   addRegistrationProxyTrust,
@@ -6823,5 +6824,40 @@ describe('Entity migration v4.0.0: replaceMaxNumberOfLogsByLogRetention', () => 
     assert.ok(columns.includes('log_database_max_number_of_logs'));
     assert.ok(!columns.includes('log_database_error_retention'));
     assert.strictEqual((await db('engines').first('log_database_max_number_of_logs')).log_database_max_number_of_logs, 100000);
+  });
+});
+
+describe('Entity migration v4.0.0: addNorthCacheQueueLimits', () => {
+  const harness = createMigrationSchemaHarness({
+    buildSchema: db => buildSchemaBeforeStep(addNorthCacheQueueLimits, db)
+  });
+  let db: Knex;
+
+  before(() => harness.before());
+  after(() => harness.after());
+
+  beforeEach(async () => {
+    await harness.beforeEach();
+    db = harness.getDb();
+  });
+  afterEach(() => harness.afterEach());
+
+  it('should give the queues of the norths the limits they had: 100 contents, 64 MiB', async () => {
+    await addNorthCacheQueueLimits(db);
+
+    const columns = await db('north_connectors').columnInfo();
+    assert.strictEqual(columns.caching_throttling_max_queued_contents.defaultValue, "'100'");
+    assert.strictEqual(columns.caching_throttling_max_queued_contents.nullable, false);
+    assert.strictEqual(columns.caching_throttling_max_queued_content_size.defaultValue, "'64'");
+    assert.strictEqual(columns.caching_throttling_max_queued_content_size.nullable, false);
+  });
+
+  it('should drop the columns on down', async () => {
+    await runStepsFrom(addNorthCacheQueueLimits, db);
+    await down(db);
+
+    const columns = await columnNames(db, 'north_connectors');
+    assert.ok(!columns.includes('caching_throttling_max_queued_contents'));
+    assert.ok(!columns.includes('caching_throttling_max_queued_content_size'));
   });
 });

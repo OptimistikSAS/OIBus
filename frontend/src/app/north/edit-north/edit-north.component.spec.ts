@@ -83,6 +83,8 @@ class EditNorthComponentTester {
   readonly host = this.root.getByLabelText('Host');
   readonly scanMode = this.root.getByLabelText('Schedule');
   readonly numberOfElements = this.root.getByLabelText('Number of elements');
+  readonly maxQueuedContents = this.root.getByLabelText('Maximum contents waiting to be cached');
+  readonly maxQueuedContentSize = this.root.getByLabelText('Maximum memory of the contents waiting to be cached');
   // the transformers of the sources: without south, only the one of the OIBus API data source
   readonly deleteTransformerButtons = this.root.getByCss('oi-north-transformers').getByRole('button', { name: 'Delete transformer' });
   readonly saveButton = this.root.getByRole('button', { name: 'Save' });
@@ -306,7 +308,7 @@ describe('EditNorthComponent', () => {
           settings: { outputFolder: '/out' },
           caching: {
             trigger: { scanModeId: 'scanModeId1', scanModeName: null, numberOfElements: 1000, numberOfFiles: 1 },
-            throttling: { runMinDelay: 200, maxSize: 0, maxNumberOfElements: 10000 },
+            throttling: { runMinDelay: 200, maxSize: 0, maxNumberOfElements: 10000, maxQueuedContents: 100, maxQueuedContentSize: 64 },
             error: { retryInterval: 5000, retryCount: 3, retentionDuration: 0, maxSize: 0 },
             archive: { enabled: false, retentionDuration: 72, maxSize: 0 }
           },
@@ -316,6 +318,36 @@ describe('EditNorthComponent', () => {
       );
       expect(notificationService.success).toHaveBeenCalledWith('north.created', { name: 'New north' });
       await vi.waitFor(() => expect(activeModal.close).toHaveBeenCalledWith(northConnector));
+    });
+
+    test('should create a north connector with the limits of its queue', async () => {
+      const tester = new EditNorthComponentTester();
+
+      await tester.outputFolder.fill('/out');
+      await tester.goTo('caching');
+      await chooseSelectOrCreateEntry(tester.scanMode, 'scanMode1');
+      await expect.element(tester.maxQueuedContents).toHaveValue(100);
+      await expect.element(tester.maxQueuedContentSize).toHaveValue(64);
+      await tester.maxQueuedContents.fill('0');
+      // the error shows once the field is left
+      await tester.maxQueuedContentSize.click();
+      await expect.element(tester.root.getByText(/must be at least 1/)).toBeInTheDocument();
+      await tester.maxQueuedContents.fill('20');
+      await tester.maxQueuedContentSize.fill('16');
+      await tester.goTo('general');
+      await tester.name.fill('New north');
+      await tester.goTo('review');
+      await expect.element(tester.cachingSummary).toMatchTextContent(/Maximum contents waiting to be cached\s*20/);
+      await expect.element(tester.cachingSummary).toMatchTextContent(/Maximum memory of the contents waiting to be cached\s*16 MiB/);
+      await tester.saveButton.click();
+
+      expect(northConnectorService.create.mock.lastCall![0].caching.throttling).toEqual({
+        runMinDelay: 200,
+        maxSize: 0,
+        maxNumberOfElements: 10000,
+        maxQueuedContents: 20,
+        maxQueuedContentSize: 16
+      });
     });
 
     test('should test the connection with the settings only', async () => {

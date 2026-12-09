@@ -138,7 +138,7 @@ describe('HistoryQueryFactory', () => {
         enabled: true,
         type: settings.northType,
         settings: settings.northSettings,
-        caching: settings.caching
+        caching: { ...settings.caching, throttling: { ...settings.caching.throttling, maxQueuedContents: 100, maxQueuedContentSize: 64 } }
       });
       assert.ok(
         (northArg as { transformers: Array<{ id: string }> }).transformers.some(t => t.id === settings.northTransformers[0].id),

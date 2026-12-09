@@ -314,8 +314,8 @@
         "oIBusInternalId": "southId1",
         "oIBusCreatedBy": null,
         "oIBusUpdatedBy": null,
-        "oIBusCreatedAt": "2026-12-09T20:00:53.176Z",
-        "oIBusUpdatedAt": "2026-12-09T20:00:53.176Z",
+        "oIBusCreatedAt": "2026-12-09T20:13:03.997Z",
+        "oIBusUpdatedAt": "2026-12-09T20:13:03.997Z",
         "type": "folder-scanner",
         "settings": {
           "type": "folder-scanner",
@@ -333,8 +333,8 @@
               "id": "southItemId1",
               "oIBusCreatedBy": null,
               "oIBusUpdatedBy": "fixture",
-              "oIBusCreatedAt": "2026-12-09T20:00:53.177Z",
-              "oIBusUpdatedAt": "2026-12-09T20:00:53Z",
+              "oIBusCreatedAt": "2026-12-09T20:13:03.998Z",
+              "oIBusUpdatedAt": "2026-12-09T20:13:04Z",
               "name": "item1",
               "description": null,
               "enabled": false,
@@ -363,8 +363,8 @@
               "id": "southItemId2",
               "oIBusCreatedBy": null,
               "oIBusUpdatedBy": null,
-              "oIBusCreatedAt": "2026-12-09T20:00:53.178Z",
-              "oIBusUpdatedAt": "2026-12-09T20:00:53.178Z",
+              "oIBusCreatedAt": "2026-12-09T20:13:03.998Z",
+              "oIBusUpdatedAt": "2026-12-09T20:13:03.998Z",
               "name": "item2",
               "description": null,
               "enabled": true,
@@ -463,8 +463,8 @@
         "oIBusInternalId": "southId2",
         "oIBusCreatedBy": null,
         "oIBusUpdatedBy": null,
-        "oIBusCreatedAt": "2026-12-09T20:00:53.179Z",
-        "oIBusUpdatedAt": "2026-12-09T20:00:53.179Z",
+        "oIBusCreatedAt": "2026-12-09T20:13:03.999Z",
+        "oIBusUpdatedAt": "2026-12-09T20:13:03.999Z",
         "type": "mssql",
         "settings": {
           "type": "mssql",
@@ -491,8 +491,8 @@
               "id": "southItemId3",
               "oIBusCreatedBy": null,
               "oIBusUpdatedBy": null,
-              "oIBusCreatedAt": "2026-12-09T20:00:53.180Z",
-              "oIBusUpdatedAt": "2026-12-09T20:00:53.180Z",
+              "oIBusCreatedAt": "2026-12-09T20:13:04.000Z",
+              "oIBusUpdatedAt": "2026-12-09T20:13:04.000Z",
               "name": "item3",
               "description": "Temperature of the reactor inlet",
               "enabled": true,
@@ -527,8 +527,8 @@
               "id": "southItemId4",
               "oIBusCreatedBy": null,
               "oIBusUpdatedBy": null,
-              "oIBusCreatedAt": "2026-12-09T20:00:53.180Z",
-              "oIBusUpdatedAt": "2026-12-09T20:00:53.180Z",
+              "oIBusCreatedAt": "2026-12-09T20:13:04.000Z",
+              "oIBusUpdatedAt": "2026-12-09T20:13:04.000Z",
               "name": "item4",
               "description": null,
               "enabled": true,
@@ -589,8 +589,8 @@
         "oIBusInternalId": "southId3",
         "oIBusCreatedBy": null,
         "oIBusUpdatedBy": null,
-        "oIBusCreatedAt": "2026-12-09T20:00:53.181Z",
-        "oIBusUpdatedAt": "2026-12-09T20:00:53.181Z",
+        "oIBusCreatedAt": "2026-12-09T20:13:04.001Z",
+        "oIBusUpdatedAt": "2026-12-09T20:13:04.001Z",
         "type": "opcua",
         "settings": {
           "type": "opcua",
@@ -622,8 +622,8 @@
               "id": "southItemId7",
               "oIBusCreatedBy": null,
               "oIBusUpdatedBy": null,
-              "oIBusCreatedAt": "2026-12-09T20:00:53.182Z",
-              "oIBusUpdatedAt": "2026-12-09T20:00:53.182Z",
+              "oIBusCreatedAt": "2026-12-09T20:13:04.002Z",
+              "oIBusUpdatedAt": "2026-12-09T20:13:04.002Z",
               "name": "opcua da",
               "description": null,
               "enabled": true,
@@ -654,8 +654,8 @@
               "id": "southItemId5",
               "oIBusCreatedBy": null,
               "oIBusUpdatedBy": null,
-              "oIBusCreatedAt": "2026-12-09T20:00:53.181Z",
-              "oIBusUpdatedAt": "2026-12-09T20:00:53.181Z",
+              "oIBusCreatedAt": "2026-12-09T20:13:04.001Z",
+              "oIBusUpdatedAt": "2026-12-09T20:13:04.001Z",
               "name": "opcua ha",
               "description": null,
               "enabled": true,
@@ -686,8 +686,8 @@
               "id": "southItemId8",
               "oIBusCreatedBy": null,
               "oIBusUpdatedBy": null,
-              "oIBusCreatedAt": "2026-12-09T20:00:53.183Z",
-              "oIBusUpdatedAt": "2026-12-09T20:00:53.183Z",
+              "oIBusCreatedAt": "2026-12-09T20:13:04.003Z",
+              "oIBusUpdatedAt": "2026-12-09T20:13:04.003Z",
               "name": "opcua ha 2",
               "description": null,
               "enabled": true,
@@ -718,8 +718,8 @@
               "id": "southItemId6",
               "oIBusCreatedBy": null,
               "oIBusUpdatedBy": null,
-              "oIBusCreatedAt": "2026-12-09T20:00:53.182Z",
-              "oIBusUpdatedAt": "2026-12-09T20:00:53.182Z",
+              "oIBusCreatedAt": "2026-12-09T20:13:04.002Z",
+              "oIBusUpdatedAt": "2026-12-09T20:13:04.002Z",
               "name": "opcua sub",
               "description": null,
               "enabled": true,
@@ -757,8 +757,8 @@
         "oIBusInternalId": "northId1",
         "oIBusCreatedBy": null,
         "oIBusUpdatedBy": null,
-        "oIBusCreatedAt": "2026-12-09T20:00:53.184Z",
-        "oIBusUpdatedAt": "2026-12-09T20:00:53.184Z",
+        "oIBusCreatedAt": "2026-12-09T20:13:04.003Z",
+        "oIBusUpdatedAt": "2026-12-09T20:13:04.003Z",
         "type": "file-writer",
         "settings": {
           "type": "file-writer",
@@ -781,7 +781,9 @@
             "throttling": {
               "runMinDelay": 200,
               "maxSize": 30,
-              "maxNumberOfElements": 10000
+              "maxNumberOfElements": 10000,
+              "maxQueuedContents": 100,
+              "maxQueuedContentSize": 64
             },
             "error": {
               "retryInterval": 1000,
@@ -845,8 +847,8 @@
         "oIBusInternalId": "northId2",
         "oIBusCreatedBy": null,
         "oIBusUpdatedBy": null,
-        "oIBusCreatedAt": "2026-12-09T20:00:53.191Z",
-        "oIBusUpdatedAt": "2026-12-09T20:00:53.191Z",
+        "oIBusCreatedAt": "2026-12-09T20:13:04.008Z",
+        "oIBusUpdatedAt": "2026-12-09T20:13:04.008Z",
         "type": "oianalytics",
         "settings": {
           "type": "oianalytics",
@@ -868,7 +870,9 @@
             "throttling": {
               "runMinDelay": 200,
               "maxSize": 30,
-              "maxNumberOfElements": 10000
+              "maxNumberOfElements": 10000,
+              "maxQueuedContents": 100,
+              "maxQueuedContentSize": 64
             },
             "error": {
               "retryInterval": 1000,
@@ -922,7 +926,7 @@
     ],
     "transformers": [
       {
-        "oIBusInternalId": "HBYIGH",
+        "oIBusInternalId": "tyl10Z",
         "type": "standard",
         "settings": {
           "functionName": "file-to-mqtt",
@@ -1216,7 +1220,7 @@
         }
       },
       {
-        "oIBusInternalId": "AcBdTa",
+        "oIBusInternalId": "DvdTQj",
         "type": "standard",
         "settings": {
           "functionName": "file-to-record-list",
@@ -1359,7 +1363,7 @@
         }
       },
       {
-        "oIBusInternalId": "OFrkgW",
+        "oIBusInternalId": "2ocMgp",
         "type": "standard",
         "settings": {
           "functionName": "file-to-file",
@@ -1894,7 +1898,7 @@
         }
       },
       {
-        "oIBusInternalId": "4JYPbl",
+        "oIBusInternalId": "s4G5RU",
         "type": "standard",
         "settings": {
           "functionName": "record-list-to-modbus",
@@ -2031,7 +2035,7 @@
         }
       },
       {
-        "oIBusInternalId": "KCwUKz",
+        "oIBusInternalId": "beByvo",
         "type": "standard",
         "settings": {
           "functionName": "record-list-to-mqtt",
@@ -2176,7 +2180,7 @@
         }
       },
       {
-        "oIBusInternalId": "KwaYGv",
+        "oIBusInternalId": "BKAGRb",
         "type": "standard",
         "settings": {
           "functionName": "record-list-to-oianalytics",
@@ -2339,7 +2343,7 @@
         }
       },
       {
-        "oIBusInternalId": "slPhtk",
+        "oIBusInternalId": "4UIvNn",
         "type": "standard",
         "settings": {
           "functionName": "record-list-to-opcua",
@@ -2455,7 +2459,7 @@
         }
       },
       {
-        "oIBusInternalId": "JdK6h8",
+        "oIBusInternalId": "puCINi",
         "type": "standard",
         "settings": {
           "functionName": "record-list-to-file",
@@ -2822,8 +2826,8 @@
         "oIBusInternalId": "transformerId1",
         "oIBusCreatedBy": null,
         "oIBusUpdatedBy": null,
-        "oIBusCreatedAt": "2026-12-09T20:00:53.174Z",
-        "oIBusUpdatedAt": "2026-12-09T20:00:53.174Z",
+        "oIBusCreatedAt": "2026-12-09T20:13:03.995Z",
+        "oIBusUpdatedAt": "2026-12-09T20:13:03.995Z",
         "type": "custom",
         "settings": {
           "name": "my transformer 1",
@@ -2852,8 +2856,8 @@
         "oIBusInternalId": "transformerId2",
         "oIBusCreatedBy": null,
         "oIBusUpdatedBy": null,
-        "oIBusCreatedAt": "2026-12-09T20:00:53.175Z",
-        "oIBusUpdatedAt": "2026-12-09T20:00:53.175Z",
+        "oIBusCreatedAt": "2026-12-09T20:13:03.995Z",
+        "oIBusUpdatedAt": "2026-12-09T20:13:03.995Z",
         "type": "custom",
         "settings": {
           "name": "my transformer 2",
@@ -2882,8 +2886,8 @@
         "oIBusInternalId": "transformerId3",
         "oIBusCreatedBy": null,
         "oIBusUpdatedBy": null,
-        "oIBusCreatedAt": "2026-12-09T20:00:53.176Z",
-        "oIBusUpdatedAt": "2026-12-09T20:00:53.176Z",
+        "oIBusCreatedAt": "2026-12-09T20:13:03.996Z",
+        "oIBusUpdatedAt": "2026-12-09T20:13:03.996Z",
         "type": "custom",
         "settings": {
           "name": "my transformer 3",
@@ -2909,7 +2913,7 @@
         }
       },
       {
-        "oIBusInternalId": "9P3LLO",
+        "oIBusInternalId": "kY3AOg",
         "type": "standard",
         "settings": {
           "functionName": "file-to-modbus",
@@ -3167,7 +3171,7 @@
         }
       },
       {
-        "oIBusInternalId": "xb5w5f",
+        "oIBusInternalId": "flP3PH",
         "type": "standard",
         "settings": {
           "functionName": "file-to-opcua",
@@ -3404,7 +3408,7 @@
         }
       },
       {
-        "oIBusInternalId": "Dq2XwU",
+        "oIBusInternalId": "55CDRy",
         "type": "standard",
         "settings": {
           "functionName": "file-to-oianalytics",
@@ -3693,8 +3697,8 @@
         "oIBusInternalId": "historyId1",
         "oIBusCreatedBy": null,
         "oIBusUpdatedBy": null,
-        "oIBusCreatedAt": "2026-12-09T20:00:53.193Z",
-        "oIBusUpdatedAt": "2026-12-09T20:00:53.193Z",
+        "oIBusCreatedAt": "2026-12-09T20:13:04.009Z",
+        "oIBusUpdatedAt": "2026-12-09T20:13:04.009Z",
         "settings": {
           "name": "my first History Query",
           "description": "description",
@@ -3756,8 +3760,8 @@
               "id": "historyQueryItem1",
               "oIBusCreatedBy": null,
               "oIBusUpdatedBy": null,
-              "oIBusCreatedAt": "2026-12-09T20:00:53.193Z",
-              "oIBusUpdatedAt": "2026-12-09T20:00:53.193Z",
+              "oIBusCreatedAt": "2026-12-09T20:13:04.010Z",
+              "oIBusUpdatedAt": "2026-12-09T20:13:04.010Z",
               "name": "item1",
               "description": null,
               "enabled": true,
@@ -3773,8 +3777,8 @@
               "id": "historyQueryItem2",
               "oIBusCreatedBy": null,
               "oIBusUpdatedBy": null,
-              "oIBusCreatedAt": "2026-12-09T20:00:53.195Z",
-              "oIBusUpdatedAt": "2026-12-09T20:00:53.195Z",
+              "oIBusCreatedAt": "2026-12-09T20:13:04.010Z",
+              "oIBusUpdatedAt": "2026-12-09T20:13:04.010Z",
               "name": "item2",
               "description": null,
               "enabled": true,
@@ -3799,8 +3803,8 @@
                   "enabled": true,
                   "createdBy": null,
                   "updatedBy": null,
-                  "createdAt": "2026-12-09T20:00:53.195Z",
-                  "updatedAt": "2026-12-09T20:00:53.195Z"
+                  "createdAt": "2026-12-09T20:13:04.010Z",
+                  "updatedAt": "2026-12-09T20:13:04.010Z"
                 }
               ]
             },
@@ -3817,8 +3821,8 @@
         "oIBusInternalId": "historyId2",
         "oIBusCreatedBy": null,
         "oIBusUpdatedBy": null,
-        "oIBusCreatedAt": "2026-12-09T20:00:53.198Z",
-        "oIBusUpdatedAt": "2026-12-09T20:00:53.198Z",
+        "oIBusCreatedAt": "2026-12-09T20:13:04.013Z",
+        "oIBusUpdatedAt": "2026-12-09T20:13:04.013Z",
         "settings": {
           "name": "My second History Query",
           "description": "description",
@@ -3881,8 +3885,8 @@
               "id": "historyQueryItem3",
               "oIBusCreatedBy": null,
               "oIBusUpdatedBy": null,
-              "oIBusCreatedAt": "2026-12-09T20:00:53.199Z",
-              "oIBusUpdatedAt": "2026-12-09T20:00:53.199Z",
+              "oIBusCreatedAt": "2026-12-09T20:13:04.013Z",
+              "oIBusUpdatedAt": "2026-12-09T20:13:04.013Z",
               "name": "item3",
               "description": "Flow of the reactor outlet",
               "enabled": true,

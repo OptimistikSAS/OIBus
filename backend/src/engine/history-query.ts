@@ -13,6 +13,7 @@ import type {
   FileCacheContent,
   HistoryQueryItemStatus
 } from '../../shared/model/domain/engine.model';
+import { DEFAULT_NORTH_CACHE_QUEUE_LIMITS } from '../../shared/model/domain/engine.model';
 
 import type { CacheMetadataSource, CacheSize } from '../model/engine.model';
 import type { HistoryQueryEntity } from '../model/histor-query.model';
@@ -433,7 +434,11 @@ export default class HistoryQuery {
       enabled: historyQueryConfiguration.status === 'RUNNING',
       type: historyQueryConfiguration.northType,
       settings: historyQueryConfiguration.northSettings,
-      caching: historyQueryConfiguration.caching,
+      // A history query caches its content directly, without the queue of a north
+      caching: {
+        ...historyQueryConfiguration.caching,
+        throttling: { ...historyQueryConfiguration.caching.throttling, ...DEFAULT_NORTH_CACHE_QUEUE_LIMITS }
+      },
       transformers: historyQueryConfiguration.northTransformers.map(element => ({
         id: element.id,
         transformer: element.transformer,

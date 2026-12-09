@@ -390,6 +390,24 @@ describe('4.0.0 config upgrade', () => {
     );
   });
 
+  it('gives the queues of the norths the limits they had, 100 contents and 64 MiB, but not the history queries', () => {
+    const config: JsonObject = {
+      northConnectors: [
+        { type: 'console', settings: { caching: { throttling: { maxSize: 0 }, error: {}, archive: {} } } },
+        { type: 'console', settings: { caching: { throttling: { maxSize: 0, maxQueuedContents: 5, maxQueuedContentSize: 8 } } } }
+      ],
+      historyQueries: [{ settings: { northType: 'console', caching: { throttling: { maxSize: 0 }, error: {}, archive: {} } } }]
+    };
+
+    upgrade.apply(config);
+
+    const throttling = (owner: JsonObject) => ((owner.settings as JsonObject).caching as JsonObject).throttling as JsonObject;
+    const [first, second] = config.northConnectors as Array<JsonObject>;
+    assert.deepStrictEqual([throttling(first).maxQueuedContents, throttling(first).maxQueuedContentSize], [100, 64]);
+    assert.deepStrictEqual([throttling(second).maxQueuedContents, throttling(second).maxQueuedContentSize], [5, 8]);
+    assert.strictEqual(throttling((config.historyQueries as Array<JsonObject>)[0]).maxQueuedContents, undefined);
+  });
+
   it('gives the engine the limits of the transformations it had, keeping those already set', () => {
     const config: JsonObject = { engine: { settings: {} } };
     upgrade.apply(config);
@@ -438,7 +456,11 @@ describe('4.0.0 config upgrade', () => {
     upgrade.apply(config);
 
     const expected = { throttling: { maxSize: 30 }, error: { maxSize: 30 }, archive: { maxSize: 30 } };
-    assert.deepStrictEqual(((config.northConnectors as Array<JsonObject>)[0].settings as JsonObject).caching, expected);
+    // the north also gets the limits of its queue
+    assert.deepStrictEqual(((config.northConnectors as Array<JsonObject>)[0].settings as JsonObject).caching, {
+      ...expected,
+      throttling: { maxSize: 30, maxQueuedContents: 100, maxQueuedContentSize: 64 }
+    });
     assert.deepStrictEqual(((config.historyQueries as Array<JsonObject>)[0].settings as JsonObject).caching, expected);
   });
 

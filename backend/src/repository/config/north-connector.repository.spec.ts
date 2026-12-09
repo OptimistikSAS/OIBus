@@ -319,6 +319,24 @@ describe('NorthConnectorRepository', () => {
     ]);
   });
 
+  it('should save the limits of the queue of a north connector', () => {
+    const newNorthConnector = newNorth('north with queue limits');
+    newNorthConnector.caching.throttling = { ...newNorthConnector.caching.throttling, maxQueuedContents: 7, maxQueuedContentSize: 9 };
+    repository.saveNorth(newNorthConnector, true);
+    assert.deepStrictEqual(
+      [
+        repository.findNorthById(newNorthConnector.id)!.caching.throttling.maxQueuedContents,
+        repository.findNorthById(newNorthConnector.id)!.caching.throttling.maxQueuedContentSize
+      ],
+      [7, 9]
+    );
+
+    newNorthConnector.caching.throttling = { ...newNorthConnector.caching.throttling, maxQueuedContents: 3, maxQueuedContentSize: 2 };
+    repository.saveNorth(newNorthConnector, false);
+    const updated = repository.findAllNorthFull().find(north => north.id === newNorthConnector.id)!;
+    assert.deepStrictEqual([updated.caching.throttling.maxQueuedContents, updated.caching.throttling.maxQueuedContentSize], [3, 2]);
+  });
+
   it('should record a DELETE audit entry for each transformer removed by an update', () => {
     const newNorthConnector = saveNewNorth('north losing a transformer on update', transformerLink());
     const withTransformer = repository.findNorthById(newNorthConnector.id)!;

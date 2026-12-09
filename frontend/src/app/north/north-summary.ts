@@ -9,7 +9,14 @@ import { SettingSummary } from '../shared/form/oibus-settings-summary/settings-s
 /** The caching settings as edited in the north connector and history query forms */
 export interface CachingFormValue {
   trigger: { scanMode: ScanModeDTO | null; numberOfElements: number; numberOfFiles: number };
-  throttling: { runMinDelay: number; maxSize: number; maxNumberOfElements: number };
+  // The limits of the queue: north connectors only
+  throttling: {
+    runMinDelay: number;
+    maxSize: number;
+    maxNumberOfElements: number;
+    maxQueuedContents?: number;
+    maxQueuedContentSize?: number;
+  };
   error: { retryInterval: number; retryCount: number; retentionDuration: number; maxSize: number };
   archive: { enabled: boolean; retentionDuration: number; maxSize: number };
 }
@@ -51,7 +58,18 @@ export function summarizeCaching(
       settings: [
         number(throttling.runMinDelay, 'north.caching.throttling.run-min-delay', ['throttling', 'runMinDelay'], 'common.unit.ms'),
         number(throttling.maxNumberOfElements, 'north.caching.throttling.max-number-of-elements', ['throttling', 'maxNumberOfElements']),
-        number(throttling.maxSize, 'north.caching.throttling.max-size', ['throttling', 'maxSize'], 'common.unit.MB')
+        number(throttling.maxSize, 'north.caching.throttling.max-size', ['throttling', 'maxSize'], 'common.unit.MB'),
+        ...(throttling.maxQueuedContents === undefined
+          ? []
+          : [
+              number(throttling.maxQueuedContents, 'north.caching.throttling.max-queued-contents', ['throttling', 'maxQueuedContents']),
+              number(
+                throttling.maxQueuedContentSize,
+                'north.caching.throttling.max-queued-content-size',
+                ['throttling', 'maxQueuedContentSize'],
+                'common.unit.MiB'
+              )
+            ])
       ]
     },
     {

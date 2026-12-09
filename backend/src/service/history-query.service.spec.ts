@@ -903,7 +903,11 @@ describe('History Query service', () => {
           enabled: false,
           type: historyQuery.northType,
           settings: historyQuery.northSettings,
-          caching: historyQuery.caching,
+          // The north of a history query does not queue its content: the limits of the queue are the defaults
+          caching: {
+            ...historyQuery.caching,
+            throttling: { ...historyQuery.caching.throttling, maxQueuedContents: 100, maxQueuedContentSize: 64 }
+          },
           transformers: [],
           createdBy: historyQuery.createdBy,
           updatedBy: historyQuery.updatedBy,

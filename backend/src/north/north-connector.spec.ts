@@ -61,8 +61,6 @@ const logged = (fn: PinoLogger['debug'], message: string) => fn.mock.calls.some(
 
 describe('NorthConnector', () => {
   let NorthFileWriter: typeof NorthFileWriterClass;
-  let MAX_QUEUED_CONTENTS: number;
-  let MAX_QUEUED_CONTENT_SIZE: number;
 
   let logger: PinoLogger;
   let cacheService: Mocked<CacheService>;
@@ -87,8 +85,6 @@ describe('NorthConnector', () => {
     mockModule(nodeRequire, '../service/transformer.service', transformerServiceExports);
 
     NorthFileWriter = reloadModule<{ default: typeof NorthFileWriterClass }>(nodeRequire, './north-file-writer/north-file-writer').default;
-    // The module loaded by the north above
-    ({ MAX_QUEUED_CONTENTS, MAX_QUEUED_CONTENT_SIZE } = nodeRequire('./north-connector') as typeof NorthConnectorModule);
   });
 
   const contentToHandle: CacheContentToSend = {
@@ -1133,9 +1129,10 @@ describe('NorthConnector', () => {
     });
 
     it('should drop the content arriving when the queue holds its maximum number of contents', async () => {
+      north['connector'].caching.throttling.maxQueuedContents = 3;
       north.queueContent(queued(records('being cached')));
       await flushPromises();
-      for (let i = 0; i < MAX_QUEUED_CONTENTS; i++) {
+      for (let i = 0; i < 3; i++) {
         assert.strictEqual(north.queueContent(queued(records(`${i}`))), true);
       }
 
@@ -1145,7 +1142,7 @@ describe('NorthConnector', () => {
       assert.strictEqual(logger.warn.mock.calls.length, 1);
       assert.strictEqual(
         logger.warn.mock.calls[0].arguments[0],
-        `1 content(s) dropped: the queue of content to cache is full (${MAX_QUEUED_CONTENTS} content(s) waiting, 0 MB in memory, ` +
+        `1 content(s) dropped: the queue of content to cache is full (3 content(s) waiting, 0 MB in memory, ` +
           '0 MB of files). The North connector transforms and caches content slower than it receives it'
       );
 
@@ -1160,6 +1157,9 @@ describe('NorthConnector', () => {
     });
 
     it('should drop the content that would make the queue hold too much memory, but accept any content when empty', async () => {
+      // 1 MiB
+      north['connector'].caching.throttling.maxQueuedContentSize = 1;
+      const MAX_QUEUED_CONTENT_SIZE = 1024 * 1024;
       north.queueContent(queued(records('being cached'), 10));
       await flushPromises();
       // The content being cached is no longer in the queue, but its memory still counts
@@ -1171,6 +1171,33 @@ describe('NorthConnector', () => {
       await flushPromises();
       assert.deepStrictEqual(north.queuedContents, { count: 0, size: MAX_QUEUED_CONTENT_SIZE + 1 });
       assert.strictEqual(north.queueContent(queued(records('small'), 1)), true);
+    });
+
+    it('should apply a change of the limits of the queue to the next contents', async () => {
+      north.queueContent(queued(records('being cached')));
+      await flushPromises();
+      assert.strictEqual(north.queueContent(queued(records('a'))), true);
+      assert.strictEqual(north.queueContent(queued(records('b'))), true);
+
+      // The settings of the north updated: lower than the contents already waiting, which are kept
+      north.connectorConfiguration = {
+        ...north.connectorConfiguration,
+        caching: {
+          ...north.connectorConfiguration.caching,
+          throttling: { ...north.connectorConfiguration.caching.throttling, maxQueuedContents: 1 }
+        }
+      };
+      assert.strictEqual(north.queueContent(queued(records('c'))), false);
+      assert.deepStrictEqual(north.queuedContents.count, 2);
+
+      north.connectorConfiguration = {
+        ...north.connectorConfiguration,
+        caching: {
+          ...north.connectorConfiguration.caching,
+          throttling: { ...north.connectorConfiguration.caching.throttling, maxQueuedContents: 3 }
+        }
+      };
+      assert.strictEqual(north.queueContent(queued(records('d'))), true);
     });
 
     it('should keep the memory of the content being cached counted when the queue is discarded', async () => {

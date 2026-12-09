@@ -2,6 +2,7 @@ import Joi from 'joi';
 
 import { CERTIFICATE_FORMATS, CERTIFICATE_STATUSES, KEY_PAIR_CERTIFICATE_PURPOSES } from '../../../shared/model/domain/certificate.model';
 import { RECORD_FILTER_OPERATORS } from '../../../shared/model/domain/configuration-workflow.model';
+import { NORTH_CACHE_QUEUE_LIMITS_BOUNDS } from '../../../shared/model/domain/engine.model';
 import { HISTORY_QUERY_STATUS } from '../../../shared/model/domain/history-query.model';
 
 import {
@@ -224,7 +225,18 @@ const cachingSchema = Joi.object({
   throttling: Joi.object({
     runMinDelay: Joi.number().required(),
     maxSize: Joi.number().required(),
-    maxNumberOfElements: Joi.number().required()
+    maxNumberOfElements: Joi.number().required(),
+    // North connectors only, optional (exported before they existed): the defaults are given on import
+    maxQueuedContents: Joi.number()
+      .integer()
+      .min(NORTH_CACHE_QUEUE_LIMITS_BOUNDS.maxQueuedContents.min)
+      .max(NORTH_CACHE_QUEUE_LIMITS_BOUNDS.maxQueuedContents.max)
+      .optional(),
+    maxQueuedContentSize: Joi.number()
+      .integer()
+      .min(NORTH_CACHE_QUEUE_LIMITS_BOUNDS.maxQueuedContentSize.min)
+      .max(NORTH_CACHE_QUEUE_LIMITS_BOUNDS.maxQueuedContentSize.max)
+      .optional()
   }).required(),
   error: Joi.object({
     retryInterval: Joi.number().required(),

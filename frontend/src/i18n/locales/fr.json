@@ -3524,6 +3524,9 @@
         "run-min-delay": "Délai minimum entre deux transmissions",
         "max-size": "Taille maximale du cache (0 = sans limite)",
         "max-number-of-elements": "Nombre maximal d'éléments",
+        "max-queued-contents": "Nombre maximal de contenus en attente de mise en cache",
+        "max-queued-content-size": "Mémoire maximale des contenus en attente de mise en cache",
+        "queue-hint": "Les contenus reçus pendant que le connecteur North transforme et met en cache les précédents attendent en mémoire : au-delà de ces limites, ils sont abandonnés avec un avertissement. Une modification s'applique immédiatement.",
         "value": "Délai min. d'exécution : {{ runMinDelay }} ms / Taille max. du cache : {{ maxSize }} Mo / Nombre max. d'éléments : {{ maxNumberOfElements }}"
       },
       "error": {

@@ -50,11 +50,13 @@ Configure when data is sent to the target application:
 
 Control data transmission to avoid overwhelming the target or network:
 
-| Setting                                 | Description                                                                                                                                                                                                                             | Example Value |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| **Minimum delay between transmissions** | Time (in milliseconds) to wait between transmissions.                                                                                                                                                                                   | `1000`        |
-| **Maximum number of elements**          | Maximum number of elements sent in a single transmission. `0` means no limit. Cached contents of the same type and data source are grouped into one transmission, up to 32 MB; a content is never split, and files are sent one by one. | `10000`       |
-| **Maximum storage size**                | Maximum size (in MB) for cache + error + archive. Excess data is discarded once the limit is reached. `0` means no limit.                                                                                                               | `1000`        |
+| Setting                                                 | Description                                                                                                                                                                                                                             | Example Value |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| **Minimum delay between transmissions**                 | Time (in milliseconds) to wait between transmissions.                                                                                                                                                                                   | `1000`        |
+| **Maximum number of elements**                          | Maximum number of elements sent in a single transmission. `0` means no limit. Cached contents of the same type and data source are grouped into one transmission, up to 32 MB; a content is never split, and files are sent one by one. | `10000`       |
+| **Maximum storage size**                                | Maximum size (in MB) for cache + error + archive. Excess data is discarded once the limit is reached. `0` means no limit.                                                                                                               | `1000`        |
+| **Maximum contents waiting to be cached**               | Most contents waiting in the [queue](#content-waiting-to-be-cached) of the North connector.                                                                                                                                             | `100`         |
+| **Maximum memory of the contents waiting to be cached** | Most memory (in MiB) held by the contents waiting in the [queue](#content-waiting-to-be-cached) of the North connector.                                                                                                                 | `64`          |
 
 ### Content waiting to be cached {#content-waiting-to-be-cached}
 
@@ -63,8 +65,10 @@ transformed it and written it to its cache. A South connector does not wait for 
 connector slow to transform or cache its content (a custom transformer running until its timeout, a large file to
 convert, a slow disk) does not delay the South connectors nor the other North connectors.
 
-The queue of a North connector holds at most 100 contents and 64 MB of content held in memory (a file read from disk
-only counts for its name). When it is full, a new content is not cached for that North connector, which logs a warning
+The queue of a North connector holds at most 100 contents and 64 MiB of content held in memory by default (a file read
+from disk only counts for its name), set by **Maximum contents waiting to be cached** and **Maximum memory of the
+contents waiting to be cached** in its [throttling settings](#throttling). A change applies at once, without restarting
+the North connector. Raise them only if the machine has the memory for them, for each North connector. When it is full, a new content is not cached for that North connector, which logs a warning
 at most once a minute with the number of contents dropped, as when the **Maximum storage size** is reached. Such a
 warning means the North connector transforms and caches content slower than it receives it: check its transformers and
 the scan modes of the South connectors.

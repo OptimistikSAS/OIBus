@@ -31,6 +31,7 @@ import { ScanModeDTO } from '@oibus/shared/api/scan-mode.model';
 import { TransformerDTO, TransformerDTOWithOptions } from '@oibus/shared/api/transformer.model';
 import { OIBusScanModeAttribute } from '@oibus/shared/connector/form.model';
 import { NorthConnectorManifest, NorthType, OIBusNorthType } from '@oibus/shared/connector/north-manifest.model';
+import { DEFAULT_NORTH_CACHE_QUEUE_LIMITS, NORTH_CACHE_QUEUE_LIMITS_BOUNDS } from '@oibus/shared/domain/engine.model';
 
 import { CertificateService } from '../../services/certificate.service';
 import { NorthConnectorService } from '../../services/north-connector.service';
@@ -54,6 +55,7 @@ import {
   summarizeSettings
 } from '../../shared/form/oibus-settings-summary/settings-summary';
 import { withCreated } from '../../shared/form/select-or-create/select-or-create.component';
+import { positiveInteger } from '../../shared/form/validators';
 import { ModalService } from '../../shared/modal.service';
 import { ModalStepsComponent } from '../../shared/modal-steps/modal-steps.component';
 import { submitsOnEnter, WizardSteps } from '../../shared/modal-steps/wizard-steps';
@@ -206,6 +208,8 @@ export class EditNorthComponent implements DismissibleEditor {
         runMinDelay: FormControl<number>;
         maxSize: FormControl<number>;
         maxNumberOfElements: FormControl<number>;
+        maxQueuedContents: FormControl<number>;
+        maxQueuedContentSize: FormControl<number>;
       }>;
       error: FormGroup<{
         retryInterval: FormControl<number>;
@@ -444,7 +448,25 @@ export class EditNorthComponent implements DismissibleEditor {
         throttling: this.fb.group({
           runMinDelay: [200, Validators.required],
           maxSize: [0, [Validators.required, Validators.min(0)]],
-          maxNumberOfElements: [10_000, Validators.required]
+          maxNumberOfElements: [10_000, Validators.required],
+          maxQueuedContents: [
+            DEFAULT_NORTH_CACHE_QUEUE_LIMITS.maxQueuedContents,
+            [
+              Validators.required,
+              positiveInteger,
+              Validators.min(NORTH_CACHE_QUEUE_LIMITS_BOUNDS.maxQueuedContents.min),
+              Validators.max(NORTH_CACHE_QUEUE_LIMITS_BOUNDS.maxQueuedContents.max)
+            ]
+          ],
+          maxQueuedContentSize: [
+            DEFAULT_NORTH_CACHE_QUEUE_LIMITS.maxQueuedContentSize,
+            [
+              Validators.required,
+              positiveInteger,
+              Validators.min(NORTH_CACHE_QUEUE_LIMITS_BOUNDS.maxQueuedContentSize.min),
+              Validators.max(NORTH_CACHE_QUEUE_LIMITS_BOUNDS.maxQueuedContentSize.max)
+            ]
+          ]
         }),
         error: this.fb.group({
           retryInterval: [5_000, Validators.required],
@@ -684,7 +706,9 @@ export class EditNorthComponent implements DismissibleEditor {
         throttling: {
           runMinDelay: formValue.caching!.throttling!.runMinDelay!,
           maxSize: formValue.caching!.throttling!.maxSize!,
-          maxNumberOfElements: formValue.caching!.throttling!.maxNumberOfElements!
+          maxNumberOfElements: formValue.caching!.throttling!.maxNumberOfElements!,
+          maxQueuedContents: formValue.caching!.throttling!.maxQueuedContents!,
+          maxQueuedContentSize: formValue.caching!.throttling!.maxQueuedContentSize!
         },
         error: {
           retryInterval: formValue.caching!.error!.retryInterval!,
