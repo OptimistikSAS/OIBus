@@ -3,6 +3,7 @@ import type { ReadStream } from 'node:fs';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import type { S3Client } from '@aws-sdk/client-s3';
+import type { HttpsProxyAgent } from 'https-proxy-agent';
 
 import type { NorthAmazonS3Settings } from '../../../shared/model/connector/north-settings.model';
 
@@ -57,7 +58,7 @@ describe('NorthAmazonS3', () => {
   let s3: Mocked<S3Client>;
   let certificateService: Mocked<CertificateService>;
   let createProxyAgent: Mock<typeof ProxyUtils.createProxyAgent>;
-  const proxyAgent = {} as ReturnType<typeof ProxyUtils.createProxyAgent>;
+  const proxyAgent = {} as HttpsProxyAgent<string>;
 
   const proxyUtilsExports: typeof ProxyUtils = { ...nodeRequire('../../service/proxy.utils') };
   const utilsExports: typeof Utils = { ...nodeRequire('../../service/utils') };

@@ -4,6 +4,7 @@ import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'no
 
 import type { BlobServiceClient, BlockBlobClient, ContainerClient } from '@azure/storage-blob';
 import type { DataLakeFileClient, DataLakeFileSystemClient, DataLakeServiceClient } from '@azure/storage-file-datalake';
+import type { HttpsProxyAgent } from 'https-proxy-agent';
 
 import type { NorthAzureBlobSettings } from '../../../shared/model/connector/north-settings.model';
 import type { CacheMetadata } from '../../../shared/model/domain/engine.model';
@@ -71,7 +72,7 @@ describe('NorthAzureBlob', () => {
   const proxyUtilsExports: typeof ProxyUtils = { ...nodeRequire('../../service/proxy.utils') };
   let certificateService: Mocked<CertificateService>;
   let createProxyAgent: Mock<typeof ProxyUtils.createProxyAgent>;
-  const proxyAgent = {} as ReturnType<typeof ProxyUtils.createProxyAgent>;
+  const proxyAgent = {} as HttpsProxyAgent<string>;
 
   const createNorth = (settings: Partial<NorthAzureBlobSettings> = {}) => {
     north = new NorthAzureBlob(
