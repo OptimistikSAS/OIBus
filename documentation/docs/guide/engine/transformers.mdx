@@ -472,6 +472,10 @@ Mapping: `plant/temp1 → ns=1;s=Temperature`, `plant/valve1 → ns=1;s=Valve1`
 These transformers process files or JSON payloads produced by connectors such as MQTT, REST, SFTP, FTP, Folder
 Scanner and OIAnalytics, as well as data injected via the **OIBus API**.
 
+Apart from the files of type **Any file**, which are streamed into the cache, a transformer reads the whole file in
+memory. To bound the memory used, OIBus transforms at most two files of 16 MB or more at once, across all North
+connectors and history queries: the others wait for their turn.
+
 #### Reading the file {#reading-the-file}
 
 The file transformers first read the rows of the file (except the files of type **Any file** of
@@ -914,10 +918,16 @@ logger. All messages appear prefixed with `CUSTOM TRANSFORMER:`.
 | Limit         | Value                                                                                                                                                                                                                                                                |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Memory        | 256 MB per execution                                                                                                                                                                                                                                                 |
+| Input size    | 64 MB per file or batch of records (see below)                                                                                                                                                                                                                       |
 | Runs at once  | 3 custom transformers at most, in all the North connectors and history queries: the others wait their turn, and a run waiting for more than 10 s is logged as a warning, with the transformers running                                                               |
 | Timeout       | Configurable in the transformer settings. It applies to the top-level code and to the call of `transform` separately, until its promise settles: code still running or waiting after it fails with a timeout error. The time a run waits for its turn is not counted |
 | Module access | Only `luxon`, `jsonpath-plus`, `papaparse`                                                                                                                                                                                                                           |
 | Host access   | None (file system, network, and env are blocked)                                                                                                                                                                                                                     |
+
+A file or a batch of records larger than 64 MB is not given to a custom transformer, whose sandbox could not hold it
+with what the code makes of it: the North connector logs an error naming the file and the transformer, and the content
+is not cached. Lower **Maximum number of elements** in the [caching settings](../north-connectors/common-settings.md) of
+the North connector to transform large batches of records in smaller chunks.
 
 ---
 

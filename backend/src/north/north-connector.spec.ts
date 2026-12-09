@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import fs, { type ReadStream } from 'node:fs';
+import fs, { type ReadStream, type Stats } from 'node:fs';
+import fsAsync from 'node:fs/promises';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import zlib from 'node:zlib';
@@ -107,6 +108,7 @@ describe('NorthConnector', () => {
     transformerServiceExports.createTransformer = createTransformer;
     Object.assign(utilsExports, createUtilsMocks());
     createReadStream = mock.method(fs, 'createReadStream', () => createMock<ReadStream>());
+    mock.method(fsAsync, 'stat', async () => createMock<Stats>({ size: 100 }));
     mock.timers.enable({ apis: ['Date', 'setTimeout', 'setInterval'], now: new Date(testData.constants.dates.FAKE_NOW) });
 
     north = new NorthFileWriter(structuredClone(testData.north.list[0]) as NorthConnectorEntity<NorthFileWriterSettings>, cacheService);
@@ -975,6 +977,25 @@ describe('NorthConnector', () => {
     assert.strictEqual(cacheService.addCacheContent.mock.calls.length, 2);
     assert.strictEqual(cacheService.addCacheContent.mock.calls[0].arguments[0], outputStream1);
     assert.strictEqual(cacheService.addCacheContent.mock.calls[1].arguments[0], outputStream2);
+  });
+
+  it('should cache each chunk of a large batch before transforming the next one', async () => {
+    north['connector'].caching.throttling.maxNumberOfElements = 1;
+    const events: Array<string> = [];
+    oiBusTransformer.transformInMemory.mock.mockImplementation(async () => {
+      events.push('transform');
+      return {
+        metadata: { contentFile: '1234567890.json', contentSize: 0, numberOfElement: 1, createdAt: '', contentType: 'record-list' },
+        output: Buffer.from('output')
+      };
+    });
+    cacheService.addCacheContent.mock.mockImplementation(async () => {
+      events.push('cache');
+    });
+
+    await north.cacheContent({ type: 'record-list', content: testData.oibusContent[0].content!.slice(0, 3) as Array<never> }, southSource);
+
+    assert.deepStrictEqual(events, ['transform', 'cache', 'transform', 'cache', 'transform', 'cache']);
   });
 
   it('should split a multi-item time-values batch across per-item transformers', async () => {
