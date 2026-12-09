@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
+import fs, { type ReadStream, type Stats } from 'node:fs';
+import fsAsync from 'node:fs/promises';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
+import type { OIBusContent } from '../../shared/model/common/content.model';
+import type { CacheMetadata } from '../../shared/model/domain/engine.model';
+
 import type DataStreamEngine from '../engine/data-stream-engine';
+import type { CacheMetadataSource } from '../model/engine.model';
 import type { CustomTransformer, StandardTransformer } from '../model/transformer.model';
 import { NotFoundError, OIBusValidationError } from '../model/types';
 import type TransformerRepository from '../repository/config/transformer.repository';
@@ -22,6 +27,7 @@ import FileToOPCUATransformer from '../transformers/file/file-to-opcua/file-to-o
 import fileToOpcuaManifest from '../transformers/file/file-to-opcua/manifest';
 import FileToRecordListTransformer from '../transformers/file/file-to-record-list/file-to-record-list-transformer';
 import fileToRecordListManifest from '../transformers/file/file-to-record-list/manifest';
+import type OibusTransformer from '../transformers/oibus-transformer';
 // Import transformer manifests
 import recordListToFileManifest from '../transformers/record-list/record-list-to-file/manifest';
 // Import concrete transformer classes for instanceof checks
@@ -40,6 +46,8 @@ import type TransformerServiceType from './transformer.service';
 import type {
   createTransformer as createTransformerType,
   getStandardManifest as getStandardManifestType,
+  LARGE_FILE_SIZE as LargeFileSizeType,
+  largeFileTransformations as largeFileTransformationsType,
   runTransformerOnContent as runTransformerOnContentType,
   toTransformedContent as toTransformedContentType,
   toTransformerDTO as toTransformerDTOType
@@ -59,6 +67,8 @@ let TransformerService: typeof TransformerServiceType;
 let createTransformer: typeof createTransformerType;
 let getStandardManifest: typeof getStandardManifestType;
 let runTransformerOnContent: typeof runTransformerOnContentType;
+let LARGE_FILE_SIZE: typeof LargeFileSizeType;
+let largeFileTransformations: typeof largeFileTransformationsType;
 let toTransformedContent: typeof toTransformedContentType;
 let toTransformerDTO: typeof toTransformerDTOType;
 
@@ -71,6 +81,8 @@ before(() => {
     createTransformer: typeof createTransformerType;
     getStandardManifest: typeof getStandardManifestType;
     runTransformerOnContent: typeof runTransformerOnContentType;
+    LARGE_FILE_SIZE: typeof LargeFileSizeType;
+    largeFileTransformations: typeof largeFileTransformationsType;
     toTransformedContent: typeof toTransformedContentType;
     toTransformerDTO: typeof toTransformerDTOType;
   }>(nodeRequire, './transformer.service');
@@ -78,6 +90,8 @@ before(() => {
   createTransformer = mod.createTransformer;
   getStandardManifest = mod.getStandardManifest;
   runTransformerOnContent = mod.runTransformerOnContent;
+  LARGE_FILE_SIZE = mod.LARGE_FILE_SIZE;
+  largeFileTransformations = mod.largeFileTransformations;
   toTransformedContent = mod.toTransformedContent;
   toTransformerDTO = mod.toTransformerDTO;
 });
@@ -432,72 +446,149 @@ describe('Transformer Service', () => {
   });
 
   describe('runTransformerOnContent', () => {
-    const metadata = { contentFile: 'f', contentType: 'file', numberOfElement: 1, contentSize: 0, createdAt: '' };
-    // Loosely-typed wrapper to avoid verbose OIBusContent casts in each call.
-    const run = () =>
-      runTransformerOnContent as unknown as (
-        transformer: unknown,
-        data: unknown,
-        source: unknown,
-        maxElements?: number
-      ) => Promise<Array<{ output: Buffer; metadata: unknown }>>;
-    const buildTransformer = () => ({
-      transformInMemory: mock.fn(async (_data: unknown, _source: unknown, _filename: string | null) => ({
-        output: Buffer.from('imem'),
-        metadata
-      })),
-      transform: mock.fn(async (_data: unknown, _source: unknown, _filename: string | null) => ({
-        output: Buffer.from('stream'),
-        metadata
-      }))
+    const metadata: CacheMetadata = { contentFile: 'f', contentType: 'file', numberOfElement: 1, contentSize: 0, createdAt: '' };
+    const source: CacheMetadataSource = { source: 'test' };
+    let readStream: ReadStream;
+    let transformer: Mocked<OibusTransformer>;
+
+    const run = async (data: OIBusContent, maxElements?: number, signal?: AbortSignal) => {
+      const results: Array<{ output: Buffer; metadata: CacheMetadata }> = [];
+      for await (const result of runTransformerOnContent(transformer, data, source, maxElements, signal)) {
+        results.push(result);
+      }
+      return results;
+    };
+    const fileOnDisk = (size: number) => {
+      mock.method(fsAsync, 'stat', async () => createMock<Stats>({ size }));
+      return mock.method(fs, 'createReadStream', (_path: string) => readStream);
+    };
+
+    beforeEach(() => {
+      readStream = createMock<ReadStream>();
+      transformer = createMock<OibusTransformer>({
+        transformInMemory: async () => ({ output: Buffer.from('imem'), metadata }),
+        transform: async () => ({ output: Buffer.from('stream'), metadata })
+      });
     });
 
     it('runs a single batch for time-values without chunking', async () => {
-      const t = buildTransformer();
       const content = [{ pointId: 'p1' }, { pointId: 'p2' }];
-      const results = await run()(t, { type: 'record-list', content }, { source: 'test' });
-      assert.strictEqual(t.transformInMemory.mock.calls.length, 1);
-      assert.deepStrictEqual(t.transformInMemory.mock.calls[0].arguments[0], content);
+      const results = await run({ type: 'record-list', content });
+      assert.strictEqual(transformer.transformInMemory.mock.calls.length, 1);
+      assert.deepStrictEqual(transformer.transformInMemory.mock.calls[0].arguments[0], content);
       assert.strictEqual(results.length, 1);
     });
 
     it('chunks time-values when maxElements is exceeded', async () => {
-      const t = buildTransformer();
       const content = [{ pointId: 'p1' }, { pointId: 'p2' }, { pointId: 'p3' }];
-      const results = await run()(t, { type: 'record-list', content }, { source: 'test' }, 2);
-      assert.strictEqual(t.transformInMemory.mock.calls.length, 2);
-      assert.deepStrictEqual(t.transformInMemory.mock.calls[0].arguments[0], content.slice(0, 2));
-      assert.deepStrictEqual(t.transformInMemory.mock.calls[1].arguments[0], content.slice(2));
+      const results = await run({ type: 'record-list', content }, 2);
+      assert.strictEqual(transformer.transformInMemory.mock.calls.length, 2);
+      assert.deepStrictEqual(transformer.transformInMemory.mock.calls[0].arguments[0], content.slice(0, 2));
+      assert.deepStrictEqual(transformer.transformInMemory.mock.calls[1].arguments[0], content.slice(2));
       assert.strictEqual(results.length, 2);
     });
 
     it('runs the files held in memory in memory', async () => {
-      const t = buildTransformer();
-      await run()(t, { type: 'file', content: 'raw' }, { source: 'test' });
-      assert.strictEqual(t.transformInMemory.mock.calls.length, 1);
-      assert.strictEqual(t.transformInMemory.mock.calls[0].arguments[0], 'raw');
+      await run({ type: 'file', content: 'raw' });
+      assert.strictEqual(transformer.transformInMemory.mock.calls.length, 1);
+      assert.strictEqual(transformer.transformInMemory.mock.calls[0].arguments[0], 'raw');
+    });
+
+    it('produces each chunk only once the previous one is consumed', async () => {
+      const content = [{ pointId: 'p1' }, { pointId: 'p2' }, { pointId: 'p3' }];
+      const outputs = runTransformerOnContent(transformer, { type: 'record-list', content }, source, 1);
+
+      assert.strictEqual(transformer.transformInMemory.mock.calls.length, 0);
+      await outputs.next();
+      assert.strictEqual(transformer.transformInMemory.mock.calls.length, 1);
+      await outputs.next();
+      assert.strictEqual(transformer.transformInMemory.mock.calls.length, 2);
+      await outputs.return(undefined);
+      assert.strictEqual(transformer.transformInMemory.mock.calls.length, 2);
+    });
+
+    it('transforms a small file on disk without waiting for a permit', async () => {
+      fileOnDisk(LARGE_FILE_SIZE - 1);
+      const acquire = mock.method(largeFileTransformations, 'acquire');
+
+      const results = await run({ type: 'file', filePath: '/tmp/data.csv' });
+
+      assert.strictEqual(results.length, 1);
+      assert.strictEqual(acquire.mock.calls.length, 0);
+    });
+
+    it('limits how many large files on disk are transformed at once, until their output is written', async () => {
+      fileOnDisk(LARGE_FILE_SIZE);
+      const generators = [1, 2, 3].map(() => runTransformerOnContent(transformer, { type: 'file', filePath: '/tmp/data.csv' }, source));
+
+      // The first two get a permit and are transformed; the third waits until an output of the first two is consumed
+      await generators[0].next();
+      await generators[1].next();
+      const third = generators[2].next();
+      await new Promise(resolve => setImmediate(resolve));
+      assert.strictEqual(transformer.transform.mock.calls.length, 2);
+      assert.strictEqual(largeFileTransformations.active, 2);
+      assert.strictEqual(largeFileTransformations.pending, 1);
+
+      // The caller of the first one wrote its output and asks for the next: the permit goes to the third
+      assert.deepStrictEqual(await generators[0].next(), { done: true, value: undefined });
+      await third;
+      assert.strictEqual(transformer.transform.mock.calls.length, 3);
+
+      await generators[1].next();
+      // A caller stopping before the end (an error while writing the output) gives the permit back too
+      await generators[2].return(undefined);
+      assert.strictEqual(largeFileTransformations.active, 0);
+      assert.strictEqual(largeFileTransformations.pending, 0);
+    });
+
+    it('stops waiting for a permit when the signal is aborted', async () => {
+      fileOnDisk(LARGE_FILE_SIZE);
+      const holders = [1, 2].map(() => runTransformerOnContent(transformer, { type: 'file', filePath: '/tmp/data.csv' }, source));
+      await holders[0].next();
+      await holders[1].next();
+      const controller = new AbortController();
+
+      const waiting = run({ type: 'file', filePath: '/tmp/data.csv' }, 0, controller.signal);
+      await new Promise(resolve => setImmediate(resolve));
+      controller.abort(new Error('history query stopped'));
+
+      await assert.rejects(waiting, { message: 'history query stopped' });
+      assert.strictEqual(transformer.transform.mock.calls.length, 2);
+      assert.strictEqual(largeFileTransformations.pending, 0);
+      await holders[0].return(undefined);
+      await holders[1].return(undefined);
+      assert.strictEqual(largeFileTransformations.active, 0);
+    });
+
+    it('gives the permit back when the transformation of a large file fails', async () => {
+      fileOnDisk(LARGE_FILE_SIZE);
+      transformer.transform.mock.mockImplementation(async () => {
+        throw new Error('transform error');
+      });
+
+      await assert.rejects(run({ type: 'file', filePath: '/tmp/data.csv' }), { message: 'transform error' });
+      assert.strictEqual(largeFileTransformations.active, 0);
     });
 
     it('streams any file content through transform', async () => {
-      const createReadStreamMock = mock.method(fs, 'createReadStream', (_path: string) => 'stream');
-      const t = buildTransformer();
-      const results = await run()(t, { type: 'file', filePath: '/tmp/data.csv' }, { source: 'test' });
+      const createReadStreamMock = fileOnDisk(10);
+      const results = await run({ type: 'file', filePath: '/tmp/data.csv' });
       assert.strictEqual(createReadStreamMock.mock.calls.length, 1);
       assert.strictEqual(createReadStreamMock.mock.calls[0].arguments[0], '/tmp/data.csv');
-      assert.strictEqual(t.transform.mock.calls.length, 1);
-      assert.strictEqual(t.transform.mock.calls[0].arguments[0], 'stream');
-      assert.ok((t.transform.mock.calls[0].arguments[2] as string).includes('random-id'));
+      assert.strictEqual(transformer.transform.mock.calls.length, 1);
+      assert.strictEqual(transformer.transform.mock.calls[0].arguments[0], readStream);
+      assert.ok(transformer.transform.mock.calls[0].arguments[2]!.includes('random-id'));
       assert.strictEqual(results.length, 1);
     });
 
     it('runs any content in memory when no file was written to filePath', async () => {
-      const createReadStreamMock = mock.method(fs, 'createReadStream', () => 'stream');
-      const t = buildTransformer();
-      const results = await run()(t, { type: 'file', filePath: 'does-not-exist.csv', content: 'a;b\n1;2' }, { source: 'test' });
+      const createReadStreamMock = fileOnDisk(10);
+      const results = await run({ type: 'file', filePath: 'does-not-exist.csv', content: 'a;b\n1;2' });
       assert.strictEqual(createReadStreamMock.mock.calls.length, 0);
-      assert.strictEqual(t.transformInMemory.mock.calls.length, 1);
-      assert.strictEqual(t.transformInMemory.mock.calls[0].arguments[0], 'a;b\n1;2');
-      assert.ok((t.transformInMemory.mock.calls[0].arguments[2] as string).includes('random-id'));
+      assert.strictEqual(transformer.transformInMemory.mock.calls.length, 1);
+      assert.strictEqual(transformer.transformInMemory.mock.calls[0].arguments[0], 'a;b\n1;2');
+      assert.ok(transformer.transformInMemory.mock.calls[0].arguments[2]!.includes('random-id'));
       assert.strictEqual(results.length, 1);
     });
   });

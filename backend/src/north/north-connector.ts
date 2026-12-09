@@ -780,8 +780,9 @@ export default abstract class NorthConnector<T extends NorthSettings> {
     // JSON.parse round-trip. The base-class default still streamifies for
     // transformers that haven't been specialised. File-on-disk `any` payloads
     // stay on the stream API. Large time-value batches are chunked.
-    const results = await runTransformerOnContent(transformer, data, source, this.connector.caching.throttling.maxNumberOfElements);
-    for (const { metadata, output } of results) {
+    // Each output (one per chunk of a large batch) is written before the next one is produced
+    const outputs = runTransformerOnContent(transformer, data, source, this.connector.caching.throttling.maxNumberOfElements);
+    for await (const { metadata, output } of outputs) {
       await this.cacheService.addCacheContent(output, {
         contentType: metadata.contentType,
         contentFilename: metadata.contentFile,

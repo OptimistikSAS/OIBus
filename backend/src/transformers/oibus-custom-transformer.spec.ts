@@ -11,6 +11,7 @@ import PinoLogger from '../tests/__mocks__/service/logger/logger.mock';
 import testData from '../tests/utils/test-data';
 import { createMock, type Mocked, mockModule, reloadModule } from '../tests/utils/test-utils';
 import type OIBusCustomTransformerType from './oibus-custom-transformer';
+import type { MAX_CUSTOM_TRANSFORMER_INPUT_SIZE as MaxInputSizeType } from './oibus-custom-transformer';
 
 const nodeRequire = require;
 
@@ -29,13 +30,18 @@ const sandboxOutput = {
 // Same object for the whole file: the transformer keeps a reference to it, only its `sandboxService` is replaced per test
 const sandboxExports: { sandboxService: Mocked<SandboxService> } = { sandboxService: createMock<SandboxService>() };
 let OIBusCustomTransformer: typeof OIBusCustomTransformerType;
+let MAX_CUSTOM_TRANSFORMER_INPUT_SIZE: typeof MaxInputSizeType;
 
 before(() => {
   const utils = nodeRequire('../service/utils') as typeof Utils;
   mockModule(nodeRequire, '../service/utils', { ...utils, generateRandomId: () => 'randomId' });
   mockModule(nodeRequire, '../service/sandbox.service', sandboxExports);
-  const mod = reloadModule<{ default: typeof OIBusCustomTransformerType }>(nodeRequire, './oibus-custom-transformer');
+  const mod = reloadModule<{ default: typeof OIBusCustomTransformerType; MAX_CUSTOM_TRANSFORMER_INPUT_SIZE: typeof MaxInputSizeType }>(
+    nodeRequire,
+    './oibus-custom-transformer'
+  );
   OIBusCustomTransformer = mod.default;
+  MAX_CUSTOM_TRANSFORMER_INPUT_SIZE = mod.MAX_CUSTOM_TRANSFORMER_INPUT_SIZE;
 });
 
 describe('OIBusCustomTransformer', () => {
@@ -87,5 +93,44 @@ describe('OIBusCustomTransformer', () => {
 
     assert.ok(result.output instanceof Buffer);
     assert.strictEqual(result.output.toString('utf8'), 'plain text output');
+  });
+
+  it('should refuse a stream larger than the sandbox can hold without reading the rest of it', async () => {
+    const chunkSize = 1024 * 1024;
+    let readChunks = 0;
+    const stream = Readable.from(
+      (function* () {
+        // Twice the limit: the transformer must stop reading just after the limit
+        for (let i = 0; i < (2 * MAX_CUSTOM_TRANSFORMER_INPUT_SIZE) / chunkSize; i++) {
+          readChunks++;
+          yield Buffer.alloc(chunkSize, 'a');
+        }
+      })()
+    );
+
+    await assert.rejects(transformer.transform(stream, { source: 'test' }, 'big.json'), {
+      message:
+        `Content "big.json" too large for the custom transformer "${(testData.transformers.list[0] as CustomTransformer).name}": ` +
+        `more than ${MAX_CUSTOM_TRANSFORMER_INPUT_SIZE} bytes, the limit is 64 MB (its sandbox has 256 MB of memory)`
+    });
+    assert.ok(readChunks <= MAX_CUSTOM_TRANSFORMER_INPUT_SIZE / chunkSize + 2);
+    assert.ok(stream.destroyed);
+    assert.strictEqual(sandboxExports.sandboxService.execute.mock.calls.length, 0);
+  });
+
+  it('should refuse content held in memory larger than the sandbox can hold', async () => {
+    const text = 'a'.repeat(MAX_CUSTOM_TRANSFORMER_INPUT_SIZE + 1);
+
+    await assert.rejects(transformer.transformInMemory(text, { source: 'test' }, null), {
+      message:
+        `Content too large for the custom transformer "${(testData.transformers.list[0] as CustomTransformer).name}": ` +
+        `${MAX_CUSTOM_TRANSFORMER_INPUT_SIZE + 1} bytes, the limit is 64 MB (its sandbox has 256 MB of memory)`
+    });
+    assert.strictEqual(sandboxExports.sandboxService.execute.mock.calls.length, 0);
+  });
+
+  it('should accept content of exactly the limit', async () => {
+    await transformer.transformInMemory('a'.repeat(MAX_CUSTOM_TRANSFORMER_INPUT_SIZE), { source: 'test' }, null);
+    assert.strictEqual(sandboxExports.sandboxService.execute.mock.calls.length, 1);
   });
 });

@@ -499,6 +499,10 @@ Table de mappage : `plant/temp1 → ns=1;s=Temperature`, `plant/valve1 → ns=1;
 Ces transformateurs traitent des fichiers ou des charges utiles JSON produits par des connecteurs tels que MQTT, REST,
 SFTP, FTP, Folder Scanner et OIAnalytics, ainsi que des données injectées via l'**API OIBus**.
 
+Hormis les fichiers de type **Tout fichier**, copiés en flux dans le cache, un transformateur lit tout le fichier en
+mémoire. Pour borner la mémoire utilisée, OIBus transforme au plus deux fichiers de 16 Mo ou plus à la fois, tous
+connecteurs North et requêtes d'historique confondus : les autres attendent leur tour.
+
 #### Lecture du fichier {#reading-the-file}
 
 Les transformateurs de fichiers lisent d'abord les lignes du fichier (sauf les fichiers de type **Tout fichier** de
@@ -957,10 +961,17 @@ journal (logger) d'OIBus. Tous les messages apparaissent préfixés par `CUSTOM 
 | Limite                 | Valeur                                                                                                                                                                                                                                                                                                               |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Mémoire                | 256 Mo par exécution                                                                                                                                                                                                                                                                                                 |
+| Taille en entrée       | 64 Mo par fichier ou lot d'enregistrements (voir ci-dessous)                                                                                                                                                                                                                                                         |
 | Exécutions simultanées | 3 transformateurs personnalisés au plus, pour l'ensemble des connecteurs North et des requêtes d'historique : les autres attendent leur tour, et une exécution qui attend plus de 10 s est journalisée en avertissement, avec les transformateurs en cours                                                           |
 | Délai d'expiration     | Configurable dans les paramètres du transformateur. Il s'applique séparément au code de premier niveau et à l'appel de `transform`, jusqu'à ce que sa promesse aboutisse : du code encore en cours ou en attente au-delà échoue avec une erreur de délai. Le temps qu'une exécution attend son tour n'est pas compté |
 | Accès aux modules      | Uniquement `luxon`, `jsonpath-plus`, `papaparse`                                                                                                                                                                                                                                                                     |
 | Accès à l'hôte         | Aucun (système de fichiers, réseau et variables d'environnement bloqués)                                                                                                                                                                                                                                             |
+
+Un fichier ou un lot d'enregistrements de plus de 64 Mo n'est pas transmis à un transformateur personnalisé, dont le bac
+à sable ne pourrait pas le contenir avec ce que le code en fait : le connecteur North journalise une erreur qui nomme le
+fichier et le transformateur, et le contenu n'est pas mis en cache. Réduisez le **Nombre maximal d'éléments** dans les
+[paramètres de cache](../north-connectors/common-settings.md) du connecteur North pour transformer les gros lots
+d'enregistrements par morceaux plus petits.
 
 ---
 
