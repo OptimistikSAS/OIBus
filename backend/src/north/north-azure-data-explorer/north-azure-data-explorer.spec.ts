@@ -43,7 +43,7 @@ const proxyWithCredentials: Partial<NorthAzureDataExplorerSettings> = {
   }
 };
 // The agent of the proxy (see `createProxyAgent`), whose URL carries the credentials
-const proxyAgent = { proxy: new URL('http://proxyUser:proxySecret@myproxy:8080') } as unknown as HttpsProxyAgent<string>;
+const proxyAgent = createMock<HttpsProxyAgent<string>>({ proxy: new URL('http://proxyUser:proxySecret@myproxy:8080') });
 const expectedProxyOptions = { agent: proxyAgent };
 const expectedCertificate = { certificate: `${testData.certificates.list[0].certificate}\n${testData.certificates.list[0].privateKey}` };
 
