@@ -9,6 +9,7 @@ import { createMock, type Mocked } from '../../../utils/test-utils';
 export function createCacheServiceMock(): Mocked<CacheService> {
   return createMock<CacheService>({
     getCacheContentToSend: async () => null,
+    checkCacheContent: async () => null,
     getNumberOfElementsInQueue: () => 0,
     getNumberOfRawFilesInQueue: () => 0,
     cacheIsEmpty: () => true,
