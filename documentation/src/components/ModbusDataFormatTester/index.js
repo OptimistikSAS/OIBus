@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import PropTypes from 'prop-types';
 import Translate, { translate } from '@docusaurus/Translate';
 
 // ── Constants ────────────────────────────────────────────────────────────────
@@ -146,11 +145,6 @@ const ByteChip = ({ value, color }) => (
   </span>
 );
 
-ByteChip.propTypes = {
-  value: PropTypes.number.isRequired,
-  color: PropTypes.string.isRequired
-};
-
 const Toggle = ({ label, checked, onChange, disabled }) => (
   <label
     style={{
@@ -173,13 +167,6 @@ const Toggle = ({ label, checked, onChange, disabled }) => (
     {label}
   </label>
 );
-
-Toggle.propTypes = {
-  label: PropTypes.string.isRequired,
-  checked: PropTypes.bool.isRequired,
-  onChange: PropTypes.func.isRequired,
-  disabled: PropTypes.bool
-};
 
 Toggle.defaultProps = {
   disabled: false
@@ -223,12 +210,6 @@ const RegInput = ({ label, value, onChange }) => {
       </div>
     </div>
   );
-};
-
-RegInput.propTypes = {
-  label: PropTypes.string.isRequired,
-  value: PropTypes.string.isRequired,
-  onChange: PropTypes.func.isRequired
 };
 
 // ── Main component ────────────────────────────────────────────────────────────

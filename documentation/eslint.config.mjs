@@ -39,6 +39,8 @@ export default [
       ...reactPlugin.configs.recommended.rules,
       ...reactPlugin.configs['jsx-runtime'].rules,
       'react/no-unknown-property': ['error', { ignore: ['tw'] }],
+      // React 19 no longer checks propTypes: declaring them would do nothing
+      'react/prop-types': 'off',
       'no-unused-vars': [
         'error',
         {

@@ -29,9 +29,6 @@ importers:
       prism-react-renderer:
         specifier: 2.4.1
         version: 2.4.1(react@19.3.1)
-      prop-types:
-        specifier: 15.8.1
-        version: 15.8.1
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -42,9 +39,6 @@ importers:
         specifier: 2.5.2
         version: 2.5.2(e5d39e8d643104596c6fd42e03f63e49)
     devDependencies:
-      '@docusaurus/module-type-aliases':
-        specifier: 3.10.2
-        version: 3.10.2(clean-css@5.3.3)(cssnano@6.1.2(postcss@8.5.32))(csso@5.0.5)(html-minifier-terser@7.2.0)(postcss@8.5.32)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@9.4.0)(svgo@3.3.5)
       '@eslint/js':
         specifier: 10.0.1
         version: 10.0.1(eslint@10.16.0(jiti@1.21.7)(supports-color@9.4.0))

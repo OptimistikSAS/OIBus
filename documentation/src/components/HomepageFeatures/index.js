@@ -1,7 +1,6 @@
 import clsx from 'clsx';
 import styles from './styles.module.css';
 import Translate from '@docusaurus/Translate';
-import PropTypes from 'prop-types';
 
 const FeatureList = [
   {
@@ -60,12 +59,6 @@ const Feature = ({ Svg, title, description }) => (
     </div>
   </div>
 );
-
-Feature.propTypes = {
-  Svg: PropTypes.elementType.isRequired,
-  title: PropTypes.node.isRequired,
-  description: PropTypes.node.isRequired
-};
 
 export default function HomepageFeatures() {
   return (

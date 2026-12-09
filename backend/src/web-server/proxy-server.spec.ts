@@ -5,8 +5,6 @@ import net from 'node:net';
 import tls from 'node:tls';
 import { afterEach, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
-import type httpProxy from 'http-proxy';
-
 import type { WebServerHttpsSettings } from '../../shared/model/domain/engine.model';
 
 import type { EngineSettings } from '../model/engine.model';
@@ -19,21 +17,20 @@ import type ProxyServerClass from './proxy-server';
 const nodeRequire = require;
 
 // These objects stay the same for the whole file (the SUT keeps them): their functions are replaced in beforeEach
-const httpProxyExports = { __esModule: true, default: { createProxyServer: mock.fn<() => Mocked<httpProxy>>() } };
 // argon2.verify treats the stored password as plain text
 const argon2Exports = { __esModule: true, default: { verify: mock.fn<(hash: string, plain: string) => Promise<boolean>>() } };
 // The forward proxy password is decrypted as a pass-through
 const encryptionExports = { __esModule: true, encryptionService: { decryptText: (pass: string | null | undefined) => pass ?? '' } };
 let logger: PinoLogger;
 
-mockModule(nodeRequire, 'http-proxy', httpProxyExports);
 mockModule(nodeRequire, '../service/logger/logger.service', { loggerService: { createChildLogger: () => logger }, default: class {} });
 mockModule(nodeRequire, 'argon2', argon2Exports);
 mockModule(nodeRequire, '../service/encryption.service', encryptionExports);
 const {
   default: ProxyServer,
   testUpstreamProxyConnection,
-  toUpstreamProxyProbeTarget
+  toUpstreamProxyProbeTarget,
+  withoutHopByHopHeaders
 } = reloadModule<typeof import('./proxy-server')>(nodeRequire, './proxy-server');
 
 const baseProxySettings: EngineSettings['proxyServer'] = {
@@ -92,7 +89,6 @@ describe('ProxyServer', () => {
       getRevocationList: () => ({ findRevoked: () => null })
     });
     logger = new PinoLogger();
-    httpProxyExports.default.createProxyServer = mock.fn(() => createMock<httpProxy>());
     argon2Exports.default.verify = mock.fn(async (hash: string, plain: string) => hash === plain);
 
     webServer = createMock<http.Server>();
@@ -121,10 +117,9 @@ describe('ProxyServer', () => {
     assert.strictEqual(proxyServer['allowList'].allows('10.0.0.1'), false);
   });
 
-  it('should initialize HTTP proxy and webserver on start', () => {
+  it('should initialize the webserver on start', () => {
     proxyServer.start({ ...baseProxySettings, port: 9000 });
 
-    assert.strictEqual(httpProxyExports.default.createProxyServer.mock.calls.length, 1);
     assert.strictEqual(createServer.mock.calls.length, 1);
     assert.strictEqual(listen.mock.calls.length, 1);
     assert.deepStrictEqual(listen.mock.calls[0].arguments[0], 9000);
@@ -132,10 +127,9 @@ describe('ProxyServer', () => {
     assert.deepStrictEqual(logger.info.mock.calls[0].arguments, ['Start proxy server on port 9000 (HTTP).']);
   });
 
-  it('should not initialize HTTP proxy and webserver when disabled', () => {
+  it('should not initialize the webserver when disabled', () => {
     proxyServer.start({ ...baseProxySettings, enabled: false });
 
-    assert.strictEqual(httpProxyExports.default.createProxyServer.mock.calls.length, 0);
     assert.strictEqual(createServer.mock.calls.length, 0);
   });
 
@@ -190,21 +184,138 @@ describe('ProxyServer', () => {
     assert.strictEqual(webServer.close.mock.calls.length, 0);
   });
 
-  it('should allow http requests from allowed addresses', async () => {
-    const mockReq = buildRequest('GET', 'http://example.com');
+  it('should forward http requests from allowed addresses to their target', async () => {
+    const targetRequest = createMock<http.ClientRequest>();
+    const request = mock.method(http, 'request', (_url: URL, _options: http.RequestOptions) => targetRequest);
+    const mockReq = buildRequest('GET', 'http://example.com:8080/a/b?x=1', { headers: { host: 'example.com:8080', accept: 'text/html' } });
     const mockRes = createMock<http.ServerResponse>();
-    const mockHttpProxy = createMock<httpProxy>();
-    proxyServer['httpProxy'] = mockHttpProxy;
 
     await proxyServer['handleHttpRequest'](mockReq, mockRes);
 
-    assert.strictEqual(mockRes.writeHead.mock.calls.length, 0);
+    assert.strictEqual(request.mock.calls.length, 1);
+    const [url, options] = request.mock.calls[0].arguments;
+    assert.strictEqual(String(url), 'http://example.com:8080/a/b?x=1');
+    assert.deepStrictEqual(options, { method: 'GET', headers: { host: 'example.com:8080', accept: 'text/html' } });
+    assert.strictEqual(mockReq.pipe.mock.calls[0].arguments[0], targetRequest);
+
+    // the response, without the headers of the connection of the target
+    const targetResponse = createMock<http.IncomingMessage>({
+      statusCode: 404,
+      statusMessage: 'Nothing Here',
+      headers: { 'content-type': 'text/plain', connection: 'keep-alive', 'keep-alive': 'timeout=5', 'transfer-encoding': 'chunked' }
+    });
+    listener(targetRequest, 'response')(targetResponse);
+    assert.strictEqual(mockRes.statusMessage, 'Nothing Here');
+    assert.deepStrictEqual(mockRes.writeHead.mock.calls[0].arguments, [404, { 'content-type': 'text/plain' }]);
+    assert.strictEqual(targetResponse.pipe.mock.calls[0].arguments[0], mockRes);
+  });
+
+  it('should keep the status text of the response when the target sends none', async () => {
+    const targetRequest = createMock<http.ClientRequest>();
+    mock.method(http, 'request', () => targetRequest);
+    const mockRes = createMock<http.ServerResponse>({ statusMessage: 'OK' });
+
+    await proxyServer['handleHttpRequest'](buildRequest('GET', 'http://example.com/'), mockRes);
+    listener(targetRequest, 'response')(createMock<http.IncomingMessage>({ statusCode: 200, statusMessage: '', headers: {} }));
+
+    assert.strictEqual(mockRes.statusMessage, 'OK');
+  });
+
+  it('should stop the request to the target when the client leaves before the end', async () => {
+    const targetRequest = createMock<http.ClientRequest>();
+    mock.method(http, 'request', () => targetRequest);
+    const mockRes = createMock<http.ServerResponse>({ writableFinished: false });
+
+    await proxyServer['handleHttpRequest'](buildRequest('GET', 'http://example.com/'), mockRes);
+    const targetResponse = createMock<http.IncomingMessage>({ statusCode: 200, headers: {} });
+    listener(targetRequest, 'response')(targetResponse);
+    listener(mockRes, 'close')();
+
+    assert.strictEqual(targetRequest.destroy.mock.calls.length, 1);
+    // the errors of the stopped request are expected
+    listener(targetResponse, 'error')(new Error('aborted'));
+    listener(targetRequest, 'error')(new Error('socket hang up'));
+    assert.strictEqual(logger.error.mock.calls.length, 0);
+    assert.strictEqual(mockRes.destroy.mock.calls.length, 0);
     assert.strictEqual(mockRes.end.mock.calls.length, 0);
-    assert.strictEqual(mockHttpProxy.web.mock.calls.length, 1);
-    assert.strictEqual(mockHttpProxy.web.mock.calls[0].arguments[0], mockReq);
-    assert.strictEqual(mockHttpProxy.web.mock.calls[0].arguments[1], mockRes);
-    assert.deepStrictEqual(mockHttpProxy.web.mock.calls[0].arguments[2], { target: 'http://example.com' });
-    assert.strictEqual(typeof mockHttpProxy.web.mock.calls[0].arguments[3], 'function');
+  });
+
+  it('should not stop the request to the target once the response is sent', async () => {
+    const targetRequest = createMock<http.ClientRequest>();
+    mock.method(http, 'request', () => targetRequest);
+    const mockRes = createMock<http.ServerResponse>({ writableFinished: true });
+
+    await proxyServer['handleHttpRequest'](buildRequest('GET', 'http://example.com/'), mockRes);
+    listener(mockRes, 'close')();
+
+    assert.strictEqual(targetRequest.destroy.mock.calls.length, 0);
+  });
+
+  it('should cut the response when the target fails in the middle of its body', async () => {
+    const targetRequest = createMock<http.ClientRequest>();
+    mock.method(http, 'request', () => targetRequest);
+    const mockRes = createMock<http.ServerResponse>();
+
+    await proxyServer['handleHttpRequest'](buildRequest('GET', 'http://example.com/'), mockRes);
+    const targetResponse = createMock<http.IncomingMessage>({ statusCode: 200, headers: {} });
+    listener(targetRequest, 'response')(targetResponse);
+    listener(targetResponse, 'error')(new Error('aborted'));
+
+    assert.deepStrictEqual(logger.error.mock.calls[0].arguments, ['Proxy server error: aborted']);
+    assert.strictEqual(mockRes.destroy.mock.calls.length, 1);
+  });
+
+  it('should leave out the headers that describe one connection, and those the Connection header names', () => {
+    assert.deepStrictEqual(
+      withoutHopByHopHeaders({
+        accept: 'text/html',
+        connection: 'Keep-Alive, X-Hop',
+        'keep-alive': 'timeout=5',
+        'x-hop': 'value',
+        te: 'trailers',
+        trailer: 'expires',
+        upgrade: 'websocket',
+        'proxy-authorization': 'Basic abc',
+        'proxy-authenticate': 'Basic',
+        'proxy-connection': 'keep-alive',
+        'transfer-encoding': 'chunked'
+      }),
+      { accept: 'text/html' }
+    );
+    assert.deepStrictEqual(withoutHopByHopHeaders({ accept: 'text/html' }), { accept: 'text/html' });
+  });
+
+  it('should not forward the headers meant for the proxy', async () => {
+    proxyServer['settings'] = withAuth;
+    const request = mock.method(http, 'request', (_url: URL, _options: http.RequestOptions) => createMock<http.ClientRequest>());
+
+    await proxyServer['handleHttpRequest'](
+      buildRequest('GET', 'http://example.com/', { headers: { ...basicAuth('admin:secret'), 'proxy-connection': 'keep-alive' } }),
+      createMock<http.ServerResponse>()
+    );
+
+    assert.deepStrictEqual(request.mock.calls[0].arguments[1].headers, { host: 'example.com' });
+  });
+
+  it('should forward https:// URLs over TLS', async () => {
+    const request = mock.method(https, 'request', (_url: URL, _options: http.RequestOptions) => createMock<http.ClientRequest>());
+
+    await proxyServer['handleHttpRequest'](buildRequest('GET', 'https://example.com/'), createMock<http.ServerResponse>());
+
+    assert.strictEqual(String(request.mock.calls[0].arguments[0]), 'https://example.com/');
+  });
+
+  it('should reject http requests whose URL is not an absolute http one', async () => {
+    const request = mock.method(http, 'request', () => createMock<http.ClientRequest>());
+    for (const url of ['/relative', 'ftp://example.com/']) {
+      const mockRes = createMock<http.ServerResponse>();
+
+      await proxyServer['handleHttpRequest'](buildRequest('GET', url), mockRes);
+
+      assert.deepStrictEqual(mockRes.writeHead.mock.calls[0].arguments, [400, { 'Content-Type': 'text/plain' }]);
+      assert.deepStrictEqual(mockRes.end.mock.calls[0].arguments, ['Bad Request']);
+    }
+    assert.strictEqual(request.mock.calls.length, 0);
   });
 
   it('should block http requests from addresses not allowed', async () => {
@@ -263,32 +374,29 @@ describe('ProxyServer', () => {
     assert.deepStrictEqual(logger.error.mock.calls[0].arguments, ['proxy error']);
   });
 
-  it('should handle httpProxy errors', async () => {
-    const error = new Error();
-    proxyServer['httpProxy'] = createMock<httpProxy>({
-      web: (_req, _res, _options, callback) => callback!(error, _req, _res)
-    });
+  it('should answer 502 when the target of an http request cannot be reached', async () => {
+    const targetRequest = createMock<http.ClientRequest>();
+    mock.method(http, 'request', () => targetRequest);
+    const mockRes = createMock<http.ServerResponse>({ headersSent: false });
 
-    await proxyServer['handleHttpRequest'](buildRequest('GET', 'example.com:443'), createMock<http.ServerResponse>());
+    await proxyServer['handleHttpRequest'](buildRequest('GET', 'http://example.com/'), mockRes);
+    listener(targetRequest, 'error')(new Error('connect ECONNREFUSED'));
 
-    assert.strictEqual(logger.error.mock.calls.length, 1);
-    assert.deepStrictEqual(logger.error.mock.calls[0].arguments, [`Proxy server error ${error}`]);
+    assert.deepStrictEqual(logger.error.mock.calls[0].arguments, ['Proxy server error: connect ECONNREFUSED']);
+    assert.deepStrictEqual(mockRes.writeHead.mock.calls[0].arguments, [502]);
+    assert.strictEqual(mockRes.end.mock.calls.length, 1);
   });
 
-  it('should only call httpProxy if the proxy server has been started', async () => {
-    const mockHttpProxy = createMock<httpProxy>();
-    httpProxyExports.default.createProxyServer = mock.fn(() => mockHttpProxy);
+  it('should end the response when the target fails after answering', async () => {
+    const targetRequest = createMock<http.ClientRequest>();
+    mock.method(http, 'request', () => targetRequest);
+    const mockRes = createMock<http.ServerResponse>({ headersSent: true });
 
-    // httpProxy is null (not started), so web should never be called
-    await proxyServer['handleHttpRequest'](buildRequest('GET', 'http://example.com'), createMock<http.ServerResponse>());
-    assert.strictEqual(mockHttpProxy.web.mock.calls.length, 0);
+    await proxyServer['handleHttpRequest'](buildRequest('GET', 'http://example.com/'), mockRes);
+    listener(targetRequest, 'error')(new Error('socket hang up'));
 
-    proxyServer.start(baseProxySettings);
-    const mockReq = buildRequest('GET', 'http://example.com');
-    await proxyServer['handleHttpRequest'](mockReq, createMock<http.ServerResponse>());
-
-    assert.strictEqual(mockHttpProxy.web.mock.calls.length, 1);
-    assert.strictEqual(mockHttpProxy.web.mock.calls[0].arguments[0], mockReq);
+    assert.strictEqual(mockRes.writeHead.mock.calls.length, 0);
+    assert.strictEqual(mockRes.end.mock.calls.length, 1);
   });
 
   it('should handle https socket errors', async () => {
@@ -370,7 +478,8 @@ describe('ProxyServer', () => {
 
     it('should forward http requests to upstream proxy', async () => {
       proxyServer['settings'] = withForward('http://upstream-proxy:3128');
-      const mockReq = buildRequest('GET', 'http://example.com/', { headers: { host: 'example.com' } });
+      // the credentials of the client are for this proxy, not the upstream one
+      const mockReq = buildRequest('GET', 'http://example.com/', { headers: { host: 'example.com', 'proxy-authorization': 'Basic abc' } });
       const mockRes = createMock<http.ServerResponse>();
 
       await proxyServer['handleHttpRequest'](mockReq, mockRes);
@@ -381,11 +490,11 @@ describe('ProxyServer', () => {
       assert.strictEqual(opts.port, 3128);
       assert.strictEqual(opts.method, 'GET');
       assert.strictEqual(opts.path, 'http://example.com/');
-      assert.strictEqual((opts.headers as Record<string, string>)['Proxy-Authorization'], undefined);
+      assert.deepStrictEqual(opts.headers, { host: 'example.com' });
       assert.strictEqual(mockReq.pipe.mock.calls[0].arguments[0], upstreamRequest);
 
-      const upstreamResponse = { statusCode: 200, headers: { 'content-type': 'text/html' }, pipe: mock.fn() };
-      request.mock.calls[0].arguments[1]!(upstreamResponse);
+      const upstreamResponse = createMock<http.IncomingMessage>({ statusCode: 200, headers: { 'content-type': 'text/html' } });
+      listener(upstreamRequest, 'response')(upstreamResponse);
       assert.deepStrictEqual(mockRes.writeHead.mock.calls[0].arguments, [200, { 'content-type': 'text/html' }]);
       assert.strictEqual(upstreamResponse.pipe.mock.calls[0].arguments[0], mockRes);
     });
@@ -402,7 +511,7 @@ describe('ProxyServer', () => {
 
     it('should handle upstream proxy http error', async () => {
       proxyServer['settings'] = withForward('http://upstream-proxy:3128');
-      const mockRes = createMock<http.ServerResponse>();
+      const mockRes = createMock<http.ServerResponse>({ headersSent: false });
 
       await proxyServer['handleHttpRequest'](buildRequest('GET', 'http://example.com/'), mockRes);
       listener(upstreamRequest, 'error')(new Error('upstream failed'));
@@ -681,25 +790,23 @@ describe('ProxyServer', () => {
   describe('proxy authentication', () => {
     it('should allow http request when proxy auth is not configured', async () => {
       // proxyServer.username is null by default — no auth check
-      const mockHttpProxy = createMock<httpProxy>();
-      proxyServer['httpProxy'] = mockHttpProxy;
+      const request = mock.method(http, 'request', () => createMock<http.ClientRequest>());
       const mockRes = createMock<http.ServerResponse>();
 
       await proxyServer['handleHttpRequest'](buildRequest('GET', 'http://example.com'), mockRes);
 
-      assert.strictEqual(mockHttpProxy.web.mock.calls.length, 1);
+      assert.strictEqual(request.mock.calls.length, 1);
       assert.strictEqual(mockRes.writeHead.mock.calls.length, 0);
     });
 
     it('should allow http request with valid proxy credentials', async () => {
       proxyServer['settings'] = withAuth;
-      const mockHttpProxy = createMock<httpProxy>();
-      proxyServer['httpProxy'] = mockHttpProxy;
+      const request = mock.method(http, 'request', () => createMock<http.ClientRequest>());
       const mockRes = createMock<http.ServerResponse>();
 
       await proxyServer['handleHttpRequest'](buildRequest('GET', 'http://example.com', { headers: basicAuth('admin:secret') }), mockRes);
 
-      assert.strictEqual(mockHttpProxy.web.mock.calls.length, 1);
+      assert.strictEqual(request.mock.calls.length, 1);
       assert.strictEqual(mockRes.writeHead.mock.calls.length, 0);
     });
 
