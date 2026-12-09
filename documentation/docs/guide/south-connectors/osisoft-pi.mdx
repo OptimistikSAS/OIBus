@@ -6,7 +6,7 @@ import ThrottlingSettings from './_throttling-settings.mdx';
 
 # OSIsoft PI System™
 
-Read the recorded values of a PI Data Archive.
+Read the recorded values of a PI Data Archive, and explore its points and the asset hierarchy of PI AF to pick them.
 
 OIBus talks to PI through a small Windows helper process that ships with OIBus. When a connection opens, the helper
 loads the **AF SDK** of the PI AF Client installed on the OIBus machine. OIBus does not include any AVEVA software, so
@@ -99,10 +99,11 @@ its points. See [Troubleshooting](#troubleshooting) when a test fails.
 
 ## Connection Settings {#connection-settings}
 
-| Setting         | Description                                                                                                                       | Example Value |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| PI Data Archive | Name of the PI Data Archive in the [known servers table](#known-servers-table). Empty: the default PI Data Archive of that table. | `MYPISERVER`  |
-| Retry interval  | Time in milliseconds to wait before retrying the connection. Default: `10000`.                                                    | `10000`       |
+| Setting                 | Description                                                                                                                                                                                                        | Example Value |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
+| PI Data Archive         | Name of the PI Data Archive in the [known servers table](#known-servers-table). Empty: the default PI Data Archive of that table.                                                                                  | `MYPISERVER`  |
+| Retry interval          | Time in milliseconds to wait before retrying the connection. Default: `10000`.                                                                                                                                     | `10000`       |
+| PI AF Server to explore | Name of the PI AF Server in the [known servers table](#known-servers-table), only used to [explore](#exploring-the-pi-system) its asset hierarchy. Empty: the default PI AF Server of that table, if there is one. | `MYAFSERVER`  |
 
 :::note Connection
 OIBus connects when the connector starts, and retries every **Retry interval** until it succeeds. If the connection to
@@ -160,6 +161,65 @@ Each record contains:
 - `value`: a number for numeric points, the state name for digital states (system states included, such as
   `I/O Timeout`), or a string otherwise
 
+## Exploring the PI System {#exploring-the-pi-system}
+
+[**Explore**](./common-settings.md#exploring-the-data-source) browses two trees, one level at a time:
+
+- **The PI Data Archive.** Its points are listed by **point source** (the interface that feeds them). A point source with
+  more than 500 points lists groups of points instead, by the first characters of their name (`FIC*`, then `FIC1*`...),
+  until a group has 500 points or fewer.
+- **The PI AF Server**, when one is set or the known servers table has a default one. It lists its databases, then their
+  elements (the plant, its areas, its equipment...), each with its child elements and its attributes.
+
+Each node shows these fields:
+
+| Field           | Content                                                                                                          |
+| --------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `type`          | `PI Data Archive`, `Point source`, `Point group`, `PI point`, `PI AF Server`, `Database`, `Element`, `Attribute` |
+| `points`        | The number of points of a point source or a point group                                                          |
+| `description`   | The descriptor of a point, or the description of an AF object                                                    |
+| `unit`          | The engineering units of a point, or the default unit of measure of an attribute                                 |
+| `dataType`      | The point type of a point (`Float32`, `Digital`...), or the value type of an attribute (`Double`, `Int32`...)    |
+| `pointSource`   | The point source of a point                                                                                      |
+| `template`      | The element template of an element                                                                               |
+| `dataReference` | The data reference of an attribute: `PI Point`, `Formula`, `Table Lookup`... Empty for a static attribute        |
+| `piPoint`       | The PI point an attribute with a `PI Point` data reference reads                                                 |
+
+An [items synchronisation](./common-settings.md#items-synchronisation) run records every PI point under the selected
+nodes, with these fields:
+
+| Field         | Content                                                                                                                            |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `id`          | The point name, or the full AF path of an attribute (`\\MYAFSERVER\Plant\Line 1\Pump 3\|Flow`), identifying the record across runs |
+| `name`        | The point name, or the path of an attribute on its PI AF Server (`Plant\Line 1\Pump 3\|Flow`)                                      |
+| `path`        | The full AF path of an attribute                                                                                                   |
+| `piPoint`     | The PI point to read                                                                                                               |
+| `description` | The descriptor of the point, or the description of the attribute                                                                   |
+| `unit`        | The engineering units of the point, or the default unit of measure of the attribute                                                |
+| `type`        | The point type of the point, or the value type of the attribute                                                                    |
+| `pointSource` | The point source of the point                                                                                                      |
+
+The [discovery defaults](./common-settings.md#discovery-defaults) make each record a `PI point` item named after
+`name`, reading `piPoint`. An AF attribute is therefore read through its PI point: only the attributes with a
+`PI Point` data reference are recorded. The others (formulas, table lookups, static values...) and the attributes whose
+point is on another PI Data Archive than the connector's are left out, and listed in the logs.
+
+A synchronisation of the whole PI System (no node selected) still records the PI points when the PI AF Server, or a
+part of it, cannot be browsed: the logs tell why. When AF nodes are selected, the run fails instead.
+
+:::caution Large PI Systems
+Listing the point sources finds every point of the PI Data Archive, and synchronising a database or a large element
+walks every element under it: both take time on a large PI System. Select the point sources, groups or elements you
+need rather than a whole server.
+:::
+
+Exploring PI AF needs the same account as reading: PI AF Client must know the PI AF Server (add it in PI System
+Explorer, **File** → **Connections** → **Add Asset Server**), the account must be allowed to read its databases, and
+TCP port **5457** must be open from the OIBus machine to the PI AF Server.
+
+Selected nodes can be added as items, or kept in sync, straight from the Explore modal — see
+[Selecting Nodes](./common-settings.md#selecting-nodes).
+
 ## Troubleshooting {#troubleshooting}
 
 | Symptom                                       | What to check                                                                                                                                                                     |
@@ -169,6 +229,8 @@ Each record contains:
 | Connection refused or timeout                 | Check that TCP port 5450 is open between the OIBus machine and the PI Data Archive (firewall).                                                                                    |
 | Access denied, or no mapping or trust matches | Check which account runs the OIBus service, and that a mapping targets exactly that account (`DOMAIN\MACHINE$` for Local System). Restart the service after changing its account. |
 | Point not found                               | Check the point name, and that the PI identity is allowed to read it (point security and data security).                                                                          |
+| No PI AF Server in the Explore modal          | Set the **PI AF Server to explore** setting, or make a PI AF Server the default one of the known servers table.                                                                   |
+| PI AF Server cannot be explored               | Check that the PI AF Server is in the known servers table, that TCP port 5457 is open, and that the service account may read its databases (PI AF security).                      |
 
 To see why a connection was rejected, look at the PI Data Archive messages in **PI System Management Tools** →
 **Operation** → **Message Logs**.

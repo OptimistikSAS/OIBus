@@ -9,6 +9,21 @@ const manifest: SouthConnectorManifest = {
     lastFile: false,
     history: true
   },
+  explore: true,
+  discovery: {
+    kind: 'tree',
+    // The id (the point name, or the full AF path of an AF attribute), the name to give the item (the point name, or the
+    // path of the attribute on its PI AF Server, unique there), the full AF path, the PI point, and what PI tells of it
+    recordFields: ['id', 'name', 'path', 'piPoint', 'description', 'unit', 'type', 'pointSource'],
+    defaults: {
+      identityKeyFields: ['id'],
+      itemFieldMapping: {
+        name: '{{name}}',
+        'settings.type': 'point-id',
+        'settings.piPoint': '{{piPoint}}'
+      }
+    }
+  },
   settings: {
     type: 'object',
     key: 'settings',
@@ -55,6 +70,18 @@ const manifest: SouthConnectorManifest = {
         displayProperties: {
           row: 0,
           columns: 4,
+          displayInViewMode: false
+        }
+      },
+      {
+        type: 'string',
+        key: 'afServerName',
+        translationKey: 'configuration.oibus.manifest.south.osisoft-pi.af-server-name',
+        defaultValue: null,
+        validators: [],
+        displayProperties: {
+          row: 1,
+          columns: 8,
           displayInViewMode: false
         }
       }

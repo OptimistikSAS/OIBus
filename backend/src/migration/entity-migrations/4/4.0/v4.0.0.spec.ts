@@ -5168,7 +5168,11 @@ describe('Entity migration v4.0.0: removePiAgentSettings', () => {
 
     await runStepsFrom(removePiAgentSettings, db);
 
-    assert.deepStrictEqual(await settingsOf('south_connectors', 'settings', 'pi'), { retryInterval: 10000, serverName: null });
+    assert.deepStrictEqual(await settingsOf('south_connectors', 'settings', 'pi'), {
+      retryInterval: 10000,
+      serverName: null,
+      afServerName: null
+    });
     assert.deepStrictEqual(await settingsOf('south_items', 'settings', 'pi-item'), {
       type: 'point-id',
       piPoint: 'SINUSOID',
@@ -5181,10 +5185,15 @@ describe('Entity migration v4.0.0: removePiAgentSettings', () => {
       valueFilter: "'SINUSOID' > 50"
     });
     assert.deepStrictEqual(await settingsOf('south_connectors', 'settings', 'opc'), { agentUrl: 'u', retryInterval: 1000 });
-    assert.deepStrictEqual(await settingsOf('history_queries', 'south_settings', 'hq-pi'), { retryInterval: 10000, serverName: null });
+    assert.deepStrictEqual(await settingsOf('history_queries', 'south_settings', 'hq-pi'), {
+      retryInterval: 10000,
+      serverName: null,
+      afServerName: null
+    });
     assert.deepStrictEqual(await settingsOf('history_queries', 'south_settings', 'hq-pi-named'), {
       serverName: 'PISRV1',
-      retryInterval: 10000
+      retryInterval: 10000,
+      afServerName: null
     });
   });
 });

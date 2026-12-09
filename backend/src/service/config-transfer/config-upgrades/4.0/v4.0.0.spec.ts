@@ -1433,11 +1433,12 @@ describe('4.0.0 config upgrade', () => {
 
       assert.deepStrictEqual(
         (config.southConnectors as Array<JsonObject>).map(south => (south.settings as JsonObject).settings),
-        [{ retryInterval: 10000, serverName: null }, { retryInterval: 1000 }]
+        [{ retryInterval: 10000, serverName: null, afServerName: null }, { retryInterval: 1000 }]
       );
       assert.deepStrictEqual(((config.historyQueries as Array<JsonObject>)[0].settings as JsonObject).southSettings, {
         retryInterval: 10000,
-        serverName: null
+        serverName: null,
+        afServerName: null
       });
     });
 
@@ -1491,10 +1492,11 @@ describe('4.0.0 config upgrade', () => {
       });
     });
 
-    it('keeps the server name already set', () => {
-      assert.deepStrictEqual(withoutPiAgentSettings({ serverName: 'PISRV1', retryInterval: 10000 }), {
+    it('keeps the server names already set', () => {
+      assert.deepStrictEqual(withoutPiAgentSettings({ serverName: 'PISRV1', retryInterval: 10000, afServerName: 'AFSRV1' }), {
         serverName: 'PISRV1',
-        retryInterval: 10000
+        retryInterval: 10000,
+        afServerName: 'AFSRV1'
       });
     });
   });

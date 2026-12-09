@@ -1,20 +1,57 @@
 import { DateTime } from 'luxon';
 
-import { OIBusContent, OIBusPointRecord } from '../../../shared/model/common/content.model';
+import { OIBusContent, OIBusPointRecord, OIBusRecord } from '../../../shared/model/common/content.model';
 import { Instant } from '../../../shared/model/common/types';
 import { SouthItemSettings, SouthPIItemSettings, SouthPISettings } from '../../../shared/model/connector/south-settings.model';
 import { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
-import { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
+import {
+  SouthConnectorExploreEntry,
+  SouthConnectorItemQueryResult,
+  SouthConnectorItemTestingSettings
+} from '../../../shared/model/domain/south-connector.model';
 
 import { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import { getErrorMessage, workUnitLogCtx } from '../../service/utils';
+import { toExploreError } from '../explore-error';
 import SouthConnector from '../south-connector';
-import { SouthHistoryQuery } from '../south-interface';
-import { loadPi, PiConnection, PiPointValues, PiValue } from './pi-loader';
+import { SouthConfigurationDiscovery, SouthExplore, SouthHistoryQuery } from '../south-interface';
+import { AfAttributesResult, AfNode, loadPi, PiConnection, PiPoint, PiPointValues, PiValue } from './pi-loader';
+
+/** Explore node of the PI Data Archive, whose children are its point sources */
+const PI_NODE_ID = 'pi';
+/** Explore node of the PI AF Server, whose children are its databases */
+const AF_NODE_ID = 'af';
+/** Explore nodes of the points of a point source whose name starts with a prefix: `pi-points:["<source>","<prefix>"]` */
+const POINTS_NODE_PREFIX = 'pi-points:';
+/** Explore node of a PI point: `pi-point:<name>` */
+const POINT_NODE_PREFIX = 'pi-point:';
+/** Explore node of a database, an element or an attribute of the PI AF Server: `af:<full AF path>` */
+const AF_PATH_NODE_PREFIX = 'af:';
+
+/** The most points an explore node lists: past it, its points are grouped by the next character of their name */
+const MAX_EXPLORE_POINTS = 500;
+/** The point attributes told of a point, in explore and discovery */
+const POINT_ATTRIBUTES = ['descriptor', 'engunits', 'pointtype', 'pointsource'];
+/** The wildcards of the point name and point source filters of PI */
+const WILDCARDS = /[*?]/;
+/** How long the point names of the point sources PI cannot filter on are kept, from the listing of the point sources */
+const UNFILTERED_SOURCE_POINTS_TTL = 5 * 60_000;
+/**
+ * The errors of a connection lost, from `@oibus/pi`: closed, its helper process stopped or restarted (a new one does not
+ * know the connection), or a request timed out (the helper still runs it)
+ */
+const CONNECTION_LOST = /^(Not connected|Connection is closed|PI helper )|timed out/;
 
 /**
  * Class SouthPI - Read the recorded values of a PI Data Archive and send them to the cache as record-list content.
+ *
+ * Explore and discovery browse two trees: the points of the PI Data Archive, grouped by point source (and by the first
+ * characters of their name when a point source has many), and the asset hierarchy of the PI AF Server, when there is one
+ * (databases, elements and their attributes). Both give `point-id` items: an AF attribute with a PI Point data reference
+ * is read through its PI point, named after the attribute's path on its PI AF Server. The attributes without one (formulas,
+ * static values...) and the ones whose point is on another PI Data Archive are left out of discovery: the connector reads
+ * the points of its own PI Data Archive only.
  *
  * Windows-only: reads go through `@oibus/pi` (https://github.com/OptimistikSAS/oibus-pi), a standalone package that
  * spawns and multiplexes a bundled .NET Framework helper process. The helper contains no AVEVA file: it loads the AF
@@ -22,10 +59,18 @@ import { loadPi, PiConnection, PiPointValues, PiValue } from './pi-loader';
  * table (the default one when no server name is set) with the Windows account running OIBus. The package owns the
  * helper process; this class owns its connection and its reconnection policy (`retryInterval`).
  */
-export default class SouthPI extends SouthConnector<SouthPISettings, SouthPIItemSettings> implements SouthHistoryQuery {
+export default class SouthPI
+  extends SouthConnector<SouthPISettings, SouthPIItemSettings>
+  implements SouthHistoryQuery, SouthExplore, SouthConfigurationDiscovery
+{
   private connection: PiConnection | null = null;
+  // The connection explore and discovery browse with, being opened or opened (see `browse()`)
+  private browseConnection: Promise<PiConnection> | null = null;
   private reconnectTimeout: NodeJS.Timeout | null = null;
   private disconnecting = false;
+  // The point names of the point sources PI cannot filter on (none, or with a wildcard), found when listing the point
+  // sources: exploring them level after level does not find all the points again (see `findSourcePoints()`)
+  private unfilteredSourcePoints: { expiry: number; names: Map<string, Array<string>> } | null = null;
 
   constructor(
     connector: SouthConnectorEntity<SouthPISettings, SouthPIItemSettings>,
@@ -53,13 +98,18 @@ export default class SouthPI extends SouthConnector<SouthPISettings, SouthPIItem
       this.logger.info(`Connected to ${this.describe(this.connection)} in ${DateTime.now().toMillis() - connectStart} ms`);
       await super.connect();
     } catch (error: unknown) {
+      // A connector not enabled is only connected to be explored (the engine starts the enabled ones): there is no
+      // reconnect loop to drive, the failure is the caller's to tell
+      if (!this.connector.enabled) {
+        throw error;
+      }
       this.logger.error(
         `Error while connecting to the PI Data Archive. Reconnecting in ${this.connector.settings.retryInterval} ms. ${getErrorMessage(error)}`
       );
       // Guarded together (not just the reschedule): disconnect() resets `disconnecting` to false at its own end, so
       // calling it re-entrantly while an outer disconnect()/stop() is still in flight would cut that outer call's
       // "disconnecting" state short.
-      if (!this.disconnecting && this.connector.enabled && !this.reconnectTimeout) {
+      if (!this.disconnecting && !this.reconnectTimeout) {
         await this.disconnect();
         this.reconnectTimeout = setTimeout(this.connect.bind(this), this.connector.settings.retryInterval);
       }
@@ -83,6 +133,7 @@ export default class SouthPI extends SouthConnector<SouthPISettings, SouthPIItem
         this.logger.error(`Error while disconnecting from the PI Data Archive: ${getErrorMessage(error)}`);
       }
     }
+    await this.closeBrowseConnection();
     await super.disconnect();
     this.disconnecting = false;
   }
@@ -134,6 +185,337 @@ export default class SouthPI extends SouthConnector<SouthPISettings, SouthPIItem
       await connection.disconnect().catch((error: unknown) => {
         this.logger.error(`Error while disconnecting the test connection: ${getErrorMessage(error)}`);
       });
+    }
+  }
+
+  /**
+   * Browses one level at a time for the interactive explore feature. The root lists the PI Data Archive, and the PI AF
+   * Server when one is set or the known servers table has a default one:
+   * - the PI Data Archive lists its point sources, and a point source its points - grouped by the next character of their
+   *   name, level after level, while there are more than `MAX_EXPLORE_POINTS`;
+   * - the PI AF Server lists its databases, a database its root elements, an element its child elements then its
+   *   attributes, an attribute its child attributes.
+   */
+  async explore(parentId: string | null): Promise<Array<SouthConnectorExploreEntry>> {
+    return await this.browse(async connection => {
+      if (parentId === null) {
+        return await this.exploreRoot(connection);
+      }
+      if (parentId === PI_NODE_ID) {
+        return await this.explorePointSources(connection);
+      }
+      if (parentId.startsWith(POINTS_NODE_PREFIX)) {
+        const { source, prefix } = parsePointsNodeId(parentId);
+        return await this.explorePoints(connection, source, prefix);
+      }
+      if (parentId.startsWith(POINT_NODE_PREFIX)) {
+        return [];
+      }
+      if (parentId === AF_NODE_ID) {
+        return (await connection.afChildren(null)).map(toAfEntry);
+      }
+      if (parentId.startsWith(AF_PATH_NODE_PREFIX)) {
+        return (await connection.afChildren(parentId.slice(AF_PATH_NODE_PREFIX.length))).map(toAfEntry);
+      }
+      throw new Error(`Unknown node "${parentId}"`);
+    });
+  }
+
+  /**
+   * Retrieve step of a Configuration Workflow run: one record per PI point under the nodes of `scope.nodeIds` (picked in
+   * the Explore modal), or under `scope.rootNodeId`, or in the whole PI Data Archive and PI AF Server.
+   *
+   * A point gives a record named after the point. An AF attribute with a PI Point data reference gives a record named after
+   * its path on its PI AF Server (`Database\Site\Pump 3|Flow`), with its PI point: the attributes without one (formulas, static
+   * values...), whose point is not found, or whose point is on another PI Data Archive than the connector's are left out,
+   * and logged. A point or an AF object picked that no longer exists fails the discovery.
+   */
+  async discover(scope: Record<string, unknown>): Promise<Array<OIBusRecord>> {
+    const nodeIds = Array.isArray(scope.nodeIds)
+      ? scope.nodeIds.filter((nodeId): nodeId is string => typeof nodeId === 'string')
+      : typeof scope.rootNodeId === 'string' && scope.rootNodeId
+        ? [scope.rootNodeId]
+        : null;
+    if (nodeIds?.length === 0) {
+      return [];
+    }
+    return await this.browse(async connection => {
+      const records = new Map<string, OIBusRecord>();
+      const pointNames: Array<string> = [];
+      const afPaths: Array<string> = [];
+      // The whole PI System: the PI AF Server is optional there, and one not reached is logged, not failing the discovery
+      const wholeSystem = nodeIds === null;
+      for (const nodeId of nodeIds ?? [PI_NODE_ID, ...((await this.findAfServer(connection)) ? [AF_NODE_ID] : [])]) {
+        if (nodeId === PI_NODE_ID) {
+          addPointRecords(records, await connection.findPoints({ attributes: POINT_ATTRIBUTES }));
+        } else if (nodeId.startsWith(POINTS_NODE_PREFIX)) {
+          const { source, prefix } = parsePointsNodeId(nodeId);
+          addPointRecords(records, await this.findSourcePoints(connection, source, prefix, POINT_ATTRIBUTES));
+        } else if (nodeId.startsWith(POINT_NODE_PREFIX)) {
+          pointNames.push(nodeId.slice(POINT_NODE_PREFIX.length));
+        } else if (nodeId === AF_NODE_ID) {
+          afPaths.push('');
+        } else if (nodeId.startsWith(AF_PATH_NODE_PREFIX)) {
+          afPaths.push(nodeId.slice(AF_PATH_NODE_PREFIX.length));
+        } else {
+          throw new Error(`Unknown node "${nodeId}"`);
+        }
+      }
+
+      if (pointNames.length > 0) {
+        const points = await connection.findPoints({ names: pointNames, attributes: POINT_ATTRIBUTES });
+        const found = new Set(points.map(point => point.name.toUpperCase()));
+        const notFound = pointNames.filter(name => !found.has(name.toUpperCase()));
+        if (notFound.length > 0) {
+          throw new Error(`PI points not found: ${notFound.join(', ')}`);
+        }
+        addPointRecords(records, points);
+      }
+
+      if (afPaths.length > 0) {
+        let result: AfAttributesResult;
+        try {
+          result = await connection.afAttributes(afPaths);
+        } catch (error: unknown) {
+          if (!wholeSystem) {
+            throw error;
+          }
+          this.logger.warn(`The PI AF Server could not be browsed, its attributes are left out: ${getErrorMessage(error)}`);
+          result = { attributes: [], unresolved: [], errors: [] };
+        }
+        if (result.errors.length > 0) {
+          const errors = result.errors.map(({ path, error }) => (!path || error.includes(path) ? error : `${path}: ${error}`)).join('\n');
+          if (!wholeSystem) {
+            throw new Error(errors);
+          }
+          this.logger.warn(`Parts of the PI AF Server could not be browsed, their attributes are left out: ${errors}`);
+        }
+        if (result.unresolved.length > 0) {
+          this.logger.warn(`AF attributes left out, their PI point not being found: ${someOf(result.unresolved)}`);
+        }
+        const serverName = connection.info.name.toUpperCase();
+        const otherServer: Array<string> = [];
+        for (const attribute of result.attributes) {
+          if (!attribute.piPoint) {
+            continue;
+          }
+          if (attribute.piPoint.server && attribute.piPoint.server.toUpperCase() !== serverName) {
+            otherServer.push(attribute.path);
+            continue;
+          }
+          if (!records.has(attribute.path)) {
+            records.set(
+              attribute.path,
+              compact({
+                id: attribute.path,
+                name: pathOnServer(attribute.path),
+                path: attribute.path,
+                piPoint: attribute.piPoint.name,
+                description: attribute.description,
+                unit: attribute.unit,
+                type: attribute.valueType
+              })
+            );
+          }
+        }
+        if (otherServer.length > 0) {
+          this.logger.warn(
+            `AF attributes left out, their PI point being on another PI Data Archive than ${connection.info.name}: ${someOf(otherServer)}`
+          );
+        }
+      }
+      return Array.from(records.values());
+    });
+  }
+
+  private async exploreRoot(connection: PiConnection): Promise<Array<SouthConnectorExploreEntry>> {
+    const { name, version } = connection.info;
+    const entries: Array<SouthConnectorExploreEntry> = [
+      { id: PI_NODE_ID, name, metadata: compact({ type: 'PI Data Archive', version }), hasChildren: true }
+    ];
+    const afServer = await this.findAfServer(connection);
+    if (afServer) {
+      entries.push({ id: AF_NODE_ID, name: afServer, metadata: { type: 'PI AF Server' }, hasChildren: true });
+    }
+    return entries;
+  }
+
+  /**
+   * The name of the PI AF Server to browse: the one set - even when the known servers table does not have it, browsing it
+   * then tells why - or else the default one of the known servers table, when there is one (many sites have none).
+   */
+  private async findAfServer(connection: PiConnection): Promise<string | null> {
+    const afServerName = this.connector.settings.afServerName?.trim();
+    if (afServerName) {
+      return afServerName;
+    }
+    try {
+      return (await connection.afServer())?.name ?? null;
+    } catch (error: unknown) {
+      this.logger.warn(`Could not look for the default PI AF Server: ${getErrorMessage(error)}`);
+      return null;
+    }
+  }
+
+  /** The point sources of the PI Data Archive, with how many points each has. Finds all the points: it takes time on a large one. */
+  private async explorePointSources(connection: PiConnection): Promise<Array<SouthConnectorExploreEntry>> {
+    const counts = new Map<string, number>();
+    const unfiltered = new Map<string, Array<string>>();
+    for (const point of await connection.findPoints({ attributes: ['pointsource'] })) {
+      const source = point.attributes.pointsource ?? '';
+      counts.set(source, (counts.get(source) ?? 0) + 1);
+      if (!isFilterableSource(source)) {
+        unfiltered.set(source, [...(unfiltered.get(source) ?? []), point.name]);
+      }
+    }
+    this.unfilteredSourcePoints = { expiry: Date.now() + UNFILTERED_SOURCE_POINTS_TTL, names: unfiltered };
+    return Array.from(counts.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([source, count]) => ({
+        id: pointsNodeId(source, ''),
+        name: source || '(no point source)',
+        metadata: { type: 'Point source', points: count },
+        hasChildren: true
+      }));
+  }
+
+  /**
+   * The points of a point source whose name starts with a prefix: the points themselves when there are at most
+   * `MAX_EXPLORE_POINTS`, or else groups of points by the next character of their name (PI point names are not
+   * case-sensitive: in upper case).
+   */
+  private async explorePoints(connection: PiConnection, source: string, prefix: string): Promise<Array<SouthConnectorExploreEntry>> {
+    const names = (await this.findSourcePoints(connection, source, prefix, [])).map(point => point.name);
+    if (names.length <= MAX_EXPLORE_POINTS) {
+      const points = names.length > 0 ? await connection.findPoints({ names, attributes: POINT_ATTRIBUTES }) : [];
+      return points.sort((a, b) => a.name.localeCompare(b.name)).map(toPointEntry);
+    }
+
+    const groups = new Map<string, number>();
+    const prefixPoints: Array<string> = [];
+    for (const name of names) {
+      if (name.length === prefix.length) {
+        prefixPoints.push(name);
+        continue;
+      }
+      const group = name.slice(0, prefix.length + 1).toUpperCase();
+      groups.set(group, (groups.get(group) ?? 0) + 1);
+    }
+    const points = prefixPoints.length > 0 ? await connection.findPoints({ names: prefixPoints, attributes: POINT_ATTRIBUTES }) : [];
+    return [
+      ...points.map(toPointEntry),
+      ...Array.from(groups.entries())
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([group, count]) => ({
+          id: pointsNodeId(source, group),
+          name: `${group}*`,
+          metadata: { type: 'Point group', points: count },
+          hasChildren: true
+        }))
+    ];
+  }
+
+  /**
+   * The points of a point source whose name starts with a prefix (not case-sensitive), with the point attributes asked.
+   * PI filters them with wildcards: a point source or a prefix holding one is matched here instead.
+   *
+   * PI cannot filter on no point source, nor on one holding a wildcard: the points of such a source are found among all
+   * the points of the PI Data Archive. Explore, which asks for no attribute, takes their names from the listing of the
+   * point sources, kept a few minutes, rather than finding all the points again at each level; discovery always asks PI.
+   */
+  private async findSourcePoints(
+    connection: PiConnection,
+    source: string,
+    prefix: string,
+    attributes: Array<string>
+  ): Promise<Array<PiPoint>> {
+    const upperPrefix = prefix.toUpperCase();
+    const cached = attributes.length === 0 && !isFilterableSource(source) ? this.cachedSourcePoints(source) : null;
+    if (cached) {
+      return cached.filter(name => name.toUpperCase().startsWith(upperPrefix)).map(name => ({ name, attributes: { pointsource: source } }));
+    }
+    const points = await connection.findPoints({
+      nameFilter: prefix && !WILDCARDS.test(prefix) ? `${prefix}*` : '*',
+      sourceFilter: isFilterableSource(source) ? source : '*',
+      attributes: Array.from(new Set(['pointsource', ...attributes]))
+    });
+    return points.filter(point => (point.attributes.pointsource ?? '') === source && point.name.toUpperCase().startsWith(upperPrefix));
+  }
+
+  /** The point names of a point source PI cannot filter on, from the last listing of the point sources if recent enough */
+  private cachedSourcePoints(source: string): Array<string> | null {
+    if (!this.unfilteredSourcePoints || this.unfilteredSourcePoints.expiry < Date.now()) {
+      this.unfilteredSourcePoints = null;
+      return null;
+    }
+    return this.unfilteredSourcePoints.names.get(source) ?? null;
+  }
+
+  /**
+   * Browses with a connection of its own, never the one of an enabled connector: the helper runs the requests of a
+   * connection one after the other, so an explore would wait for the history query in progress, and a discovery walking a
+   * large AF hierarchy would hold back the scheduled reads. A connector not enabled (connected to be explored) reads
+   * nothing: its connection is used when it has one.
+   *
+   * That connection is opened at the first browse - once, the browses started meanwhile waiting for it - and kept for the
+   * next ones (an explore session expands one level at a time). It is dropped when a browse finds it lost (the helper
+   * stopped, a timeout), so that the next one opens a new one, but not when a browse fails on what it asked (a node no
+   * longer found): the browses running alongside keep it. It is closed with the connector, and none is opened while the
+   * connector disconnects, as nothing would close it.
+   */
+  private async browse<T>(run: (connection: PiConnection) => Promise<T>): Promise<T> {
+    if (this.connection && !this.connector.enabled) {
+      return await run(this.connection);
+    }
+    if (this.disconnecting) {
+      throw toExploreError(new Error('The connector is disconnecting'), 'connection');
+    }
+    if (!this.browseConnection) {
+      this.browseConnection = this.openBrowseConnection();
+    }
+    const opening = this.browseConnection;
+    let connection: PiConnection;
+    try {
+      connection = await opening;
+    } catch (error: unknown) {
+      if (this.browseConnection === opening) {
+        this.browseConnection = null;
+      }
+      throw toExploreError(error, 'connection');
+    }
+    try {
+      return await run(connection);
+    } catch (error: unknown) {
+      if (this.browseConnection === opening && isConnectionLost(error)) {
+        await this.closeBrowseConnection();
+      }
+      throw error;
+    }
+  }
+
+  // Async, so that openConnection() failing at once (no PI library) rejects like a connection failure
+  private async openBrowseConnection(): Promise<PiConnection> {
+    return await this.openConnection();
+  }
+
+  private async closeBrowseConnection(): Promise<void> {
+    if (!this.browseConnection) {
+      return;
+    }
+    const opening = this.browseConnection;
+    this.browseConnection = null;
+    this.unfilteredSourcePoints = null;
+    let connection: PiConnection;
+    try {
+      connection = await opening;
+    } catch {
+      // It was never opened: nothing to close, the browse waiting for it tells why
+      return;
+    }
+    try {
+      await connection.disconnect();
+    } catch (error: unknown) {
+      this.logger.error(`Error while disconnecting the browse connection: ${getErrorMessage(error)}`);
     }
   }
 
@@ -255,13 +637,116 @@ export default class SouthPI extends SouthConnector<SouthPISettings, SouthPIItem
     }
     const serverName = this.connector.settings.serverName?.trim();
     this.logger.debug(serverName ? `Connecting to the PI Data Archive "${serverName}"` : 'Connecting to the default PI Data Archive');
-    return pi.PiConnection.connect({ serverName: serverName || undefined });
+    return pi.PiConnection.connect({
+      serverName: serverName || undefined,
+      afServerName: this.connector.settings.afServerName?.trim() || undefined
+    });
   }
 
   private describe(connection: PiConnection): string {
     const { name, version } = connection.info;
     return `the PI Data Archive ${name}${version ? ` (version ${version})` : ''}`;
   }
+}
+
+const AF_NODE_TYPES: Record<AfNode['kind'], string> = { database: 'Database', element: 'Element', attribute: 'Attribute' };
+
+/** Whether PI can filter the points of a point source by its name: not when it has none, or holds a wildcard */
+function isFilterableSource(source: string): boolean {
+  return source !== '' && !WILDCARDS.test(source);
+}
+
+function isConnectionLost(error: unknown): boolean {
+  return CONNECTION_LOST.test(getErrorMessage(error));
+}
+
+function pointsNodeId(source: string, prefix: string): string {
+  return `${POINTS_NODE_PREFIX}${JSON.stringify([source, prefix])}`;
+}
+
+function parsePointsNodeId(nodeId: string): { source: string; prefix: string } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(nodeId.slice(POINTS_NODE_PREFIX.length));
+  } catch {
+    parsed = null;
+  }
+  if (!Array.isArray(parsed) || parsed.length !== 2 || parsed.some(part => typeof part !== 'string')) {
+    throw new Error(`Unknown node "${nodeId}"`);
+  }
+  return { source: parsed[0], prefix: parsed[1] };
+}
+
+function toPointEntry(point: PiPoint): SouthConnectorExploreEntry {
+  return {
+    id: `${POINT_NODE_PREFIX}${point.name}`,
+    name: point.name,
+    metadata: compact({
+      type: 'PI point',
+      description: point.attributes.descriptor,
+      unit: point.attributes.engunits,
+      dataType: point.attributes.pointtype,
+      pointSource: point.attributes.pointsource
+    }),
+    hasChildren: false
+  };
+}
+
+function toAfEntry(node: AfNode): SouthConnectorExploreEntry {
+  return {
+    id: `${AF_PATH_NODE_PREFIX}${node.path}`,
+    name: node.name,
+    metadata: compact({
+      type: AF_NODE_TYPES[node.kind],
+      description: node.description,
+      template: node.template,
+      unit: node.unit,
+      dataType: node.valueType,
+      dataReference: node.dataReference,
+      piPoint: node.piPoint?.name,
+      excluded: node.excluded
+    }),
+    hasChildren: node.hasChildren
+  };
+}
+
+/** Adds a record per point, unless one with the same id (the point name) is already recorded */
+function addPointRecords(records: Map<string, OIBusRecord>, points: Array<PiPoint>): void {
+  for (const point of points) {
+    if (!records.has(point.name)) {
+      records.set(
+        point.name,
+        compact({
+          id: point.name,
+          name: point.name,
+          piPoint: point.name,
+          description: point.attributes.descriptor,
+          unit: point.attributes.engunits,
+          type: point.attributes.pointtype,
+          pointSource: point.attributes.pointsource
+        })
+      );
+    }
+  }
+}
+
+/**
+ * `\\AFSERVER\Database\Site\Pump 3|Flow` -> `Database\Site\Pump 3|Flow`: the path of an AF attribute on its PI AF Server,
+ * unique there (the same element path can be found in several databases)
+ */
+function pathOnServer(path: string): string {
+  const match = /^\\\\[^\\]+\\(.+)$/.exec(path);
+  return match ? match[1] : path;
+}
+
+/** The fields with a value: the missing and empty ones are left out */
+function compact<T extends string | number | boolean>(fields: Record<string, T | undefined>): Record<string, T> {
+  return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined && value !== '')) as Record<string, T>;
+}
+
+/** The first items of a list, and how many others there are, for a log */
+function someOf(items: Array<string>, count = 10): string {
+  return items.length > count ? `${items.slice(0, count).join(', ')} and ${items.length - count} more` : items.join(', ');
 }
 
 /** Numbers and strings are kept; a missing value gives an empty string and a boolean its string */

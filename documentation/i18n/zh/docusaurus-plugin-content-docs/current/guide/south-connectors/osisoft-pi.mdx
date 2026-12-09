@@ -6,7 +6,7 @@ import ThrottlingSettings from './_throttling-settings.mdx';
 
 # OSIsoft PI System™
 
-读取 PI Data Archive 的记录值。
+读取 PI Data Archive 的记录值，并浏览其点位和 PI AF 的资产层级以选择点位。
 
 OIBus 通过随 OIBus 一起提供的小型 Windows 辅助进程访问 PI。打开连接时，该进程会加载 OIBus 计算机上所安装的
 PI AF Client 中的 **AF SDK**。OIBus 不包含任何 AVEVA 软件：按下文所述准备好该计算机后，连接器即可工作。
@@ -89,10 +89,11 @@ PI AF Client 中的 **AF SDK**。OIBus 不包含任何 AVEVA 软件：按下文�
 
 ## 连接设置 {#connection-settings}
 
-| 设置            | 描述                                                                                                    | 示例值       |
-| --------------- | ------------------------------------------------------------------------------------------------------- | ------------ |
-| PI Data Archive | [已知服务器表](#known-servers-table)中的 PI Data Archive 名称。留空：使用该表中的默认 PI Data Archive。 | `MYPISERVER` |
-| 重试间隔        | 重试连接前等待的时间（毫秒）。默认：`10000`。                                                           | `10000`      |
+| 设置                  | 描述                                                                                                                                                        | 示例值       |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| PI Data Archive       | [已知服务器表](#known-servers-table)中的 PI Data Archive 名称。留空：使用该表中的默认 PI Data Archive。                                                     | `MYPISERVER` |
+| 重试间隔              | 重试连接前等待的时间（毫秒）。默认：`10000`。                                                                                                               | `10000`      |
+| 要浏览的 PI AF Server | [已知服务器表](#known-servers-table)中的 PI AF Server 名称，仅用于[浏览](#exploring-the-pi-system)其资产层级。留空：使用该表中的默认 PI AF Server（如有）。 | `MYAFSERVER` |
 
 :::note 连接
 OIBus 在连接器启动时进行连接，并每隔 **重试间隔** 重试，直到成功。如果与 PI Data Archive 的连接中断，正在进行的读取
@@ -145,6 +146,52 @@ OIBus 读取每个区间开始和结束之间（包含两端）的记录值（�
 - `timestamp`：ISO 8601 UTC 字符串
 - `value`：数值点位为数字，数字状态为状态名称（包括系统状态，例如 `I/O Timeout`），其他情况为字符串
 
+## 浏览 PI System {#exploring-the-pi-system}
+
+[**浏览**](./common-settings.md#exploring-the-data-source)逐级浏览两棵树：
+
+- **PI Data Archive。** 其点位按**点源**（为点位提供数据的接口）列出。点位超过 500 个的点源改为按名称的前几个字符列出点位分组（`FIC*`，然后 `FIC1*`……），直到分组中的点位不超过 500 个。
+- **PI AF Server**，在设置了该服务器或已知服务器表中有默认服务器时显示。它列出其数据库，然后是数据库中的元素（工厂、区域、设备……），每个元素包含其子元素和属性。
+
+每个节点显示以下字段：
+
+| 字段            | 内容                                                                                                             |
+| --------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `type`          | `PI Data Archive`、`Point source`、`Point group`、`PI point`、`PI AF Server`、`Database`、`Element`、`Attribute` |
+| `points`        | 点源或点位分组中的点位数量                                                                                       |
+| `description`   | 点位的描述符，或 AF 对象的描述                                                                                   |
+| `unit`          | 点位的工程单位，或属性的默认计量单位                                                                             |
+| `dataType`      | 点位的类型（`Float32`、`Digital`……），或属性的值类型（`Double`、`Int32`……）                                      |
+| `pointSource`   | 点位的点源                                                                                                       |
+| `template`      | 元素的元素模板                                                                                                   |
+| `dataReference` | 属性的数据引用：`PI Point`、`Formula`、`Table Lookup`……静态属性为空                                              |
+| `piPoint`       | 数据引用为 `PI Point` 的属性所读取的 PI 点位                                                                     |
+
+[项同步](./common-settings.md#items-synchronisation)运行会记录所选节点下的每个 PI 点位，包含以下字段：
+
+| 字段          | 内容                                                                                                   |
+| ------------- | ------------------------------------------------------------------------------------------------------ |
+| `id`          | 点位名称，或属性的完整 AF 路径（`\\MYAFSERVER\Plant\Line 1\Pump 3\|Flow`），用于在多次运行之间标识记录 |
+| `name`        | 点位名称，或属性在其 PI AF Server 上的路径（`Plant\Line 1\Pump 3\|Flow`）                              |
+| `path`        | 属性的完整 AF 路径                                                                                     |
+| `piPoint`     | 要读取的 PI 点位                                                                                       |
+| `description` | 点位的描述符，或属性的描述                                                                             |
+| `unit`        | 点位的工程单位，或属性的默认计量单位                                                                   |
+| `type`        | 点位的类型，或属性的值类型                                                                             |
+| `pointSource` | 点位的点源                                                                                             |
+
+[发现默认值](./common-settings.md#discovery-defaults)将每条记录转换为以 `name` 命名、读取 `piPoint` 的 `PI point` 项目。因此 AF 属性通过其 PI 点位读取：只记录数据引用为 `PI Point` 的属性。其他属性（公式、查找表、静态值……）以及点位位于连接器之外的另一个 PI Data Archive 上的属性会被排除，并在日志中列出。
+
+同步整个 PI System（未选择任何节点）时，即使无法浏览 PI AF Server 或其中一部分，仍会记录 PI 点位：日志会说明原因。选择了 AF 节点时，运行则会失败。
+
+:::caution 大型 PI System
+列出点源会查找 PI Data Archive 的所有点位，同步数据库或大型元素会遍历其下的所有元素：在大型 PI System 上两者都需要时间。请选择所需的点源、分组或元素，而不是整个服务器。
+:::
+
+浏览 PI AF 所需的账户与读取相同：PI AF Client 必须知道该 PI AF Server（在 PI System Explorer 中通过 **File** → **Connections** → **Add Asset Server** 添加），该账户必须有权读取其数据库，并且必须开放从 OIBus 计算机到 PI AF Server 的 TCP **5457** 端口。
+
+所选节点可以直接从浏览弹窗中添加为项目或保持同步——参见[选择节点](./common-settings.md#selecting-nodes)。
+
 ## 故障排除 {#troubleshooting}
 
 | 现象                               | 检查项                                                                                                                 |
@@ -154,6 +201,8 @@ OIBus 读取每个区间开始和结束之间（包含两端）的记录值（�
 | 连接被拒绝或超时                   | 确认 OIBus 计算机与 PI Data Archive 之间的 TCP 5450 端口已开放（防火墙）。                                             |
 | 访问被拒绝，或没有匹配的映射或信任 | 确认运行 OIBus 服务的账户，以及有映射准确指向该账户（Local System 时为 `DOMAIN\MACHINE$`）。更改服务账户后请重启服务。 |
 | 找不到点位                         | 检查点位名称，并确认该 PI 身份有权读取它（点位安全性和数据安全性）。                                                   |
+| 浏览弹窗中没有 PI AF Server        | 设置**要浏览的 PI AF Server**，或在已知服务器表中将某个 PI AF Server 设为默认服务器。                                  |
+| 无法浏览 PI AF Server              | 确认该 PI AF Server 在已知服务器表中，TCP 5457 端口已开放，并且服务账户有权读取其数据库（PI AF 安全性）。              |
 
 要查看连接被拒绝的原因，请在 **PI System Management Tools** → **Operation** → **Message Logs** 中查看 PI Data Archive 的消息。
 
