@@ -1,4 +1,4 @@
-import type { ReadStream } from 'node:fs';
+import type { Readable } from 'node:stream';
 
 import { HeadBucketCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { NodeHttpHandler } from '@smithy/node-http-handler';
@@ -56,10 +56,10 @@ export default class NorthAmazonS3 extends NorthConnector<NorthAmazonS3Settings>
     };
   }
 
-  override async handleContent(fileStream: ReadStream, cacheMetadata: CacheMetadata): Promise<void> {
+  override async handleContent(contentStream: Readable, cacheMetadata: CacheMetadata): Promise<void> {
     const params = {
       Bucket: this.connector.settings.bucket,
-      Body: fileStream,
+      Body: contentStream,
       Key: `${this.connector.settings.folder}/${cacheMetadata.contentFile}`
     };
     await this.s3!.send(new PutObjectCommand(params));

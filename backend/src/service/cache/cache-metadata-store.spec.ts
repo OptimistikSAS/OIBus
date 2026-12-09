@@ -149,18 +149,6 @@ describe('CacheMetadataStore', () => {
     });
   });
 
-  it('should insert an entry and delete others in one transaction', () => {
-    store.insert(entry('a'));
-    store.insert(entry('b'));
-    store.replace(entry('merged', { numberOfElement: 20 }), ['a', 'b']);
-    assert.deepStrictEqual(ids(store.search('cache', { nameContains: null, createdFrom: null, createdTo: null, limit: 0 })), ['merged']);
-
-    // Nothing is deleted when the insert fails
-    store.insert(entry('c'));
-    assert.throws(() => store.replace(entry('merged'), ['c']));
-    assert.strictEqual(store.exists('c'), true);
-  });
-
   it('should move entries to another state, by chunks', () => {
     const allIds = Array.from({ length: 1_100 }, (_, i) => `id${i}`);
     for (const id of allIds) {

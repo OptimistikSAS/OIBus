@@ -8,8 +8,8 @@ import { sanitizeCommandError } from '../../service/utils';
 import NorthConnector from '../north-connector';
 
 const execFile = promisify(execFileCb);
-import type { ReadStream } from 'node:fs';
 import { createWriteStream } from 'node:fs';
+import type { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
 import type { NorthFileWriterSettings } from '../../../shared/model/connector/north-settings.model';
@@ -132,7 +132,7 @@ export default class NorthFileWriter extends NorthConnector<NorthFileWriterSetti
     return { items };
   }
 
-  async handleContent(fileStream: ReadStream, cacheMetadata: CacheMetadata): Promise<void> {
+  async handleContent(contentStream: Readable, cacheMetadata: CacheMetadata): Promise<void> {
     // Re-authenticate before every write rather than relying solely on the mount from connect():
     // this is a no-op most of the time (mountNetworkShare()'s delete-then-add is idempotent), but
     // self-heals a session that dropped or was replaced since connect() ran, instead of failing
@@ -142,7 +142,7 @@ export default class NorthFileWriter extends NorthConnector<NorthFileWriterSetti
     const resultingFilename = path.basename(cacheMetadata.contentFile);
     const destinationPath = path.join(path.resolve(this.connector.settings.outputFolder), resultingFilename);
 
-    await pipeline(fileStream, createWriteStream(destinationPath));
+    await pipeline(contentStream, createWriteStream(destinationPath));
     this.logger.debug(`File "${cacheMetadata.contentFile}" copied into "${resultingFilename}"`);
   }
 }

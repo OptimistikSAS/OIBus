@@ -1,4 +1,3 @@
-import type { ReadStream } from 'node:fs';
 import { pipeline, Readable } from 'node:stream';
 import zlib from 'node:zlib';
 
@@ -145,13 +144,13 @@ export default class NorthOIAnalytics extends NorthConnector<NorthOIAnalyticsSet
     return { items: [] };
   }
 
-  handleContent(fileStream: ReadStream, cacheMetadata: CacheMetadata): Promise<void> {
+  handleContent(contentStream: Readable, cacheMetadata: CacheMetadata): Promise<void> {
     switch (cacheMetadata.contentType) {
       case 'file':
-        return this.handleFile(fileStream, cacheMetadata);
+        return this.handleFile(contentStream, cacheMetadata);
 
       case 'oianalytics':
-        return this.handleValues(fileStream, cacheMetadata);
+        return this.handleValues(contentStream, cacheMetadata);
 
       default:
         return Promise.resolve();
@@ -162,7 +161,7 @@ export default class NorthOIAnalytics extends NorthConnector<NorthOIAnalyticsSet
    * Send time values to OIAnalytics: the `oianalytics` content is in the compact format `{ timestamps, values, references }`
    * of its `/time-values/compact` endpoints, and is streamed as is.
    */
-  async handleValues(fileStream: ReadStream, cacheMetadata: CacheMetadata): Promise<void> {
+  async handleValues(contentStream: Readable, cacheMetadata: CacheMetadata): Promise<void> {
     const registrationSettings = this.oIAnalyticsRegistrationRepository.get()!;
     const httpOptions = await buildHttpOptions(
       'POST',
@@ -183,7 +182,7 @@ export default class NorthOIAnalytics extends NorthConnector<NorthOIAnalyticsSet
     );
     addDataSourceParams(url, cacheMetadata);
     // Stream the body directly (or through async gzip) instead of gzipping synchronously on the event loop.
-    httpOptions.body = this.connector.settings.compress ? gzipStream(fileStream, this.logger) : fileStream;
+    httpOptions.body = this.connector.settings.compress ? gzipStream(contentStream, this.logger) : contentStream;
 
     let response: ReqResponse;
     try {
@@ -202,9 +201,9 @@ export default class NorthOIAnalytics extends NorthConnector<NorthOIAnalyticsSet
     await response.body.dump();
   }
 
-  async handleFile(fileStream: ReadStream, cacheMetadata: CacheMetadata): Promise<void> {
+  async handleFile(contentStream: Readable, cacheMetadata: CacheMetadata): Promise<void> {
     const compress = this.connector.settings.compress && !cacheMetadata.contentFile.endsWith('.gz');
-    const readStream = compress ? gzipStream(fileStream, this.logger, 9) : fileStream;
+    const readStream = compress ? gzipStream(contentStream, this.logger, 9) : contentStream;
     const filename = compress ? `${cacheMetadata.contentFile}.gz` : cacheMetadata.contentFile;
 
     const boundary = `OIBusBoundary${Date.now()}`;

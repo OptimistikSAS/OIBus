@@ -3,8 +3,7 @@ import type { ReadStream } from 'node:fs';
 import { createReadStream, createWriteStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import type { Readable } from 'node:stream';
-import { Transform } from 'node:stream';
+import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
 import { DateTime } from 'luxon';
@@ -21,7 +20,7 @@ import type {
 } from '../../../shared/model/domain/engine.model';
 import type { ScopeType } from '../../../shared/model/domain/logs.model';
 
-import type { CacheSizeEvents } from '../../model/cache.service.model';
+import type { CacheContentToSend, CacheSizeEvents } from '../../model/cache.service.model';
 import type { CacheSize } from '../../model/engine.model';
 import { CONTENT_FOLDER, METADATA_FOLDER } from '../../model/engine.model';
 import type { ILogger } from '../../model/logger.model';
@@ -38,8 +37,12 @@ const DEBOUNCED_SIZE_WARNING_S = 60_000;
 const ORPHAN_CONTENT_MIN_AGE_MS = 60_000;
 // The sweep of the content files without a row runs at startup, then every hour
 const SWEEP_INTERVAL_MS = 3_600_000;
-// Size of the content merged into one batch, whatever its number of elements: the merge holds all of it in memory
-const MAX_MERGED_CONTENT_SIZE = 32 * 1024 * 1024;
+// Size of the content of the entries sent together, whatever their number of elements: most norths read it in memory
+const MAX_BATCH_CONTENT_SIZE = 32 * 1024 * 1024;
+// Bytes read at the start and at the end of a content file to find the brackets of its JSON array
+const ARRAY_BOUNDS_READ_SIZE = 4_096;
+// Entries checked in parallel before a send
+const CHECK_CONCURRENCY = 16;
 // Retry the removals failing because a file is briefly locked (EBUSY, EPERM...), typically by an antivirus on Windows
 const RM_OPTIONS = { force: true, maxRetries: 5, retryDelay: 100 };
 // Entries removed at once by a cleanup (maximum size, retention, reset), and names of the content folder checked at once by the
@@ -101,6 +104,110 @@ const parseInstant = (instant: Instant | undefined): number | null => {
 };
 
 const yieldToEventLoop = (): Promise<void> => new Promise(resolve => setImmediate(resolve));
+
+/** Where the elements of a JSON array content are, from its first to its last byte (inclusive): `end < start` when empty */
+interface ArrayBounds {
+  start: number;
+  end: number;
+}
+
+type EntryCheck = { status: 'ok'; bounds: ArrayBounds | null } | { status: 'missing' } | { status: 'altered'; reason: string };
+
+const isWhitespace = (byte: number): boolean => byte === 0x20 || byte === 0x0a || byte === 0x0d || byte === 0x09;
+
+const isJsonArray = (content: Buffer): boolean => {
+  try {
+    return Array.isArray(JSON.parse(content.toString('utf-8')));
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * The elements of a JSON array content, from its first bytes (`head`) and its last (`tail`, from `tailOffset`): between its
+ * brackets, without the whitespace around them. Null when the content does not start with `[` and end with `]`, or has more
+ * whitespace inside its brackets than was read.
+ */
+const findArrayBounds = (head: Buffer, tailOffset: number, tail: Buffer): ArrayBounds | null => {
+  let open = 0;
+  while (open < head.length && isWhitespace(head[open])) {
+    open++;
+  }
+  let close = tail.length - 1;
+  while (close >= 0 && isWhitespace(tail[close])) {
+    close--;
+  }
+  if (open >= head.length || head[open] !== 0x5b || close < 0 || tail[close] !== 0x5d || tailOffset + close <= open) {
+    return null;
+  }
+  const closeAt = tailOffset + close;
+  let start = open + 1;
+  while (start < head.length && start < closeAt && isWhitespace(head[start])) {
+    start++;
+  }
+  if (start === closeAt) {
+    return { start, end: start - 1 };
+  }
+  let end = close - 1;
+  while (end >= 0 && isWhitespace(tail[end])) {
+    end--;
+  }
+  // Whitespace beyond what was read: never in content written by OIBus
+  if (start >= head.length || end < 0) {
+    return null;
+  }
+  return { start, end: tailOffset + end };
+};
+
+/**
+ * Read a content file once: its size, its hash, and its first and last bytes (where the brackets of a JSON array are)
+ */
+const readContent = async (filePath: string): Promise<{ size: number; hash: string; head: Buffer; tail: Buffer }> => {
+  const hash = createHash(CONTENT_HASH_ALGORITHM);
+  const headChunks: Array<Buffer> = [];
+  let headLength = 0;
+  let tail: Buffer = Buffer.alloc(0);
+  let size = 0;
+  for await (const chunk of createReadStream(filePath)) {
+    const buffer = chunk as Buffer;
+    hash.update(buffer);
+    size += buffer.length;
+    if (headLength < ARRAY_BOUNDS_READ_SIZE) {
+      const part = buffer.subarray(0, ARRAY_BOUNDS_READ_SIZE - headLength);
+      headChunks.push(part);
+      headLength += part.length;
+    }
+    tail =
+      buffer.length >= ARRAY_BOUNDS_READ_SIZE
+        ? buffer.subarray(buffer.length - ARRAY_BOUNDS_READ_SIZE)
+        : Buffer.concat([tail, buffer]).subarray(-ARRAY_BOUNDS_READ_SIZE);
+  }
+  return { size, hash: formatContentHash(hash), head: Buffer.concat(headChunks), tail };
+};
+
+/**
+ * The content sent for a group of entries: their metadata for a single one, otherwise the sums of their elements and of the
+ * size of the JSON array streamed, the other metadata of the oldest one
+ */
+const toContentToSend = (batch: ReadonlyArray<{ entry: CacheEntry; bounds: ArrayBounds | null }>): CacheContentToSend => {
+  const filenames = batch.map(({ entry }) => entry.id);
+  const head = toMetadata(batch[0].entry);
+  if (batch.length === 1) {
+    return { filenames, metadata: head };
+  }
+  const arrays = batch.map(({ bounds }) => bounds!);
+  const parts = arrays.map(({ start, end }) => end - start + 1).filter(length => length > 0);
+  const { contentHash: _contentHash, ...metadata } = head;
+  return {
+    filenames,
+    arrays,
+    metadata: {
+      ...metadata,
+      contentSize: 2 + parts.reduce((size, length) => size + length, 0) + Math.max(0, parts.length - 1),
+      numberOfElement: batch.reduce((elements, { entry }) => elements + entry.numberOfElement, 0)
+    }
+  };
+};
 
 /**
  * Files (whatever they contain, even values transformed into a CSV file) are counted by the number of files trigger,
@@ -359,160 +466,163 @@ export default class CacheService {
   }
 
   /**
-   * The next content to send: the oldest entry in cache, merged first with the following entries of the same content type
-   * and data source, up to `maxGroupCount` elements (0: no limit). An entry whose content file is gone is removed.
+   * The next content to send, oldest first: the oldest entry in cache, grouped with the following entries of the same content
+   * type and data source, up to `maxGroupCount` elements (0: no limit). A raw file, and content that is not a JSON array (the
+   * OIAnalytics compact format...), is sent alone; an entry is never split across two sends. No file is rewritten: the content
+   * of the entries is streamed as one JSON array by `createContentStream`.
+   *
+   * Each entry is checked first, outside the cache lock (a large file takes time to hash): an entry whose content file is gone
+   * is removed, a content altered since it was cached (disk error, truncation after a power loss, manual edit) is moved to the
+   * error state, kept for inspection, and passed to `onAltered`.
    */
-  async getCacheContentToSend(maxGroupCount: number): Promise<{ filename: string; metadata: CacheMetadata } | null> {
-    const lock = await this.acquireCacheLock();
-    try {
-      while (true) {
-        const head = this.store.oldest('cache');
-        if (!head) {
-          return null;
-        }
-        // A raw file is sent as it is, and an entry that fills a batch by itself has nothing to merge with
-        if (!isRawFile(head) && (maxGroupCount === 0 || head.numberOfElement < maxGroupCount)) {
-          await this.mergeQueueHead(maxGroupCount);
-        }
-        const contentToSend = this.store.oldest('cache');
-        if (!contentToSend) {
-          return null;
-        }
-        // Sending a missing content file fails like a network error: it would be retried forever, blocking the queue
-        if (await this.contentExists(contentToSend.id)) {
-          return toCacheContent(contentToSend);
-        }
-        this.logger.error(
-          `Content file of cache entry "${contentToSend.id}" (${contentToSend.contentFile}) not found: removing it from the cache`
-        );
-        this.store.remove([contentToSend.id]);
-        this.countRemoved([contentToSend]);
-        this.cacheSizeEventEmitter.emit('cache-size', this.cacheSize);
+  async getCacheContentToSend(
+    maxGroupCount: number,
+    onAltered: (metadata: CacheMetadata) => void = () => undefined
+  ): Promise<CacheContentToSend | null> {
+    while (true) {
+      const candidates = await this.withCacheLock(() => this.store.nextBatch(maxGroupCount, MAX_BATCH_CONTENT_SIZE));
+      if (candidates.length === 0) {
+        return null;
       }
-    } finally {
-      this.releaseCacheLock(lock);
-    }
-  }
-
-  private async contentExists(filename: string): Promise<boolean> {
-    try {
-      await fs.stat(path.join(this.contentFolder, filename));
-      return true;
-    } catch (error: unknown) {
-      // Other errors (file locked...) are left to the send, which reports and retries them
-      return (error as NodeJS.ErrnoException).code !== 'ENOENT';
+      const grouped = candidates.length > 1;
+      const batch: Array<{ entry: CacheEntry; bounds: ArrayBounds | null }> = [];
+      let complete = false;
+      for (let i = 0; i < candidates.length && !complete; i += CHECK_CONCURRENCY) {
+        const entries = candidates.slice(i, i + CHECK_CONCURRENCY);
+        // Checked in parallel, used in order: the checks of the entries after one that ends the group are lost
+        const checks = await Promise.all(entries.map(entry => this.checkEntry(entry, grouped)));
+        for (let j = 0; j < entries.length; j++) {
+          const entry = entries[j];
+          const check = checks[j];
+          if (check.status === 'missing') {
+            await this.removeMissingEntry(entry);
+          } else if (check.status === 'altered') {
+            await this.moveAlteredEntry(entry, check.reason);
+            onAltered(toMetadata(entry));
+          } else if (check.bounds === null) {
+            // Cannot be grouped: sent alone when first, otherwise next, to keep the sending order
+            if (batch.length === 0) {
+              batch.push({ entry, bounds: null });
+            }
+            complete = true;
+            break;
+          } else {
+            batch.push({ entry, bounds: check.bounds });
+          }
+        }
+      }
+      if (batch.length > 0) {
+        return toContentToSend(batch);
+      }
     }
   }
 
   /**
-   * Merge the oldest entry in cache with the following entries of the same content type and data source, into one entry
-   * written as a new content file. The merged entries are replaced by it in one transaction: a crash leaves either the merged
-   * entries or the new one, and the files of the other are removed by the sweep. Entries are never split: a batch holds whole
-   * entries. Content that is not a JSON array stops the merge, to keep the sending order. Content that cannot be read or does
-   * not match its metadata is moved to the error state, never deleted.
+   * Whether every entry of a content is still waiting to be sent. Checked before sending it again: an entry removed or moved
+   * since (from the cache explorer...) would fail every send of its group.
    */
-  private async mergeQueueHead(maxGroupCount: number): Promise<void> {
-    const batch = this.store.nextBatch(maxGroupCount, MAX_MERGED_CONTENT_SIZE);
-    if (batch.length <= 1) {
-      return;
-    }
-    const merged: Array<unknown> = [];
-    const mergedEntries: Array<CacheEntry> = [];
-    for (const entry of batch) {
-      const metadata = toMetadata(entry);
-      let content: unknown;
-      try {
-        const fileContent = await fs.readFile(path.join(this.contentFolder, entry.id));
-        const mismatch = await findContentMismatch(metadata, fileContent.length, () =>
-          formatContentHash(createHash(CONTENT_HASH_ALGORITHM).update(fileContent))
-        );
-        if (mismatch) {
-          throw new Error(`content does not match its metadata (${mismatch})`);
-        }
-        content = JSON.parse(fileContent.toString('utf-8'));
-      } catch (error: unknown) {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-          // Nothing left to keep: only its row is removed
-          this.logger.error(`Error while reading file "${entry.id}": ${(error as Error).message}`);
-          this.store.remove([entry.id]);
-          this.countRemoved([entry]);
-          continue;
-        }
-        // Unreadable or altered content is kept for inspection, never deleted
-        this.logger.error(`Error while reading file "${entry.id}": ${(error as Error).message}. Moving it to the error folder`);
-        this.store.moveTo([entry.id], 'error', Date.now(), (error as Error).message);
-        this.countMoved([entry], 'error');
-        continue;
-      }
-      // Only arrays can be merged: other content (e.g. the OIAnalytics compact format) is valid and sent as it is
-      if (!Array.isArray(content)) {
-        break;
-      }
-      for (const element of content) {
-        merged.push(element);
-      }
-      mergedEntries.push(entry);
-    }
-    if (mergedEntries.length <= 1) {
-      return;
-    }
+  isStillCached(content: CacheContentToSend): boolean {
+    return content.filenames.every(filename => this.store.get(filename)?.state === 'cache');
+  }
 
-    const head = mergedEntries[0];
-    const id = generateCacheEntryId();
-    const data = Buffer.from(JSON.stringify(merged));
-    const contentPath = path.join(this.contentFolder, id);
-    const mergedEntry: CacheEntry = {
-      ...head,
-      id,
-      contentFile: `${id}.json`,
-      contentSize: data.length,
-      contentHash: formatContentHash(createHash(CONTENT_HASH_ALGORITHM).update(data)),
-      numberOfElement: merged.length,
-      stateChangedAt: Date.now(),
-      errorReason: null
-    };
-    this.writing.add(id);
-    try {
-      await fs.writeFile(contentPath, data);
-      this.store.replace(
-        mergedEntry,
-        mergedEntries.map(entry => entry.id)
+  /** Sending a missing content file fails like a network error: it would be retried forever, blocking the queue */
+  private async removeMissingEntry(entry: CacheEntry): Promise<void> {
+    this.logger.error(`Content file of cache entry "${entry.id}" (${entry.contentFile}) not found: removing it from the cache`);
+    await this.withCacheLock(() => {
+      const entries = this.entriesIn('cache', [entry.id]);
+      this.store.remove(entries.map(({ id }) => id));
+      this.countRemoved(entries);
+    });
+    this.cacheSizeEventEmitter.emit('cache-size', this.cacheSize);
+  }
+
+  /** Sending it would deliver wrong data, and retrying it would not help: kept in the error state for inspection */
+  private async moveAlteredEntry(entry: CacheEntry, reason: string): Promise<void> {
+    this.logger.error(`Content of cache entry "${entry.id}" does not match its metadata (${reason}): moving it to the error folder`);
+    await this.withCacheLock(() => {
+      const entries = this.entriesIn('cache', [entry.id]);
+      this.store.moveTo(
+        entries.map(({ id }) => id),
+        'error',
+        Date.now(),
+        `Content does not match its metadata (${reason})`
       );
-    } catch (error: unknown) {
-      // The entries stay as they are, and are sent one by one
-      this.logger.error(`Could not merge ${mergedEntries.length} cache entries: ${(error as Error).message}`);
-      await fs.rm(contentPath, RM_OPTIONS).catch(() => undefined);
-      return;
-    } finally {
-      this.writing.delete(id);
-    }
-    this.countRemoved(mergedEntries);
-    this.countAdded(mergedEntry);
-    await this.removeContentFiles(mergedEntries.map(entry => entry.id));
+      this.countMoved(entries, 'error');
+    });
     this.cacheSizeEventEmitter.emit('cache-size', this.cacheSize);
   }
 
   /**
-   * Return why the content of a cache entry no longer matches its metadata (size or hash), or null when it does. A
-   * content that cannot be read (locked...) is not reported: the send reads it next, and reports and retries the error.
+   * The content to send, as one stream: the content file of a single entry, or the JSON arrays of several entries as one:
+   * `[`, the elements of each array, separated by commas, `]`.
    */
-  async checkCacheContent(filename: string, metadata: CacheMetadata): Promise<string | null> {
-    if (!metadata.contentHash) {
-      return null;
+  createContentStream(content: CacheContentToSend): Readable {
+    if (content.filenames.length === 1) {
+      return createReadStream(path.join(this.contentFolder, content.filenames[0]));
     }
-    const contentPath = path.join(this.contentFolder, filename);
+    return Readable.from(this.streamArrays(content), { objectMode: false });
+  }
+
+  private async *streamArrays(content: CacheContentToSend): AsyncGenerator<Buffer> {
+    yield Buffer.from('[');
+    let separator = false;
+    for (let i = 0; i < content.filenames.length; i++) {
+      // Where the elements are, found when the entry was checked: content files are never rewritten
+      const bounds = content.arrays![i];
+      if (bounds.end < bounds.start) {
+        continue;
+      }
+      if (separator) {
+        yield Buffer.from(',');
+      }
+      for await (const chunk of createReadStream(path.join(this.contentFolder, content.filenames[i]), bounds)) {
+        yield chunk as Buffer;
+      }
+      separator = true;
+    }
+    yield Buffer.from(']');
+  }
+
+  /**
+   * Check an entry about to be sent, reading its content file once: whether it is there and matches its metadata (size, then
+   * hash), and, for an entry to group with others, where the elements of its JSON array are (null when it cannot be grouped).
+   * A content that cannot be read for now (locked...) is sent alone: the send reports and retries the error.
+   */
+  private async checkEntry(entry: CacheEntry, grouped: boolean): Promise<EntryCheck> {
+    const contentPath = path.join(this.contentFolder, entry.id);
+    const groupable = grouped && !isRawFile(entry);
     try {
-      const { size } = await fs.stat(contentPath);
-      return await findContentMismatch(metadata, size, async () => {
-        const hash = createHash(CONTENT_HASH_ALGORITHM);
-        for await (const chunk of createReadStream(contentPath)) {
-          hash.update(chunk as Buffer);
+      if (!entry.contentHash) {
+        if (!groupable) {
+          await fs.stat(contentPath);
+          return { status: 'ok', bounds: null };
         }
-        return formatContentHash(hash);
-      });
+        // Without a hash (cached by a previous version), only a content that parses is grouped: a truncated one would make
+        // the whole group invalid. Its size is bounded by the size of a group
+        const content = await fs.readFile(contentPath);
+        return { status: 'ok', bounds: isJsonArray(content) ? findArrayBounds(content, 0, content) : null };
+      }
+      const { size, hash, head, tail } = await readContent(contentPath);
+      const mismatch = await findContentMismatch(toMetadata(entry), size, () => hash);
+      if (mismatch) {
+        return { status: 'altered', reason: mismatch };
+      }
+      return { status: 'ok', bounds: groupable ? findArrayBounds(head, size - tail.length, tail) : null };
     } catch (error: unknown) {
-      this.logger.debug(`Could not check the content of cache entry "${filename}": ${(error as Error).message}`);
-      return null;
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        return { status: 'missing' };
+      }
+      this.logger.debug(`Could not check the content of cache entry "${entry.id}": ${(error as Error).message}`);
+      return { status: 'ok', bounds: null };
+    }
+  }
+
+  private async withCacheLock<T>(run: () => T): Promise<T> {
+    const lock = await this.acquireCacheLock();
+    try {
+      return run();
+    } finally {
+      this.releaseCacheLock(lock);
     }
   }
 

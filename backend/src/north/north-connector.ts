@@ -1,5 +1,4 @@
 import { EventEmitter } from 'node:events';
-import type { ReadStream } from 'node:fs';
 import { createReadStream } from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
@@ -23,8 +22,9 @@ import type {
 } from '../../shared/model/domain/engine.model';
 import type { PresentedServerIdentity, ServerIdentity, ServerIdentityTrustStatus } from '../../shared/model/domain/server-identity.model';
 
+import type { CacheContentToSend } from '../model/cache.service.model';
 import type { CacheMetadataSource, CacheSize } from '../model/engine.model';
-import { CONTENT_FOLDER, OIBusError } from '../model/engine.model';
+import { OIBusError } from '../model/engine.model';
 import type { ILogger } from '../model/logger.model';
 import type { NorthConnectorEntity } from '../model/north-connector.model';
 import type { ScanMode } from '../model/scan-mode.model';
@@ -74,8 +74,9 @@ export interface NorthMetricsEvents {
  *  - `supportedTypes()`: which `OIBusContent.contentType` values this North
  *    can deliver (e.g. `['oianalytics', 'file']`). Unsupported types are
  *    automatically routed to the error folder by `handleContentWrapper`.
- *  - `handleContent(fileStream, metadata)`: the actual delivery. May throw —
- *    the wrapper handles retry + error-folder routing.
+ *  - `handleContent(contentStream, metadata)`: the actual delivery of one
+ *    content, or of several cache entries grouped into one JSON array. May
+ *    throw — the wrapper handles retry + error-folder routing.
  *  - `testConnection()`: probe for the UI's "test" button.
  *  - Optionally override `connect()` / `disconnect()` for protocol setup —
  *    call `super.*` to keep the connection metrics (and the initial send
@@ -99,7 +100,7 @@ export interface NorthMetricsEvents {
  */
 export default abstract class NorthConnector<T extends NorthSettings> {
   protected logger!: ILogger;
-  private contentBeingSent: { filename: string; metadata: CacheMetadata } | null = null;
+  private contentBeingSent: CacheContentToSend | null = null;
   private errorCount = 0;
 
   private runProgress$: DeferredPromise | null = null;
@@ -423,24 +424,41 @@ export default abstract class NorthConnector<T extends NorthSettings> {
 
   /**
    * One "deliver from cache" attempt. The full lifecycle:
-   *  1. Pull the next pending file from the cache (or reuse a previously
-   *     pulled one if we're retrying — `contentBeingSent` holds the cursor).
+   *  1. Pull the next content to send from the cache (or reuse the one pulled before if we're retrying —
+   *     `contentBeingSent` holds the cursor): one entry, or several of the same content type and data source, grouped up to
+   *     `caching.throttling.maxNumberOfElements` elements and sent as one JSON array. The cache checks each entry first.
    *  2. Reject unsupported content types straight to the error folder.
-   *  3. Stream the file into the subclass's `handleContent()`.
-   *  4. On success: archive or remove the file per the connector's archive
-   *     setting, reset `errorCount`, emit `'run-end'` with action `'sent'`
-   *     or `'archived'`.
-   *  5. On failure: keep the file, increment `errorCount`, and (if past the
-   *     retry-count threshold and the error wasn't `forceRetry`) move it to
-   *     the error folder so the queue can keep flowing.
+   *  3. Stream the content into the subclass's `handleContent()`.
+   *  4. On success: archive or remove every entry sent per the connector's archive setting, reset `errorCount`, emit
+   *     `'run-end'` with action `'sent'` or `'archived'`.
+   *  5. On failure: keep the entries, increment `errorCount`, and (if past the retry-count threshold and the error wasn't
+   *     `forceRetry`) move them to the error folder so the queue can keep flowing. A retry sends the same entries.
    *
    * The metadata structure is `JSON.parse(JSON.stringify(...))`-cloned before
    * use so a subclass that mutates the metadata can't corrupt the in-flight
    * cursor.
    */
   async handleContentWrapper(): Promise<void> {
+    if (this.contentBeingSent && !this.cacheService.isStillCached(this.contentBeingSent)) {
+      // Entries removed or moved since the last attempt (from the cache explorer...) would fail every send of the others:
+      // what is left is selected again, the errors counted so far still count
+      this.logger.debug(`Some entries of ${this.describeContent(this.contentBeingSent)} are no longer in the cache: selecting again`);
+      this.contentBeingSent = null;
+    }
     if (!this.contentBeingSent) {
-      this.contentBeingSent = await this.cacheService.getCacheContentToSend(this.connector.caching.throttling.maxNumberOfElements);
+      const selectionStart = DateTime.now();
+      this.contentBeingSent = await this.cacheService.getCacheContentToSend(
+        this.connector.caching.throttling.maxNumberOfElements,
+        metadata => {
+          // Moved to the error folder without being sent: counted as a content that errored
+          this.metricsEvent.emit('run-start', { lastRunStart: selectionStart.toUTC().toISO()! });
+          this.metricsEvent.emit('run-end', {
+            lastRunDuration: DateTime.now().toMillis() - selectionStart.toMillis(),
+            metadata,
+            action: 'errored'
+          });
+        }
+      );
     }
     if (!this.contentBeingSent) {
       return;
@@ -448,68 +466,45 @@ export default abstract class NorthConnector<T extends NorthSettings> {
 
     const runStart = DateTime.now();
 
-    // Transform content filename into a full path of a file to ease the treatment in each north connector
-    const contentToSend: {
-      filename: string;
-      metadata: CacheMetadata;
-    } = JSON.parse(JSON.stringify(this.contentBeingSent));
+    const contentToSend: CacheContentToSend = JSON.parse(JSON.stringify(this.contentBeingSent));
     this.metricsEvent.emit('run-start', {
       lastRunStart: runStart.toUTC().toISO()!
     });
 
     if (!this.supportedTypes().includes(contentToSend.metadata.contentType)) {
-      this.logger.error(`Unsupported data type: ${contentToSend.metadata.contentType} (file ${contentToSend.filename})`);
+      this.logger.error(`Unsupported data type: ${contentToSend.metadata.contentType} (${this.describeContent(contentToSend)})`);
       await this.moveUnsendableContentToError(contentToSend, runStart);
       return;
     }
-    // Altered since it was cached (disk error, truncation after a power loss, manual edit): sending it would deliver wrong
-    // data, and retrying it would not help. Kept in the error folder for inspection, never deleted
-    const mismatch = await this.cacheService.checkCacheContent(contentToSend.filename, contentToSend.metadata);
-    if (mismatch) {
-      this.logger.error(`Content of cache entry "${contentToSend.filename}" does not match its metadata (${mismatch})`);
-      await this.moveUnsendableContentToError(contentToSend, runStart);
-      return;
-    }
-    const fileStream = createReadStream(path.join(this.getCacheFolder(), CONTENT_FOLDER, contentToSend.filename));
+    let contentStream: Readable | null = null;
     try {
       if (this.isServerNotTrusted()) {
         // Kept in the cache, not moved to the error folder: trusting the identity of the server restarts the connector
         throw new OIBusError('The server is not trusted: review its identity and trust it to send the content', true);
       }
-      await this.handleContent(fileStream, contentToSend.metadata);
-      fileStream.close();
-      if (this.connector.caching.archive.enabled) {
-        await this.updateCacheAndEnforceSizes({
-          cache: {
-            remove: [],
-            move: [{ to: 'archive', filename: contentToSend.filename }]
-          },
-          archive: { remove: [], move: [] },
-          error: { remove: [], move: [] }
-        });
-        this.metricsEvent.emit('run-end', {
-          lastRunDuration: DateTime.now().toMillis() - runStart.toMillis(),
-          metadata: contentToSend.metadata,
-          action: 'archived'
-        });
-      } else {
-        await this.updateCacheAndEnforceSizes({
-          cache: { remove: [contentToSend.filename], move: [] },
-          archive: { remove: [], move: [] },
-          error: { remove: [], move: [] }
-        });
-        this.metricsEvent.emit('run-end', {
-          lastRunDuration: DateTime.now().toMillis() - runStart.toMillis(),
-          metadata: contentToSend.metadata,
-          action: 'sent'
-        });
-      }
+      contentStream = this.cacheService.createContentStream(contentToSend);
+      await this.handleContent(contentStream, contentToSend.metadata);
+      contentStream.destroy();
+      const archive = this.connector.caching.archive.enabled;
+      await this.updateCacheAndEnforceSizes({
+        cache: {
+          remove: archive ? [] : contentToSend.filenames,
+          move: archive ? contentToSend.filenames.map(filename => ({ to: 'archive' as const, filename })) : []
+        },
+        archive: { remove: [], move: [] },
+        error: { remove: [], move: [] }
+      });
+      this.metricsEvent.emit('run-end', {
+        lastRunDuration: DateTime.now().toMillis() - runStart.toMillis(),
+        metadata: contentToSend.metadata,
+        action: archive ? 'archived' : 'sent'
+      });
       this.contentBeingSent = null;
       this.errorCount = 0;
     } catch (error: unknown) {
-      fileStream.close();
+      contentStream?.destroy();
       const oibusError = createOIBusError(error);
-      this.logger.error(`Could not send content "${JSON.stringify(contentToSend)}" (${this.errorCount}). Error: ${oibusError.message}`);
+      this.logger.error(`Could not send ${this.describeContent(contentToSend)} (${this.errorCount}). Error: ${oibusError.message}`);
       this.metricsEvent.emit('run-end', {
         lastRunDuration: DateTime.now().toMillis() - runStart.toMillis(),
         metadata: contentToSend.metadata,
@@ -526,8 +521,15 @@ export default abstract class NorthConnector<T extends NorthSettings> {
     }
   }
 
+  private describeContent(content: CacheContentToSend): string {
+    const [first] = content.filenames;
+    return content.filenames.length === 1
+      ? `content "${first}" (${content.metadata.contentFile})`
+      : `${content.filenames.length} contents grouped from "${first}" (${content.metadata.numberOfElement} elements)`;
+  }
+
   /** Move to the error folder, without retrying it, a content that can never be sent as it is. */
-  private async moveUnsendableContentToError(content: { filename: string; metadata: CacheMetadata }, runStart: DateTime): Promise<void> {
+  private async moveUnsendableContentToError(content: CacheContentToSend, runStart: DateTime): Promise<void> {
     this.metricsEvent.emit('run-end', {
       lastRunDuration: DateTime.now().toMillis() - runStart.toMillis(),
       metadata: content.metadata,
@@ -538,11 +540,11 @@ export default abstract class NorthConnector<T extends NorthSettings> {
     this.errorCount = 0;
   }
 
-  private async manageErrorContent(content: { filename: string; metadata: CacheMetadata }) {
+  private async manageErrorContent(content: CacheContentToSend) {
     await this.updateCacheAndEnforceSizes({
       cache: {
         remove: [],
-        move: [{ to: 'error', filename: content.filename }]
+        move: content.filenames.map(filename => ({ to: 'error' as const, filename }))
       },
       error: {
         remove: [],
@@ -793,8 +795,8 @@ export default abstract class NorthConnector<T extends NorthSettings> {
    * Wait until the cache is below its maximum size (`caching.throttling.maxSize`, no limit when 0). Used by history
    * queries: unlike a live south, they can wait for the north to send instead of having their data dropped by
    * `cacheContent` while they go on with the next interval. Like `cacheIsFull`, only the cache folder counts (the error
-   * and archive folders have their own limits), checked again on every change of the cache size (send, removal,
-   * compaction...).
+   * and archive folders have their own limits), checked again on every change of the cache size (send,
+   * removal...).
    *
    * Throws when `signal` is aborted while it has to wait, so that a stopping history query does not wait for a cache that
    * may never empty. With space left, it returns even when aborted: the results of the interval ending during the stop
@@ -1035,7 +1037,7 @@ export default abstract class NorthConnector<T extends NorthSettings> {
    * in the cache forever (no error-folder fallback); use it when the failure
    * is transient by definition (network blip).
    */
-  abstract handleContent(fileStream: ReadStream, cacheMetadata: CacheMetadata): Promise<void>;
+  abstract handleContent(contentStream: Readable, cacheMetadata: CacheMetadata): Promise<void>;
 
   /** Absolute path of the cache root for this connector. */
   protected getCacheFolder() {
