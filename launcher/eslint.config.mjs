@@ -83,6 +83,11 @@ export default [
         {
           selector: "MemberExpression[object.name='it'][property.name='only']",
           message: 'Do not use focused tests (it.only)'
+        },
+        {
+          // The launcher binary built by pkg cannot run a dynamic import() of its packaged code
+          selector: 'ImportExpression',
+          message: 'Use require() to load a module lazily: the launcher binary built by pkg cannot run a dynamic import()'
         }
       ],
       'require-await': 'error'
