@@ -9,12 +9,13 @@ import type { NorthModbusSettings } from '../../../shared/model/connector/north-
 import type { CacheMetadata } from '../../../shared/model/domain/engine.model';
 
 import type { NorthConnectorEntity } from '../../model/north-connector.model';
+import type CacheService from '../../service/cache/cache.service';
 import type * as Utils from '../../service/utils';
 import type * as UtilsModbus from '../../service/utils-modbus';
 import { createCacheServiceMock } from '../../tests/__mocks__/service/cache/cache-service.mock';
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
 import testData from '../../tests/utils/test-data';
-import { buildNorthEntity, createMock, mockModule, reloadModule } from '../../tests/utils/test-utils';
+import { buildNorthEntity, createMock, flushPromises, type Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type { OIBusModbusValue } from '../../transformers/connector-types.model';
 import type NorthModbusClass from './north-modbus';
 
@@ -33,6 +34,7 @@ const metadata: CacheMetadata = {
 describe('NorthModbus', () => {
   let NorthModbus: typeof NorthModbusClass;
   let north: NorthModbusClass;
+  let cacheService: Mocked<CacheService>;
   let configuration: NorthConnectorEntity<NorthModbusSettings>;
   let logger: PinoLogger;
   let connectSocket: Mock<typeof UtilsModbus.connectSocket>;
@@ -76,7 +78,8 @@ describe('NorthModbus', () => {
       retryInterval: 10000,
       connectTimeout: 30000
     });
-    north = new NorthModbus(configuration, createCacheServiceMock());
+    cacheService = createCacheServiceMock();
+    north = new NorthModbus(configuration, cacheService);
   });
 
   afterEach(() => {
@@ -201,6 +204,41 @@ describe('NorthModbus', () => {
     await assert.rejects(north.handleContent(readStream, metadata), /write error/);
 
     assert.strictEqual(disconnectMock.mock.calls.length, 1);
+  });
+
+  it('should keep the cache running when the connection is lost and reconnected', async () => {
+    const cacheSizeListener = mock.fn();
+    const cacheContentSizeListener = mock.fn();
+    north.metricsEvent.on('cache-size', cacheSizeListener);
+    north.metricsEvent.on('cache-content-size', cacheContentSizeListener);
+    await north.start();
+    prepareContent([{ address: '0x001', value: 123, modbusType: 'register' }]);
+    mock.method(north, 'modbusFunction', async () => {
+      throw new Error('write error');
+    });
+
+    await assert.rejects(north.handleContent(readStream, metadata), /write error/);
+    mock.timers.tick(configuration.settings.retryInterval);
+    await flushPromises();
+
+    assert.strictEqual(connectSocket.mock.calls.length, 2);
+    // Started once and never stopped (a stop clears its sweep and its listeners): its size events still reach the north metrics
+    assert.strictEqual(cacheService.start.mock.calls.length, 1);
+    assert.strictEqual(cacheService.stop.mock.calls.length, 0);
+    const cacheSize = { cache: 1, error: 2, archive: 3 };
+    cacheService.cacheSizeEventEmitter.emit('cache-size', cacheSize);
+    cacheService.cacheSizeEventEmitter.emit('cache-content-size', 4);
+    assert.deepStrictEqual(
+      cacheSizeListener.mock.calls.map(c => c.arguments),
+      [[cacheSize]]
+    );
+    assert.deepStrictEqual(
+      cacheContentSizeListener.mock.calls.map(c => c.arguments),
+      [[4]]
+    );
+
+    await north.stop();
+    assert.strictEqual(cacheService.stop.mock.calls.length, 1);
   });
 
   it('should not trigger reconnect when disabled', async () => {
