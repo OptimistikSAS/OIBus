@@ -759,6 +759,13 @@ export interface CacheMetadata {
   contentSize: number;
 
   /**
+   * The hash of the content, as `<algorithm>:<hex digest>`, checked before the content is sent or merged to detect a
+   * content altered since it was cached. Absent for content cached by a version without it, which is not checked.
+   * @example "sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+   */
+  contentHash?: string;
+
+  /**
    * The number of elements in the content.
    * @example 10
    */

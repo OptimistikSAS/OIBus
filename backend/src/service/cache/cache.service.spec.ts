@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import os from 'node:os';
@@ -18,6 +19,8 @@ import type * as Utils from '../utils';
 import type CacheServiceType from './cache.service';
 
 const nodeRequire = createRequire(import.meta.url);
+
+const sha256 = (content: string): string => `sha256:${createHash('sha256').update(content).digest('hex')}`;
 
 // Mocked module exports: the same objects for the whole file, their functions are replaced before each test
 const realUtils: typeof Utils = nodeRequire('../utils');
@@ -832,6 +835,8 @@ describe('CacheService', () => {
 
     const expectedSize = Buffer.from('hello world').length;
     assert.strictEqual(Buffer.concat(written).length, expectedSize);
+    // Hashed while written, like the size
+    assert.strictEqual(JSON.parse(writeFileMock.mock.calls[0].arguments[1]).contentHash, sha256('hello world'));
     const contentSizeCall = emitEventMock.mock.calls.find(c => c.arguments[0] === 'cache-content-size');
     assert.ok(contentSizeCall, 'cache-content-size must be emitted when content is cached from a stream');
     assert.strictEqual(contentSizeCall!.arguments[1], expectedSize);
@@ -853,6 +858,7 @@ describe('CacheService', () => {
     await service.addCacheContent(output, { contentType: 'file' });
 
     assert.strictEqual(writeFileMock.mock.calls.length, 2); // Content + Metadata
+    assert.strictEqual(JSON.parse(writeFileMock.mock.calls[1].arguments[1]).contentHash, sha256('some content'));
     assert.ok(logger.trace.mock.calls.some(c => String(c.arguments[0]).includes('added to cache')));
     // Verify debounced logging
     assert.ok(logger.debug.mock.calls.some(c => c.arguments.length > 1 && String(c.arguments[1]).includes('Cache updated')));
@@ -1233,6 +1239,52 @@ describe('CacheService', () => {
     );
   });
 
+  describe('checkCacheContent', () => {
+    const content = JSON.stringify([{ id: 1 }]);
+    const metadata = { ...fileList[0].metadata, contentSize: content.length, contentHash: sha256(content) };
+
+    /** Serve `onDisk` as the content file, through fs.stat and fs.createReadStream. */
+    const mockContentFile = (onDisk: string) => {
+      statMock.mock.mockImplementation(async () => ({ size: Buffer.byteLength(onDisk) }));
+      return mock.method(nodeRequire('node:fs'), 'createReadStream', () => Readable.from([Buffer.from(onDisk)]));
+    };
+
+    it('should not check content cached without a hash', async () => {
+      assert.strictEqual(await service.checkCacheContent('file', { ...fileList[0].metadata }), null);
+      assert.strictEqual(statMock.mock.calls.length, 0);
+    });
+
+    it('should accept content matching its size and hash', async () => {
+      mockContentFile(content);
+
+      assert.strictEqual(await service.checkCacheContent('file', metadata), null);
+      assert.strictEqual(statMock.mock.calls[0].arguments[0], path.join(service.cacheFolder, CONTENT_FOLDER, 'file'));
+    });
+
+    it('should report a truncated content without reading it', async () => {
+      const createReadStreamMock = mockContentFile(content.slice(0, 5));
+
+      assert.strictEqual(await service.checkCacheContent('file', metadata), `5 bytes instead of ${content.length}`);
+      assert.strictEqual(createReadStreamMock.mock.calls.length, 0);
+    });
+
+    it('should report a content of the same size whose bytes changed', async () => {
+      const altered = JSON.stringify([{ id: 2 }]);
+      mockContentFile(altered);
+
+      assert.strictEqual(await service.checkCacheContent('file', metadata), `hash ${sha256(altered)} instead of ${metadata.contentHash}`);
+    });
+
+    it('should leave to the send a content that cannot be read', async () => {
+      statMock.mock.mockImplementation(async () => {
+        throw new Error('EBUSY');
+      });
+
+      assert.strictEqual(await service.checkCacheContent('file', metadata), null);
+      assert.ok(logger.debug.mock.calls.some(c => String(c.arguments[0]) === 'Could not check the content of cache entry "file": EBUSY'));
+    });
+  });
+
   describe('accumulateContent', () => {
     it('should accumulate all content when maxGroupCount is 0', async () => {
       const queueItems = [
@@ -1294,44 +1346,100 @@ describe('CacheService', () => {
       assert.strictEqual(readFileMock.mock.calls.length, 1); // f2 was ignored
     });
 
-    it('should handle corrupt files by deleting them and continuing', async () => {
+    it('should move unreadable content to the error folder instead of deleting it, and continue', async () => {
       // Setup: File 1 valid, File 2 corrupt, File 3 valid
       const queueItems = [
         { filename: 'f1.json', metadata: { ...fileList[0].metadata } },
         { filename: 'bad.json', metadata: { ...fileList[1].metadata } },
         { filename: 'f3.json', metadata: { ...fileList[2].metadata } }
       ];
-
-      // Inject queue into service so removeCacheContentFromQueue works
       service['queue'] = [...queueItems];
-      service['cacheSize'] = { cache: 1000, error: 0, archive: 0 };
 
       readFileMock.mock.mockImplementation(
         seq(
           async () => JSON.stringify([{ id: 1 }]),
-          async () => {
-            throw new Error('Invalid JSON');
-          },
+          async () => '[{"id": 2',
           async () => JSON.stringify([{ id: 3 }])
         )
       );
-
+      const moveContent = mock.fn(async () => undefined);
+      service['moveContent'] = moveContent;
       const deleteCacheEntry = mock.fn(async () => true);
       service['deleteCacheEntry'] = deleteCacheEntry;
 
       const result = await service['accumulateContent'](queueItems, 0);
 
       assert.deepStrictEqual(result.newListOfContent, [{ id: 1 }, { id: 3 }]);
-      assert.strictEqual(result.compactedFiles.length, 2); // f1 and f3
+      assert.deepStrictEqual(
+        result.compactedFiles.map(file => file.filename),
+        ['f1.json', 'f3.json']
+      );
+      assert.ok(logger.error.mock.calls.some(c => String(c.arguments[0]).startsWith('Error while reading file "bad.json"')));
+      assert.deepStrictEqual(moveContent.mock.calls[0].arguments, ['cache', 'error', 'bad.json']);
+      assert.strictEqual(deleteCacheEntry.mock.calls.length, 0);
+    });
 
-      // Verify Error Handling
-      assert.ok(logger.error.mock.calls.some(c => String(c.arguments[0]).includes('Error while reading file')));
-      assert.deepStrictEqual(deleteCacheEntry.mock.calls[0].arguments, ['cache', 'bad.json', fileList[1].metadata.contentSize]);
+    it('should drop the entry of a content file that no longer exists', async () => {
+      const queueItems = [{ filename: 'missing.json', metadata: { ...fileList[1].metadata } }];
+      service['queue'] = [...queueItems];
+      service['cacheSize'] = { cache: 1000, error: 0, archive: 0 };
+      readFileMock.mock.mockImplementation(async () => {
+        throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+      });
+      const moveContent = mock.fn(async () => undefined);
+      service['moveContent'] = moveContent;
+      const deleteCacheEntry = mock.fn(async () => true);
+      service['deleteCacheEntry'] = deleteCacheEntry;
+
+      const result = await service['accumulateContent'](queueItems, 0);
+
+      assert.deepStrictEqual(result.compactedFiles, []);
+      assert.strictEqual(moveContent.mock.calls.length, 0);
+      assert.deepStrictEqual(deleteCacheEntry.mock.calls[0].arguments, ['cache', 'missing.json', fileList[1].metadata.contentSize]);
       assert.strictEqual(
-        service['queue'].find(f => f.filename === 'bad.json'),
+        service['queue'].find(f => f.filename === 'missing.json'),
         undefined
       );
       assert.strictEqual(service['cacheSize'].cache, 1000 - fileList[1].metadata.contentSize);
+    });
+
+    it('should merge content matching its hash, and move to the error folder content that does not', async () => {
+      const valid = JSON.stringify([{ id: 1 }]);
+      const altered = JSON.stringify([{ id: 9 }]);
+      const queueItems = [
+        { filename: 'valid', metadata: { ...fileList[0].metadata, contentSize: valid.length, contentHash: sha256(valid) } },
+        // Same size, other bytes: only the hash tells
+        { filename: 'altered', metadata: { ...fileList[1].metadata, contentSize: altered.length, contentHash: sha256('[{"id":2}]') } },
+        { filename: 'truncated', metadata: { ...fileList[2].metadata, contentSize: 100, contentHash: sha256('whatever') } }
+      ];
+      service['queue'] = [...queueItems];
+      readFileMock.mock.mockImplementation(
+        seq(
+          async () => Buffer.from(valid),
+          async () => Buffer.from(altered),
+          async () => Buffer.from('[{"id"')
+        )
+      );
+      const moveContent = mock.fn(async () => undefined);
+      service['moveContent'] = moveContent;
+
+      const result = await service['accumulateContent'](queueItems, 0);
+
+      assert.deepStrictEqual(result.newListOfContent, [{ id: 1 }]);
+      assert.deepStrictEqual(
+        moveContent.mock.calls.map(c => c.arguments[2]),
+        ['altered', 'truncated']
+      );
+      assert.ok(
+        logger.error.mock.calls.some(c =>
+          String(c.arguments[0]).includes(
+            `content does not match its metadata (hash ${sha256(altered)} instead of ${sha256('[{"id":2}]')})`
+          )
+        )
+      );
+      assert.ok(
+        logger.error.mock.calls.some(c => String(c.arguments[0]).includes('content does not match its metadata (6 bytes instead of 100)'))
+      );
     });
 
     it('should stop at content that is not an array without deleting it', async () => {
@@ -1402,6 +1510,8 @@ describe('CacheService', () => {
 
       assert.strictEqual(fileData.metadata.contentSize, newSize);
       assert.strictEqual(fileData.metadata.numberOfElement, 1);
+      // The hash of the rewritten content replaces the one of the content it was before
+      assert.strictEqual(JSON.parse(writeFileMock.mock.calls[1].arguments[1]).contentHash, sha256(JSON.stringify(newContent)));
     });
 
     it('should write content and not update metadata in memory if file not found in queue', async () => {
