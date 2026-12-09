@@ -9436,14 +9436,27 @@ const models: TsoaRoute.Models = {
         "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "CacheContentEntry": {
+        "dataType": "refObject",
+        "properties": {
+            "filename": {"dataType":"string","required":true},
+            "metadata": {"ref":"CacheMetadata","required":true},
+            "attempts": {"dataType":"double","required":true},
+            "lastAttemptAt": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "errorReason": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "transformerId": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "CacheSearchResult": {
         "dataType": "refObject",
         "properties": {
             "searchDate": {"ref":"Instant","required":true},
             "metrics": {"dataType":"nestedObjectLiteral","nestedProperties":{"currentArchiveSize":{"dataType":"double","required":true},"currentErrorSize":{"dataType":"double","required":true},"currentCacheSize":{"dataType":"double","required":true},"lastRunDuration":{"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},"lastRunStart":{"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},"lastConnection":{"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true}},"required":true},
-            "error": {"dataType":"array","array":{"dataType":"nestedObjectLiteral","nestedProperties":{"metadata":{"ref":"CacheMetadata","required":true},"filename":{"dataType":"string","required":true}}},"required":true},
-            "archive": {"dataType":"array","array":{"dataType":"nestedObjectLiteral","nestedProperties":{"metadata":{"ref":"CacheMetadata","required":true},"filename":{"dataType":"string","required":true}}},"required":true},
-            "cache": {"dataType":"array","array":{"dataType":"nestedObjectLiteral","nestedProperties":{"metadata":{"ref":"CacheMetadata","required":true},"filename":{"dataType":"string","required":true}}},"required":true},
+            "error": {"dataType":"array","array":{"dataType":"refObject","ref":"CacheContentEntry"},"required":true},
+            "archive": {"dataType":"array","array":{"dataType":"refObject","ref":"CacheContentEntry"},"required":true},
+            "cache": {"dataType":"array","array":{"dataType":"refObject","ref":"CacheContentEntry"},"required":true},
         },
         "additionalProperties": false,
     },

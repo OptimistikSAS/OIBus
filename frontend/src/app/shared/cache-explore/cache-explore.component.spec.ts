@@ -43,7 +43,11 @@ class TestComponent {
           numberOfElement: 1,
           createdAt: '2023-01-01T10:00:00.000Z',
           contentType: 'file'
-        }
+        },
+        attempts: 0,
+        lastAttemptAt: null,
+        errorReason: null,
+        transformerId: null
       }
     ],
     error: [
@@ -55,7 +59,11 @@ class TestComponent {
           numberOfElement: 1,
           createdAt: '2023-01-01T11:00:00.000Z',
           contentType: 'file'
-        }
+        },
+        attempts: 0,
+        lastAttemptAt: null,
+        errorReason: null,
+        transformerId: null
       }
     ],
     archive: []

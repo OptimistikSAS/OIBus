@@ -22,6 +22,8 @@ export class CacheExploreComponent {
   readonly entity = input.required<{ id: string; type: 'north' | 'history' }>();
   readonly state = input.required<ObservableState>();
   readonly cacheContent = input.required<CacheSearchResult>();
+  // The names of the transformers of the cached contents, by id
+  readonly transformerNames = input<ReadonlyMap<string, string>>(new Map());
   readonly viewCommand = output<{
     type: 'north' | 'history';
     id: string;

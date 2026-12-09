@@ -4109,6 +4109,10 @@
     "file-date": "Creation date",
     "filename": "Filename",
     "file-size": "Size",
+    "transformer": "Transformer",
+    "attempts": "Failed attempts",
+    "error-reason": "Error",
+    "last-attempt": "Last attempt on {{ date }}: {{ error }}",
     "cache": {
       "title": "Cache folder",
       "title-empty": "Cache folder (empty)",

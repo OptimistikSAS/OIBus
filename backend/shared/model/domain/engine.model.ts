@@ -869,9 +869,40 @@ export interface CacheSearchResult {
      */
     currentArchiveSize: number;
   };
-  error: Array<{ filename: string; metadata: CacheMetadata }>;
-  archive: Array<{ filename: string; metadata: CacheMetadata }>;
-  cache: Array<{ filename: string; metadata: CacheMetadata }>;
+  error: Array<CacheContentEntry>;
+  archive: Array<CacheContentEntry>;
+  cache: Array<CacheContentEntry>;
+}
+
+/** A content of the cache of a North connector, as shown in its cache explorer */
+export interface CacheContentEntry {
+  /**
+   * The name of its content file in the cache.
+   * @example "0mjuohs01dkHzQ9f"
+   */
+  filename: string;
+  metadata: CacheMetadata;
+  /**
+   * The failed send attempts of the content counted toward the retry count of its North connector, since it was cached or
+   * moved back to the cache. A failure retried without end (connection lost, for instance) is not counted.
+   * @example 3
+   */
+  attempts: number;
+  /**
+   * The time of its last failed send attempt, null before the first one.
+   * @example "2023-01-01T00:00:00Z"
+   */
+  lastAttemptAt: Instant | null;
+  /**
+   * Why the content is in error, or the error of its last send attempt.
+   * @example "Error 413: Payload Too Large"
+   */
+  errorReason: string | null;
+  /**
+   * The id of the transformer that produced the content, null for content cached by a version before 4.0.
+   * @example "record-list-to-csv"
+   */
+  transformerId: string | null;
 }
 
 export type DataFolderType = 'cache' | 'error' | 'archive';

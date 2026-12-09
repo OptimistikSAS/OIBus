@@ -13,6 +13,7 @@ export function createCacheServiceMock(): Mocked<CacheService> {
     getCacheContentToSend: async () => null,
     createContentStream: () => Readable.from([]),
     isStillCached: () => true,
+    recordSendFailure: async () => 1,
     getNumberOfElementsInQueue: () => 0,
     getNumberOfRawFilesInQueue: () => 0,
     cacheIsEmpty: () => true,

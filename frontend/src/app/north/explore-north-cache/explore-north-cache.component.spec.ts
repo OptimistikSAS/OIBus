@@ -12,6 +12,7 @@ import { provideI18nTesting } from '../../../i18n/mock-i18n';
 import testData from '../../../test/test-data';
 import { createMock, MockObject, stubRoute } from '../../../test/vitest-create-mock';
 import { NorthConnectorService } from '../../services/north-connector.service';
+import { TransformerService } from '../../services/transformer.service';
 import { FileContentModalComponent } from '../../shared/cache-explore/cache-content/file-content-modal/file-content-modal.component';
 import { CacheExploreComponent } from '../../shared/cache-explore/cache-explore.component';
 import { provideCurrentUser } from '../../shared/current-user-testing';
@@ -53,10 +54,13 @@ const cacheContent: CacheSearchResult = {
 describe('ExploreNorthCacheComponent', () => {
   let northConnectorService: MockObject<NorthConnectorService>;
   let notificationService: MockObject<NotificationService>;
+  let transformerService: MockObject<TransformerService>;
 
   beforeEach(() => {
     northConnectorService = createMock(NorthConnectorService);
     notificationService = createMock(NotificationService);
+    transformerService = createMock(TransformerService);
+    transformerService.list.mockReturnValue(of(testData.transformers.customList));
     northConnectorService.findById.mockReturnValue(of(northConnector));
     northConnectorService.searchCacheContent.mockReturnValue(of(cacheContent));
 
@@ -67,7 +71,8 @@ describe('ExploreNorthCacheComponent', () => {
         provideModalTesting(),
         { provide: ActivatedRoute, useValue: stubRoute({ params: { northId: northConnector.id } }) },
         { provide: NorthConnectorService, useValue: northConnectorService },
-        { provide: NotificationService, useValue: notificationService }
+        { provide: NotificationService, useValue: notificationService },
+        { provide: TransformerService, useValue: transformerService }
       ]
     });
   });
@@ -92,6 +97,36 @@ describe('ExploreNorthCacheComponent', () => {
       maxNumberOfFilesReturned: 50
     });
     await expect.element(tester.cacheExplore).toBeInTheDocument();
+  });
+
+  test('should show the name of the transformer of each cached content', async () => {
+    const [transformer] = testData.transformers.customList;
+    northConnectorService.searchCacheContent.mockReturnValue(
+      of({
+        ...cacheContent,
+        cache: [
+          {
+            filename: 'file1',
+            metadata: {
+              contentFile: 'file1.json',
+              contentSize: 10,
+              numberOfElement: 1,
+              createdAt: '2023-01-01T10:00:00.000Z',
+              contentType: 'any'
+            },
+            attempts: 0,
+            lastAttemptAt: null,
+            errorReason: null,
+            transformerId: transformer.id
+          }
+        ]
+      })
+    );
+    const tester = new ExploreNorthCacheComponentTester();
+
+    await tester.searchButton.click();
+
+    await expect.element(tester.root.getByCss('#cache td.transformer')).toHaveTextContent(transformer.name);
   });
 
   test('should not search when the form is invalid', async () => {

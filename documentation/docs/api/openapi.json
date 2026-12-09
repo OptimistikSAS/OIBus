@@ -44489,6 +44489,57 @@
 				"type": "object",
 				"additionalProperties": false
 			},
+			"CacheContentEntry": {
+				"description": "A content of the cache of a North connector, as shown in its cache explorer",
+				"properties": {
+					"filename": {
+						"type": "string",
+						"description": "The name of its content file in the cache.",
+						"example": "0mjuohs01dkHzQ9f"
+					},
+					"metadata": {
+						"$ref": "#/components/schemas/CacheMetadata"
+					},
+					"attempts": {
+						"type": "number",
+						"format": "double",
+						"description": "The failed send attempts of the content counted toward the retry count of its North connector, since it was cached or\nmoved back to the cache. A failure retried without end (connection lost, for instance) is not counted.",
+						"example": 3
+					},
+					"lastAttemptAt": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/Instant"
+							}
+						],
+						"nullable": true,
+						"description": "The time of its last failed send attempt, null before the first one.",
+						"example": "2023-01-01T00:00:00Z"
+					},
+					"errorReason": {
+						"type": "string",
+						"nullable": true,
+						"description": "Why the content is in error, or the error of its last send attempt.",
+						"example": "Error 413: Payload Too Large"
+					},
+					"transformerId": {
+						"type": "string",
+						"nullable": true,
+						"description": "The id of the transformer that produced the content, null for content cached by a version before 4.0.",
+						"example": "record-list-to-csv"
+					}
+				},
+				"required": [
+					"filename",
+					"metadata",
+					"attempts",
+					"lastAttemptAt",
+					"errorReason",
+					"transformerId"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
 			"CacheSearchResult": {
 				"properties": {
 					"searchDate": {
@@ -44554,55 +44605,19 @@
 					},
 					"error": {
 						"items": {
-							"properties": {
-								"metadata": {
-									"$ref": "#/components/schemas/CacheMetadata"
-								},
-								"filename": {
-									"type": "string"
-								}
-							},
-							"required": [
-								"metadata",
-								"filename"
-							],
-							"type": "object"
+							"$ref": "#/components/schemas/CacheContentEntry"
 						},
 						"type": "array"
 					},
 					"archive": {
 						"items": {
-							"properties": {
-								"metadata": {
-									"$ref": "#/components/schemas/CacheMetadata"
-								},
-								"filename": {
-									"type": "string"
-								}
-							},
-							"required": [
-								"metadata",
-								"filename"
-							],
-							"type": "object"
+							"$ref": "#/components/schemas/CacheContentEntry"
 						},
 						"type": "array"
 					},
 					"cache": {
 						"items": {
-							"properties": {
-								"metadata": {
-									"$ref": "#/components/schemas/CacheMetadata"
-								},
-								"filename": {
-									"type": "string"
-								}
-							},
-							"required": [
-								"metadata",
-								"filename"
-							],
-							"type": "object"
+							"$ref": "#/components/schemas/CacheContentEntry"
 						},
 						"type": "array"
 					}

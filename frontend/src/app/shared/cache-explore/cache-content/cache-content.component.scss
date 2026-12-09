@@ -11,7 +11,17 @@
   width: 7rem;
 }
 
-.filename span {
+.transformer-column {
+  width: 14rem;
+}
+
+.attempts-column {
+  width: 7rem;
+}
+
+.filename span,
+.transformer span,
+.error-reason span {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
