@@ -3676,6 +3676,9 @@
         "run-min-delay": "Minimum delay between two transmissions",
         "max-size": "Maximum cache size (0 = no limit)",
         "max-number-of-elements": "Maximum number of elements",
+        "max-queued-contents": "Maximum contents waiting to be cached",
+        "max-queued-content-size": "Maximum memory of the contents waiting to be cached",
+        "queue-hint": "The contents received while the North connector transforms and caches the previous ones wait in memory: beyond these limits, they are dropped with a warning. A change applies at once.",
         "value": "Run min delay: {{ runMinDelay }} ms / Max cache size: {{ maxSize }} MB / Max number of elements: {{ maxNumberOfElements }}"
       },
       "error": {

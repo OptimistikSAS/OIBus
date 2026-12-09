@@ -41,7 +41,14 @@ import { describeCertificate, describeSshPublicKey } from '../utils-certificate'
  */
 interface CachingEntity {
   trigger: { scanMode: { id: string }; numberOfElements: number; numberOfFiles: number };
-  throttling: { runMinDelay: number; maxSize: number; maxNumberOfElements: number };
+  // The limits of the queue of the north: absent from a history query
+  throttling: {
+    runMinDelay: number;
+    maxSize: number;
+    maxNumberOfElements: number;
+    maxQueuedContents?: number;
+    maxQueuedContentSize?: number;
+  };
   error: { retryInterval: number; retryCount: number; retentionDuration: number; maxSize: number };
   archive: { enabled: boolean; retentionDuration: number; maxSize: number };
 }
@@ -344,7 +351,13 @@ export default class ConfigTransferBuilderService {
   /** Shared by `buildHistoryQueriesConfiguration` and `createNorthConnectorsCommand` — see `CachingEntity`. */
   private buildCachingCommand(caching: CachingEntity): {
     trigger: { scanModeId: string; scanModeName: null; numberOfElements: number; numberOfFiles: number };
-    throttling: { runMinDelay: number; maxSize: number; maxNumberOfElements: number };
+    throttling: {
+      runMinDelay: number;
+      maxSize: number;
+      maxNumberOfElements: number;
+      maxQueuedContents?: number;
+      maxQueuedContentSize?: number;
+    };
     error: { retryInterval: number; retryCount: number; retentionDuration: number; maxSize: number };
     archive: { enabled: boolean; retentionDuration: number; maxSize: number };
   } {

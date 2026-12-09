@@ -28,6 +28,10 @@ export interface NorthConnectorEntity<T extends NorthSettings> extends BaseEntit
       runMinDelay: number;
       maxSize: number;
       maxNumberOfElements: number;
+      /** The most contents waiting in the queue of the north to be cached */
+      maxQueuedContents: number;
+      /** The most memory held by the contents waiting in the queue of the north to be cached, in MiB */
+      maxQueuedContentSize: number;
     };
     error: {
       retryInterval: number;

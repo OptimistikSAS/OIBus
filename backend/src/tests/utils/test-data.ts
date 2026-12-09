@@ -1025,7 +1025,9 @@ const northConnectors: Array<NorthConnectorEntity<NorthSettings>> = [
       throttling: {
         runMinDelay: 200,
         maxSize: 30,
-        maxNumberOfElements: 10_000
+        maxNumberOfElements: 10_000,
+        maxQueuedContents: 100,
+        maxQueuedContentSize: 64
       },
       error: {
         retryInterval: 1_000,
@@ -1139,7 +1141,9 @@ const northConnectors: Array<NorthConnectorEntity<NorthSettings>> = [
       throttling: {
         runMinDelay: 200,
         maxSize: 30,
-        maxNumberOfElements: 10_000
+        maxNumberOfElements: 10_000,
+        maxQueuedContents: 100,
+        maxQueuedContentSize: 64
       },
       error: {
         retryInterval: 1_000,

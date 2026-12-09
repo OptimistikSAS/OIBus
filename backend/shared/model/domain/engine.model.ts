@@ -199,6 +199,26 @@ export const maxCustomTransformerInputSize = (customTransformerMemory: number): 
 export const DEFAULT_CUSTOM_TRANSFORMER_MAX_INPUT_SIZE = 64;
 
 /**
+ * The limits of the queue of a North connector, holding the contents received while it transforms and caches the previous
+ * ones: the number of contents, and the memory they hold, in MiB (see `NorthConnectorDTO.caching.throttling`).
+ */
+export interface NorthCacheQueueLimits {
+  maxQueuedContents: number;
+  maxQueuedContentSize: number;
+}
+
+export const DEFAULT_NORTH_CACHE_QUEUE_LIMITS: NorthCacheQueueLimits = {
+  maxQueuedContents: 100,
+  maxQueuedContentSize: 64
+};
+
+export const NORTH_CACHE_QUEUE_LIMITS_BOUNDS: Record<keyof NorthCacheQueueLimits, { min: number; max: number }> = {
+  maxQueuedContents: { min: 1, max: 100_000 },
+  // In MiB: 16 GiB
+  maxQueuedContentSize: { min: 1, max: 16 * 1024 }
+};
+
+/**
  * List of possible registration statuses.
  */
 export const REGISTRATION_STATUS = ['NOT_REGISTERED', 'PENDING', 'REGISTERED'] as const;

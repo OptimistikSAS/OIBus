@@ -15,6 +15,7 @@ import type { NorthSettings } from '../../shared/model/connector/north-settings.
 import type { OIBusSouthType, SouthConnectorManifest } from '../../shared/model/connector/south-manifest.model';
 import type { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
 import type { HistoryQueryMetrics, OIBusConnectionTestResult } from '../../shared/model/domain/engine.model';
+import { DEFAULT_NORTH_CACHE_QUEUE_LIMITS } from '../../shared/model/domain/engine.model';
 import type { HistoryQueryItemSearchParam } from '../../shared/model/domain/history-query.model';
 import type { PresentedServerIdentity, ServerIdentity, ServerTrustState } from '../../shared/model/domain/server-identity.model';
 import type { SouthConnectorItemTestingSettings } from '../../shared/model/domain/south-connector.model';
@@ -559,7 +560,8 @@ export default class HistoryQueryService {
           enabled: false,
           type: historyQuery.northType,
           settings: historyQuery.northSettings,
-          caching: historyQuery.caching,
+          // A history query caches its content directly, without the queue of a north
+          caching: { ...historyQuery.caching, throttling: { ...historyQuery.caching.throttling, ...DEFAULT_NORTH_CACHE_QUEUE_LIMITS } },
           transformers: [],
           createdBy: historyQuery.createdBy,
           updatedBy: historyQuery.updatedBy,
