@@ -161,10 +161,14 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
 - **Check the command line of OIBus**, in its service or Docker command. The options turning something on or off
   (`--ignoreIpFilters`, `--ignoreRemoteUpdate`, `--ignoreRemoteConfig`, `--version`, `--reset-password`) are on when
   given alone or with `true`, `1`, `yes` or `y`, and off with `false`, `0`, `no` or `n`: `--ignoreIpFilters false`
-  turned the IP filters off, and another value, or an option given twice, now stops the launcher with an error. A data
-  folder given as `--config=<relative path>` was looked for in the `binaries` folder: it is now looked for from the
-  folder the launcher runs in, as with `--config <relative path>`. A command line keeping `--reset-password`, which did
-  nothing, now resets the password of the admin user and does not start OIBus.
+  turned the IP filters off, and another value, or an option given twice, now stops the launcher with an error. A
+  command line keeping `--reset-password`, which did nothing, now resets the password of the admin user and does not
+  start OIBus.
+- **Check where the data folder of OIBus is**, when the launcher is started without `--config` or with
+  `--config=<relative path>`: OIBus kept its data in the `binaries` folder of the launcher, while the launcher backed up
+  the folder it runs in when updating OIBus. OIBus now uses the data folder of the launcher (the folder it runs in, or
+  the relative path from it): move the content of the data folder there before upgrading, or start the launcher with the
+  `--config` of the folder holding it.
 - **Plan the first start of a large cache**: on its first start, OIBus imports the data waiting in the cache of each
   North connector into its new database, in about 4 minutes per million cached contents. A North connector starts
   sending once its cache is imported.

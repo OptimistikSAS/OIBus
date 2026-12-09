@@ -47,13 +47,16 @@ describe('replaceConfigArgumentWithAbsolutePath', () => {
     assert.ok(result.includes('--launcherVersion'));
   });
 
-  it('does not modify args when --config is not present', () => {
-    const args = ['node', 'script.js', '--other', 'value'];
-    const absolutePath = '/absolute/path/to/data-folder';
-    const result = replaceConfigArgumentWithAbsolutePath(args, absolutePath);
-
-    assert.ok(result.includes('--launcherVersion'));
-    assert.ok(!result.includes('--config'));
+  it('gives the data folder of the launcher when --config is not present', () => {
+    assert.deepStrictEqual(replaceConfigArgumentWithAbsolutePath(['script.js', '--other', 'value'], '/absolute/data'), [
+      'script.js',
+      '--other',
+      'value',
+      '--config',
+      '/absolute/data',
+      '--launcherVersion',
+      version
+    ]);
   });
 
   it('replaces the path of --config=', () => {
@@ -81,6 +84,18 @@ describe('replaceConfigArgumentWithAbsolutePath', () => {
       '/absolute/data',
       '--launcherVersion',
       version
+    ]);
+  });
+
+  it('gives the data folder of the launcher when --config only follows --', () => {
+    assert.deepStrictEqual(replaceConfigArgumentWithAbsolutePath(['--', '--config', 'other'], '/absolute/data'), [
+      '--config',
+      '/absolute/data',
+      '--launcherVersion',
+      version,
+      '--',
+      '--config',
+      'other'
     ]);
   });
 
