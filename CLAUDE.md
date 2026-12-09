@@ -256,7 +256,7 @@ coverage improves.
   to CommonJS. ESM-only packages can be imported normally: Node loads them with `require()` (unless they use top-level
   `await`). Specs get their `require` as is (`const nodeRequire = require;`), never through `import.meta`. Load a module
   lazily with `require()`, never a dynamic `import()`: tsc keeps it as is, and the binary built by pkg cannot run it
-  (enforced by ESLint outside specs).
+  (enforced by ESLint, except in the backend specs).
 
 ---
 
