@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import { DateTime } from 'luxon';
@@ -839,9 +840,9 @@ describe('SouthSFTP', () => {
     it('should test item with the content of the most recent matching file to transform', async () => {
       sftpClient.list.mock.mockImplementation(async () => [
         { name: 'old.csv', modifyTime: 1000 } as FileInfo,
-        { name: 'recent.csv', modifyTime: 2000 } as FileInfo
+        { name: 'recent.csv', modifyTime: 2000, size: 3 } as FileInfo
       ]);
-      sftpClient.get.mock.mockImplementation((async () => Buffer.from('a;b')) as never);
+      sftpClient.createReadStream.mock.mockImplementation((() => Readable.from([Buffer.from('a;b')])) as never);
 
       const result = await south.testItem(configuration.items[0], {
         ...testData.south.itemTestingSettings,
@@ -849,7 +850,34 @@ describe('SouthSFTP', () => {
       });
 
       assert.deepStrictEqual(result.result, { type: 'file', filePath: 'recent.csv', filename: 'recent.csv', content: 'a;b' });
-      assert.strictEqual(sftpClient.get.mock.calls[0].arguments[0], `${configuration.items[0].settings.remoteFolder}/recent.csv`);
+      assert.strictEqual(result.truncated, undefined);
+      assert.strictEqual(
+        sftpClient.createReadStream.mock.calls[0].arguments[0],
+        `${configuration.items[0].settings.remoteFolder}/recent.csv`
+      );
+    });
+
+    it('should test item with the start of a large file to transform, and stop reading it', async () => {
+      const size = 3 * realUtils.MAX_DISPLAYED_FILE_SIZE;
+      sftpClient.list.mock.mockImplementation(async () => [{ name: 'large.csv', modifyTime: 2000, size } as FileInfo]);
+      const stream = Readable.from(
+        (function* () {
+          for (let read = 0; read < size; read += 64 * 1024) {
+            yield Buffer.alloc(64 * 1024, 'a');
+          }
+        })()
+      );
+      sftpClient.createReadStream.mock.mockImplementation((() => stream) as never);
+
+      const result = await south.testItem(configuration.items[0], {
+        ...testData.south.itemTestingSettings,
+        transformer: { transformerId: 'transformerId', options: {} }
+      });
+
+      assert.ok(result.result.type === 'file');
+      assert.strictEqual(result.result.content, 'a'.repeat(realUtils.MAX_DISPLAYED_FILE_SIZE));
+      assert.deepStrictEqual(result.truncated, { size: realUtils.MAX_DISPLAYED_FILE_SIZE, totalSize: size });
+      assert.strictEqual(stream.destroyed, true);
     });
 
     it('should throw when no file matches to transform', async () => {

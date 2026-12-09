@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import { DateTime } from 'luxon';
@@ -221,7 +222,7 @@ describe('SouthFolderScanner', () => {
         mtimeMs: filePath.endsWith('file2.csv') ? 1600000000000 : 1500000000000,
         size: 512
       }));
-      const readFile = mock.method(fs, 'readFile', async () => 'a;b');
+      const open = mock.method(fs, 'open', async () => ({ createReadStream: () => Readable.from([Buffer.from('a;b')]) }));
 
       const result = await south.testItem(configuration.items[0], {
         history: undefined,
@@ -229,10 +230,33 @@ describe('SouthFolderScanner', () => {
       });
 
       assert.deepStrictEqual(result.result, { type: 'file', filePath: 'file2.csv', filename: 'file2.csv', content: 'a;b' });
-      assert.deepStrictEqual(readFile.mock.calls[0].arguments, [
-        path.join(path.resolve(configuration.settings.inputFolder), 'file2.csv'),
-        'utf-8'
-      ]);
+      assert.strictEqual(result.truncated, undefined);
+      assert.deepStrictEqual(open.mock.calls[0].arguments, [path.join(path.resolve(configuration.settings.inputFolder), 'file2.csv')]);
+    });
+
+    it('should return the start of a large file to transform, and stop reading it', async () => {
+      const size = 3 * realUtils.MAX_DISPLAYED_FILE_SIZE;
+      mock.method(fs, 'readdir', async () => ['file1.csv']);
+      // The input folder is checked with stat too
+      mock.method(fs, 'stat', async () => ({ isDirectory: () => true, mtimeMs: 1600000000000, size }));
+      const stream = Readable.from(
+        (function* () {
+          for (let read = 0; read < size; read += 64 * 1024) {
+            yield Buffer.alloc(64 * 1024, 'a');
+          }
+        })()
+      );
+      mock.method(fs, 'open', async () => ({ createReadStream: () => stream }));
+
+      const result = await south.testItem(configuration.items[0], {
+        history: undefined,
+        transformer: { transformerId: 'transformerId', options: {} }
+      });
+
+      assert.ok(result.result.type === 'file');
+      assert.strictEqual(result.result.content, 'a'.repeat(realUtils.MAX_DISPLAYED_FILE_SIZE));
+      assert.deepStrictEqual(result.truncated, { size: realUtils.MAX_DISPLAYED_FILE_SIZE, totalSize: size });
+      assert.strictEqual(stream.destroyed, true);
     });
 
     it('should throw when no file matches the regex to transform', async () => {

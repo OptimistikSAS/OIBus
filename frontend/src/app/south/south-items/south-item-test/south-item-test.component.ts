@@ -42,6 +42,7 @@ import {
   PipelineActionsDirective,
   TransformerTestResultComponent
 } from '../../../shared/transformer-test-result/transformer-test-result.component';
+import { TruncatedFileNoticeComponent } from '../../../shared/truncated-file-notice/truncated-file-notice.component';
 
 /** A transformer available to run against the test item, with its configured (default) options. */
 interface TransformerChoice {
@@ -80,7 +81,8 @@ type TestingSettingsForm = FormGroup<{
     TranslatePipe,
     OIBusObjectFormControlComponent,
     TransformerTestResultComponent,
-    PipelineActionsDirective
+    PipelineActionsDirective,
+    TruncatedFileNoticeComponent
   ]
 })
 class SouthItemTestComponent {

@@ -805,7 +805,8 @@ export default class SouthService {
           )
         : null,
       connectionDuration: queryResult.connectionDuration,
-      queryDuration: queryResult.queryDuration
+      queryDuration: queryResult.queryDuration,
+      ...(queryResult.truncated && { truncated: queryResult.truncated })
     };
   }
 

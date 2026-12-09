@@ -963,6 +963,28 @@ describe('South Service', () => {
     assert.strictEqual(transformerService.runTransformer.mock.calls.length, 0);
   });
 
+  it('should return the truncation of the raw file', async () => {
+    const rawContent = { type: 'file', content: 'raw' } as OIBusContent;
+    const truncated = { size: 3, totalSize: 3_000_000 };
+    mockedSouth1.testItem.mock.mockImplementationOnce(async () => ({
+      result: rawContent,
+      connectionDuration: 12,
+      queryDuration: 34,
+      truncated
+    }));
+
+    const result = await service.testItem(
+      testData.south.list[0].id,
+      testData.south.command.type,
+      testData.south.itemCommand.name,
+      testData.south.command.settings,
+      testData.south.itemCommand.settings,
+      { history: undefined }
+    );
+
+    assert.deepStrictEqual(result, { raw: rawContent, transformed: null, connectionDuration: 12, queryDuration: 34, truncated });
+  });
+
   it('should start an explore session', async () => {
     mock.method(mockedSouth1, 'hasExplore', () => true);
     mockedSouth1.explore.mock.mockImplementation(async () => [{ id: 'n1', name: 'N1', metadata: { type: 'Object' }, hasChildren: true }]);

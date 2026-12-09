@@ -39,6 +39,7 @@ import {
   PipelineActionsDirective,
   TransformerTestResultComponent
 } from '../../../shared/transformer-test-result/transformer-test-result.component';
+import { TruncatedFileNoticeComponent } from '../../../shared/truncated-file-notice/truncated-file-notice.component';
 
 /** Where the "from a source item" input pulls values from (or `none` for paste-only sources). */
 export type TransformerTestItemSource =
@@ -72,6 +73,7 @@ interface TestItem {
     TransformerTestResultComponent,
     PipelineActionsDirective,
     DateRangeSelectorComponent,
+    TruncatedFileNoticeComponent,
     ...OI_TYPEAHEAD_DIRECTIVES
   ]
 })

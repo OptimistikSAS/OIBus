@@ -2761,6 +2761,17 @@ describe('OIAnalytics Command service with no commands and without update', () =
     ]);
   });
 
+  it('should complete the test item command of a file the South read truncated', () => {
+    complete({ ...testResult({ type: 'file', content: 'start' }), truncated: { size: 5, totalSize: 3_000_000 } });
+    // 'été' is 3 characters, 5 bytes
+    complete({ ...testResult({ type: 'file', content: 'été' }), truncated: { size: 5, totalSize: null } });
+
+    assert.deepStrictEqual(completedResults(), [
+      completedResult({ type: 'file', content: 'start', truncated: true, totalSize: 3_000_000 }),
+      completedResult({ type: 'file', content: 'été', truncated: true, totalSize: 5 })
+    ]);
+  });
+
   it('should properly convert to DTO without audit fields', () => {
     for (const command of commands) {
       const { createdBy: _createdBy, updatedBy: _updatedBy, createdAt: _createdAt, updatedAt: _updatedAt, ...expected } = command;

@@ -51,6 +51,7 @@ import type {
   SouthSQLiteSettings
 } from '../connector/south-settings.model';
 import type {
+  FileTruncation,
   SouthCachingStrategy,
   SouthCachingThresholdType,
   SouthConnectorExploreEntry,
@@ -1289,6 +1290,8 @@ export interface SouthConnectorItemTestResult {
   transformed: OIBusContent | null;
   connectionDuration: number;
   queryDuration: number;
+  /** Set when the raw file is truncated, from its first bytes only: `transformed` is the output of this start of the file */
+  truncated?: FileTruncation;
 }
 
 /**

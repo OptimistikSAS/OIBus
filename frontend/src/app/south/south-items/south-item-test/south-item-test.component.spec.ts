@@ -70,6 +70,7 @@ class SouthItemTestComponentTester {
   readonly outdatedNotice = this.root.getByCss('#outdated-result');
   readonly runAgainButton = this.root.getByRole('button', { name: 'Run again' });
   readonly resultBlock = this.root.getByCss('.test-result');
+  readonly truncatedNotice = this.root.getByCss('#truncated-result');
 
   constructor(options: TesterOptions = {}) {
     this.fixture.componentRef.setInput('type', options.type ?? 'south');
@@ -204,6 +205,24 @@ describe('SouthItemTestComponent', () => {
     // the button joins the result, on the row of the choice of the panes (here without a transformer, so without that choice)
     await expect.element(tester.result.getByCss('#test-item')).toHaveTextContent('Run test');
     await expect.element(tester.result.getByCss('#pipeline-panes')).not.toBeInTheDocument();
+  });
+
+  test('should tell that a large file is tested from its start only', async () => {
+    const tester = new SouthItemTestComponentTester();
+    await tester.testButton.click();
+    await expect.element(tester.result).toBeInTheDocument();
+    await expect.element(tester.truncatedNotice).not.toBeInTheDocument();
+
+    const raw = { type: 'file' as const, filename: 'large.csv', content: 'a;b' };
+    southConnectorService.testItem.mockReturnValue(
+      of({ ...testResult, raw, truncated: { size: 1024 * 1024, totalSize: 3 * 1024 * 1024 } })
+    );
+    await tester.testButton.click();
+    await expect.element(tester.truncatedNotice).toHaveTextContent('Only the start of the file is read and tested: 1.0 / 3.0 MB');
+
+    southConnectorService.testItem.mockReturnValue(of({ ...testResult, raw, truncated: { size: 1024 * 1024, totalSize: null } }));
+    await tester.testButton.click();
+    await expect.element(tester.truncatedNotice).toHaveTextContent('Only the start of the file is read and tested: 1024.0 kB');
   });
 
   test('should place the button next to the choice of the panes when testing through a transformer', async () => {

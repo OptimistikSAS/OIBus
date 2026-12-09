@@ -1705,7 +1705,9 @@
         "no-values": "Il n'y a aucune valeur à afficher"
       },
       "result-outdated": "L'élément ou les paramètres du test ont changé depuis ce test",
-      "run-again": "Relancer"
+      "run-again": "Relancer",
+      "truncated": "Seul le début du fichier est lu et testé : {{ sizes }}",
+      "truncated-unknown-size": "Seul le début du fichier est lu et testé : {{ size }}"
     },
     "type": "Type",
     "created-by": "Créé par",

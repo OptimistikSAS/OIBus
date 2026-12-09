@@ -1,0 +1,10 @@
+@let truncated = truncation();
+<div class="alert alert-info d-flex align-items-center gap-2 py-1 px-2 mb-1" id="truncated-result" role="status">
+  <span class="fa-solid fa-scissors" aria-hidden="true"></span>
+  @if (truncated.totalSize !== null) {
+    <!-- Both sizes in the unit of the larger one: 1.0 / 3.0 MB -->
+    <span>{{ 'south.test-item.truncated' | translate: { sizes: [truncated.size, truncated.totalSize] | fileSize } }}</span>
+  } @else {
+    <span>{{ 'south.test-item.truncated-unknown-size' | translate: { size: truncated.size | fileSize } }}</span>
+  }
+</div>
