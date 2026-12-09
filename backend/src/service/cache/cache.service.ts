@@ -19,6 +19,7 @@ import type {
   DataFolderType,
   FileCacheContent
 } from '../../../shared/model/domain/engine.model';
+import { MAX_CACHE_SEARCH_RESULTS, MAX_CACHE_SEARCH_TOTAL } from '../../../shared/model/domain/engine.model';
 import type { ScopeType } from '../../../shared/model/domain/logs.model';
 
 import type { CacheContentToSend, CacheSizeEvents } from '../../model/cache.service.model';
@@ -692,17 +693,24 @@ export default class CacheService {
 
   async searchCacheContent(searchParams: CacheSearchParam): Promise<Omit<CacheSearchResult, 'metrics'>> {
     await this.waitCacheUpdateTasks();
+    const requested = searchParams.maxNumberOfFilesReturned;
     const search = {
       nameContains: searchParams.nameContains || null,
       createdFrom: parseInstant(searchParams.start),
       createdTo: parseInstant(searchParams.end),
-      limit: searchParams.maxNumberOfFilesReturned || 0
+      // Capped whatever the request asks: the rows are read synchronously, and sent and shown at once
+      limit: requested > 0 ? Math.min(Math.floor(requested), MAX_CACHE_SEARCH_RESULTS) : MAX_CACHE_SEARCH_RESULTS
     };
     return {
       searchDate: DateTime.now().toUTC().toISO(),
       cache: this.store.search('cache', search).map(toCacheContent),
       error: this.store.search('error', search).map(toCacheContent),
-      archive: this.store.search('archive', search).map(toCacheContent)
+      archive: this.store.search('archive', search).map(toCacheContent),
+      totals: {
+        cache: this.store.countSearch('cache', search, MAX_CACHE_SEARCH_TOTAL),
+        error: this.store.countSearch('error', search, MAX_CACHE_SEARCH_TOTAL),
+        archive: this.store.countSearch('archive', search, MAX_CACHE_SEARCH_TOTAL)
+      }
     };
   }
 

@@ -66,7 +66,9 @@ class TestComponent {
         transformerId: null
       }
     ],
-    archive: []
+    archive: [],
+    // the search matched 2,500 contents in cache but returned 1, and stopped counting those in error
+    totals: { cache: 2500, error: 100_000, archive: 0 }
   };
   readonly state = new ObservableState();
   readonly updateCommands = signal<Array<{ type: 'north' | 'history'; id: string; updateCommand: CacheContentUpdateCommand }>>([]);
@@ -117,6 +119,19 @@ describe('CacheExploreComponent', () => {
     await expect.element(tester.folderTitle('archive')).toMatchTextContent(/^Archive folder200 B/);
     await expect.element(tester.dirtyWarning).not.toBeInTheDocument();
     await expect.element(tester.saveButton).not.toBeInTheDocument();
+  });
+
+  test('should say how many contents of each folder are not shown', async () => {
+    await expect
+      .element(tester.cache.getByCss('#not-shown'))
+      .toHaveTextContent('2,499 more recent contents match the search but are not shown. Narrow the search to see them.');
+    await expect.element(tester.error.getByCss('#not-shown')).toMatchTextContent(/^99,999\+ more recent contents/);
+    await expect.element(tester.archive.getByCss('#not-shown')).not.toBeInTheDocument();
+
+    // the contents not shown stay in their folder whatever is moved here
+    await tester.cache.getByRole('button', { name: 'Archive content' }).click();
+    await expect.element(tester.cache.getByCss('#not-shown')).toMatchTextContent(/^2,499 more recent contents/);
+    await expect.element(tester.archive.getByCss('#not-shown')).not.toBeInTheDocument();
   });
 
   test('should emit a view command', async () => {

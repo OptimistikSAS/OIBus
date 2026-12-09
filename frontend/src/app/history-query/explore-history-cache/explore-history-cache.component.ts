@@ -8,7 +8,7 @@ import { DateTime } from 'luxon';
 import { of, switchMap, tap } from 'rxjs';
 
 import { Instant } from '@oibus/shared/common/types';
-import { CacheContentUpdateCommand, CacheSearchResult, DataFolderType } from '@oibus/shared/domain/engine.model';
+import { CacheContentUpdateCommand, CacheSearchResult, DataFolderType, MAX_CACHE_SEARCH_RESULTS } from '@oibus/shared/domain/engine.model';
 import { HistoryQueryStatus } from '@oibus/shared/domain/history-query.model';
 
 import { transformerName } from '../../north/north-summary';
@@ -72,12 +72,13 @@ export class ExploreHistoryCacheComponent {
   );
   readonly statusIcon = (status: HistoryQueryStatus) => HISTORY_QUERY_STATUS_ICONS[status];
 
+  readonly maxNumberOfFiles = MAX_CACHE_SEARCH_RESULTS;
   readonly form = this.fb.group(
     {
       start: [DateTime.now().minus({ hour: 1 }).set({ second: 0, millisecond: 0 }).toUTC().toISO() as Instant, Validators.required],
       end: [DateTime.now().set({ second: 0, millisecond: 0 }).toUTC().toISO() as Instant, Validators.required],
       nameContains: [''],
-      maxNumberOfFilesReturned: [1000 as number, [Validators.required, Validators.min(0)]]
+      maxNumberOfFilesReturned: [1000 as number, [Validators.required, Validators.min(1), Validators.max(MAX_CACHE_SEARCH_RESULTS)]]
     },
     {
       validators: [ascendingDates]

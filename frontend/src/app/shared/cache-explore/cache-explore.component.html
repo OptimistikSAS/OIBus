@@ -33,6 +33,8 @@
   [transformerNames]="transformerNames()"
   [cacheContentFiles]="localResult().cache"
   [size]="localResult().metrics.currentCacheSize"
+  [notShown]="notShown().cache"
+  [notShownAtLeast]="notShownAtLeast().cache"
   (operation)="handleOperation($event)"
   [state]="state()"
 />
@@ -42,6 +44,8 @@
   [transformerNames]="transformerNames()"
   [cacheContentFiles]="localResult().error"
   [size]="localResult().metrics.currentErrorSize"
+  [notShown]="notShown().error"
+  [notShownAtLeast]="notShownAtLeast().error"
   (operation)="handleOperation($event)"
   [state]="state()"
 />
@@ -51,6 +55,8 @@
   [transformerNames]="transformerNames()"
   [cacheContentFiles]="localResult().archive"
   [size]="localResult().metrics.currentArchiveSize"
+  [notShown]="notShown().archive"
+  [notShownAtLeast]="notShownAtLeast().archive"
   (operation)="handleOperation($event)"
   [state]="state()"
 />

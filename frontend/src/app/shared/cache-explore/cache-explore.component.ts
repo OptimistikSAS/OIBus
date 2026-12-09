@@ -5,7 +5,7 @@ import { TranslateDirective } from '@ngx-translate/core';
 import { switchMap } from 'rxjs';
 
 import { CacheOperation } from '@oibus/shared/api/engine.model';
-import { CacheContentUpdateCommand, CacheSearchResult, DataFolderType } from '@oibus/shared/domain/engine.model';
+import { CacheContentUpdateCommand, CacheSearchResult, DataFolderType, MAX_CACHE_SEARCH_TOTAL } from '@oibus/shared/domain/engine.model';
 
 import { DatetimePipe } from '../datetime.pipe';
 import { ObservableState } from '../save-button/save-button.component';
@@ -39,6 +39,25 @@ export class CacheExploreComponent {
   }>();
 
   protected readonly isPending = toSignal(toObservable(this.state).pipe(switchMap(state => state.isPending)), { initialValue: false });
+
+  // The contents of each folder the search matched beyond its limit: they stay where they are whatever is moved or removed here
+  readonly notShown = computed<Record<DataFolderType, number>>(() => {
+    const result = this.cacheContent();
+    return {
+      cache: Math.max(result.totals.cache - result.cache.length, 0),
+      error: Math.max(result.totals.error - result.error.length, 0),
+      archive: Math.max(result.totals.archive - result.archive.length, 0)
+    };
+  });
+  // The totals stop counting at a maximum: the contents not shown are at least as many
+  readonly notShownAtLeast = computed<Record<DataFolderType, boolean>>(() => {
+    const totals = this.cacheContent().totals;
+    return {
+      cache: totals.cache >= MAX_CACHE_SEARCH_TOTAL,
+      error: totals.error >= MAX_CACHE_SEARCH_TOTAL,
+      archive: totals.archive >= MAX_CACHE_SEARCH_TOTAL
+    };
+  });
 
   readonly localResult = linkedSignal<CacheSearchResult>(() => this.cacheContent());
 
