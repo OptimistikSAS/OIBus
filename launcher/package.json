@@ -38,6 +38,7 @@
     "minimist": "1.2.8"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@types/better-sqlite3": "9.6.0",
     "@types/minimist": "1.2.5",
     "@types/node": "26.6.11",

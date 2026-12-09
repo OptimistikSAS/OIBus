@@ -85,6 +85,10 @@ export default [
         }
       ],
       'no-case-declarations': 'off',
+      // An error thrown from a catch puts the message of the caught one (or its translation, as for BACnet and Modbus
+      // errors) in its own message, and getErrorMessage() appends the message of an error's cause: attaching the caught
+      // error as cause would repeat its message. Keep the caught message in the message of the error thrown instead
+      'preserve-caught-error': 'off',
       'no-console': [
         'error',
         {
