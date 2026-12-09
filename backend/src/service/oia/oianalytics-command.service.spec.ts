@@ -70,6 +70,7 @@ import type {
   OIBusUpdateEngineGeneralCommand,
   OIBusUpdateEngineLoggerCommand,
   OIBusUpdateEngineProxyCommand,
+  OIBusUpdateEngineTransformationCommand,
   OIBusUpdateEngineWebServerCommand,
   OIBusUpdateHistoryCacheContentCommand,
   OIBusUpdateHistoryQueryCommand,
@@ -460,6 +461,11 @@ const executionCases = (): Array<ExecutionCase> => {
     type: 'update-engine-logger',
     commandContent: testData.engine.loggerCommand
   });
+  const updateEngineTransformationCommand = buildCommand<OIBusUpdateEngineTransformationCommand>({
+    id: 'updateEngineTransformationId',
+    type: 'update-engine-transformation',
+    commandContent: testData.engine.transformationCommand
+  });
   const createCertificateCommand = buildCommand<OIBusCreateCertificateCommand>({
     id: 'createCertificateId',
     type: 'create-certificate',
@@ -600,6 +606,12 @@ const executionCases = (): Array<ExecutionCase> => {
       calls: () => oIBusService.updateEngineLogger.mock.calls,
       args: [testData.engine.loggerCommand, 'oianalytics'],
       result: 'Engine logger settings updated successfully'
+    },
+    {
+      command: updateEngineTransformationCommand,
+      calls: () => oIBusService.updateEngineTransformation.mock.calls,
+      args: [testData.engine.transformationCommand, 'oianalytics'],
+      result: 'Engine transformation settings updated successfully'
     },
     // scan modes
     {

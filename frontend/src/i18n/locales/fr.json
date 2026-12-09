@@ -2966,6 +2966,7 @@
       "update-engine-web-server": "Mettre à jour les paramètres du serveur Web du moteur",
       "update-engine-proxy": "Mettre à jour les paramètres de proxy du moteur",
       "update-engine-logger": "Mettre à jour les paramètres de journalisation du moteur",
+      "update-engine-transformation": "Mettre à jour les paramètres de transformation du moteur",
       "import-configuration": "Importer la configuration",
       "open-interactive-session": "Ouvrir une session interactive",
       "dump-memory": "Dump mémoire",

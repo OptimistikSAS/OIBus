@@ -3,6 +3,7 @@ import type {
   EngineGeneralCommandDTO,
   EngineLoggerCommandDTO,
   EngineProxyCommandDTO,
+  EngineTransformationCommandDTO,
   EngineWebServerCommandDTO
 } from '../../shared/model/api/engine.model';
 import type { HistoryQueryCommandDTO, HistoryQueryItemCommandDTO } from '../../shared/model/api/history-query.model';
@@ -69,6 +70,11 @@ export interface OIBusUpdateEngineProxyCommand extends BaseOIBusCommand {
 export interface OIBusUpdateEngineLoggerCommand extends BaseOIBusCommand {
   type: 'update-engine-logger';
   commandContent: EngineLoggerCommandDTO;
+}
+
+export interface OIBusUpdateEngineTransformationCommand extends BaseOIBusCommand {
+  type: 'update-engine-transformation';
+  commandContent: EngineTransformationCommandDTO;
 }
 
 export interface OIBusImportConfigurationCommand extends BaseOIBusCommand {
@@ -387,6 +393,7 @@ export type OIBusCommand =
   | OIBusUpdateEngineWebServerCommand
   | OIBusUpdateEngineProxyCommand
   | OIBusUpdateEngineLoggerCommand
+  | OIBusUpdateEngineTransformationCommand
   | OIBusImportConfigurationCommand
   | OIBusOpenInteractiveSessionCommand
   | OIBusDumpMemoryCommand

@@ -2234,7 +2234,7 @@ describe('Entity migration v4.0.0: reworkRegistrationPermissions', () => {
 
     const columns = (await columnNames(db, 'registrations')).filter(column => column.startsWith('command_'));
     assert.deepStrictEqual(columns.sort(), ['command_refresh_interval', 'command_retry_interval']);
-    assert.strictEqual(Object.keys(commands).length, 52);
+    assert.strictEqual(Object.keys(commands).length, 53);
     assert.ok(
       Object.entries(commands).every(([type, allowed]) => allowed === (['dump-memory', 'retrieve-logs-database'].includes(type) ? 0 : 1))
     );

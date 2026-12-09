@@ -3,6 +3,7 @@ import type {
   EngineGeneralCommandDTO,
   EngineLoggerCommandDTO,
   EngineProxyCommandDTO,
+  EngineTransformationCommandDTO,
   EngineWebServerCommandDTO
 } from '../api/engine.model';
 import type { HistoryQueryCommandDTO, HistoryQueryItemCommandDTO } from '../api/history-query.model';
@@ -34,6 +35,7 @@ export const OIBUS_COMMAND_TYPES = [
   'update-engine-web-server',
   'update-engine-proxy',
   'update-engine-logger',
+  'update-engine-transformation',
   'import-configuration',
   'open-interactive-session',
   'dump-memory',
@@ -101,6 +103,7 @@ export const COMMAND_REQUIRED_PERMISSIONS: Readonly<Record<OIBusCommandType, Rea
   'update-engine-general': ['configureEngine'],
   'update-engine-proxy': ['configureEngine'],
   'update-engine-logger': ['configureEngine'],
+  'update-engine-transformation': ['configureEngine'],
   'create-scan-mode': ['configureDataFlow'],
   'update-scan-mode': ['configureDataFlow'],
   'delete-scan-mode': ['configureDataFlow'],
@@ -317,6 +320,21 @@ export interface OIBusUpdateEngineLoggerCommandDTO extends BaseOIBusCommandDTO {
    * The content of the command, including the logging parameters.
    */
   commandContent: EngineLoggerCommandDTO;
+}
+
+/**
+ * Command DTO for updating only the transformation settings: the memory and concurrency limits of the transformations.
+ */
+export interface OIBusUpdateEngineTransformationCommandDTO extends BaseOIBusCommandDTO {
+  /**
+   * The type of the command.
+   */
+  type: 'update-engine-transformation';
+
+  /**
+   * The content of the command, including the transformation settings.
+   */
+  commandContent: EngineTransformationCommandDTO;
 }
 
 /**
@@ -1456,6 +1474,7 @@ export type OIBusCommandDTO =
   | OIBusUpdateEngineWebServerCommandDTO
   | OIBusUpdateEngineProxyCommandDTO
   | OIBusUpdateEngineLoggerCommandDTO
+  | OIBusUpdateEngineTransformationCommandDTO
   | OIBusImportConfigurationCommandDTO
   | OIBusOpenInteractiveSessionCommandDTO
   | OIBusDumpMemoryCommandDTO

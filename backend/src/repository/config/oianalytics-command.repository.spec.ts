@@ -51,6 +51,7 @@ import type {
   OIAnalyticsFetchUpdateEngineGeneralCommandDTO,
   OIAnalyticsFetchUpdateEngineLoggerCommandDTO,
   OIAnalyticsFetchUpdateEngineProxyCommandDTO,
+  OIAnalyticsFetchUpdateEngineTransformationCommandDTO,
   OIAnalyticsFetchUpdateEngineWebServerCommandDTO,
   OIAnalyticsFetchUpdateHistoryCacheContentCommandDTO,
   OIAnalyticsFetchUpdateHistoryQueryCommandDTO,
@@ -271,6 +272,28 @@ describe('OIAnalyticsCommandRepository', () => {
         loki: { level: 'info', interval: 60, address: '', username: '', password: '' },
         oia: { level: 'info', interval: 60 }
       } as never
+    };
+    repository.create(command);
+
+    assert.deepStrictEqual(stripAuditFields(repository.findById(command.id)), {
+      id: command.id,
+      type: command.type,
+      status: 'RETRIEVED',
+      ack: false,
+      targetVersion: command.targetVersion,
+      retrievedDate: testData.constants.dates.FAKE_NOW,
+      completedDate: null,
+      result: null,
+      commandContent: command.commandContent
+    });
+  });
+
+  it('should create an update engine transformation command', () => {
+    const command: OIAnalyticsFetchUpdateEngineTransformationCommandDTO = {
+      id: 'transformation-command-id',
+      type: 'update-engine-transformation',
+      targetVersion: testData.oIAnalytics.commands.oIAnalyticsList[1].targetVersion,
+      commandContent: testData.engine.transformationCommand
     };
     repository.create(command);
 
