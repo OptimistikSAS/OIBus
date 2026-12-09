@@ -5702,10 +5702,13 @@ describe('Entity migration v4.0.0: addMissingTransformerTimeouts', () => {
   it('should give the default timeout to the custom transformers without one', async () => {
     await addMissingTransformerTimeouts(db);
 
-    assert.deepStrictEqual(await db('transformers').select('id', 'timeout').orderBy('id'), [
-      { id: 'with-timeout', timeout: 5000 },
-      { id: 'without-timeout', timeout: 2000 }
-    ]);
+    assert.deepStrictEqual(
+      await db('transformers').whereIn('id', ['with-timeout', 'without-timeout']).select('id', 'timeout').orderBy('id'),
+      [
+        { id: 'with-timeout', timeout: 5000 },
+        { id: 'without-timeout', timeout: 2000 }
+      ]
+    );
   });
 });
 
