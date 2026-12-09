@@ -90,7 +90,7 @@ export default class CleanupService {
     // Scan all 3 main folders for orphaned sub-folders
     for (const mainFolder of [FOLDERS.CACHE, FOLDERS.ERROR, FOLDERS.ARCHIVE]) {
       const rootPath = path.join(this.dataFolder, mainFolder);
-      let entries: Array<string> = [];
+      let entries: Array<string>;
 
       try {
         entries = (await fs.readdir(rootPath)).filter(f => !f.endsWith('.db') && !f.endsWith('.db-shm') && !f.endsWith('.db-wal'));

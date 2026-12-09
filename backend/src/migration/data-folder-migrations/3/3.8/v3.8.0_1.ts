@@ -28,7 +28,7 @@ const CACHE_FOLDER_PATH = path.resolve(DATA_FOLDER_PATH, 'cache');
  * changed in 3.8 too), so any south opcua/ trees are removed alongside their parent.
  */
 export async function up(_knex: Knex): Promise<void> {
-  let cacheFolders: Array<string> = [];
+  let cacheFolders: Array<string>;
   try {
     cacheFolders = await fs.readdir(CACHE_FOLDER_PATH);
   } catch (error: unknown) {

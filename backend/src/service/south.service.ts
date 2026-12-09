@@ -835,7 +835,7 @@ export default class SouthService {
     // saveItemsLastValues/getItemCachedValue), kept separate from the legacy value/tracked_instant
     // columns used by the pre-existing "show a raw last value in the UI" mechanism on other
     // direct-query connectors — read from whichever mechanism this south type actually populates.
-    let itemLastValue: SouthItemLastValue | null = null;
+    let itemLastValue: SouthItemLastValue | null;
     if (IOT_FAMILY_SOUTH_TYPES.includes(southConnector.type)) {
       const cachedValue = this.southCacheRepository.getItemCachedValue(southId, itemId);
       itemLastValue = cachedValue

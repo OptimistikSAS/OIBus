@@ -41,7 +41,7 @@ export async function up(knex: Knex): Promise<void> {
   let converted = 0;
   for (const root of ['cache', 'error', 'archive']) {
     const rootPath = path.resolve(DATA_FOLDER_PATH, root);
-    let folders: Array<string> = [];
+    let folders: Array<string>;
     try {
       folders = await fs.readdir(rootPath);
     } catch {
