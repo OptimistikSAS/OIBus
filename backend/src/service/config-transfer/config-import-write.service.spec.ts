@@ -416,6 +416,31 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
     });
   });
 
+  it('imports the transformation settings', async () => {
+    const envelope = cloneEnvelope();
+    const transformation = {
+      largeFileSize: 8,
+      maxConcurrentLargeFiles: 1,
+      maxConcurrentCustomTransformers: 2,
+      customTransformerMemory: 128
+    };
+    envelope.config.engine.settings.transformation = transformation;
+
+    await service.importConfiguration(envelope, importerId());
+
+    assert.deepStrictEqual(engineRepository.get()!.transformation, transformation);
+  });
+
+  it('keeps the local transformation settings when the configuration has none', async () => {
+    const beforeEngine = engineRepository.get()!;
+    const envelope = cloneEnvelope();
+    delete envelope.config.engine.settings.transformation;
+
+    await service.importConfiguration(envelope, importerId());
+
+    assert.deepStrictEqual(engineRepository.get()!.transformation, beforeEngine.transformation);
+  });
+
   it('imports the https settings disabled, and redirects to http when the local web server served https', async () => {
     const local = engineRepository.get()!;
     engineRepository.updateWebServer(

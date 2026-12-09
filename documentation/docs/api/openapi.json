@@ -50411,6 +50411,43 @@
 				"type": "object",
 				"additionalProperties": false
 			},
+			"EngineTransformationSettings": {
+				"description": "Settings of the engine bounding the memory and the concurrency of the transformations, shared by every North and\nhistory query. A change applies without restart: to the transformations starting next, the running ones finishing with\nthe previous settings.",
+				"properties": {
+					"largeFileSize": {
+						"type": "number",
+						"format": "double",
+						"description": "The size from which a file on disk is a large file, in MiB: the transformers read a whole file in memory, so at most\n`maxConcurrentLargeFiles` large files are transformed at once.",
+						"example": 16
+					},
+					"maxConcurrentLargeFiles": {
+						"type": "number",
+						"format": "double",
+						"description": "The most large files transformed at once, by all the Norths and history queries.",
+						"example": 2
+					},
+					"maxConcurrentCustomTransformers": {
+						"type": "number",
+						"format": "double",
+						"description": "The most custom transformers running at once, by all the Norths and history queries, each one in a sandbox of\n`customTransformerMemory`: the others wait their turn.",
+						"example": 3
+					},
+					"customTransformerMemory": {
+						"type": "number",
+						"format": "double",
+						"description": "The memory of the sandbox of a custom transformer run, in MiB: a run needing more fails. It must be at least twice\nthe largest content a custom transformer accepts (`maxInputSize`).",
+						"example": 256
+					}
+				},
+				"required": [
+					"largeFileSize",
+					"maxConcurrentLargeFiles",
+					"maxConcurrentCustomTransformers",
+					"customTransformerMemory"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
 			"EngineSettingsDTO": {
 				"description": "Engine settings Data Transfer Object.\nRepresents the configuration settings for the engine.",
 				"properties": {
@@ -50520,6 +50557,10 @@
 						],
 						"type": "object",
 						"description": "Web server settings."
+					},
+					"transformation": {
+						"$ref": "#/components/schemas/EngineTransformationSettings",
+						"description": "The memory and concurrency limits of the transformations, shared by every North and history query."
 					},
 					"proxyServer": {
 						"properties": {
@@ -50798,6 +50839,7 @@
 					"metricsRetentionDuration",
 					"general",
 					"webServer",
+					"transformation",
 					"proxyServer",
 					"logger"
 				],
@@ -50847,6 +50889,43 @@
 				"type": "object",
 				"additionalProperties": false
 			},
+			"EngineTransformationCommandDTO": {
+				"description": "Engine transformation command Data Transfer Object.\nUsed as the request body for updating only the memory and concurrency limits of the transformations (see\n`EngineTransformationSettings`).",
+				"properties": {
+					"largeFileSize": {
+						"type": "number",
+						"format": "double",
+						"description": "The size from which a file on disk is a large file, in MiB.",
+						"example": 16
+					},
+					"maxConcurrentLargeFiles": {
+						"type": "number",
+						"format": "double",
+						"description": "The most large files transformed at once, by all the Norths and history queries.",
+						"example": 2
+					},
+					"maxConcurrentCustomTransformers": {
+						"type": "number",
+						"format": "double",
+						"description": "The most custom transformers running at once, by all the Norths and history queries.",
+						"example": 3
+					},
+					"customTransformerMemory": {
+						"type": "number",
+						"format": "double",
+						"description": "The memory of the sandbox of a custom transformer run, in MiB. It must be at least twice the largest content a custom\ntransformer accepts (`maxInputSize`).",
+						"example": 256
+					}
+				},
+				"required": [
+					"largeFileSize",
+					"maxConcurrentLargeFiles",
+					"maxConcurrentCustomTransformers",
+					"customTransformerMemory"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
 			"EngineSettingsCommandDTO": {
 				"description": "Engine settings command Data Transfer Object.\nUsed as the request body for updating engine settings.",
 				"properties": {
@@ -50855,6 +50934,10 @@
 					},
 					"webServer": {
 						"$ref": "#/components/schemas/EngineWebServerCommandDTO"
+					},
+					"transformation": {
+						"$ref": "#/components/schemas/EngineTransformationCommandDTO",
+						"description": "The memory and concurrency limits of the transformations. When omitted (callers predating these settings), the\ncurrent ones are kept."
 					},
 					"proxyServer": {
 						"$ref": "#/components/schemas/EngineProxyCommandDTO"
@@ -52850,6 +52933,7 @@
 					"transformer",
 					"engine_general",
 					"engine_web_server",
+					"engine_transformation",
 					"engine_proxy_server",
 					"engine_logging",
 					"oianalytics_registration"
@@ -59502,6 +59586,33 @@
 						"application/json": {
 							"schema": {
 								"$ref": "#/components/schemas/EngineWebServerCommandDTO"
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/engine/transformation": {
+			"put": {
+				"operationId": "UpdateEngineTransformation",
+				"responses": {
+					"200": {
+						"description": "Engine transformation settings updated successfully"
+					}
+				},
+				"description": "Updates only the memory and concurrency limits of the transformations, shared by every North and history query. They\napply to the transformations starting next, without restart.",
+				"summary": "Update transformation settings",
+				"tags": [
+					"Engine"
+				],
+				"security": [],
+				"parameters": [],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/EngineTransformationCommandDTO"
 							}
 						}
 					}

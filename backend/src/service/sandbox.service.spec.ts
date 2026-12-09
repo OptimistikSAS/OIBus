@@ -4,6 +4,8 @@ import { after, afterEach, before, beforeEach, describe, it, mock } from 'node:t
 
 import type ivm from 'isolated-vm';
 
+import { DEFAULT_TRANSFORMATION_SETTINGS } from '../../shared/model/domain/engine.model';
+
 import type { CacheMetadataSource } from '../model/engine.model';
 import type { CustomTransformer } from '../model/transformer.model';
 import PinoLogger from '../tests/__mocks__/service/logger/logger.mock';
@@ -11,9 +13,11 @@ import { createMock, type Mocked, mockModule, reloadModule } from '../tests/util
 import type SandboxServiceClass from './sandbox.service';
 // The real singleton, loaded before any mock with the real luxon/jsonpath-plus/papaparse files: production code
 // always reaches it through a module mocked in its own spec, so it is exercised only by the last suite below.
-import { LONG_WAIT_MS, MAX_CONCURRENT_RUNS, sandboxService as realSandboxService } from './sandbox.service';
+import { LONG_WAIT_MS, sandboxService as realSandboxService } from './sandbox.service';
 
 const nodeRequire = require;
+// The custom transformers running at once by default
+const MAX_CONCURRENT_RUNS = DEFAULT_TRANSFORMATION_SETTINGS.maxConcurrentCustomTransformers;
 
 // Mocked module exports: the same objects for the whole file
 const utilsExports = {
@@ -25,11 +29,11 @@ const utilsExports = {
 // Isolate with Object.assign
 const isolatedVmExports = { __esModule: true, default: { Isolate: mockIsolateClass(() => createMock<ivm.Isolate>()) } };
 
-// A mocked Isolate class: `new ivm.Isolate()` returns the mock built by `createIsolate`
-function mockIsolateClass(createIsolate: () => Mocked<ivm.Isolate>) {
+// A mocked Isolate class: `new ivm.Isolate(options)` returns the mock built by `createIsolate`
+function mockIsolateClass(createIsolate: (options?: ivm.IsolateOptions) => Mocked<ivm.Isolate>) {
   return Object.assign(
-    function Isolate() {
-      return createIsolate();
+    function Isolate(options?: ivm.IsolateOptions) {
+      return createIsolate(options);
     },
     { createSnapshot: () => ({}) }
   );
@@ -684,21 +688,23 @@ describe('SandboxService - failing createContext', () => {
 describe('SandboxService - concurrent runs', () => {
   let SandboxService: typeof SandboxServiceClass;
   let sandboxService: SandboxServiceClass;
-  // The pending createContext() of each isolate created, in order
+  // The pending createContext() of each isolate created, in order, and the options of each isolate
   let createContexts: Array<{ reject: (error: Error) => void }>;
+  let isolateOptions: Array<ivm.IsolateOptions | undefined>;
 
   const flush = () => new Promise(resolve => setImmediate(resolve));
 
   before(() => {
     Object.assign(isolatedVmExports.default, {
-      Isolate: mockIsolateClass(() =>
-        createMock<ivm.Isolate>({
+      Isolate: mockIsolateClass(options => {
+        isolateOptions.push(options);
+        return createMock<ivm.Isolate>({
           createContext: () => new Promise((_resolve, reject) => createContexts.push({ reject })),
           isDisposed: false,
           cpuTime: BigInt(0),
           getHeapStatisticsSync: () => ({ used_heap_size: 0 })
-        })
-      )
+        });
+      })
     });
     mockModule(nodeRequire, 'isolated-vm', isolatedVmExports);
     SandboxService = reloadModule<{ default: typeof SandboxServiceClass }>(nodeRequire, './sandbox.service').default;
@@ -706,6 +712,7 @@ describe('SandboxService - concurrent runs', () => {
 
   beforeEach(() => {
     createContexts = [];
+    isolateOptions = [];
     sandboxService = new SandboxService();
   });
 
@@ -743,6 +750,69 @@ describe('SandboxService - concurrent runs', () => {
     assert.strictEqual(createContexts.length, 2 * MAX_CONCURRENT_RUNS + 2);
     createContexts.slice(MAX_CONCURRENT_RUNS + 2).forEach(createContext => createContext.reject(new Error('failure')));
     await Promise.all(nextRuns);
+  });
+
+  it('should start with the default limits', () => {
+    assert.strictEqual(sandboxService.maxConcurrentRuns, DEFAULT_TRANSFORMATION_SETTINGS.maxConcurrentCustomTransformers);
+    assert.strictEqual(sandboxService.memoryLimit, DEFAULT_TRANSFORMATION_SETTINGS.customTransformerMemory);
+  });
+
+  it('should give each isolate the memory set, from the next run on', async () => {
+    const first = assert.rejects(sandboxService.execute('', source, 'first.txt', buildTransformer(`function transform() {}`), {}, logger));
+    await flush();
+    sandboxService.setLimits(MAX_CONCURRENT_RUNS, 64);
+    const second = assert.rejects(
+      sandboxService.execute('', source, 'second.txt', buildTransformer(`function transform() {}`), {}, logger)
+    );
+    await flush();
+
+    assert.deepStrictEqual(
+      isolateOptions.map(options => options?.memoryLimit),
+      [DEFAULT_TRANSFORMATION_SETTINGS.customTransformerMemory, 64]
+    );
+    createContexts.forEach(createContext => createContext.reject(new Error('failure')));
+    await Promise.all([first, second]);
+  });
+
+  it('should run as many transforms at once as set, a higher number starting the runs waiting at once', async () => {
+    sandboxService.setLimits(1, 256);
+    const runs = Array.from({ length: 3 }, (_, i) =>
+      assert.rejects(sandboxService.execute('', source, `file-${i}.txt`, buildTransformer(`function transform() {}`), {}, logger))
+    );
+    await flush();
+    assert.strictEqual(createContexts.length, 1);
+
+    sandboxService.setLimits(2, 256);
+    await flush();
+    assert.strictEqual(sandboxService.maxConcurrentRuns, 2);
+    assert.strictEqual(createContexts.length, 2);
+
+    createContexts[0].reject(new Error('failure'));
+    await flush();
+    assert.strictEqual(createContexts.length, 3);
+    createContexts.slice(1).forEach(createContext => createContext.reject(new Error('failure')));
+    await Promise.all(runs);
+  });
+
+  it('should let the runs going on finish when the number of runs is lowered', async () => {
+    const runs = Array.from({ length: MAX_CONCURRENT_RUNS + 1 }, (_, i) =>
+      assert.rejects(sandboxService.execute('', source, `file-${i}.txt`, buildTransformer(`function transform() {}`), {}, logger))
+    );
+    await flush();
+    assert.strictEqual(createContexts.length, MAX_CONCURRENT_RUNS);
+
+    sandboxService.setLimits(1, 256);
+    // The runs going on finish, the one waiting starts once a single one is left
+    for (let i = 0; i < MAX_CONCURRENT_RUNS - 1; i++) {
+      createContexts[i].reject(new Error('failure'));
+      await flush();
+      assert.strictEqual(createContexts.length, MAX_CONCURRENT_RUNS);
+    }
+    createContexts[MAX_CONCURRENT_RUNS - 1].reject(new Error('failure'));
+    await flush();
+    assert.strictEqual(createContexts.length, MAX_CONCURRENT_RUNS + 1);
+    createContexts[MAX_CONCURRENT_RUNS].reject(new Error('failure'));
+    await Promise.all(runs);
   });
 
   it('should log a run waiting for long, with the transformers running', async () => {
@@ -790,6 +860,17 @@ describe('SandboxService - concurrent runs', () => {
     createContexts.slice(1).forEach(createContext => createContext.reject(new Error('failure')));
     await Promise.all(runs);
     assert.strictEqual(logger.warn.mock.callCount(), 0);
+  });
+
+  it('should not start a long wait timer for a run getting a free slot', async () => {
+    const setTimeoutMock = mock.method(global, 'setTimeout');
+    const run = assert.rejects(sandboxService.execute('', source, 'file.txt', buildTransformer(`function transform() {}`), {}, logger));
+    await flush();
+    const longWaitTimers = setTimeoutMock.mock.calls.filter(call => call.arguments[1] === LONG_WAIT_MS).length;
+    createContexts[0].reject(new Error('failure'));
+    await run;
+    setTimeoutMock.mock.restore();
+    assert.strictEqual(longWaitTimers, 0);
   });
 });
 

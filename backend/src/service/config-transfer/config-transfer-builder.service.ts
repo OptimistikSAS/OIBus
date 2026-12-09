@@ -202,6 +202,7 @@ export default class ConfigTransferBuilderService {
             maxContentSize: engine.webServer.contentEndpoint.maxContentSize
           }
         },
+        transformation: { ...engine.transformation },
         proxyServer: {
           enabled: engine.proxyServer.enabled,
           port: engine.proxyServer.port,

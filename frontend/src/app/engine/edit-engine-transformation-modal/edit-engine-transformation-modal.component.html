@@ -1,0 +1,78 @@
+<div class="modal-header">
+  <h4 class="modal-title" translate="engine.transformation-settings.title"></h4>
+  <button type="button" class="btn-close" [attr.aria-label]="'common.close' | translate" (click)="cancel()"></button>
+</div>
+<div class="modal-body">
+  <form id="engine-transformation-form" [formGroup]="form" (ngSubmit)="save()">
+    <p class="form-text" translate="engine.transformation-settings.hint"></p>
+    <div class="row">
+      <div class="col-6">
+        <div class="form-group">
+          <label class="form-label" for="large-file-size" translate="engine.transformation-settings.large-file-size"></label>
+          <div class="input-group">
+            <input formControlName="largeFileSize" type="number" id="large-file-size" class="form-control" />
+            <span class="input-group-text" translate="common.unit.MiB"></span>
+          </div>
+          <val-errors controlName="largeFileSize" />
+        </div>
+      </div>
+      <div class="col-6">
+        <div class="form-group">
+          <label
+            class="form-label"
+            for="max-concurrent-large-files"
+            translate="engine.transformation-settings.max-concurrent-large-files"
+          ></label>
+          <input formControlName="maxConcurrentLargeFiles" type="number" id="max-concurrent-large-files" class="form-control" />
+          <val-errors controlName="maxConcurrentLargeFiles" />
+        </div>
+      </div>
+    </div>
+    <div class="form-text mb-3" translate="engine.transformation-settings.large-file-hint"></div>
+    <div class="row">
+      <div class="col-6">
+        <div class="form-group">
+          <label
+            class="form-label"
+            for="max-concurrent-custom-transformers"
+            translate="engine.transformation-settings.max-concurrent-custom-transformers"
+          ></label>
+          <input
+            formControlName="maxConcurrentCustomTransformers"
+            type="number"
+            id="max-concurrent-custom-transformers"
+            class="form-control"
+          />
+          <val-errors controlName="maxConcurrentCustomTransformers" />
+        </div>
+      </div>
+      <div class="col-6">
+        <div class="form-group">
+          <label
+            class="form-label"
+            for="custom-transformer-memory"
+            translate="engine.transformation-settings.custom-transformer-memory"
+          ></label>
+          <div class="input-group">
+            <input formControlName="customTransformerMemory" type="number" id="custom-transformer-memory" class="form-control" />
+            <span class="input-group-text" translate="common.unit.MiB"></span>
+          </div>
+          <val-errors controlName="customTransformerMemory" />
+        </div>
+      </div>
+    </div>
+    <div class="form-text" translate="engine.transformation-settings.custom-transformer-hint"></div>
+  </form>
+</div>
+<div class="modal-footer">
+  <div class="btn-group">
+    <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-transformation-button"></button>
+    <button
+      type="submit"
+      form="engine-transformation-form"
+      class="btn btn-primary"
+      translate="common.save"
+      id="save-transformation-button"
+    ></button>
+  </div>
+</div>

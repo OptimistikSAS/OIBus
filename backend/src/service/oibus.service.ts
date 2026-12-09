@@ -17,6 +17,7 @@ import type {
   EngineSettingsCommandDTO,
   EngineSettingsDTO,
   EngineSettingsUpdateResultDTO,
+  EngineTransformationCommandDTO,
   EngineWebServerCommandDTO,
   HomeMetrics,
   OIBusInfo
@@ -52,12 +53,19 @@ import {
   engineLoggerSchema,
   engineProxySchema,
   engineSchema,
+  engineTransformationSchema,
   engineWebServerSchema
 } from '../web-server/controllers/validators/oibus-validation-schema';
 import ProxyServer, { testUpstreamProxyConnection, toUpstreamProxyTrust } from '../web-server/proxy-server';
 import type CertificateService from './certificate.service';
 import { encryptionService } from './encryption.service';
-import { toEngineLoggerCommand, toEngineProxyCommand, toEngineSettingsCommand, toEngineWebServerCommand } from './engine-command.utils';
+import {
+  toEngineLoggerCommand,
+  toEngineProxyCommand,
+  toEngineSettingsCommand,
+  toEngineTransformationCommand,
+  toEngineWebServerCommand
+} from './engine-command.utils';
 import type HistoryQueryService from './history-query.service';
 import { loggerService } from './logger/logger.service';
 import type NorthService from './north.service';
@@ -67,6 +75,7 @@ import type { TrustCertificate } from './oia/oianalytics-registration.service';
 import type { StoreTrustSettings } from './server-trust.utils';
 import { testConnectionWithServerIdentity, trustFormIdentityInStore } from './server-trust.utils';
 import type SouthService from './south.service';
+import { applyTransformationSettings } from './transformer.service';
 import type UserService from './user.service';
 import { AddressAllowList, getOIBusInfo } from './utils';
 import { assertTlsCredentials } from './utils-certificate';
@@ -163,6 +172,7 @@ export default class OIBusService {
     this.logger.info('Starting OIBus...');
 
     await this.createWebServerCertificateIfMissing();
+    applyTransformationSettings(this.getEngineSettings().transformation);
     await this.engine.start(this.northService.list(), this.southService.list(), this.historyQueryService.list());
 
     const settings = this.getEngineSettings();
@@ -261,6 +271,7 @@ export default class OIBusService {
 
     this.engineRepository.update(engineCommand, updatedBy);
     const settings = this.getEngineSettings();
+    applyTransformationSettings(settings.transformation);
 
     if (
       JSON.stringify(oldEngineSettings.logger) !== JSON.stringify(settings.logger) ||
@@ -305,6 +316,16 @@ export default class OIBusService {
     const result = this.restartWebServerIfChanged(oldEngineSettings.webServer, this.getEngineSettings().webServer);
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
     return result;
+  }
+
+  /**
+   * The new limits apply to the transformations starting next, without restart
+   */
+  async updateEngineTransformation(command: EngineTransformationCommandDTO, updatedBy: string): Promise<void> {
+    await this.validator.validate(engineTransformationSchema, command);
+    this.engineRepository.updateTransformation(toEngineTransformationCommand(command), updatedBy);
+    applyTransformationSettings(this.getEngineSettings().transformation);
+    this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
   }
 
   /**
@@ -808,6 +829,7 @@ export const toEngineSettingsDTO = (engineSettings: EngineSettings, getUserInfo:
         maxContentSize: engineSettings.webServer.contentEndpoint.maxContentSize
       }
     },
+    transformation: { ...engineSettings.transformation },
     proxyServer: {
       enabled: engineSettings.proxyServer.enabled,
       port: engineSettings.proxyServer.port,

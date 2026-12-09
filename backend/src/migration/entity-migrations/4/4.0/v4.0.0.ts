@@ -164,7 +164,8 @@ export const STEPS: Array<(knex: Knex) => Promise<void>> = [
   replaceMaxNumberOfLogsByLogRetention,
   addUserTheme,
   addMissingTransformerTimeouts,
-  addContentEndpointLimits
+  addContentEndpointLimits,
+  addTransformationLimits
 ];
 
 export async function up(knex: Knex): Promise<void> {
@@ -185,6 +186,12 @@ export async function up(knex: Knex): Promise<void> {
  * is enabled.
  */
 export async function down(knex: Knex): Promise<void> {
+  await dropColumns(knex, ENGINES_TABLE, [
+    'transformation_large_file_size',
+    'transformation_max_concurrent_large_files',
+    'transformation_max_concurrent_custom_transformers',
+    'transformation_custom_transformer_memory'
+  ]);
   await dropColumns(knex, ENGINES_TABLE, ['content_endpoint_max_file_size', 'content_endpoint_max_content_size']);
   await knex.schema.alterTable(REGISTRATIONS_TABLE, table => {
     table.boolean('accept_unauthorized').defaultTo(false);
@@ -2508,6 +2515,20 @@ export async function addContentEndpointLimits(knex: Knex): Promise<void> {
   await knex.schema.alterTable(ENGINES_TABLE, t => {
     t.integer('content_endpoint_max_file_size').notNullable().defaultTo(1024);
     t.integer('content_endpoint_max_content_size').notNullable().defaultTo(20);
+  });
+}
+
+/**
+ * The memory and concurrency limits of the transformations, shared by every North and history query, become settings of
+ * the engine, starting with the values they had: a file on disk of 16 MiB or more is a large file, 2 large files are
+ * transformed at once, 3 custom transformers run at once, each in a sandbox of 256 MiB.
+ */
+export async function addTransformationLimits(knex: Knex): Promise<void> {
+  await knex.schema.alterTable(ENGINES_TABLE, t => {
+    t.integer('transformation_large_file_size').notNullable().defaultTo(16);
+    t.integer('transformation_max_concurrent_large_files').notNullable().defaultTo(2);
+    t.integer('transformation_max_concurrent_custom_transformers').notNullable().defaultTo(3);
+    t.integer('transformation_custom_transformer_memory').notNullable().defaultTo(256);
   });
 }
 
