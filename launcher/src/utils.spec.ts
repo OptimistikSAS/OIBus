@@ -9,6 +9,7 @@ import {
   delay,
   filesExists,
   parseBooleanOption,
+  parseCommandLineOptions,
   removeLauncherOnlyArguments,
   replaceConfigArgumentWithAbsolutePath
 } from './utils';
@@ -202,6 +203,40 @@ describe('filesExists', () => {
     const exists = await filesExists(dirPath);
 
     assert.strictEqual(exists, true);
+  });
+});
+
+describe('parseCommandLineOptions', () => {
+  it('reads the options with a value, with an = and alone', () => {
+    assert.deepStrictEqual(
+      parseCommandLineOptions(['--config', './data', '--reset-password=true', '--version', '--other', 'value']),
+      new Map<string, string | true>([
+        ['config', './data'],
+        ['reset-password', 'true'],
+        ['version', true],
+        ['other', 'value']
+      ])
+    );
+  });
+
+  it('does not take the next option as the value of an option', () => {
+    assert.deepStrictEqual(
+      parseCommandLineOptions(['--reset-password', '--config', '2024']),
+      new Map<string, string | true>([
+        ['reset-password', true],
+        ['config', '2024']
+      ])
+    );
+  });
+
+  it('keeps the value after the first =, leaves out the other arguments and keeps the last of a repeated option', () => {
+    assert.deepStrictEqual(
+      parseCommandLineOptions(['positional', '--config=a=b', '-x', '--config=c', '--empty=']),
+      new Map<string, string | true>([
+        ['config', 'c'],
+        ['empty', '']
+      ])
+    );
   });
 });
 

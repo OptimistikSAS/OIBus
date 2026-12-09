@@ -103,6 +103,47 @@ describe('launcher index (main)', () => {
     assert.ok(infoCall, 'should log the success message');
   });
 
+  it('resets the admin user when --reset-password is given alone, as documented', async () => {
+    process.argv = ['node', 'index.js', '--reset-password', '--config', './my-data'];
+
+    await load();
+
+    assert.strictEqual(userRepositoryConstructorArg, path.resolve('./my-data', 'oibus.db'));
+    assert.strictEqual(resetAdminMock.mock.calls.length, 1);
+    assert.strictEqual(launcherConstructorArgs, null);
+  });
+
+  it('starts the Launcher when --reset-password is given with false', async () => {
+    process.argv = ['node', 'index.js', '--reset-password', 'false'];
+
+    await load();
+
+    assert.strictEqual(resetAdminMock.mock.calls.length, 0);
+    assert.strictEqual(launcherStartMock.mock.calls.length, 1);
+  });
+
+  it('reads --version alone, with true and with false', async () => {
+    for (const [args, expected] of [
+      [['--version'], true],
+      [['--version', 'true', '--config', './my-data'], true],
+      [['--version', 'false'], false]
+    ] as const) {
+      process.argv = ['node', 'index.js', ...args];
+
+      await load();
+
+      assert.strictEqual(launcherConstructorArgs![4], expected, args.join(' '));
+    }
+  });
+
+  it('keeps the default config directory when --config is given without a value', async () => {
+    process.argv = ['node', 'index.js', '--config', '--version'];
+
+    await load();
+
+    assert.strictEqual(launcherConstructorArgs![3], path.resolve('./'));
+  });
+
   it('logs an error and sets exitCode=1 when resetAdmin fails', async () => {
     resetAdminMock.mock.mockImplementation(() => Promise.reject(new Error('db is locked')));
     process.argv = ['node', 'index.js', '--reset-password=true'];

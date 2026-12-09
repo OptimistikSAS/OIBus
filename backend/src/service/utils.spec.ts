@@ -31,7 +31,6 @@ const realYazl: typeof import('yazl') = nodeRequire('yazl');
 
 // Module-level mock exports for third-party modules: the SUT keeps a reference to these objects,
 // so their functions are replaced in beforeEach rather than the objects themselves
-const minimistExports = mock.fn((): Record<string, unknown> => ({}));
 const csvExports = {
   unparse: mock.fn((_data?: unknown, _config?: unknown): string => 'csv content'),
   parse: papaparse.parse
@@ -87,7 +86,6 @@ describe('Service utils', () => {
   let logger: PinoLogger;
 
   before(() => {
-    mockModule(nodeRequire, 'minimist', minimistExports);
     mockModule(nodeRequire, 'papaparse', csvExports);
     mockModule(nodeRequire, 'yazl', yazlExports);
 
@@ -106,20 +104,57 @@ describe('Service utils', () => {
     mock.restoreAll();
   });
 
+  describe('parseCommandLineOptions', () => {
+    it('should read the options with a value, with an = and alone', () => {
+      assert.deepStrictEqual(
+        utils.parseCommandLineOptions(['--config', './data', '--launcherVersion=3.10.0', '--ignoreIpFilters', '--version', 'true']),
+        new Map<string, string | true>([
+          ['config', './data'],
+          ['launcherVersion', '3.10.0'],
+          ['ignoreIpFilters', true],
+          ['version', 'true']
+        ])
+      );
+    });
+
+    it('should not take the next option as the value of an option', () => {
+      assert.deepStrictEqual(
+        utils.parseCommandLineOptions(['--ignoreIpFilters', '--config', '2024']),
+        new Map<string, string | true>([
+          ['ignoreIpFilters', true],
+          ['config', '2024']
+        ])
+      );
+    });
+
+    it('should keep the value after the first =, leave out the other arguments and keep the last of a repeated option', () => {
+      assert.deepStrictEqual(
+        utils.parseCommandLineOptions(['positional', '--config=a=b', '-x', '--config=c', '--empty=']),
+        new Map<string, string | true>([
+          ['config', 'c'],
+          ['empty', '']
+        ])
+      );
+    });
+  });
+
   describe('getCommandLineArguments', () => {
+    const argv = process.argv;
     let consoleSpy: Mock<typeof console.info>;
 
     beforeEach(() => {
       consoleSpy = mock.method(console, 'info', () => undefined);
     });
 
+    afterEach(() => {
+      process.argv = argv;
+    });
+
     it('should parse command line arguments without args', () => {
-      minimistExports.mock.mockImplementation(() => ({}));
+      process.argv = ['node', 'oibus'];
       const result = utils.getCommandLineArguments();
 
-      assert.strictEqual(consoleSpy.mock.calls.length >= 1, true);
-      const infoArg = consoleSpy.mock.calls[0].arguments[0] as string;
-      assert.strictEqual(infoArg.includes('OIBus starting with the following arguments:'), true);
+      assert.deepStrictEqual(consoleSpy.mock.calls[0].arguments, ['OIBus starting with the following arguments: {}']);
       assert.deepStrictEqual(result, {
         version: false,
         configFile: path.resolve('./'),
@@ -131,27 +166,51 @@ describe('Service utils', () => {
     });
 
     it('should parse command line arguments with args', () => {
-      minimistExports.mock.mockImplementation(() => ({
-        version: true,
-        config: 'myConfig.json',
-        ignoreIpFilters: true,
-        ignoreRemoteUpdate: true,
-        ignoreRemoteConfig: true,
-        launcherVersion: '3.5.0'
-      }));
+      process.argv = [
+        'node',
+        'oibus',
+        '--config',
+        'myConfig',
+        '--version',
+        'true',
+        '--ignoreIpFilters',
+        '--ignoreRemoteUpdate=yes',
+        '--ignoreRemoteConfig',
+        '1',
+        '--launcherVersion',
+        '3.10.0'
+      ];
       const result = utils.getCommandLineArguments();
 
-      assert.strictEqual(consoleSpy.mock.calls.length >= 1, true);
-      const infoArg = consoleSpy.mock.calls[0].arguments[0] as string;
-      assert.strictEqual(infoArg.includes('OIBus starting with the following arguments:'), true);
+      assert.deepStrictEqual(consoleSpy.mock.calls[0].arguments, [
+        'OIBus starting with the following arguments: {"config":"myConfig","version":"true","ignoreIpFilters":true,' +
+          '"ignoreRemoteUpdate":"yes","ignoreRemoteConfig":"1","launcherVersion":"3.10.0"}'
+      ]);
       assert.deepStrictEqual(result, {
         version: true,
-        configFile: path.resolve('myConfig.json'),
+        configFile: path.resolve('myConfig'),
         ignoreIpFilters: true,
         ignoreRemoteUpdate: true,
         ignoreRemoteConfig: true,
-        launcherVersion: '3.5.0'
+        launcherVersion: '3.10.0'
       });
+    });
+
+    it('should turn off the options given with false', () => {
+      process.argv = ['node', 'oibus', '--ignoreIpFilters', 'false', '--ignoreRemoteUpdate=no', '--version', 'FALSE'];
+      const result = utils.getCommandLineArguments();
+
+      assert.strictEqual(result.ignoreIpFilters, false);
+      assert.strictEqual(result.ignoreRemoteUpdate, false);
+      assert.strictEqual(result.version, false);
+    });
+
+    it('should keep the default of a text option given alone, and read a number as text', () => {
+      process.argv = ['node', 'oibus', '--launcherVersion', '--config', '2024'];
+      const result = utils.getCommandLineArguments();
+
+      assert.strictEqual(result.launcherVersion, '3.4.0');
+      assert.strictEqual(result.configFile, path.resolve('2024'));
     });
   });
 

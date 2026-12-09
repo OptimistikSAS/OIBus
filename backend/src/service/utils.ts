@@ -10,7 +10,6 @@ import { pipeline } from 'node:stream/promises';
 import { CronTime } from 'cron';
 import cronstrue from 'cronstrue';
 import { DateTime } from 'luxon';
-import minimist from 'minimist';
 import csv from 'papaparse';
 import yauzl from 'yauzl';
 import yazl from 'yazl';
@@ -36,27 +35,50 @@ import type { SouthConnectorItemEntity, SouthItemGroupEntity, SouthItemGroupEnti
 import { NotFoundError, OIBusValidationError } from '../model/types';
 
 /**
- * Get config file from console arguments
- * @returns {Object} - the config file and version argument
+ * The options of a command line: `--name value`, `--name=value`, or `--name` alone, which is `true`. The argument after an
+ * option is its value unless it is another option. The other arguments are left out, and the last of a repeated option wins.
+ */
+export const parseCommandLineOptions = (args: Array<string>): Map<string, string | true> => {
+  const options = new Map<string, string | true>();
+  for (let index = 0; index < args.length; index++) {
+    const argument = args[index];
+    if (!argument.startsWith('--')) {
+      continue;
+    }
+    const separator = argument.indexOf('=');
+    if (separator !== -1) {
+      options.set(argument.slice(2, separator), argument.slice(separator + 1));
+    } else if (index + 1 < args.length && !args[index + 1].startsWith('--')) {
+      options.set(argument.slice(2), args[index + 1]);
+      index++;
+    } else {
+      options.set(argument.slice(2), true);
+    }
+  }
+  return options;
+};
+
+/** Whether a command line option is on: given alone, or with `true`, `1`, `yes` or `y` */
+const isOptionEnabled = (value: string | true | undefined): boolean =>
+  value === true || ['true', '1', 'yes', 'y'].includes(value?.toLowerCase() ?? '');
+
+/**
+ * The options OIBus is started with (the launcher adds `--launcherVersion`)
  */
 export const getCommandLineArguments = () => {
-  const args = minimist(process.argv.slice(2));
-  console.info(`OIBus starting with the following arguments: ${JSON.stringify(args)}`);
-  const {
-    config = './',
-    version = false,
-    ignoreIpFilters = false,
-    ignoreRemoteUpdate = false,
-    ignoreRemoteConfig = false,
-    launcherVersion = '3.4.0'
-  } = args;
+  const options = parseCommandLineOptions(process.argv.slice(2));
+  console.info(`OIBus starting with the following arguments: ${JSON.stringify(Object.fromEntries(options))}`);
+  const textOption = (name: string, defaultValue: string): string => {
+    const value = options.get(name);
+    return typeof value === 'string' ? value : defaultValue;
+  };
   return {
-    configFile: path.resolve(config),
-    version,
-    ignoreIpFilters: Boolean(ignoreIpFilters),
-    ignoreRemoteUpdate: Boolean(ignoreRemoteUpdate),
-    ignoreRemoteConfig: Boolean(ignoreRemoteConfig),
-    launcherVersion
+    configFile: path.resolve(textOption('config', './')),
+    version: isOptionEnabled(options.get('version')),
+    ignoreIpFilters: isOptionEnabled(options.get('ignoreIpFilters')),
+    ignoreRemoteUpdate: isOptionEnabled(options.get('ignoreRemoteUpdate')),
+    ignoreRemoteConfig: isOptionEnabled(options.get('ignoreRemoteConfig')),
+    launcherVersion: textOption('launcherVersion', '3.4.0')
   };
 };
 

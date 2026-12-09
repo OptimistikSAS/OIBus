@@ -39,6 +39,30 @@ export const removeLauncherOnlyArguments = (args: Array<string>): Array<string> 
 };
 
 /**
+ * The options of a command line: `--name value`, `--name=value`, or `--name` alone, which is `true`. The argument after an
+ * option is its value unless it is another option. The other arguments are left out, and the last of a repeated option wins.
+ */
+export const parseCommandLineOptions = (args: Array<string>): Map<string, string | true> => {
+  const options = new Map<string, string | true>();
+  for (let index = 0; index < args.length; index++) {
+    const argument = args[index];
+    if (!argument.startsWith('--')) {
+      continue;
+    }
+    const separator = argument.indexOf('=');
+    if (separator !== -1) {
+      options.set(argument.slice(2, separator), argument.slice(separator + 1));
+    } else if (index + 1 < args.length && !args[index + 1].startsWith('--')) {
+      options.set(argument.slice(2), args[index + 1]);
+      index++;
+    } else {
+      options.set(argument.slice(2), true);
+    }
+  }
+  return options;
+};
+
+/**
  * Parse a boolean option from various input types
  */
 export const parseBooleanOption = (value: unknown): boolean => {
