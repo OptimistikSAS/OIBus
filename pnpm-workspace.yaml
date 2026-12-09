@@ -16,6 +16,11 @@ sharedWorkspaceLockfile: false
 # `pnpm install` in a project installs that project only, like npm; `pnpm -r install` installs them all
 recursiveInstall: false
 
+# pnpm only installs versions published at least a day ago (minimumReleaseAge); the @oibus packages (the Windows
+# drivers) are published by Optimistik, so a new release can be used right away
+minimumReleaseAgeExclude:
+  - '@oibus/*'
+
 # Dependencies allowed to run their install scripts; any other is skipped
 allowBuilds:
   # native modules bundled into the binaries: use the prebuilt binary, or compile it when there is none
