@@ -1,4 +1,9 @@
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { Readable } from 'node:stream';
 import type { PeerCertificate } from 'node:tls';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
@@ -96,6 +101,9 @@ describe('SouthRestAPI connector', () => {
   let addContentCallback: Mock<ConstructorParameters<typeof SouthRestClass>[1]>;
   let HTTPRequest: Mock<(url: URL, options?: ReqOptions) => Promise<ReqResponse>>;
   let certificateService: Mocked<CertificateService>;
+  // A real cache folder: the files downloaded by the connector are written in its tmp folder
+  let cacheFolder: string;
+  let tmpFolder: string;
 
   const httpRequestExports: Record<string, unknown> = { HTTPRequest: undefined };
 
@@ -126,7 +134,10 @@ describe('SouthRestAPI connector', () => {
     SouthRest = reloadModule<{ default: typeof SouthRestClass }>(nodeRequire, './south-rest').default;
   });
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    cacheFolder = await fs.mkdtemp(path.join(os.tmpdir(), 'oibus-south-rest-'));
+    tmpFolder = path.join(cacheFolder, 'tmp');
+    await fs.mkdir(tmpFolder);
     logger = new PinoLogger();
     addContentCallback = mock.fn(async () => undefined);
     certificateService = createMock<CertificateService>({ getRevocationList: () => ({ findRevoked: () => null }) });
@@ -138,13 +149,14 @@ describe('SouthRestAPI connector', () => {
     south = createSouth(createConfiguration());
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     mock.timers.reset();
     mock.restoreAll();
+    await fs.rm(cacheFolder, { recursive: true, force: true });
   });
 
   const createSouth = (configuration: SouthConnectorEntity<SouthRestSettings, SouthRestItemSettings>) =>
-    new SouthRest(configuration, addContentCallback, createMock<SouthCacheRepository>(), 'cacheFolder', certificateService);
+    new SouthRest(configuration, addContentCallback, createMock<SouthCacheRepository>(), cacheFolder, certificateService);
 
   // Recreates the connector with its settings edited by `edit`, and returns its configuration
   const configure = (edit: (settings: SouthRestSettings) => void) => {
@@ -510,34 +522,60 @@ describe('SouthRestAPI connector', () => {
     assert.strictEqual(result.content, xmlContent);
   });
 
-  it('should handle file downloads (returnType = file)', async () => {
+  it('should download a file to the tmp folder, named after the content disposition (returnType = file)', async () => {
     respondWith(200, 'file', { 'content-disposition': 'attachment; filename="report.pdf"' });
 
     const result = await south.queryData(createItem({ returnType: 'file' }), DATE_1, DATE_2);
 
-    assert.strictEqual(result.filename, '"report.pdf"');
-    assert.strictEqual(result.content, 'file');
-    assert.strictEqual(result.maxInstant, null);
+    // sanitizeFilename is mocked: the real one removes the quotes
+    assert.deepStrictEqual(result, {
+      filename: '"report.pdf"',
+      filePath: path.resolve(tmpFolder, 'random-id'),
+      maxInstant: null
+    });
+    assert.strictEqual(readFileSync(result.filePath!, 'utf8'), 'file');
   });
 
-  it('should handle file downloads (returnType = file) without filename', async () => {
+  it('should download a file named after the item when the content disposition has no filename (returnType = file)', async () => {
     respondWith(200, 'file', { 'content-disposition': 'attachment; file="report.pdf"' });
 
     const result = await south.queryData(createItem({ returnType: 'file' }), DATE_1, DATE_2);
 
     assert.strictEqual(result.filename, 'REST-Test Item-random-id');
-    assert.strictEqual(result.content, 'file');
-    assert.strictEqual(result.maxInstant, null);
+    assert.strictEqual(result.filePath, path.resolve(tmpFolder, 'random-id'));
+    assert.strictEqual(readFileSync(result.filePath!, 'utf8'), 'file');
   });
 
-  it('should handle file downloads (returnType = file) without content disposition', async () => {
+  it('should download a file named after the item without content disposition (returnType = file)', async () => {
     respondWith(200, 'file', {});
 
     const result = await south.queryData(createItem({ returnType: 'file' }), DATE_1, DATE_2);
 
     assert.strictEqual(result.filename, 'REST-Test Item-random-id');
-    assert.strictEqual(result.content, 'file');
-    assert.strictEqual(result.maxInstant, null);
+    assert.strictEqual(readFileSync(result.filePath!, 'utf8'), 'file');
+    assert.strictEqual(result.content, undefined);
+  });
+
+  it('should remove the partially downloaded file when the download fails (returnType = file)', async () => {
+    const response = createMockResponse(200, undefined, { 'content-disposition': 'attachment; filename="report.pdf"' });
+    let sent = false;
+    Object.assign(response, {
+      body: new Readable({
+        read() {
+          if (!sent) {
+            sent = true;
+            this.push(Buffer.from('partial'));
+          } else {
+            this.destroy(new Error('connection reset'));
+          }
+        }
+      })
+    });
+    HTTPRequest.mock.mockImplementation(async () => response);
+
+    await assert.rejects(south.queryData(createItem({ returnType: 'file' }), DATE_1, DATE_2), new Error('connection reset'));
+
+    assert.deepStrictEqual(await fs.readdir(tmpFolder), []);
   });
 
   it('should keep the path of the host in the request URL', async () => {
@@ -669,6 +707,64 @@ describe('SouthRestAPI connector', () => {
     assert.ok(logger.info.mock.calls.some(c => (c.arguments[1] as string).includes('Downloaded file (7 bytes)')));
   });
 
+  it('should cache a binary file byte for byte and remove the downloaded file', async () => {
+    const binary = Buffer.from(Array.from({ length: 256 }, (_, index) => index));
+    respondWith(200, binary.buffer.slice(binary.byteOffset, binary.byteOffset + binary.byteLength) as ArrayBuffer, {
+      'content-disposition': 'attachment; filename=report.pdf',
+      'content-type': 'application/pdf'
+    });
+    let cached: Buffer | undefined;
+    addContentCallback.mock.mockImplementation(async (_southId, content) => {
+      assert.ok(content.type === 'file');
+      cached = readFileSync(content.filePath!);
+    });
+
+    const result = await south.historyQuery([createItem({ returnType: 'file' })], DATE_1, DATE_2);
+
+    assert.strictEqual(addContentCallback.mock.calls.length, 1);
+    const filePath = path.resolve(tmpFolder, 'random-id');
+    assert.deepStrictEqual(addContentCallback.mock.calls[0].arguments[1], { type: 'file', filePath, filename: 'report.pdf' });
+    assert.deepStrictEqual(cached, binary);
+    assert.strictEqual(existsSync(filePath), false);
+    assert.deepStrictEqual(result, { trackedInstant: null, value: null });
+    assert.ok(logger.info.mock.calls.some(c => (c.arguments[1] as string).includes('Downloaded file (256 bytes)')));
+  });
+
+  it('should remove the downloaded file when it cannot be cached', async () => {
+    respondWith(200, 'file', { 'content-disposition': 'attachment; filename=report.pdf' });
+    addContentCallback.mock.mockImplementation(async () => {
+      throw new Error('cache error');
+    });
+
+    await assert.rejects(south.historyQuery([createItem({ returnType: 'file' })], DATE_1, DATE_2), new Error('cache error'));
+
+    assert.deepStrictEqual(await fs.readdir(tmpFolder), []);
+  });
+
+  it('should not cache an empty downloaded file, and remove it', async () => {
+    respondWith(200, '', { 'content-disposition': 'attachment; filename=report.pdf' });
+
+    await south.historyQuery([createItem({ returnType: 'file' })], DATE_1, DATE_2);
+
+    assert.strictEqual(addContentCallback.mock.calls.length, 0);
+    assert.deepStrictEqual(await fs.readdir(tmpFolder), []);
+    assert.ok(logger.debug.mock.calls.some(c => (c.arguments[1] as string).includes('Empty file downloaded')));
+  });
+
+  it('should log the error when the downloaded file cannot be removed', async () => {
+    respondWith(200, 'file', { 'content-disposition': 'attachment; filename=report.pdf' });
+    mock.method(fs, 'rm', async () => {
+      throw new Error('rm error');
+    });
+
+    await south.historyQuery([createItem({ returnType: 'file' })], DATE_1, DATE_2);
+
+    assert.strictEqual(addContentCallback.mock.calls.length, 1);
+    assert.ok(
+      logger.error.mock.calls.some(c => c.arguments[1] === `Error while removing file "${path.resolve(tmpFolder, 'random-id')}": rm error`)
+    );
+  });
+
   it('should update maxInstant across multiple items in historyQuery', async () => {
     const item1 = createItem({
       trackingInstant: { trackInstant: true, jsonPath: '$', dateTimeInput: { type: 'iso-string' } }
@@ -706,6 +802,46 @@ describe('SouthRestAPI connector', () => {
     assert.strictEqual(result.result.filePath, undefined);
     assert.strictEqual(result.connectionDuration, 0);
     assert.strictEqual(result.queryDuration, 25);
+  });
+
+  it('should keep the generated name when the content disposition has an empty filename (returnType = file)', async () => {
+    Object.assign(utilsExports, { sanitizeFilename: mock.fn(realUtils.sanitizeFilename) });
+    respondWith(200, 'file', { 'content-disposition': 'attachment; filename=""' });
+
+    const result = await south.queryData(createItem({ returnType: 'file' }), DATE_1, DATE_2);
+
+    // The real sanitizeFilename also replaces the space of the generated name
+    assert.strictEqual(result.filename, 'REST-Test-Item-random-id');
+  });
+
+  it('should test an item downloading a text file, without writing it on disk', async () => {
+    respondWith(200, 'a;b\n1;2', { 'content-disposition': 'attachment; filename=data.csv' });
+
+    const result = await south.testItem(createItem({ returnType: 'file' }), { history: { startTime: DATE_1, endTime: DATE_2 } });
+
+    assert.deepStrictEqual(result.result, { type: 'file', filename: 'data.csv', content: 'a;b\n1;2' });
+    assert.deepStrictEqual(await fs.readdir(tmpFolder), []);
+  });
+
+  it('should test an item downloading a file when the connector has no tmp folder (not saved yet)', async () => {
+    await fs.rm(tmpFolder, { recursive: true });
+    respondWith(200, 'data', { 'content-disposition': 'attachment; filename=data.txt' });
+
+    const result = await south.testItem(createItem({ returnType: 'file' }), { history: { startTime: DATE_1, endTime: DATE_2 } });
+
+    assert.deepStrictEqual(result.result, { type: 'file', filename: 'data.txt', content: 'data' });
+  });
+
+  it('should test an item downloading a binary file, showing its size only', async () => {
+    const binary = Buffer.from([0x25, 0x50, 0x44, 0x46, 0xff, 0xfe, 0x00, 0x80]);
+    respondWith(200, binary.buffer.slice(binary.byteOffset, binary.byteOffset + binary.byteLength) as ArrayBuffer, {
+      'content-disposition': 'attachment; filename=report.pdf'
+    });
+
+    const result = await south.testItem(createItem({ returnType: 'file' }), { history: { startTime: DATE_1, endTime: DATE_2 } });
+
+    assert.deepStrictEqual(result.result, { type: 'file', filename: 'report.pdf', content: 'Binary content (8 bytes), not shown' });
+    assert.deepStrictEqual(await fs.readdir(tmpFolder), []);
   });
 
   // --------------------------------------------------------------------------

@@ -1173,7 +1173,7 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
       });
     } else {
       this.metricsEvent.emit('add-file', {
-        lastFileRetrieved: path.parse(data.filePath!).base
+        lastFileRetrieved: path.parse(data.filename ?? data.filePath!).base
       });
     }
   }

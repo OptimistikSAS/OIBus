@@ -1741,6 +1741,25 @@ describe('SouthConnector', () => {
       ]);
     });
 
+    it('should report the name of a file added with its name as the last file retrieved', async () => {
+      const addFileListener = mock.fn();
+      south.metricsEvent.on('add-file', addFileListener);
+
+      await south.addContent(
+        { type: 'file', filePath: '/cache/tmp/random-id-report.pdf', filename: 'report.pdf' },
+        testData.constants.dates.DATE_1,
+        testData.south.list[2].items
+      );
+      assert.deepStrictEqual(addFileListener.mock.calls[0].arguments, [{ lastFileRetrieved: 'report.pdf' }]);
+
+      await south.addContent(
+        { type: 'file', filePath: '/cache/tmp/file.csv' },
+        testData.constants.dates.DATE_1,
+        testData.south.list[2].items
+      );
+      assert.deepStrictEqual(addFileListener.mock.calls[1].arguments, [{ lastFileRetrieved: 'file.csv' }]);
+    });
+
     it('should forward the current history query interval bounds when adding a file', async () => {
       const interval = { start: '2020-01-01T00:00:00.000Z', end: '2020-01-02T00:00:00.000Z' };
       await south['historyQueryInterval'].run(interval, () =>

@@ -141,13 +141,18 @@ La configuration du format de date/heure pour le corps suit les mêmes paramètr
 
 Le paramètre **Type de retour** contrôle la manière dont OIBus interprète la réponse du serveur.
 
-| Paramètre      | Description                                                                                                                                                                                                                                                                   | Exemple de valeur |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| Type de retour | `body` : la réponse est lue comme du texte ; OIBus détecte automatiquement le JSON ou le XML à partir de l'en-tête `Content-Type`. `file` : le corps de la réponse est enregistré comme fichier binaire en utilisant le nom de fichier `Content-Disposition` s'il est fourni. | `body`, `file`    |
+| Paramètre      | Description                                                                                                                                                                                                                                                                                                                                   | Exemple de valeur |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| Type de retour | `body` : la réponse est lue comme du texte ; OIBus détecte automatiquement le JSON ou le XML à partir de l'en-tête `Content-Type`. `file` : le corps de la réponse est enregistré octet par octet comme fichier (fichiers binaires tels que PDF, ZIP ou images compris) en utilisant le nom de fichier `Content-Disposition` s'il est fourni. | `body`, `file`    |
 
 :::info Nom de fichier en mode fichier
 Lorsque le serveur ne fournit pas d'en-tête `Content-Disposition`, le fichier est enregistré avec un nom généré automatiquement
 basé sur le nom du connecteur, le nom de l'élément et un identifiant aléatoire.
+:::
+
+:::info Tester un élément en mode fichier
+Lors du test d'un élément, le fichier téléchargé est affiché comme du texte. Un fichier binaire (qui n'est pas du texte
+UTF-8 valide) n'est pas affiché : seule sa taille l'est.
 :::
 
 ### Suivi de l'instant maximal {#tracking-the-maximum-instant}

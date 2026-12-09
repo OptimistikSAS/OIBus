@@ -141,13 +141,18 @@ The date/time format configuration for the body follows the same settings as [qu
 
 The `Return type` setting controls how OIBus interprets the server's response.
 
-| Setting     | Description                                                                                                                                                                                            | Example Value  |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
-| Return type | `body`: response is read as text; OIBus auto-detects JSON or XML from the `Content-Type` header. `file`: response body is saved as a binary file using the `Content-Disposition` filename if provided. | `body`, `file` |
+| Setting     | Description                                                                                                                                                                                                                                                      | Example Value  |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| Return type | `body`: response is read as text; OIBus auto-detects JSON or XML from the `Content-Type` header. `file`: response body is saved byte for byte as a file (binary files such as PDF, ZIP or images included) using the `Content-Disposition` filename if provided. | `body`, `file` |
 
 :::info Filename in file mode
 When the server does not provide a `Content-Disposition` header, the file is saved with an auto-generated name
 based on the connector name, item name, and a random identifier.
+:::
+
+:::info Testing an item in file mode
+When testing an item, the downloaded file is shown as text. A binary file (one that is not valid UTF-8 text) is not
+shown: only its size is.
 :::
 
 ### Tracking the Maximum Instant {#tracking-the-maximum-instant}
