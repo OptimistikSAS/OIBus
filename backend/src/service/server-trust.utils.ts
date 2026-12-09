@@ -1,4 +1,4 @@
-import type { ServerTrustCommandDTO, ServerTrustDTO, ServerTrustStateDTO } from '../../shared/model/api/server-identity.model';
+import type { ServerTrustCommandDTO, ServerTrustDTO } from '../../shared/model/api/server-identity.model';
 import type { GetUserInfo } from '../../shared/model/common/types';
 import type { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
 import type { ServerIdentityType } from '../../shared/model/connector/server-identity-type.model';
@@ -10,6 +10,7 @@ import type {
   ServerTrust,
   ServerTrustState
 } from '../../shared/model/domain/server-identity.model';
+import type { ServerTrustStateDTO } from '../../shared/model/internal/server-identity.model';
 
 import { OIBusValidationError } from '../model/types';
 import type { TrustedStoreEntry } from './utils-server-identity';

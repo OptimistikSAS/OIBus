@@ -7,7 +7,6 @@ import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { catchError, EMPTY, switchMap } from 'rxjs';
 
-import { WorkflowRunDTO } from '@oibus/shared/api/workflow-run.model';
 import { Instant, Page } from '@oibus/shared/common/types';
 import {
   WORKFLOW_RUN_STATUSES,
@@ -16,6 +15,7 @@ import {
   WorkflowRunStatus,
   WorkflowRunTriggerType
 } from '@oibus/shared/domain/workflow-run.model';
+import { WorkflowRunDTO } from '@oibus/shared/internal/workflow-run.model';
 
 import { ConfigurationWorkflowService } from '../../../services/configuration-workflow.service';
 import { DatetimePipe } from '../../../shared/datetime.pipe';

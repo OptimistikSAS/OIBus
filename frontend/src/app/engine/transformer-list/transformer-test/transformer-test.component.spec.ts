@@ -5,7 +5,8 @@ import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 
-import { CustomTransformerCommandDTO, TransformerTestResponse } from '@oibus/shared/api/transformer.model';
+import { CustomTransformerCommandDTO } from '@oibus/shared/api/transformer.model';
+import { TransformerTestResponse } from '@oibus/shared/internal/transformer.model';
 
 import { provideI18nTesting } from '../../../../i18n/mock-i18n';
 import testData from '../../../../test/test-data';

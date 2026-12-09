@@ -6,9 +6,9 @@ import { RouterLink } from '@angular/router';
 import { TranslateDirective } from '@ngx-translate/core';
 import { catchError, finalize, Observable, of, switchMap, tap } from 'rxjs';
 
-import { DataFlowLinkDTO } from '@oibus/shared/api/engine.model';
 import { NorthConnectorLightDTO } from '@oibus/shared/api/north-connector.model';
 import { SouthConnectorListDTO } from '@oibus/shared/api/south-connector.model';
+import { DataFlowLinkDTO } from '@oibus/shared/internal/engine.model';
 
 import { NorthEditorService } from '../north/north-editor.service';
 import { EngineService } from '../services/engine.service';

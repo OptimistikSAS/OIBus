@@ -5,17 +5,12 @@ import { TestBed } from '@angular/core/testing';
 import { firstValueFrom, Observable } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import {
-  SouthConnectorItemDTO,
-  SouthConnectorItemTestResult,
-  SouthExploreBrowseResult,
-  SouthExploreStartResult,
-  SouthItemLastValueResponse
-} from '@oibus/shared/api/south-connector.model';
+import { SouthConnectorItemDTO, SouthConnectorItemTestResult, SouthItemLastValueResponse } from '@oibus/shared/api/south-connector.model';
 import { OIBusRecord } from '@oibus/shared/common/content.model';
 import { SouthType } from '@oibus/shared/connector/south-manifest.model';
 import { OIBusConnectionTestResult } from '@oibus/shared/domain/engine.model';
 import { SouthConnectorItemTestingSettings } from '@oibus/shared/domain/south-connector.model';
+import { SouthExploreBrowseResult, SouthExploreStartResult } from '@oibus/shared/internal/south-connector.model';
 
 import { buildSouthItemGroup, buildSouthItemGroupCommand } from '../../test/builders';
 import { expectHttp } from '../../test/http-testing';

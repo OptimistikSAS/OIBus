@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { firstValueFrom, Observable } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
-import { ValidatedCronExpression } from '@oibus/shared/api/scan-mode.model';
+import { ValidatedCronExpression } from '@oibus/shared/internal/scan-mode.model';
 
 import { expectHttp } from '../../test/http-testing';
 import testData from '../../test/test-data';

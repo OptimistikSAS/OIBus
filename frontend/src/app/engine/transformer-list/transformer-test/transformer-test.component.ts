@@ -6,9 +6,10 @@ import { NgbDropdownModule } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import Papa from 'papaparse';
 
-import { CustomTransformerCommandDTO, TransformerTestResponse } from '@oibus/shared/api/transformer.model';
+import { CustomTransformerCommandDTO } from '@oibus/shared/api/transformer.model';
 import { createPageFromArray, Page } from '@oibus/shared/common/types';
 import { OIBusObjectAttribute } from '@oibus/shared/connector/form.model';
+import { TransformerTestResponse } from '@oibus/shared/internal/transformer.model';
 
 import { TransformerService } from '../../../services/transformer.service';
 import { DatetimePipe } from '../../../shared/datetime.pipe';

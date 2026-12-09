@@ -5,16 +5,14 @@ import { BehaviorSubject, Observable, shareReplay } from 'rxjs';
 import { switchMap, tap } from 'rxjs/operators';
 
 import { SouthConnectorItemTestResult } from '@oibus/shared/api/south-connector.model';
+import { CustomTransformerCommandDTO, TransformerDTO, TransformerTestRequest } from '@oibus/shared/api/transformer.model';
+import { TransformerUsage } from '@oibus/shared/domain/transformer.model';
 import {
-  CustomTransformerCommandDTO,
   FieldProcessTestCommandDTO,
   FieldProcessTestResultDTO,
   InputTemplate,
-  TransformerDTO,
-  TransformerTestRequest,
   TransformerTestResponse
-} from '@oibus/shared/api/transformer.model';
-import { TransformerUsage } from '@oibus/shared/domain/transformer.model';
+} from '@oibus/shared/internal/transformer.model';
 
 /**
  * Service used to interact with the backend for CRUD operations on Transformers

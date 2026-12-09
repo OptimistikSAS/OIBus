@@ -5,9 +5,9 @@ import { EMPTY } from 'rxjs';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
-import { DataFlowLinkDTO, HomeMetrics } from '@oibus/shared/api/engine.model';
 import { NorthConnectorLightDTO } from '@oibus/shared/api/north-connector.model';
 import { SouthConnectorListDTO } from '@oibus/shared/api/south-connector.model';
+import { DataFlowLinkDTO, HomeMetrics } from '@oibus/shared/internal/engine.model';
 
 import { provideI18nTesting } from '../../../i18n/mock-i18n';
 import testData from '../../../test/test-data';

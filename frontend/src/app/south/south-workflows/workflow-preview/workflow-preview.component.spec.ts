@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 
 import { WorkflowPreviewEntryDTO, WorkflowPreviewResultDTO } from '@oibus/shared/api/configuration-workflow.model';
-import { WorkflowRunDetailDTO } from '@oibus/shared/api/workflow-run.model';
+import { WorkflowRunDetailDTO } from '@oibus/shared/internal/workflow-run.model';
 
 import { provideI18nTesting } from '../../../../i18n/mock-i18n';
 import { createMock, MockObject } from '../../../../test/vitest-create-mock';

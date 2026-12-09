@@ -5,8 +5,8 @@ import { DateTime } from 'luxon';
 import csv from 'papaparse';
 
 import { WorkflowPreviewEntryDTO, WorkflowPreviewResultDTO } from '@oibus/shared/api/configuration-workflow.model';
-import { WorkflowRunDetailDTO } from '@oibus/shared/api/workflow-run.model';
 import { createPageFromArray } from '@oibus/shared/common/types';
+import { WorkflowRunDetailDTO } from '@oibus/shared/internal/workflow-run.model';
 
 import { DownloadService } from '../../../services/download.service';
 import { PaginationComponent } from '../../../shared/pagination/pagination.component';

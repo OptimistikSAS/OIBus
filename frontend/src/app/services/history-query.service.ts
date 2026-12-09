@@ -10,13 +10,7 @@ import {
   HistoryQueryItemDTO,
   HistoryQueryLightDTO
 } from '@oibus/shared/api/history-query.model';
-import { ServerTrustStateDTO } from '@oibus/shared/api/server-identity.model';
-import {
-  SouthConnectorItemCommandDTO,
-  SouthConnectorItemTestResult,
-  SouthExploreBrowseResult,
-  SouthExploreStartResult
-} from '@oibus/shared/api/south-connector.model';
+import { SouthConnectorItemCommandDTO, SouthConnectorItemTestResult } from '@oibus/shared/api/south-connector.model';
 import { HistoryTransformerDTOWithOptions } from '@oibus/shared/api/transformer.model';
 import { Page } from '@oibus/shared/common/types';
 import { OIBusNorthType } from '@oibus/shared/connector/north-manifest.model';
@@ -35,6 +29,8 @@ import {
 import { HistoryQueryItemSearchParam } from '@oibus/shared/domain/history-query.model';
 import { PresentedServerIdentity } from '@oibus/shared/domain/server-identity.model';
 import { SouthConnectorItemTestingSettings } from '@oibus/shared/domain/south-connector.model';
+import { ServerTrustStateDTO } from '@oibus/shared/internal/server-identity.model';
+import { SouthExploreBrowseResult, SouthExploreStartResult } from '@oibus/shared/internal/south-connector.model';
 
 import { ignoreErrorUnlessStatusIs, SHOULD_IGNORE_ERROR_PREDICATE } from '../shared/error-interceptor.service';
 import { FormServerTrustService } from '../shared/server-trust/form-server-trust.service';

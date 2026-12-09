@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 
-import { WorkflowRunDetailDTO } from '@oibus/shared/api/workflow-run.model';
+import { WorkflowRunDetailDTO } from '@oibus/shared/internal/workflow-run.model';
 
 import { ConfigurationWorkflowService } from '../../../services/configuration-workflow.service';
 import { extractErrorMessage } from '../../../shared/extract-error-message';

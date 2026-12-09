@@ -4,8 +4,8 @@ import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { TranslateDirective } from '@ngx-translate/core';
 import { switchMap } from 'rxjs';
 
-import { CacheOperation } from '@oibus/shared/api/engine.model';
 import { CacheContentUpdateCommand, CacheSearchResult, DataFolderType, MAX_CACHE_SEARCH_TOTAL } from '@oibus/shared/domain/engine.model';
+import { CacheOperation } from '@oibus/shared/internal/engine.model';
 
 import { DatetimePipe } from '../datetime.pipe';
 import { ObservableState } from '../save-button/save-button.component';

@@ -8,21 +8,16 @@ import argon2 from 'argon2';
 import { DateTime } from 'luxon';
 
 import type {
-  DataFlowLinkDTO,
-  DataFlowTransformerDTO,
   EngineGeneralCommandDTO,
   EngineLoggerCommandDTO,
-  EngineMemoryDumpDTO,
   EngineProxyCommandDTO,
   EngineSettingsCommandDTO,
   EngineSettingsDTO,
   EngineSettingsUpdateResultDTO,
   EngineTransformationCommandDTO,
   EngineWebServerCommandDTO,
-  HomeMetrics,
   OIBusInfo
 } from '../../shared/model/api/engine.model';
-import type { ServerIdentityReviewDTO } from '../../shared/model/api/server-identity.model';
 import type { OIBusContent } from '../../shared/model/common/content.model';
 import type { GetUserInfo } from '../../shared/model/common/types';
 import type {
@@ -37,6 +32,8 @@ import type {
 } from '../../shared/model/domain/engine.model';
 import { usesTls } from '../../shared/model/domain/engine.model';
 import type { PresentedServerIdentity } from '../../shared/model/domain/server-identity.model';
+import type { DataFlowLinkDTO, DataFlowTransformerDTO, EngineMemoryDumpDTO, HomeMetrics } from '../../shared/model/internal/engine.model';
+import type { ServerIdentityReviewDTO } from '../../shared/model/internal/server-identity.model';
 
 import type DataStreamEngine from '../engine/data-stream-engine';
 import type { CertificateKeyPair } from '../model/certificate.model';

@@ -1,7 +1,8 @@
-import { ConfigurationWorkflowCommandDTO, ConfigurationWorkflowDTO } from '@oibus/shared/api/configuration-workflow.model';
+import { ConfigurationWorkflowCommandDTO } from '@oibus/shared/api/configuration-workflow.model';
 import { EngineSettingsDTO } from '@oibus/shared/api/engine.model';
 import { ScanModeDTO } from '@oibus/shared/api/scan-mode.model';
 import { SouthItemGroupCommandDTO, SouthItemGroupDTO } from '@oibus/shared/api/south-connector.model';
+import { ConfigurationWorkflowDTO } from '@oibus/shared/internal/configuration-workflow.model';
 
 import testData from './test-data';
 

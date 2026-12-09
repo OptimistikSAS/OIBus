@@ -5,7 +5,8 @@ import { TestBed } from '@angular/core/testing';
 import { firstValueFrom, Observable } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { EngineSettingsDTO, HomeMetrics } from '@oibus/shared/api/engine.model';
+import { EngineSettingsDTO } from '@oibus/shared/api/engine.model';
+import { HomeMetrics } from '@oibus/shared/internal/engine.model';
 
 import { buildEngineSettings } from '../../test/builders';
 import { expectHttp } from '../../test/http-testing';

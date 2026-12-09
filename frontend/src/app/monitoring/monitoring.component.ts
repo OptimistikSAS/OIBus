@@ -5,7 +5,8 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { TranslateDirective, TranslateService } from '@ngx-translate/core';
 import { catchError, forkJoin, map, of } from 'rxjs';
 
-import { AuditLogDTO } from '@oibus/shared/api/audit.model';
+import { Page } from '@oibus/shared/common/types';
+import { AuditLogDTO } from '@oibus/shared/internal/audit.model';
 import {
   EngineMetricsPeriodDTO,
   HistoryQueryMetricsPeriodDTO,
@@ -13,8 +14,7 @@ import {
   MetricsHistoryDTO,
   NorthMetricsPeriodDTO,
   SouthMetricsPeriodDTO
-} from '@oibus/shared/api/metrics-history.model';
-import { Page } from '@oibus/shared/common/types';
+} from '@oibus/shared/internal/metrics-history.model';
 
 import { AuditService } from '../services/audit.service';
 import { HistoryQueryService } from '../services/history-query.service';

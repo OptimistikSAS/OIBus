@@ -1,5 +1,5 @@
-import { ServerTrustStateDTO } from '@oibus/shared/api/server-identity.model';
 import { PresentedServerIdentity } from '@oibus/shared/domain/server-identity.model';
+import { ServerTrustStateDTO } from '@oibus/shared/internal/server-identity.model';
 
 /**
  * The settings telling which server a connector connects to, and how it validates its certificate: an identity is trusted

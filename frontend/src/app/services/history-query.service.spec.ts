@@ -6,7 +6,7 @@ import { firstValueFrom, Observable } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
 import { HistoryQueryItemDTO } from '@oibus/shared/api/history-query.model';
-import { SouthConnectorItemTestResult, SouthExploreBrowseResult, SouthExploreStartResult } from '@oibus/shared/api/south-connector.model';
+import { SouthConnectorItemTestResult } from '@oibus/shared/api/south-connector.model';
 import {
   CacheContentUpdateCommand,
   CacheSearchResult,
@@ -14,6 +14,7 @@ import {
   OIBusConnectionTestResult
 } from '@oibus/shared/domain/engine.model';
 import { SouthConnectorItemTestingSettings } from '@oibus/shared/domain/south-connector.model';
+import { SouthExploreBrowseResult, SouthExploreStartResult } from '@oibus/shared/internal/south-connector.model';
 
 import { expectHttp } from '../../test/http-testing';
 import testData from '../../test/test-data';

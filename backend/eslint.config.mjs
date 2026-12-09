@@ -159,12 +159,15 @@ export default [
     }
   },
   // shared/model/ is compiled into the frontend too: it must stay self-contained (never backend code from src/,
-  // Node built-ins or npm packages), and its folders are layered: common <- connector <- domain <- api <- oia.
+  // Node built-ins or npm packages), and its folders are layered: common <- connector <- domain <- api <- internal | oia.
+  // api/ is the contract of the public API, kept compatible; internal/ the types of the internal API of the web UI, which
+  // the OIAnalytics contract (oia/) never uses.
   ...[
     { folder: 'common', allowed: [] },
     { folder: 'connector', allowed: ['common'] },
     { folder: 'domain', allowed: ['common', 'connector'] },
     { folder: 'api', allowed: ['common', 'connector', 'domain'] },
+    { folder: 'internal', allowed: ['common', 'connector', 'domain', 'api'] },
     { folder: 'oia', allowed: ['common', 'connector', 'domain', 'api'] }
   ].map(({ folder, allowed }) => ({
     files: [`shared/model/${folder}/**/*.ts`],
@@ -176,7 +179,7 @@ export default [
           patterns: [
             {
               regex: allowed.length ? `^(?!\\./|\\.\\./(${allowed.join('|')})/)` : '^(?!\\./)',
-              message: `shared/model/${folder}/ may only import from ${['itself', ...allowed.map(a => `../${a}/`)].join(', ')} (layering: common <- connector <- domain <- api <- oia; nothing outside shared/model/).`
+              message: `shared/model/${folder}/ may only import from ${['itself', ...allowed.map(a => `../${a}/`)].join(', ')} (layering: common <- connector <- domain <- api <- internal | oia; nothing outside shared/model/).`
             }
           ]
         }
@@ -185,7 +188,7 @@ export default [
   })),
   {
     // The backend internals (entities, repositories, engine, connectors, transformers, migrations) never depend on the
-    // REST API contract: they use shared/model/domain/ and src/model/, and services/controllers map to/from the DTOs.
+    // REST API DTOs, public or internal: they use shared/model/domain/ and src/model/, and services/controllers map to/from them.
     // Exception: OIAnalytics commands carry REST API commands as their payload, so their entity references them.
     files: [
       'src/model/**/*.ts',
@@ -204,9 +207,30 @@ export default [
           paths: [TSOA_IMPORT],
           patterns: [
             {
-              regex: '/shared/model/api/',
+              regex: '/shared/model/(api|internal)/',
               message:
-                'Backend internals must not depend on the REST API DTOs (shared/model/api/): use shared/model/domain/ or src/model/ types, and map in the service.'
+                'Backend internals must not depend on the REST API DTOs (shared/model/api/, shared/model/internal/): use shared/model/domain/ or src/model/ types, and map in the service.'
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    // The public API only exposes its contract (shared/model/api/): the types of the internal API of the web UI stay
+    // in its controllers (src/web-server/controllers/internal/)
+    files: ['src/web-server/controllers/*.ts'],
+    ignores: ['**/*.spec.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [TSOA_IMPORT],
+          patterns: [
+            {
+              regex: '/shared/model/internal/',
+              message:
+                'The public API must not expose the types of the internal API (shared/model/internal/): move the endpoint to src/web-server/controllers/internal/, or the type to shared/model/api/ if it becomes part of the public contract.'
             }
           ]
         }

@@ -6,9 +6,9 @@ import { NgbDropdown, NgbDropdownItem, NgbDropdownMenu, NgbDropdownToggle, NgbTo
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { switchMap } from 'rxjs';
 
-import { CacheOperation } from '@oibus/shared/api/engine.model';
 import { createPageFromArray } from '@oibus/shared/common/types';
 import { CacheContentEntry, CacheMetadata, DataFolderType } from '@oibus/shared/domain/engine.model';
+import { CacheOperation } from '@oibus/shared/internal/engine.model';
 
 import { DatetimePipe } from '../../datetime.pipe';
 import { FileSizePipe } from '../../file-size.pipe';

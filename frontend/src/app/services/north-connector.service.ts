@@ -4,7 +4,7 @@ import { inject, Service } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 
 import { NorthConnectorCommandDTO, NorthConnectorDTO, NorthConnectorLightDTO } from '@oibus/shared/api/north-connector.model';
-import { ServerTrustCommandDTO, ServerTrustStateDTO } from '@oibus/shared/api/server-identity.model';
+import { ServerTrustCommandDTO } from '@oibus/shared/api/server-identity.model';
 import { TransformerDTOWithOptions } from '@oibus/shared/api/transformer.model';
 import { NorthConnectorManifest, NorthType, OIBusNorthType } from '@oibus/shared/connector/north-manifest.model';
 import { NorthSettings } from '@oibus/shared/connector/north-settings.model';
@@ -18,6 +18,7 @@ import {
   OIBusConnectionTestResult
 } from '@oibus/shared/domain/engine.model';
 import { PresentedServerIdentity } from '@oibus/shared/domain/server-identity.model';
+import { ServerTrustStateDTO } from '@oibus/shared/internal/server-identity.model';
 
 import { ignoreErrorUnlessStatusIs, SHOULD_IGNORE_ERROR_PREDICATE } from '../shared/error-interceptor.service';
 import { FormServerTrustService } from '../shared/server-trust/form-server-trust.service';

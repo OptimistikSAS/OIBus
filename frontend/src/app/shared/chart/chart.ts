@@ -1,4 +1,4 @@
-import { MetricsHistoryDTO } from '@oibus/shared/api/metrics-history.model';
+import { MetricsHistoryDTO } from '@oibus/shared/internal/metrics-history.model';
 
 /**
  * How the values of a chart are displayed:

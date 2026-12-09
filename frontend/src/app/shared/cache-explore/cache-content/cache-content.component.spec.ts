@@ -4,8 +4,8 @@ import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 
-import { CacheOperation } from '@oibus/shared/api/engine.model';
 import { CacheContentEntry, DataFolderType } from '@oibus/shared/domain/engine.model';
+import { CacheOperation } from '@oibus/shared/internal/engine.model';
 
 import { provideI18nTesting } from '../../../../i18n/mock-i18n';
 import { provideCurrentUser } from '../../current-user-testing';

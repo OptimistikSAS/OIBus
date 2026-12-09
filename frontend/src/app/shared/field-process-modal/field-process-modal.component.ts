@@ -5,7 +5,6 @@ import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 
-import { FieldProcessTestResultDTO } from '@oibus/shared/api/transformer.model';
 import { Timezone } from '@oibus/shared/common/types';
 import {
   FIELD_CONVERT_TYPES,
@@ -21,6 +20,7 @@ import {
   FieldOperationType,
   RecordFieldValue
 } from '@oibus/shared/connector/field-process.model';
+import { FieldProcessTestResultDTO } from '@oibus/shared/internal/transformer.model';
 
 import { TransformerService } from '../../services/transformer.service';
 import { extractErrorMessage } from '../extract-error-message';

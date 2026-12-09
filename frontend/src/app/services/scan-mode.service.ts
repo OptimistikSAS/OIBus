@@ -4,8 +4,9 @@ import { inject, Service, signal } from '@angular/core';
 import { BehaviorSubject, Observable, shareReplay, switchMap } from 'rxjs';
 import { tap } from 'rxjs/operators';
 
-import { ScanModeCommandDTO, ScanModeDTO, ScanModeNextExecutionsDTO, ValidatedCronExpression } from '@oibus/shared/api/scan-mode.model';
+import { ScanModeCommandDTO, ScanModeDTO } from '@oibus/shared/api/scan-mode.model';
 import { ScanModeUsage } from '@oibus/shared/domain/scan-mode.model';
+import { ScanModeNextExecutionsDTO, ValidatedCronExpression } from '@oibus/shared/internal/scan-mode.model';
 
 /**
  * Service used to interact with the backend for CRUD operations on Scan Modes

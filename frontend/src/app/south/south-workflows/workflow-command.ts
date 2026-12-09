@@ -1,4 +1,5 @@
-import { ConfigurationWorkflowCommandDTO, ConfigurationWorkflowDTO } from '@oibus/shared/api/configuration-workflow.model';
+import { ConfigurationWorkflowCommandDTO } from '@oibus/shared/api/configuration-workflow.model';
+import { ConfigurationWorkflowDTO } from '@oibus/shared/internal/configuration-workflow.model';
 
 /** Prefix of the client-side id given to a workflow created in memory (not persisted yet) - the backend
  *  treats such an id as "create" when the south connector is saved, same convention as in-memory groups. */

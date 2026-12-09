@@ -1,13 +1,9 @@
 import assert from 'node:assert/strict';
 import { before, beforeEach, describe, it, mock } from 'node:test';
 
-import type {
-  CustomTransformerCommandDTO,
-  InputTemplate,
-  TransformerTestRequest,
-  TransformerTestResponse
-} from '../../../../shared/model/api/transformer.model';
+import type { CustomTransformerCommandDTO, TransformerTestRequest } from '../../../../shared/model/api/transformer.model';
 import type { InputType, TransformerManifest } from '../../../../shared/model/connector/transformer-manifest.model';
+import type { InputTemplate, TransformerTestResponse } from '../../../../shared/model/internal/transformer.model';
 
 import type TransformerService from '../../../service/transformer.service';
 import type UserService from '../../../service/user.service';

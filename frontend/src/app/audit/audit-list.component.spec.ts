@@ -6,8 +6,8 @@ import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
-import { AuditLogDTO } from '@oibus/shared/api/audit.model';
 import { Page } from '@oibus/shared/common/types';
+import { AuditLogDTO } from '@oibus/shared/internal/audit.model';
 
 import { provideI18nTesting } from '../../i18n/mock-i18n';
 import { createMock, MockObject } from '../../test/vitest-create-mock';

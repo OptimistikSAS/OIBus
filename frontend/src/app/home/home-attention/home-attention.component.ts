@@ -5,9 +5,9 @@ import { RouterLink } from '@angular/router';
 import { TranslateDirective } from '@ngx-translate/core';
 
 import { CertificateDTO } from '@oibus/shared/api/certificate.model';
-import { HomeMetrics } from '@oibus/shared/api/engine.model';
 import { NorthConnectorLightDTO } from '@oibus/shared/api/north-connector.model';
-import { ServerIdentityReviewDTO } from '@oibus/shared/api/server-identity.model';
+import { HomeMetrics } from '@oibus/shared/internal/engine.model';
+import { ServerIdentityReviewDTO } from '@oibus/shared/internal/server-identity.model';
 
 import { needsRenewal } from '../../certificates/certificate-display';
 import { CertificateService } from '../../services/certificate.service';

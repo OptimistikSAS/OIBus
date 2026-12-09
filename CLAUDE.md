@@ -148,7 +148,8 @@ The Express 5 server (`backend/src/web-server/`) uses **tsoa** for contract-firs
 
 The API has two parts. The public API (`/api`, controllers in `web-server/controllers/`) is documented in the OpenAPI
 spec published with the docs and kept compatible between versions: only add to it. The internal API of the web UI
-(`/internal/api`, controllers in `web-server/controllers/internal/`, marked `@Hidden()`) is left out of the spec and
+(`/internal/api`, controllers in `web-server/controllers/internal/`, marked `@Hidden()`, types in
+`shared/model/internal/`) is left out of the spec — `scripts/prune-openapi.mjs` drops the schemas only it uses — and
 changes with the frontend: put there what only a screen needs (types and manifests, tests, explore sessions, server
 trust, caches, suggestions, home and history metrics).
 
@@ -163,17 +164,20 @@ trust, caches, suggestions, home and history metrics).
   (`pnpm run generate:settings-interface`, do not edit by hand)
 - `domain/` — vocabulary and read models shared by the backend internals and the API: enum-like types (`LogLevel`,
   `HistoryQueryStatus`, `SouthCachingStrategy`, …), metrics, cache types, connector results, search params
-- `api/` — REST request/response DTOs and commands exposed by the tsoa controllers
+- `api/` — REST request/response DTOs and commands of the public API: its contract, kept compatible (only add to it)
+- `internal/` — request/response DTOs of the internal API of the web UI (`/internal/api`), free to change with it
 - `oia/` — the OIAnalytics contract: commands, messages, and the configuration DTOs (also the config export file format)
 
-Layering is `common` ← `connector` ← `domain` ← `api` ← `oia`: a folder only imports from itself and the folders to its
-left. It is compiled into the frontend, so it must stay self-contained — never backend code, Node built-ins or npm
-packages. Both rules are enforced by the backend ESLint config.
+Layering is `common` ← `connector` ← `domain` ← `api` ← `internal` | `oia`: a folder only imports from itself and the
+folders to its left (`oia` never imports `internal`: the OIAnalytics contract only uses public types). It is compiled
+into the frontend, so it must stay self-contained — never backend code, Node built-ins or npm packages. Both rules are
+enforced by the backend ESLint config.
 
 Backend internals (`src/model`, `src/repository`, `src/engine`, `src/south`, `src/north`, `src/transformers`,
-`src/migration`) never import `api/` (enforced by ESLint; specs and the OIA command entity excepted): they use `domain/`
-and `src/model/` types (entities, and repository commands such as `EngineSettingsCommand`). Services and controllers map
-between DTOs and entities/commands (`to*DTO` functions, `engine-command.utils.ts`) — never pass a DTO to a repository.
+`src/migration`) never import `api/` nor `internal/` (enforced by ESLint; specs and the OIA command entity excepted):
+they use `domain/` and `src/model/` types (entities, and repository commands such as `EngineSettingsCommand`). The
+public controllers never import `internal/`. Services and controllers map between DTOs and entities/commands (`to*DTO`
+functions, `engine-command.utils.ts`) — never pass a DTO to a repository.
 
 The frontend imports it through the `@oibus/shared/*` alias (`frontend/tsconfig.json`), never via a relative path, and
 must not import anything else from the backend, specs included (enforced by the frontend ESLint config). The backend

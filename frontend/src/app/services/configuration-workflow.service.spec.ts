@@ -6,7 +6,7 @@ import { firstValueFrom, Observable } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
 import { WorkflowPreviewResultDTO } from '@oibus/shared/api/configuration-workflow.model';
-import { WorkflowRunDetailDTO, WorkflowRunDTO } from '@oibus/shared/api/workflow-run.model';
+import { WorkflowRunDetailDTO, WorkflowRunDTO } from '@oibus/shared/internal/workflow-run.model';
 
 import { buildWorkflow, buildWorkflowCommand } from '../../test/builders';
 import { expectHttp } from '../../test/http-testing';

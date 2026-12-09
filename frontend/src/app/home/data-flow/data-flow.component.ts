@@ -17,11 +17,11 @@ import { RouterLink } from '@angular/router';
 import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe, TranslateService } from '@ngx-translate/core';
 
-import { DataFlowLinkDTO, DataFlowTransformerDTO, HomeMetrics } from '@oibus/shared/api/engine.model';
 import { NorthConnectorLightDTO } from '@oibus/shared/api/north-connector.model';
 import { SouthConnectorListDTO } from '@oibus/shared/api/south-connector.model';
 import { OIBusNorthType } from '@oibus/shared/connector/north-manifest.model';
 import { OIBusSouthType } from '@oibus/shared/connector/south-manifest.model';
+import { DataFlowLinkDTO, DataFlowTransformerDTO, HomeMetrics } from '@oibus/shared/internal/engine.model';
 
 import { NorthEditorService } from '../../north/north-editor.service';
 import { FileSizePipe } from '../../shared/file-size.pipe';
