@@ -28,6 +28,7 @@ import {
   addHttpsSettings,
   addItemAndWorkflowDescriptions,
   addMetricsRetention,
+  addMissingTransformerTimeouts,
   addOIAnalyticsReferenceProcess,
   addOPCUATimeoutsAndSubscriptionSettings,
   addRegistrationProxyTrust,
@@ -5667,6 +5668,44 @@ describe('Entity migration v4.0.0: addUserTheme', () => {
 
     assert.ok(!(await columnNames(db, 'users')).includes('theme'));
     assert.strictEqual((await db('users').select('id')).length, 1);
+  });
+});
+
+describe('Entity migration v4.0.0: addMissingTransformerTimeouts', () => {
+  const harness = createMigrationSchemaHarness({
+    buildSchema: db => buildSchemaBeforeStep(addMissingTransformerTimeouts, db)
+  });
+  let db: Knex;
+
+  before(() => harness.before());
+  after(() => harness.after());
+
+  beforeEach(async () => {
+    await harness.beforeEach();
+    db = harness.getDb();
+    await db('transformers').insert([
+      { id: 'without-timeout', type: 'custom', input_type: 'any', output_type: 'any', name: 'a', custom_code: '', language: 'javascript' },
+      {
+        id: 'with-timeout',
+        type: 'custom',
+        input_type: 'any',
+        output_type: 'any',
+        name: 'b',
+        custom_code: '',
+        language: 'javascript',
+        timeout: 5000
+      }
+    ]);
+  });
+  afterEach(() => harness.afterEach());
+
+  it('should give the default timeout to the custom transformers without one', async () => {
+    await addMissingTransformerTimeouts(db);
+
+    assert.deepStrictEqual(await db('transformers').select('id', 'timeout').orderBy('id'), [
+      { id: 'with-timeout', timeout: 5000 },
+      { id: 'without-timeout', timeout: 2000 }
+    ]);
   });
 });
 
