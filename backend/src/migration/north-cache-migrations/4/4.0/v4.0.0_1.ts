@@ -270,6 +270,19 @@ async function readEntry(folder: string, filename: string): Promise<ReadEntryRes
   }
 }
 
+/**
+ * The name of a content as the cache service normalizes it since this version (`normalizeContentFilename`), kept here as it is
+ * now: without `.` and `..` segments, a drive letter or a leading separator, its sub-folders separated by `/`. A name from a
+ * previous version reaches the object keys of the Amazon S3 and Azure Blob norths too.
+ */
+function normalizeContentFile(name: string): string {
+  return name
+    .replace(/^[a-zA-Z]:(?=[\\/])/, '')
+    .split(/[\\/]/)
+    .filter(segment => segment !== '' && segment !== '.' && segment !== '..')
+    .join('/');
+}
+
 /** Moves the content of an entry into the content folder of the cache, and returns its row, or null without content */
 async function moveEntry(
   folder: string,
@@ -290,7 +303,7 @@ async function moveEntry(
   return {
     id: moved.id,
     state,
-    content_file: metadata.contentFile,
+    content_file: normalizeContentFile(metadata.contentFile) || `${moved.id}.json`,
     content_size: typeof metadata.contentSize === 'number' ? metadata.contentSize : moved.size,
     content_hash: metadata.contentHash ?? null,
     content_type: metadata.contentType,

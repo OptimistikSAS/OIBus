@@ -27,6 +27,11 @@ Configure the following parameters to connect to your Azure Blob Storage:
 | **Container**  | Azure Blob container where files will be stored.                                   | `oibus-data`                                     |
 | **Path**       | Folder path within the container where files should be stored.                     | `factory/line1`                                  |
 
+Each file is stored in this folder under its name in the cache, sub-folders included (such as those the Folder Scanner
+South keeps), separated by `/`: a `\` in a name separates sub-folders too, on Windows as on Linux. The `.` and `..`
+segments, a drive letter and a leading `/` or `\` are removed from the name when the content is cached, so a file never
+ends up outside the folder.
+
 ### Authentication {#authentication}
 
 | Setting            | Description                                                                                   | Example Value                                                               |

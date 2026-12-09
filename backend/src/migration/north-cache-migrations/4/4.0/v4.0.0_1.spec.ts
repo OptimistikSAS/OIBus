@@ -110,8 +110,14 @@ describe('North cache migration v4.0.0_1', () => {
       contentHash: 'sha256:abc',
       dataSource: { id: 'south1', name: 'South 1' }
     });
-    await writeEntry('error', 'north-n1', 'errored00001', 'a,b', { contentType: 'file', contentFile: 'data.csv', numberOfElement: 0 });
-    await writeEntry('archive', 'north-n1', 'archived0001', '[3,4]');
+    // Its name is normalized, as for the content cached since
+    await writeEntry('error', 'north-n1', 'errored00001', 'a,b', {
+      contentType: 'file',
+      contentFile: '../../sub/data.csv',
+      numberOfElement: 0
+    });
+    // Nothing left of its name: named after its id
+    await writeEntry('archive', 'north-n1', 'archived0001', '[3,4]', { contentFile: '..' });
     // Never sent: no metadata
     await writeEntry('error', 'north-n1', 'orphan000001', 'lost', null);
 
@@ -139,7 +145,7 @@ describe('North cache migration v4.0.0_1', () => {
       {
         id: `${timeId(createdAtMs)}errored00001`,
         state: 'error',
-        contentFile: 'data.csv',
+        contentFile: 'sub/data.csv',
         contentSize: 3,
         contentHash: null,
         contentType: 'file',
@@ -157,7 +163,7 @@ describe('North cache migration v4.0.0_1', () => {
       {
         id: `${timeId(createdAtMs)}archived0001`,
         state: 'archive',
-        contentFile: 'archived0001.json',
+        contentFile: `${timeId(createdAtMs)}archived0001.json`,
         contentSize: 5,
         contentHash: null,
         contentType: 'record-list',
