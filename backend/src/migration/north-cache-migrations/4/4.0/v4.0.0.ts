@@ -9,16 +9,19 @@ export async function up(knex: Knex): Promise<void> {
 /**
  * The cache entries of a north: one row per content file of its content folder, its state (cache, error or archive) being
  * a column. WITHOUT ROWID: the rows are stored in the order of their id, which is time-ordered, so that rows inserted and
- * removed together sit on the same pages. The indexes give the queue (state, then creation order), and the entries to
- * remove after their retention duration (state, then time of their last move).
+ * removed together sit on the same pages. The indexes give:
+ *  - the queue: state, then creation order
+ *  - the entries to remove after their retention duration: state, then time of their last move
+ *  - the entries to send with the oldest one: those in cache of its content type and data source, in creation order. Partial:
+ *    the errored and archived entries, which can be millions, are not in it. Its state column makes SQLite choose it without
+ *    statistics. About 60 bytes per entry in cache with data source ids of 16 characters, more with longer ones
  *
- * Also used by the data folder migration v4.0.0_1, which imports the content cached by a previous version. Does nothing
- * when the table exists: the builds before this migration created it themselves, with the same schema.
+ * Keeps the table and the indexes that exist: the builds before this migration created the table themselves, with the same
+ * schema, and the indexes they lacked are added.
  */
 export async function createCacheEntriesTable(knex: Knex): Promise<void> {
-  if (await knex.schema.hasTable(CACHE_ENTRIES_TABLE)) return;
   await knex.raw(`
-    CREATE TABLE ${CACHE_ENTRIES_TABLE} (
+    CREATE TABLE IF NOT EXISTS ${CACHE_ENTRIES_TABLE} (
       id TEXT PRIMARY KEY,
       state TEXT NOT NULL,
       content_file TEXT NOT NULL,
@@ -33,8 +36,12 @@ export async function createCacheEntriesTable(knex: Knex): Promise<void> {
       error_reason TEXT
     ) WITHOUT ROWID
   `);
-  await knex.raw(`CREATE INDEX cache_entries_queue ON ${CACHE_ENTRIES_TABLE} (state, created_at)`);
-  await knex.raw(`CREATE INDEX cache_entries_retention ON ${CACHE_ENTRIES_TABLE} (state, state_changed_at)`);
+  await knex.raw(`CREATE INDEX IF NOT EXISTS cache_entries_queue ON ${CACHE_ENTRIES_TABLE} (state, created_at)`);
+  await knex.raw(`CREATE INDEX IF NOT EXISTS cache_entries_retention ON ${CACHE_ENTRIES_TABLE} (state, state_changed_at)`);
+  await knex.raw(
+    `CREATE INDEX IF NOT EXISTS cache_entries_batch ON ${CACHE_ENTRIES_TABLE} (state, content_type, data_source_id, created_at, id)
+     WHERE state = 'cache'`
+  );
 }
 
 export async function down(knex: Knex): Promise<void> {
