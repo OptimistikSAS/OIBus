@@ -368,7 +368,7 @@ describe('SouthODBC', () => {
 
     const createOdbcError = (expectedErrorMessage: string, message: string, code: number) => {
       const driverError = new NodeOdbcError(connectionErrorMessage, [{ code, message, state: '' }]);
-      const expectedError = new Error(expectedErrorMessage);
+      const expectedError = new Error(`${expectedErrorMessage}. ${message}`);
       return { driverError, expectedError };
     };
 
@@ -442,7 +442,15 @@ describe('SouthODBC', () => {
       });
       south = createSouth(buildConfiguration({ connectionString: `Driver=Unknown driver` }));
 
-      await assert.rejects(south.testConnection(), new Error(`Driver not found. Check connection string and driver`));
+      await assert.rejects(south.testConnection(), new Error(`Driver not found. Check connection string and driver. Driver not found`));
+    });
+
+    it('Unable to connect without the errors of the ODBC driver', async () => {
+      odbc.connect.mock.mockImplementation(() => {
+        throw new Error('Connection reset');
+      });
+
+      await assert.rejects(south.testConnection(), new Error('Unable to connect to database. Connection reset'));
     });
 
     it('Could not load driver (no odbc)', async () => {
@@ -458,7 +466,7 @@ describe('SouthODBC', () => {
       });
       south = createSouth(buildConfiguration({ connectionString: 'myOdbcDriver', password: '' }));
 
-      await assert.rejects(south.testConnection(), new Error(`Unable to connect to database`));
+      await assert.rejects(south.testConnection(), new Error(`Unable to connect to database. ${errorMessage}`));
     });
   });
 
