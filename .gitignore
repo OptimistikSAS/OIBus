@@ -1,5 +1,7 @@
 # Compiled output
 /build/bin
+# Written by build/pkg.mjs for the duration of a build
+pkg-build-config.json
 /data-folder/
 
 # Docker data folders
