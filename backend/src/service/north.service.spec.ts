@@ -348,13 +348,6 @@ describe('North Service', () => {
     };
     const savedThrottling = () => northConnectorRepository.saveNorth.mock.calls[0].arguments[0].caching.throttling;
 
-    it('should create a north connector with the default limits when omitted', async () => {
-      await service.create(testData.north.command, null, 'userTest');
-
-      assert.strictEqual(savedThrottling().maxQueuedContents, 100);
-      assert.strictEqual(savedThrottling().maxQueuedContentSize, 64);
-    });
-
     it('should create a north connector with the limits given', async () => {
       await service.create(withQueueLimits({ maxQueuedContents: 10, maxQueuedContentSize: 8 }), null, 'userTest');
 
@@ -362,12 +355,10 @@ describe('North Service', () => {
       assert.strictEqual(savedThrottling().maxQueuedContentSize, 8);
     });
 
-    it('should keep the limits of the north updated when omitted', async () => {
-      const north = JSON.parse(JSON.stringify(testData.north.list[0]));
-      north.caching.throttling = { ...north.caching.throttling, maxQueuedContents: 7, maxQueuedContentSize: 9 };
-      northConnectorRepository.findNorthById.mock.mockImplementation(() => north);
+    it('should update the limits of a north connector', async () => {
+      northConnectorRepository.findNorthById.mock.mockImplementation(() => testData.north.list[0]);
 
-      await service.update(north.id, testData.north.command, 'userTest');
+      await service.update(testData.north.list[0].id, withQueueLimits({ maxQueuedContents: 7, maxQueuedContentSize: 9 }), 'userTest');
 
       assert.strictEqual(savedThrottling().maxQueuedContents, 7);
       assert.strictEqual(savedThrottling().maxQueuedContentSize, 9);

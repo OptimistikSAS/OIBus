@@ -184,13 +184,21 @@ const dataProviders: Array<DataProvider> = [
 
 describe('Engine validator', () => {
   const validator: JoiValidator = new JoiValidator();
+  // Required, and checked on its own (see 'Engine transformation validator')
+  const transformation = {
+    largeFileSize: 16,
+    maxConcurrentLargeFiles: 2,
+    maxConcurrentCustomTransformers: 3,
+    customTransformerMemory: 256
+  };
 
   for (const [index, dataProvider] of dataProviders.entries()) {
     it(`${index} Should be valid: ${dataProvider.isValid}`, async () => {
+      const dto = { ...dataProvider.dto, transformation };
       if (dataProvider.isValid) {
-        await assert.doesNotReject(validator.validate(engineSchema, dataProvider.dto));
+        await assert.doesNotReject(validator.validate(engineSchema, dto));
       } else {
-        await assert.rejects(validator.validate(engineSchema, dataProvider.dto), {
+        await assert.rejects(validator.validate(engineSchema, dto), {
           message: dataProvider.errorMessage as string
         });
       }
@@ -240,9 +248,9 @@ describe('Engine transformation validator', () => {
     });
   });
 
-  it('should accept engine settings with or without the transformation settings', async () => {
+  it('should require the transformation settings in the engine settings', async () => {
     const withoutTransformation = dataProviders.find(dataProvider => dataProvider.isValid)!.dto;
-    await assert.doesNotReject(validator.validate(engineSchema, withoutTransformation));
+    await assert.rejects(validator.validate(engineSchema, withoutTransformation), { message: '"transformation" is required' });
     await assert.doesNotReject(validator.validate(engineSchema, { ...withoutTransformation, transformation: valid }));
     await assert.rejects(validator.validate(engineSchema, { ...withoutTransformation, transformation: { ...valid, largeFileSize: 0 } }), {
       message: '"transformation.largeFileSize" must be greater than or equal to 1'

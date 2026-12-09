@@ -241,8 +241,7 @@ describe('engine-command utils', () => {
         ...logger
       } = toEngineLoggerCommand(loggerCommand, { lokiPassword: 'secret' });
       assert.deepStrictEqual(result.logger, logger);
-      // Not in the command: the current one is kept
-      assert.deepStrictEqual(result.transformation, testData.engine.settings.transformation);
+      assert.deepStrictEqual(result.transformation, command.transformation);
     });
 
     it('should map the transformation settings of the command', () => {

@@ -523,10 +523,9 @@ export interface EngineSettingsCommandDTO {
   webServer: EngineWebServerCommandDTO;
 
   /**
-   * The memory and concurrency limits of the transformations. When omitted (callers predating these settings), the
-   * current ones are kept.
+   * The memory and concurrency limits of the transformations.
    */
-  transformation?: EngineTransformationCommandDTO;
+  transformation: EngineTransformationCommandDTO;
 
   proxyServer: EngineProxyCommandDTO;
 
