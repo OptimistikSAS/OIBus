@@ -836,7 +836,7 @@ describe('CacheService', () => {
     const expectedSize = Buffer.from('hello world').length;
     assert.strictEqual(Buffer.concat(written).length, expectedSize);
     // Hashed while written, like the size
-    assert.strictEqual(JSON.parse(writeFileMock.mock.calls[0].arguments[1]).contentHash, sha256('hello world'));
+    assert.strictEqual(JSON.parse(String(writeFileMock.mock.calls[0].arguments[1])).contentHash, sha256('hello world'));
     const contentSizeCall = emitEventMock.mock.calls.find(c => c.arguments[0] === 'cache-content-size');
     assert.ok(contentSizeCall, 'cache-content-size must be emitted when content is cached from a stream');
     assert.strictEqual(contentSizeCall!.arguments[1], expectedSize);
@@ -858,7 +858,7 @@ describe('CacheService', () => {
     await service.addCacheContent(output, { contentType: 'file' });
 
     assert.strictEqual(writeFileMock.mock.calls.length, 2); // Content + Metadata
-    assert.strictEqual(JSON.parse(writeFileMock.mock.calls[1].arguments[1]).contentHash, sha256('some content'));
+    assert.strictEqual(JSON.parse(String(writeFileMock.mock.calls[1].arguments[1])).contentHash, sha256('some content'));
     assert.ok(logger.trace.mock.calls.some(c => String(c.arguments[0]).includes('added to cache')));
     // Verify debounced logging
     assert.ok(logger.debug.mock.calls.some(c => c.arguments.length > 1 && String(c.arguments[1]).includes('Cache updated')));
@@ -1135,7 +1135,7 @@ describe('CacheService', () => {
   it('should update cache content (move/remove)', async () => {
     const removeContent = mock.fn(async () => undefined);
     service['removeContent'] = removeContent;
-    const moveContent = mock.fn(async () => undefined);
+    const moveContent = mock.fn(async (_from: DataFolderType, _to: DataFolderType, _filename: string) => undefined);
     service['moveContent'] = moveContent;
     const emitEventMock = mock.method(service.cacheSizeEventEmitter, 'emit', mock.fn());
 
@@ -1362,7 +1362,7 @@ describe('CacheService', () => {
           async () => JSON.stringify([{ id: 3 }])
         )
       );
-      const moveContent = mock.fn(async () => undefined);
+      const moveContent = mock.fn(async (_from: DataFolderType, _to: DataFolderType, _filename: string) => undefined);
       service['moveContent'] = moveContent;
       const deleteCacheEntry = mock.fn(async () => true);
       service['deleteCacheEntry'] = deleteCacheEntry;
@@ -1386,7 +1386,7 @@ describe('CacheService', () => {
       readFileMock.mock.mockImplementation(async () => {
         throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
       });
-      const moveContent = mock.fn(async () => undefined);
+      const moveContent = mock.fn(async (_from: DataFolderType, _to: DataFolderType, _filename: string) => undefined);
       service['moveContent'] = moveContent;
       const deleteCacheEntry = mock.fn(async () => true);
       service['deleteCacheEntry'] = deleteCacheEntry;
@@ -1420,7 +1420,7 @@ describe('CacheService', () => {
           async () => Buffer.from('[{"id"')
         )
       );
-      const moveContent = mock.fn(async () => undefined);
+      const moveContent = mock.fn(async (_from: DataFolderType, _to: DataFolderType, _filename: string) => undefined);
       service['moveContent'] = moveContent;
 
       const result = await service['accumulateContent'](queueItems, 0);
@@ -1511,7 +1511,7 @@ describe('CacheService', () => {
       assert.strictEqual(fileData.metadata.contentSize, newSize);
       assert.strictEqual(fileData.metadata.numberOfElement, 1);
       // The hash of the rewritten content replaces the one of the content it was before
-      assert.strictEqual(JSON.parse(writeFileMock.mock.calls[1].arguments[1]).contentHash, sha256(JSON.stringify(newContent)));
+      assert.strictEqual(JSON.parse(String(writeFileMock.mock.calls[1].arguments[1])).contentHash, sha256(JSON.stringify(newContent)));
     });
 
     it('should write content and not update metadata in memory if file not found in queue', async () => {
