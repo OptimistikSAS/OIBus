@@ -4,6 +4,7 @@ import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'no
 
 import type { Client as KustoClient } from 'azure-kusto-data';
 import type { IngestClient } from 'azure-kusto-ingest';
+import type { HttpsProxyAgent } from 'https-proxy-agent';
 
 import type { NorthAzureDataExplorerSettings } from '../../../shared/model/connector/north-settings.model';
 import type { CacheMetadata } from '../../../shared/model/domain/engine.model';
@@ -42,9 +43,7 @@ const proxyWithCredentials: Partial<NorthAzureDataExplorerSettings> = {
   }
 };
 // The agent of the proxy (see `createProxyAgent`), whose URL carries the credentials
-const proxyAgent = { proxy: new URL('http://proxyUser:proxySecret@myproxy:8080') } as unknown as NonNullable<
-  ReturnType<typeof ProxyUtils.createProxyAgent>
->;
+const proxyAgent = { proxy: new URL('http://proxyUser:proxySecret@myproxy:8080') } as unknown as HttpsProxyAgent<string>;
 const expectedProxyOptions = { agent: proxyAgent };
 const expectedCertificate = { certificate: `${testData.certificates.list[0].certificate}\n${testData.certificates.list[0].privateKey}` };
 
