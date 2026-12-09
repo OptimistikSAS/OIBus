@@ -73,6 +73,25 @@ const findContentMismatch = async (
   return contentHash === metadata.contentHash ? null : `hash ${contentHash} instead of ${metadata.contentHash}`;
 };
 
+// Content files up to this size are parsed to rebuild the metadata of an entry whose metadata cannot be read: larger ones are
+// kept as raw files, to keep the startup memory in check
+const REBUILD_PARSE_MAX_SIZE = 64 * 1024 * 1024;
+
+interface ScanResult {
+  entries: Array<{ filename: string; metadata: CacheMetadata }>;
+  size: number;
+  totalFilenames: number;
+  // Entries whose metadata file was read but cannot be parsed (empty or truncated by a crash, disk error...)
+  unreadable: Array<string>;
+}
+
+const isCacheMetadata = (value: unknown): value is CacheMetadata =>
+  typeof value === 'object' &&
+  value !== null &&
+  typeof (value as CacheMetadata).contentFile === 'string' &&
+  typeof (value as CacheMetadata).contentSize === 'number' &&
+  typeof (value as CacheMetadata).contentType === 'string';
+
 /** Creation time in ms, to sort the queue without parsing dates in the comparator. Unparsable dates sort first. */
 const createdAtMillis = (metadata: CacheMetadata): number => {
   const millis = Date.parse(metadata.createdAt);
@@ -173,9 +192,9 @@ export default class CacheService {
     this.addedWhileRebuilding = new Map();
     // Loaded before the scan, so that an entry already removed is not queued (and sent) again after a restart
     await this.loadPendingRemovals();
-    let cacheResult: Awaited<ReturnType<CacheService['scanCacheFolder']>>;
-    let errorResult: Awaited<ReturnType<CacheService['scanCacheFolder']>>;
-    let archiveResult: Awaited<ReturnType<CacheService['scanCacheFolder']>>;
+    let cacheResult: ScanResult;
+    let errorResult: ScanResult;
+    let archiveResult: ScanResult;
     try {
       // Scan the three independent folders concurrently. Within each folder, the
       // per-file metadata reads are bounded-parallel so we don't blow past the
@@ -185,6 +204,7 @@ export default class CacheService {
         this.scanCacheFolder(this.errorFolder, 'error'),
         this.scanCacheFolder(this.archiveFolder, 'archive')
       ]);
+      await this.rebuildUnreadableEntries({ cache: cacheResult, error: errorResult, archive: archiveResult });
 
       // Content keeps being added during the scan (a south still sending data while its north restarts): the entries
       // completed after the folder was listed are missing from the scan. Without them, their files stayed in the cache
@@ -421,10 +441,7 @@ export default class CacheService {
    * fail to parse are logged and skipped (matching the previous sequential
    * behaviour). Returns the loaded entries and the aggregated content size.
    */
-  private async scanCacheFolder(
-    folder: string,
-    label: DataFolderType
-  ): Promise<{ entries: Array<{ filename: string; metadata: CacheMetadata }>; size: number; totalFilenames: number }> {
+  private async scanCacheFolder(folder: string, label: DataFolderType): Promise<ScanResult> {
     const metadataFolder = path.join(folder, METADATA_FOLDER);
     const contentFolder = path.join(folder, CONTENT_FOLDER);
     // List the content before the metadata, so that content added in between is never taken for an orphan
@@ -433,21 +450,34 @@ export default class CacheService {
     await this.removeOrphanContent(contentFolder, contentFilenames, metadataFilenames, label);
     const filenames = await this.removeOrphanMetadata(metadataFolder, contentFolder, contentFilenames, metadataFilenames, label);
     if (filenames.length === 0) {
-      return { entries: [], size: 0, totalFilenames: 0 };
+      return { entries: [], size: 0, totalFilenames: 0, unreadable: [] };
     }
 
     // Past-participle phrasing matches the pre-refactor log messages exactly,
     // which downstream operators and tests rely on for grepping.
     const fileLabel = label === 'cache' ? 'cache' : label === 'error' ? 'errored' : 'archived';
+    const unreadable: Array<string> = [];
     const parsed = await parallelMap(filenames, STARTUP_SCAN_CONCURRENCY, async filename => {
       const filePath = path.join(metadataFolder, filename);
+      let fileContent: string;
       try {
-        const metadata: CacheMetadata = JSON.parse(await fs.readFile(filePath, { encoding: 'utf8' }));
-        return { filename, metadata };
+        fileContent = await fs.readFile(filePath, { encoding: 'utf8' });
       } catch (error: unknown) {
+        // Not readable for now (file locked...): left on disk, found again by the next scan
         this.logger.error(`Error while reading ${fileLabel} file "${filePath}": ${(error as Error).message}`);
         return null;
       }
+      try {
+        const metadata: unknown = JSON.parse(fileContent);
+        if (isCacheMetadata(metadata)) {
+          return { filename, metadata };
+        }
+        this.logger.error(`Error while reading ${fileLabel} file "${filePath}": not cache metadata`);
+      } catch (error: unknown) {
+        this.logger.error(`Error while reading ${fileLabel} file "${filePath}": ${(error as Error).message}`);
+      }
+      unreadable.push(filename);
+      return null;
     });
 
     const entries: Array<{ filename: string; metadata: CacheMetadata }> = [];
@@ -458,7 +488,90 @@ export default class CacheService {
         size += p.metadata.contentSize;
       }
     }
-    return { entries, size, totalFilenames: filenames.length };
+    return { entries, size, totalFilenames: filenames.length, unreadable };
+  }
+
+  /**
+   * Rebuild the metadata of the entries whose metadata file cannot be parsed (empty or truncated by a crash, disk error...)
+   * from their content, instead of leaving them on disk untracked, never sent nor removed. Their metadata used to be
+   * deleted with their content as soon as a search, a move or a removal read it.
+   *
+   * What the content was cached as is lost: a JSON array is rebuilt as the only value type the north caches (the one of
+   * its readable entries), anything else as a raw file. Entries of the cache folder are moved to the error folder, to be
+   * checked before they are sent again; entries of the error and archive folders stay where they are.
+   */
+  private async rebuildUnreadableEntries(results: Record<DataFolderType, ScanResult>): Promise<void> {
+    if (DATA_FOLDERS.every(folder => results[folder].unreadable.length === 0)) {
+      return;
+    }
+    const valueTypes = new Set(
+      DATA_FOLDERS.flatMap(folder => results[folder].entries.map(entry => entry.metadata.contentType)).filter(type => type !== 'file')
+    );
+    const valueType = valueTypes.size === 1 ? [...valueTypes][0] : null;
+
+    for (const folder of DATA_FOLDERS) {
+      for (const filename of results[folder].unreadable) {
+        const contentPath = path.join(this.getFolder(folder), CONTENT_FOLDER, filename);
+        const label = `${folder} entry "${filename}"`;
+        try {
+          if (this.pendingRemovals[folder].has(filename)) {
+            // Already being removed: nothing to rebuild
+            await this.removeEntryFiles(folder, filename, true);
+            continue;
+          }
+          const contentStat = await fs.stat(contentPath);
+          if (contentStat.size === 0) {
+            // Created but never written: nothing left to recover
+            await this.removeEntryFiles(folder, filename, false);
+            this.logger.warn(`Metadata of ${label} cannot be read and its content is empty: removed`);
+            continue;
+          }
+          let content: unknown;
+          const hash = createHash(CONTENT_HASH_ALGORITHM);
+          if (contentStat.size <= REBUILD_PARSE_MAX_SIZE) {
+            const fileContent = await fs.readFile(contentPath);
+            hash.update(fileContent);
+            try {
+              content = JSON.parse(fileContent.toString('utf8'));
+            } catch {
+              content = undefined;
+            }
+          } else {
+            for await (const chunk of createReadStream(contentPath)) {
+              hash.update(chunk as Buffer);
+            }
+          }
+          const isValues = Array.isArray(content) && valueType !== null;
+          const metadata: CacheMetadata = {
+            contentFile: content === undefined ? filename : `${filename}.json`,
+            contentSize: contentStat.size,
+            // Of the content as found: what it may have lost before cannot be detected, what it loses from now on can
+            contentHash: formatContentHash(hash),
+            numberOfElement: isValues ? (content as Array<unknown>).length : 0,
+            createdAt: new Date(contentStat.mtimeMs).toISOString(),
+            contentType: isValues ? valueType! : 'file',
+            dataSource: null
+          };
+
+          const destination: DataFolderType = folder === 'cache' ? 'error' : folder;
+          // Metadata first: interrupted, the content is still where the next scan rebuilds it, and the metadata written
+          // without it is removed as an orphan
+          await this.writeFileAtomically(path.join(this.getFolder(destination), METADATA_FOLDER, filename), JSON.stringify(metadata));
+          if (destination !== folder) {
+            await fs.rename(contentPath, path.join(this.getFolder(destination), CONTENT_FOLDER, filename));
+            await fs.rm(path.join(this.getFolder(folder), METADATA_FOLDER, filename), RM_OPTIONS);
+          }
+          results[destination].entries.push({ filename, metadata });
+          results[destination].size += metadata.contentSize;
+          this.logger.warn(
+            `Metadata of ${label} cannot be read: rebuilt from its content as ${metadata.contentType}` +
+              (destination !== folder ? `, and moved to the error folder` : '')
+          );
+        } catch (error: unknown) {
+          this.logger.error(`Could not rebuild the metadata of ${label}: ${(error as Error).message}`);
+        }
+      }
+    }
   }
 
   /**
@@ -1104,6 +1217,8 @@ export default class CacheService {
     }
     const metadata = await this.readCacheMetadataFile(from, filename);
     if (!metadata) {
+      // Removed as requested, even without readable metadata. Not counted in the cache size: nothing to subtract
+      await this.deleteCacheEntry(from, filename, 0);
       return;
     }
     if (await this.removeEntryFiles(from, filename, false)) {
@@ -1172,13 +1287,16 @@ export default class CacheService {
     return { ...this.cacheSize };
   }
 
+  /**
+   * Read the metadata of an entry, or return null when it cannot be read. The entry is left on disk: the next startup
+   * rebuilds its metadata from its content (see `rebuildUnreadableEntries`). It used to be deleted with its content.
+   */
   private async readCacheMetadataFile(folder: DataFolderType, filename: string): Promise<CacheMetadata | null> {
     const filePath = path.join(this.getFolder(folder), METADATA_FOLDER, filename);
     try {
       return JSON.parse(await fs.readFile(filePath, { encoding: 'utf8' })) as CacheMetadata;
     } catch (error: unknown) {
       this.logger.error(`Error while reading file "${filePath}": ${(error as Error).message}`);
-      await this.deleteCacheEntry(folder, filename, 0);
       return null;
     }
   }

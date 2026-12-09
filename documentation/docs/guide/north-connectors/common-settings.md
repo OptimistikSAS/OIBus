@@ -78,6 +78,9 @@ OIBus records the SHA-256 hash of each content it caches, and checks it before s
 other cached content. A content altered since it was cached (disk error, truncation after a power loss, manual edit) is
 moved to the error folder at once, without retry, and an error is logged. Content cached by a version without this check
 is not checked.
+
+At startup, a cached entry whose metadata cannot be read is rebuilt from its content and moved to the error folder,
+to be checked before it is sent again. Errored and archived entries are rebuilt where they are.
 :::
 
 ### Archive {#archive}
