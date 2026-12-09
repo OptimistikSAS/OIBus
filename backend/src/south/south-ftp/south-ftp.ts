@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { Writable } from 'node:stream';
+import { PassThrough } from 'node:stream';
 
 import type { AccessOptions, FileInfo } from 'basic-ftp';
 import { Client as FTPClient } from 'basic-ftp';
@@ -16,7 +16,7 @@ import type { Instant } from '../../model/types';
 import { OIBusTestingError } from '../../model/types';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import { encryptionService } from '../../service/encryption.service';
-import { checkAge, getErrorMessage, workUnitLogCtx } from '../../service/utils';
+import { checkAge, getErrorMessage, readDisplayedFile, workUnitLogCtx } from '../../service/utils';
 import SouthConnector from '../south-connector';
 import type { SouthDirectQuery } from '../south-interface';
 
@@ -141,20 +141,24 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
         if (!lastFile) {
           throw new OIBusTestingError(`No file matching "${item.settings.regex}" in "${item.settings.remoteFolder}" to transform`);
         }
-        const chunks: Array<Buffer> = [];
-        await client.downloadTo(
-          new Writable({
-            write(chunk: Buffer, _encoding, callback) {
-              chunks.push(chunk);
-              callback();
-            }
-          }),
-          `${item.settings.remoteFolder}/${lastFile.name}`
+        // Only the start of a large file is read: the download is then stopped, which fails it
+        const download = new PassThrough();
+        const downloaded = client.downloadTo(download, `${item.settings.remoteFolder}/${lastFile.name}`).then(
+          () => null,
+          (error: unknown) => error
         );
+        const { content, truncated } = await readDisplayedFile(download, lastFile.size);
+        if (!truncated) {
+          const error = await downloaded;
+          if (error) {
+            throw error;
+          }
+        }
         return {
-          result: { type: 'file', filePath: lastFile.name, filename: lastFile.name, content: Buffer.concat(chunks).toString('utf-8') },
+          result: { type: 'file', filePath: lastFile.name, filename: lastFile.name, content },
           connectionDuration,
-          queryDuration: DateTime.now().toMillis() - queryStart
+          queryDuration: DateTime.now().toMillis() - queryStart,
+          ...(truncated && { truncated })
         };
       }
 

@@ -3120,7 +3120,9 @@
         "no-values": "There are no values to display"
       },
       "result-outdated": "The item or the test settings changed since this test ran",
-      "run-again": "Run again"
+      "run-again": "Run again",
+      "truncated": "Only the start of the file is read and tested: {{ sizes }}",
+      "truncated-unknown-size": "Only the start of the file is read and tested: {{ size }}"
     },
     "type": "Type",
     "created-by": "Created by",

@@ -29,7 +29,7 @@ import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model
 import type { Instant } from '../../model/types';
 import { OIBusTestingError } from '../../model/types';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
-import { checkAge, getErrorMessage, sanitizeCommandError, workUnitLogCtx } from '../../service/utils';
+import { checkAge, getErrorMessage, readDisplayedFile, sanitizeCommandError, workUnitLogCtx } from '../../service/utils';
 import type { SouthDirectQuery, SouthExplore } from '../south-interface';
 
 /**
@@ -175,11 +175,11 @@ export default class SouthFolderScanner
     const inputFolder = path.resolve(this.connector.settings.inputFolder);
     const filesInFolder = await fs.readdir(inputFolder);
     const filteredFiles = filesInFolder.filter(file => file.match(item.settings.regex));
-    const matchedFiles: Array<{ name: string; modifyTime: number }> = [];
+    const matchedFiles: Array<{ name: string; modifyTime: number; size: number }> = [];
     for (const file of filteredFiles) {
       const stats = await fs.stat(path.join(inputFolder, file));
       if (checkAge(item, file, stats.mtimeMs, [], this.logger)) {
-        matchedFiles.push({ name: file, modifyTime: stats.mtimeMs });
+        matchedFiles.push({ name: file, modifyTime: stats.mtimeMs, size: stats.size });
       }
     }
 
@@ -192,11 +192,14 @@ export default class SouthFolderScanner
       if (!lastFile) {
         throw new OIBusTestingError(`No file matching "${item.settings.regex}" in "${inputFolder}" to transform`);
       }
-      const content = await fs.readFile(path.join(inputFolder, lastFile.name), 'utf-8');
+      // Only the start of a large file is read (the stream closes the file)
+      const file = await fs.open(path.join(inputFolder, lastFile.name));
+      const { content, truncated } = await readDisplayedFile(file.createReadStream(), lastFile.size);
       return {
         result: { type: 'file', filePath: lastFile.name, filename: lastFile.name, content },
         connectionDuration,
-        queryDuration: DateTime.now().toMillis() - queryStart
+        queryDuration: DateTime.now().toMillis() - queryStart,
+        ...(truncated && { truncated })
       };
     }
 

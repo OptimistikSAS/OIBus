@@ -83,6 +83,17 @@ export interface SouthConnectorItemQueryResult {
   result: OIBusContent;
   connectionDuration: number;
   queryDuration: number;
+  /** Set when the file of `result` is shown truncated, from its first bytes only */
+  truncated?: FileTruncation;
+}
+
+/**
+ * A file shown truncated when a South item is tested: only its first `size` bytes are read, out of `totalSize` (null
+ * when it is not known)
+ */
+export interface FileTruncation {
+  size: number;
+  totalSize: number | null;
 }
 
 /**

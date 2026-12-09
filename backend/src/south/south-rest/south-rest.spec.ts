@@ -877,6 +877,18 @@ describe('SouthRestAPI connector', () => {
       });
     });
 
+    it('should show a text body which is not UTF-8 and has no charset as UTF-8', async () => {
+      respondWithBytes(Buffer.from('nom;ville\nRené;Orléans', 'latin1'), { 'content-type': 'text/csv' });
+
+      const result = await south.testItem(createItem(), { history: { startTime: DATE_1, endTime: DATE_2 } });
+
+      assert.deepStrictEqual(result.result, {
+        type: 'file',
+        filename: 'REST-Test Item-random-id',
+        content: 'nom;ville\nRen\uFFFD;Orl\uFFFDans'
+      });
+    });
+
     it('should show a body of an unknown charset as UTF-8', async () => {
       respondWith(200, '[1, 2]', { 'content-type': 'text/plain; charset=unknown' });
 
@@ -896,6 +908,23 @@ describe('SouthRestAPI connector', () => {
         content: 'Binary content (4 bytes), not shown'
       });
     });
+  });
+
+  it('should read only the start of a large error response for its message', async () => {
+    const response = createMockResponse(500, 'e'.repeat(10_000));
+    HTTPRequest.mock.mockImplementation(async () => response);
+
+    await assert.rejects(
+      south.queryData(createItem(), DATE_1, DATE_2),
+      new Error(`HTTP request failed with status code 500 and message: ${'e'.repeat(4096)}…`)
+    );
+    assert.strictEqual(response.body.destroyed, true);
+
+    respondWith(500, 'e'.repeat(10_000));
+    await assert.rejects(
+      south.testConnection(),
+      new Error(`HTTP request failed with status code 500, expected 200. Message: ${'e'.repeat(4096)}…`)
+    );
   });
 
   it('should throw error if queryData response is not OK', async () => {
@@ -1116,6 +1145,94 @@ describe('SouthRestAPI connector', () => {
 
     assert.deepStrictEqual(result.result, { type: 'file', filename: 'report.pdf', content: 'Binary content (8 bytes), not shown' });
     assert.deepStrictEqual(await fs.readdir(tmpFolder), []);
+  });
+
+  describe('test of an item downloading a large response', () => {
+    const LIMIT = realUtils.MAX_DISPLAYED_FILE_SIZE;
+    const testing = { history: { startTime: DATE_1, endTime: DATE_2 } };
+    // Responds with these bytes, and returns the body of the response
+    const respondWithLarge = (bytes: Buffer, headers: Record<string, string>) => {
+      const response = createMockResponse(
+        200,
+        bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
+        headers
+      );
+      HTTPRequest.mock.mockImplementation(async () => response);
+      return response.body;
+    };
+
+    it('should show the start of a large file, of the size of its Content-Length, and stop its download', async () => {
+      const size = 3 * LIMIT;
+      const body = respondWithLarge(Buffer.alloc(size, 'a'), {
+        'content-disposition': 'attachment; filename=large.csv',
+        'content-length': `${size}`
+      });
+
+      const result = await south.testItem(createItem({ returnType: 'file' }), testing);
+
+      assert.deepStrictEqual(result.result, { type: 'file', filename: 'large.csv', content: 'a'.repeat(LIMIT) });
+      assert.deepStrictEqual(result.truncated, { size: LIMIT, totalSize: size });
+      assert.strictEqual(body.destroyed, true);
+    });
+
+    it('should show a file of the limit size whole', async () => {
+      respondWithLarge(Buffer.alloc(LIMIT, 'a'), { 'content-disposition': 'attachment; filename=data.csv' });
+
+      const result = await south.testItem(createItem({ returnType: 'file' }), testing);
+
+      assert.deepStrictEqual(result.result, { type: 'file', filename: 'data.csv', content: 'a'.repeat(LIMIT) });
+      assert.strictEqual(result.truncated, undefined);
+    });
+
+    it('should show the start of a large UTF-8 text without the character its end cuts', async () => {
+      // é (2 bytes) is cut by the limit
+      respondWithLarge(Buffer.from(`${'a'.repeat(LIMIT - 1)}é and more`), { 'content-type': 'text/plain; charset=utf-8' });
+
+      const result = await south.testItem(createItem(), testing);
+
+      assert.ok(result.result.type === 'file');
+      assert.strictEqual(result.result.content, 'a'.repeat(LIMIT - 1));
+      assert.deepStrictEqual(result.truncated, { size: LIMIT - 1, totalSize: null });
+    });
+
+    it('should show the start of a large text of another charset', async () => {
+      respondWithLarge(Buffer.from(`${'a'.repeat(LIMIT - 1)}éé`, 'latin1'), { 'content-type': 'text/plain; charset=iso-8859-1' });
+
+      const result = await south.testItem(createItem(), testing);
+
+      assert.ok(result.result.type === 'file');
+      assert.strictEqual(result.result.content, `${'a'.repeat(LIMIT - 1)}é`);
+      assert.deepStrictEqual(result.truncated, { size: LIMIT, totalSize: null });
+    });
+
+    it('should name a large JSON body after its content type', async () => {
+      respondWithLarge(Buffer.from(`[${'1,'.repeat(LIMIT)}1]`), { 'content-type': 'application/json' });
+
+      const result = await south.testItem(createItem(), testing);
+
+      assert.ok(result.result.type === 'file');
+      assert.strictEqual(result.result.filename, 'REST-Test Item-random-id.json');
+      assert.strictEqual(result.truncated?.size, LIMIT);
+    });
+
+    it('should show the size of a large binary file only', async () => {
+      const binary = Buffer.alloc(2 * LIMIT, 0xff);
+      respondWithLarge(binary, { 'content-length': `${binary.length}` });
+      assert.deepStrictEqual((await south.testItem(createItem({ returnType: 'file' }), testing)).result, {
+        type: 'file',
+        filename: 'REST-Test Item-random-id',
+        content: `Binary content (${binary.length} bytes), not shown`
+      });
+
+      // Without Content-Length, or an invalid one
+      for (const headers of [{}, { 'content-length': 'invalid' }] as Array<Record<string, string>>) {
+        respondWithLarge(binary, headers);
+        const result = await south.testItem(createItem({ returnType: 'file' }), testing);
+        assert.ok(result.result.type === 'file');
+        assert.strictEqual(result.result.content, `Binary content (more than ${LIMIT} bytes), not shown`);
+        assert.deepStrictEqual(result.truncated, { size: LIMIT, totalSize: null });
+      }
+    });
   });
 
   // --------------------------------------------------------------------------

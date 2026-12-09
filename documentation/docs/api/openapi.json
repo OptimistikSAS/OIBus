@@ -2152,6 +2152,26 @@
 				],
 				"description": "Type representing OIBus content."
 			},
+			"FileTruncation": {
+				"description": "A file shown truncated when a South item is tested: only its first `size` bytes are read, out of `totalSize` (null\nwhen it is not known)",
+				"properties": {
+					"size": {
+						"type": "number",
+						"format": "double"
+					},
+					"totalSize": {
+						"type": "number",
+						"format": "double",
+						"nullable": true
+					}
+				},
+				"required": [
+					"size",
+					"totalSize"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
 			"SouthConnectorItemTestResult": {
 				"description": "Result of testing a South/History item. `raw` is always the value collected by the connector;\n`transformed` is the output of running `raw` through the selected transformer with its options,\nor null when no transformer was requested. This lets the UI show the Raw → transformer → Output pipeline.\n`connectionDuration`/`queryDuration` are passed through from the connector's `SouthConnectorItemQueryResult`.",
 				"properties": {
@@ -2173,6 +2193,10 @@
 					"queryDuration": {
 						"type": "number",
 						"format": "double"
+					},
+					"truncated": {
+						"$ref": "#/components/schemas/FileTruncation",
+						"description": "Set when the raw file is truncated, from its first bytes only: `transformed` is the output of this start of the file"
 					}
 				},
 				"required": [

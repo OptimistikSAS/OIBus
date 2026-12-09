@@ -152,6 +152,10 @@
           {{ 'south.test-item.query-duration' | translate: { duration: testResult.queryDuration } }}
         </div>
       }
+      <!-- A large file is tested from its first bytes only -->
+      @if (testResult.truncated; as truncated) {
+        <oi-truncated-file-notice [truncation]="truncated" />
+      }
       <oi-transformer-test-result class="d-block mt-2" [raw]="testResult.raw" [hasTransformer]="true" [output]="testResult.transformed">
         <ng-container oiPipelineActions [ngTemplateOutlet]="runButton" />
       </oi-transformer-test-result>

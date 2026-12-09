@@ -21,7 +21,11 @@ import type {
 } from '../../../shared/model/connector/south-settings.model';
 import type { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
 import type { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
-import type { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
+import type {
+  FileTruncation,
+  SouthConnectorItemQueryResult,
+  SouthConnectorItemTestingSettings
+} from '../../../shared/model/domain/south-connector.model';
 
 import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
@@ -38,7 +42,10 @@ import {
   generateRandomId,
   getErrorMessage,
   getQueryTimeVariablesUsage,
+  MAX_DISPLAYED_FILE_SIZE,
+  readStreamStart,
   sanitizeFilename,
+  trimIncompleteUtf8,
   workUnitLogCtx
 } from '../../service/utils';
 import { TlsServerTrust } from '../../service/utils-tls';
@@ -95,12 +102,48 @@ const decodeBody = (body: Buffer, contentType: string): string => {
   return decodeText(body, 'utf-8');
 };
 
+/** A content type of text (`text/csv`, `application/json`, `application/xml`…), whatever its charset */
+const isTextContentType = (contentType: string): boolean => /^\s*text\/|json|xml|javascript/i.test(contentType);
+
 /**
- * A response shown as text: decoded with its charset, else as UTF-8 when it is valid. A response that is not valid
- * UTF-8 (a PDF, a ZIP, an image…) cannot be shown as text, only its size is.
+ * The start of a response (`body`) shown as text: decoded with its charset, else as UTF-8 when it is valid or of a text
+ * content type. Another response (a PDF, a ZIP, an image…) cannot be shown as text, only its size is. `truncated` is set
+ * when the response is larger than `body`: a UTF-8 text is then shown without the character its end cuts.
  */
-const toDisplayedText = (body: Buffer, contentType: string): string =>
-  getCharset(contentType, body) || isUtf8(body) ? decodeBody(body, contentType) : `Binary content (${body.length} bytes), not shown`;
+const toDisplayedText = (
+  body: Buffer,
+  contentType: string,
+  truncated: FileTruncation | undefined
+): { content: string; truncated?: FileTruncation } => {
+  const charset = getCharset(contentType, body);
+  if (charset && !/^utf-?8$/i.test(charset.trim())) {
+    return { content: decodeBody(body, contentType), ...(truncated && { truncated }) };
+  }
+  const text = truncated ? trimIncompleteUtf8(body) : body;
+  const shownTruncation = truncated && { truncated: { ...truncated, size: text.length } };
+  if (charset || isUtf8(text) || isTextContentType(contentType)) {
+    return { content: decodeText(text, 'utf-8'), ...shownTruncation };
+  }
+  const size = !truncated ? `${body.length}` : truncated.totalSize !== null ? `${truncated.totalSize}` : `more than ${body.length}`;
+  return { content: `Binary content (${size} bytes), not shown`, ...(truncated && { truncated }) };
+};
+
+/** The size of a response given by its `Content-Length` header, null when it has none */
+const getContentLength = (response: ReqResponse): number | null => {
+  const contentLength = Number(response.headers['content-length']);
+  return response.headers['content-length'] !== undefined && Number.isSafeInteger(contentLength) && contentLength >= 0
+    ? contentLength
+    : null;
+};
+
+/** The size of the start of the body of an error response read for its message */
+const ERROR_MESSAGE_SIZE = 4096;
+
+/** The message of an error response: the start of its body only, a large one is not read whole */
+const readErrorMessage = async (response: ReqResponse): Promise<string> => {
+  const { content, truncated } = await readStreamStart(response.body, ERROR_MESSAGE_SIZE);
+  return truncated ? `${trimIncompleteUtf8(content).toString('utf-8')}…` : content.toString('utf-8');
+};
 
 /** The value of a JSON text, null when it is not JSON */
 const parseJson = (text: string): { value: unknown } | null => {
@@ -164,10 +207,11 @@ export interface SouthRestResponse {
   maxInstant: Instant | null;
 }
 
-/** The response of a request read in memory as text, to be shown */
+/** The response of a request read in memory as text, to be shown: only its start when it is large (`truncated`) */
 export interface SouthRestDisplayedResponse {
   filename: string;
   content: string;
+  truncated?: FileTruncation;
 }
 
 export default class SouthRest extends SouthConnector<SouthRestSettings, SouthRestItemSettings> implements SouthHistoryQuery {
@@ -262,7 +306,7 @@ export default class SouthRest extends SouthConnector<SouthRestSettings, SouthRe
 
     if (response.statusCode !== successCode) {
       throw new Error(
-        `HTTP request failed with status code ${response.statusCode}, expected ${successCode}. Message: ${await response.body.text()}`
+        `HTTP request failed with status code ${response.statusCode}, expected ${successCode}. Message: ${await readErrorMessage(response)}`
       );
     }
     // Drain the response body so undici can return the connection to its pool.
@@ -279,14 +323,15 @@ export default class SouthRest extends SouthConnector<SouthRestSettings, SouthRe
     const queryStart = DateTime.now().toMillis();
     // Shown, not cached: the response is read in memory (an item tested in the form of a connector not saved yet has no
     // tmp folder)
-    const { filename, content } = await this.queryDataToDisplay(item, startTime, endTime);
+    const { filename, content, truncated } = await this.queryDataToDisplay(item, startTime, endTime);
     const queryDuration = DateTime.now().toMillis() - queryStart;
     return {
       result: { type: 'file', filename, content },
       // No separate connection step in testItem() for this connector — the call above does
       // connect + query together, so connectionDuration stays 0 and queryDuration covers the whole call.
       connectionDuration: 0,
-      queryDuration
+      queryDuration,
+      ...(truncated && { truncated })
     };
   }
 
@@ -359,7 +404,10 @@ export default class SouthRest extends SouthConnector<SouthRestSettings, SouthRe
     }
   }
 
-  /** Sends the request of an item, and reads the response in memory as text, to show it (the test of an item) */
+  /**
+   * Sends the request of an item, and reads the response in memory as text, to show it (the test of an item): only its
+   * first bytes when it is large, its download is then stopped
+   */
   async queryDataToDisplay(
     item: SouthConnectorItemEntity<SouthRestItemSettings>,
     startTime: Instant,
@@ -367,12 +415,16 @@ export default class SouthRest extends SouthConnector<SouthRestSettings, SouthRe
   ): Promise<SouthRestDisplayedResponse> {
     const response = await this.sendRequest(item, startTime, endTime);
     const contentType = this.getContentType(response);
-    const body = Buffer.from(await response.body.arrayBuffer());
-    const content = toDisplayedText(body, contentType);
+    const { content: body, truncated } = await readStreamStart(response.body, MAX_DISPLAYED_FILE_SIZE);
+    const displayed = toDisplayedText(
+      body,
+      contentType,
+      truncated ? { size: body.length, totalSize: getContentLength(response) } : undefined
+    );
     if (item.settings.returnType === 'file') {
-      return { filename: this.getDownloadFilename(item, response), content };
+      return { filename: this.getDownloadFilename(item, response), ...displayed };
     }
-    return { filename: this.getBodyFilename(item, contentType, content), content };
+    return { filename: this.getBodyFilename(item, contentType, displayed.content), ...displayed };
   }
 
   private async sendRequest(
@@ -441,7 +493,7 @@ export default class SouthRest extends SouthConnector<SouthRestSettings, SouthRe
 
     const response = await this.request(requestUrl, fetchOptions);
     if (!response.ok) {
-      throw new Error(`HTTP request failed with status code ${response.statusCode} and message: ${await response.body.text()}`);
+      throw new Error(`HTTP request failed with status code ${response.statusCode} and message: ${await readErrorMessage(response)}`);
     }
     return response;
   }

@@ -17,7 +17,7 @@ import { OIBusTestingError } from '../../model/types';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import type CertificateService from '../../service/certificate.service';
 import { encryptionService } from '../../service/encryption.service';
-import { checkAge, getErrorMessage, workUnitLogCtx } from '../../service/utils';
+import { checkAge, getErrorMessage, readDisplayedFile, workUnitLogCtx } from '../../service/utils';
 import { SshServerTrust } from '../../service/utils-sftp';
 import SouthConnector from '../south-connector';
 import type { SouthDirectQuery } from '../south-interface';
@@ -206,11 +206,16 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
         if (!lastFile) {
           throw new OIBusTestingError(`No file matching "${item.settings.regex}" in "${item.settings.remoteFolder}" to transform`);
         }
-        const content = (await client.get(`${item.settings.remoteFolder}/${lastFile.name}`)) as Buffer;
+        // Only the start of a large file is read: the stream is then destroyed
+        const { content, truncated } = await readDisplayedFile(
+          client.createReadStream(`${item.settings.remoteFolder}/${lastFile.name}`),
+          lastFile.size
+        );
         return {
-          result: { type: 'file', filePath: lastFile.name, filename: lastFile.name, content: content.toString('utf-8') },
+          result: { type: 'file', filePath: lastFile.name, filename: lastFile.name, content },
           connectionDuration,
-          queryDuration: DateTime.now().toMillis() - queryStart
+          queryDuration: DateTime.now().toMillis() - queryStart,
+          ...(truncated && { truncated })
         };
       }
 

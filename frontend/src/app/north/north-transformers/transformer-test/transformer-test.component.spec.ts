@@ -57,6 +57,7 @@ class NorthTransformerTestComponentTester {
   readonly outdated = this.root.getByCss('#outdated-result');
   readonly runAgainButton = this.root.getByRole('button', { name: 'Run again' });
   readonly durations = this.root.getByCss('#test-durations');
+  readonly truncatedNotice = this.root.getByCss('#truncated-result');
   readonly result = this.root.getByCss('oi-transformer-test-result');
   readonly summaryChip = this.root.getByCss('#expand-settings');
   readonly hideSettingsButton = this.root.getByCss('#hide-settings');
@@ -248,6 +249,17 @@ describe('NorthTransformerTestComponent', () => {
     await tester.inputToggle.getByRole('button', { name: 'Paste data' }).click();
     await expect.element(tester.editor).toBeVisible();
     await expect.element(tester.itemSearch).not.toBeInTheDocument();
+  });
+
+  test('should tell that a large file of the source item is tested from its start only', async () => {
+    southConnectorService.testItem.mockReturnValue(of({ ...testResult, truncated: { size: 1024 * 1024, totalSize: 3 * 1024 * 1024 } }));
+    const tester = new NorthTransformerTestComponentTester({ kind: 'south', id: 'southId1', southType: 'folder-scanner' });
+
+    await tester.fromItemButton.click();
+    await tester.selectItem('item2');
+    await tester.runButton.click();
+
+    await expect.element(tester.truncatedNotice).toHaveTextContent('Only the start of the file is read and tested: 1.0 / 3.0 MB');
   });
 
   test('should load the source south items and run the selected item through the transformer', async () => {

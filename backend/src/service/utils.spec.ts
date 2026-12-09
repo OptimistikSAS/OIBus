@@ -1757,6 +1757,65 @@ describe('Service utils', () => {
     });
   });
 
+  describe('readStreamStart', () => {
+    it('should read a stream of the limit size whole', async () => {
+      const stream = Readable.from([Buffer.from('abc'), Buffer.from('de')]);
+
+      assert.deepStrictEqual(await utils.readStreamStart(stream, 5), { content: Buffer.from('abcde'), truncated: false });
+    });
+
+    it('should read the start of a larger stream, and destroy it', async () => {
+      const stream = Readable.from([Buffer.from('abc'), Buffer.from('def'), Buffer.from('ghi')]);
+
+      assert.deepStrictEqual(await utils.readStreamStart(stream, 5), { content: Buffer.from('abcde'), truncated: true });
+      assert.strictEqual(stream.destroyed, true);
+    });
+  });
+
+  describe('trimIncompleteUtf8', () => {
+    it('should remove the bytes of a cut character', () => {
+      const text = Buffer.from('aé€😀');
+      // a (1 byte), é (2), € (3), 😀 (4)
+      assert.deepStrictEqual(utils.trimIncompleteUtf8(text.subarray(0, 10)), text);
+      for (const end of [7, 8, 9]) {
+        assert.deepStrictEqual(utils.trimIncompleteUtf8(text.subarray(0, end)), Buffer.from('aé€'));
+      }
+      assert.deepStrictEqual(utils.trimIncompleteUtf8(text.subarray(0, 5)), Buffer.from('aé'));
+      assert.deepStrictEqual(utils.trimIncompleteUtf8(text.subarray(0, 2)), Buffer.from('a'));
+    });
+
+    it('should keep a text whose last character is whole, or which is not UTF-8', () => {
+      assert.deepStrictEqual(utils.trimIncompleteUtf8(Buffer.from('ab')), Buffer.from('ab'));
+      assert.deepStrictEqual(utils.trimIncompleteUtf8(Buffer.alloc(0)), Buffer.alloc(0));
+      // Only continuation bytes
+      assert.deepStrictEqual(utils.trimIncompleteUtf8(Buffer.from([0x80, 0x80])), Buffer.from([0x80, 0x80]));
+      assert.deepStrictEqual(
+        utils.trimIncompleteUtf8(Buffer.from([0x41, 0x80, 0x80, 0x80, 0x80])),
+        Buffer.from([0x41, 0x80, 0x80, 0x80, 0x80])
+      );
+    });
+  });
+
+  describe('readDisplayedFile', () => {
+    it('should read a file of the limit size whole', async () => {
+      const content = 'a'.repeat(utils.MAX_DISPLAYED_FILE_SIZE);
+
+      assert.deepStrictEqual(await utils.readDisplayedFile(Readable.from([Buffer.from(content)]), null), { content });
+    });
+
+    it('should read the start of a larger file, without the character the limit cuts', async () => {
+      // é (2 bytes) is cut by the limit
+      const content = Buffer.from(`${'a'.repeat(utils.MAX_DISPLAYED_FILE_SIZE - 1)}ébc`);
+
+      const result = await utils.readDisplayedFile(Readable.from([content]), content.length);
+
+      assert.deepStrictEqual(result, {
+        content: 'a'.repeat(utils.MAX_DISPLAYED_FILE_SIZE - 1),
+        truncated: { size: utils.MAX_DISPLAYED_FILE_SIZE - 1, totalSize: content.length }
+      });
+    });
+  });
+
   describe('determineContentTypeFromFilename', () => {
     it('should identify json', () => {
       assert.strictEqual(utils.determineContentTypeFromFilename('data.json'), 'json');

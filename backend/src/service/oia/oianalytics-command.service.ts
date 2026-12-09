@@ -15,6 +15,7 @@ import type { OIBusContent } from '../../../shared/model/common/content.model';
 import type { Page } from '../../../shared/model/common/types';
 import type { OIBusObjectAttribute } from '../../../shared/model/connector/form.model';
 import type { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
+import type { FileTruncation } from '../../../shared/model/domain/south-connector.model';
 import type {
   BaseOIBusCommandDTO,
   CommandSearchParam,
@@ -1474,9 +1475,13 @@ export default class OIAnalyticsCommandService {
    * Caps content size before it goes into a command result (the OIAnalytics command payload has its
    * own size limits): first 1000 elements for records, first 500 KB for arbitrary file
    * content. Returns the (possibly truncated) content plus `truncated`/`totalSize` so the UI can tell
-   * the user more was collected than shown.
+   * the user more was collected than shown. A file the South read truncated (`fileTruncation`) is truncated, of the size
+   * in bytes of the whole file, or of its part read when it is not known.
    */
-  private truncateContentForResult(result: OIBusContent): OIBusContent & { truncated: boolean; totalSize: number } {
+  private truncateContentForResult(
+    result: OIBusContent,
+    fileTruncation?: FileTruncation
+  ): OIBusContent & { truncated: boolean; totalSize: number } {
     let truncated = false;
     let totalSize = 0;
     switch (result.type) {
@@ -1499,6 +1504,10 @@ export default class OIAnalyticsCommandService {
         }
         break;
     }
+    if (fileTruncation) {
+      truncated = true;
+      totalSize = fileTruncation.totalSize ?? fileTruncation.size;
+    }
     return { ...result, truncated, totalSize };
   }
 
@@ -1514,7 +1523,7 @@ export default class OIAnalyticsCommandService {
       command.id,
       DateTime.now().toUTC().toISO(),
       JSON.stringify({
-        raw: this.truncateContentForResult(result.raw),
+        raw: this.truncateContentForResult(result.raw, result.truncated),
         transformed: result.transformed ? this.truncateContentForResult(result.transformed) : null,
         connectionDuration: result.connectionDuration,
         queryDuration: result.queryDuration
