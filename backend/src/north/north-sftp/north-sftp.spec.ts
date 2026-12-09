@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import type { ReadStream } from 'node:fs';
 import fs from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
@@ -22,7 +21,7 @@ import testData from '../../tests/utils/test-data';
 import { buildNorthEntity, createMock, type Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type NorthSftpClass from './north-sftp';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 // The stream is only handed to the (mocked) SFTP client
 const mockStream = {} as ReadStream;

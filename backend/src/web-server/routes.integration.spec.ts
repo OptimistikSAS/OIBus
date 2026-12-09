@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import type * as http from 'node:http';
-import { createRequire } from 'node:module';
 import os from 'node:os';
 import { after, before, describe, it, mock } from 'node:test';
 
@@ -16,7 +15,7 @@ import { createMock, createMockServices, fixTsoaModuleResolution, Mocked, mockMo
 import { createInjectServicesMiddleware } from './middlewares/services.middleware';
 import type * as Routes from './routes';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 fixTsoaModuleResolution(nodeRequire);
 // The services are all mocks here, so no connector is ever built: don't load the connector factories, which load every

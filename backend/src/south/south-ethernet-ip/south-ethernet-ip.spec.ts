@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { createRequire } from 'node:module';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import type { DiscoveredTag, PLCConnectOptions, TagValue } from 'ethernet-ip';
@@ -15,7 +14,7 @@ import testData from '../../tests/utils/test-data';
 import { createMock, type Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type * as SouthEtherNetIPModule from './south-ethernet-ip';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 const ethernetIp = nodeRequire('ethernet-ip') as typeof import('ethernet-ip');
 const { CIPDataType, ConnectionError, TagNotFoundError, TimeoutError } = ethernetIp;
 

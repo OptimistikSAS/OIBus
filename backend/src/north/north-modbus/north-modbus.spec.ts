@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import type { ReadStream } from 'node:fs';
-import { createRequire } from 'node:module';
 import type net from 'node:net';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
@@ -19,7 +18,7 @@ import { buildNorthEntity, createMock, mockModule, reloadModule } from '../../te
 import type { OIBusModbusValue } from '../../transformers/connector-types.model';
 import type NorthModbusClass from './north-modbus';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 // The stream is only handed to the (mocked) streamToString
 const readStream = {} as ReadStream;

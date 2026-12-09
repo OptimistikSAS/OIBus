@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { createRequire } from 'node:module';
 import type tls from 'node:tls';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
@@ -13,7 +12,7 @@ import testData from '../../tests/utils/test-data';
 import { mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type { TlsTrust, TrustStore } from '../utils-tls';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 interface OIAnalyticsOptions {
   registrationSettings: OIAnalyticsRegistration;

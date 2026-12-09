@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
@@ -18,7 +17,7 @@ import type LoggerService from '../logger/logger.service';
 import type * as Utils from '../utils';
 import type CacheServiceType from './cache.service';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 const sha256 = (content: string): string => `sha256:${createHash('sha256').update(content).digest('hex')}`;
 

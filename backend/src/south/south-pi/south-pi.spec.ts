@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import type { OIBusContent, OIBusRecordListContent } from '../../../shared/model/common/content.model';
@@ -14,7 +13,7 @@ import type * as PiLoaderType from './pi-loader';
 import type { AfNode, IPi, PiConnection, PiPoint, PiReadResult, PiServerInfo } from './pi-loader';
 import type SouthPIClass from './south-pi';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 const INFO: PiServerInfo = { name: 'PISRV1', version: '3.4.445.688', uniqueId: 'b6f3a7c2' };
 

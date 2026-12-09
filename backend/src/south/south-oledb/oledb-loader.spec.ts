@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { beforeEach, describe, it, mock } from 'node:test';
 
 import { reloadModule } from '../../tests/utils/test-utils';
 import type * as OleDbLoaderType from './oledb-loader';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 describe('oledb-loader', () => {
   let oledbLoader: typeof OleDbLoaderType;

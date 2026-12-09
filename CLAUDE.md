@@ -248,6 +248,11 @@ coverage improves.
   npm packages, the shared model (`../shared/model/…` / `@oibus/shared/…`), then relative imports — alphabetical
   within each group, names inside braces too. One import statement per module (`no-duplicate-imports`; a separate
   `import type` is allowed).
+- **Modules** (backend/launcher): TypeScript resolves packages like Node (`"module": "node20"`) and the code compiles
+  to CommonJS. ESM-only packages can be imported normally: Node loads them with `require()` (unless they use top-level
+  `await`). Specs get their `require` as is (`const nodeRequire = require;`), never through `import.meta`. Load a module
+  lazily with `require()`, never a dynamic `import()`: tsc keeps it as is, and the binary built by pkg cannot run it
+  (enforced by ESLint outside specs).
 
 ---
 

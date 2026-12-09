@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, beforeEach, describe, it, mock } from 'node:test';
@@ -9,7 +8,7 @@ import type { Knex } from 'knex';
 
 import { mockModule, reloadModule } from '../../../../tests/utils/test-utils';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 type MigrationModule = typeof import('./v3.6.0-change-cache-content');
 

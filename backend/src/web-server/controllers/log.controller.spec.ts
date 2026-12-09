@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import { DateTime } from 'luxon';
@@ -13,7 +12,7 @@ import { createMock, createMockServices, fixTsoaModuleResolution, Mocked, mockMo
 import { CustomExpressRequest } from '../express';
 import type { LogController as LogControllerShape } from './log.controller';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 let mockLogServiceModule: Record<string, ReturnType<typeof mock.fn>>;
 let LogController: typeof LogControllerShape;

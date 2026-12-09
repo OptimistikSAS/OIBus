@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import EventEmitter from 'node:events';
 import type { ReadStream } from 'node:fs';
-import { createRequire } from 'node:module';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import type { MqttClient } from 'mqtt';
@@ -20,7 +19,7 @@ import { buildNorthEntity, createMock, type Mocked, mockModule, reloadModule } f
 import type { OIBusMQTTValue } from '../../transformers/connector-types.model';
 import type NorthMQTTClass from './north-mqtt';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 // A real emitter: the connector reacts to the client's 'connect', 'error' and 'close' events
 class MockMqttClient extends EventEmitter {

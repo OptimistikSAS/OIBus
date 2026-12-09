@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import type { ReadStream } from 'node:fs';
-import { createRequire } from 'node:module';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import type { Client as KustoClient } from 'azure-kusto-data';
@@ -22,7 +21,7 @@ import testData from '../../tests/utils/test-data';
 import { assertContains, buildNorthEntity, createMock, type Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type NorthAzureDataExplorerClass from './north-azure-data-explorer';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 const fileStream = createMock<ReadStream>({ path: '/cache/content/file.csv' });
 const cacheMetadata: CacheMetadata = {

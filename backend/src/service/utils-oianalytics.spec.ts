@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { afterEach, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import { NorthOIAnalyticsSettingsSpecificSettings } from '../../shared/model/connector/north-settings.model';
@@ -17,7 +16,7 @@ import { HTTPRequest, type ReqResponse } from './http-request.utils';
 import { toRevocationList } from './utils-certificate';
 import type { OIATimeValues } from './utils-oianalytics';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 const undiciModule = nodeRequire('undici');
 
 // Mutable refs so the mocked azure/identity constructors below always call the mock.fn()

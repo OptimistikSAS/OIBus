@@ -23,7 +23,14 @@ import {
   UserTokenType,
   Variant
 } from 'node-opcua';
-import { Certificate, convertPEMtoDER, exploreCertificate, keyOperationsFromPrivateKey, split_der } from 'node-opcua-crypto';
+import {
+  Certificate,
+  coercePEMorDerToPrivateKey,
+  convertPEMtoDER,
+  exploreCertificate,
+  keyOperationsFromPrivateKey,
+  split_der
+} from 'node-opcua-crypto';
 import { HistoryReadValueIdOptions } from 'node-opcua-types/source/_generated_opcua_types';
 
 import { Instant } from '../../shared/model/common/types';
@@ -125,7 +132,7 @@ export const getOPCUACertificate = async (
   }
   const certificateDer = convertPEMtoDER(keyPair.certificate);
   const chain = keyPair.certificateChain ? split_der(convertPEMtoDER(keyPair.certificateChain)) : [];
-  const privateKey = { hidden: crypto.createPrivateKey(keyPair.privateKey) };
+  const privateKey = coercePEMorDerToPrivateKey(keyPair.privateKey);
   return {
     provider: new InMemoryCertificateKeyPairProvider([certificateDer, ...chain], privateKey),
     applicationUri: exploreCertificate(certificateDer).tbsCertificate.extensions?.subjectAltName?.uniformResourceIdentifier?.[0]

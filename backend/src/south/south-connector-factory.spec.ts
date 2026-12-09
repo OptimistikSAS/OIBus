@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
@@ -14,7 +13,7 @@ import type CertificateService from '../service/certificate.service';
 import { createMock, mockModule, reloadModule } from '../tests/utils/test-utils';
 import type * as SouthConnectorFactory from './south-connector-factory';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 // Each connector type, the name of its class and the module the factory loads it from
 const CONNECTORS: Array<{ type: OIBusSouthType; className: string; modulePath: string }> = [

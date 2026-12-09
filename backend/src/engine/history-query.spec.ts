@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import type { OIBusContent } from '../../shared/model/common/content.model';
@@ -14,7 +13,7 @@ import { flushPromises, mockModule, reloadModule } from '../tests/utils/test-uti
 import type HistoryQueryClass from './history-query';
 import HistoryQueryStoppedError from './history-query-stopped-error';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 const configuration = testData.historyQueries.list[0];
 

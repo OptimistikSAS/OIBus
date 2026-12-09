@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { PassThrough, Readable } from 'node:stream';
@@ -24,7 +23,7 @@ import PinoLogger from '../tests/__mocks__/service/logger/logger.mock';
 import testData from '../tests/utils/test-data';
 import { mockModule, reloadModule } from '../tests/utils/test-utils';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 // the real papaparse, to parse the imported files
 const papaparse: typeof import('papaparse') = nodeRequire('papaparse');
 // the real yazl, kept before it is mocked, to build the archives to unzip

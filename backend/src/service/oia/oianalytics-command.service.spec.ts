@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { writeFileSync } from 'node:fs';
 import fs from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import v8 from 'node:v8';
@@ -110,7 +109,7 @@ import type OIAnalyticsMessageService from './oianalytics-message.service';
 import type OIAnalyticsRegistrationService from './oianalytics-registration.service';
 import type OIAnalyticsSessionService from './oianalytics-session.service';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 const realUtils: typeof Utils = nodeRequire('../utils');
 // Only the waits, the OIBus info, the (un)zipping and the permissions of the binaries are controlled by the tests

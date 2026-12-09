@@ -1,8 +1,7 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "outDir": "./dist/backend",
-    "module": "CommonJS"
+    "outDir": "./dist/backend"
   },
   "files": [
     "src/index.ts",

@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { Readable } from 'node:stream';
 import { before, beforeEach, describe, it } from 'node:test';
 
@@ -13,7 +12,7 @@ import testData from '../tests/utils/test-data';
 import { createMock, type Mocked, mockModule, reloadModule } from '../tests/utils/test-utils';
 import type OIBusCustomTransformerType from './oibus-custom-transformer';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 const sandboxOutput = {
   output: Buffer.alloc(0),

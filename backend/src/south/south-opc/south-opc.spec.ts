@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import type { SouthOPCItemSettings, SouthOPCSettings } from '../../../shared/model/connector/south-settings.model';
@@ -14,7 +13,7 @@ import type { IOpcClassic, OpcConnection, OpcHdaReadOptions, OpcNode, OpcRawValu
 import type SouthOpcClass from './south-opc';
 import { readErrorBody } from '../../service/http-request.utils';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 const SERVER_INFO: OpcServerInfo = { vendorInfo: 'Matrikon Inc', productVersion: '1.9.8629', serverState: 'running' };
 

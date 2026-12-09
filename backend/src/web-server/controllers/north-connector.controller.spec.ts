@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { before, beforeEach, describe, it, mock } from 'node:test';
 
 import { NorthConnectorCommandDTO } from '../../../shared/model/api/north-connector.model';
@@ -17,7 +16,7 @@ import { createMock, createMockServices, fixTsoaModuleResolution, Mocked, mockMo
 import { CustomExpressRequest } from '../express';
 import type { NorthConnectorController as NorthConnectorControllerShape } from './north-connector.controller';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 let mockNorthServiceModule: Record<string, ReturnType<typeof mock.fn>>;
 let NorthConnectorController: typeof NorthConnectorControllerShape;

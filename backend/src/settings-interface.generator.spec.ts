@@ -467,7 +467,7 @@ describe('settings-interface.generator', () => {
     it('creates output files without errors when no manifests exist', async () => {
       process.chdir(tmpDir);
       try {
-        await assert.doesNotReject(() => generateSettingsInterfaces());
+        assert.doesNotThrow(() => generateSettingsInterfaces());
       } finally {
         process.chdir(origCwd);
       }
@@ -572,13 +572,13 @@ describe('settings-interface.generator', () => {
   });
 
   // ── generateSettingsInterfacesForConnectorType / ForTransformers ────────
-  // (covers the `for (const manifestPath of manifests) { await import(...) }`
+  // (covers the `for (const manifestPath of manifests) { require(...) }`
   // loop body, which is never exercised when the src dirs are empty)
   //
-  // `await import('./<x>/manifest.js')` inside settings-interface.generator.ts resolves
+  // `require('./<x>/manifest.js')` inside settings-interface.generator.ts resolves
   // relative to *that module's own location* (backend/src/), not to process.cwd() — so a
   // fake manifest file placed only under a temp cwd would never actually be found. To make
-  // the import genuinely succeed we drop a small, uniquely-named fixture folder directly
+  // the require genuinely succeed we drop a small, uniquely-named fixture folder directly
   // under the real backend/src/<type>/ tree (removed again in `finally`), while a temp cwd
   // supplies the `.ts` stub (only its filename matters to `listFiles`) and the output dir.
 
@@ -616,7 +616,7 @@ describe('settings-interface.generator', () => {
     }
 
     it('imports a real south manifest.js and generates its settings + item settings interfaces', async () => {
-      const manifestSource = `module.exports = {
+      const manifestSource = `exports.default = {
         id: 'sqlite',
         category: 'database',
         name: 'Fixture',
@@ -657,7 +657,7 @@ describe('settings-interface.generator', () => {
       let outputDir = '';
       await withRealFixture('south', manifestSource, async () => {
         outputDir = process.cwd();
-        await generateSettingsInterfacesForConnectorType('South');
+        generateSettingsInterfacesForConnectorType('South');
       });
       const content = fsSync.readFileSync(path.join(outputDir, 'shared/model/connector/south-settings.model.ts'), 'utf8');
       assert.ok(content.includes('SouthSQLiteSettings'));
@@ -667,7 +667,7 @@ describe('settings-interface.generator', () => {
     });
 
     it('imports a real north manifest.js and generates its settings interface', async () => {
-      const manifestSource = `module.exports = {
+      const manifestSource = `exports.default = {
         id: 'console',
         category: 'debug',
         name: 'Fixture',
@@ -687,7 +687,7 @@ describe('settings-interface.generator', () => {
       let outputDir = '';
       await withRealFixture('north', manifestSource, async () => {
         outputDir = process.cwd();
-        await generateSettingsInterfacesForConnectorType('North');
+        generateSettingsInterfacesForConnectorType('North');
       });
       const content = fsSync.readFileSync(path.join(outputDir, 'shared/model/connector/north-settings.model.ts'), 'utf8');
       assert.ok(content.includes('NorthConsoleSettings'));
@@ -695,7 +695,7 @@ describe('settings-interface.generator', () => {
     });
 
     it('imports a real transformer manifest.js and generates its settings interface', async () => {
-      const manifestSource = `module.exports = {
+      const manifestSource = `exports.default = {
         id: 'csv-to-mqtt',
         category: 'transformer',
         name: 'Fixture',
@@ -715,7 +715,7 @@ describe('settings-interface.generator', () => {
       let outputDir = '';
       await withRealFixture('transformers', manifestSource, async () => {
         outputDir = process.cwd();
-        await generateSettingsInterfacesForTransformers();
+        generateSettingsInterfacesForTransformers();
       });
       const content = fsSync.readFileSync(path.join(outputDir, 'shared/model/connector/transformer-settings.model.ts'), 'utf8');
       assert.ok(content.includes('TransformerCsvToMqttSettings'));
@@ -742,8 +742,6 @@ describe('settings-interface.generator', () => {
       process.chdir(tmpDir);
       try {
         assert.equal(runAsMain(), true);
-        // Allow the fire-and-forget generateSettingsInterfaces().catch(console.error) to settle.
-        await new Promise(resolve => setTimeout(resolve, 50));
       } finally {
         process.argv[1] = original;
         process.chdir(origCwd);

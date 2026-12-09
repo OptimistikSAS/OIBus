@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { before, beforeEach, describe, it, mock } from 'node:test';
 
 import { createPageFromArray } from '../../../shared/model/common/types';
@@ -11,7 +10,7 @@ import { createMock, createMockServices, fixTsoaModuleResolution, Mocked, mockMo
 import { CustomExpressRequest } from '../express';
 import type { OIAnalyticsCommandController as OIAnalyticsCommandControllerShape } from './oianalytics-command.controller';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 let mockCommandServiceModule: Record<string, ReturnType<typeof mock.fn>>;
 let OIAnalyticsCommandController: typeof OIAnalyticsCommandControllerShape;

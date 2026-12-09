@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { before, beforeEach, describe, it, mock } from 'node:test';
 
 import { HttpProxyAgent } from 'http-proxy-agent';
@@ -15,7 +14,7 @@ import type * as ProxyUtils from './proxy.utils';
 import { toRevocationList } from './utils-certificate';
 import { REFUSE_EVERY_CERTIFICATE } from './utils-tls';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 const httpProxy: ProxySettings = {
   enabled: true,

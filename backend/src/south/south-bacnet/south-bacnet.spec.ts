@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { createRequire } from 'node:module';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import * as bacnetJs from '@bacnet-js/client';
@@ -16,7 +15,7 @@ import { createMock, flushPromises, type Mocked, mockModule, reloadModule } from
 import manifest from './manifest';
 import type SouthBACnetClass from './south-bacnet';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 interface BACnetObjectId {
   type: number;

@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { after, afterEach, before, beforeEach, describe, it, mock } from 'node:test';
@@ -25,7 +24,7 @@ import type * as SessionModule from './oianalytics-session.service';
 
 type OIAnalyticsSessionServiceType = SessionModule.default;
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 const encryptionServiceExports = { encryptionService: new EncryptionServiceMock() };
 const TMP_FOLDER = path.join(os.tmpdir(), `oibus-session-service-spec-${process.pid}`);

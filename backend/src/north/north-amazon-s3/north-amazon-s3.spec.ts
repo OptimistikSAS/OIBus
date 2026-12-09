@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import type { ReadStream } from 'node:fs';
-import { createRequire } from 'node:module';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import type { S3Client } from '@aws-sdk/client-s3';
@@ -16,7 +15,7 @@ import testData from '../../tests/utils/test-data';
 import { buildNorthEntity, createMock, type Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type NorthAmazonS3Class from './north-amazon-s3';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 // The commands only keep their input, so that the test can compare what is sent
 class PutObjectCommand {

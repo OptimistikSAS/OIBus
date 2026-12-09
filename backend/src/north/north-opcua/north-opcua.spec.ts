@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import type { ReadStream } from 'node:fs';
-import { createRequire } from 'node:module';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import type { ClientSession, OPCUAClient } from 'node-opcua';
@@ -23,7 +22,7 @@ import { buildNorthEntity, createMock, mockModule, reloadModule, seq } from '../
 import type { OIBusOPCUAValue } from '../../transformers/connector-types.model';
 import type NorthOPCUAClass from './north-opcua';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 // The stream is only handed to the (mocked) streamToString
 const readStream = {} as ReadStream;

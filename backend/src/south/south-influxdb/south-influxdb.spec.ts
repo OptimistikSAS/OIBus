@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import type { OIBusContent } from '../../../shared/model/common/content.model';
@@ -18,7 +17,7 @@ import testData from '../../tests/utils/test-data';
 import { createMock, flushPromises, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type SouthInfluxDBClass from './south-influxdb';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 type Row = Record<string, unknown>;
 interface QueryRowsObserver {

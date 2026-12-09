@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import type { OIBusContent } from '../../../shared/model/common/content.model';
@@ -17,7 +16,7 @@ import testData from '../../tests/utils/test-data';
 import { createMock, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type * as SouthMongoDBModule from './south-mongodb';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 class MongoServerError extends Error {
   codeName?: string;

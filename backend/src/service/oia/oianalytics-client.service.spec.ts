@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import fsSync from 'node:fs';
-import { createRequire } from 'node:module';
 import { PassThrough, Readable } from 'node:stream';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
@@ -19,7 +18,7 @@ import type {
   OIAnalyticsTokenRefreshUnsupportedError as OIAnalyticsTokenRefreshUnsupportedErrorType
 } from './oianalytics-client.service';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 // Default mocked HTTP Options
 const mockHttpOptions = {

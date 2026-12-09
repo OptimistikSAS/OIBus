@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import type express from 'express';
@@ -16,7 +15,7 @@ import { createMock, createMockServices, fixTsoaModuleResolution, Mocked, reload
 import { CustomExpressRequest } from '../express';
 import type { ConfigTransferController as ConfigTransferControllerShape } from './config-transfer.controller';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 let ConfigTransferController: typeof ConfigTransferControllerShape;
 

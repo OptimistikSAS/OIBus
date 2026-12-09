@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { ReadStream } from 'node:fs';
-import { createRequire } from 'node:module';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import type { OIBusPointRecord, OIBusRecord } from '../../../shared/model/common/content.model';
@@ -13,7 +12,7 @@ import testData from '../../tests/utils/test-data';
 import { buildNorthEntity, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type NorthConsoleClass from './north-console';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 const timeValues: Array<OIBusPointRecord> = [
   {

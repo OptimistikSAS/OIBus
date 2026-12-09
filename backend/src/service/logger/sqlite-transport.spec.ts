@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import type { LogRetention } from '../../../shared/model/domain/logs.model';
@@ -7,7 +6,7 @@ import type { LogRetention } from '../../../shared/model/domain/logs.model';
 import type { PinoLog } from '../../model/logs.model';
 import { reloadModule } from '../../tests/utils/test-utils';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 interface SqliteTransportOptions {
   filename: string;

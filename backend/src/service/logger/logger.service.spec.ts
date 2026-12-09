@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
@@ -13,7 +12,7 @@ import { createMock, mockModule, reloadModule } from '../../tests/utils/test-uti
 import type FileCleanupServiceType from './file-cleanup.service';
 import type LoggerServiceType from './logger.service';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 class FileCleanupServiceMock {
   start = mock.fn(async () => undefined);

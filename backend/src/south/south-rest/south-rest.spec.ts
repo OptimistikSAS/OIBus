@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import type { PeerCertificate } from 'node:tls';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
@@ -21,7 +20,7 @@ import { assertContains, createMock, type Mocked, mockModule, reloadModule, seq 
 import type SouthRestClass from './south-rest';
 import { getEndpointUrl, readErrorBody } from '../../service/http-request.utils';
 
-const nodeRequire = createRequire(import.meta.url);
+const nodeRequire = require;
 
 const { DATE_1, DATE_2 } = testData.constants.dates;
 

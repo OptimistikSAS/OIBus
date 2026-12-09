@@ -27,11 +27,14 @@ const deriveSecretKey = (securityKey: string): Buffer =>
 
 /**
  * @peculiar/x509, loaded only once a certificate is generated: with the global polyfill it needs first (reflect-metadata),
- * not worth loading in every module using the encryption service
+ * not worth loading in every module using the encryption service. Required, not imported: the OIBus binary built by pkg
+ * cannot run a dynamic import() of its own code
  */
-const loadX509 = async () => {
-  await import('reflect-metadata');
-  return await import('@peculiar/x509');
+const loadX509 = (): typeof import('@peculiar/x509') => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  require('reflect-metadata');
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return require('@peculiar/x509') as typeof import('@peculiar/x509');
 };
 
 interface CryptoSettingsInternal {
@@ -110,7 +113,7 @@ export default class EncryptionService<TInitialized extends boolean = false> {
       .map(([type, value]) => ({ [type]: [value] }));
 
     // 3. Create and self-sign the certificate (Node cannot build one)
-    const x509 = await loadX509();
+    const x509 = loadX509();
     const certificate = await x509.X509CertificateGenerator.createSelfSigned(
       {
         serialNumber: '01' + crypto.randomBytes(19).toString('hex'),
