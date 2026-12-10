@@ -65,3 +65,16 @@
   background-color: var(--oib-color-surface-sunken);
   border-radius: var(--bs-border-radius);
 }
+
+// Under the transformer in the modal of its source
+.editor-body {
+  padding: 0.75rem 0.75rem 0;
+}
+
+.editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.75rem;
+}

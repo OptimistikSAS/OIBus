@@ -46,23 +46,22 @@
     </select>
   </div>
 
-  <!-- The sources sending data to the North: each with its transformer, its exceptions folded under it -->
+  <!-- The sources sending data to the North: each with its transformers, opening the modal of the source -->
   <table class="table table-sm oi-table mb-2" id="data-sources">
     <thead class="light">
       <tr>
         <th translate="north.transformers.source"></th>
         <th class="sent-column" translate="north.transformers.list.sent"></th>
-        <th translate="north.transformers.list.transformer"></th>
-        <th class="exceptions-column" translate="north.transformers.list.exceptions"></th>
-        <th class="oi-actions-column-2"><span class="visually-hidden" translate="north.transformers.list.actions"></span></th>
+        <th translate="north.transformers.list.transformers"></th>
+        <th class="oi-actions-column-1"><span class="visually-hidden" translate="north.transformers.list.actions"></span></th>
       </tr>
     </thead>
     <tbody>
       @for (source of sentSources(); track source.key) {
         <tr class="data-source">
           <td>
-            <div class="fw-medium">
-              {{ sourceName(source) }}
+            <div>
+              <button type="button" class="oi-name-link source-name" (click)="openSource(source)">{{ sourceName(source) }}</button>
               @if (source.south && !source.south.enabled) {
                 <span class="badge text-bg-secondary ms-1" translate="south.disabled"></span>
               }
@@ -80,201 +79,34 @@
               >{{ statusLabel(source) }}</span
             >
           </td>
-          <td>
-            <!-- The transformer for all the data opens to change it; without one, only the exceptions are sent -->
-            @for (transformer of source.transformers; track transformer.id) {
-              <div>
-                <button
-                  type="button"
-                  class="oi-name-link edit-transformer"
-                  [attr.aria-label]="'north.transformers.list.edit-transformer' | translate: { name: name(transformer) }"
-                  (click)="edit(transformer)"
-                >
-                  {{ name(transformer) }}
-                </button>
-                @if (unusedIds().has(transformer.id)) {
-                  <span class="badge text-bg-warning ms-1" translate="north.transformers.list.never-used"></span>
-                }
-              </div>
-            } @empty {
-              <button
-                type="button"
-                class="oi-name-link choose-transformer"
-                [attr.aria-label]="'north.transformers.list.choose-label' | translate: { name: sourceName(source) }"
-                (click)="send(source)"
-                translate="north.transformers.list.choose"
-              ></button>
-            }
-          </td>
-          <td>
-            @if (source.exceptions.length) {
-              <button
-                type="button"
-                class="btn btn-link p-0 text-start exceptions-toggle"
-                [attr.aria-expanded]="isExpanded(source)"
-                [attr.aria-controls]="'exceptions-' + source.key"
-                (click)="toggleExceptions(source)"
-              >
-                <span [class]="isExpanded(source) ? 'fa-solid fa-chevron-down' : 'fa-solid fa-chevron-right'" aria-hidden="true"></span>
-                {{ 'north.transformers.list.exception-count' | translate: { count: source.exceptions.length } }}
-              </button>
+          <!-- The transformer for all the data, and how many exceptions -->
+          <td class="source-transformers">
+            @if (source.transformers.length) {
+              {{ transformerNames(source) }}
             } @else {
-              <span class="text-body-secondary">—</span>
+              <span class="text-body-secondary" translate="north.transformers.list.only-exceptions"></span>
+            }
+            @if (source.exceptionCount) {
+              <span class="text-body-secondary">
+                · {{ 'north.transformers.list.exception-count' | translate: { count: source.exceptionCount } }}</span
+              >
             }
           </td>
           <td class="oi-actions">
-            @if (source.dataSourceType !== 'oianalytics-setpoint') {
-              <button
-                type="button"
-                class="btn btn-link add-exception"
-                [attr.aria-label]="'north.transformers.list.add-exception' | translate: { name: sourceName(source) }"
-                (click)="addException(source)"
-              >
-                <span class="fa-solid fa-plus" aria-hidden="true"></span>
-              </button>
-            }
-            <div ngbDropdown class="d-inline-block" container="body" placement="bottom-end">
-              <button
-                type="button"
-                class="btn btn-link oi-menu-toggle source-menu"
-                ngbDropdownToggle
-                [attr.aria-label]="'north.transformers.list.source-actions' | translate: { name: sourceName(source) }"
-              >
-                <span class="fa-solid fa-ellipsis" aria-hidden="true"></span>
-              </button>
-              <div ngbDropdownMenu>
-                @if (source.south) {
-                  <button
-                    type="button"
-                    ngbDropdownItem
-                    class="toggle-items"
-                    (click)="toggleItems(source)"
-                    [translate]="itemsShown(source) ? 'north.transformers.list.collapse' : 'north.transformers.list.expand'"
-                  ></button>
-                }
-                @for (transformer of source.transformers; track transformer.id) {
-                  @if (canAudit(transformer)) {
-                    <button
-                      type="button"
-                      ngbDropdownItem
-                      class="show-audit"
-                      (click)="showAudit(transformer)"
-                      translate="north.transformers.list.audit"
-                      [translateParams]="{ name: name(transformer) }"
-                    ></button>
-                  }
-                }
-                <div class="dropdown-divider"></div>
-                @if (source.transformers.length && source.exceptions.length) {
-                  @for (transformer of source.transformers; track transformer.id) {
-                    <button
-                      type="button"
-                      ngbDropdownItem
-                      class="remove-default text-danger"
-                      (click)="remove(transformer)"
-                      translate="north.transformers.list.remove-default"
-                      [translateParams]="{ name: name(transformer) }"
-                    ></button>
-                  }
-                }
-                <button
-                  type="button"
-                  ngbDropdownItem
-                  class="stop-sending text-danger"
-                  (click)="stopSending(source)"
-                  translate="north.transformers.list.stop-sending"
-                ></button>
-              </div>
-            </div>
+            <button
+              type="button"
+              class="btn btn-link edit-source"
+              [attr.aria-label]="'north.transformers.list.edit-source' | translate: { name: sourceName(source) }"
+              (click)="openSource(source)"
+            >
+              <span class="fa-solid fa-pencil" aria-hidden="true"></span>
+            </button>
           </td>
         </tr>
-        <!-- The exceptions: a group, items or a data source going through another transformer, or items left out -->
-        @if (isExpanded(source)) {
-          @for (exception of source.exceptions; track $index) {
-            <tr class="source-exception" [attr.data-source]="source.key">
-              <td class="exception-target" [id]="$first ? 'exceptions-' + source.key : null">
-                <span class="oi-exception-kind" [translate]="'north.transformers.list.kind.' + exception.kind"></span>
-                {{ exception.target }}
-              </td>
-              <td></td>
-              <td>
-                @if (exception.kind === 'left-out') {
-                  @if (exception.routedTo; as routedTo) {
-                    <span class="routing-chip routing-sent">{{ name(routedTo) }}</span>
-                  } @else {
-                    <span class="routing-chip routing-dropped" translate="north.transformers.list.item-not-sent"></span>
-                  }
-                  <small
-                    class="d-block text-body-secondary"
-                    translate="north.transformers.list.left-out-of"
-                    [translateParams]="{ transformer: name(exception.transformer) }"
-                  ></small>
-                } @else {
-                  <button
-                    type="button"
-                    class="oi-name-link edit-transformer"
-                    [attr.aria-label]="'north.transformers.list.edit-exception' | translate: { target: exception.target }"
-                    (click)="edit(exception.transformer)"
-                  >
-                    {{ name(exception.transformer) }}
-                  </button>
-                  @if (unusedIds().has(exception.transformer.id)) {
-                    <small class="d-block text-warning-emphasis" translate="north.transformers.list.unused"></small>
-                  }
-                }
-              </td>
-              <td></td>
-              <td class="oi-actions">
-                @if (exception.kind === 'left-out') {
-                  <button
-                    type="button"
-                    class="btn btn-link include-item"
-                    [attr.aria-label]="
-                      'north.transformers.list.include-item'
-                        | translate: { item: exception.target, transformer: name(exception.transformer) }
-                    "
-                    (click)="includeItem(exception)"
-                  >
-                    <span class="fa-solid fa-rotate-left" aria-hidden="true"></span>
-                  </button>
-                } @else {
-                  <button
-                    type="button"
-                    class="btn btn-link remove-exception"
-                    [attr.aria-label]="'north.transformers.list.remove-exception' | translate: { target: exception.target }"
-                    (click)="remove(exception.transformer)"
-                  >
-                    <span class="fa-solid fa-xmark" aria-hidden="true"></span>
-                  </button>
-                }
-              </td>
-            </tr>
-          }
-        }
-        <!-- Every item of a south, with the transformer it goes through -->
-        @if (itemsShown(source) && source.south; as south) {
-          <tr class="source-items">
-            <td colspan="5">
-              <oi-north-south-transformers
-                [south]="south"
-                [southConnector]="loadedSouths().get(south.id) ?? null"
-                [transformers]="transformersWithOptions()"
-                [unusedTransformerIds]="unusedIds()"
-                [canAudit]="saveChangesDirectly()"
-                (add)="create($event)"
-                (edit)="edit($event)"
-                (remove)="remove($event)"
-                (audit)="showAudit($event)"
-                (exclude)="excludeItem($event)"
-                (removeItem)="removeItem($event)"
-              />
-            </td>
-          </tr>
-        }
       } @empty {
         <tr>
           <td
-            colspan="5"
+            colspan="4"
             class="text-body-secondary text-start"
             id="no-source"
             [translate]="nothingSent() ? 'north.transformers.list.nothing-sent' : 'north.transformers.list.no-source'"
@@ -328,7 +160,7 @@
             type="button"
             class="btn btn-sm btn-outline-primary send-source"
             [attr.aria-label]="'north.transformers.list.send-label' | translate: { name: sourceName(source) }"
-            (click)="send(source)"
+            (click)="openSource(source, true)"
             translate="north.transformers.list.send"
           ></button>
         </li>

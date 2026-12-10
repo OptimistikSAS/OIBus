@@ -3569,9 +3569,7 @@
       "choose-transformer-modal": {
         "title": "选择如何处理负载"
       },
-      "added": "转换器已添加",
       "saved": "转换器已保存",
-      "removed": "转换器已删除",
       "test": {
         "title": "测试转换器",
         "run": "运行测试",
@@ -3616,7 +3614,6 @@
         "no-item": "没有数据项",
         "sent": "已发送",
         "show": "显示",
-        "exceptions": "例外",
         "actions": "操作",
         "all-items": "所有数据项",
         "all-data": "所有数据",
@@ -3630,29 +3627,10 @@
         "suggested": "建议：{{ transformer }}",
         "send": "发送",
         "send-label": "将 {{ name }} 发送到此 North",
-        "edit-transformer": "修改转换器 {{ name }}",
         "never-used": "从未使用",
-        "choose": "选择转换器",
-        "choose-label": "为 {{ name }} 的所有数据选择转换器",
-        "add-exception": "为 {{ name }} 添加例外",
-        "source-actions": "{{ name }} 的其他操作",
-        "audit": "审计跟踪",
-        "remove-default": "删除 {{ name }}（所有数据）",
-        "stop-sending": "停止发送此数据源",
-        "kind": {
-          "group": "组",
-          "items": "数据项",
-          "data-source": "数据源",
-          "left-out": "数据项"
-        },
-        "item-not-sent": "未发送",
-        "left-out-of": "已从 {{ transformer }} 中排除",
-        "edit-exception": "修改 {{ target }} 的例外",
-        "include-item": "重新通过 {{ transformer }} 发送 {{ item }}",
-        "remove-exception": "删除 {{ target }} 的例外",
-        "more-items": "+{{ count }}",
-        "confirm-remove": "删除转换器 {{ transformer }}？",
-        "confirm-stop": "停止向此北向连接器发送 {{ name }}？其 {{ count }} 个转换器将被删除。"
+        "transformers": "转换器",
+        "only-exceptions": "仅例外",
+        "edit-source": "编辑 {{ name }} 的转换器"
       },
       "modal": {
         "items-required": "请至少选择一个数据项",
@@ -3664,8 +3642,6 @@
           "kept": "{{ count }} 项保留优先应用的转换器",
           "none": "没有项会经过此转换器：优先应用的转换器已发送所有选定的项。"
         },
-        "add-title": "添加转换器",
-        "edit-title": "编辑转换器",
         "options": "选项",
         "choose-to-test": "选择一个转换器，以便用该数据源的数据进行测试。",
         "change-count": "自转换器保存以来有 {{ count }} 处更改",
@@ -3703,7 +3679,36 @@
           "all-data-sources": "所有数据源",
           "data-source": "数据源 {{ id }}"
         },
-        "source-required": "请选择数据源"
+        "source-required": "请选择数据源",
+        "apply": "完成"
+      },
+      "source-modal": {
+        "coverage": "已发送 {{ sent }} / {{ total }} 项",
+        "show-items": "查看每一项",
+        "hide-items": "隐藏数据项",
+        "rules": "数据源的转换器",
+        "kind": {
+          "group": "组",
+          "items": "数据项",
+          "data-source": "数据源",
+          "left-out": "已排除"
+        },
+        "all": {
+          "south": "所有项",
+          "oibus-api": "所有数据源",
+          "oianalytics-setpoint": "所有设定点"
+        },
+        "more-items": "+{{ count }}",
+        "new-rule": "新转换器",
+        "audit": "{{ name }} 的审计跟踪",
+        "remove": "删除 {{ name }}",
+        "not-sent": "未发送",
+        "send-again": "重新发送",
+        "send-again-label": "让 {{ item }} 重新通过 {{ transformer }} 发送",
+        "none": "此数据源的数据均未发送：保存后，它将不再到达此北向连接器。",
+        "add-for-all-data": "为所有数据选择转换器",
+        "add-exception": "添加例外",
+        "stop-sending": "停止发送此数据源"
       }
     },
     "monitoring": {

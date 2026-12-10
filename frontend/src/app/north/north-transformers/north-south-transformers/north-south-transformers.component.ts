@@ -17,7 +17,7 @@ import { createPageFromArray, Page } from '@oibus/shared/common/types';
 import { LoadingSpinnerComponent } from '../../../shared/loading-spinner/loading-spinner.component';
 import { PaginationComponent } from '../../../shared/pagination/pagination.component';
 import { transformerName, transformerOptionsSummary } from '../../north-summary';
-import { TransformerSourcePreset } from '../edit-north-transformer-modal/edit-north-transformer-modal.component';
+import { TransformerSourcePreset } from '../north-transformer-editor/north-transformer-editor.component';
 import { groupLevelTransformers, ItemRouting, resolveItemRouting, southLevelTransformers, SouthTransformer } from '../transformer-routing';
 
 const PAGE_SIZE = 20;

@@ -5,12 +5,15 @@ import { TransformerDTO, TransformerDTOWithOptions } from '@oibus/shared/api/tra
 
 import testData from '../../../test/test-data';
 import {
+  addOrMergeTransformer,
+  applyTransformerChanges,
   findDefaultTransformer,
   groupLevelTransformers,
   itemLevelTransformers,
   resolveItemRouting,
   southCoverage,
   southLevelTransformers,
+  transformerChanges,
   unusedTransformerIds
 } from './transformer-routing';
 
@@ -160,6 +163,43 @@ describe('transformer routing', () => {
     test('should not propose anything without obvious choice', () => {
       expect(defaultOf(null, ['file'])).toBeNull();
       expect(defaultOf('record-list', ['mqtt', 'opcua'])).toBeNull();
+    });
+  });
+
+  describe('changes', () => {
+    test('should tell the transformers added, edited and removed', () => {
+      const [first, second, third] = [link('t1', {}), link('t2', { items: [item('i1')] }), link('t3', { group: { id: 'g', name: 'g' } })];
+      const edited = { ...second, options: { changed: true } };
+      const added = link('temp_1', { items: [item('i2')] });
+
+      expect(transformerChanges([first, second, third], [first, edited, added])).toEqual({ saved: [edited, added], removed: [third] });
+      expect(transformerChanges([first], [first])).toEqual({ saved: [], removed: [] });
+    });
+
+    test('should apply the changes, an edited transformer keeping its place and a new one coming last', () => {
+      const [first, second, third] = [link('t1', {}), link('t2', {}), link('t3', {})];
+      const edited = { ...second, options: { changed: true } };
+      const added = link('temp_1', {});
+
+      expect(applyTransformerChanges([first, second, third], { saved: [edited, added], removed: [first] })).toEqual([edited, third, added]);
+    });
+
+    test('should add the items of a transformer to the one handling items the same way', () => {
+      const listed = link('t1', { items: [item('i1')] });
+      const other = link('t2', {});
+
+      expect(addOrMergeTransformer([listed, other], link('temp_1', { items: [item('i1'), item('i2')] }))).toEqual([
+        { ...listed, source: { ...listed.source, items: [item('i1'), item('i2')] } },
+        other
+      ]);
+      // other options, another group or another south: a transformer is added
+      const withOptions = link('temp_2', { items: [item('i3')] });
+      withOptions.options = { other: true };
+      expect(addOrMergeTransformer([listed], withOptions)).toEqual([listed, withOptions]);
+      const group = link('temp_3', { group: { id: 'g', name: 'g' }, items: [] });
+      expect(addOrMergeTransformer([listed], group)).toEqual([listed, group]);
+      const otherSouthItems = link('temp_4', { south: otherSouth, items: [item('i4')] });
+      expect(addOrMergeTransformer([listed], otherSouthItems)).toEqual([listed, otherSouthItems]);
     });
   });
 });

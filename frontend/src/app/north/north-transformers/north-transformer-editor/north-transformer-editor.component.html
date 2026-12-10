@@ -1,23 +1,3 @@
-<div class="modal-header">
-  <div>
-    <!-- Where the data comes from: shown when the transformer is configured from its source (or edited), chosen otherwise -->
-    @if (presetSource()) {
-      <div class="small text-body-secondary" id="transformer-source">
-        @if (selectedSouth(); as south) {
-          {{ south.name }} · {{ south.type | oIBusSouthTypeEnum
-          }}{{ south.enabled ? '' : ' — ' + ('north.transformers.list.paused' | translate) }}
-        } @else if (sourceType(); as sourceType) {
-          {{ 'enums.oibus-data-source-type.' + sourceType | translate }}
-        }
-      </div>
-    }
-    <h4
-      class="modal-title"
-      [translate]="mode() === 'edit' ? 'north.transformers.modal.edit-title' : 'north.transformers.modal.add-title'"
-    ></h4>
-  </div>
-  <button type="button" class="btn-close" [attr.aria-label]="'common.close' | translate" (click)="cancel()"></button>
-</div>
 @if (hasDataStep()) {
   <oi-modal-steps
     [steps]="steps"
@@ -29,7 +9,7 @@
     idPrefix="transformer-step-"
   />
 }
-<div class="modal-body">
+<div class="editor-body">
   <form [formGroup]="form" (ngSubmit)="save()" (keydown.enter)="onEnter($event)" id="choose-transformer-form">
     @if (step() === 'data') {
       <!-- 1. The data the transformer handles: the source when it is not set, and what of its data -->
@@ -437,33 +417,28 @@
   </div>
 </ng-template>
 
-<div class="modal-footer">
-  <div class="d-flex align-items-center gap-2 me-auto">
-    @if (hasDataStep() && step() === 'transformer') {
-      <button type="button" class="btn btn-subtle" id="previous-step" (click)="goTo('data')">
-        <i class="fa-solid fa-chevron-left me-1" aria-hidden="true"></i><span translate="common.back"></span>
-      </button>
-    }
-    @if (changeCount(); as changeCount) {
-      <span class="small text-body-secondary" id="change-count" role="status">{{
-        'north.transformers.modal.change-count' | translate: { count: changeCount }
-      }}</span>
-    }
-  </div>
-  <div class="btn-group">
-    <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-button"></button>
+<!-- Back to the data, what changed, then applying the transformer to the source -->
+<div class="editor-actions">
+  @if (hasDataStep() && step() === 'transformer') {
+    <button type="button" class="btn btn-sm btn-subtle" id="previous-step" (click)="goTo('data')">
+      <i class="fa-solid fa-chevron-left me-1" aria-hidden="true"></i><span translate="common.back"></span>
+    </button>
+  }
+  @if (changeCount(); as changeCount) {
+    <span class="small text-body-secondary" id="change-count" role="status">{{
+      'north.transformers.modal.change-count' | translate: { count: changeCount }
+    }}</span>
+  }
+  <div class="ms-auto d-flex gap-2">
+    <button type="button" class="btn btn-sm btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-button"></button>
     @if (step() === 'data') {
-      <button type="button" class="btn btn-primary" id="next-step" (click)="next()">
+      <button type="button" class="btn btn-sm btn-outline-primary" id="next-step" (click)="next()">
         <span translate="common.next"></span><i class="fa-solid fa-chevron-right ms-1" aria-hidden="true"></i>
       </button>
     } @else {
-      <button
-        type="submit"
-        [oi-save-button]="state"
-        form="choose-transformer-form"
-        [translationKey]="directSave() ? 'common.save' : 'common.ok'"
-        [iconClass]="directSave() ? 'fa-floppy-disk' : 'fa-check'"
-      ></button>
+      <button type="submit" class="btn btn-sm btn-outline-primary" id="apply-button" form="choose-transformer-form">
+        <i class="fa-solid fa-check me-1" aria-hidden="true"></i><span translate="north.transformers.modal.apply"></span>
+      </button>
     }
   </div>
 </div>
