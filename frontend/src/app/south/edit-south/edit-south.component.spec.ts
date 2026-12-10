@@ -794,6 +794,17 @@ describe('EditSouthComponent', () => {
       await expect.element(tooltip).toMatchTextContent('Max read interval: 3600s');
     });
 
+    test('should give a different id to each group created at once (e.g. imported)', async () => {
+      const tester = await createTester('edit', 'items');
+      const groups = tester.fixture.componentInstance;
+
+      groups.addOrEditGroup({ mode: 'create', group: buildSouthItemGroupCommand(null, 'Line A') }).subscribe();
+      groups.addOrEditGroup({ mode: 'create', group: buildSouthItemGroupCommand(null, 'Line B') }).subscribe();
+
+      const ids = groups.inMemoryGroups().map(group => group.id);
+      expect(new Set(ids).size).toBe(ids.length);
+    });
+
     test('should add an item', async () => {
       const tester = await createTester('edit', 'items');
       const newItem: SouthConnectorItemCommandDTO = { ...testData.south.itemCommand, name: 'item d' };

@@ -238,6 +238,16 @@ class SouthItemTestComponent {
       const transformerId = this.transformer()?.transformer.id ?? null;
       untracked(() => form.controls.transformerId.setValue(transformerId));
     });
+    // The caller is told which of the transformers given is tested through, and that none is once there is none to choose
+    // (e.g. the North tested through no longer sends the item), so that it does not tell a North is tested any longer
+    let chosenKey: string | null = null;
+    effect(() => {
+      const key = this.choosingGivenTransformer() ? (this.selectedChoice()?.key ?? null) : null;
+      if (key !== chosenKey) {
+        chosenKey = key;
+        this.transformerChosen.emit(key);
+      }
+    });
     // A transformer picked is tested through until it is no longer one to choose (e.g. the North no longer sends the item)
     effect(() => {
       const form = this.form();
@@ -266,12 +276,9 @@ class SouthItemTestComponent {
       form.addControl('history', this.fb.group({ dateRange: this.fb.control<DateRange | null>(null, Validators.required) }));
     }
 
-    form.controls.transformerId.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(transformerId => {
-      this.onTransformerChange(transformerId);
-      if (this.choosingGivenTransformer()) {
-        this.transformerChosen.emit(transformerId);
-      }
-    });
+    form.controls.transformerId.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(transformerId => this.onTransformerChange(transformerId));
     form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.updateFormValue(form));
     this.updateFormValue(form);
     this.form.set(form);

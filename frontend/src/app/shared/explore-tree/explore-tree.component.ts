@@ -166,6 +166,8 @@ export class ExploreTreeComponent implements OnDestroy {
   /** Why the session could not start: a warning when the data source was reached but may not be listed, an error otherwise */
   readonly error = signal<SouthExploreErrorResponse | null>(null);
   private sessionId: string | null = null;
+  /** Whether the component is torn down: a session started afterwards is closed at once */
+  private destroyed = false;
   /** The tree is immutable: a node change replaces the node and its ancestors */
   readonly nodes = signal<ReadonlyArray<ExploreTreeNode>>([]);
   /** Path of the node whose details are shown - kept as a path since the node itself is replaced on each change */
@@ -241,6 +243,11 @@ export class ExploreTreeComponent implements OnDestroy {
         this.loading.set(false);
       },
       next: result => {
+        // hidden while the session started (e.g. the tables of a database shown then hidden at once): nobody else closes it
+        if (this.destroyed) {
+          this.api!.close(result.sessionId).subscribe({ error: () => undefined });
+          return;
+        }
         this.sessionId = result.sessionId;
         this.nodes.set(result.entries.map(entry => this.createNode(entry, [])));
         this.loading.set(false);
@@ -401,6 +408,7 @@ export class ExploreTreeComponent implements OnDestroy {
    * form) being closed or navigated away from.
    */
   ngOnDestroy() {
+    this.destroyed = true;
     if (this.sessionId) {
       this.api!.close(this.sessionId).subscribe({ error: () => undefined });
     }
