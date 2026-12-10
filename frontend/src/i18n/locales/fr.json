@@ -3570,6 +3570,7 @@
         "title": "Choisissez comment traiter les charges utiles"
       },
       "saved": "Transformateurs enregistrés",
+      "not-all-saved": "{{ failed }} modification(s) sur {{ total }} n'ont pas pu être enregistrées",
       "test": {
         "title": "Test du transformateur",
         "run": "Lancer le test",

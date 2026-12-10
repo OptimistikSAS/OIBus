@@ -3718,6 +3718,7 @@
         "title": "Choose how to handle payloads"
       },
       "saved": "Transformers saved",
+      "not-all-saved": "{{ failed }} of {{ total }} changes could not be saved",
       "test": {
         "title": "Testing transformer",
         "run": "Run test",

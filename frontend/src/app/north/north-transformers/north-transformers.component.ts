@@ -15,7 +15,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 
 import { TranslateDirective, TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { concat, firstValueFrom, last, Observable } from 'rxjs';
+import { catchError, concat, firstValueFrom, map, Observable, of, toArray } from 'rxjs';
 
 import { CertificateDTO } from '@oibus/shared/api/certificate.model';
 import { NorthConnectorDTO } from '@oibus/shared/api/north-connector.model';
@@ -275,13 +275,25 @@ export class NorthTransformersComponent {
           )
         )
       ];
-      concat(...requests)
-        .pipe(last())
-        .subscribe({
-          next: () => this.notificationService.success('north.transformers.saved'),
-          // the page reloads the North, also when a request failed after others were saved: it shows what is saved
-          error: () => this.inMemoryTransformersWithOptions.emit(this.transformersWithOptions()),
-          complete: () => this.inMemoryTransformersWithOptions.emit(this.transformersWithOptions())
+      // every change is sent, also after one failed (its error is shown when it fails)
+      concat(
+        ...requests.map(request =>
+          request.pipe(
+            map(() => true),
+            catchError(() => of(false))
+          )
+        )
+      )
+        .pipe(toArray())
+        .subscribe(results => {
+          const failed = results.filter(saved => !saved).length;
+          if (failed) {
+            this.notificationService.error('north.transformers.not-all-saved', { failed: String(failed), total: String(results.length) });
+          } else {
+            this.notificationService.success('north.transformers.saved');
+          }
+          // the page reloads the North: it shows what is saved
+          this.inMemoryTransformersWithOptions.emit(this.transformersWithOptions());
         });
       return;
     }
