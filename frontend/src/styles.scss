@@ -853,13 +853,48 @@ val-errors > div {
   }
 }
 
-// The test beside an item, in its edit and view modals, kept in view while the item is scrolled
+// The test beside an item, in its edit and view modals, kept in view while the item is scrolled. It fits the body of the
+// modal (the window less the margins, header, footer and padding of the modal): its result takes the height left by the
+// settings above it, down to a minimum, and only its values scroll.
 .oi-item-test-panel {
   position: sticky;
   top: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 14.5rem);
   padding: 0.75rem;
   background-color: var(--oib-color-surface-sunken);
   border-radius: var(--bs-border-radius);
+
+  // from the panel down to the frame of the values, each one gives its height to the next
+  oi-south-item-test,
+  .test-result,
+  oi-transformer-test-result,
+  .transformer-pipeline,
+  .pipeline-stages,
+  .pipeline-stage,
+  oi-item-test-result {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .pipeline-stages {
+    flex-direction: row;
+  }
+
+  // a block wherever else it is shown (Bootstrap's d-block, important)
+  oi-transformer-test-result {
+    display: flex !important;
+  }
+
+  // the element in the selector wins over the height the result gives itself
+  oi-item-test-result #test-result-container.compact {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 12rem;
+  }
 }
 
 // An editor in steps (a connector, a history query): its body keeps its height from one step to the next, the page not jumping

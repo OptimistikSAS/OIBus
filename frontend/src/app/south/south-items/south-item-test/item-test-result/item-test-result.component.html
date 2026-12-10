@@ -16,15 +16,15 @@
 
   @if (!isLoading() && !message() && result()) {
     @if (fileName(); as fileName) {
-      <div id="result-filename" class="oi-result-pinned small text-body-secondary px-2 py-1 break-anywhere">
+      <div id="result-filename" class="small text-body-secondary px-2 py-1 break-anywhere">
         <span class="fa-solid fa-file me-1" aria-hidden="true"></span>{{ fileName }}
       </div>
     }
     @if (displayMode() === 'table') {
       @let page = genericTableView();
       @if (page.totalElements) {
-        <!-- the paging stays in place while the table is scrolled sideways -->
-        <div class="oi-result-pinned d-flex flex-row-reverse" id="result-pagination">
+        <!-- the file name, the paging and the names of the columns stay in place: only the values scroll -->
+        <div class="d-flex flex-row-reverse" id="result-pagination">
           <div [class]="page.totalPages > 1 ? 'ms-2' : ''">
             <oi-pagination [page]="page" [compact]="compact()" (pageChanged)="changePage($event)" />
           </div>
@@ -36,23 +36,25 @@
         <div class="alert alert-info m-2">{{ 'south.test-item.table.no-values' | translate }}</div>
       } @else {
         <!-- Each value on one line, the table scrolling sideways when it is wider than its frame -->
-        <div
-          id="tableView"
-          class="mb-2 grid-table"
-          [style.grid-template-columns]="'repeat(' + headerNames?.length + ', minmax(max-content, 1fr))'"
-        >
-          <div class="grid-table-header fw-bold">
-            @for (header of headerNames; track $index) {
-              <div class="grid-table-cell p-2">{{ header }}</div>
-            }
-          </div>
-          @for (items of page.content; track $index) {
-            <div class="grid-table-row">
-              @for (item of items; track $index) {
-                <div class="grid-table-cell p-2" [title]="item">{{ item }}</div>
+        <div class="result-scroll">
+          <div
+            id="tableView"
+            class="mb-2 grid-table"
+            [style.grid-template-columns]="'repeat(' + headerNames?.length + ', minmax(max-content, 1fr))'"
+          >
+            <div class="grid-table-header fw-bold">
+              @for (header of headerNames; track $index) {
+                <div class="grid-table-cell p-2">{{ header }}</div>
               }
             </div>
-          }
+            @for (items of page.content; track $index) {
+              <div class="grid-table-row">
+                @for (item of items; track $index) {
+                  <div class="grid-table-cell p-2" [title]="item">{{ item }}</div>
+                }
+              </div>
+            }
+          </div>
         </div>
       }
     }
@@ -64,7 +66,13 @@
         @if (chunkedValueProgress() && chunkedValueProgress() !== 1) {
           <oi-progressbar [value]="chunkedValueProgress()" [animated]="false" />
         }
-        <div #editor class="editor-container" tabindex="0" (keydown)="$event.stopPropagation()" (keyup)="$event.stopPropagation()"></div>
+        <div
+          #editor
+          class="editor-container result-scroll"
+          tabindex="0"
+          (keydown)="$event.stopPropagation()"
+          (keyup)="$event.stopPropagation()"
+        ></div>
       }
     }
   }
