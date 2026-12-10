@@ -98,6 +98,8 @@ describe('HistoryQueryListComponent', () => {
     await expect.element(tester.cell(1, 3)).toHaveTextContent('Microsoft SQL Server™');
     await expect.element(tester.cell(1, 4)).toHaveTextContent('OIAnalytics®');
     await expect.element(tester.pagination).not.toBeInTheDocument();
+    // the name opens the page of the history query
+    await expect.element(tester.cell(1, 1).getByRole('link', { name: 'my first History Query' })).toHaveAttribute('href', '/historyId1');
   });
 
   test('should display a message when there is no history query', async () => {

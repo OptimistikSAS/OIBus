@@ -126,6 +126,8 @@ describe('SouthItemSentToComponent', () => {
     const tester = new SouthItemSentToComponentTester();
 
     await expect.element(tester.rows).toHaveLength(2);
+    // the type of the North after its name
+    await expect.element(tester.row('North 1').getByCss('.oi-sent-to-type')).toHaveTextContent('File writer');
     await expect.element(tester.row('North 1')).toMatchTextContent(/Through my transformer 1, attached to this item\s*Sent/);
     await expect
       .element(tester.row('North 2'))

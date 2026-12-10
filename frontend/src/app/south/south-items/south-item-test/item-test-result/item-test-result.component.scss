@@ -41,6 +41,12 @@ $containerMinHeight: 30vh;
   grid-template-columns: minmax(150px, 1fr) minmax(100px, 200px) minmax(75px, 1fr) minmax(100px, 1fr);
 }
 
+// What sits above the table (its file name, its paging) stays in view while the table is scrolled sideways
+.oi-result-pinned {
+  position: sticky;
+  left: 0;
+}
+
 .grid-table-header,
 .grid-table-row {
   display: contents;

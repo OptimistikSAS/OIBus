@@ -19,6 +19,7 @@ import { ItemRouting, resolveItemRouting, RoutingLevel } from '../../../north/no
 import { NorthConnectorService } from '../../../services/north-connector.service';
 import { TransformerService } from '../../../services/transformer.service';
 import { ModalService } from '../../../shared/modal.service';
+import { OIBusNorthTypeEnumPipe } from '../../../shared/oibus-north-type-enum.pipe';
 import { getAssociatedInputType, isTransformerApplicable } from '../../../shared/utils/utils';
 import { SentToTransformerModalComponent } from '../sent-to-transformer-modal/sent-to-transformer-modal.component';
 import { loadNorthsWithTypes, RoutedSouthItem } from '../south-item-routes';
@@ -61,7 +62,7 @@ export interface SentToRoute {
   selector: 'oi-south-item-sent-to',
   templateUrl: './south-item-sent-to.component.html',
   styleUrl: './south-item-sent-to.component.scss',
-  imports: [TranslateDirective, TranslatePipe],
+  imports: [TranslateDirective, TranslatePipe, OIBusNorthTypeEnumPipe],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class SouthItemSentToComponent {
