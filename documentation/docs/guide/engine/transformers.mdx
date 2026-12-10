@@ -36,6 +36,9 @@ transformer that is never used, another one applying first to the same data, is 
 - **Add an exception** adds a transformer for some of the data, chosen first: a group, items or an OIBus API data source.
 - **Stop sending this source** removes all its transformers.
 
+With no transformer left, the modal tells that the source is not sent to the North, and offers to choose a transformer for
+all its data, add an exception, or restore the transformers it had when the modal opened.
+
 Nothing is saved until the modal is: on the detail page of a North connector, **Save** saves the changes right away; on
 its edit page, **OK** keeps them, to be saved with the North connector.
 

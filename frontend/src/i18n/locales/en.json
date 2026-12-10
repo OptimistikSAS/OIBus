@@ -3853,10 +3853,13 @@
         "not-sent": "Not sent",
         "send-again": "Send again",
         "send-again-label": "Send {{ item }} through {{ transformer }} again",
-        "none": "None of the data of this source is sent: once saved, it no longer reaches this North.",
+        "empty-title": "Not sent to this North",
+        "none": "Once saved, none of the data of this source reaches this North any more.",
+        "none-yet": "None of the data of this source reaches this North yet.",
         "add-for-all-data": "Choose a transformer for all the data",
         "add-exception": "Add an exception",
-        "stop-sending": "Stop sending this source"
+        "stop-sending": "Stop sending this source",
+        "restore": "Restore the transformers"
       }
     },
     "monitoring": {

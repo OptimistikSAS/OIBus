@@ -13,7 +13,7 @@
 
   <div class="modal-body">
     <!-- How many items of the south are sent, and every item with the transformer it goes through -->
-    @if (coverage(); as coverage) {
+    @if (sourceRules().length && coverage(); as coverage) {
       <div class="source-coverage mb-3" id="source-coverage">
         <span role="status">{{ 'north.transformers.source-modal.coverage' | translate: coverage }}</span>
         <button
@@ -130,25 +130,57 @@
 
     @if (openId() !== newRule) {
       @if (!sourceRules().length) {
-        <p class="text-body-secondary small mb-2" id="no-rule" translate="north.transformers.source-modal.none"></p>
+        <!-- Nothing sent: what saving does, and how to send the source again -->
+        <div class="source-empty" id="no-rule">
+          <span class="fa-solid fa-ban source-empty-icon" aria-hidden="true"></span>
+          <div>
+            <div class="fw-medium" translate="north.transformers.source-modal.empty-title"></div>
+            <p
+              class="text-body-secondary small mb-3"
+              [translate]="wasSent() ? 'north.transformers.source-modal.none' : 'north.transformers.source-modal.none-yet'"
+            ></p>
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+              <button
+                type="button"
+                class="btn btn-primary btn-sm"
+                id="add-for-all-data"
+                (click)="addForAllData()"
+                translate="north.transformers.source-modal.add-for-all-data"
+              ></button>
+              @if (context.dataSourceType !== 'oianalytics-setpoint') {
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="add-exception" (click)="addException()">
+                  <span class="fa-solid fa-plus me-1" aria-hidden="true"></span
+                  ><span translate="north.transformers.source-modal.add-exception"></span>
+                </button>
+              }
+              @if (wasSent()) {
+                <button type="button" class="btn btn-link btn-sm" id="restore" (click)="restore()">
+                  <span class="fa-solid fa-rotate-left me-1" aria-hidden="true"></span
+                  ><span translate="north.transformers.source-modal.restore"></span>
+                </button>
+              }
+            </div>
+          </div>
+        </div>
+      } @else {
+        <div class="d-flex flex-wrap gap-3">
+          @if (!allDataHandled()) {
+            <button
+              type="button"
+              class="btn btn-link btn-sm px-0"
+              id="add-for-all-data"
+              (click)="addForAllData()"
+              translate="north.transformers.source-modal.add-for-all-data"
+            ></button>
+          }
+          @if (context.dataSourceType !== 'oianalytics-setpoint') {
+            <button type="button" class="btn btn-link btn-sm px-0" id="add-exception" (click)="addException()">
+              <span class="fa-solid fa-plus me-1" aria-hidden="true"></span
+              ><span translate="north.transformers.source-modal.add-exception"></span>
+            </button>
+          }
+        </div>
       }
-      <div class="d-flex flex-wrap gap-3">
-        @if (!allDataHandled()) {
-          <button
-            type="button"
-            class="btn btn-link btn-sm px-0"
-            id="add-for-all-data"
-            (click)="addForAllData()"
-            translate="north.transformers.source-modal.add-for-all-data"
-          ></button>
-        }
-        @if (context.dataSourceType !== 'oianalytics-setpoint') {
-          <button type="button" class="btn btn-link btn-sm px-0" id="add-exception" (click)="addException()">
-            <span class="fa-solid fa-plus me-1" aria-hidden="true"></span
-            ><span translate="north.transformers.source-modal.add-exception"></span>
-          </button>
-        }
-      </div>
     }
   </div>
 

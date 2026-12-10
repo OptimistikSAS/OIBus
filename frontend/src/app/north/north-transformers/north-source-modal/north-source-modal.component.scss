@@ -75,3 +75,19 @@ button.rule-toggle:hover {
     border-radius: 0 0 var(--bs-border-radius) var(--bs-border-radius);
   }
 }
+
+// No transformer left: nothing of the source is sent
+.source-empty {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  padding: 1rem 1.25rem;
+  border: var(--bs-border-width) dashed var(--bs-border-color);
+  border-radius: var(--bs-border-radius);
+}
+
+.source-empty-icon {
+  margin-top: 0.25rem;
+  font-size: 1.25rem;
+  color: var(--oib-color-ink-500);
+}

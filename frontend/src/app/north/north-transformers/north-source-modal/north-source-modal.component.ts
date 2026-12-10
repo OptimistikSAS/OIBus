@@ -128,6 +128,8 @@ export class NorthSourceModalComponent {
   });
 
   /** Whether a transformer handles all the data of the source */
+  /** Whether the source was sent to the North when the modal opened */
+  readonly wasSent = computed(() => this.initialRules().length > 0);
   readonly allDataHandled = computed(() => this.sourceRules().some(rule => rule.kind === 'all'));
 
   /** How many items of the south are sent, once its items are loaded */
@@ -255,6 +257,12 @@ export class NorthSourceModalComponent {
   stopSending() {
     this.closeEditor();
     this.rules.set([]);
+  }
+
+  /** Brings back the transformers of the source as they were when the modal opened */
+  restore() {
+    this.closeEditor();
+    this.rules.set(this.initialRules());
   }
 
   canAudit(transformer: TransformerDTOWithOptions): boolean {
