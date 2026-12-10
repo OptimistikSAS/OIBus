@@ -1242,3 +1242,47 @@ val-errors > div {
     --bs-modal-border-color: var(--oib-color-border);
   }
 }
+
+// The items of a south connector beside the list of their groups (oi-south-item-groups-rail); below it on narrow screens
+.oi-items-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+
+  // beside the table only when there is room for both; above it otherwise, its groups shown as chips
+  @include media-breakpoint-up(xxl) {
+    grid-template-columns: 12rem minmax(0, 1fr);
+
+    > oi-south-item-groups-rail {
+      padding-right: 0.75rem;
+      border-right: 1px solid var(--oib-color-border);
+    }
+  }
+}
+
+.oi-items-layout-table {
+  min-width: 0;
+}
+
+// A disclosure: a button showing or hiding the settings below it, with a summary of them while they are hidden
+.oi-disclosure-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  margin-bottom: 0.5rem;
+  padding: 0.5rem 0;
+  border: 0;
+  border-top: 1px solid var(--oib-color-border);
+  background: none;
+  color: var(--oib-color-ink-900);
+  font-weight: 500;
+  text-align: left;
+
+  .oi-disclosure-summary {
+    margin-left: auto;
+    color: var(--oib-color-ink-500);
+    font-size: var(--oib-text-sm);
+    font-weight: 400;
+  }
+}

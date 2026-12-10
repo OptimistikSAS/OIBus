@@ -1945,6 +1945,17 @@
     "groups": {
       "create-title": "创建新组",
       "edit-title": "编辑组",
+      "title": "组",
+      "more-actions": "对组的更多操作",
+      "all-items": "所有项目",
+      "no-group": "无组",
+      "own-schedule": "自有计划",
+      "edit-group": "编辑组 {{name}}",
+      "new-group": "新建组",
+      "delete-group": "删除组…",
+      "reading-settings": "读取设置",
+      "reading-summary": "每次查询最多 {{maxReadInterval}} 秒，延迟 {{readDelay}} 毫秒",
+      "item-usage": "{{count}} 个项目按此组的计划读取",
       "name": "组名称",
       "start-time-offset": "默认起始时间偏移",
       "end-time-offset": "默认结束时间偏移",
@@ -1965,16 +1976,11 @@
       "updated": "组已更新",
       "deleted": "组已删除",
       "delete-error": "删除组时出错：{{error}}",
-      "manage-title": "组（{{count}}）",
-      "manage-button": "管理组",
-      "item-count": "项",
-      "none": "未配置任何组",
       "export": {
         "button": "导出"
       },
       "import": {
         "button": "导入",
-        "in-progress": "正在导入组……",
         "success": "已导入 {{count}} 个组",
         "errors-title": "{{count}} 行无法导入",
         "row": "第 {{row}} 行",
@@ -1983,9 +1989,7 @@
           "duplicate-name": "名为“{{name}}”的组已存在",
           "unknown-scan-mode": "未找到计划“{{scanMode}}”"
         }
-      },
-      "search-placeholder": "按名称搜索组",
-      "none-match": "没有与当前筛选条件匹配的组"
+      }
     },
     "workflows": {
       "manage-title": "项同步 ({{count}})",

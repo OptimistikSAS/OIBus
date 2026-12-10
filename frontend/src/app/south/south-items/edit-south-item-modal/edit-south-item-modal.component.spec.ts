@@ -135,10 +135,6 @@ class EditSouthItemModalComponentTester {
     return this.root.getByRole('button', { name, exact: true });
   }
 
-  groupRowButton(groupName: string, name: 'Edit group' | 'Delete') {
-    return this.root.getByCss('.group-row').filter({ hasText: groupName }).getByRole('button', { name });
-  }
-
   async selectGroup(name: string) {
     await this.groupToggle.click();
     await this.groupOption(name).click();
@@ -690,38 +686,14 @@ describe('EditSouthItemModalComponent', () => {
       await expect.element(tester.okButton).toBeInTheDocument();
     });
 
-    test('should edit the selected group and apply its new values', async () => {
+    test('should only select the groups, edited and deleted from the groups beside the items', async () => {
       const tester = await open('create');
-      await tester.selectGroup('GroupA');
-      await tester.syncWithGroup.click();
-      await tester.syncWithGroup.click();
-      const command = buildSouthItemGroupCommand('group1', 'GroupA renamed', scanModes[1].id);
-      const groupModal = createMock(EditSouthItemGroupModalComponent);
-      TestBed.inject(MockModalService).mockClosedModal(groupModal, { mode: 'edit', group: command });
-      const listedGroups = groups.list();
 
       await tester.groupToggle.click();
-      await tester.groupRowButton('GroupA', 'Edit group').click();
 
-      expect(groupModal.prepareForEdition).toHaveBeenCalledWith(expect.any(Array), listedGroups, manifest, groupA);
-      expect(groups.save).toHaveBeenCalledWith({ mode: 'edit', group: command });
-      await expect.element(tester.groupToggle).toHaveTextContent('GroupA renamed');
-      await expect.element(tester.maxReadInterval).toHaveValue(3600);
-      await expect.element(tester.syncWithGroup).toBeChecked();
-    });
-
-    test('should delete the selected group through the groups of the page and deselect it', async () => {
-      const tester = await open('create');
-      await tester.selectGroup('GroupA');
-
-      await tester.groupToggle.click();
-      await tester.groupRowButton('GroupA', 'Delete').click();
-
-      expect(groups.delete).toHaveBeenCalledWith(groupA);
-      await expect.element(tester.groupToggle).toHaveTextContent('None');
-      await expect.element(tester.groupOption('GroupA')).not.toBeInTheDocument();
-      await expect.element(tester.maxReadInterval).toBeEnabled();
-      await expect.element(tester.scanMode).toBeInTheDocument();
+      await expect.element(tester.groupOption('GroupA')).toBeInTheDocument();
+      await expect.element(tester.root.getByRole('button', { name: 'Edit group' })).not.toBeInTheDocument();
+      await expect.element(tester.root.getByRole('button', { name: 'Delete', exact: true })).not.toBeInTheDocument();
     });
   });
 

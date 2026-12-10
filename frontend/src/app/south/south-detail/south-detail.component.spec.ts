@@ -38,10 +38,11 @@ import { ServerTrustModalComponent } from '../../shared/server-trust/server-trus
 import { TestConnectionResultModalComponent } from '../../shared/test-connection-result-modal/test-connection-result-modal.component';
 import { emptyPage } from '../../shared/utils/page.utils';
 import { SouthEditorService } from '../south-editor.service';
+import { EditSouthItemGroupModalComponent } from '../south-items/edit-south-item-group-modal/edit-south-item-group-modal.component';
 import EditSouthItemModalComponent from '../south-items/edit-south-item-modal/edit-south-item-modal.component';
 import { ImportSouthItemsModalComponent } from '../south-items/import-south-items-modal/import-south-items-modal.component';
-import ManageGroupsModalComponent from '../south-items/manage-groups-modal/manage-groups-modal.component';
 import { SelectGroupModalComponent } from '../south-items/select-group-modal/select-group-modal.component';
+import { SaveGroupCommand } from '../south-items/south-item-groups';
 import { ViewSouthItemModalComponent } from '../south-items/view-south-item-modal/view-south-item-modal.component';
 import EditWorkflowModalComponent from '../south-workflows/edit-workflow-modal/edit-workflow-modal.component';
 import ManageWorkflowsModalComponent from '../south-workflows/manage-workflows-modal/manage-workflows-modal.component';
@@ -96,7 +97,6 @@ class SouthDetailComponentTester {
 
   readonly items = this.root.getByCss('#south-items');
   readonly itemsTitle = this.items.getByCss('.oi-section-title');
-  readonly manageGroupsButton = this.root.getByCss('#manage-groups-button');
   readonly synchronisationsInfo = this.root.getByCss('#synchronisations-info');
 
   /** Opens the home of the items synchronisations, from the Explore and sync button of a connector with discovery */
@@ -110,7 +110,10 @@ class SouthDetailComponentTester {
   readonly importButton = this.root.getByCss('#import-button');
   readonly deleteAllButton = this.root.getByCss('#delete-all');
   readonly search = this.items.getByRole('textbox', { name: 'Search' });
-  readonly groupFilter = this.items.getByRole('combobox', { name: 'Group' });
+  /** The groups beside the items: selecting one shows its items */
+  readonly groupsRail = this.items.getByRole('navigation', { name: 'Groups' });
+  /** The name of the group whose items are shown */
+  readonly selectedGroup = this.groupsRail.getByCss('[aria-current="true"] .oi-groups-rail-name');
   readonly scanModeFilter = this.items.getByRole('combobox', { name: 'Schedule' });
   readonly statusFilter = this.items.getByRole('combobox', { name: 'Status' });
   readonly selectAllCheckbox = this.items.getByRole('checkbox', { name: 'Select all the items shown' });
@@ -124,6 +127,15 @@ class SouthDetailComponentTester {
 
   row(index: number) {
     return this.rows.nth(index);
+  }
+
+  /** The entry of the groups rail: all the items, the items without group, or a group */
+  groupEntry(name: string) {
+    return this.groupsRail.getByRole('button', { name: new RegExp(`^${name}`) });
+  }
+
+  async selectGroup(name: string) {
+    await this.groupEntry(name).click();
   }
 
   /** Edits an item with the button of its row, or runs one of the actions of its menu */
@@ -514,11 +526,11 @@ describe('SouthDetailComponent', () => {
       await tester.expectItems('item a');
       await tester.search.fill('');
 
-      await tester.groupFilter.selectOptions('None');
+      await tester.selectGroup('No group');
       await tester.expectItems('item b', 'item a');
-      await tester.groupFilter.selectOptions('Group A');
+      await tester.selectGroup('Group A');
       await tester.expectItems('item c');
-      await tester.groupFilter.selectOptions('All groups');
+      await tester.selectGroup('All items');
 
       await tester.scanModeFilter.selectOptions('scanMode2');
       // item c has no scan mode of its own, but its group has this one
@@ -892,7 +904,7 @@ describe('SouthDetailComponent', () => {
       const tester = await createTester();
 
       await tester.expectItems('item a');
-      await expect.element(tester.groupFilter).toHaveDisplayValue('None');
+      await expect.element(tester.selectedGroup).toHaveTextContent('No group');
       await expect.element(tester.scanModeFilter).toHaveDisplayValue(scanModes[1].name);
       await expect.element(tester.items.getByCss('.filter-count')).toHaveTextContent('1 of 3');
     });
@@ -902,7 +914,7 @@ describe('SouthDetailComponent', () => {
       const tester = await createTester();
 
       await tester.expectItems('item b', 'item a', 'item c');
-      await expect.element(tester.groupFilter).toHaveDisplayValue('All groups');
+      await expect.element(tester.selectedGroup).toHaveTextContent('All items');
       await expect.element(tester.scanModeFilter).toHaveDisplayValue('All schedules');
       await vi.waitFor(() => expect(queryParams()).toEqual({ itemsSearch: 'item' }));
     });
@@ -911,7 +923,7 @@ describe('SouthDetailComponent', () => {
       await TestBed.inject(Router).navigateByUrl('/?logsLevels=error');
       const tester = await createTester();
 
-      await tester.groupFilter.selectOptions('Group A');
+      await tester.selectGroup('Group A');
       await tester.search.fill('item');
       await vi.waitFor(() => expect(queryParams()).toEqual({ itemsGroup: 'groupA', itemsSearch: 'item', logsLevels: 'error' }));
       await tester.expectItems('item c');
@@ -920,7 +932,7 @@ describe('SouthDetailComponent', () => {
 
       await vi.waitFor(() => expect(queryParams()).toEqual({ logsLevels: 'error' }));
       await tester.expectItems('item b', 'item a', 'item c');
-      await expect.element(tester.groupFilter).toHaveDisplayValue('All groups');
+      await expect.element(tester.selectedGroup).toHaveTextContent('All items');
     });
 
     test('should keep the item viewed in the URL', async () => {
@@ -991,7 +1003,7 @@ describe('SouthDetailComponent', () => {
       await tester.expectItems('item d', 'item b renamed');
       await expect.element(tester.search).toHaveValue('item');
       await expect.element(tester.statusFilter).toHaveDisplayValue('Enabled');
-      await expect.element(tester.groupFilter).toHaveDisplayValue('None');
+      await expect.element(tester.selectedGroup).toHaveTextContent('No group');
       expect(queryParams()).toEqual({ itemsSearch: 'item', itemsStatus: 'enabled', itemsGroup: 'none', itemsSort: 'name:desc' });
 
       mockModal(createMock(EditSouthItemModalComponent), testData.south.itemCommand);
@@ -1110,49 +1122,47 @@ describe('SouthDetailComponent', () => {
   });
 
   describe('groups and workflows', () => {
-    async function openManageGroups(tester: SouthDetailComponentTester) {
-      const manageGroupsModal = mockModal(createMock(ManageGroupsModalComponent));
-      await expect.element(tester.manageGroupsButton).toHaveTextContent('Manage groups1');
-      await tester.itemsMenu.click();
-      await tester.manageGroupsButton.click();
-      const [groups, , , , getItemCount] = manageGroupsModal.prepare.mock.lastCall!;
-      return { manageGroupsModal, groups, getItemCount };
+    /** Opens the group modal from the groups beside the items, to edit a group or create one; closed with `command`, or dismissed */
+    async function openGroupModal(tester: SouthDetailComponentTester, command: SaveGroupCommand | null, groupName?: string) {
+      const groupModal = createMock(EditSouthItemGroupModalComponent);
+      if (command) {
+        modalService.mockClosedModal(groupModal, command);
+      } else {
+        modalService.mockDismissedModal(groupModal);
+      }
+      const button = groupName ? `Edit the group ${groupName}` : 'New group';
+      await tester.groupsRail.getByRole('button', { name: button }).click();
+      return groupModal;
     }
 
-    test('should open the manage groups modal with the current groups and items', async () => {
+    test('should list the groups beside the items, with their item count and schedule', async () => {
       const tester = await createTester();
-      const open = vi.spyOn(modalService, 'open');
 
-      const { manageGroupsModal, groups, getItemCount } = await openManageGroups(tester);
-
-      expect(open).toHaveBeenCalledWith(ManageGroupsModalComponent, { size: 'lg', backdrop: 'static' });
-      expect(manageGroupsModal.prepare).toHaveBeenCalledWith(expect.anything(), scanModes, manifest, true, expect.any(Function));
-      expect(groups.list()).toEqual([groupA]);
-      expect(getItemCount('groupA')).toBe(1);
-      expect(getItemCount('other')).toBe(0);
+      await expect.element(tester.groupEntry('All items')).toMatchTextContent(/All items\s*3/);
+      await expect.element(tester.groupEntry('No group')).toMatchTextContent(/No group\s*2/);
+      await expect.element(tester.groupEntry('Group A')).toMatchTextContent(/Group A\s*1\s*scanMode2/);
+      await expect.element(tester.selectedGroup).toHaveTextContent('All items');
     });
 
-    test('should create a group and refresh the connector', async () => {
+    test('should create a group, refresh the connector and show its items', async () => {
       const tester = await createTester();
-      const { groups } = await openManageGroups(tester);
       const createdGroup = buildSouthItemGroup('groupB', 'Group B');
       southConnectorService.createGroup.mockReturnValue(of(createdGroup));
       southConnectorService.findById.mockReturnValue(of({ ...southConnector, groups: [groupA, createdGroup] }));
+      const command = buildSouthItemGroupCommand(null, 'Group B');
 
-      const result = await firstValueFrom(groups.save({ mode: 'create', group: buildSouthItemGroupCommand(null, 'Group B') }));
+      const groupModal = await openGroupModal(tester, { mode: 'create', group: command });
 
-      expect(result).toEqual(createdGroup);
-      // the groups given to the modal are the reloaded ones
-      expect(groups.list()).toEqual([groupA, createdGroup]);
-      expect(southConnectorService.createGroup).toHaveBeenCalledWith('southId1', buildSouthItemGroupCommand(null, 'Group B'));
+      expect(groupModal.directSave).toBe(true);
+      expect(groupModal.prepareForCreation).toHaveBeenCalledWith(scanModes, [groupA], manifest);
+      expect(southConnectorService.createGroup).toHaveBeenCalledWith('southId1', command);
       expect(notificationService.success).toHaveBeenCalledWith('south.groups.created');
-      await expect.element(tester.manageGroupsButton).toHaveTextContent('Manage groups2');
-      await expect.element(tester.groupFilter.getByRole('option', { name: 'Group B' })).toBeInTheDocument();
+      await expect.element(tester.selectedGroup).toHaveTextContent('Group B');
+      await expect.element(tester.noMatch).toBeInTheDocument();
     });
 
     test('should edit a group and refresh the items with the server state', async () => {
       const tester = await createTester();
-      const { groups } = await openManageGroups(tester);
       const renamedGroup = buildSouthItemGroup('groupA', 'Group A renamed', scanModes[1]);
       southConnectorService.updateGroup.mockReturnValue(of(undefined));
       southConnectorService.findById.mockReturnValue(
@@ -1161,19 +1171,20 @@ describe('SouthDetailComponent', () => {
       southConnectorService.getGroup.mockReturnValue(of(renamedGroup));
       const command = buildSouthItemGroupCommand('groupA', 'Group A renamed', scanModes[1].id);
 
-      const result = await firstValueFrom(groups.save({ mode: 'edit', group: command }));
+      const groupModal = await openGroupModal(tester, { mode: 'edit', group: command }, 'Group A');
 
-      expect(result).toEqual(renamedGroup);
-      expect(groups.list()).toEqual([renamedGroup]);
+      expect(groupModal.prepareForEdition).toHaveBeenCalledWith(scanModes, [groupA], manifest, groupA, 1);
       expect(southConnectorService.updateGroup).toHaveBeenCalledWith('southId1', 'groupA', command);
       expect(southConnectorService.getGroup).toHaveBeenCalledWith('southId1', 'groupA');
       expect(notificationService.success).toHaveBeenCalledWith('south.groups.updated');
       await expect.element(tester.row(2)).toMatchTextContent(/Group A renamed\s*\(scanMode2\)/);
+      await expect.element(tester.groupEntry('Group A renamed')).toBeInTheDocument();
     });
 
     test('should delete a group on the server before refetching, and refresh the items', async () => {
       const tester = await createTester();
-      const { groups } = await openManageGroups(tester);
+      await tester.selectGroup('Group A');
+      const groupModal = await openGroupModal(tester, null, 'Group A');
       const callOrder: Array<string> = [];
       southConnectorService.deleteGroup.mockImplementation(() => {
         callOrder.push('delete');
@@ -1184,9 +1195,8 @@ describe('SouthDetailComponent', () => {
         return of({ ...southConnector, groups: [], items: [itemB, itemA, { ...itemC, group: null }] });
       });
 
-      await firstValueFrom(groups.delete(groupA));
+      await firstValueFrom(groupModal.deleteGroup!());
 
-      expect(groups.list()).toEqual([]);
       expect(confirmationService.confirm).toHaveBeenCalledWith({
         messageKey: 'south.groups.confirm-deletion',
         danger: true,
@@ -1195,15 +1205,18 @@ describe('SouthDetailComponent', () => {
       expect(callOrder).toEqual(['delete', 'findById']);
       expect(southConnectorService.deleteGroup).toHaveBeenCalledWith('southId1', 'groupA');
       expect(notificationService.success).toHaveBeenCalledWith('south.groups.deleted');
+      await expect.element(tester.groupEntry('Group A')).not.toBeInTheDocument();
+      // the group shown is deleted: all the items are shown
+      await expect.element(tester.selectedGroup).toHaveTextContent('All items');
       await expect.element(tester.row(2)).toMatchTextContent(/None\s*\(scanMode1\)/);
     });
 
     test('should notify when a group cannot be deleted', async () => {
       const tester = await createTester();
-      const { groups } = await openManageGroups(tester);
+      const groupModal = await openGroupModal(tester, null, 'Group A');
       southConnectorService.deleteGroup.mockReturnValue(throwError(() => new Error('in use')));
 
-      await expect(firstValueFrom(groups.delete(groupA))).rejects.toThrow('in use');
+      await expect(firstValueFrom(groupModal.deleteGroup!())).rejects.toThrow('in use');
 
       expect(notificationService.error).toHaveBeenCalledWith('south.groups.delete-error', { error: 'in use' });
     });

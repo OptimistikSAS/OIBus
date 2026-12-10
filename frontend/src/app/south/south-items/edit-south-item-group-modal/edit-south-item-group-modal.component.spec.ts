@@ -1,8 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
-import { of } from 'rxjs';
-import { beforeEach, describe, expect, test } from 'vitest';
+import { EMPTY, of } from 'rxjs';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
 import { SouthItemGroupCommandDTO, SouthItemGroupDTO } from '@oibus/shared/api/south-connector.model';
@@ -36,6 +36,10 @@ class EditSouthItemGroupModalComponentTester {
   readonly recoveryStrategy = this.root.getByLabelText('Recovery strategy');
   readonly emptyIntervalStrategy = this.root.getByLabelText('When no data is found');
   readonly cachingStrategy = this.root.getByLabelText('Caching strategy');
+  /** Shows or hides the reading settings of a historian connector, summed up while hidden */
+  readonly readingSettings = this.root.getByRole('button', { name: /^Reading settings/ });
+  readonly deleteButton = this.root.getByRole('button', { name: 'Delete group…' });
+  readonly usage = this.root.getByCss('#group-usage');
   readonly saveButton = this.root.getByRole('button', { name: 'Save' });
   readonly okButton = this.root.getByRole('button', { name: 'OK' });
   readonly cancelButton = this.root.getByRole('button', { name: 'Cancel' });
@@ -96,6 +100,13 @@ describe('EditSouthItemGroupModalComponent', () => {
 
     await expect.element(tester.title).toHaveTextContent(title);
     await expect.element(tester.name).toHaveValue(name);
+    await expect.element(tester.readingSettings).toHaveAttribute('aria-expanded', 'false');
+    await expect.element(tester.readingSettings).toHaveTextContent('Reading settingsUp to 3600 s per query, 200 ms delay');
+    await expect.element(tester.maxReadInterval).not.toBeInTheDocument();
+
+    await tester.readingSettings.click();
+
+    await expect.element(tester.readingSettings).toHaveAttribute('aria-expanded', 'true');
     await expect.element(tester.maxReadInterval).toHaveValue(3600);
     await expect.element(tester.readDelay).toHaveValue(200);
     await expect.element(tester.startTimeOffset).toHaveValue(0);
@@ -119,6 +130,8 @@ describe('EditSouthItemGroupModalComponent', () => {
     const tester = openForEdition(group);
 
     await expect.element(tester.scanMode).toHaveTextContent(scanModes[1].name);
+    await expect.element(tester.readingSettings).toHaveTextContent('Reading settingsUp to 60 s per query, 10 ms delay');
+    await tester.readingSettings.click();
     await expect.element(tester.maxReadInterval).toHaveValue(60);
     await expect.element(tester.readDelay).toHaveValue(10);
     await expect.element(tester.startTimeOffset).toHaveValue(-100);
@@ -132,6 +145,7 @@ describe('EditSouthItemGroupModalComponent', () => {
 
     await tester.name.fill('GroupC');
     await chooseSelectOrCreateEntry(tester.scanMode, scanModes[0].name);
+    await tester.readingSettings.click();
     await tester.maxReadInterval.fill('60');
     await tester.emptyIntervalStrategy.selectOptions('Skip this period next time');
     await tester.saveButton.click();
@@ -187,6 +201,20 @@ describe('EditSouthItemGroupModalComponent', () => {
     expect(activeModal.close).not.toHaveBeenCalled();
   });
 
+  test('should show the reading settings when one of them is invalid', async () => {
+    const tester = openForEdition();
+    await tester.readingSettings.click();
+    await tester.readDelay.fill('');
+    await tester.readingSettings.click();
+    await expect.element(tester.readDelay).not.toBeInTheDocument();
+
+    await tester.saveButton.click();
+
+    await expect.element(tester.readDelay).toBeInTheDocument();
+    await expect.element(tester.nameRequired.first()).toBeInTheDocument();
+    expect(activeModal.close).not.toHaveBeenCalled();
+  });
+
   test('should reject the name of another group, ignoring case', async () => {
     const tester = openForCreation();
 
@@ -212,6 +240,7 @@ describe('EditSouthItemGroupModalComponent', () => {
     const tester = openForCreation(noHistoryManifest);
 
     await expect.element(tester.name).toBeInTheDocument();
+    await expect.element(tester.readingSettings).not.toBeInTheDocument();
     await expect.element(tester.maxReadInterval).not.toBeInTheDocument();
     await expect.element(tester.recoveryStrategy).not.toBeInTheDocument();
     await expect.element(tester.emptyIntervalStrategy).not.toBeInTheDocument();
@@ -241,6 +270,43 @@ describe('EditSouthItemGroupModalComponent', () => {
     tester.fixture.componentInstance.prepareForCreation(scanModes, [], manifest);
 
     await expect.element(tester.okButton).toBeInTheDocument();
+  });
+
+  test('should tell how many items the edited group has', async () => {
+    const tester = new EditSouthItemGroupModalComponentTester();
+    tester.fixture.componentInstance.prepareForEdition(scanModes, [existingGroup, otherGroup], manifest, existingGroup, 5);
+
+    await expect.element(tester.usage).toHaveTextContent('5 item(s) read on the schedule of this group');
+  });
+
+  test('should delete the edited group, then close without command', async () => {
+    const tester = openForEdition();
+    const deleteGroup = vi.fn(() => of(undefined));
+    tester.fixture.componentInstance.deleteGroup = deleteGroup;
+    tester.fixture.changeDetectorRef.markForCheck();
+
+    await tester.deleteButton.click();
+
+    expect(deleteGroup).toHaveBeenCalledOnce();
+    expect(activeModal.close).toHaveBeenCalledWith(null);
+  });
+
+  test('should stay open when the deletion is not confirmed', async () => {
+    const tester = openForEdition();
+    tester.fixture.componentInstance.deleteGroup = () => EMPTY;
+    tester.fixture.changeDetectorRef.markForCheck();
+
+    await tester.deleteButton.click();
+
+    expect(activeModal.close).not.toHaveBeenCalled();
+  });
+
+  test('should not offer to delete a group that can not be deleted from the modal', async () => {
+    const tester = openForCreation();
+
+    await expect.element(tester.name).toBeInTheDocument();
+    await expect.element(tester.deleteButton).not.toBeInTheDocument();
+    await expect.element(tester.usage).not.toBeInTheDocument();
   });
 
   test('should dismiss on cancel', async () => {

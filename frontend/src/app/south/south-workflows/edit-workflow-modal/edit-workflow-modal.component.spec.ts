@@ -1981,7 +1981,7 @@ describe('EditWorkflowModalComponent', () => {
       await tester.groupToggle.click();
       await tester.groupRowButton('Group 1', 'Edit group').click();
 
-      expect(groupModal.prepareForEdition).toHaveBeenCalledWith(scanModes, listedGroups, manifest, editedGroup);
+      expect(groupModal.prepareForEdition).toHaveBeenCalledWith(scanModes, listedGroups, manifest, editedGroup, null);
       expect(groups.save).toHaveBeenCalledWith({ mode: 'edit', group: command });
       await expect.element(tester.groupToggle).toHaveTextContent('Group 1 renamed');
     });

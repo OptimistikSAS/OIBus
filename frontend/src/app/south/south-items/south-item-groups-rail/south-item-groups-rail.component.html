@@ -1,0 +1,84 @@
+<nav class="oi-groups-rail" [attr.aria-label]="'south.groups.title' | translate">
+  <div class="oi-groups-rail-header">
+    <span class="oi-groups-rail-title" translate="south.groups.title"></span>
+    <div ngbDropdown class="d-inline-block" placement="bottom-end" container="body">
+      <button
+        type="button"
+        class="btn btn-link btn-sm oi-menu-toggle"
+        id="groups-menu"
+        ngbDropdownToggle
+        [attr.aria-label]="'south.groups.more-actions' | translate"
+      >
+        <span class="fa-solid fa-ellipsis" aria-hidden="true"></span>
+      </button>
+      <div ngbDropdownMenu>
+        <button type="button" ngbDropdownItem id="import-groups" [disabled]="importing()" (click)="fileInput.click()">
+          <span class="fa-solid fa-file-import me-2" aria-hidden="true"></span>
+          <span translate="south.groups.import.button"></span>
+        </button>
+        <button type="button" ngbDropdownItem id="export-groups" [disabled]="entries().length === 0" (click)="exportGroups()">
+          <span class="fa-solid fa-file-export me-2" aria-hidden="true"></span>
+          <span translate="south.groups.export.button"></span>
+        </button>
+      </div>
+    </div>
+    <input
+      #fileInput
+      type="file"
+      accept=".csv,text/csv"
+      class="d-none"
+      [attr.aria-label]="'south.groups.import.button' | translate"
+      (change)="importGroups($event)"
+    />
+  </div>
+
+  <ul class="oi-groups-rail-list">
+    <li class="oi-groups-rail-entry" [class.active]="selected() === null">
+      <button type="button" class="oi-groups-rail-pick" [attr.aria-current]="selected() === null" (click)="select(null)">
+        <span class="oi-groups-rail-name" translate="south.groups.all-items"></span>
+        <span class="oi-groups-rail-count">{{ itemCount() }}</span>
+      </button>
+    </li>
+    <li class="oi-groups-rail-entry" [class.active]="selected() === 'none'">
+      <button type="button" class="oi-groups-rail-pick" [attr.aria-current]="selected() === 'none'" (click)="select('none')">
+        <span class="oi-groups-rail-name" translate="south.groups.no-group"></span>
+        <span class="oi-groups-rail-count">{{ groupItemCounts().get('none') ?? 0 }}</span>
+        <span class="oi-groups-rail-meta" translate="south.groups.own-schedule"></span>
+      </button>
+    </li>
+    @for (entry of entries(); track entry.id) {
+      <li class="oi-groups-rail-entry" [class.active]="selected() === entry.id">
+        <button type="button" class="oi-groups-rail-pick" [attr.aria-current]="selected() === entry.id" (click)="select(entry.id)">
+          <span class="oi-groups-rail-name">{{ entry.name }}</span>
+          <span class="oi-groups-rail-count">{{ entry.itemCount }}</span>
+          <span class="oi-groups-rail-meta">{{ entry.schedule }}</span>
+        </button>
+        <button
+          type="button"
+          class="btn btn-link btn-sm oi-groups-rail-edit"
+          [attr.aria-label]="'south.groups.edit-group' | translate: { name: entry.name }"
+          (click)="editGroup(entry.group)"
+        >
+          <span class="fa-solid fa-pencil" aria-hidden="true"></span>
+        </button>
+      </li>
+    }
+  </ul>
+
+  <button type="button" class="btn btn-link btn-sm oi-groups-rail-new" id="new-group" (click)="createGroup()">
+    <span class="fa-solid fa-plus me-1" aria-hidden="true"></span>
+    <span translate="south.groups.new-group"></span>
+  </button>
+
+  @if (importErrors().length > 0) {
+    <div class="alert alert-danger alert-dismissible small mt-2 mb-0 p-2 pe-4" role="alert">
+      <div class="fw-semibold" translate="south.groups.import.errors-title" [translateParams]="{ count: importErrors().length }"></div>
+      <ul class="mb-0 ps-3">
+        @for (error of importErrors(); track error.row) {
+          <li>{{ 'south.groups.import.row' | translate: { row: error.row } }}: {{ error.messageKey | translate: error.messageParams }}</li>
+        }
+      </ul>
+      <button type="button" class="btn-close p-2" [attr.aria-label]="'common.close' | translate" (click)="importErrors.set([])"></button>
+    </div>
+  }
+</nav>

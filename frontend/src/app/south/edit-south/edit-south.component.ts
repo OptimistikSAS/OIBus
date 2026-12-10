@@ -72,9 +72,12 @@ import { TestConnectionResultModalComponent } from '../../shared/test-connection
 import { UnsavedChangesConfirmationService } from '../../shared/unsaved-changes-confirmation.service';
 import EditSouthItemModalComponent from '../south-items/edit-south-item-modal/edit-south-item-modal.component';
 import { ImportSouthItemsModalComponent } from '../south-items/import-south-items-modal/import-south-items-modal.component';
-import ManageGroupsModalComponent from '../south-items/manage-groups-modal/manage-groups-modal.component';
 import { SelectGroupModalComponent } from '../south-items/select-group-modal/select-group-modal.component';
-import { SaveGroupCommand, SouthItemGroup, SouthItemGroups } from '../south-items/south-item-groups';
+import { countItemsByGroup, SaveGroupCommand, SouthItemGroup, SouthItemGroups } from '../south-items/south-item-groups';
+import {
+  SouthItemGroupSelection,
+  SouthItemGroupsRailComponent
+} from '../south-items/south-item-groups-rail/south-item-groups-rail.component';
 import { openExploreWizard } from '../south-workflows/edit-workflow-modal/edit-workflow-modal.component';
 import ManageWorkflowsModalComponent, {
   ExploreAndSyncResult
@@ -160,6 +163,7 @@ type SouthConnectorForm = FormGroup<{
     NgbDropdownItem,
     ItemTableComponent,
     ...ITEM_TABLE_TEMPLATES,
+    SouthItemGroupsRailComponent,
     ModalStepsComponent,
     OIBusSettingsSummaryComponent,
     ExploreButtonComponent,
@@ -244,16 +248,15 @@ export class EditSouthComponent implements DismissibleEditor {
   /** Given to the workflow modal, which updates it */
   readonly inMemoryWorkflows = signal<Array<ConfigurationWorkflowCommandDTO>>([]);
   /** The groups, as given to the modals that list or change them */
-  private readonly itemGroups: SouthItemGroups = {
+  protected readonly itemGroups: SouthItemGroups = {
     list: this.inMemoryGroups,
     save: command => this.addOrEditGroup(command),
     delete: group => this.deleteGroup(group)
   };
 
-  // --- Items table: the group and scan mode filters are added to the name and status filters of the table ---
-  readonly groupFilterControl = this.fb.control(null as string | null);
+  // --- Items table: the group (chosen in the groups rail) and scan mode filters are added to the name and status filters of the table ---
+  protected readonly groupFilter = signal<SouthItemGroupSelection>(null);
   readonly scanModeFilterControl = this.fb.control(null as string | null);
-  private readonly groupFilter = toSignal(this.groupFilterControl.valueChanges, { initialValue: null });
   private readonly scanModeFilter = toSignal(this.scanModeFilterControl.valueChanges, { initialValue: null });
   readonly itemFilter = computed(() => {
     const groupFilter = this.groupFilter();
@@ -267,6 +270,8 @@ export class EditSouthComponent implements DismissibleEditor {
       return !scanModeFilter || effectiveScanModeId === scanModeFilter;
     };
   });
+  /** How many items each group has, and under `none` how many have no group */
+  protected readonly groupItemCounts = computed(() => countItemsByGroup(this.inMemoryItems().map(item => item.groupId)));
   protected readonly itemSortValue = sortValue;
   private readonly itemTable = viewChild(ItemTableComponent);
 
@@ -937,19 +942,6 @@ export class EditSouthComponent implements DismissibleEditor {
         }),
         map(() => undefined)
       );
-  }
-
-  manageGroups() {
-    const modalRef = this.modalService.open(ManageGroupsModalComponent, { size: 'lg', backdrop: 'static' });
-    const component: ManageGroupsModalComponent = modalRef.componentInstance;
-    component.prepare(
-      this.itemGroups,
-      this.scanModes(),
-      this.manifest()!,
-      false,
-      groupId => this.inMemoryItems().filter(item => item.groupId === groupId).length
-    );
-    modalRef.result.subscribe(() => this.itemTable()?.goToFirstPage());
   }
 
   /**

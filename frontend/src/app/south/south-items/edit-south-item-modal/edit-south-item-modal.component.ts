@@ -49,7 +49,7 @@ import { ObservableState, SaveButtonComponent } from '../../../shared/save-butto
 import { UnsavedChangesConfirmationService } from '../../../shared/unsaved-changes-confirmation.service';
 import { openExploreWizard } from '../../south-workflows/edit-workflow-modal/edit-workflow-modal.component';
 import { countItemChanges, ITEM_MODAL_STEPS, ItemModalStep, ItemModalSteps, ItemSummary } from '../item-modal-steps';
-import { openGroupModal, SouthItemGroup, SouthItemGroups } from '../south-item-groups';
+import { openGroupModal, SouthItemGroups } from '../south-item-groups';
 import { SouthItemNorthsComponent } from '../south-item-norths/south-item-norths.component';
 import {
   CACHING_STRATEGIES,
@@ -723,36 +723,12 @@ class EditSouthItemModalComponent {
     });
   }
 
-  onEditGroup(group: SouthItemGroup, event: Event) {
-    event.stopPropagation();
-    this.openGroupModal(group).subscribe(groupResult => {
-      if (this.form.controls.groupId.value === groupResult.id) {
-        // The group itself was edited (not reselected) — reflect its new scan mode / historian
-        // values without touching the item's current sync-with-group setting.
-        this.applySyncLogicWhenSelectingGroup(groupResult, false);
-      }
-    });
-  }
-
-  private openGroupModal(group?: SouthItemGroup) {
+  private openGroupModal() {
     return openGroupModal(this.modalService, this.groupStore()!, {
       scanModes: this.scanModes(),
       manifest: this.manifest()!,
-      directSave: this.directSave,
-      group
+      directSave: this.directSave
     });
-  }
-
-  onDeleteGroup(group: SouthItemGroup, event: Event) {
-    event.stopPropagation();
-    this.groupStore()!
-      .delete(group)
-      .subscribe(() => {
-        if (this.form.controls.groupId.value === group.id) {
-          // the item no longer has a group: its own historian settings apply again
-          this.onSelectGroup(null);
-        }
-      });
   }
 
   /**

@@ -1,0 +1,138 @@
+// The list of the groups, left of the items table: one entry per group, with its item count and its schedule
+.oi-groups-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.oi-groups-rail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0 0.25rem 0.75rem;
+}
+
+.oi-groups-rail-title {
+  font-family: var(--oib-font-mono);
+  font-size: var(--oib-text-xs);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--oib-color-ink-500);
+}
+
+.oi-groups-rail-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.oi-groups-rail-entry {
+  display: flex;
+  align-items: center;
+  border-radius: var(--oib-radius-md);
+
+  &:hover {
+    background-color: var(--oib-color-surface-hover);
+  }
+
+  &.active {
+    background-color: var(--oib-color-accent-tint);
+    box-shadow: inset 3px 0 0 var(--oib-color-accent);
+  }
+}
+
+// the entry itself: its name and item count, then its schedule below
+.oi-groups-rail-pick {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  flex: 1;
+  min-width: 0;
+  padding: 0.375rem 0.5rem 0.375rem 0.75rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+
+.oi-groups-rail-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.oi-groups-rail-count {
+  margin-left: 0.5rem;
+  font-family: var(--oib-font-mono);
+  font-size: var(--oib-text-xs);
+  color: var(--oib-color-ink-500);
+}
+
+.oi-groups-rail-meta {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--oib-text-xs);
+  color: var(--oib-color-ink-500);
+}
+
+.oi-groups-rail-edit {
+  padding: 0 0.5rem;
+  color: var(--oib-color-ink-500);
+}
+
+.oi-groups-rail-new {
+  align-self: flex-start;
+  margin-top: 0.25rem;
+}
+
+// Above the table, on the screens too narrow to show the groups beside it: one row of chips, without the schedules
+// (the breakpoint of .oi-items-layout, xxl)
+@media (max-width: 1399.98px) {
+  .oi-groups-rail {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .oi-groups-rail-header {
+    padding: 0 0.25rem 0 0;
+  }
+
+  .oi-groups-rail-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+
+  .oi-groups-rail-entry {
+    border: 1px solid var(--oib-color-border-strong);
+    border-radius: var(--oib-radius-pill);
+
+    &.active {
+      border-color: var(--oib-color-accent);
+      box-shadow: none;
+    }
+  }
+
+  .oi-groups-rail-pick {
+    padding: 0.125rem 0.75rem;
+
+    // followed by the edit button of the group
+    &:not(:last-child) {
+      padding-right: 0.25rem;
+    }
+  }
+
+  .oi-groups-rail-meta {
+    display: none;
+  }
+
+  .oi-groups-rail-edit {
+    padding: 0 0.5rem 0 0.125rem;
+  }
+
+  .oi-groups-rail-new {
+    margin-top: 0;
+  }
+}

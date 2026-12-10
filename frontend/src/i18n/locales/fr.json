@@ -1945,6 +1945,17 @@
     "groups": {
       "create-title": "Créer un nouveau groupe",
       "edit-title": "Modifier le groupe",
+      "title": "Groupes",
+      "more-actions": "Autres actions sur les groupes",
+      "all-items": "Tous les éléments",
+      "no-group": "Sans groupe",
+      "own-schedule": "Planification propre",
+      "edit-group": "Modifier le groupe {{name}}",
+      "new-group": "Nouveau groupe",
+      "delete-group": "Supprimer le groupe…",
+      "reading-settings": "Paramètres de lecture",
+      "reading-summary": "Jusqu'à {{maxReadInterval}} s par requête, délai de {{readDelay}} ms",
+      "item-usage": "{{count}} élément(s) lu(s) selon la planification de ce groupe",
       "name": "Nom du groupe",
       "start-time-offset": "Décalage par défaut de l'heure de début",
       "end-time-offset": "Décalage par défaut de l'heure de fin",
@@ -1965,16 +1976,11 @@
       "updated": "Groupe mis à jour",
       "deleted": "Groupe supprimé",
       "delete-error": "Erreur lors de la suppression du groupe : {{error}}",
-      "manage-title": "Groupes ({{count}})",
-      "manage-button": "Gérer les groupes",
-      "item-count": "Éléments",
-      "none": "Aucun groupe configuré",
       "export": {
         "button": "Exporter"
       },
       "import": {
         "button": "Importer",
-        "in-progress": "Import des groupes en cours...",
         "success": "{{count}} groupe(s) importé(s)",
         "errors-title": "{{count}} ligne(s) n'ont pas pu être importées",
         "row": "Ligne {{row}}",
@@ -1983,9 +1989,7 @@
           "duplicate-name": "Un groupe nommé \"{{name}}\" existe déjà",
           "unknown-scan-mode": "La planification \"{{scanMode}}\" n'a pas été trouvée"
         }
-      },
-      "search-placeholder": "Rechercher des groupes par nom",
-      "none-match": "Aucun groupe ne correspond aux filtres actuels"
+      }
     },
     "workflows": {
       "manage-title": "Synchronisations des points ({{count}})",

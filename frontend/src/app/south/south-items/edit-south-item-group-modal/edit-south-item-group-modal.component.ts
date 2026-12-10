@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
   FormControl,
@@ -12,7 +13,7 @@ import {
 
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
 
 import { ScanModeDTO } from '@oibus/shared/api/scan-mode.model';
 import { SouthItemGroupCommandDTO, SouthItemGroupDTO } from '@oibus/shared/api/south-connector.model';
@@ -29,6 +30,9 @@ import { SelectOrCreateComponent } from '../../../shared/form/select-or-create/s
 import { ObservableState, SaveButtonComponent } from '../../../shared/save-button/save-button.component';
 import { UnsavedChangesConfirmationService } from '../../../shared/unsaved-changes-confirmation.service';
 import { getScanModeAttribute } from '../south-item-summary';
+
+/** The settings of a historian connector hidden behind their summary in the modal */
+const READING_CONTROLS = ['maxReadInterval', 'readDelay', 'startTimeOffset', 'endTimeOffset'] as const;
 
 @Component({
   selector: 'oi-edit-south-item-group-modal',
@@ -65,6 +69,15 @@ export class EditSouthItemGroupModalComponent {
     return manifest && getScanModeAttribute(manifest).acceptableType !== 'SUBSCRIPTION' ? this.creator : null;
   });
   private group: SouthItemGroupDTO | SouthItemGroupCommandDTO | null = null;
+  /** How many items the edited group has, null when not known (or when creating a group) */
+  readonly itemCount = signal<number | null>(null);
+  /**
+   * Deletes the edited group (asking for a confirmation first), then emits; null when the group can't be deleted from here.
+   * Set by the opener right after opening the modal.
+   */
+  deleteGroup: (() => Observable<void>) | null = null;
+  /** The reading settings of a historian connector are hidden behind their summary until asked for */
+  readonly readingOpen = signal(false);
   private existingGroups: ReadonlyArray<SouthItemGroupDTO | SouthItemGroupCommandDTO> = [];
 
   readonly recoveryStrategies: Array<{ value: SouthHistoryRecoveryStrategy; labelKey: string }> = [
@@ -106,6 +119,16 @@ export class EditSouthItemGroupModalComponent {
   });
 
   readonly hasHistorianCapabilities = computed(() => this.manifest()?.modes.history ?? false);
+  /** What the reading settings sum up to, while they are hidden */
+  readonly readingSummary = toSignal(
+    this.form.valueChanges.pipe(
+      map(() => {
+        const value = this.form.getRawValue();
+        return { maxReadInterval: `${value.maxReadInterval ?? ''}`, readDelay: `${value.readDelay ?? ''}` };
+      })
+    ),
+    { initialValue: { maxReadInterval: '3600', readDelay: '200' } }
+  );
 
   /**
    * True for the six "IoT family" south types (OPC UA, Modbus, ADS, OPC classic, S7, MQTT). There is no
@@ -140,9 +163,11 @@ export class EditSouthItemGroupModalComponent {
     scanModes: Array<ScanModeDTO>,
     existingGroups: ReadonlyArray<SouthItemGroupDTO | SouthItemGroupCommandDTO>,
     manifest: SouthConnectorManifest,
-    group: SouthItemGroupDTO | SouthItemGroupCommandDTO
+    group: SouthItemGroupDTO | SouthItemGroupCommandDTO,
+    itemCount: number | null = null
   ) {
     this.mode.set('edit');
+    this.itemCount.set(itemCount);
     this.scanModes.set(scanModes);
     this.existingGroups = existingGroups;
     this.manifest.set(manifest);
@@ -200,8 +225,15 @@ export class EditSouthItemGroupModalComponent {
     this.modal.dismiss();
   }
 
+  /** Deletes the group once confirmed: the modal closes without command */
+  delete() {
+    this.deleteGroup!().subscribe(() => this.modal.close(null));
+  }
+
   save() {
     if (!this.form.valid) {
+      // an invalid reading setting is shown
+      this.readingOpen.update(open => open || READING_CONTROLS.some(name => this.form.controls[name].invalid));
       return;
     }
 
