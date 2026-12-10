@@ -61,7 +61,9 @@ describe('ServerTrustPanelComponent', () => {
     await expect.element(tester.title).toHaveTextContent('Identity of the server');
     await expect.element(tester.trustedEntry).toMatchTextContent(/^Trusted host key of the certificate store:\s*SFTP server/);
     await expect.element(tester.trustedEntryLink).toHaveTextContent('SFTP server');
-    await expect.element(tester.trustedEntryLink).toHaveAttribute('href', '/engine#certificates');
+    await expect
+      .element(tester.trustedEntryLink)
+      .toHaveAttribute('href', `/certificates?certificate=${trustedIdentities.sshHostKey.certificateId}`);
     await expect.element(tester.trustedBy).toHaveTextContent('(added by Admin on 1 Jan 2026, 01:00)');
     await expect.element(tester.fingerprint).toHaveTextContent(trustedIdentities.sshHostKey.fingerprint);
     await expect.element(tester.notTrusted).not.toBeInTheDocument();

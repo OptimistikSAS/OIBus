@@ -58,7 +58,10 @@
   @if (serverTrust.identity; as identity) {
     <p class="mb-2" id="server-trusted-entry">
       <span class="me-1" [translate]="'server-trust.panel.trusted-entry.' + identity.type"></span>
-      <a routerLink="/engine" fragment="certificates" id="server-trusted-entry-link">{{ identity.certificateName }}</a>
+      <!-- the certificate store opens the details of the certificate (or SSH host key) given in its URL -->
+      <a routerLink="/certificates" [queryParams]="{ certificate: identity.certificateId }" id="server-trusted-entry-link">{{
+        identity.certificateName
+      }}</a>
       <span
         class="text-body-secondary ms-1"
         id="server-trusted-by"

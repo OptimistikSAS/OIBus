@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, forwardRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, forwardRef, inject, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
@@ -35,6 +35,7 @@ import {
 } from '@oibus/shared/domain/south-connector.model';
 
 import { ScanModeCreator } from '../../../engine/scan-mode-list/scan-mode-creator.service';
+import { ExploreTreeComponent } from '../../../shared/explore-tree/explore-tree.component';
 import { addAttributeToForm, createMqttValidator, extractFormValue } from '../../../shared/form/dynamic-form.builder';
 import { EnabledSelectorComponent } from '../../../shared/form/enabled-selector/enabled-selector.component';
 import { OI_FORM_VALIDATION_DIRECTIVES } from '../../../shared/form/form-validation-directives';
@@ -45,7 +46,6 @@ import { ModalService } from '../../../shared/modal.service';
 import { submitsOnEnter } from '../../../shared/modal-steps/wizard-steps';
 import { ObservableState, SaveButtonComponent } from '../../../shared/save-button/save-button.component';
 import { UnsavedChangesConfirmationService } from '../../../shared/unsaved-changes-confirmation.service';
-import { openExploreWizard } from '../../south-workflows/edit-workflow-modal/edit-workflow-modal.component';
 import { countItemChanges, ItemSummary } from '../item-modal-steps';
 import { openGroupModal, SouthItemGroups } from '../south-item-groups';
 import { SouthItemSentToComponent } from '../south-item-sent-to/south-item-sent-to.component';
@@ -91,7 +91,8 @@ const ADVANCED_CONTROLS = [
     OIBusObjectFormControlComponent,
     NgbDropdownModule,
     SouthItemSentToComponent,
-    SelectOrCreateComponent
+    SelectOrCreateComponent,
+    ExploreTreeComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   viewProviders: [
@@ -324,6 +325,19 @@ class EditSouthItemModalComponent {
     // comparison to `diff > 0` (span defaults to 0) instead of surfacing a validation error.
     this.form.controls.cachingStrategy.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.updateThresholdValidators());
     this.form.controls.thresholdType.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.updateThresholdValidators());
+    // the tables of the database are listed once shown, with the settings of the connector as they are
+    effect(() => {
+      const exploreTree = this.exploreTree();
+      if (exploreTree) {
+        untracked(() =>
+          exploreTree.prepare(
+            this.southId() === 'create' ? null : this.southId(),
+            this.southConnectorCommand()!.settings,
+            this.manifest()!.id
+          )
+        );
+      }
+    });
   }
 
   private getExistingMqttTopics(): Array<string> {
@@ -430,18 +444,9 @@ class EditSouthItemModalComponent {
     return !!manifest?.explore && manifest.discovery?.kind === 'query';
   });
 
-  /** Browses the tables and columns of the database, nothing more: to copy a name or a query, then come back to the item */
-  browseTables() {
-    const manifest = this.manifest()!;
-    openExploreWizard(this.modalService, {
-      southId: this.southId(),
-      exploreConnectorId: this.southId() === 'create' ? null : this.southId(),
-      southSettings: this.southConnectorCommand()!.settings,
-      manifest,
-      existingItems: [],
-      readOnly: true
-    }).subscribe();
-  }
+  /** The tables and columns of the database shown above the query, to write it from them (its session ends when hidden) */
+  readonly browsingTables = signal(false);
+  private readonly exploreTree = viewChild<ExploreTreeComponent>('exploreTree');
 
   canDismiss(): Observable<boolean> | boolean {
     if (this.form?.dirty || this.northTransformers() !== this.savedNorthTransformers) {
