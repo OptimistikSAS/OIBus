@@ -1,3 +1,4 @@
+import { Clipboard } from '@angular/cdk/clipboard';
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -6,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
 import { provideI18nTesting } from '../../../i18n/mock-i18n';
+import { createMock, MockObject } from '../../../test/vitest-create-mock';
+import { NotificationService } from '../notification.service';
 import { SectionAnchorDirective } from './section-anchor.directive';
 import { SectionLinkComponent } from './section-link.component';
 
@@ -25,13 +28,25 @@ class HostComponent {}
 
 describe('SectionAnchorDirective and SectionLinkComponent', () => {
   let scrolled: Array<string | null>;
+  let clipboard: MockObject<Clipboard>;
+  let notificationService: MockObject<NotificationService>;
 
   beforeEach(() => {
     scrolled = [];
     vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(function (this: HTMLElement) {
       scrolled.push(this.getAttribute('data-section'));
     });
-    TestBed.configureTestingModule({ providers: [provideI18nTesting(), provideRouter([])] });
+    clipboard = createMock(Clipboard);
+    clipboard.copy.mockReturnValue(true);
+    notificationService = createMock(NotificationService);
+    TestBed.configureTestingModule({
+      providers: [
+        provideI18nTesting(),
+        provideRouter([]),
+        { provide: Clipboard, useValue: clipboard },
+        { provide: NotificationService, useValue: notificationService }
+      ]
+    });
   });
 
   afterEach(() => vi.restoreAllMocks());
@@ -55,6 +70,8 @@ describe('SectionAnchorDirective and SectionLinkComponent', () => {
     await logsLink.click();
     await vi.waitFor(() => expect(router.url).toBe('/?itemsSearch=temp#logs'));
     expect(scrolled).toContain('logs');
+    expect(clipboard.copy).toHaveBeenCalledWith(`${location.origin}/?itemsSearch=temp#logs`);
+    expect(notificationService.success).toHaveBeenCalledWith('common.section-link-copied');
 
     // the URL does not change anymore, the section is scrolled to anyway
     scrolled = [];

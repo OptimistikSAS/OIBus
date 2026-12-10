@@ -1649,7 +1649,8 @@
       "home-explore-sql": "Parcourir la base de données",
       "home-hint-sql": "Voir ses tables et ses colonnes, pour écrire les requêtes de vos points",
       "home-go-sql": "Parcourir",
-      "browse-tables": "Parcourir les tables"
+      "browse-tables": "Parcourir les tables",
+      "hide-tables": "Masquer les tables"
     },
     "add-discovered-items": {
       "error": "Erreur lors de la découverte des nœuds sélectionnés",
@@ -4144,6 +4145,7 @@
     "filtered-count": "{{shown}} sur {{total}}",
     "reset-filters": "Réinitialiser les filtres",
     "section-link": "Lien vers cette section",
+    "section-link-copied": "Lien vers cette section copié dans le presse-papiers",
     "general": "Général"
   },
   "duration-pipe": {

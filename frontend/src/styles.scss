@@ -1347,3 +1347,8 @@ val-errors > div {
     font-weight: 400;
   }
 }
+
+// A section shown from a link (see SectionAnchorDirective) stops under the app bar, its title in view
+[data-section] {
+  scroll-margin-top: calc(var(--oib-appbar-height) + 1rem);
+}
