@@ -194,14 +194,13 @@ describe('NorthSourceModalComponent', () => {
   });
 
   test('should open one transformer at a time, applied as it was when unchanged', async () => {
-    north.transformers = [
-      south2Transformer,
-      {
-        ...apiTransformer,
-        id: 'group',
-        source: { ...south2Transformer.source, group: { id: 'g', name: 'G' } } as TransformerDTOWithOptions['source']
-      }
-    ];
+    if (south2Transformer.source.type !== 'south') throw new Error('Expected a south source');
+    const group: TransformerDTOWithOptions = {
+      ...apiTransformer,
+      id: 'group',
+      source: { ...south2Transformer.source, group: { id: 'g', name: 'G' } }
+    };
+    north.transformers = [south2Transformer, group];
     const tester = new NorthSourceModalComponentTester();
     tester.prepare({ south: testData.south.listLight[1] });
     const [first, second] = [tester.ruleToggles.first(), tester.ruleToggles.nth(1)];
@@ -288,6 +287,19 @@ describe('NorthSourceModalComponent', () => {
       south: testData.south.listLight[0],
       selection: 'group'
     });
+  });
+
+  test('should show the transformer of a new one before adding it', async () => {
+    const tester = new NorthSourceModalComponentTester();
+    tester.prepare();
+    await tester.stopSending.click();
+    await tester.addForAllData.click();
+
+    // saving from its data step shows the transformer it would be added with
+    await tester.saveButton.click();
+    expect(activeModal.close).not.toHaveBeenCalled();
+    await expect.element(tester.editor.getByRole('button', { name: '2 Transformer' })).toHaveAttribute('aria-current', 'step');
+    expect(tester.component.changes()).toEqual({ saved: [], removed: [itemTransformer] });
   });
 
   test('should add the items of a new transformer to the one handling items the same way', async () => {
