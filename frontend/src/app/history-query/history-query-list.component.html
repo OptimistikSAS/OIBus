@@ -179,7 +179,7 @@
                     }
                   </td>
                   <td>
-                    <span [ngbTooltip]="query.name" placement="top-start">{{ query.name }}</span>
+                    <a class="oi-name-link" [routerLink]="[query.id]" [ngbTooltip]="query.name" placement="top-start">{{ query.name }}</a>
                   </td>
                   <td>
                     <div>

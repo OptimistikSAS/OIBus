@@ -143,10 +143,12 @@ class SouthDetailComponentTester {
     await this.groupEntry(name).click();
   }
 
-  /** Edits an item with the button of its row, or runs one of the actions of its menu */
+  /** Views or edits an item with the buttons of its row, or runs one of the actions of its menu */
   async itemAction(index: number, action: 'Edit' | 'View and test' | 'Duplicate' | 'Audit history' | 'Delete…') {
-    if (action === 'Edit') {
-      await this.row(index).getByCss('.edit-item').click();
+    if (action === 'Edit' || action === 'View and test') {
+      await this.row(index)
+        .getByCss(action === 'Edit' ? '.edit-item' : '.view-item')
+        .click();
       return;
     }
     await this.row(index).getByCss('.item-menu').click();

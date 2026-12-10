@@ -1780,7 +1780,7 @@
       "updated": "Élément du connecteur South mis à jour avec succès",
       "created": "Élément du connecteur South créé avec succès",
       "deleted": "Élément du connecteur South supprimé",
-      "view-item": "Voir l'élément",
+      "view-item": "Voir et tester {{name}}",
       "last-value-error": "Erreur lors de la récupération de la dernière valeur : {{ error }}",
       "last-value-not-available-in-create-mode": "Dernière valeur non disponible en mode création",
       "view-item-modal": {
@@ -1918,11 +1918,11 @@
         "tested": "Dans le test",
         "add": "Ajouter"
       },
+      "view": "Voir et tester",
       "edit-item": "Modifier {{name}}",
       "item-actions": "Actions — {{name}}",
       "bulk-actions": "Actions sur les éléments sélectionnés",
       "menu": {
-        "view": "Voir et tester",
         "duplicate": "Dupliquer",
         "audit": "Historique d'audit",
         "delete": "Supprimer…"

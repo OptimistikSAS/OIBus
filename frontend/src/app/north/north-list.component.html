@@ -136,7 +136,7 @@
                     </td>
                   }
                   <td>
-                    <span [ngbTooltip]="north.name" placement="top-start">{{ north.name }}</span>
+                    <a class="oi-name-link" [routerLink]="[north.id]" [ngbTooltip]="north.name" placement="top-start">{{ north.name }}</a>
                   </td>
                   <td>{{ north.type | oIBusNorthTypeEnum }}</td>
                   <td>{{ north.description }}</td>
