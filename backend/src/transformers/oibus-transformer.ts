@@ -17,6 +17,12 @@ export default abstract class OIBusTransformer {
     this.transformer = transformer;
     this._options = _options;
   }
+
+  /** A custom transformer runs user code in a sandbox: the transformation settings of the engine bound it */
+  get isCustom(): boolean {
+    return this.transformer.type === 'custom';
+  }
+
   abstract transform(
     data: ReadStream | Readable,
     source: CacheMetadataSource,

@@ -245,51 +245,6 @@
         </section>
         <section class="oi-panel">
           <div class="oi-section-title">
-            <h5 translate="engine.transformation-settings.title"></h5>
-            <button
-              type="button"
-              class="btn btn-subtle btn-sm"
-              id="edit-transformation-button"
-              (click)="openTransformationModal()"
-              [attr.aria-label]="'engine.tooltips.edit' | translate"
-            >
-              <i class="fa-solid fa-pencil me-1" aria-hidden="true"></i>
-              <span translate="common.edit"></span>
-            </button>
-            <button
-              type="button"
-              class="btn btn-subtle btn-sm"
-              id="show-audit-transformation-button"
-              (click)="showAudit('engine_transformation')"
-              [ngbTooltip]="'engine.tooltips.audit' | translate"
-              [attr.aria-label]="'engine.tooltips.audit' | translate"
-            >
-              <i class="fa-solid fa-history" aria-hidden="true"></i>
-            </button>
-          </div>
-          <dl class="oi-summary engine-settings" id="transformation-settings">
-            <div class="oi-summary-entry">
-              <dt translate="engine.transformation-settings.large-file-size"></dt>
-              <dd id="large-file-size">{{ settings.transformation.largeFileSize }} {{ 'common.unit.MiB' | translate }}</dd>
-            </div>
-            <div class="oi-summary-entry">
-              <dt translate="engine.transformation-settings.max-concurrent-large-files"></dt>
-              <dd id="max-concurrent-large-files">{{ settings.transformation.maxConcurrentLargeFiles }}</dd>
-            </div>
-            <div class="oi-summary-entry">
-              <dt translate="engine.transformation-settings.max-concurrent-custom-transformers"></dt>
-              <dd id="max-concurrent-custom-transformers">{{ settings.transformation.maxConcurrentCustomTransformers }}</dd>
-            </div>
-            <div class="oi-summary-entry">
-              <dt translate="engine.transformation-settings.custom-transformer-memory"></dt>
-              <dd id="custom-transformer-memory">
-                {{ settings.transformation.customTransformerMemory }} {{ 'common.unit.MiB' | translate }}
-              </dd>
-            </div>
-          </dl>
-        </section>
-        <section class="oi-panel">
-          <div class="oi-section-title">
             <h5 translate="engine.network.title"></h5>
           </div>
           <div class="d-flex flex-column gap-4">

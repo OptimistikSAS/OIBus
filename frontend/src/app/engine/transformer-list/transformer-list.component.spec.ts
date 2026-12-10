@@ -9,8 +9,10 @@ import { CustomTransformerDTO, StandardTransformerDTO, TransformerDTO } from '@o
 import { TransformerUsage } from '@oibus/shared/domain/transformer.model';
 
 import { provideI18nTesting } from '../../../i18n/mock-i18n';
+import { buildEngineSettings } from '../../../test/builders';
 import testData from '../../../test/test-data';
 import { createMock, MockObject } from '../../../test/vitest-create-mock';
+import { EngineService } from '../../services/engine.service';
 import { TransformerService } from '../../services/transformer.service';
 import { AuditHistoryModalComponent } from '../../shared/audit-history-modal/audit-history-modal.component';
 import { ConfirmationService } from '../../shared/confirmation.service';
@@ -18,6 +20,7 @@ import { provideCurrentUser } from '../../shared/current-user-testing';
 import { fakeModal, MockModalService, provideModalTesting } from '../../shared/mock-modal.service.testing';
 import { NotificationService } from '../../shared/notification.service';
 import { UsagesModalComponent } from '../../shared/usages/usages-modal.component';
+import { EditTransformationSettingsModalComponent } from './edit-transformation-settings-modal/edit-transformation-settings-modal.component';
 import { EditTransformerModalComponent } from './edit-transformer-modal/edit-transformer-modal.component';
 import { TransformerDetailModalComponent } from './transformer-detail-modal/transformer-detail-modal.component';
 import { TransformerListComponent } from './transformer-list.component';
@@ -36,6 +39,9 @@ class TransformerListComponentTester {
   readonly pagination = this.root.getByCss('oi-pagination');
   readonly nameSort = this.root.getByRole('button', { name: 'Name' });
   readonly updatedAtSort = this.root.getByRole('button', { name: 'Updated on' });
+  readonly settingRows = this.root.getByCss('#transformation-settings .oi-summary-entry');
+  readonly editSettingsButton = this.root.getByCss('#edit-transformation-button');
+  readonly settingsAuditButton = this.root.getByCss('#show-audit-transformation-button');
 
   row(transformer: Pick<TransformerDTO, 'id'>) {
     return this.root.getByTestId(`transformer-${transformer.id}`);
@@ -90,10 +96,15 @@ const usages: Array<TransformerUsage> = [
 
 describe('TransformerListComponent', () => {
   let transformerService: MockObject<TransformerService>;
+  let engineService: MockObject<EngineService>;
   let confirmationService: MockObject<ConfirmationService>;
   let notificationService: MockObject<NotificationService>;
   let modalService: MockModalService<
-    EditTransformerModalComponent | TransformerDetailModalComponent | AuditHistoryModalComponent | UsagesModalComponent
+    | EditTransformerModalComponent
+    | TransformerDetailModalComponent
+    | AuditHistoryModalComponent
+    | UsagesModalComponent
+    | EditTransformationSettingsModalComponent
   >;
   let transformers: BehaviorSubject<Array<TransformerDTO>>;
 
@@ -109,6 +120,8 @@ describe('TransformerListComponent', () => {
 
   beforeEach(() => {
     transformerService = createMock(TransformerService);
+    engineService = createMock(EngineService);
+    engineService.getEngineSettings.mockReturnValue(of(buildEngineSettings()));
     confirmationService = createMock(ConfirmationService);
     notificationService = createMock(NotificationService);
     // like the real service, the list is emitted again after each modification
@@ -123,6 +136,7 @@ describe('TransformerListComponent', () => {
         provideCurrentUser(),
         provideRouter([]),
         { provide: TransformerService, useValue: transformerService },
+        { provide: EngineService, useValue: engineService },
         { provide: ConfirmationService, useValue: confirmationService },
         { provide: NotificationService, useValue: notificationService }
       ]
@@ -283,6 +297,46 @@ describe('TransformerListComponent', () => {
       await tester.button(transformer1, "View this Custom Transformer's audit history").click();
 
       expect(auditModal.prepare).toHaveBeenCalledWith('transformer', 'transformer1');
+    });
+
+    test('should display the run limits of the custom transformers', async () => {
+      await expect.element(tester.settingRows.nth(0)).toMatchTextContent(/Large file size\s*16 MiB/);
+      await expect.element(tester.settingRows.nth(1)).toMatchTextContent(/Large files transformed at once\s*2/);
+      await expect.element(tester.settingRows.nth(2)).toMatchTextContent(/Custom transformers running at once\s*3/);
+      await expect.element(tester.settingRows.nth(3)).toMatchTextContent(/Custom transformer memory\s*256 MiB/);
+      await expect.element(tester.settingRows).toHaveLength(4);
+    });
+
+    test('should edit the run limits and display them once saved', async () => {
+      const settingsModal = createMock(EditTransformationSettingsModalComponent);
+      modalService.mockClosedModal(settingsModal);
+      const openSpy = vi.spyOn(modalService, 'open');
+      const engineSettings = buildEngineSettings();
+      const updated = buildEngineSettings({ transformation: { ...engineSettings.transformation, customTransformerMemory: 512 } });
+      engineService.getEngineSettings.mockReturnValue(of(updated));
+
+      await tester.editSettingsButton.click();
+
+      expect(openSpy.mock.lastCall?.[0]).toBe(EditTransformationSettingsModalComponent);
+      expect(settingsModal.initialize).toHaveBeenCalledWith(engineSettings);
+      await expect.element(tester.settingRows.nth(3)).toMatchTextContent(/Custom transformer memory\s*512 MiB/);
+    });
+
+    test('should not reload the run limits when their edition is cancelled', async () => {
+      modalService.mockDismissedModal(createMock(EditTransformationSettingsModalComponent));
+
+      await tester.editSettingsButton.click();
+
+      expect(engineService.getEngineSettings).toHaveBeenCalledTimes(1);
+    });
+
+    test('should open the audit history of the run limits', async () => {
+      const auditModal = createMock(AuditHistoryModalComponent);
+      modalService.mockClosedModal(auditModal);
+
+      await tester.settingsAuditButton.click();
+
+      expect(auditModal.prepare).toHaveBeenCalledWith('engine_transformation', 'engineId1');
     });
 
     test('should sort by name and update date, kept in the URL', async () => {

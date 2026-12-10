@@ -226,25 +226,6 @@ Si vous utilisez un [North OIAnalytics](../north-connectors/oianalytics.md) avec
 
 ---
 
-## Transformations {#transformations}
-
-Les [transformateurs](./transformers.mdx) des connecteurs North et des requêtes d'historique lisent leur contenu en
-mémoire. Ces paramètres bornent la mémoire qu'ils utilisent, tous connecteurs North et requêtes d'historique confondus :
-
-| Paramètre                                            | Défaut  | Plage                       | Description                                                                                                                                                                                                                                              |
-| ---------------------------------------------------- | ------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Taille d'un gros fichier**                         | 16 Mio  | 1 Mio – 1048576 Mio (1 Tio) | Un fichier de cette taille ou plus est un gros fichier. Hormis les fichiers de type **Tout fichier**, copiés en flux dans le cache, un transformateur lit le fichier entier en mémoire                                                                   |
-| **Gros fichiers transformés à la fois**              | 2       | 1 – 64                      | Les gros fichiers transformés en même temps : les autres attendent leur tour                                                                                                                                                                             |
-| **Transformateurs personnalisés exécutés à la fois** | 3       | 1 – 64                      | Les exécutions de [transformateurs personnalisés](./transformers.mdx#custom-transformers) en même temps : les autres attendent leur tour                                                                                                                 |
-| **Mémoire d'un transformateur personnalisé**         | 256 Mio | 32 Mio – 16384 Mio (16 Gio) | La mémoire du bac à sable de chaque exécution d'un transformateur personnalisé : une exécution qui a besoin de plus échoue. Elle doit valoir au moins le double du plus gros contenu qu'accepte un transformateur personnalisé, fixé dans ses paramètres |
-
-Une modification s'applique sans redémarrage aux transformations qui démarrent ensuite : celles en cours se terminent avec
-les limites précédentes. N'augmentez la mémoire ou le nombre d'exécutions simultanées que si la machine dispose de la
-mémoire nécessaire : les transformateurs personnalisés exécutés à la fois peuvent utiliser jusqu'à leur nombre fois leur
-mémoire.
-
----
-
 ## Paramètres de journalisation {#logging-parameters}
 
 Les paramètres de journalisation définissent ce qu'OIBus conserve dans son dossier de données (ses logs, le journal

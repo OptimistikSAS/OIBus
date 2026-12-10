@@ -473,9 +473,7 @@ These transformers process files or JSON payloads produced by connectors such as
 Scanner and OIAnalytics, as well as data injected via the **OIBus API**.
 
 Apart from the files of type **Any file**, which are streamed into the cache, a transformer reads the whole file in
-memory. To bound the memory used, OIBus transforms at most two files of 16 MiB or more at once, across all North
-connectors and history queries: the others wait for their turn. Both limits are set in the
-[transformation settings](./engine-settings.mdx#transformations) of the engine.
+memory.
 
 #### Reading the file {#reading-the-file}
 
@@ -916,22 +914,38 @@ logger. All messages appear prefixed with `CUSTOM TRANSFORMER:`.
 
 ### Limits {#limits}
 
-| Limit         | Value                                                                                                                                                                                                                                                                                                         |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Memory        | 256 MiB per execution by default, set in the [transformation settings](./engine-settings.mdx#transformations) of the engine                                                                                                                                                                                   |
-| Input size    | 64 MiB per file or batch of records by default, set in the transformer settings (see below)                                                                                                                                                                                                                   |
-| Runs at once  | 3 custom transformers at most by default (set in the [transformation settings](./engine-settings.mdx#transformations) of the engine), in all the North connectors and history queries: the others wait their turn, and a run waiting for more than 10 s is logged as a warning, with the transformers running |
-| Timeout       | Configurable in the transformer settings. It applies to the top-level code and to the call of `transform` separately, until its promise settles: code still running or waiting after it fails with a timeout error. The time a run waits for its turn is not counted                                          |
-| Module access | Only `luxon`, `jsonpath-plus`, `papaparse`                                                                                                                                                                                                                                                                    |
-| Host access   | None (file system, network, and env are blocked)                                                                                                                                                                                                                                                              |
+| Limit         | Value                                                                                                                                                                                                                                                                |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Memory        | 256 MiB per execution by default, set in the [run limits](#run-limits)                                                                                                                                                                                               |
+| Input size    | 64 MiB per file or batch of records by default, set in the transformer settings (see below)                                                                                                                                                                          |
+| Runs at once  | 3 custom transformers at most by default (set in the [run limits](#run-limits)), in all the North connectors and history queries: the others wait their turn, and a run waiting for more than 10 s is logged as a warning, with the transformers running             |
+| Timeout       | Configurable in the transformer settings. It applies to the top-level code and to the call of `transform` separately, until its promise settles: code still running or waiting after it fails with a timeout error. The time a run waits for its turn is not counted |
+| Module access | Only `luxon`, `jsonpath-plus`, `papaparse`                                                                                                                                                                                                                           |
+| Host access   | None (file system, network, and env are blocked)                                                                                                                                                                                                                     |
 
 A file or a batch of records larger than the **Maximum input size** of a custom transformer (64 MiB by default) is not
 given to it, as its sandbox could not hold it with what the code makes of it: the North connector logs an error naming
 the file and the transformer, and the content is not cached. The maximum input size is at most half the memory of the
-sandbox, set in the [transformation settings](./engine-settings.mdx#transformations) of the engine: raise the memory
+sandbox, set in the [run limits](#run-limits): raise the memory
 first to accept larger contents. A change of the maximum input size applies to the North connectors and history queries
 without restarting them. Lower **Maximum number of elements** in the [caching settings](../north-connectors/common-settings.md) of
 the North connector to transform large batches of records in smaller chunks.
+
+### Run Limits {#run-limits}
+
+The custom transformers read their content in memory. The **Run limits**, above the list of the **Custom Transformers**
+page, bound the memory they use, across all North connectors and history queries:
+
+| Setting                                 | Default | Range                       | Description                                                                                                                                                                              |
+| --------------------------------------- | ------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Large file size**                     | 16 MiB  | 1 MiB – 1048576 MiB (1 TiB) | A file on disk of this size or more is a large file. A custom transformer reads the whole file in memory                                                                                 |
+| **Large files transformed at once**     | 2       | 1 – 64                      | The large files transformed by custom transformers at the same time: the others wait for their turn. The standard transformers do not wait                                               |
+| **Custom transformers running at once** | 3       | 1 – 64                      | The runs of custom transformers at the same time: the others wait for their turn                                                                                                         |
+| **Custom transformer memory**           | 256 MiB | 32 MiB – 16384 MiB (16 GiB) | The memory of the sandbox of each run of a custom transformer: a run needing more fails. It must be at least twice the largest content a custom transformer accepts, set in its settings |
+
+A change applies without restart to the transformations starting next: those running finish with the previous limits.
+Raise the memory or the number of runs at once only if the machine has the memory for them: the custom transformers
+running at once can use up to their number times their memory.
 
 ---
 

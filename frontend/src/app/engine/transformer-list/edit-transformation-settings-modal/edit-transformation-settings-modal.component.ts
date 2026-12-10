@@ -7,10 +7,10 @@ import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { EngineSettingsDTO } from '@oibus/shared/api/engine.model';
 import { DEFAULT_TRANSFORMATION_SETTINGS, TRANSFORMATION_SETTINGS_BOUNDS } from '@oibus/shared/domain/engine.model';
 
-import { EngineService } from '../../services/engine.service';
-import { OI_FORM_VALIDATION_DIRECTIVES } from '../../shared/form/form-validation-directives';
-import { positiveInteger } from '../../shared/form/validators';
-import { NotificationService } from '../../shared/notification.service';
+import { EngineService } from '../../../services/engine.service';
+import { OI_FORM_VALIDATION_DIRECTIVES } from '../../../shared/form/form-validation-directives';
+import { positiveInteger } from '../../../shared/form/validators';
+import { NotificationService } from '../../../shared/notification.service';
 
 /** The validators of a transformation setting: a whole number within its bounds */
 const bounded = ({ min, max }: { min: number; max: number }) => [
@@ -21,12 +21,12 @@ const bounded = ({ min, max }: { min: number; max: number }) => [
 ];
 
 @Component({
-  selector: 'oi-edit-engine-transformation-modal',
-  templateUrl: './edit-engine-transformation-modal.component.html',
+  selector: 'oi-edit-transformation-settings-modal',
+  templateUrl: './edit-transformation-settings-modal.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslatePipe, TranslateDirective, ReactiveFormsModule, OI_FORM_VALIDATION_DIRECTIVES]
 })
-export class EditEngineTransformationModalComponent {
+export class EditTransformationSettingsModalComponent {
   private readonly modal = inject(NgbActiveModal);
   private readonly engineService = inject(EngineService);
   private readonly notificationService = inject(NotificationService);
@@ -58,7 +58,7 @@ export class EditEngineTransformationModalComponent {
       return;
     }
     this.engineService.updateEngineTransformation(this.form.getRawValue()).subscribe(() => {
-      this.notificationService.success('engine.updated');
+      this.notificationService.success('engine.transformation-settings.updated');
       this.modal.close();
     });
   }

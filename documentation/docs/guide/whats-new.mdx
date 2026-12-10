@@ -48,9 +48,9 @@ the caches, and a configuration exported from OIBus 3.9 can be imported. A few c
 - The **OIAnalytics payload** options are grouped by reference, timestamp and value.
 - The transformer of an item is configured and **tested against a real item** in steps, from the North connector or
   from the item itself.
-- The memory used to transform data is bounded: the large files and the custom transformers transformed at once, and
-  the memory of the custom transformers, are set in the [**transformation settings**](./engine/engine-settings.mdx#transformations)
-  of the engine, the largest content given to a custom transformer in its settings, and the contents waiting to be cached
+- The memory used to transform data is bounded: the runs of custom transformers and the large files they transform at
+  once, and the memory of each run, are set in the [**run limits**](./engine/transformers.mdx#run-limits) of the custom
+  transformers, the largest content given to a custom transformer in its settings, and the contents waiting to be cached
   by a North connector in its [throttling settings](./north-connectors/common-settings.md#throttling).
 - A per-item [**caching strategy**](./south-connectors/common-settings.md#caching-strategy) (all values, on change or
   threshold, with a maximum caching interval) for the IoT South connectors (OPC UA, OPC Classic, Modbus, ADS, S7,

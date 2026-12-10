@@ -2354,14 +2354,15 @@
       "protocol": "Protocole"
     },
     "transformation-settings": {
-      "title": "Transformations",
-      "hint": "Limites partagées par tous les Norths et toutes les requêtes d'historique, qui bornent la mémoire utilisée pour transformer les données. Les modifications s'appliquent sans redémarrage aux transformations qui démarrent ensuite.",
+      "title": "Limites d'exécution",
+      "hint": "Limites partagées par tous les transformateurs personnalisés, dans tous les Norths et toutes les requêtes d'historique, qui bornent la mémoire qu'ils utilisent. Les modifications s'appliquent sans redémarrage aux transformations qui démarrent ensuite.",
       "large-file-size": "Taille d'un gros fichier",
       "max-concurrent-large-files": "Gros fichiers transformés à la fois",
-      "large-file-hint": "Un transformateur lit tout le fichier en mémoire : à partir de cette taille, un fichier sur disque attend son tour pour être transformé.",
+      "large-file-hint": "Un transformateur personnalisé lit tout le fichier en mémoire : à partir de cette taille, un fichier sur disque attend son tour pour être transformé. Les transformateurs standards n'attendent pas.",
       "max-concurrent-custom-transformers": "Transformateurs personnalisés exécutés à la fois",
       "custom-transformer-memory": "Mémoire d'un transformateur personnalisé",
-      "custom-transformer-hint": "Chaque exécution d'un transformateur personnalisé a son propre bac à sable, doté de cette mémoire : une exécution qui en demande plus échoue, et les autres attendent leur tour. Elle doit valoir au moins le double du plus gros contenu accepté par un transformateur personnalisé."
+      "custom-transformer-hint": "Chaque exécution d'un transformateur personnalisé a son propre bac à sable, doté de cette mémoire : une exécution qui en demande plus échoue, et les autres attendent leur tour. Elle doit valoir au moins le double du plus gros contenu accepté par un transformateur personnalisé.",
+      "updated": "Limites d'exécution mises à jour"
     },
     "proxy-settings": {
       "title": "Serveur proxy",

@@ -6,11 +6,13 @@ import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { firstValueFrom, map, switchMap, tap } from 'rxjs';
 
+import { EngineSettingsDTO } from '@oibus/shared/api/engine.model';
 import { CustomTransformerDTO, TransformerDTO } from '@oibus/shared/api/transformer.model';
 import { createPageFromArray } from '@oibus/shared/common/types';
 import { INPUT_TYPES, OUTPUT_TYPES } from '@oibus/shared/connector/transformer-manifest.model';
 import { CUSTOM_TRANSFORMER_LANGUAGES, TransformerUsage } from '@oibus/shared/domain/transformer.model';
 
+import { EngineService } from '../../services/engine.service';
 import { TransformerService } from '../../services/transformer.service';
 import { AuditHistoryModalComponent } from '../../shared/audit-history-modal/audit-history-modal.component';
 import { AuditInfoComponent } from '../../shared/audit-info/audit-info.component';
@@ -40,6 +42,7 @@ import {
 } from '../../shared/url-state';
 import { groupUsages, Usage, usageLink } from '../../shared/usages/usage';
 import { UsageSummaryComponent } from '../../shared/usages/usage-summary.component';
+import { EditTransformationSettingsModalComponent } from './edit-transformation-settings-modal/edit-transformation-settings-modal.component';
 import { EditTransformerModalComponent } from './edit-transformer-modal/edit-transformer-modal.component';
 import { TransformerDetailModalComponent } from './transformer-detail-modal/transformer-detail-modal.component';
 
@@ -101,6 +104,7 @@ export class TransformerListComponent {
   private readonly modalService = inject(ModalService);
   private readonly notificationService = inject(NotificationService);
   private readonly transformerService = inject(TransformerService);
+  private readonly engineService = inject(EngineService);
   private readonly docsUrlService = inject(DocsUrlService);
   private readonly urlState = inject(UrlState);
   private readonly fb = inject(NonNullableFormBuilder);
@@ -115,6 +119,10 @@ export class TransformerListComponent {
       .pipe(map(transformers => transformers.filter((transformer): transformer is CustomTransformerDTO => transformer.type === 'custom'))),
     { initialValue: null }
   );
+
+  /** The engine settings, for the run limits of the custom transformers: kept while they are reloaded after an edition */
+  private readonly engineSettingsResource = rxResource({ stream: () => this.engineService.getEngineSettings() });
+  readonly engineSettings = computed(() => (this.engineSettingsResource.hasValue() ? this.engineSettingsResource.value() : undefined));
 
   /** What uses each transformer, by id: reloaded with the transformers (a deleted one is not used anymore) */
   private readonly usagesResource = rxResource({
@@ -252,6 +260,17 @@ export class TransformerListComponent {
   showAudit(transformer: CustomTransformerDTO) {
     const modalRef = this.modalService.open(AuditHistoryModalComponent, { size: 'xl' });
     modalRef.componentInstance.prepare('transformer', transformer.id);
+  }
+
+  openTransformationSettingsModal(settings: EngineSettingsDTO) {
+    const modal = this.modalService.open(EditTransformationSettingsModalComponent);
+    modal.componentInstance.initialize(settings);
+    modal.result.subscribe(() => this.engineSettingsResource.reload());
+  }
+
+  showTransformationSettingsAudit(settings: EngineSettingsDTO) {
+    const modalRef = this.modalService.open(AuditHistoryModalComponent, { size: 'xl' });
+    modalRef.componentInstance.prepare('engine_transformation', settings.id);
   }
 
   /** Deletes a transformer, after a confirmation warning when it is used (it is removed from the norths and history queries) */

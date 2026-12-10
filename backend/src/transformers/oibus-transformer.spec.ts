@@ -45,4 +45,16 @@ describe('OIBusTransformer (base class)', () => {
     const result = await instance.transformInMemory(data, { source: 'test' }, 'test.json');
     assert.strictEqual(result.output.toString(), data);
   });
+
+  it('isCustom should tell a custom transformer from a standard one', () => {
+    assert.strictEqual(new ConcreteTransformer(logger, transformer, {}).isCustom, true);
+    assert.strictEqual(
+      new ConcreteTransformer(
+        logger,
+        { id: 'file-to-csv', type: 'standard', functionName: 'file-to-csv', inputType: 'file', outputType: 'file' },
+        {}
+      ).isCustom,
+      false
+    );
+  });
 });
