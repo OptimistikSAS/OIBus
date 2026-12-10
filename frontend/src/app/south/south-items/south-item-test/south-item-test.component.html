@@ -26,20 +26,7 @@
 
 @if (form(); as form) {
   <form [formGroup]="form" id="testing-settings-form">
-    @if (settingsCollapsed()) {
-      <button
-        type="button"
-        id="expand-settings"
-        class="btn btn-link btn-sm p-0 settings-summary-chip"
-        (click)="settingsCollapsed.set(false)"
-      >
-        <span class="fa-solid fa-sliders me-1" aria-hidden="true"></span>
-        <span>{{ settingsSummary() }}</span>
-        <span class="fa-solid fa-chevron-down ms-2" aria-hidden="true"></span>
-      </button>
-    }
-
-    <div [class.d-none]="settingsCollapsed()">
+    <div>
       @if (supportsHistorySettings()) {
         <div class="form-group" formGroupName="history" id="history">
           <oi-date-range-selector
@@ -74,19 +61,10 @@
           </select>
         </div>
       }
-
-      @if (testResult()) {
-        <div class="text-end mt-1">
-          <button type="button" id="hide-settings" class="btn btn-link btn-sm p-0" (click)="settingsCollapsed.set(true)">
-            <span translate="south.test-item.hide-settings"></span>
-            <span class="fa-solid fa-chevron-up ms-1" aria-hidden="true"></span>
-          </button>
-        </div>
-      }
     </div>
 
-    <!-- History item: the transformer picked + its options, shown as soon as it is picked, independent of whether the
-         settings above are collapsed or a test has even run yet. A south item is tested through a transformer with its
+    <!-- History item: the transformer picked + its options, shown as soon as it is picked, whether a test has run yet
+         or not. A south item is tested through a transformer with its
          options as the caller shows and sets them (the Norths it is sent to). -->
     @if (isHistory() ? selectedTransformer() : null; as selected) {
       <div class="pipeline-transformer mt-2">
