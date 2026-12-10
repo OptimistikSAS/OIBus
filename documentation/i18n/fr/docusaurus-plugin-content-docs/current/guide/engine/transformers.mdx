@@ -10,115 +10,95 @@ la conversion de format, les transformateurs sont également le mécanisme de **
 North reçoit — voir [Filtrage des données](../north-connectors/common-settings.md#data-filtering) pour plus de
 détails.
 
-Les transformateurs sont configurés **sur le connecteur North**, dans la section **Transformateurs** de sa page de
-paramètres.
+Les transformateurs sont configurés **sur le connecteur North**, dans la section **Sources de données** de sa
+page.
 
 ## Les sources d'un connecteur North {#the-sources-of-a-north-connector}
 
-La section Transformateurs liste chaque source de données — chaque connecteur South, l'API OIBus et les consignes
-OIAnalytics — avec le transformateur par lequel passent ses données, dans une étiquette verte lorsque toutes ses
-données sont envoyées ; dans une étiquette verte à contour (**Partiellement envoyée**) lorsque seuls certains de ses
-éléments, ou certaines sources de données de l'API OIBus, le sont ; dans une étiquette grise (**Ignorée**) lorsqu'aucune
-ne l'est. Un connecteur South dont tous les éléments ont un transformateur, par leur groupe ou par le leur, est
-**Envoyée**. Une source qu'aucun transformateur standard ne peut envoyer à ce connecteur North est ignorée elle aussi :
-un transformateur personnalisé peut tout de même l'envoyer. Filtrez la liste selon ce qui atteint le connecteur North,
-selon le statut ou le type des connecteurs South, ou recherchez une source par son nom.
+La section **Sources de données** d'un connecteur North liste les sources qui lui envoient des données — connecteurs
+South, API OIBus et consignes OIAnalytics — chacune avec la part de ses données envoyée : dans une étiquette verte quand
+toutes le sont (**Tous les items**), dans une étiquette verte détourée quand seuls certains de ses items, ou certaines
+sources de données de l'API OIBus, le sont, dans une étiquette grise quand aucune ne l'est. Recherchez une source par son
+nom, ou n'affichez que les sources dont les données sont toutes, ou en partie, envoyées.
 
-L'API OIBus n'est listée que lorsque les [points d'accès de contenu](./engine-settings.mdx#content-endpoints) du
-serveur web sont activés, et les consignes OIAnalytics uniquement lorsque OIBus est
-[enregistré](../installation/oianalytics.mdx) et qu'OIAnalytics est autorisé à envoyer des consignes.
+Chaque source montre le transformateur par lequel passent ses données : cliquez dessus pour le modifier. Une source
+n'envoyant qu'une partie de ses données propose **Choisir un transformateur** pour toutes. Ses **exceptions** — un
+groupe, des items ou une source de données de l'API OIBus passant par un autre transformateur, et les items exclus d'un
+transformateur — sont comptées à côté : cliquez sur ce nombre pour les déplier sous la source. De là, cliquez sur le
+transformateur d'une exception pour le modifier, supprimez l'exception, ou envoyez à nouveau un item exclu par son
+transformateur. Un transformateur jamais utilisé, un autre s'appliquant d'abord aux mêmes données, est marqué **Jamais
+utilisé**.
 
-- **Ajoutez un transformateur à une source** depuis sa ligne : le bouton portant le nom d'un transformateur l'ajoute en
-  un clic (le transformateur évident pour ses données, lorsque ses options par défaut sont valides), et **Autre…**
-  ouvre la fenêtre de configuration pour cette source.
-- **Dépliez un connecteur South** pour voir ses groupes, puis leurs éléments, chacun avec le transformateur par lequel
-  passent ses données : le sien, celui de son groupe (**de son groupe**), celui de tous les éléments (**de tous les
-  items**), ou **Ignorée**. De là :
-  - **Ajouter** un transformateur à un groupe, ou à un élément qui n'en a pas ;
-  - **Remplacer** le transformateur dont un élément hérite : lorsque le transformateur et les options choisis sont ceux
-    d'un autre élément, l'élément est ajouté à ce transformateur plutôt que de recevoir sa propre copie ;
-  - **Exclure** un élément du transformateur dont il hérite (voir **Sauf certains items** ci-dessous) ;
-  - retirer un élément de son propre transformateur (en supprimant le transformateur lorsqu'il s'agissait de son
-    dernier élément).
+- **+** ajoute une exception à la source : la modale s'ouvre sur ses données, pour choisir le groupe, les items ou la
+  source de données.
+- **⋯** affiche chaque groupe et item d'un connecteur South, chacun avec le transformateur par lequel passent ses données
+  (de là, ajoutez un transformateur à un groupe ou à un item, ou excluez un item du transformateur dont il hérite),
+  affiche l'historique du transformateur, supprime le transformateur de toutes les données en gardant les exceptions, ou
+  arrête d'envoyer la source, en supprimant tous ses transformateurs.
 
-Un transformateur qui n'est jamais utilisé, parce qu'un autre placé avant lui dans la liste s'applique aux mêmes
-données, est barré.
+Sur la page de détail d'un connecteur North, chaque modification est enregistrée aussitôt, une suppression une fois
+confirmée. Sur sa page d'édition, les modifications sont enregistrées avec le connecteur North.
+
+Les sources pas encore envoyées sont repliées sous la liste, chacune avec le transformateur suggéré pour ses données :
+**Envoyer** ouvre la modale avec celui-ci. L'API OIBus n'est listée que lorsque les
+[points de terminaison de contenu](./engine-settings.mdx#content-endpoints) du serveur web sont activés, et les consignes
+OIAnalytics que lorsque OIBus est [enregistré](../installation/oianalytics.mdx) et qu'OIAnalytics est autorisé à envoyer
+des consignes.
 
 ---
 
 ## Configurer un transformateur {#configuring-a-transformer}
 
-Cliquez sur **Ajouter un transformateur** dans la section Transformateurs (ou sur un bouton d'une source) pour ouvrir
-la fenêtre de configuration. La fenêtre comporte trois étapes, comme les fenêtres des éléments : **Source et
-transformateur** (d'où proviennent les données, les éléments d'un connecteur South auxquels il s'applique, et le
-transformateur, nouveau ou copié), **Options** (celles du transformateur choisi, essayées immédiatement avec le panneau
-de test situé en dessous), puis **Vérification et enregistrement** (le transformateur tel qu'il sera enregistré, ce qui
-a changé depuis son enregistrement, et les étapes à corriger d'abord). Un nouveau transformateur peut être enregistré
-depuis l'étape Options, un transformateur modifié depuis n'importe quelle étape. Ouverte depuis la ligne d'une source
-(ou de l'un de ses groupes ou éléments), la fenêtre affiche cette source, et la portée, déjà renseignées.
+La modale a deux étapes, sous la source et le titre : **Données**, puis **Transformateur**. Ouverte depuis le
+transformateur d'une source, ou avec **Envoyer**, elle s'ouvre sur le transformateur, pour toutes les données de la
+source ; **Modifier** revient aux données. Ouverte pour ajouter une exception, elle commence par les données, sans
+**Tous les items**.
 
-### 1 — Source {#1--source}
+### 1 — Données {#1--data}
 
-Choisissez d'où proviennent les données.
+Les données de la source que traite le transformateur.
 
-| Source                    | Description                                                                                                                                        |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Connecteur South**      | Données collectées par l'un des connecteurs South configurés                                                                                       |
-| **API OIBus**             | Données envoyées à OIBus via l'API REST, depuis l'**identifiant de source de données** indiqué, ou depuis toute source de données sans identifiant |
-| **Consignes OIAnalytics** | Commandes d'écriture (write-back) envoyées depuis OIAnalytics                                                                                      |
+| Choix                     | Description                                                       |
+| ------------------------- | ----------------------------------------------------------------- |
+| **Tous les items**        | Chaque item du connecteur South, y compris ceux ajoutés plus tard |
+| **Les items d'un groupe** | Les items d'un groupe, y compris ceux qui y seront ajoutés        |
+| **Items choisis**         | Des items choisis un par un                                       |
 
-### 2 — Portée des éléments (connecteurs South uniquement) {#2--item-scope-south-connectors-only}
+Les items se recherchent par nom et se filtrent par groupe, planification et statut, dix par page. Avec **Tous les
+items** ou **Les items d'un groupe**, **Exclure certains items** liste les items (ceux du groupe) à exclure du
+transformateur. Pour l'API OIBus, choisissez **Toutes les sources de données** ou **Une source de données**, avec son
+identifiant.
 
-Lorsque la source est un connecteur South, vous pouvez restreindre les éléments auxquels le transformateur s'applique.
-
-| Portée                   | Description                                                                |
-| ------------------------ | -------------------------------------------------------------------------- |
-| **Tous les éléments**    | Chaque élément du connecteur South sélectionné passe par ce transformateur |
-| **Par groupe**           | Seuls les éléments appartenant à un groupe spécifique sont traités         |
-| **Éléments spécifiques** | Sélectionnez individuellement des éléments dans la liste de recherche      |
-
-Les éléments à sélectionner (ou à écarter) se recherchent par nom et se filtrent par groupe, mode d'acquisition et
-statut, comme dans la liste des éléments du connecteur South.
-
-Avec **Tous les éléments** ou **Par groupe**, cochez **Sauf certains items** pour écarter quelques éléments : le
-transformateur s'applique à tous les autres éléments du connecteur South (ou du groupe), y compris les éléments ajoutés
-ultérieurement. **Éléments spécifiques** nécessite au moins un élément : un transformateur sans élément s'appliquerait
-à tous.
-
-Sous la portée, la fenêtre indique combien d'éléments le transformateur enverrait, compte tenu des autres
-transformateurs du connecteur North et de leur ordre : combien sont actuellement ignorés, combien il reprend à un autre
-transformateur, et combien conservent un transformateur qui s'applique avant lui. Elle avertit lorsqu'un transformateur
-qui s'applique avant lui envoie déjà tous les éléments sélectionnés.
+Sous le choix, une phrase indique ce que le transformateur changerait, compte tenu des autres transformateurs du
+connecteur North : combien d'items il enverrait, combien ne sont pas envoyés aujourd'hui, combien passent d'un autre
+transformateur à celui-ci, et combien gardent un transformateur qui s'applique à eux en premier.
 
 :::tip
 Un même connecteur North peut avoir **plusieurs transformateurs** avec des sources et des portées différentes. Cela
-vous permet d'appliquer des conversions différentes à différentes parties du même connecteur South — par exemple, un
-transformateur pour un groupe de capteurs de température et un autre pour des débitmètres. Lorsqu'un lot entrant
-mélange des éléments couverts par différents transformateurs, OIBus le divise automatiquement pour que chaque partie
-soit traitée par le transformateur qui la cible réellement.
+permet d'appliquer des conversions différentes à différentes parties d'un même connecteur South — par exemple, un
+transformateur pour un groupe de capteurs de température et un autre pour les débitmètres. Lorsqu'un lot entrant mélange
+des items couverts par différents transformateurs, OIBus le découpe automatiquement pour que chaque partie soit traitée
+par le transformateur qui la cible réellement.
 :::
 
-Si plusieurs transformateurs peuvent correspondre au même élément (par exemple, l'un ciblant un groupe et l'autre
-« Tous les éléments » du même connecteur South), OIBus résout cela avec cette priorité, du plus spécifique au moins
-spécifique :
+Si plusieurs transformateurs peuvent correspondre au même item (par exemple un pour un groupe et un autre pour tous les
+items du même connecteur South), OIBus tranche selon cette priorité, du plus spécifique au moins spécifique :
 
-1. Un transformateur ciblant cet **élément spécifique**.
-2. Un transformateur ciblant le **groupe** de l'élément.
-3. Un transformateur ciblant **tous les éléments** du connecteur South (aucun groupe, aucun élément spécifique
-   sélectionné) — le repli par défaut.
+1. Un transformateur pour cet **item précis**.
+2. Un transformateur pour le **groupe** de l'item.
+3. Un transformateur pour **tous les items** du connecteur South — le repli.
 
-Le premier transformateur configuré qui correspond, dans cet ordre, est utilisé ; les égalités au sein d'un même
-niveau sont départagées par la position du transformateur dans la liste. Un transformateur qui écarte un élément
-(**Sauf certains items**) est ignoré pour cet élément, qui se rabat sur le niveau suivant.
+Le premier transformateur configuré qui correspond, dans cet ordre, est utilisé ; à niveau égal, c'est la position du
+transformateur dans la liste qui départage. Un transformateur excluant un item est ignoré pour cet item, qui passe au
+niveau suivant.
 
-### 3 — Transformateur {#3--transformer}
+### 2 — Transformateur {#2--transformer}
 
-Une fois une source sélectionnée, la liste est automatiquement filtrée pour n'afficher que les transformateurs
-compatibles, et le transformateur évident est présélectionné : **Fichier**, qui les
-envoie tels quels, pour des fichiers envoyés à un connecteur North acceptant des fichiers, sinon le seul transformateur
-standard produisant le format propre au connecteur North (par exemple des valeurs OIAnalytics, des charges utiles MQTT),
-sinon le passage direct des données (**Fichier** : les enregistrements dans un fichier CSV). Les choix disponibles
-dépendent du type de connecteur South choisi :
+Les transformateurs compatibles avec les données, le suggéré en premier : **Fichier**, les envoyant tels quels, pour des
+fichiers envoyés à un connecteur North acceptant les fichiers, sinon le seul transformateur standard produisant le format
+propre au connecteur North (par exemple valeurs OIAnalytics, charges utiles MQTT), sinon le passage direct des données
+(**Fichier** : les enregistrements dans un fichier CSV). Les choix disponibles dépendent du type de connecteur South
+choisi :
 
 | Type de connecteur South                                                                                                                                          | Transformateurs standard compatibles                                                                   |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
@@ -127,15 +107,15 @@ dépendent du type de connecteur South choisi :
 | **API OIBus**                                                                                                                                                     | Fichier, Enregistrements, Charges utiles MQTT, Valeurs Modbus, Charge utile OIAnalytics, Valeurs OPCUA |
 | **Consignes OIAnalytics** (liste d'enregistrements)                                                                                                               | Fichier, Charges utiles MQTT, Valeurs Modbus, Charge utile OIAnalytics, Valeurs OPCUA                  |
 
-Les transformateurs personnalisés apparaissent également dans cette liste et sont toujours nommés par l'utilisateur.
+Les transformateurs personnalisés apparaissent également dans cette liste et sont toujours nommés par l'utilisateur. Le
+transformateur choisi montre ce qu'il fait et ses options en dessous, essayées avec le panneau de test à côté. Pour
+ajouter un transformateur, **Copier depuis un autre North ou une requête d'historique** reprend le transformateur et les
+options d'un autre.
 
 :::info Données sans transformateur
-Un connecteur North ignore les données pour lesquelles aucun transformateur n'est configuré : ces sources (et
-éléments) sont affichées comme **Ignorée** dans la section Transformateurs (voir
-[Les sources d'un connecteur North](#the-sources-of-a-north-connector)).
+Un connecteur North ignore les données pour lesquelles aucun transformateur n'est configuré : ces sources (et items) sont
+repliées sous la liste de ses [sources](#the-sources-of-a-north-connector).
 :::
-
-Après avoir choisi un transformateur, son formulaire de paramètres apparaît directement dans la fenêtre.
 
 ---
 
