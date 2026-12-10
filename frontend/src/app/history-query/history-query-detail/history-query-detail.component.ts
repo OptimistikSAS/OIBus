@@ -23,7 +23,7 @@ import { HistoryQueryStatus } from '@oibus/shared/domain/history-query.model';
 import { PresentedServerIdentity, ServerIdentity } from '@oibus/shared/domain/server-identity.model';
 
 import { LogsComponent } from '../../logs/logs.component';
-import { summarizeCaching } from '../../north/north-summary';
+import { CachingSummaryComponent } from '../../north/caching-summary/caching-summary.component';
 import { CertificateService } from '../../services/certificate.service';
 import { EngineService } from '../../services/engine.service';
 import { HistoryQueryService } from '../../services/history-query.service';
@@ -74,6 +74,7 @@ import { HistoryMetricsComponent } from './history-metrics/history-metrics.compo
 @Component({
   selector: 'oi-history-query-detail',
   imports: [
+    CachingSummaryComponent,
     SectionAnchorDirective,
     SectionLinkComponent,
     TranslateDirective,
@@ -236,12 +237,6 @@ export class HistoryQueryDetailComponent {
   readonly items = computed<Array<HistoryQueryItemDTO>>(() => this.historyQuery()?.items ?? []);
   /** The selected items, by name */
   readonly selectedItems = signal<ReadonlyMap<string, HistoryQueryItemDTO>>(new Map());
-
-  /** When and how fast the history query sends its cache (its trigger conditions and throttling): the rest shows when editing it */
-  readonly cachingSummary = computed<Array<SettingSummary>>(() => {
-    const historyQuery = this.historyQuery();
-    return historyQuery ? summarizeCaching(historyQuery.caching, this.translateService, () => false, 'sending') : [];
-  });
 
   readonly statusIcon = (status: HistoryQueryStatus) => HISTORY_QUERY_STATUS_ICONS[status];
   readonly statusAction = historyQueryStatusAction;
