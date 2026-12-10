@@ -32,7 +32,10 @@ describe('ModalService', () => {
 
     const modal = modalService.open(TestModalComponent, { size: 'lg' });
 
-    expect(ngbModal.open).toHaveBeenCalledWith(TestModalComponent, { size: 'lg' });
+    // its body scrolls, its header and footer staying on the screen, unless told otherwise
+    expect(ngbModal.open).toHaveBeenCalledWith(TestModalComponent, { scrollable: true, size: 'lg' });
+    modalService.open(TestModalComponent, { scrollable: false });
+    expect(ngbModal.open).toHaveBeenLastCalledWith(TestModalComponent, { scrollable: false });
     expect(modal.componentInstance).toBeInstanceOf(TestModalComponent);
     await expect.element(dialog).toHaveTextContent('Hello');
   });
