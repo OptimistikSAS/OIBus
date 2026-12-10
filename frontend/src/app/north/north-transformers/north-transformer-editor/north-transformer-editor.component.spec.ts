@@ -600,24 +600,27 @@ describe('NorthTransformerEditorComponent', () => {
     expect(tester.component.form.controls.transformer.value).toBe(anyToMqtt);
   });
 
-  test('should open on the transformer for all the data of the south it is created for', async () => {
+  test('should open on the data of the south it is created for, all of it chosen', async () => {
     const tester = new NorthTransformerEditorComponentTester();
     tester.prepareForSouth();
 
     // the source is shown, not chosen
-    await expect.element(tester.transformerStep).toHaveAttribute('aria-current', 'step');
-    await expect.element(tester.scopeSummary).toHaveTextContent('Handles all the items.');
-    await expect.element(tester.selectedOutput).toHaveAccessibleName('MQTT payloads');
-
-    await tester.changeData.click();
+    await expect.element(tester.dataStep).toHaveAttribute('aria-current', 'step');
     await expect.element(tester.source).not.toBeInTheDocument();
     await expect.element(tester.allItems).toBeChecked();
+
+    await tester.nextButton.click();
+    await expect.element(tester.scopeSummary).toHaveTextContent('Handles all the items.');
+    await expect.element(tester.selectedOutput).toHaveAccessibleName('MQTT payloads');
   });
 
-  test('should open on the transformer for the group or the items it is created for', async () => {
+  test('should open on the group or the items it is created for', async () => {
     const tester = new NorthTransformerEditorComponentTester();
 
     tester.prepareForSouth({ items: [toItemLight(items[1])] });
+    await expect.element(tester.dataStep).toHaveAttribute('aria-current', 'step');
+    await expect.element(tester.chosenItems).toBeChecked();
+    await tester.nextButton.click();
     await expect.element(tester.scopeSummary).toHaveTextContent('Handles item2.');
     await tester.saveButton.click();
     expect(tester.applied).toHaveBeenCalledWith(
@@ -625,6 +628,8 @@ describe('NorthTransformerEditorComponent', () => {
     );
 
     tester.prepareForSouth({ group: { id: 'groupId1', name: 'Group 1' } });
+    await expect.element(tester.groupItems).toBeChecked();
+    await tester.nextButton.click();
     await expect.element(tester.scopeSummary).toHaveTextContent('Handles the items of Group 1.');
   });
 
@@ -652,18 +657,21 @@ describe('NorthTransformerEditorComponent', () => {
     const testItem = tester.testPanel.getByLabelText('Item', { exact: true });
 
     tester.prepareForSouth({ items: [toItemLight(items[1])] });
+    await tester.nextButton.click();
     await expect.element(testItem).toHaveValue('item2');
 
     // no item of the south is in the group
     tester.prepareForSouth({ group: { id: 'groupId1', name: 'Group 1' } });
+    await tester.nextButton.click();
     await expect.element(testItem).toHaveValue('');
   });
 
-  test('should open on the transformer for all the data of the OIBus API, and on its data source for an exception', async () => {
+  test('should open on all the data of the OIBus API, or on its data source for an exception', async () => {
     const tester = new NorthTransformerEditorComponentTester();
 
     tester.prepareForCreation(['mqtt'], { dataSourceType: 'oibus-api' });
-    await expect.element(tester.transformerStep).toHaveAttribute('aria-current', 'step');
+    await expect.element(tester.dataStep).toHaveAttribute('aria-current', 'step');
+    await tester.nextButton.click();
     await expect.element(tester.scopeSummary).toHaveTextContent('Handles all the data sources.');
 
     tester.prepareForCreation(['mqtt'], { dataSourceType: 'oibus-api', selection: 'data-source' });
@@ -874,7 +882,7 @@ describe('NorthTransformerEditorComponent', () => {
     const prepare = async (tester: NorthTransformerEditorComponentTester, existing: Array<TransformerDTOWithOptions>) => {
       tester.component.existingTransformers.set(existing);
       tester.prepareForSouth();
-      await tester.changeData.click();
+      await expect.element(tester.dataStep).toHaveAttribute('aria-current', 'step');
     };
 
     test('should tell the items it would send, not sent today', async () => {

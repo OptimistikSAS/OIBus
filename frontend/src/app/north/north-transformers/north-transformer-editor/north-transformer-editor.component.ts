@@ -50,9 +50,8 @@ export interface TransformerSourcePreset {
   group?: SouthItemGroupLightDTO;
   items?: Array<ItemLightDTO>;
   /**
-   * What to choose the transformer for, when neither a group nor items are given: by default, all the data of the source,
-   * the transformer being chosen right away. Otherwise, the data is chosen first: a group or items of a south, or one data
-   * source of the OIBus API.
+   * What to choose the transformer for, when neither a group nor items are given: by default, all the data of the source.
+   * Otherwise, some of it only: a group or items of a south, or one data source of the OIBus API.
    */
   selection?: 'group' | 'items' | 'data-source';
 }
@@ -367,11 +366,9 @@ export class NorthTransformerEditorComponent implements OnInit {
     this.allTransformers = transformers;
     this.supportedOutputTypes.set(supportedOutputTypes);
     this.buildForm();
-    if (!preset) {
-      // the source is chosen first
-      this.step.set('data');
-      return;
-    }
+    // a new transformer starts with its data, preset or chosen first
+    this.step.set('data');
+    if (!preset) return;
     this.presetSource.set(true);
     this.form.controls.source.setValue({ dataSourceType: preset.dataSourceType, south: preset.south ?? null });
     if (preset.group) {
@@ -387,7 +384,8 @@ export class NorthTransformerEditorComponent implements OnInit {
     }
     // an exception is added for some of the data only, which is chosen first
     this.allItemsChoice.set(!preset.group && !preset.items?.length && !preset.selection);
-    this.step.set(preset.selection ? 'data' : 'transformer');
+    // the setpoints have no data to choose
+    if (!this.hasDataStep()) this.step.set('transformer');
   }
 
   prepareForEdition(
