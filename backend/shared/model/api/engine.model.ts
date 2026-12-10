@@ -571,13 +571,13 @@ export interface EngineGeneralCommandDTO {
  */
 export interface EngineTransformationCommandDTO {
   /**
-   * The size from which a file on disk is a large file, in MiB.
+   * The size from which a file on disk is a large file for the custom transformers, in MiB.
    * @example 16
    */
   largeFileSize: number;
 
   /**
-   * The most large files transformed at once, by all the Norths and history queries.
+   * The most large files transformed at once by custom transformers, in all the Norths and history queries.
    * @example 2
    */
   maxConcurrentLargeFiles: number;

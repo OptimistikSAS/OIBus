@@ -140,14 +140,15 @@ export interface ContentEndpointSettings {
  */
 export interface EngineTransformationSettings {
   /**
-   * The size from which a file on disk is a large file, in MiB: the transformers read a whole file in memory, so at most
-   * `maxConcurrentLargeFiles` large files are transformed at once.
+   * The size from which a file on disk is a large file for the custom transformers, in MiB: a custom transformer reads a
+   * whole file in memory, so at most `maxConcurrentLargeFiles` large files are transformed by custom transformers at once.
+   * The standard transformers do not wait.
    * @example 16
    */
   largeFileSize: number;
 
   /**
-   * The most large files transformed at once, by all the Norths and history queries.
+   * The most large files transformed at once by custom transformers, in all the Norths and history queries.
    * @example 2
    */
   maxConcurrentLargeFiles: number;

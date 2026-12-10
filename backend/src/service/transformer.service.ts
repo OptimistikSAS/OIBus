@@ -478,12 +478,15 @@ export const createTransformer = (
 };
 
 const MB = 1024 * 1024;
-/** A file on disk from this size on, in bytes, is a large file: see `largeFileTransformations` and `applyTransformationSettings` */
+/**
+ * A file on disk from this size on, in bytes, is a large file for the custom transformers: see `largeFileTransformations` and
+ * `applyTransformationSettings`
+ */
 let largeFileSize = DEFAULT_TRANSFORMATION_SETTINGS.largeFileSize * MB;
 /**
- * Shared by every north and history query: a large file sent to several norths is transformed by at most `limit` of them at
- * once (the transformers reading the whole file in memory), its output being written to the cache before the next one
- * starts.
+ * Shared by every north and history query: a large file sent to several norths is transformed by at most `limit` custom
+ * transformers at once (each reading the whole file in memory), its output being written to the cache before the next one
+ * starts. The standard transformers do not wait for it.
  */
 export const largeFileTransformations = new Semaphore(DEFAULT_TRANSFORMATION_SETTINGS.maxConcurrentLargeFiles);
 
@@ -505,7 +508,8 @@ export const applyTransformationSettings = (settings: EngineTransformationSettin
  * writes an output before the next one is produced, so that only one is held in memory.
  * In-memory payloads (record-list / files held in memory) go through `transformInMemory`;
  * true file-on-disk payloads (`any`) stay on the stream API to avoid slurping the file. A large file on disk (see
- * `getLargeFileSize`) waits for a permit of `largeFileTransformations`, kept until its output is written.
+ * `getLargeFileSize`) sent to a custom transformer waits for a permit of `largeFileTransformations`, kept until its output
+ * is written.
  * When `maxElements > 0`, record batches larger than that are split into several outputs.
  */
 export async function* runTransformerOnContent(
@@ -539,8 +543,10 @@ export async function* runTransformerOnContent(
         yield await transformer.transformInMemory(data.content, source, cacheFilename);
       } else {
         // True file-on-disk path stays on the stream API.
-        const { size } = await fs.stat(data.filePath!);
-        const release = size >= largeFileSize ? await largeFileTransformations.acquire(signal) : null;
+        const release =
+          transformer.isCustom && (await fs.stat(data.filePath!)).size >= largeFileSize
+            ? await largeFileTransformations.acquire(signal)
+            : null;
         try {
           yield await transformer.transform(createReadStream(data.filePath!), source, cacheFilename);
         } finally {

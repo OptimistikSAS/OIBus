@@ -577,6 +577,7 @@ describe('Transformer Service', () => {
     beforeEach(() => {
       readStream = createMock<ReadStream>();
       transformer = createMock<OibusTransformer>({
+        isCustom: true,
         transformInMemory: async () => ({ output: Buffer.from('imem'), metadata }),
         transform: async () => ({ output: Buffer.from('stream'), metadata })
       });
@@ -628,7 +629,23 @@ describe('Transformer Service', () => {
       assert.strictEqual(acquire.mock.calls.length, 0);
     });
 
-    it('limits how many large files on disk are transformed at once, until their output is written', async () => {
+    it('transforms a large file on disk with a standard transformer without waiting for a permit', async () => {
+      fileOnDisk(getLargeFileSize());
+      transformer = createMock<OibusTransformer>({
+        isCustom: false,
+        transform: async () => ({ output: Buffer.from('stream'), metadata })
+      });
+      const stat = mock.method(fsAsync, 'stat');
+      const acquire = mock.method(largeFileTransformations, 'acquire');
+
+      const results = await run({ type: 'file', filePath: '/tmp/data.csv' });
+
+      assert.strictEqual(results.length, 1);
+      assert.strictEqual(stat.mock.calls.length, 0);
+      assert.strictEqual(acquire.mock.calls.length, 0);
+    });
+
+    it('limits how many large files on disk are transformed at once by custom transformers, until their output is written', async () => {
       fileOnDisk(getLargeFileSize());
       const generators = [1, 2, 3].map(() => runTransformerOnContent(transformer, { type: 'file', filePath: '/tmp/data.csv' }, source));
 
