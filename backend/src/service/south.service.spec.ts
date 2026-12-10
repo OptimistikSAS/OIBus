@@ -1903,6 +1903,39 @@ describe('South Service', () => {
       assert.deepStrictEqual(engine.updateNorthConfiguration.mock.calls[0].arguments, [testData.north.list[0].id]);
     });
 
+    it('should take the item out of the transformer of the north attached to it alone, which is removed', async () => {
+      // North 1 sends the item through a transformer attached to it alone
+      await service.updateItem(savedSouth.id, savedItem.id, attach('item'), 'userTest');
+
+      assert.deepStrictEqual(northConnectorRepository.removeTransformer.mock.calls[0].arguments, ['northTransformerId1', 'userTest']);
+      assert.strictEqual(northConnectorRepository.addOrEditTransformer.mock.calls.length, 1);
+    });
+
+    it('should take the item out of the transformer of the north attached to other items too', async () => {
+      const north = testData.north.list[0];
+      const routed = north.transformers[0];
+      const otherItem = { ...savedItem, id: 'otherItemId', name: 'other item' };
+      const shared = {
+        ...routed,
+        source: { ...routed.source, items: [...(routed.source.type === 'south' ? routed.source.items : []), otherItem] }
+      };
+      northConnectorRepository.findNorthById.mock.mockImplementation(() => ({ ...north, transformers: [shared] }));
+
+      await service.updateItem(savedSouth.id, savedItem.id, attach('item'), 'userTest');
+
+      assert.strictEqual(northConnectorRepository.removeTransformer.mock.calls.length, 0);
+      const [northId, kept] = northConnectorRepository.addOrEditTransformer.mock.calls[0].arguments;
+      assert.strictEqual(northId, north.id);
+      assert.deepStrictEqual(kept, { ...shared, source: { ...shared.source, items: [otherItem] } });
+      assert.strictEqual(northConnectorRepository.addOrEditTransformer.mock.calls[1].arguments[1].id, '');
+    });
+
+    it('should keep the transformers of the north attached to the group or to the whole south', async () => {
+      await service.updateItem(savedSouth.id, savedItem.id, attach('south'), 'userTest');
+
+      assert.strictEqual(northConnectorRepository.removeTransformer.mock.calls.length, 0);
+    });
+
     it('should attach a transformer to the group of the item', async () => {
       const group = buildGroup();
       southItemGroupRepository.findBySouthId.mock.mockImplementation(() => [group]);

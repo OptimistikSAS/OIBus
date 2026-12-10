@@ -63,7 +63,7 @@ export class SentToTransformerModalComponent {
   /** The title: sending the item to a North it does not reach, through another transformer, or changing the one attached */
   readonly titleKey = computed(() => {
     const route = this.route();
-    if (route?.attachment) return 'south.items.sent-to.edit-label';
+    if (route?.attachment || route?.routing?.level === 'item') return 'south.items.sent-to.edit-label';
     return route?.routing ? 'south.items.sent-to.change-label' : 'south.items.sent-to.send-label';
   });
   readonly suggestedTransformer = computed(() => {
@@ -105,18 +105,26 @@ export class SentToTransformerModalComponent {
     this.form.controls.transformer.valueChanges.pipe(takeUntilDestroyed()).subscribe(transformer => this.resetOptions(transformer));
   }
 
-  /** Chooses the transformer of the route: the one attached to change it, else the suggested one */
+  /**
+   * Chooses the transformer of the route: the one attached along with the item, or the one attached to the item on the
+   * North, to change it, else the suggested one
+   */
   prepare(context: SentToTransformerContext) {
     this.context.set(context);
-    const attachment = context.route.attachment;
+    const { attachment, routing } = context.route;
+    const current = attachment
+      ? { transformerId: attachment.transformerId, options: attachment.options }
+      : routing?.level === 'item'
+        ? { transformerId: routing.transformer.transformer.id, options: routing.transformer.options }
+        : null;
     this.form.reset({
       scope: attachment?.scope ?? context.route.scopes[0],
-      transformer: attachment
-        ? (context.route.transformers.find(transformer => transformer.id === attachment.transformerId) ?? null)
+      transformer: current
+        ? (context.route.transformers.find(transformer => transformer.id === current.transformerId) ?? null)
         : this.suggestedTransformer()
     });
-    if (attachment) {
-      this.form.controls.options.patchValue(attachment.options);
+    if (current) {
+      this.form.controls.options.patchValue(current.options);
     }
   }
 
