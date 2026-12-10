@@ -20,7 +20,7 @@ sidebar_position: 6
 | [ODBC](./south-connectors/odbc.mdx)                     |
 | [OIAnalytics®](./south-connectors/oianalytics.mdx)      |
 | [OLEDB](./south-connectors/oledb.mdx)                   |
-| [OPC Classic（HDA 模式）](./south-connectors/opc.mdx)  |
+| [OPC Classic（HDA 模式）](./south-connectors/opc.mdx)   |
 | [OPC UA®（HA 模式）](./south-connectors/opcua.mdx)      |
 | [Oracle Database™](./south-connectors/oracle.mdx)       |
 | [OSIsoft PI System™](./south-connectors/osisoft-pi.mdx) |
@@ -86,6 +86,11 @@ AND timestamp <= @EndTime
 项目在与南向项目相同的三步弹窗中编辑——**设置**（含测试面板）、**名称**和**检查并保存**，并可通过**保存并继续添加**
 连续创建一系列项目——参见[创建和编辑项目](./south-connectors/common-settings.md#creating-and-editing-an-item)。对于支持该功能的
 连接器，**浏览**可以只读方式浏览数据源：历史查询没有**添加为项**，也没有项同步。
+
+历史查询的转换器列在其北向下方，适用于所有项的转换器排在最前。每个转换器在其下方打开与北向连接器转换器相同的两个步骤——
+**数据**，然后是带测试面板的**转换器**——参见[配置转换器](./engine/transformers.mdx#configuring-a-transformer)。历史查询只有一个
+数据源，即其南向，其项没有分组：数据步骤只提供**所有项**或**选定的项**，且不会排除任何项。在历史查询页面上，修改会立即保存；
+在创建或编辑历史查询时，修改随历史查询一起保存。尚无项时，项表格提供**浏览**数据源或添加项的操作。
 
 ## 执行控制 {#execution-controls}
 

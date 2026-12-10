@@ -62,10 +62,15 @@ export class ItemTableMenuDirective<T> {
 @Directive({ selector: 'ng-template[oiItemTableMassActions]' })
 export class ItemTableMassActionsDirective {}
 
+/** What to do when there is no item yet, rendered under the text telling so: small buttons, such as adding the first item */
+@Directive({ selector: 'ng-template[oiItemTableEmpty]' })
+export class ItemTableEmptyDirective {}
+
 export const ITEM_TABLE_TEMPLATES = [
   ItemTableFiltersDirective,
   ItemTableHeadersDirective,
   ItemTableCellsDirective,
   ItemTableMenuDirective,
-  ItemTableMassActionsDirective
+  ItemTableMassActionsDirective,
+  ItemTableEmptyDirective
 ] as const;

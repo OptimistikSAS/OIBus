@@ -185,6 +185,10 @@ describe('HistoryQueryDetailComponent', () => {
     await expect.element(tester.items).toHaveLength(2);
     await expect.element(tester.itemName(0)).toHaveTextContent('item1');
     await expect.element(tester.itemName(1)).toHaveTextContent('item2');
+    // the sections are grouped by side: the South, then the North
+    await expect.element(tester.root.getByCss('#south-side-title')).toHaveTextContent('South · Folder scanner');
+    await expect.element(tester.root.getByCss('#north-side-title')).toHaveTextContent('North · Console');
+    await expect.element(tester.root.getByCss('#south-specific-settings-title')).toHaveTextContent('Settings');
     // the trigger conditions and the throttling of the cache first: the errors and the archive show on demand
     await expect.element(tester.root.getByCss('#history-query-caching')).toMatchTextContent(/Trigger conditions.*Throttling/);
     await expect.element(tester.root.getByCss('#history-query-caching')).not.toMatchTextContent(/Errors|Archive/);
@@ -433,6 +437,21 @@ describe('HistoryQueryDetailComponent', () => {
     expect(historyQueryService.createItem).toHaveBeenCalledWith(historyQuery.id, command);
     expect(notificationService.success).toHaveBeenCalledWith('history-query.items.created');
     expect(historyQueryService.findById).toHaveBeenCalledTimes(2);
+  });
+
+  test('should offer to explore the South or to add an item when there is none yet', async () => {
+    historyQueryService.findById.mockReturnValue(of({ ...historyQuery, items: [] }));
+    const itemModal = createMock(EditHistoryQueryItemModalComponent);
+    mockModal(itemModal, testData.historyQueries.itemCommand);
+    historyQueryService.createItem.mockReturnValue(of(historyQuery.items[0]));
+    const tester = new HistoryQueryDetailComponentTester();
+
+    await expect.element(tester.root.getByText('No item yet')).toBeVisible();
+    await expect.element(tester.root.getByCss('#explore-first-items')).toBeVisible();
+    await tester.root.getByRole('button', { name: 'Add an item' }).click();
+
+    expect(itemModal.prepareForCreation).toHaveBeenCalled();
+    expect(historyQueryService.createItem).toHaveBeenCalledWith(historyQuery.id, testData.historyQueries.itemCommand);
   });
 
   test('should create items in a row, each one starting from the one saved before', async () => {

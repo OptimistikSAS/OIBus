@@ -4,11 +4,14 @@ import { FormsModule } from '@angular/forms';
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 
 import { ScanModeDTO } from '@oibus/shared/api/scan-mode.model';
-import { ItemLightDTO, SouthConnectorItemDTO, SouthItemGroupDTO } from '@oibus/shared/api/south-connector.model';
+import { ItemLightDTO, SouthItemGroupDTO } from '@oibus/shared/api/south-connector.model';
 import { createPageFromArray, Page } from '@oibus/shared/common/types';
 
 import { filterItems } from '../../item-table/item-table';
 import { PaginationComponent } from '../../pagination/pagination.component';
+
+/** An item to check: an item of a south, or of a history query (which has neither group nor scan mode) */
+export type ChecklistItem = ItemLightDTO & { group?: SouthItemGroupDTO | null; scanMode?: ScanModeDTO | null };
 
 /** The items listed on a page */
 export const ITEMS_PAGE_SIZE = 10;
@@ -31,7 +34,7 @@ const toItemLight = (item: ItemLightDTO): ItemLightDTO => ({
 });
 
 /**
- * The items of a south, checked to select them: searched and filtered as in the south items list, the checkbox of the
+ * The items of a south (or of a history query), checked to select them: searched and filtered as in the south items list, the checkbox of the
  * header selecting (or unselecting) all the matching items, on every page.
  */
 @Component({
@@ -42,7 +45,8 @@ const toItemLight = (item: ItemLightDTO): ItemLightDTO => ({
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ItemChecklistComponent {
-  readonly items = input.required<ReadonlyArray<SouthConnectorItemDTO>>();
+  readonly items = input.required<ReadonlyArray<ChecklistItem>>();
+  /** The groups and scan modes to filter the items by: none for the items of a history query */
   readonly groups = input<ReadonlyArray<SouthItemGroupDTO>>([]);
   readonly scanModes = input<ReadonlyArray<ScanModeDTO>>([]);
   /** The translation key of the count of the selected items, given `count` and `total` */

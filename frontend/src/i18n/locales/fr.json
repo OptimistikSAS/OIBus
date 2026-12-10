@@ -3170,31 +3170,21 @@
     "modal": {
       "create-details": "Copiez des connecteurs existants pour passer directement à la revue, ou configurez-en de nouveaux étape par étape."
     },
-    "north": {
-      "specific-settings": "Paramètres {{ type }}"
-    },
     "south": {
       "specific-settings": "Paramètres {{ type }}"
     },
     "transformers": {
-      "title": "Transformer les charges utiles",
-      "input-type": "Type source",
-      "output-type": "Type de destination",
+      "title": "Transformateurs",
       "transformer": "Transformateur",
-      "add": "Ajouter un transformateur",
-      "none": "Aucun transformateur",
-      "choose-transformer-modal": {
-        "title": "Choisir comment traiter les charges utiles"
-      },
-      "added": "Transformateur ajouté",
-      "edited": "Options du transformateur modifiées",
+      "none": "Rien n'est envoyé au North",
       "confirm-deletion": "Êtes-vous sûr de vouloir supprimer ce transformateur de cette requête d'historique ?",
       "removed": "Transformateur supprimé",
-      "tooltips": {
-        "edit": "Modifier le transformateur",
-        "delete": "Supprimer le transformateur",
-        "audit": "Voir l'historique d'audit du transformateur"
-      }
+      "rules": "Transformateurs de la requête historique",
+      "this-history-query": "Cette requête historique",
+      "none-description": "Aucune donnée de la requête historique n'atteint encore son North : choisissez un transformateur pour ses items.",
+      "add-for-all-items": "Choisir un transformateur pour tous les items",
+      "add-exception": "Ajouter un transformateur pour certains items",
+      "saved": "Transformateurs enregistrés"
     },
     "items": {
       "title": "Éléments",
@@ -3209,7 +3199,8 @@
       "delete-all": "Tout supprimer",
       "add": "Ajouter",
       "edit": "Modifier",
-      "none": "Aucun élément de requête d'historique",
+      "none": "Aucun élément pour l'instant",
+      "add-first": "Ajouter un élément",
       "scan-mode": "Planification",
       "export": "Exporter les éléments",
       "import": "Importer des éléments",
@@ -3346,7 +3337,12 @@
       "confirm-connectors-change": "Changer de connecteurs recommence la requête d'historique : ses paramètres, éléments et transformateurs seront ceux des nouveaux connecteurs. Continuer ?"
     },
     "item-count": "Éléments",
-    "item-count-tooltip": "{{enabled}} éléments activés sur {{total}}"
+    "item-count-tooltip": "{{enabled}} éléments activés sur {{total}}",
+    "detail": {
+      "south": "South",
+      "north": "North",
+      "settings": "Paramètres"
+    }
   },
   "explore-cache": {
     "title": "Cache de {{ name }}",

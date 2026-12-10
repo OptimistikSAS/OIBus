@@ -3170,31 +3170,21 @@
     "modal": {
       "create-details": "复制现有连接器可直接进入审核，或逐步配置新的连接器。"
     },
-    "north": {
-      "specific-settings": "{{ type }} 设置"
-    },
     "south": {
       "specific-settings": "{{ type }} 设置"
     },
     "transformers": {
-      "title": "转换负载",
-      "input-type": "源类型",
-      "output-type": "目标类型",
+      "title": "转换器",
       "transformer": "转换器",
-      "add": "添加转换器",
-      "none": "无转换器",
-      "choose-transformer-modal": {
-        "title": "选择如何处理负载"
-      },
-      "added": "转换器已添加",
-      "edited": "转换器选项已编辑",
+      "none": "未向北向连接器发送任何数据",
       "confirm-deletion": "确定要从此历史查询中删除此转换器吗？",
       "removed": "转换器已移除",
-      "tooltips": {
-        "edit": "编辑转换器",
-        "delete": "删除转换器",
-        "audit": "查看转换器审计历史"
-      }
+      "rules": "历史查询的转换器",
+      "this-history-query": "此历史查询",
+      "none-description": "历史查询的数据尚未到达其北向连接器：请为其项选择转换器。",
+      "add-for-all-items": "为所有项选择转换器",
+      "add-exception": "为部分项添加转换器",
+      "saved": "转换器已保存"
     },
     "items": {
       "title": "项目",
@@ -3209,7 +3199,8 @@
       "delete-all": "全部删除",
       "add": "添加",
       "edit": "编辑",
-      "none": "无历史查询项目",
+      "none": "暂无项",
+      "add-first": "添加项",
       "scan-mode": "计划",
       "export": "导出项目",
       "import": "导入项目",
@@ -3346,7 +3337,12 @@
       "confirm-connectors-change": "更换连接器将重新开始历史查询：其设置、项目和转换器将来自新的连接器。是否继续？"
     },
     "item-count": "项",
-    "item-count-tooltip": "{{total}} 项中已启用 {{enabled}} 项"
+    "item-count-tooltip": "{{total}} 项中已启用 {{enabled}} 项",
+    "detail": {
+      "south": "South",
+      "north": "North",
+      "settings": "设置"
+    }
   },
   "explore-cache": {
     "title": "{{ name }} 的缓存",
