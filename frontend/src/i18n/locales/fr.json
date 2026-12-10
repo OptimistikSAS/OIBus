@@ -1629,7 +1629,6 @@
       "checked-count": "{{count}} sélectionné(s)",
       "keep-in-sync": "Synchroniser…",
       "add-as-items": "Ajouter comme points",
-      "button-sync": "Explorer et synchroniser",
       "in-sync": "Déjà synchronisés :",
       "in-sync-all": "toute la source de données",
       "sync-target": "Synchronisation",
@@ -4378,7 +4377,8 @@
         "x509": "Certificat approuvé du magasin de certificats :",
         "ssh-host-key": "Clé d'hôte approuvée du magasin de certificats :"
       },
-      "trusted-by": "(ajouté par {{ user }} le {{ date }})"
+      "trusted-by": "(ajouté par {{ user }} le {{ date }})",
+      "none": "Aucune identité approuvée pour l'instant"
     }
   }
 }

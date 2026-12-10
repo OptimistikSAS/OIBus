@@ -3057,7 +3057,6 @@
       "checked-count": "{{count}} selected",
       "keep-in-sync": "Keep in sync…",
       "add-as-items": "Add as items",
-      "button-sync": "Explore and sync",
       "in-sync": "Already in sync:",
       "in-sync-all": "whole data source",
       "sync-target": "Synchronisation",
@@ -4378,7 +4377,8 @@
         "x509": "Trusted certificate of the certificate store:",
         "ssh-host-key": "Trusted host key of the certificate store:"
       },
-      "trusted-by": "(added by {{ user }} on {{ date }})"
+      "trusted-by": "(added by {{ user }} on {{ date }})",
+      "none": "No identity trusted yet"
     }
   }
 }

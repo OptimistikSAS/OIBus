@@ -1,8 +1,45 @@
 @let serverTrust = this.serverTrust();
-<section class="oi-panel server-trust-panel">
-  <div class="oi-section-title">
-    <h5 [translate]="titleKey()"></h5>
+@if (folded()) {
+  <!-- A sub-section of the settings: the identity refused stays shown, the identity trusted is folded behind its name -->
+  <div class="server-trust-panel">
+    <ng-container [ngTemplateOutlet]="refused" />
+    <button
+      type="button"
+      class="oi-disclosure-toggle mb-0"
+      id="server-identity-toggle"
+      aria-controls="server-identity-details"
+      [attr.aria-expanded]="open()"
+      (click)="open.set(!open())"
+    >
+      <span [class]="open() ? 'fa-solid fa-chevron-down' : 'fa-solid fa-chevron-right'" aria-hidden="true"></span>
+      <span [translate]="titleKey()"></span>
+      @if (!open()) {
+        <span class="oi-disclosure-summary" id="server-identity-summary">
+          @if (serverTrust.identity; as identity) {
+            {{ identity.certificateName }}
+          } @else {
+            {{ 'server-trust.panel.none' | translate }}
+          }
+        </span>
+      }
+    </button>
+    @if (open()) {
+      <div class="pt-2" id="server-identity-details">
+        <ng-container [ngTemplateOutlet]="trusted" />
+      </div>
+    }
   </div>
+} @else {
+  <section class="oi-panel server-trust-panel">
+    <div class="oi-section-title">
+      <h5 [translate]="titleKey()"></h5>
+    </div>
+    <ng-container [ngTemplateOutlet]="refused" />
+    <ng-container [ngTemplateOutlet]="trusted" />
+  </section>
+}
+
+<ng-template #refused>
   @if (serverTrust.pending; as pending) {
     <div class="alert alert-danger d-flex align-items-center justify-content-between gap-2" id="server-not-trusted">
       <span [translate]="refusedKey() + '.' + pending.status"></span>
@@ -15,6 +52,9 @@
       ></button>
     </div>
   }
+</ng-template>
+
+<ng-template #trusted>
   @if (serverTrust.identity; as identity) {
     <p class="mb-2" id="server-trusted-entry">
       <span class="me-1" [translate]="'server-trust.panel.trusted-entry.' + identity.type"></span>
@@ -27,5 +67,7 @@
       ></span>
     </p>
     <oi-server-identity [identity]="identity" />
+  } @else if (folded()) {
+    <p class="text-body-secondary mb-0" id="no-server-identity" translate="server-trust.panel.none"></p>
   }
-</section>
+</ng-template>
