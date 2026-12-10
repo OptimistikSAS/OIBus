@@ -223,6 +223,26 @@ describe('SouthItemSentToComponent', () => {
     await expect.element(tester.row('North 2')).toMatchTextContent(/Not sent/);
   });
 
+  test('should offer to test the item through the transformer it is sent with to each north', async () => {
+    const tester = new SouthItemSentToComponentTester({
+      attachments: [{ northId: 'northId2', scope: 'item', transformerId: 'transformerId2', options: { name: 'attached' } }]
+    });
+    await expect.element(tester.rows).toHaveLength(2);
+
+    expect(tester.fixture.componentInstance.testTransformers()).toEqual([
+      {
+        key: 'northId1',
+        label: 'North 1 · my transformer 1',
+        transformer: { transformer: north1.transformers[0].transformer, options: north1.transformers[0].options }
+      },
+      {
+        key: 'northId2',
+        label: 'North 2 · my transformer 2',
+        transformer: { transformer: testData.transformers.customList[1], options: { name: 'attached' } }
+      }
+    ]);
+  });
+
   test('should tell when there is no north', async () => {
     norths = [];
     const tester = new SouthItemSentToComponentTester();

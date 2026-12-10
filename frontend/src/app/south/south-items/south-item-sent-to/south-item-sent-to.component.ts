@@ -22,6 +22,7 @@ import { ModalService } from '../../../shared/modal.service';
 import { getAssociatedInputType, isTransformerApplicable } from '../../../shared/utils/utils';
 import { SentToTransformerModalComponent } from '../sent-to-transformer-modal/sent-to-transformer-modal.component';
 import { loadNorthsWithTypes, RoutedSouthItem } from '../south-item-routes';
+import { ItemTestTransformerChoice } from '../south-item-test/south-item-test.component';
 
 /** The scopes a transformer is attached at along with an item, the narrowest first: a narrower one takes over a wider one */
 const SCOPES: Array<SouthItemTransformerScope> = ['item', 'group', 'south'];
@@ -95,9 +96,30 @@ export class SouthItemSentToComponent {
     });
   });
 
+  /** The transformers to test the item through: the one it is sent with to each North, named after the North */
+  readonly testTransformers = computed<Array<ItemTestTransformerChoice>>(() =>
+    this.routes().flatMap(route => {
+      const transformer = route.attachment
+        ? this.findTransformer(route.attachment.transformerId)
+        : (route.routing?.transformer.transformer ?? null);
+      if (!transformer) return [];
+      const options = route.attachment ? route.attachment.options : route.routing!.transformer.options;
+      return [
+        {
+          key: route.north.id,
+          label: this.translateService.instant('south.items.sent-to.test-through', {
+            north: route.north.name,
+            transformer: this.transformerName(transformer)
+          }),
+          transformer: { transformer, options }
+        }
+      ];
+    })
+  );
+
   /** Chooses the transformer to send the item through to the North, in a modal: attaches it along with the item */
   chooseTransformer(route: SentToRoute) {
-    const modal = this.modalService.open(SentToTransformerModalComponent);
+    const modal = this.modalService.open(SentToTransformerModalComponent, { size: 'lg' });
     modal.componentInstance.prepare({
       route,
       item: this.item(),

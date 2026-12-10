@@ -1913,6 +1913,7 @@
         "remove-label": "Retirer le transformateur vers {{north}}",
         "for": "Pour",
         "suggested": "{{transformer}} (suggéré)",
+        "test-through": "{{north}} · {{transformer}}",
         "add": "Ajouter"
       },
       "edit-item": "Modifier {{name}}",

@@ -46,13 +46,23 @@ import { TruncatedFileNoticeComponent } from '../../../shared/truncated-file-not
 
 /** A transformer available to run against the test item, with its configured (default) options. */
 interface TransformerChoice {
-  transformerId: string;
+  /** What the choice is selected by: the id of the transformer, or of the North sending the item through it */
+  key: string;
+  /** Its name in the list, the name of the transformer when not given */
+  label?: string;
   transformer: TransformerDTO;
   options: Record<string, unknown>;
 }
 
 /** The transformer a south item is tested through: the one a North sends its data with, with its options */
 export type ItemTestTransformer = Pick<TransformerDTOWithOptions, 'transformer' | 'options'>;
+
+/** A transformer to choose to test a south item through: the one of a North, named after it */
+export interface ItemTestTransformerChoice {
+  key: string;
+  label: string;
+  transformer: ItemTestTransformer;
+}
 
 type TestingSettingsForm = FormGroup<{
   history?: FormGroup<{ dateRange: FormControl<DateRange | null> }>;
@@ -63,8 +73,9 @@ type TestingSettingsForm = FormGroup<{
 /**
  * Test panel for a South/History item: the item is run, and its raw result shown, then the output of a transformer when
  * there is one. A south item is tested through the transformer given with its options (the one a North sends its data with,
- * shown and edited by the caller), raw without one; a history item through one of the transformers of the history query,
- * picked in the panel, whose options can be tweaked for the test.
+ * shown and edited by the caller) or one of the transformers given to choose from (the ones of the Norths it is sent to),
+ * raw without one; a history item through one of the transformers of the history query, picked in the panel. The options of
+ * a transformer picked can be tweaked for the test.
  */
 @Component({
   selector: 'oi-south-item-test',
@@ -112,6 +123,8 @@ class SouthItemTestComponent {
   readonly inMemoryTransformers = input<Array<HistoryTransformerDTOWithOptions> | null>(null);
   /** South context only: the transformer the item is tested through, raw when null */
   readonly transformer = input<ItemTestTransformer | null>(null);
+  /** South context only: the transformers to choose from to test the item through, raw by default */
+  readonly transformers = input<Array<ItemTestTransformerChoice>>([]);
   /** False when the caller titles the test itself */
   readonly showTitle = input(true);
 
@@ -123,6 +136,8 @@ class SouthItemTestComponent {
 
   readonly supportsHistorySettings = computed(() => this.manifest().modes.history);
   readonly isHistory = computed(() => this.type() === 'history-south');
+  /** Whether the transformer is picked in the panel: the one of a history item, or one of the ones given for a south item */
+  readonly canChooseTransformer = computed(() => this.isHistory() || this.transformers().length > 0);
 
   /**
    * The last saved transformers of the history query (history context only). While the history query's transformers are
@@ -141,6 +156,15 @@ class SouthItemTestComponent {
   /** The transformer given (south) or the transformers of the history query applying to the item (history). */
   readonly transformerChoices = linkedSignal<Array<TransformerChoice>>(() => {
     if (!this.isHistory()) {
+      const choices = this.transformers();
+      if (choices.length > 0) {
+        return choices.map(choice => ({
+          key: choice.key,
+          label: choice.label,
+          transformer: choice.transformer.transformer,
+          options: choice.transformer.options
+        }));
+      }
       const transformer = this.transformer();
       return transformer ? toTransformerChoices([transformer]) : [];
     }
@@ -215,11 +239,25 @@ class SouthItemTestComponent {
     // A south item is tested through the transformer given, from the start and each time it changes
     effect(() => {
       const form = this.form();
-      if (!form || this.isHistory()) {
+      if (!form || this.canChooseTransformer()) {
         return;
       }
       const transformerId = this.transformer()?.transformer.id ?? null;
       untracked(() => form.controls.transformerId.setValue(transformerId));
+    });
+    // A transformer picked is tested through until it is no longer one to choose (e.g. the North no longer sends the item)
+    effect(() => {
+      const form = this.form();
+      const choices = this.transformerChoices();
+      if (!form || !this.canChooseTransformer()) {
+        return;
+      }
+      untracked(() => {
+        const key = form.controls.transformerId.value;
+        if (key !== null && !choices.some(choice => choice.key === key)) {
+          form.controls.transformerId.setValue(null);
+        }
+      });
     });
   }
 
@@ -257,8 +295,8 @@ class SouthItemTestComponent {
     });
   }
 
-  private onTransformerChange(transformerId: string | null) {
-    const choice = this.transformerChoices().find(c => c.transformerId === transformerId) ?? null;
+  private onTransformerChange(key: string | null) {
+    const choice = this.transformerChoices().find(c => c.key === key) ?? null;
     this.selectedTransformer.set(choice?.transformer ?? null);
     this.optionsEditMode.set(false);
     // Rebuild the (editable, test-only) options form from the transformer's manifest, pre-filled
@@ -276,8 +314,9 @@ class SouthItemTestComponent {
 
   private get testingSettings(): SouthConnectorItemTestingSettings {
     const form = this.form();
-    const transformerId = form?.controls.transformerId.value ?? null;
-    const transformer = transformerId ? { transformerId, options: this.currentOptions() } : undefined;
+    const key = form?.controls.transformerId.value ?? null;
+    const choice = key ? (this.transformerChoices().find(c => c.key === key) ?? null) : null;
+    const transformer = choice ? { transformerId: choice.transformer.id, options: this.currentOptions() } : undefined;
 
     if (this.supportsHistorySettings() && form?.controls.history) {
       // The date-range selector always pushes a computed value up on init, so the form control
@@ -354,7 +393,7 @@ class SouthItemTestComponent {
 }
 
 function toTransformerChoices(transformers: Array<ItemTestTransformer | HistoryTransformerDTOWithOptions>): Array<TransformerChoice> {
-  return transformers.map(t => ({ transformerId: t.transformer.id, transformer: t.transformer, options: t.options }));
+  return transformers.map(t => ({ key: t.transformer.id, transformer: t.transformer, options: t.options }));
 }
 
 export default SouthItemTestComponent;

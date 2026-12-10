@@ -53,29 +53,25 @@
         </div>
       }
 
-      @if (supportsHistorySettings() && isHistory()) {
-        <hr class="my-2" />
-      }
-
       <!-- Transformer selection: a history item is tested through one of the transformers of the history query, a south item
-           through the one given -->
-      @if (isHistory()) {
-        <div class="row">
-          <div class="col-6 form-group">
-            <label class="form-label" for="transformer-select" translate="south.test-item.transformer"></label>
-            <select id="transformer-select" class="form-select" formControlName="transformerId">
-              <option [ngValue]="null" translate="south.test-item.transformer-raw"></option>
-              @for (choice of transformerChoices(); track choice.transformerId) {
-                <option [ngValue]="choice.transformerId">
-                  @if (choice.transformer.type === 'standard') {
-                    {{ 'configuration.oibus.manifest.transformers.standard.' + choice.transformer.functionName | translate }}
-                  } @else {
-                    {{ choice.transformer.name }}
-                  }
-                </option>
-              }
-            </select>
-          </div>
+           through the one given, or one of the ones of the Norths it is sent to -->
+      @if (canChooseTransformer()) {
+        <div class="form-group">
+          <label class="form-label" for="transformer-select" translate="south.test-item.transformer"></label>
+          <select id="transformer-select" class="form-select" formControlName="transformerId">
+            <option [ngValue]="null" translate="south.test-item.transformer-raw"></option>
+            @for (choice of transformerChoices(); track choice.key) {
+              <option [ngValue]="choice.key">
+                @if (choice.label) {
+                  {{ choice.label }}
+                } @else if (choice.transformer.type === 'standard') {
+                  {{ 'configuration.oibus.manifest.transformers.standard.' + choice.transformer.functionName | translate }}
+                } @else {
+                  {{ choice.transformer.name }}
+                }
+              </option>
+            }
+          </select>
         </div>
       }
 
@@ -89,10 +85,10 @@
       }
     </div>
 
-    <!-- History item: the selected transformer + its options, shown as soon as a transformer is picked, independent of
-         whether the settings above are collapsed or a test has even run yet. A south item shows the transformer it is tested
-         through, and edits its options, in its own section above the test. -->
-    @if (isHistory() ? selectedTransformer() : null; as selected) {
+    <!-- The transformer picked + its options, shown as soon as it is picked, independent of whether the settings above are
+         collapsed or a test has even run yet. A south item tested through the transformer given shows it, and edits its
+         options, in its own section above the test. -->
+    @if (canChooseTransformer() ? selectedTransformer() : null; as selected) {
       <div class="pipeline-transformer mt-2">
         <div class="d-flex justify-content-between align-items-start">
           <div class="fw-bold">
@@ -127,7 +123,7 @@
             />
           </div>
         } @else if (currentOptionEntries().length > 0) {
-          <div class="pipeline-options small text-muted">
+          <div class="pipeline-options small text-muted text-break">
             @for (entry of currentOptionEntries(); track entry.key) {
               <span class="me-3"
                 ><span class="fw-semibold">{{ entry.key }}:</span> {{ entry.value }}</span

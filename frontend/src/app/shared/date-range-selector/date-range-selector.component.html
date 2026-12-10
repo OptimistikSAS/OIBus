@@ -25,7 +25,8 @@
 
   @if (rangeType() === 'custom') {
     <div class="border rounded p-3">
-      <div class="d-flex">
+      <!-- side by side, or one under the other when the space is narrow (e.g. a side panel) -->
+      <div class="range-fields">
         <div class="flex-grow-1">
           <oi-datetimepicker formControlName="startTime" [label]="startLabel()" />
           <val-errors controlName="startTime" />
