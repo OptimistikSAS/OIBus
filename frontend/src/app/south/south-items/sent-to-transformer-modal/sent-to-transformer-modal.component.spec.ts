@@ -168,6 +168,28 @@ describe('SentToTransformerModalComponent', () => {
     await expect.element(tester.takesOver).toMatchTextContent(/It takes over the current transformer of this item\./);
   });
 
+  test('should change the transformer attached to the item on the north', async () => {
+    const tester = new SentToTransformerModalComponentTester({
+      route: notSent({
+        routing: {
+          transformer: {
+            ...southTransformer,
+            source: { ...southSource, items: [{ ...southSource.items[0], id: item1.id!, name: item1.name }] }
+          },
+          level: 'item'
+        },
+        scopes: ['item']
+      })
+    });
+
+    await expect.element(tester.title).toHaveTextContent('Edit the transformer to North 2');
+    await expect.element(tester.transformer).toHaveDisplayValue('my transformer 2');
+    await expect.element(tester.takesOver).not.toBeInTheDocument();
+    await tester.updateButton.click();
+
+    expect(activeModal.close).toHaveBeenCalledWith({ northId: 'northId2', scope: 'item', transformerId: 'transformerId2', options: {} });
+  });
+
   test('should edit the transformer attached', async () => {
     const tester = new SentToTransformerModalComponentTester({
       route: notSent({ attachment: { northId: 'northId2', scope: 'south', transformerId: 'transformerId2', options: {} } })

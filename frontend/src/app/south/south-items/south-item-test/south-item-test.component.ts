@@ -191,9 +191,6 @@ class SouthItemTestComponent {
   /** What the latest test ran on: see `testedInput` */
   private readonly lastTestedInput = signal<string | null>(null);
 
-  /** User-toggled: collapses the settings form into a summary chip to leave room for the result. */
-  readonly settingsCollapsed = signal(false);
-
   /** Transformer options default to a read-only summary; the edit icon reveals the editable form. */
   readonly optionsEditMode = signal(false);
 
@@ -230,22 +227,6 @@ class SouthItemTestComponent {
   /** The latest test result no longer matches what a test would run on: the item, or the test settings, changed since */
   readonly resultOutdated = computed(() => !!this.testResult() && this.lastTestedInput() !== this.testedInput());
 
-  /** One-line recap of the current settings, shown on the collapsed summary chip. */
-  readonly settingsSummary = computed(() => {
-    // the date range selector state is not a signal, but it is pushed into the form value whenever it changes
-    this.formValue();
-    const parts: Array<string> = [];
-
-    if (this.supportsHistorySettings()) {
-      parts.push(this.dateRangeSelector()?.getSummaryLabel() ?? '');
-    }
-    const selectedTransformer = this.selectedTransformer();
-    parts.push(
-      selectedTransformer ? this.transformerLabel(selectedTransformer) : this.translate.instant('south.test-item.transformer-raw')
-    );
-    return parts.join(' · ');
-  });
-
   constructor() {
     effect(() => this.manifest() && this.initForm());
     // A south item is tested through the transformer given, from the start and each time it changes
@@ -273,14 +254,7 @@ class SouthItemTestComponent {
     });
   }
 
-  private transformerLabel(transformer: TransformerDTO): string {
-    return transformer.type === 'standard'
-      ? this.translate.instant('configuration.oibus.manifest.transformers.standard.' + transformer.functionName)
-      : transformer.name;
-  }
-
   private initForm() {
-    this.settingsCollapsed.set(false);
     const form: TestingSettingsForm = this.fb.group({
       transformerId: this.fb.control<string | null>(null),
       options: this.fb.group({})

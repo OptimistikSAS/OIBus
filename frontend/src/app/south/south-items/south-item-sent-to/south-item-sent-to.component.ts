@@ -28,6 +28,14 @@ import { ItemTestTransformerChoice } from '../south-item-test/south-item-test.co
 const SCOPES: Array<SouthItemTransformerScope> = ['item', 'group', 'south'];
 const SCOPE_RANKS: Record<RoutingLevel, number> = { south: 0, group: 1, item: 2 };
 
+/**
+ * Whether a transformer attached at a scope takes over the one the item is routed through: a narrower one does, and one
+ * attached to the item replaces the one attached to it on the North (it is taken out of it when the item is saved)
+ */
+function takesOver(scope: SouthItemTransformerScope, level: RoutingLevel): boolean {
+  return SCOPE_RANKS[scope] > SCOPE_RANKS[level] || (scope === 'item' && level === 'item');
+}
+
 /** Where the data of the item goes for one North */
 export interface SentToRoute {
   north: NorthConnectorDTO;
@@ -92,7 +100,7 @@ export class SouthItemSentToComponent {
         acceptedTypes,
         routing,
         attachment: this.attachments().find(attachment => attachment.northId === north.id) ?? null,
-        scopes: SCOPES.filter(scope => (!routing || SCOPE_RANKS[scope] > SCOPE_RANKS[routing.level]) && (scope !== 'group' || hasGroup)),
+        scopes: SCOPES.filter(scope => (!routing || takesOver(scope, routing.level)) && (scope !== 'group' || hasGroup)),
         transformers: transformers.filter(transformer => isTransformerApplicable(transformer, dataType, acceptedTypes))
       };
     });

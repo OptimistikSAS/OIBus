@@ -131,8 +131,8 @@ describe('SouthItemSentToComponent', () => {
       .element(tester.row('North 2'))
       .toMatchTextContent(/DisabledNo transformer of this north applies to this item\.\s*Not sent/);
     await expect.element(tester.send('North 2')).toBeVisible();
-    // a transformer attached to the item is changed from the North
-    await expect.element(tester.change('North 1')).not.toBeInTheDocument();
+    // a transformer attached to the item on the North can be changed from here too
+    await expect.element(tester.change('North 1')).toBeVisible();
   });
 
   test('should send the item to a north through the transformer chosen in a modal', async () => {
@@ -186,6 +186,24 @@ describe('SouthItemSentToComponent', () => {
     await tester.change('North 1').click();
 
     expect(transformerModal.prepare.mock.calls[0][0].route.scopes).toEqual(['item', 'group']);
+  });
+
+  test('should change the transformer attached to the item on the north', async () => {
+    norths = [
+      {
+        ...north1,
+        transformers: [
+          { ...southTransformer('item'), source: { ...southSource, items: [{ ...southSource.items[0], id: item2.id!, name: item2.name }] } }
+        ]
+      }
+    ];
+    const tester = new SouthItemSentToComponentTester({ item: item2 });
+    const transformerModal = createMock(SentToTransformerModalComponent);
+    modalService.mockDismissedModal(transformerModal);
+
+    await tester.change('North 1').click();
+
+    expect(transformerModal.prepare.mock.calls[0][0].route.scopes).toEqual(['item']);
   });
 
   test('should only offer the item scope over a transformer of its group', async () => {

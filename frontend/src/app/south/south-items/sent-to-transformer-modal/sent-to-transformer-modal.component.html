@@ -44,7 +44,8 @@
           @if (impact(); as impact) {
             <div class="form-text" id="attachment-impact">{{ 'south.items.norths.impact' | translate: { count: impact } }}</div>
           }
-          @if (route.routing) {
+          <!-- the transformer attached to the item on the North is changed in place: nothing is taken over -->
+          @if (route.routing && route.routing.level !== 'item') {
             <div class="form-text" id="attachment-takes-over" translate="south.items.norths.takes-over"></div>
           }
         </div>
@@ -72,7 +73,7 @@
           form="attachment-form"
           class="btn btn-primary"
           id="add-attachment"
-          [translate]="route.attachment ? 'south.items.norths.update' : 'south.items.sent-to.add'"
+          [translate]="route.attachment || route.routing?.level === 'item' ? 'south.items.norths.update' : 'south.items.sent-to.add'"
         ></button>
       }
     </div>

@@ -66,8 +66,6 @@ class SouthItemTestComponentTester {
   readonly error = this.root.getByCss('.alert-danger');
   readonly durations = this.root.getByText(/Connection: \d+ ms/);
   readonly result = this.root.getByCss('oi-transformer-test-result');
-  readonly hideSettingsButton = this.root.getByRole('button', { name: 'Hide settings' });
-  readonly settingsSummary = this.root.getByCss('#expand-settings');
   readonly outdatedNotice = this.root.getByCss('#outdated-result');
   readonly runAgainButton = this.root.getByRole('button', { name: 'Run again' });
   readonly resultBlock = this.root.getByCss('.test-result');
@@ -324,19 +322,13 @@ describe('SouthItemTestComponent', () => {
     await expect.element(tester.outdatedNotice).toBeInTheDocument();
   });
 
-  test('should collapse the settings into a summary once there is a result', async () => {
+  test('should keep the settings displayed with a result', async () => {
     const tester = new SouthItemTestComponentTester({ manifest });
-    await expect.element(tester.hideSettingsButton).not.toBeInTheDocument();
     await tester.testButton.click();
 
-    await tester.hideSettingsButton.click();
-
-    await expect.element(tester.settingsSummary).toHaveTextContent('Last 10 minutes · Raw (no transformer)');
-    await expect.element(tester.dateRange).not.toBeVisible();
-
-    await tester.settingsSummary.click();
+    await expect.element(tester.result).toBeVisible();
     await expect.element(tester.dateRange).toBeVisible();
-    await expect.element(tester.settingsSummary).not.toBeInTheDocument();
+    await expect.element(tester.root.getByRole('button', { name: 'Hide settings' })).not.toBeInTheDocument();
   });
 
   test('should display the error of a failed test', async () => {

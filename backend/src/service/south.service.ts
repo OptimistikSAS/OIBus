@@ -991,6 +991,9 @@ export default class SouthService {
       for (const itemCommand of items) {
         const item = south.items.find(element => element.name === itemCommand.name)!;
         for (const northTransformer of itemCommand.northTransformers ?? []) {
+          if (northTransformer.scope === 'item') {
+            this.takeOverItem(northTransformer.northId, southId, item.id, userId);
+          }
           this.northConnectorRepository.addOrEditTransformer(
             northTransformer.northId,
             {
@@ -1012,6 +1015,25 @@ export default class SouthService {
       }
     })();
     return northIds;
+  }
+
+  /**
+   * Takes an item out of the transformers of a north attached to it (not to its group nor to its whole south), before
+   * another one is attached to it: an item goes through one of them. A transformer attached to this item alone is removed.
+   */
+  private takeOverItem(northId: string, southId: string, itemId: string, userId: string): void {
+    for (const northTransformer of this.northConnectorRepository.findNorthById(northId)!.transformers) {
+      const source = northTransformer.source;
+      if (source.type !== 'south' || source.south.id !== southId || source.group || !source.items.some(item => item.id === itemId)) {
+        continue;
+      }
+      const items = source.items.filter(item => item.id !== itemId);
+      if (items.length === 0) {
+        this.northConnectorRepository.removeTransformer(northTransformer.id, userId);
+      } else {
+        this.northConnectorRepository.addOrEditTransformer(northId, { ...northTransformer, source: { ...source, items } }, userId);
+      }
+    }
   }
 
   /** Reloads the norths whose transformers changed, so that they route the data of the items accordingly */
