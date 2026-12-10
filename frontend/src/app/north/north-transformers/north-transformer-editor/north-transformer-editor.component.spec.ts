@@ -1,8 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
-import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
-import { firstValueFrom, isObservable, of } from 'rxjs';
-import { beforeEach, describe, expect, test } from 'vitest';
+import { of } from 'rxjs';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
 import { ItemLightDTO, SouthConnectorItemDTO } from '@oibus/shared/api/south-connector.model';
@@ -23,8 +22,7 @@ import { NorthConnectorService } from '../../../services/north-connector.service
 import { SouthConnectorService } from '../../../services/south-connector.service';
 import { TransformerService } from '../../../services/transformer.service';
 import { DefaultValidationErrorsComponent } from '../../../shared/default-validation-errors/default-validation-errors.component';
-import { UnsavedChangesConfirmationService } from '../../../shared/unsaved-changes-confirmation.service';
-import { EditNorthTransformerModalComponent, TransformerSourcePreset } from './edit-north-transformer-modal.component';
+import { NorthTransformerEditorComponent, TransformerSourcePreset } from './north-transformer-editor.component';
 
 /** The south of a saved source: without the item counts of the list, which the API refuses */
 const { itemCount: _itemCount, enabledItemCount: _enabledItemCount, ...savedSouth } = testData.south.listLight[0];
@@ -76,12 +74,11 @@ function toItemLight(item: SouthConnectorItemDTO): ItemLightDTO {
   };
 }
 
-class EditNorthTransformerModalComponentTester {
-  readonly fixture = TestBed.createComponent(EditNorthTransformerModalComponent);
+class NorthTransformerEditorComponentTester {
+  readonly fixture = TestBed.createComponent(NorthTransformerEditorComponent);
   readonly component = this.fixture.componentInstance;
   readonly root = page.elementLocator(this.fixture.nativeElement);
   readonly source = this.root.getByLabelText('Source', { exact: true });
-  readonly sourceLine = this.root.getByCss('#transformer-source');
   readonly steps = this.root.getByRole('navigation', { name: 'Steps of the transformer' });
   readonly dataStep = this.root.getByRole('button', { name: '1 Data' });
   readonly transformerStep = this.root.getByRole('button', { name: '2 Transformer' });
@@ -112,9 +109,16 @@ class EditNorthTransformerModalComponentTester {
   readonly chooseFromList = this.root.getByRole('button', { name: 'Choose from the list' });
   readonly modeFromNorth = this.root.getByRole('button', { name: 'From a North connector' });
   readonly testPanel = this.root.getByCss('oi-north-transformer-test');
-  readonly saveButton = this.root.getByRole('button', { name: 'Save' });
-  readonly okButton = this.root.getByRole('button', { name: 'OK' });
+  readonly saveButton = this.root.getByRole('button', { name: 'Done' });
   readonly cancelButton = this.root.getByRole('button', { name: 'Cancel' });
+  /** The transformers applied, and the cancellations */
+  readonly applied = vi.fn();
+  readonly cancelled = vi.fn();
+
+  constructor() {
+    this.component.applied.subscribe(transformer => this.applied(transformer));
+    this.component.cancelled.subscribe(() => this.cancelled());
+  }
 
   prepareForCreation(supportedOutputTypes: Array<string> = ['mqtt'], preset: TransformerSourcePreset | null = null) {
     this.component.prepareForCreation(
@@ -158,14 +162,11 @@ class EditNorthTransformerModalComponentTester {
   }
 }
 
-describe('EditNorthTransformerModalComponent', () => {
-  let activeModal: MockObject<NgbActiveModal>;
+describe('NorthTransformerEditorComponent', () => {
   let southConnectorService: MockObject<SouthConnectorService>;
   let northConnectorService: MockObject<NorthConnectorService>;
-  let unsavedChangesConfirmationService: MockObject<UnsavedChangesConfirmationService>;
 
   beforeEach(() => {
-    activeModal = createMock(NgbActiveModal);
     southConnectorService = createMock(SouthConnectorService);
     southConnectorService.findById.mockImplementation(southId =>
       of({ ...testData.south.list.find(south => south.id === southId)!, groups: [buildSouthItemGroup('groupId1', 'Group 1')] })
@@ -186,19 +187,14 @@ describe('EditNorthTransformerModalComponent', () => {
     const engineService = createMock(EngineService, { info$: of(testData.engine.oIBusInfo) });
     engineService.getInfo.mockReturnValue(of(testData.engine.oIBusInfo));
 
-    unsavedChangesConfirmationService = createMock(UnsavedChangesConfirmationService);
-    unsavedChangesConfirmationService.confirmUnsavedChanges.mockReturnValue(of(false));
-
     TestBed.configureTestingModule({
       providers: [
         provideI18nTesting(),
-        { provide: NgbActiveModal, useValue: activeModal },
         { provide: EngineService, useValue: engineService },
         { provide: SouthConnectorService, useValue: southConnectorService },
         { provide: TransformerService, useValue: transformerService },
         { provide: NorthConnectorService, useValue: northConnectorService },
-        { provide: HistoryQueryService, useValue: historyQueryService },
-        { provide: UnsavedChangesConfirmationService, useValue: unsavedChangesConfirmationService }
+        { provide: HistoryQueryService, useValue: historyQueryService }
       ]
     });
 
@@ -206,28 +202,17 @@ describe('EditNorthTransformerModalComponent', () => {
   });
 
   test('should cancel', async () => {
-    const tester = new EditNorthTransformerModalComponentTester();
+    const tester = new NorthTransformerEditorComponentTester();
     tester.prepareForCreation();
 
     await tester.cancelButton.click();
 
-    expect(activeModal.dismiss).toHaveBeenCalled();
-  });
-
-  test('should display OK instead of Save when the changes are not saved directly', async () => {
-    const tester = new EditNorthTransformerModalComponentTester();
-    tester.component.directSave.set(false);
-    tester.prepareForCreation();
-    await tester.chooseSource('OIAnalytics setpoints');
-
-    await expect.element(tester.okButton).toBeInTheDocument();
-    await expect.element(tester.saveButton).not.toBeInTheDocument();
+    expect(tester.cancelled).toHaveBeenCalled();
   });
 
   test('should choose the data first, then the transformer and its options, the test beside them', async () => {
-    const tester = new EditNorthTransformerModalComponentTester();
+    const tester = new NorthTransformerEditorComponentTester();
     tester.prepareForCreation();
-    await expect.element(tester.root.getByRole('heading', { name: 'Add a transformer' })).toBeVisible();
     await expect.element(tester.dataStep).toHaveAttribute('aria-current', 'step');
     // the transformer is chosen once the data is
     await expect.element(tester.transformerStep).toBeDisabled();
@@ -247,13 +232,13 @@ describe('EditNorthTransformerModalComponent', () => {
     await tester.topic.fill('my/topic');
     await tester.saveButton.click();
 
-    expect(activeModal.close).toHaveBeenCalledWith(
+    expect(tester.applied).toHaveBeenCalledWith(
       expect.objectContaining({ source: { type: 'oianalytics-setpoint' }, options: { topic: 'my/topic' } })
     );
   });
 
   test('should go back to the data and keep the transformer chosen', async () => {
-    const tester = new EditNorthTransformerModalComponentTester();
+    const tester = new NorthTransformerEditorComponentTester();
     tester.prepareForCreation();
     await tester.chooseSource('OIAnalytics setpoints');
     await tester.topic.fill('my/topic');
@@ -266,14 +251,14 @@ describe('EditNorthTransformerModalComponent', () => {
   });
 
   test('should save on Enter', async () => {
-    const tester = new EditNorthTransformerModalComponentTester();
+    const tester = new NorthTransformerEditorComponentTester();
     tester.prepareForCreation();
     await tester.chooseSource('OIAnalytics setpoints');
     await tester.topic.fill('my/topic');
 
     await userEvent.keyboard('{Enter}');
 
-    expect(activeModal.close).toHaveBeenCalledWith(expect.objectContaining({ options: { topic: 'my/topic' } }));
+    expect(tester.applied).toHaveBeenCalledWith(expect.objectContaining({ options: { topic: 'my/topic' } }));
   });
 
   test('should list the transformers available for the source, the suggested one first, telling what the chosen one does', async () => {
@@ -285,7 +270,7 @@ describe('EditNorthTransformerModalComponent', () => {
       inputType: 'file',
       outputType: 'mqtt'
     });
-    const tester = new EditNorthTransformerModalComponentTester();
+    const tester = new NorthTransformerEditorComponentTester();
     tester.component.prepareForCreation(
       testData.south.listLight,
       testData.scanMode.list,
@@ -314,7 +299,7 @@ describe('EditNorthTransformerModalComponent', () => {
   });
 
   test('should create a transformer for one data source of the OIBus API', async () => {
-    const tester = new EditNorthTransformerModalComponentTester();
+    const tester = new NorthTransformerEditorComponentTester();
     tester.prepareForCreation();
     await tester.source.selectOptions('OIBus API data source');
     await expect.element(tester.allDataSources).toBeChecked();
@@ -334,7 +319,7 @@ describe('EditNorthTransformerModalComponent', () => {
     await expect.element(tester.testPanel).toBeInTheDocument();
     await tester.saveButton.click();
 
-    expect(activeModal.close).toHaveBeenCalledWith({
+    expect(tester.applied).toHaveBeenCalledWith({
       id: expect.stringMatching(/^temp_/),
       source: { type: 'oibus-api', dataSourceId: 'my-source' },
       transformer: anyToMqtt,
@@ -343,18 +328,18 @@ describe('EditNorthTransformerModalComponent', () => {
   });
 
   test('should create a transformer applying to every OIBus API data source', async () => {
-    const tester = new EditNorthTransformerModalComponentTester();
+    const tester = new NorthTransformerEditorComponentTester();
     tester.prepareForCreation();
 
     await tester.chooseSource('OIBus API data source');
     await expect.element(tester.scopeSummary).toHaveTextContent('Handles all the data sources.');
     await tester.saveButton.click();
 
-    expect(activeModal.close).toHaveBeenCalledWith(expect.objectContaining({ source: { type: 'oibus-api', dataSourceId: undefined } }));
+    expect(tester.applied).toHaveBeenCalledWith(expect.objectContaining({ source: { type: 'oibus-api', dataSourceId: undefined } }));
   });
 
   test('should edit a transformer applying to every OIBus API data source', async () => {
-    const tester = new EditNorthTransformerModalComponentTester();
+    const tester = new NorthTransformerEditorComponentTester();
     tester.prepareForEdition({ id: 'northTransformerId1', transformer: anyToMqtt, options: {}, source: { type: 'oibus-api' } });
 
     // the transformer is edited first
@@ -362,11 +347,11 @@ describe('EditNorthTransformerModalComponent', () => {
     await expect.element(tester.scopeSummary).toHaveTextContent('Handles all the data sources.');
     await tester.saveButton.click();
 
-    expect(activeModal.close).toHaveBeenCalledWith(expect.objectContaining({ source: { type: 'oibus-api', dataSourceId: undefined } }));
+    expect(tester.applied).toHaveBeenCalledWith(expect.objectContaining({ source: { type: 'oibus-api', dataSourceId: undefined } }));
   });
 
   test('should create a transformer with an OIAnalytics setpoint source and options', async () => {
-    const tester = new EditNorthTransformerModalComponentTester();
+    const tester = new NorthTransformerEditorComponentTester();
     tester.prepareForCreation();
 
     await tester.chooseSource('OIAnalytics setpoints');
@@ -375,38 +360,35 @@ describe('EditNorthTransformerModalComponent', () => {
     await tester.topic.fill('my/topic');
     await tester.saveButton.click();
 
-    expect(activeModal.close).toHaveBeenCalledWith(
+    expect(tester.applied).toHaveBeenCalledWith(
       expect.objectContaining({ source: { type: 'oianalytics-setpoint' }, transformer: recordListToMqtt, options: { topic: 'my/topic' } })
     );
   });
 
   test('should not show the data step for the setpoints, which have no data to choose', async () => {
-    const tester = new EditNorthTransformerModalComponentTester();
+    const tester = new NorthTransformerEditorComponentTester();
     tester.prepareForCreation(['mqtt'], { dataSourceType: 'oianalytics-setpoint' });
 
-    await expect.element(tester.sourceLine).toHaveTextContent('OIAnalytics setpoints');
     await expect.element(tester.steps).not.toBeInTheDocument();
     await expect.element(tester.backButton).not.toBeInTheDocument();
     await expect.element(tester.topic).toBeVisible();
   });
 
   test('should validate the transformer options', async () => {
-    const tester = new EditNorthTransformerModalComponentTester();
+    const tester = new NorthTransformerEditorComponentTester();
     tester.prepareForCreation();
     await tester.chooseSource('OIAnalytics setpoints');
 
     await tester.saveButton.click();
-    expect(activeModal.close).not.toHaveBeenCalled();
+    expect(tester.applied).not.toHaveBeenCalled();
 
     await tester.topic.fill('my/topic');
     await tester.saveButton.click();
-    expect(activeModal.close).toHaveBeenCalledWith(
-      expect.objectContaining({ transformer: recordListToMqtt, options: { topic: 'my/topic' } })
-    );
+    expect(tester.applied).toHaveBeenCalledWith(expect.objectContaining({ transformer: recordListToMqtt, options: { topic: 'my/topic' } }));
   });
 
   test('should create a transformer for all the items of a south connector', async () => {
-    const tester = new EditNorthTransformerModalComponentTester();
+    const tester = new NorthTransformerEditorComponentTester();
     tester.prepareForCreation();
 
     await tester.source.selectOptions('South 1 (Folder scanner)');
@@ -417,7 +399,7 @@ describe('EditNorthTransformerModalComponent', () => {
     await tester.saveButton.click();
 
     expect(southConnectorService.findById).toHaveBeenCalledWith('southId1');
-    expect(activeModal.close).toHaveBeenCalledWith(
+    expect(tester.applied).toHaveBeenCalledWith(
       expect.objectContaining({
         source: { type: 'south', south: savedSouth, group: undefined, items: [], excludedItems: [] }
       })
@@ -425,7 +407,7 @@ describe('EditNorthTransformerModalComponent', () => {
   });
 
   test('should create a transformer for a group of a south connector', async () => {
-    const tester = new EditNorthTransformerModalComponentTester();
+    const tester = new NorthTransformerEditorComponentTester();
     tester.prepareForCreation();
 
     await tester.source.selectOptions('South 1 (Folder scanner)');
@@ -435,7 +417,7 @@ describe('EditNorthTransformerModalComponent', () => {
     await expect.element(tester.scopeSummary).toHaveTextContent('Handles the items of Group 1.');
     await tester.saveButton.click();
 
-    expect(activeModal.close).toHaveBeenCalledWith(
+    expect(tester.applied).toHaveBeenCalledWith(
       expect.objectContaining({
         source: {
           type: 'south',
@@ -449,7 +431,7 @@ describe('EditNorthTransformerModalComponent', () => {
   });
 
   test('should create a transformer for chosen items of a south connector', async () => {
-    const tester = new EditNorthTransformerModalComponentTester();
+    const tester = new NorthTransformerEditorComponentTester();
     tester.prepareForCreation();
 
     await tester.source.selectOptions('South 1 (Folder scanner)');
@@ -461,7 +443,7 @@ describe('EditNorthTransformerModalComponent', () => {
     await expect.element(tester.scopeSummary).toHaveTextContent('Handles item2.');
     await tester.saveButton.click();
 
-    expect(activeModal.close).toHaveBeenCalledWith(
+    expect(tester.applied).toHaveBeenCalledWith(
       expect.objectContaining({
         source: { type: 'south', south: savedSouth, group: undefined, items: [toItemLight(items[1])], excludedItems: [] }
       })
@@ -483,7 +465,7 @@ describe('EditNorthTransformerModalComponent', () => {
         ]
       })
     );
-    const tester = new EditNorthTransformerModalComponentTester();
+    const tester = new NorthTransformerEditorComponentTester();
     tester.prepareForCreation();
     await tester.source.selectOptions('South 1 (Folder scanner)');
     await tester.chosenItems.click();
@@ -510,7 +492,7 @@ describe('EditNorthTransformerModalComponent', () => {
   });
 
   test('should edit a transformer with an OIBus API source', async () => {
-    const tester = new EditNorthTransformerModalComponentTester();
+    const tester = new NorthTransformerEditorComponentTester();
     tester.prepareForEdition({
       id: 'northTransformerId1',
       transformer: recordListToMqtt,
@@ -518,8 +500,6 @@ describe('EditNorthTransformerModalComponent', () => {
       source: { type: 'oibus-api', dataSourceId: 'dataSourceId' }
     });
 
-    await expect.element(tester.root.getByRole('heading', { name: 'Edit the transformer' })).toBeVisible();
-    await expect.element(tester.sourceLine).toHaveTextContent('OIBus API data source');
     await expect.element(tester.scopeSummary).toHaveTextContent('Handles the data source dataSourceId.');
     // the edited transformer is listed, with its options, though it would not be proposed for files
     await expect.element(tester.topic).toHaveValue('my/topic');
@@ -537,7 +517,7 @@ describe('EditNorthTransformerModalComponent', () => {
     await expect.element(tester.root.getByCss('#change-count')).toHaveTextContent('2 change(s) since the transformer was saved');
     await tester.saveButton.click();
 
-    expect(activeModal.close).toHaveBeenCalledWith({
+    expect(tester.applied).toHaveBeenCalledWith({
       id: 'northTransformerId1',
       source: { type: 'oibus-api', dataSourceId: 'other-source' },
       transformer: recordListToMqtt,
@@ -552,10 +532,9 @@ describe('EditNorthTransformerModalComponent', () => {
       options: {},
       source: { type: 'south', south: testData.south.listLight[0], items: items.map(toItemLight) }
     };
-    const tester = new EditNorthTransformerModalComponentTester();
+    const tester = new NorthTransformerEditorComponentTester();
     tester.prepareForEdition(transformer);
 
-    await expect.element(tester.sourceLine).toHaveTextContent('South 1 · Folder scanner');
     await expect.element(tester.scopeSummary).toHaveTextContent('Handles 2 items.');
     await tester.dataStep.click();
     await expect.element(tester.chosenItems).toBeChecked();
@@ -565,7 +544,7 @@ describe('EditNorthTransformerModalComponent', () => {
     await tester.nextButton.click();
     await tester.saveButton.click();
 
-    expect(activeModal.close).toHaveBeenCalledWith(
+    expect(tester.applied).toHaveBeenCalledWith(
       expect.objectContaining({
         id: 'northTransformerId1',
         source: { type: 'south', south: savedSouth, group: undefined, items: [toItemLight(items[1])], excludedItems: [] }
@@ -576,7 +555,7 @@ describe('EditNorthTransformerModalComponent', () => {
   });
 
   test('should edit a transformer with a group and a disabled south', async () => {
-    const tester = new EditNorthTransformerModalComponentTester();
+    const tester = new NorthTransformerEditorComponentTester();
     tester.prepareForEdition({
       id: 'northTransformerId1',
       transformer: anyToMqtt,
@@ -584,7 +563,6 @@ describe('EditNorthTransformerModalComponent', () => {
       source: { type: 'south', south: testData.south.listLight[1], group: { id: 'groupId1', name: 'Group 1' }, items: [] }
     });
 
-    await expect.element(tester.sourceLine).toMatchTextContent(/South 2.*paused/);
     await expect.element(tester.scopeSummary).toHaveTextContent('Handles the items of Group 1.');
     await tester.changeData.click();
     await expect.element(tester.groupItems).toBeChecked();
@@ -592,13 +570,13 @@ describe('EditNorthTransformerModalComponent', () => {
 
     await tester.nextButton.click();
     await tester.saveButton.click();
-    expect(activeModal.close).toHaveBeenCalledWith(
+    expect(tester.applied).toHaveBeenCalledWith(
       expect.objectContaining({ source: expect.objectContaining({ group: { id: 'groupId1', name: 'Group 1' }, items: [] }) })
     );
   });
 
   test('should propose the obvious transformer of the source when it changes in the new creation mode', async () => {
-    const tester = new EditNorthTransformerModalComponentTester();
+    const tester = new NorthTransformerEditorComponentTester();
     tester.prepareForCreation();
     await tester.chooseSource('OIAnalytics setpoints');
     // the only transformer producing MQTT payloads from records, as the setpoints are
@@ -611,11 +589,10 @@ describe('EditNorthTransformerModalComponent', () => {
   });
 
   test('should open on the transformer for all the data of the south it is created for', async () => {
-    const tester = new EditNorthTransformerModalComponentTester();
+    const tester = new NorthTransformerEditorComponentTester();
     tester.prepareForSouth();
 
     // the source is shown, not chosen
-    await expect.element(tester.sourceLine).toHaveTextContent('South 1 · Folder scanner');
     await expect.element(tester.transformerStep).toHaveAttribute('aria-current', 'step');
     await expect.element(tester.scopeSummary).toHaveTextContent('Handles all the items.');
     await expect.element(tester.selectedOutput).toHaveAccessibleName('MQTT payloads');
@@ -626,12 +603,12 @@ describe('EditNorthTransformerModalComponent', () => {
   });
 
   test('should open on the transformer for the group or the items it is created for', async () => {
-    const tester = new EditNorthTransformerModalComponentTester();
+    const tester = new NorthTransformerEditorComponentTester();
 
     tester.prepareForSouth({ items: [toItemLight(items[1])] });
     await expect.element(tester.scopeSummary).toHaveTextContent('Handles item2.');
     await tester.saveButton.click();
-    expect(activeModal.close).toHaveBeenCalledWith(
+    expect(tester.applied).toHaveBeenCalledWith(
       expect.objectContaining({ source: expect.objectContaining({ items: [toItemLight(items[1])], excludedItems: [] }) })
     );
 
@@ -640,7 +617,7 @@ describe('EditNorthTransformerModalComponent', () => {
   });
 
   test('should choose the group of an exception first, and require it', async () => {
-    const tester = new EditNorthTransformerModalComponentTester();
+    const tester = new NorthTransformerEditorComponentTester();
     tester.prepareForSouth({ selection: 'group' });
 
     await expect.element(tester.dataStep).toHaveAttribute('aria-current', 'step');
@@ -659,7 +636,7 @@ describe('EditNorthTransformerModalComponent', () => {
   });
 
   test('should test the first item the transformer applies to, none when it applies to none', async () => {
-    const tester = new EditNorthTransformerModalComponentTester();
+    const tester = new NorthTransformerEditorComponentTester();
     const testItem = tester.testPanel.getByLabelText('Item', { exact: true });
 
     tester.prepareForSouth({ items: [toItemLight(items[1])] });
@@ -671,7 +648,7 @@ describe('EditNorthTransformerModalComponent', () => {
   });
 
   test('should open on the transformer for all the data of the OIBus API, and on its data source for an exception', async () => {
-    const tester = new EditNorthTransformerModalComponentTester();
+    const tester = new NorthTransformerEditorComponentTester();
 
     tester.prepareForCreation(['mqtt'], { dataSourceType: 'oibus-api' });
     await expect.element(tester.transformerStep).toHaveAttribute('aria-current', 'step');
@@ -684,7 +661,7 @@ describe('EditNorthTransformerModalComponent', () => {
   });
 
   test('should leave some items out of a transformer applying to all the items of a south connector', async () => {
-    const tester = new EditNorthTransformerModalComponentTester();
+    const tester = new NorthTransformerEditorComponentTester();
     tester.prepareForCreation();
     await tester.source.selectOptions('South 1 (Folder scanner)');
 
@@ -695,7 +672,7 @@ describe('EditNorthTransformerModalComponent', () => {
     await expect.element(tester.scopeSummary).toHaveTextContent('Handles all the items · 1 left out.');
     await tester.saveButton.click();
 
-    expect(activeModal.close).toHaveBeenCalledWith(
+    expect(tester.applied).toHaveBeenCalledWith(
       expect.objectContaining({
         source: { type: 'south', south: savedSouth, group: undefined, items: [], excludedItems: [toItemLight(items[1])] }
       })
@@ -707,7 +684,7 @@ describe('EditNorthTransformerModalComponent', () => {
     const south = testData.south.list[0];
     if (south.type !== 'folder-scanner') throw new Error('Expected a folder scanner in the test data');
     southConnectorService.findById.mockReturnValue(of({ ...south, groups: [group], items: south.items.map(item => ({ ...item, group })) }));
-    const tester = new EditNorthTransformerModalComponentTester();
+    const tester = new NorthTransformerEditorComponentTester();
     tester.prepareForEdition({
       id: 'northTransformerId1',
       transformer: anyToMqtt,
@@ -727,7 +704,7 @@ describe('EditNorthTransformerModalComponent', () => {
     await tester.item('item1').click();
     await tester.nextButton.click();
     await tester.saveButton.click();
-    expect(activeModal.close).toHaveBeenCalledWith(
+    expect(tester.applied).toHaveBeenCalledWith(
       expect.objectContaining({
         source: expect.objectContaining({ group: { id: 'groupId1', name: 'Group 1' }, excludedItems: [toItemLight(items[1])] })
       })
@@ -757,7 +734,7 @@ describe('EditNorthTransformerModalComponent', () => {
         ]
       })
     );
-    const tester = new EditNorthTransformerModalComponentTester();
+    const tester = new NorthTransformerEditorComponentTester();
     tester.prepareForSouth({ selection: 'group' });
 
     // the items to leave out are those of the chosen group
@@ -772,13 +749,13 @@ describe('EditNorthTransformerModalComponent', () => {
     await expect.element(tester.selectionCount).toHaveTextContent('0 of 1 items left out');
     await tester.nextButton.click();
     await tester.saveButton.click();
-    expect(activeModal.close).toHaveBeenCalledWith(
+    expect(tester.applied).toHaveBeenCalledWith(
       expect.objectContaining({ source: expect.objectContaining({ group: { id: 'groupId2', name: 'Group 2' }, excludedItems: [] }) })
     );
   });
 
   test('should copy the transformer and its options from an existing attachment', async () => {
-    const tester = new EditNorthTransformerModalComponentTester();
+    const tester = new NorthTransformerEditorComponentTester();
     tester.prepareForCreation(['file']);
     await tester.chooseSource('OIBus API data source');
 
@@ -790,7 +767,7 @@ describe('EditNorthTransformerModalComponent', () => {
     await expect.element(tester.testPanel).toBeInTheDocument();
     await tester.saveButton.click();
 
-    expect(activeModal.close).toHaveBeenCalledWith(
+    expect(tester.applied).toHaveBeenCalledWith(
       expect.objectContaining({
         source: { type: 'oibus-api', dataSourceId: undefined },
         transformer: testData.north.list[0].transformers[1].transformer,
@@ -800,7 +777,7 @@ describe('EditNorthTransformerModalComponent', () => {
   });
 
   test('should reset the copied transformer when choosing from the list again', async () => {
-    const tester = new EditNorthTransformerModalComponentTester();
+    const tester = new NorthTransformerEditorComponentTester();
     tester.prepareForCreation(['file']);
     await tester.chooseSource('OIBus API data source');
     await tester.copyExisting.click();
@@ -816,23 +793,61 @@ describe('EditNorthTransformerModalComponent', () => {
   });
 
   test('should not copy an existing transformer when editing one', async () => {
-    const tester = new EditNorthTransformerModalComponentTester();
+    const tester = new NorthTransformerEditorComponentTester();
     tester.prepareForEdition({ id: 'northTransformerId1', transformer: anyToMqtt, options: {}, source: { type: 'oibus-api' } });
 
     await expect.element(tester.output).toBeVisible();
     await expect.element(tester.copyExisting).not.toBeInTheDocument();
   });
 
-  test('should ask for confirmation before dismissing a modified form', async () => {
-    const tester = new EditNorthTransformerModalComponentTester();
+  test('should tell when the transformer was changed', async () => {
+    const tester = new NorthTransformerEditorComponentTester();
     tester.prepareForCreation();
-    expect(tester.component.canDismiss()).toBe(true);
+    expect(tester.component.isDirty()).toBe(false);
 
     await tester.source.selectOptions('OIAnalytics setpoints');
 
-    const result = tester.component.canDismiss();
-    expect(isObservable(result) && (await firstValueFrom(result))).toBe(false);
-    expect(unsavedChangesConfirmationService.confirmUnsavedChanges).toHaveBeenCalled();
+    expect(tester.component.isDirty()).toBe(true);
+  });
+
+  test('should apply an edited transformer left unchanged as it was', async () => {
+    const tester = new NorthTransformerEditorComponentTester();
+    const transformer: TransformerDTOWithOptions = {
+      id: 'northTransformerId1',
+      transformer: anyToMqtt,
+      options: {},
+      source: { type: 'oibus-api' }
+    };
+    tester.prepareForEdition(transformer);
+
+    await tester.saveButton.click();
+
+    expect(tester.applied).toHaveBeenCalledWith(transformer);
+  });
+
+  test('should open as set up: a new transformer, or the edited one', async () => {
+    const tester = new NorthTransformerEditorComponentTester();
+    const setup = {
+      southConnectors: testData.south.listLight,
+      scanModes: testData.scanMode.list,
+      certificates: testData.certificates.list,
+      transformers: [recordListToMqtt, anyToMqtt],
+      supportedOutputTypes: ['mqtt'],
+      existingTransformers: [],
+      edited: null,
+      preset: { dataSourceType: 'oianalytics-setpoint' as const }
+    };
+    tester.fixture.componentRef.setInput('setup', setup);
+    tester.fixture.detectChanges();
+    await expect.element(tester.topic).toBeVisible();
+
+    const edited = new NorthTransformerEditorComponentTester();
+    edited.fixture.componentRef.setInput('setup', {
+      ...setup,
+      edited: { id: 'northTransformerId1', transformer: anyToMqtt, options: {}, source: { type: 'oibus-api' } }
+    });
+    edited.fixture.detectChanges();
+    expect(edited.component.mode()).toBe('edit');
   });
 
   describe('what the transformer would send', () => {
@@ -844,21 +859,21 @@ describe('EditNorthTransformerModalComponent', () => {
       source: { type: 'south', south, items: [], ...source }
     });
     /** Creates a transformer for all the items of the south, and opens its data */
-    const prepare = async (tester: EditNorthTransformerModalComponentTester, existing: Array<TransformerDTOWithOptions>) => {
+    const prepare = async (tester: NorthTransformerEditorComponentTester, existing: Array<TransformerDTOWithOptions>) => {
       tester.component.existingTransformers.set(existing);
       tester.prepareForSouth();
       await tester.changeData.click();
     };
 
     test('should tell the items it would send, not sent today', async () => {
-      const tester = new EditNorthTransformerModalComponentTester();
+      const tester = new NorthTransformerEditorComponentTester();
       await prepare(tester, []);
 
       await expect.element(tester.impact).toHaveTextContent('2 item(s) will go through this transformer · 2 not sent today');
     });
 
     test('should tell the items keeping a transformer applying first', async () => {
-      const tester = new EditNorthTransformerModalComponentTester();
+      const tester = new NorthTransformerEditorComponentTester();
       await prepare(tester, [southLink('itemLevel', { items: [toItemLight(items[0])] })]);
 
       await expect
@@ -867,7 +882,7 @@ describe('EditNorthTransformerModalComponent', () => {
     });
 
     test('should tell the items it would take over from another transformer', async () => {
-      const tester = new EditNorthTransformerModalComponentTester();
+      const tester = new NorthTransformerEditorComponentTester();
       await prepare(tester, [southLink('southLevel', {})]);
 
       await tester.chosenItems.click();
@@ -881,14 +896,14 @@ describe('EditNorthTransformerModalComponent', () => {
     });
 
     test('should warn when it would send nothing', async () => {
-      const tester = new EditNorthTransformerModalComponentTester();
+      const tester = new NorthTransformerEditorComponentTester();
       await prepare(tester, [southLink('southLevel', {}), southLink('southLevelAgain', {})]);
 
       await expect.element(tester.impact).toMatchTextContent('No item would go through this transformer');
     });
 
     test('should not go on with chosen items without any', async () => {
-      const tester = new EditNorthTransformerModalComponentTester();
+      const tester = new NorthTransformerEditorComponentTester();
       await prepare(tester, []);
       await tester.chosenItems.click();
 

@@ -1,0 +1,173 @@
+@if (context(); as context) {
+  <div class="modal-header">
+    <div>
+      @if (context.south; as south) {
+        <div class="small text-body-secondary" id="source-type">
+          {{ south.type | oIBusSouthTypeEnum }}{{ south.enabled ? '' : ' — ' + ('north.transformers.list.paused' | translate) }}
+        </div>
+      }
+      <h4 class="modal-title" id="source-modal-title">{{ sourceName() }}</h4>
+    </div>
+    <button type="button" class="btn-close" [attr.aria-label]="'common.close' | translate" (click)="cancel()"></button>
+  </div>
+
+  <div class="modal-body">
+    <!-- How many items of the south are sent, and every item with the transformer it goes through -->
+    @if (coverage(); as coverage) {
+      <div class="source-coverage mb-3" id="source-coverage">
+        <span role="status">{{ 'north.transformers.source-modal.coverage' | translate: coverage }}</span>
+        <button
+          type="button"
+          class="btn btn-link btn-sm p-0 ms-2 align-baseline"
+          id="toggle-items"
+          aria-controls="source-items"
+          [attr.aria-expanded]="itemsShown()"
+          (click)="itemsShown.set(!itemsShown())"
+          [translate]="itemsShown() ? 'north.transformers.source-modal.hide-items' : 'north.transformers.source-modal.show-items'"
+        ></button>
+      </div>
+      @if (itemsShown() && context.south && southConnector(); as southConnector) {
+        <div class="mb-3" id="source-items">
+          <oi-north-south-transformers
+            [south]="context.south"
+            [southConnector]="southConnector"
+            [transformers]="northTransformers()"
+            [unusedTransformerIds]="unusedIds()"
+            [canAudit]="context.directSave"
+            (add)="add($event)"
+            (edit)="editItemTransformer($event)"
+            (remove)="remove($event)"
+            (audit)="showAudit($event)"
+            (exclude)="excludeItem($event)"
+            (removeItem)="removeItem($event)"
+          />
+        </div>
+      }
+    }
+
+    <!-- The transformers of the source, the one for all its data first: each opens its editor under it -->
+    <ul class="list-unstyled mb-2" id="source-rules" [attr.aria-label]="'north.transformers.source-modal.rules' | translate">
+      @for (rule of sourceRules(); track rule.transformer.id) {
+        <li class="source-rule" [class.open]="isOpen(rule)">
+          <div class="rule-line">
+            <button
+              type="button"
+              class="rule-toggle"
+              [attr.aria-expanded]="isOpen(rule)"
+              [attr.aria-controls]="isOpen(rule) ? 'transformer-editor' : null"
+              (click)="toggle(rule)"
+            >
+              <span class="rule-kind">{{ kindLabel(rule) }}</span>
+              @if (rule.target) {
+                <span class="rule-target">{{ rule.target }}</span>
+                <span class="fa-solid fa-arrow-right small text-body-secondary" aria-hidden="true"></span>
+              }
+              <span class="fw-medium rule-transformer">{{ name(rule.transformer) }}</span>
+              @if (rule.unused) {
+                <span
+                  class="badge text-bg-warning"
+                  translate="north.transformers.list.never-used"
+                  [title]="'north.transformers.list.unused' | translate"
+                ></span>
+              }
+              <span class="ms-auto fa-solid" [class]="isOpen(rule) ? 'fa-chevron-up' : 'fa-chevron-down'" aria-hidden="true"></span>
+            </button>
+            @if (canAudit(rule.transformer)) {
+              <button
+                type="button"
+                class="btn btn-link show-audit"
+                [attr.aria-label]="'north.transformers.source-modal.audit' | translate: { name: name(rule.transformer) }"
+                (click)="showAudit(rule.transformer)"
+              >
+                <span class="fa-solid fa-clock-rotate-left" aria-hidden="true"></span>
+              </button>
+            }
+            <button
+              type="button"
+              class="btn btn-link remove-rule"
+              [attr.aria-label]="'north.transformers.source-modal.remove' | translate: { name: name(rule.transformer) }"
+              (click)="remove(rule.transformer)"
+            >
+              <span class="fa-solid fa-trash" aria-hidden="true"></span>
+            </button>
+          </div>
+          @if (isOpen(rule) && editorSetup(); as setup) {
+            <oi-north-transformer-editor id="transformer-editor" [setup]="setup" (applied)="apply($event)" (cancelled)="closeEditor()" />
+          }
+          <!-- The items left out of it: each goes through another transformer, or is not sent -->
+          @for (leftOut of rule.leftOut; track leftOut.item.id) {
+            <div class="rule-left-out">
+              <span class="rule-kind" translate="north.transformers.source-modal.kind.left-out"></span>
+              <span class="rule-target">{{ leftOut.item.name }}</span>
+              @if (leftOut.routedTo; as routedTo) {
+                <span class="routing-chip routing-sent">{{ name(routedTo) }}</span>
+              } @else {
+                <span class="routing-chip routing-dropped" translate="north.transformers.source-modal.not-sent"></span>
+              }
+              <button
+                type="button"
+                class="btn btn-link btn-sm p-0 ms-auto include-item"
+                [attr.aria-label]="
+                  'north.transformers.source-modal.send-again-label'
+                    | translate: { item: leftOut.item.name, transformer: name(rule.transformer) }
+                "
+                (click)="includeItem(rule.transformer, leftOut.item)"
+                translate="north.transformers.source-modal.send-again"
+              ></button>
+            </div>
+          }
+        </li>
+      }
+      @if (openId() === newRule && editorSetup(); as setup) {
+        <li class="source-rule open" id="new-rule">
+          <div class="rule-line">
+            <span class="rule-toggle fw-medium" translate="north.transformers.source-modal.new-rule"></span>
+          </div>
+          <oi-north-transformer-editor id="transformer-editor" [setup]="setup" (applied)="apply($event)" (cancelled)="closeEditor()" />
+        </li>
+      }
+    </ul>
+
+    @if (openId() !== newRule) {
+      @if (!sourceRules().length) {
+        <p class="text-body-secondary small mb-2" id="no-rule" translate="north.transformers.source-modal.none"></p>
+      }
+      <div class="d-flex flex-wrap gap-3">
+        @if (!allDataHandled()) {
+          <button
+            type="button"
+            class="btn btn-link btn-sm px-0"
+            id="add-for-all-data"
+            (click)="addForAllData()"
+            translate="north.transformers.source-modal.add-for-all-data"
+          ></button>
+        }
+        @if (context.dataSourceType !== 'oianalytics-setpoint') {
+          <button type="button" class="btn btn-link btn-sm px-0" id="add-exception" (click)="addException()">
+            <span class="fa-solid fa-plus me-1" aria-hidden="true"></span
+            ><span translate="north.transformers.source-modal.add-exception"></span>
+          </button>
+        }
+      </div>
+    }
+  </div>
+
+  <div class="modal-footer">
+    @if (rules().length) {
+      <button
+        type="button"
+        class="btn btn-link text-danger px-0 me-auto"
+        id="stop-sending"
+        (click)="stopSending()"
+        translate="north.transformers.source-modal.stop-sending"
+      ></button>
+    }
+    <div class="btn-group">
+      <button type="button" class="btn btn-cancel" id="cancel-button" (click)="cancel()" translate="common.cancel"></button>
+      <button type="button" class="btn btn-primary" id="save-button" (click)="save()">
+        <span class="fa-solid me-1" [class]="context.directSave ? 'fa-floppy-disk' : 'fa-check'" aria-hidden="true"></span
+        ><span [translate]="context.directSave ? 'common.save' : 'common.ok'"></span>
+      </button>
+    </div>
+  </div>
+}

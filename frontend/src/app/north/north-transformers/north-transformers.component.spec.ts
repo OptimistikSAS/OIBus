@@ -1,4 +1,3 @@
-import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { of, throwError } from 'rxjs';
@@ -16,12 +15,11 @@ import { createMock, MockObject } from '../../../test/vitest-create-mock';
 import { EngineService } from '../../services/engine.service';
 import { NorthConnectorService } from '../../services/north-connector.service';
 import { SouthConnectorService } from '../../services/south-connector.service';
-import { AuditHistoryModalComponent } from '../../shared/audit-history-modal/audit-history-modal.component';
-import { ConfirmationService } from '../../shared/confirmation.service';
 import { MockModalService, provideModalTesting } from '../../shared/mock-modal.service.testing';
 import { NotificationService } from '../../shared/notification.service';
-import { EditNorthTransformerModalComponent } from './edit-north-transformer-modal/edit-north-transformer-modal.component';
+import { NorthSourceModalComponent } from './north-source-modal/north-source-modal.component';
 import { NorthTransformersComponent } from './north-transformers.component';
+import { TransformerChanges } from './transformer-routing';
 
 const [, , south3] = testData.south.listLight;
 const customTransformer = testData.north.list[0].transformers[0].transformer;
@@ -55,7 +53,6 @@ class NorthTransformersComponentTester {
   readonly noSource = this.root.getByCss('#no-source');
   readonly notSentToggle = this.root.getByCss('#not-sent-toggle');
   readonly notSent = this.root.getByRole('list', { name: 'Not sent to this North' }).getByRole('listitem');
-  readonly exceptions = this.root.getByCss('tr.source-exception');
   readonly emitted: Array<Array<TransformerDTOWithOptions> | null> = [];
 
   constructor(
@@ -76,12 +73,6 @@ class NorthTransformersComponentTester {
     return this.sources.filter({ hasText: name });
   }
 
-  /** Opens the menu of the other actions on a source, then one of them */
-  async menuAction(sourceName: string, action: string) {
-    await this.root.getByRole('button', { name: `Other actions on ${sourceName}` }).click();
-    await page.getByRole('button', { name: action }).click();
-  }
-
   notSentSource(name: string) {
     return this.notSent.filter({ hasText: name });
   }
@@ -97,19 +88,14 @@ describe('NorthTransformersComponent', () => {
   let southConnectorService: MockObject<SouthConnectorService>;
   let notificationService: MockObject<NotificationService>;
   let engineService: MockObject<EngineService>;
-  let confirmationService: MockObject<ConfirmationService>;
-  let modalService: MockModalService<EditNorthTransformerModalComponent | AuditHistoryModalComponent>;
+  let modalService: MockModalService<NorthSourceModalComponent>;
   let northConnector: NorthConnectorDTO;
   let newTransformer: TransformerDTOWithOptions;
 
-  function createFakeTransformerModal() {
-    return createMock(EditNorthTransformerModalComponent, { directSave: signal(true), existingTransformers: signal([]) });
-  }
-
-  /** The transformer modal, closed with the given transformer */
-  function mockTransformerModal(transformer: TransformerDTOWithOptions) {
-    const fakeModal = createFakeTransformerModal();
-    modalService.mockClosedModal(fakeModal, transformer);
+  /** The modal of a source, closed with the given changes */
+  function mockSourceModal(changes: TransformerChanges) {
+    const fakeModal = createMock(NorthSourceModalComponent);
+    modalService.mockClosedModal(fakeModal, changes);
     return fakeModal;
   }
 
@@ -117,8 +103,6 @@ describe('NorthTransformersComponent', () => {
     northConnectorService = createMock(NorthConnectorService);
     southConnectorService = createMock(SouthConnectorService);
     notificationService = createMock(NotificationService);
-    confirmationService = createMock(ConfirmationService);
-    confirmationService.confirm.mockReturnValue(of(undefined));
     southConnectorService.list.mockReturnValue(of(testData.south.listLight));
     southConnectorService.findById.mockImplementation(southId => of(testData.south.list.find(south => south.id === southId)!));
     northConnectorService.addOrEditTransformer.mockImplementation((_northId, transformer) => of(transformer));
@@ -152,14 +136,13 @@ describe('NorthTransformersComponent', () => {
         { provide: SouthConnectorService, useValue: southConnectorService },
         { provide: NorthConnectorService, useValue: northConnectorService },
         { provide: NotificationService, useValue: notificationService },
-        { provide: ConfirmationService, useValue: confirmationService },
         { provide: EngineService, useValue: engineService }
       ]
     });
     modalService = TestBed.inject(MockModalService);
   });
 
-  test('should list the sources sending data, with how much of it, the transformer and the exceptions', async () => {
+  test('should list the sources sending data, with how much of it, the transformers and the exceptions', async () => {
     const tester = new NorthTransformersComponentTester(northConnector, true);
 
     await expect.element(tester.root.getByText('Data sources', { exact: true })).toBeVisible();
@@ -167,11 +150,11 @@ describe('NorthTransformersComponent', () => {
     // only one of the two items of South 1 has a transformer: its items are loaded to tell it
     await expect
       .element(tester.source('South 1'))
-      .toMatchTextContent(/South 1\s*Folder scanner\s*1 of 2 items\s*Choose a transformer\s*1 exception\(s\)/);
+      .toMatchTextContent(/South 1\s*Folder scanner\s*1 of 2 items\s*Only exceptions\s*· 1 exception\(s\)/);
     expect(southConnectorService.findById).toHaveBeenCalledTimes(1);
     expect(southConnectorService.findById).toHaveBeenCalledWith('southId1');
-    await expect.element(tester.source('South 2')).toMatchTextContent(/South 2\s*Disabled.*All items\s*my transformer 3\s*—/);
-    await expect.element(tester.source('OIBus API')).toMatchTextContent(/Some data sources\s*Choose a transformer\s*1 exception\(s\)/);
+    await expect.element(tester.source('South 2')).toMatchTextContent(/South 2\s*Disabled.*All items\s*my transformer 3$/);
+    await expect.element(tester.source('OIBus API')).toMatchTextContent(/Some data sources\s*Only exceptions\s*· 1 exception\(s\)/);
   });
 
   test('should fold the sources not sent, each sent through the transformer suggested', async () => {
@@ -254,7 +237,7 @@ describe('NorthTransformersComponent', () => {
     source.items.push(toItemLight(testData.south.list[0].items[1]));
     const tester = new NorthTransformersComponentTester(northConnector, true);
 
-    await expect.element(tester.source('South 1')).toMatchTextContent(/All items\s*Choose a transformer\s*1 exception\(s\)/);
+    await expect.element(tester.source('South 1')).toMatchTextContent(/All items\s*Only exceptions\s*· 1 exception\(s\)/);
   });
 
   test('should show a south with transformers sending none of its items', async () => {
@@ -275,258 +258,100 @@ describe('NorthTransformersComponent', () => {
     await expect.element(tester.sources).toHaveLength(0);
   });
 
-  test('should unfold the exceptions of a source under it', async () => {
-    const tester = new NorthTransformersComponentTester(northConnector, true);
-    const toggle = tester.source('South 1').getByRole('button', { name: '1 exception(s)' });
-    await expect.element(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect.element(tester.exceptions).toHaveLength(0);
-
-    await toggle.click();
-    await expect.element(toggle).toHaveAttribute('aria-expanded', 'true');
-    await expect.element(tester.exceptions).toHaveLength(1);
-    await expect.element(tester.exceptions).toMatchTextContent(/Items\s*item1\s*my transformer 1/);
-
-    await tester.source('OIBus API').getByRole('button', { name: '1 exception(s)' }).click();
-    await expect.element(tester.exceptions.nth(1)).toMatchTextContent(/Data source\s*dataSourceId1\s*my transformer 2/);
-
-    await toggle.click();
-    await expect.element(tester.exceptions).toHaveLength(1);
-  });
-
-  test('should tell where an item left out goes, and offer to remove the transformer for all the data', async () => {
+  test('should count the items left out as exceptions', async () => {
     const south2Transformer = northConnector.transformers[2];
     if (south2Transformer.source.type !== 'south') throw new Error('Expected a south source');
     south2Transformer.source.excludedItems = [toItemLight(testData.south.list[1].items[0])];
     const tester = new NorthTransformersComponentTester(northConnector, true);
 
-    await tester.source('South 2').getByRole('button', { name: '1 exception(s)' }).click();
-
-    await expect.element(tester.exceptions).toMatchTextContent(/Item\s*item3\s*Not sent\s*Left out of my transformer 3/);
-    await tester.menuAction('South 2', 'Remove my transformer 3, for all the data');
-    expect(confirmationService.confirm).toHaveBeenCalledWith({
-      messageKey: 'north.transformers.list.confirm-remove',
-      interpolateParams: { transformer: 'my transformer 3' },
-      danger: true
-    });
-    expect(northConnectorService.removeTransformer).toHaveBeenCalledWith('northId1', 'northTransformerId3');
+    await expect.element(tester.source('South 2')).toMatchTextContent(/my transformer 3\s*· 1 exception\(s\)/);
   });
 
-  test('should show every item of a south with the transformer it goes through', async () => {
+  test('should open the modal of a source from its name or its button', async () => {
+    const fakeModal = createMock(NorthSourceModalComponent);
+    modalService.mockDismissedModal(fakeModal);
     const tester = new NorthTransformersComponentTester(northConnector, true);
 
-    await tester.menuAction('South 1', 'Show the groups and items');
-    await expect.element(tester.root.getByCss('oi-north-south-transformers')).toBeVisible();
+    await tester.source('South 2').getByRole('button', { name: 'South 2' }).click();
 
-    await tester.menuAction('South 1', 'Hide the groups and items');
-    await expect.element(tester.root.getByCss('oi-north-south-transformers')).not.toBeInTheDocument();
+    expect(fakeModal.prepare).toHaveBeenCalledWith({
+      dataSourceType: 'south',
+      south: testData.south.listLight[1],
+      northTransformers: northConnector.transformers,
+      southConnectors: testData.south.listLight,
+      scanModes: testData.scanMode.list,
+      certificates: testData.certificates.list,
+      transformers: [customTransformer, recordListToFile],
+      supportedOutputTypes: testData.north.manifest.types,
+      directSave: true,
+      send: false
+    });
+
+    await tester.root.getByRole('button', { name: 'Edit the transformers of OIBus API data source' }).click();
+    expect(fakeModal.prepare.mock.lastCall![0]).toEqual(expect.objectContaining({ dataSourceType: 'oibus-api', south: null }));
+    expect(tester.emitted).toEqual([]);
+  });
+
+  test('should send a source not sent yet, with a transformer for all its data', async () => {
+    const fakeModal = createMock(NorthSourceModalComponent);
+    modalService.mockDismissedModal(fakeModal);
+    const tester = new NorthTransformersComponentTester(northConnector, false);
+    await tester.notSentToggle.click();
+
+    await tester.root.getByRole('button', { name: 'Send South 3 to this North' }).click();
+
+    expect(fakeModal.prepare.mock.lastCall![0]).toEqual(expect.objectContaining({ south: south3, directSave: false, send: true }));
   });
 
   describe('in memory', () => {
-    test('should change a transformer from its name, keeping its place in the list', async () => {
+    test('should apply the changes of a source, an edited transformer keeping its place in the list', async () => {
       const [itemTransformer, apiTransformer, south2Transformer] = northConnector.transformers;
       const edited = { ...south2Transformer, options: { changed: true } };
-      const fakeModal = mockTransformerModal(edited);
-      const tester = new NorthTransformersComponentTester(null, false);
-      tester.fixture.componentInstance.transformersWithOptions.set(northConnector.transformers);
+      mockSourceModal({ saved: [edited, newTransformer], removed: [itemTransformer] });
+      const tester = new NorthTransformersComponentTester(northConnector, false);
 
-      await tester.root.getByRole('button', { name: 'Change the transformer my transformer 3' }).click();
+      await tester.root.getByRole('button', { name: 'Edit the transformers of South 2' }).click();
 
-      expect(fakeModal.directSave()).toBe(false);
-      expect(fakeModal.existingTransformers()).toEqual(northConnector.transformers);
-      expect(fakeModal.prepareForEdition).toHaveBeenCalledWith(
-        testData.south.listLight,
-        testData.scanMode.list,
-        testData.certificates.list,
-        [customTransformer, recordListToFile],
-        testData.north.manifest.types,
-        south2Transformer
-      );
-      expect(tester.emitted.at(-1)).toEqual([itemTransformer, apiTransformer, edited]);
+      expect(tester.emitted.at(-1)).toEqual([apiTransformer, edited, newTransformer]);
       expect(northConnectorService.addOrEditTransformer).not.toHaveBeenCalled();
-    });
-
-    test('should change an exception from its line', async () => {
-      const fakeModal = mockTransformerModal(northConnector.transformers[1]);
-      const tester = new NorthTransformersComponentTester(northConnector, false);
-      await tester.source('OIBus API').getByRole('button', { name: '1 exception(s)' }).click();
-
-      await tester.root.getByRole('button', { name: 'Change the exception for dataSourceId1' }).click();
-
-      expect(fakeModal.prepareForEdition.mock.lastCall![5]).toEqual(northConnector.transformers[1]);
-    });
-
-    test('should add an exception, first choosing its data', async () => {
-      const fakeModal = createFakeTransformerModal();
-      modalService.mockDismissedModal(fakeModal);
-      const tester = new NorthTransformersComponentTester(northConnector, false);
-
-      await tester.root.getByRole('button', { name: 'Add an exception to OIBus API data source' }).click();
-      expect(fakeModal.prepareForCreation.mock.lastCall![5]).toEqual({ dataSourceType: 'oibus-api', selection: 'data-source' });
-
-      // South 1 has no group: its items are chosen
-      await tester.root.getByRole('button', { name: 'Add an exception to South 1' }).click();
-      expect(fakeModal.prepareForCreation.mock.lastCall![5]).toEqual({
-        dataSourceType: 'south',
-        south: testData.south.listLight[0],
-        selection: 'items'
-      });
-      // the setpoints have no exception
-      await expect.element(tester.root.getByRole('button', { name: 'Add an exception to OIAnalytics setpoints' })).not.toBeInTheDocument();
-      expect(tester.emitted).toEqual([]);
-    });
-
-    test('should add items to the transformer handling items the same way, instead of adding a transformer', async () => {
-      const [itemTransformer, apiTransformer, south2Transformer] = northConnector.transformers;
-      if (itemTransformer.source.type !== 'south') throw new Error('Expected a south source');
-      const item2 = toItemLight(testData.south.list[0].items[1]);
-      mockTransformerModal({ ...itemTransformer, id: 'temp_2', source: { ...itemTransformer.source, items: [item2] } });
-      const tester = new NorthTransformersComponentTester(northConnector, false);
-
-      await tester.root.getByRole('button', { name: 'Add an exception to South 1' }).click();
-
-      expect(tester.emitted.at(-1)).toEqual([
-        { ...itemTransformer, source: { ...itemTransformer.source, items: [...itemTransformer.source.items, item2] } },
-        apiTransformer,
-        south2Transformer
-      ]);
-    });
-
-    test('should remove an exception without confirmation, and send an item left out again', async () => {
-      const south2Transformer = northConnector.transformers[2];
-      if (south2Transformer.source.type !== 'south') throw new Error('Expected a south source');
-      south2Transformer.source.excludedItems = [toItemLight(testData.south.list[1].items[0])];
-      const tester = new NorthTransformersComponentTester(northConnector, false);
-      await tester.source('South 1').getByRole('button', { name: '1 exception(s)' }).click();
-      await tester.source('South 2').getByRole('button', { name: '1 exception(s)' }).click();
-
-      await tester.root.getByRole('button', { name: 'Remove the exception for item1' }).click();
-      expect(confirmationService.confirm).not.toHaveBeenCalled();
-      expect(tester.emittedIds).toEqual(['northTransformerId2', 'northTransformerId3']);
-
-      await tester.root.getByRole('button', { name: 'Send item3 through my transformer 3 again' }).click();
-      expect(tester.emitted.at(-1)![1]).toEqual({ ...south2Transformer, source: { ...south2Transformer.source, excludedItems: [] } });
-    });
-
-    test('should send a source not sent yet', async () => {
-      const fakeModal = mockTransformerModal(newTransformer);
-      const tester = new NorthTransformersComponentTester(northConnector, false);
-      await tester.notSentToggle.click();
-
-      await tester.root.getByRole('button', { name: 'Send OIAnalytics setpoints to this North' }).click();
-
-      expect(fakeModal.directSave()).toBe(false);
-      expect(fakeModal.existingTransformers()).toEqual(northConnector.transformers);
-      expect(fakeModal.prepareForCreation).toHaveBeenCalledWith(
-        testData.south.listLight,
-        testData.scanMode.list,
-        testData.certificates.list,
-        [customTransformer, recordListToFile],
-        testData.north.manifest.types,
-        { dataSourceType: 'oianalytics-setpoint', south: undefined }
-      );
-      expect(tester.emittedIds).toEqual(['northTransformerId1', 'northTransformerId2', 'northTransformerId3', 'temp_1']);
       await expect.element(tester.source('OIAnalytics setpoints')).toBeVisible();
     });
 
-    test('should choose the transformer for all the data of a source sending only exceptions', async () => {
-      const fakeModal = createFakeTransformerModal();
-      modalService.mockDismissedModal(fakeModal);
+    test('should do nothing when nothing changed', async () => {
+      mockSourceModal({ saved: [], removed: [] });
       const tester = new NorthTransformersComponentTester(northConnector, false);
 
-      await tester.root.getByRole('button', { name: 'Choose the transformer for all the data of South 1' }).click();
+      await tester.root.getByRole('button', { name: 'Edit the transformers of South 2' }).click();
 
-      expect(fakeModal.prepareForCreation.mock.lastCall![5]).toEqual({ dataSourceType: 'south', south: testData.south.listLight[0] });
-    });
-
-    test('should send a south with its south', async () => {
-      const fakeModal = createFakeTransformerModal();
-      modalService.mockDismissedModal(fakeModal);
-      const tester = new NorthTransformersComponentTester(northConnector, false);
-      await tester.notSentToggle.click();
-
-      await tester.root.getByRole('button', { name: 'Send South 3 to this North' }).click();
-
-      expect(fakeModal.prepareForCreation.mock.lastCall![5]).toEqual({ dataSourceType: 'south', south: south3 });
       expect(tester.emitted).toEqual([]);
     });
   });
 
   describe('saved directly', () => {
-    test('should save a transformer changed', async () => {
-      const south2Transformer = northConnector.transformers[2];
-      mockTransformerModal(south2Transformer);
+    test('should save the changes of a source, the new transformers getting their id', async () => {
+      const [itemTransformer, , south2Transformer] = northConnector.transformers;
+      mockSourceModal({ saved: [south2Transformer, newTransformer], removed: [itemTransformer] });
       const tester = new NorthTransformersComponentTester(northConnector, true);
 
-      await tester.root.getByRole('button', { name: 'Change the transformer my transformer 3' }).click();
+      await tester.root.getByRole('button', { name: 'Edit the transformers of South 2' }).click();
 
+      expect(northConnectorService.removeTransformer).toHaveBeenCalledWith('northId1', 'northTransformerId1');
       expect(northConnectorService.addOrEditTransformer).toHaveBeenCalledWith('northId1', south2Transformer);
+      expect(northConnectorService.addOrEditTransformer).toHaveBeenCalledWith('northId1', { ...newTransformer, id: '' });
       expect(notificationService.success).toHaveBeenCalledWith('north.transformers.saved');
+      // the page reloads the North
       expect(tester.emitted).toHaveLength(1);
     });
 
     test('should reload the North when saving fails', async () => {
       northConnectorService.addOrEditTransformer.mockReturnValue(throwError(() => new Error('invalid')));
-      mockTransformerModal(northConnector.transformers[2]);
+      mockSourceModal({ saved: [northConnector.transformers[2]], removed: [] });
       const tester = new NorthTransformersComponentTester(northConnector, true);
 
-      await tester.root.getByRole('button', { name: 'Change the transformer my transformer 3' }).click();
+      await tester.root.getByRole('button', { name: 'Edit the transformers of South 2' }).click();
 
       expect(notificationService.success).not.toHaveBeenCalled();
       expect(tester.emitted).toHaveLength(1);
-    });
-
-    test('should send a source not sent yet', async () => {
-      mockTransformerModal(newTransformer);
-      const tester = new NorthTransformersComponentTester(northConnector, true);
-      await tester.notSentToggle.click();
-
-      await tester.root.getByRole('button', { name: 'Send OIAnalytics setpoints to this North' }).click();
-
-      expect(northConnectorService.addOrEditTransformer).toHaveBeenCalledWith('northId1', { ...newTransformer, id: '' });
-      expect(notificationService.success).toHaveBeenCalledWith('north.transformers.added');
-    });
-
-    test('should remove an exception once confirmed', async () => {
-      const tester = new NorthTransformersComponentTester(northConnector, true);
-      await tester.source('South 1').getByRole('button', { name: '1 exception(s)' }).click();
-
-      await tester.root.getByRole('button', { name: 'Remove the exception for item1' }).click();
-
-      expect(confirmationService.confirm).toHaveBeenCalledWith({
-        messageKey: 'north.transformers.list.confirm-remove',
-        interpolateParams: { transformer: 'my transformer 1' },
-        danger: true
-      });
-      expect(northConnectorService.removeTransformer).toHaveBeenCalledWith('northId1', 'northTransformerId1');
-      expect(notificationService.success).toHaveBeenCalledWith('north.transformers.removed');
-    });
-
-    test('should stop sending a source once confirmed, removing all its transformers', async () => {
-      confirmationService.confirm.mockReturnValue(of());
-      const tester = new NorthTransformersComponentTester(northConnector, true);
-
-      await tester.menuAction('South 1', 'Stop sending this source');
-      expect(confirmationService.confirm).toHaveBeenCalledWith({
-        messageKey: 'north.transformers.list.confirm-stop',
-        interpolateParams: { name: 'South 1', count: '1' },
-        danger: true
-      });
-      // not confirmed
-      expect(northConnectorService.removeTransformer).not.toHaveBeenCalled();
-
-      confirmationService.confirm.mockReturnValue(of(undefined));
-      await tester.menuAction('South 1', 'Stop sending this source');
-      expect(northConnectorService.removeTransformer).toHaveBeenCalledWith('northId1', 'northTransformerId1');
-    });
-
-    test('should show the history of the transformer for all the data', async () => {
-      const fakeModal = createMock(AuditHistoryModalComponent);
-      modalService.mockOpenModal(fakeModal, of());
-      const tester = new NorthTransformersComponentTester(northConnector, true);
-
-      await tester.menuAction('South 2', 'Audit trail');
-
-      expect(fakeModal.prepare).toHaveBeenCalledWith('north_transformer', 'northTransformerId3');
     });
   });
 });

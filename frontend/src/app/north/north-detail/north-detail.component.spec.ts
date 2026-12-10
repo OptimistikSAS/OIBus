@@ -32,6 +32,7 @@ import { ServerTrustModalComponent } from '../../shared/server-trust/server-trus
 import { TestConnectionResultModalComponent } from '../../shared/test-connection-result-modal/test-connection-result-modal.component';
 import { emptyPage } from '../../shared/utils/page.utils';
 import { NorthEditorService } from '../north-editor.service';
+import { NorthSourceModalComponent } from '../north-transformers/north-source-modal/north-source-modal.component';
 import { NorthDetailComponent } from './north-detail.component';
 
 const manifest: NorthConnectorManifest = {
@@ -100,7 +101,9 @@ describe('NorthDetailComponent', () => {
   let northConnectorService: MockObject<NorthConnectorService>;
   let notificationService: MockObject<NotificationService>;
   let northEditor: MockObject<NorthEditorService>;
-  let modalService: MockModalService<AuditHistoryModalComponent | TestConnectionResultModalComponent | ServerTrustModalComponent>;
+  let modalService: MockModalService<
+    AuditHistoryModalComponent | TestConnectionResultModalComponent | ServerTrustModalComponent | NorthSourceModalComponent
+  >;
   let northConnector: NorthConnectorDTO;
 
   beforeEach(() => {
@@ -299,11 +302,10 @@ describe('NorthDetailComponent', () => {
     northConnectorService.findById.mockReturnValue(of({ ...northConnector, transformers: [] }));
     northConnectorService.removeTransformer.mockReturnValue(of(undefined));
     const apiTransformers = northConnector.transformers.filter(transformer => transformer.source.type === 'oibus-api');
-    (TestBed.inject(ConfirmationService) as MockObject<ConfirmationService>).confirm.mockReturnValue(of(undefined));
+    modalService.mockClosedModal(createMock(NorthSourceModalComponent), { saved: [], removed: apiTransformers });
 
     // no longer sending the OIBus API makes the detail page reload the connector
-    await tester.root.getByRole('button', { name: 'Other actions on OIBus API data source' }).click();
-    await page.getByRole('button', { name: 'Stop sending this source' }).click();
+    await tester.root.getByRole('button', { name: 'Edit the transformers of OIBus API data source' }).click();
 
     expect(northConnectorService.removeTransformer).toHaveBeenCalledWith(northConnector.id, apiTransformers[0].id);
     await expect.element(tester.dataSources).toHaveLength(0);

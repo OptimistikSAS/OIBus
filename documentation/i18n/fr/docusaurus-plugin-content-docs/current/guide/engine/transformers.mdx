@@ -21,23 +21,30 @@ toutes le sont (**Tous les items**), dans une étiquette verte détourée quand 
 sources de données de l'API OIBus, le sont, dans une étiquette grise quand aucune ne l'est. Recherchez une source par son
 nom, ou n'affichez que les sources dont les données sont toutes, ou en partie, envoyées.
 
-Chaque source montre le transformateur par lequel passent ses données : cliquez dessus pour le modifier. Une source
-n'envoyant qu'une partie de ses données propose **Choisir un transformateur** pour toutes. Ses **exceptions** — un
-groupe, des items ou une source de données de l'API OIBus passant par un autre transformateur, et les items exclus d'un
-transformateur — sont comptées à côté : cliquez sur ce nombre pour les déplier sous la source. De là, cliquez sur le
-transformateur d'une exception pour le modifier, supprimez l'exception, ou envoyez à nouveau un item exclu par son
+Chaque source montre les transformateurs par lesquels passent ses données — celui de toutes ses données, puis le nombre
+d'**exceptions** : un groupe, des items ou une source de données de l'API OIBus passant par un autre transformateur, et
+les items exclus d'un transformateur. Cliquez sur une source pour ouvrir sa modale, où ses transformateurs se modifient.
+
+### La modale d'une source {#the-modal-of-a-source}
+
+Pour un connecteur South, la modale indique combien de ses items sont envoyés ; **Voir chaque item** liste chaque groupe
+et item avec le transformateur par lequel passent ses données (de là, ajoutez un transformateur à un groupe ou à un item,
+ou excluez un item du transformateur dont il hérite). Viennent ensuite les transformateurs de la source, celui de toutes
+ses données en premier, chacun avec ce qu'il traite : cliquez sur l'un d'eux pour le modifier, son
+[éditeur](#configuring-a-transformer) se dépliant en dessous. Chacun affiche aussi sa piste d'audit, une fois enregistré,
+et se supprime avec sa corbeille. Les items exclus d'un transformateur sont listés sous lui, chacun avec le
+transformateur par lequel il passe à la place, ou **Non envoyé** : **Envoyer à nouveau** le fait passer à nouveau par le
 transformateur. Un transformateur jamais utilisé, un autre s'appliquant d'abord aux mêmes données, est marqué **Jamais
 utilisé**.
 
-- **+** ajoute une exception à la source : la modale s'ouvre sur ses données, pour choisir le groupe, les items ou la
-  source de données.
-- **⋯** affiche chaque groupe et item d'un connecteur South, chacun avec le transformateur par lequel passent ses données
-  (de là, ajoutez un transformateur à un groupe ou à un item, ou excluez un item du transformateur dont il hérite),
-  affiche la piste d'audit du transformateur, supprime le transformateur de toutes les données en gardant les exceptions, ou
-  arrête d'envoyer la source, en supprimant tous ses transformateurs.
+- **Choisir un transformateur pour toutes les données** ajoute un transformateur pour toutes les données d'une source
+  n'en envoyant qu'une partie.
+- **Ajouter une exception** ajoute un transformateur pour une partie des données, choisie d'abord : un groupe, des items
+  ou une source de données de l'API OIBus.
+- **Arrêter d'envoyer cette source** supprime tous ses transformateurs.
 
-Sur la page de détail d'un connecteur North, chaque modification est enregistrée aussitôt, une suppression une fois
-confirmée. Sur sa page d'édition, les modifications sont enregistrées avec le connecteur North.
+Rien n'est enregistré avant la modale : sur la page de détail d'un connecteur North, **Enregistrer** enregistre aussitôt
+les modifications ; sur sa page d'édition, **OK** les garde, pour les enregistrer avec le connecteur North.
 
 Les sources pas encore envoyées sont repliées sous la liste, chacune avec le transformateur suggéré pour ses données :
 **Envoyer** ouvre la modale avec celui-ci. L'API OIBus n'est listée que lorsque les
@@ -49,10 +56,10 @@ des consignes.
 
 ## Configurer un transformateur {#configuring-a-transformer}
 
-La modale a deux étapes, sous la source et le titre : **Données**, puis **Transformateur**. Ouverte depuis le
-transformateur d'une source, ou avec **Envoyer**, elle s'ouvre sur le transformateur, pour toutes les données de la
-source ; **Modifier** revient aux données. Ouverte pour ajouter une exception, elle commence par les données, sans
-**Tous les items**.
+Un transformateur se modifie sous lui, dans la [modale de sa source](#the-modal-of-a-source), en deux étapes :
+**Données**, puis **Transformateur**. Un transformateur, ou un nouveau pour toutes les données de la source, s'ouvre sur
+le transformateur ; **Modifier** revient aux données. Une exception commence par les données, sans **Tous les items**.
+**Terminé** applique le transformateur à la source, enregistré avec la modale.
 
 ### 1 — Données {#1--data}
 

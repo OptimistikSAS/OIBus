@@ -1,12 +1,10 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, forwardRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, forwardRef, inject, input, OnInit, output, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, FormsModule, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
-import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ValidationErrorsComponent } from 'ngx-valdemort';
-import { Observable } from 'rxjs';
 
 import { CertificateDTO } from '@oibus/shared/api/certificate.model';
 import { ScanModeDTO } from '@oibus/shared/api/scan-mode.model';
@@ -38,10 +36,8 @@ import { ValErrorDelayDirective } from '../../../shared/form/val-error-delay.dir
 import { ModalStepsComponent } from '../../../shared/modal-steps/modal-steps.component';
 import { submitsOnEnter } from '../../../shared/modal-steps/wizard-steps';
 import { OIBusSouthTypeEnumPipe } from '../../../shared/oibus-south-type-enum.pipe';
-import { ObservableState, SaveButtonComponent } from '../../../shared/save-button/save-button.component';
 import { ItemChecklistComponent } from '../../../shared/transformer/item-checklist/item-checklist.component';
 import { SelectExistingTransformerComponent } from '../../../shared/transformer/select-existing-transformer/select-existing-transformer.component';
-import { UnsavedChangesConfirmationService } from '../../../shared/unsaved-changes-confirmation.service';
 import { getAssociatedInputType, isTransformerApplicable } from '../../../shared/utils/utils';
 import { formatTransformerSource, transformerName } from '../../north-summary';
 import { findDefaultTransformer, resolveItemRouting, RoutedTransformer } from '../transformer-routing';
@@ -61,7 +57,22 @@ export interface TransformerSourcePreset {
   selection?: 'group' | 'items' | 'data-source';
 }
 
-/** The steps of the modal: the data the transformer handles, then the transformer */
+/** What the editor of a transformer is opened with: the transformer edited, or the source of a new one */
+export interface TransformerEditorSetup {
+  southConnectors: Array<SouthConnectorLightDTO>;
+  scanModes: Array<ScanModeDTO>;
+  certificates: Array<CertificateDTO>;
+  transformers: Array<TransformerDTO>;
+  supportedOutputTypes: Array<string>;
+  /** The transformers of the North, to tell what the edited one would send */
+  existingTransformers: Array<TransformerDTOWithOptions>;
+  /** The transformer edited, `null` for a new one */
+  edited: TransformerDTOWithOptions | null;
+  /** For a new transformer, its source and what of its data to choose */
+  preset: TransformerSourcePreset | null;
+}
+
+/** The steps of the editor: the data the transformer handles, then the transformer */
 export type TransformerModalStep = 'data' | 'transformer';
 
 /** A transformer as summed up to count what changed since it was saved: its source and the transformer, and its options */
@@ -113,16 +124,19 @@ interface TransformerSourceOption {
   south: SouthConnectorLightDTO | null;
 }
 
+/**
+ * The editor of a transformer of a North, in two steps: the data it handles, then the transformer and its options, tried
+ * out beside them. It is shown under the transformer in the modal of its source, which saves the transformers of the source.
+ */
 @Component({
-  selector: 'oi-edit-north-transformer-modal',
-  templateUrl: './edit-north-transformer-modal.component.html',
-  styleUrls: ['./edit-north-transformer-modal.component.scss', '../routing-rows.scss'],
+  selector: 'oi-north-transformer-editor',
+  templateUrl: './north-transformer-editor.component.html',
+  styleUrls: ['./north-transformer-editor.component.scss', '../routing-rows.scss'],
   imports: [
     ReactiveFormsModule,
     RequiredFieldDirective,
     FormsModule,
     TranslateDirective,
-    SaveButtonComponent,
     TranslatePipe,
     OIBusObjectFormControlComponent,
     OIBusSouthTypeEnumPipe,
@@ -139,20 +153,22 @@ interface TransformerSourceOption {
   viewProviders: [
     {
       provide: OIBUS_FORM_MODE,
-      useFactory: (component: EditNorthTransformerModalComponent) => () => component.mode(),
-      deps: [forwardRef(() => EditNorthTransformerModalComponent)]
+      useFactory: (component: NorthTransformerEditorComponent) => () => component.mode(),
+      deps: [forwardRef(() => NorthTransformerEditorComponent)]
     }
   ]
 })
-export class EditNorthTransformerModalComponent {
-  private readonly modal = inject(NgbActiveModal);
+export class NorthTransformerEditorComponent implements OnInit {
   private readonly fb = inject(NonNullableFormBuilder);
-  private readonly unsavedChangesConfirmation = inject(UnsavedChangesConfirmationService);
   private readonly southConnectorService = inject(SouthConnectorService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly translateService = inject(TranslateService);
 
-  readonly state = new ObservableState();
+  /** What the editor is opened with: see `TransformerEditorSetup` */
+  readonly setup = input<TransformerEditorSetup | null>(null);
+  /** Emits the transformer once its data is chosen and its options are valid */
+  readonly applied = output<TransformerDTOWithOptions>();
+  readonly cancelled = output<void>();
   readonly mode = signal<'create' | 'edit'>('create');
   readonly steps: ReadonlyArray<TransformerModalStep> = ['data', 'transformer'];
   /** The data step is shown first only when the data is to be chosen: a new transformer for all the data starts on the transformer */
@@ -161,8 +177,6 @@ export class EditNorthTransformerModalComponent {
   readonly creationMode = signal<'new' | 'from-north' | 'from-history'>('new');
   /** Stable source descriptor for the embedded transformer-test panel (updated on source change). */
   readonly transformerTestSource = signal<TransformerTestItemSource>({ kind: 'none' });
-  /** True when opened from north-detail (saves directly to API); false when opened from edit-north (changes are applied in-memory). */
-  readonly directSave = signal(true);
   readonly form: FormGroup<{
     source: FormControl<TransformerSourceOption>;
     apiDataSourceId: FormControl<string | null>;
@@ -325,6 +339,18 @@ export class EditNorthTransformerModalComponent {
     const scope = group ? translate('group', { name: group.name }) : translate('all-items');
     return this.excludeItems() && items.length ? `${scope} · ${translate('left-out', { count: items.length })}` : scope;
   });
+
+  ngOnInit() {
+    const setup = this.setup();
+    if (!setup) return;
+    this.existingTransformers.set(setup.existingTransformers);
+    const { southConnectors, scanModes, certificates, transformers, supportedOutputTypes } = setup;
+    if (setup.edited) {
+      this.prepareForEdition(southConnectors, scanModes, certificates, transformers, supportedOutputTypes, setup.edited);
+    } else {
+      this.prepareForCreation(southConnectors, scanModes, certificates, transformers, supportedOutputTypes, setup.preset);
+    }
+  }
 
   prepareForCreation(
     southConnectors: Array<SouthConnectorLightDTO>,
@@ -504,15 +530,13 @@ export class EditNorthTransformerModalComponent {
     this.form.patchValue({ transformer: selection.transformer, options: selection.options }, { emitEvent: false });
   }
 
-  canDismiss(): Observable<boolean> | boolean {
-    if (this.form?.dirty) {
-      return this.unsavedChangesConfirmation.confirmUnsavedChanges();
-    }
-    return true;
+  /** Whether the transformer was changed since the editor opened */
+  isDirty(): boolean {
+    return this.form.dirty || (this.changeCount() ?? 0) > 0;
   }
 
   cancel() {
-    this.modal.dismiss();
+    this.cancelled.emit();
   }
 
   /** Pressing Enter in a field goes to the transformer step, or saves the transformer */
@@ -538,27 +562,35 @@ export class EditNorthTransformerModalComponent {
     this.step.set('transformer');
   }
 
-  /** Saves the transformer, or shows what to fix */
-  save() {
+  /**
+   * Applies the transformer, or shows what to fix (from the data step, goes to the transformer): whether it was applied. An
+   * edited transformer left unchanged is applied as it was.
+   */
+  save(): boolean {
     if (this.step() === 'data') {
       this.next();
-      return;
+      return false;
     }
     if (!this.checkData()) {
       this.step.set('data');
-      return;
+      return false;
     }
     if (!this.form.valid) {
       this.form.markAllAsTouched();
-      return;
+      return false;
     }
-
-    this.modal.close({
-      id: this.existingTransformerWithOptions ? this.existingTransformerWithOptions.id : `temp_${Date.now()}`,
-      source: this.source(),
-      transformer: this.form.value.transformer,
+    const edited = this.existingTransformerWithOptions;
+    if (edited && this.changeCount() === 0) {
+      this.applied.emit(edited);
+      return true;
+    }
+    this.applied.emit({
+      id: edited ? edited.id : `temp_${Date.now()}`,
+      source: this.source()!,
+      transformer: this.form.controls.transformer.value!,
       options: this.form.value.options
     });
+    return true;
   }
 
   /** Whether the data of the transformer is chosen, showing what is missing otherwise */

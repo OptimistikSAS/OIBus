@@ -3717,9 +3717,7 @@
       "choose-transformer-modal": {
         "title": "Choose how to handle payloads"
       },
-      "added": "Transformer added",
-      "saved": "Transformer saved",
-      "removed": "Transformer removed",
+      "saved": "Transformers saved",
       "test": {
         "title": "Testing transformer",
         "run": "Run test",
@@ -3764,7 +3762,6 @@
         "no-item": "No item",
         "sent": "Sent",
         "show": "Show",
-        "exceptions": "Exceptions",
         "actions": "Actions",
         "all-items": "All items",
         "all-data": "All data",
@@ -3778,29 +3775,10 @@
         "suggested": "Suggested: {{ transformer }}",
         "send": "Send",
         "send-label": "Send {{ name }} to this North",
-        "edit-transformer": "Change the transformer {{ name }}",
         "never-used": "Never used",
-        "choose": "Choose a transformer",
-        "choose-label": "Choose the transformer for all the data of {{ name }}",
-        "add-exception": "Add an exception to {{ name }}",
-        "source-actions": "Other actions on {{ name }}",
-        "audit": "Audit trail",
-        "remove-default": "Remove {{ name }}, for all the data",
-        "stop-sending": "Stop sending this source",
-        "kind": {
-          "group": "Group",
-          "items": "Items",
-          "data-source": "Data source",
-          "left-out": "Item"
-        },
-        "item-not-sent": "Not sent",
-        "left-out-of": "Left out of {{ transformer }}",
-        "edit-exception": "Change the exception for {{ target }}",
-        "include-item": "Send {{ item }} through {{ transformer }} again",
-        "remove-exception": "Remove the exception for {{ target }}",
-        "more-items": "+{{ count }}",
-        "confirm-remove": "Remove the transformer {{ transformer }}?",
-        "confirm-stop": "Stop sending {{ name }} to this North? Its {{ count }} transformer(s) will be removed."
+        "transformers": "Transformers",
+        "only-exceptions": "Only exceptions",
+        "edit-source": "Edit the transformers of {{ name }}"
       },
       "modal": {
         "items-required": "Select at least one item",
@@ -3812,8 +3790,6 @@
           "kept": "{{ count }} keep a transformer applying to them first",
           "none": "No item would go through this transformer: transformers applying first send all the chosen items."
         },
-        "add-title": "Add a transformer",
-        "edit-title": "Edit the transformer",
         "options": "Options",
         "choose-to-test": "Choose a transformer to test it on the data of the source.",
         "change-count": "{{ count }} change(s) since the transformer was saved",
@@ -3851,7 +3827,36 @@
           "all-data-sources": "all the data sources",
           "data-source": "the data source {{ id }}"
         },
-        "source-required": "Choose a source"
+        "source-required": "Choose a source",
+        "apply": "Done"
+      },
+      "source-modal": {
+        "coverage": "{{ sent }} of {{ total }} items sent",
+        "show-items": "See every item",
+        "hide-items": "Hide the items",
+        "rules": "Transformers of the source",
+        "kind": {
+          "group": "Group",
+          "items": "Items",
+          "data-source": "Data source",
+          "left-out": "Left out"
+        },
+        "all": {
+          "south": "All the items",
+          "oibus-api": "All the data sources",
+          "oianalytics-setpoint": "All the setpoints"
+        },
+        "more-items": "+{{ count }}",
+        "new-rule": "New transformer",
+        "audit": "Audit trail of {{ name }}",
+        "remove": "Remove {{ name }}",
+        "not-sent": "Not sent",
+        "send-again": "Send again",
+        "send-again-label": "Send {{ item }} through {{ transformer }} again",
+        "none": "None of the data of this source is sent: once saved, it no longer reaches this North.",
+        "add-for-all-data": "Choose a transformer for all the data",
+        "add-exception": "Add an exception",
+        "stop-sending": "Stop sending this source"
       }
     },
     "monitoring": {

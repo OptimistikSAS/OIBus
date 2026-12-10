@@ -142,3 +142,64 @@ export function findDefaultTransformer(
   if (specific.length === 1) return specific[0];
   return passthrough ?? null;
 }
+
+/** The transformers changed: the added (with a `temp_` id) and edited ones, and the removed ones */
+export interface TransformerChanges {
+  saved: Array<TransformerDTOWithOptions>;
+  removed: Array<TransformerDTOWithOptions>;
+}
+
+/** Whether a transformer is not saved yet */
+export const isNewTransformer = (transformer: TransformerDTOWithOptions) => transformer.id.startsWith('temp_');
+
+/** The transformers once changed: an edited transformer keeps its place in the list, a new one comes last */
+export function applyTransformerChanges(
+  transformers: Array<TransformerDTOWithOptions>,
+  changes: TransformerChanges
+): Array<TransformerDTOWithOptions> {
+  const removedIds = new Set(changes.removed.map(transformer => transformer.id));
+  const saved = new Map(changes.saved.map(transformer => [transformer.id, transformer]));
+  const kept = transformers
+    .filter(transformer => !removedIds.has(transformer.id))
+    .map(transformer => saved.get(transformer.id) ?? transformer);
+  const added = changes.saved.filter(transformer => !transformers.some(element => element.id === transformer.id));
+  return [...kept, ...added];
+}
+
+/**
+ * What changed from some transformers to others: the new and edited ones, and the ones no longer there. A transformer is
+ * edited when it is no longer the same object.
+ */
+export function transformerChanges(before: Array<TransformerDTOWithOptions>, after: Array<TransformerDTOWithOptions>): TransformerChanges {
+  return {
+    saved: after.filter(transformer => !before.includes(transformer)),
+    removed: before.filter(transformer => !after.some(element => element.id === transformer.id))
+  };
+}
+
+/**
+ * The transformers with one added or, when it applies to items already sent through the same transformer with the same
+ * options, with its items added to the list of that transformer, so that handling items one by one does not multiply the
+ * transformers
+ */
+export function addOrMergeTransformer(
+  transformers: Array<TransformerDTOWithOptions>,
+  transformer: TransformerDTOWithOptions
+): Array<TransformerDTOWithOptions> {
+  const source = transformer.source;
+  if (source.type === 'south' && source.items.length > 0 && !source.group) {
+    const sameTransformer = southTransformers(transformers, source.south.id).find(
+      candidate =>
+        candidate.source.items.length > 0 &&
+        !candidate.source.group &&
+        candidate.transformer.id === transformer.transformer.id &&
+        JSON.stringify(candidate.options) === JSON.stringify(transformer.options)
+    );
+    if (sameTransformer) {
+      const newItems = source.items.filter(item => !sameTransformer.source.items.some(element => element.id === item.id));
+      const merged = { ...sameTransformer, source: { ...sameTransformer.source, items: [...sameTransformer.source.items, ...newItems] } };
+      return transformers.map(element => (element === sameTransformer ? merged : element));
+    }
+  }
+  return [...transformers, transformer];
+}
