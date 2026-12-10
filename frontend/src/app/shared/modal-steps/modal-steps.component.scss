@@ -72,3 +72,18 @@
     color: #ffffff;
   }
 }
+
+// a step passed over by Next and Back, e.g. copied from an existing connector: it can still be opened
+.modal-step-skipped:not(.modal-step-current) {
+  color: var(--oib-color-ink-500);
+
+  .modal-step-number {
+    border-style: dashed;
+  }
+}
+
+.modal-step-note {
+  color: var(--oib-color-ink-500);
+  font-size: var(--oib-text-xs);
+  font-weight: 400;
+}

@@ -3150,7 +3150,9 @@
       "start": "开始",
       "end": "结束",
       "max-read-interval": "最大读取间隔",
-      "read-delay": "读取延迟"
+      "read-delay": "读取延迟",
+      "read-in-chunks": "分块读取",
+      "read-in-chunks-summary": "最长 {{ maxReadInterval }} 秒 · 延迟 {{ readDelay }} 毫秒"
     },
     "created-by": "创建者",
     "created-at": "创建时间",
@@ -3162,7 +3164,7 @@
       "error": "复制缓存路径到剪贴板时出错"
     },
     "modal": {
-      "create-details": "导入现有连接器配置或从头创建一个新的"
+      "create-details": "复制现有连接器可直接进入审核，或逐步配置新的连接器。"
     },
     "north": {
       "specific-settings": "{{ type }} 设置"
@@ -3320,7 +3322,7 @@
     "steps": {
       "steps": "历史查询步骤",
       "step": {
-        "connectors": "连接器",
+        "connectors": "来源和目标",
         "general": "常规",
         "south": "South",
         "items": "项目",
@@ -3328,6 +3330,10 @@
         "north": "North",
         "review": "检查并保存"
       },
+      "copied": "已复制",
+      "copied-from": "复制自 {{ name }}",
+      "change": "更改",
+      "open-step": "打开“{{ step }}”步骤",
       "review-errors": "保存前请修正以下步骤：",
       "review-changes": "自历史查询上次保存以来的修改：{{count}}",
       "review-no-changes": "自历史查询上次保存以来没有修改",
@@ -4118,6 +4124,7 @@
     "edit": "编辑",
     "cache": "缓存",
     "step-invalid": "(有错误)",
+    "step-skipped": "已跳过",
     "changed": "已修改",
     "was": "原为",
     "start": "启动",
