@@ -11,7 +11,8 @@ $containerMinHeight: 30vh;
   // rather than shrink-to-content, so both boxes line up regardless of which has more content.
   // The pipeline frames it, under its caption: no outline of its own.
   &.compact {
-    height: 40vh;
+    // the full-screen view of a result makes it taller
+    height: var(--oib-test-result-height, 40vh);
     overflow: auto;
     outline: none;
     border-bottom-left-radius: var(--bs-border-radius);
@@ -43,6 +44,23 @@ $containerMinHeight: 30vh;
 .grid-table-header,
 .grid-table-row {
   display: contents;
+}
+
+// One line per value: a long one is cut, and shown whole on hover
+.grid-table-cell {
+  max-width: 24rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// The names of the columns stay on top while scrolling through the values
+.grid-table-header > div {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: var(--oib-color-surface);
+  border-bottom: 1px solid var(--oib-color-border-strong);
 }
 
 .grid-table > .grid-table-row:nth-child(even) > div {

@@ -1,6 +1,20 @@
-import { ChangeDetectionStrategy, Component, contentChild, Directive, effect, input, signal, viewChild } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  contentChild,
+  Directive,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  signal,
+  viewChild,
+  viewChildren
+} from '@angular/core';
 
-import { NgbDropdownModule } from '@ng-bootstrap/ng-bootstrap';
+import { NgbDropdown, NgbDropdownModule } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 
 import { OIBusContent } from '@oibus/shared/common/content.model';
@@ -10,7 +24,7 @@ import {
   ItemTestResultComponent
 } from '../../south/south-items/south-item-test/item-test-result/item-test-result.component';
 
-type PipelinePanes = 'both' | 'raw' | 'output';
+type PipelinePane = 'raw' | 'output';
 
 /** Marks the actions a parent projects into the result, shown on the far right of the choice of the panes */
 @Directive({
@@ -19,28 +33,36 @@ type PipelinePanes = 'both' | 'raw' | 'output';
 export class PipelineActionsDirective {}
 
 /**
- * Displays a transformer test as raw result and transformer output side by side (single column when
- * no transformer is involved). Reuses {@link ItemTestResultComponent} for each content section. The
- * output section is hidden until a transformer is provided (raw-only case). Either section can be shown alone, on the full
- * width. Actions projected with {@link PipelineActionsDirective} sit on the far right of that choice, on their own row without
- * a transformer.
+ * Displays a transformer test as raw result and transformer output, in tabs so that each fits a narrow panel (the raw result
+ * alone when no transformer is involved). Reuses {@link ItemTestResultComponent} for each content section. The result can be
+ * opened in full screen, over the whole window, with both side by side: the same views, keeping their page and display
+ * mode. Actions projected with {@link PipelineActionsDirective} sit on the far right of the tabs.
  */
 @Component({
   selector: 'oi-transformer-test-result',
   templateUrl: './transformer-test-result.component.html',
   styleUrl: './transformer-test-result.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslateDirective, TranslatePipe, NgbDropdownModule, ItemTestResultComponent]
+  imports: [TranslateDirective, TranslatePipe, NgbDropdownModule, ItemTestResultComponent],
+  host: { '(keydown.escape)': 'fullScreen() && closeFullScreen($event)' }
 })
 export class TransformerTestResultComponent {
+  private readonly injector = inject(Injector);
+
   readonly raw = input<OIBusContent | null>(null);
   readonly hasTransformer = input<boolean>(false);
   readonly output = input<OIBusContent | null>(null);
   readonly actions = contentChild(PipelineActionsDirective);
 
-  /** The panes shown once a transformer is involved: both side by side, or one of them on the full width */
-  readonly panes = signal<PipelinePanes>('both');
-  readonly paneChoices: ReadonlyArray<PipelinePanes> = ['both', 'raw', 'output'];
+  /** The pane shown once a transformer is involved, its output first */
+  readonly pane = signal<PipelinePane>('output');
+  readonly paneChoices: ReadonlyArray<PipelinePane> = ['raw', 'output'];
+  /** Both panes side by side over the whole window */
+  readonly fullScreen = signal(false);
+  private readonly pipeline = viewChild.required<ElementRef<HTMLDivElement>>('pipeline');
+  private readonly closeButton = viewChild<ElementRef<HTMLButtonElement>>('closeButton');
+  private readonly expandButton = viewChild<ElementRef<HTMLButtonElement>>('expandButton');
+  private readonly dropdowns = viewChildren(NgbDropdown);
 
   readonly rawView = viewChild<ItemTestResultComponent>('rawView');
   readonly outputView = viewChild<ItemTestResultComponent>('outputView');
@@ -65,6 +87,32 @@ export class TransformerTestResultComponent {
         view.displayResult(content);
       }
     });
+  }
+
+  /** In the top layer of the page (a popover), above the modal the result may be in, whatever the stacking of its ancestors */
+  openFullScreen() {
+    this.fullScreen.set(true);
+    afterNextRender(
+      () => {
+        this.pipeline().nativeElement.showPopover();
+        this.closeButton()?.nativeElement.focus();
+      },
+      { injector: this.injector }
+    );
+  }
+
+  /** Closes the full screen, and only it: the Escape key does not reach the modal the result may be in */
+  closeFullScreen(event?: Event) {
+    event?.stopPropagation();
+    // Escape closes a menu of the display modes first
+    const openDropdown = event ? this.dropdowns().find(dropdown => dropdown.isOpen()) : undefined;
+    if (openDropdown) {
+      openDropdown.close();
+      return;
+    }
+    this.pipeline().nativeElement.hidePopover();
+    this.fullScreen.set(false);
+    afterNextRender(() => this.expandButton()?.nativeElement.focus(), { injector: this.injector });
   }
 
   changeRawMode(mode: ContentDisplayMode) {

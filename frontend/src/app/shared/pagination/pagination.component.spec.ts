@@ -12,7 +12,7 @@ import { emptyPage, toPage } from '../utils/page.utils';
 import { PaginationComponent } from './pagination.component';
 
 @Component({
-  template: `<oi-pagination [page]="currentPage()" (pageChanged)="newPage.set($event)" [navigate]="navigate()" />`,
+  template: `<oi-pagination [page]="currentPage()" (pageChanged)="newPage.set($event)" [navigate]="navigate()" [compact]="compact()" />`,
   imports: [PaginationComponent],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -20,6 +20,7 @@ class TestPaginationWrapper {
   readonly currentPage = signal<Page<string> | null>(null);
   readonly newPage = signal<number | null>(null);
   readonly navigate = signal(false);
+  readonly compact = signal(false);
 }
 
 class PaginationComponentTester {
@@ -65,6 +66,18 @@ describe('PaginationComponent', () => {
 
       tester.setPage(toPage(['a'], 21, 0, 20));
       await expect.element(tester.activePage).toHaveTextContent('1');
+    });
+
+    test('should only show the current page out of the total between the previous and next links when compact', async () => {
+      const tester = new PaginationComponentTester();
+      tester.fixture.componentInstance.compact.set(true);
+      tester.setPage(toPage(['a'], 50, 1, 10));
+
+      await expect.element(tester.root.getByCss('#pagination-position')).toHaveTextContent('2 / 5');
+      await expect.element(tester.firstPageLink).not.toBeInTheDocument();
+
+      await tester.root.getByRole('link', { name: 'Next' }).click();
+      expect(tester.fixture.componentInstance.newPage()).toBe(2);
     });
 
     test('should emit event when page changes', async () => {
