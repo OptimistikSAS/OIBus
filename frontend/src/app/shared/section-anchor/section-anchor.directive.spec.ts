@@ -14,13 +14,15 @@ import { SectionLinkComponent } from './section-link.component';
 
 @Component({
   template: `
-    <section oiSectionAnchor="items">
+    <!-- the logs are below the window -->
+    <section oiSectionAnchor="items" class="tall">
       <h5>Items <oi-section-link fragment="items" /></h5>
     </section>
     <section oiSectionAnchor="logs">
       <h5>Logs <oi-section-link fragment="logs" /></h5>
     </section>
   `,
+  styles: '.tall { display: block; height: 150vh; scroll-margin-top: 0 }',
   imports: [SectionAnchorDirective, SectionLinkComponent],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -57,6 +59,14 @@ describe('SectionAnchorDirective and SectionLinkComponent', () => {
     TestBed.createComponent(HostComponent);
 
     await vi.waitFor(() => expect(scrolled).toEqual(['logs']));
+  });
+
+  test('should not scroll to a section whose top is in view, e.g. when one of its tabs changes the fragment', async () => {
+    await TestBed.inject(Router).navigateByUrl('/?itemsSearch=temp#items');
+    const fixture = TestBed.createComponent(HostComponent);
+    await fixture.whenStable();
+
+    expect(scrolled).toEqual([]);
   });
 
   test('should link to a section, keeping the query params, and scroll to it on each click', async () => {

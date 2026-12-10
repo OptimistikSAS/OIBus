@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 
 import { of, Subject, throwError } from 'rxjs';
-import { beforeEach, describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
 import { SouthConnectorItemTestResult } from '@oibus/shared/api/south-connector.model';
@@ -197,6 +197,17 @@ describe('SouthItemTestComponent', () => {
     ]);
     await expect.element(tester.transformerSelect).toHaveDisplayValue('Raw (no transformer)');
     expect(chosen).toEqual(['northId2', null]);
+
+    // no North left to test through: none is tested, and the choice is not taken back when one is given again
+    await tester.transformerSelect.selectOptions('North 1 · my transformer 1');
+    await vi.waitFor(() => expect(chosen).toEqual(['northId2', null, 'northId1']));
+    tester.fixture.componentRef.setInput('transformers', []);
+    await vi.waitFor(() => expect(chosen).toEqual(['northId2', null, 'northId1', null]));
+    tester.fixture.componentRef.setInput('transformers', [
+      { key: 'northId1', label: 'North 1 · my transformer 1', transformer: northTransformer }
+    ]);
+    await expect.element(tester.transformerSelect).toHaveDisplayValue('Raw (no transformer)');
+    expect(chosen).toEqual(['northId2', null, 'northId1', null]);
   });
 
   test('should leave the title to the caller', async () => {

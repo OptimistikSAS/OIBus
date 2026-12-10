@@ -4,8 +4,16 @@ import { ActivatedRoute } from '@angular/router';
 
 /**
  * A section of a page that a link can show: the page is scrolled to the section when the fragment of its URL is the
- * name of the section (e.g. `/south/id#logs`), once the section is displayed. See SectionLinkComponent for the link.
+ * name of the section (e.g. `/south/id#logs`), once the section is displayed, unless its top is in view already (e.g. a
+ * tab of the section changing the fragment). See SectionLinkComponent for the link.
  */
+/** Whether the top of the section shows, below what covers the top of the page (its scroll margin, see styles.scss) */
+function topInView(element: HTMLElement): boolean {
+  const top = element.getBoundingClientRect().top;
+  const covered = parseFloat(getComputedStyle(element).scrollMarginTop) || 0;
+  return top >= covered && top < element.ownerDocument.documentElement.clientHeight;
+}
+
 @Directive({
   selector: '[oiSectionAnchor]',
   host: { '[attr.data-section]': 'oiSectionAnchor()' }
@@ -24,7 +32,7 @@ export class SectionAnchorDirective {
         // the name of the section is set: the current fragment is given as soon as the directive is created)
         afterNextRender(
           () => {
-            if (fragment && fragment === this.oiSectionAnchor()) {
+            if (fragment && fragment === this.oiSectionAnchor() && !topInView(element)) {
               // at once: a smooth scroll would end where the section was when it started, while the page is still loading
               element.scrollIntoView({ block: 'start', behavior: 'instant' });
             }

@@ -147,6 +147,12 @@ type SouthConnectorForm = FormGroup<{
   settings: FormGroup;
 }>;
 
+/** How many temporary group ids were given: with the time, it makes each one unique, even for groups created at once */
+let temporaryGroupIds = 0;
+
+/** A temporary id for a group created in memory, replaced by a real one when the connector is saved */
+const temporaryGroupId = () => `temp_${Date.now()}_${temporaryGroupIds++}`;
+
 @Component({
   selector: 'oi-edit-south',
   imports: [
@@ -362,8 +368,8 @@ export class EditSouthComponent implements DismissibleEditor {
             const isDuplicate = this.mode() === 'create' && !!this.duplicateId;
             const groupIdMap = new Map<string, string>();
             if (isDuplicate) {
-              southConnector.groups.forEach((group, index) => {
-                groupIdMap.set(group.id, `temp_${Date.now()}_${index}`);
+              southConnector.groups.forEach(group => {
+                groupIdMap.set(group.id, temporaryGroupId());
               });
             }
             this.inMemoryItems.set(
@@ -872,7 +878,7 @@ export class EditSouthComponent implements DismissibleEditor {
   /** Saves the group in memory: a created group gets a temporary id, replaced by a real one when the connector is saved */
   addOrEditGroup(command: SaveGroupCommand): Observable<SouthItemGroupCommandDTO> {
     if (command.mode === 'create') {
-      const createdGroup: SouthItemGroupCommandDTO = { ...command.group, id: `temp_${Date.now()}` };
+      const createdGroup: SouthItemGroupCommandDTO = { ...command.group, id: temporaryGroupId() };
       this.inMemoryGroups.update(groups => [...groups, createdGroup]);
       return of(createdGroup);
     }

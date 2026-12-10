@@ -2,10 +2,11 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 
-import { NEVER, of, throwError } from 'rxjs';
+import { NEVER, of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
+import { SouthExploreStartResult } from '@oibus/shared/api/south-connector.model';
 import { SouthConnectorExploreEntry, SouthConnectorExploreFieldKind } from '@oibus/shared/domain/south-connector.model';
 
 import { provideI18nTesting } from '../../../i18n/mock-i18n';
@@ -451,6 +452,18 @@ describe('ExploreTreeComponent', () => {
     tester.fixture.destroy();
 
     expect(southConnectorService.closeExplore).toHaveBeenCalledWith(southConnector.id, 'sessionId');
+  });
+
+  test('should close a session that starts once the component is destroyed', () => {
+    const started = new Subject<SouthExploreStartResult>();
+    southConnectorService.startExplore.mockReturnValue(started);
+    tester.component.prepare(southConnector.id, southConnector.settings, southConnector.type);
+    tester.fixture.destroy();
+    expect(southConnectorService.closeExplore).not.toHaveBeenCalled();
+
+    started.next({ sessionId: 'lateSession', entries: [entry('Objects', true)] });
+
+    expect(southConnectorService.closeExplore).toHaveBeenCalledWith(southConnector.id, 'lateSession');
   });
 
   test('should not close anything when destroyed without a session', () => {
