@@ -62,9 +62,11 @@ export class ModalService {
     const beforeDismiss = options?.beforeDismiss;
     // once dismissAll has asked the modal, it is dismissed without being asked again
     let agreed = false;
+    // the header and the footer (its actions) stay on the screen, only the body scrolls
+    const ngbOptions: ModalOptions = { scrollable: true, ...options };
     const ngbModalRef = this.ngbModal.open(
       modalComponent,
-      beforeDismiss ? { ...options, beforeDismiss: () => agreed || beforeDismiss() } : options
+      beforeDismiss ? { ...ngbOptions, beforeDismiss: () => agreed || beforeDismiss() } : ngbOptions
     );
     const openModal: OpenModal = {
       dismiss: async () => {
