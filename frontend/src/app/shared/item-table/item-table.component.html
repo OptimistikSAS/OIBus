@@ -19,63 +19,47 @@
 </div>
 
 @let itemsPage = page();
-@if (itemsPage.content.length > 0) {
-  <!-- Selection controls -->
-  <div class="d-flex justify-content-between align-items-center my-2">
-    <div class="d-flex align-items-center selection-controls">
-      <button
-        type="button"
-        class="btn btn-secondary btn-sm"
-        (click)="selectAll()"
-        [disabled]="selectedCount() === filteredItems().length"
-        id="select-all-button"
-      >
-        <span class="fa-solid fa-check-square me-1" aria-hidden="true"></span>
-        <span [translate]="label('select-all')"></span>
-      </button>
-      <button
-        type="button"
-        class="btn btn-secondary btn-sm"
-        (click)="unselectAll()"
-        [disabled]="selectedCount() === 0"
-        id="unselect-all-button"
-      >
-        <span class="fa-solid fa-square me-1" aria-hidden="true"></span>
-        <span [translate]="label('unselect-all')"></span>
-      </button>
-      @if (selectedCount() > 0) {
-        <div ngbDropdown class="mass-actions-dropdown-container" [autoClose]="'outside'" [placement]="['bottom-end']">
-          <button type="button" class="badge counter-badge mass-actions-button" ngbDropdownToggle id="mass-actions-dropdown">
-            <span [translate]="label('mass-actions')" [translateParams]="{ count: selectedCount() }"></span>
-            <span class="fa-solid fa-caret-down ms-1" aria-hidden="true"></span>
-          </button>
-          <div ngbDropdownMenu>
-            <button type="button" ngbDropdownItem (click)="enableSelected.emit()">
-              <span class="fa-solid fa-check me-2" aria-hidden="true"></span>
-              <span [translate]="label('enable')"></span>
-            </button>
-            <button type="button" ngbDropdownItem (click)="disableSelected.emit()">
-              <span class="fa-solid fa-times me-2" aria-hidden="true"></span>
-              <span [translate]="label('disable')"></span>
-            </button>
-            @if (massActionsTemplate(); as massActions) {
-              <ng-container *ngTemplateOutlet="massActions" />
-            }
-            <div class="dropdown-divider"></div>
-            <button type="button" ngbDropdownItem (click)="deleteSelected.emit()" class="text-danger">
-              <span class="fa-solid fa-trash-can me-2" aria-hidden="true"></span>
-              <span [translate]="label('delete')"></span>
-            </button>
-          </div>
-        </div>
-      }
-    </div>
+@if (selectedCount() > 0) {
+  <!-- The actions on the selected items, shown once some are selected -->
+  <div class="oi-bulk-bar my-2" role="toolbar" [attr.aria-label]="label('bulk-actions') | translate" id="bulk-actions">
+    <span class="oi-bulk-count" [translate]="label('selected-count')" [translateParams]="{ count: selectedCount() }"></span>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="enable-selected" (click)="enableSelected.emit()">
+      <span class="fa-solid fa-check me-1" aria-hidden="true"></span><span [translate]="label('enable')"></span>
+    </button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="disable-selected" (click)="disableSelected.emit()">
+      <span class="fa-solid fa-times me-1" aria-hidden="true"></span><span [translate]="label('disable')"></span>
+    </button>
+    @if (massActionsTemplate(); as massActions) {
+      <ng-container *ngTemplateOutlet="massActions" />
+    }
+    <button type="button" class="btn btn-sm btn-outline-danger" id="delete-selected" (click)="deleteSelected.emit()">
+      <span class="fa-solid fa-trash-can me-1" aria-hidden="true"></span><span [translate]="label('delete')"></span>
+    </button>
+    <button
+      type="button"
+      class="btn btn-sm btn-link ms-auto"
+      id="clear-selection"
+      (click)="unselectAll()"
+      translate="common.clear"
+    ></button>
   </div>
-
+}
+@if (itemsPage.content.length > 0) {
   <table class="mb-2 table table-sm table-hover oi-table" [oiResizableColumns]="translationPrefix()">
     <thead class="light">
       <tr>
-        <th class="selection-column oi-fixed-column"></th>
+        <th class="selection-column oi-fixed-column">
+          <!-- Selects the items the filters show, on every page; unselects all once they are all selected -->
+          <input
+            type="checkbox"
+            class="form-check-input item-checkbox"
+            id="select-all"
+            [attr.aria-label]="label('select-all') | translate"
+            [checked]="allSelected()"
+            [indeterminate]="selectedCount() > 0 && !allSelected()"
+            (change)="toggleAll()"
+          />
+        </th>
         <th class="status-column">
           <button type="button" class="sort-button text-nowrap" (click)="toggleSort('enabled')">
             <span [translate]="label('status')" class="me-2"></span>
@@ -99,13 +83,14 @@
             </button>
           </th>
         }
-        <th [class]="'oi-actions-column-' + actionCount()"></th>
+        <th class="oi-actions-column-2"></th>
       </tr>
     </thead>
     <tbody>
+      <!-- A click on a row opens its item; the edit button does the same from the keyboard -->
       @for (item of itemsPage.content; track item.name) {
-        <tr class="south-item" (mouseenter)="itemHover.emit(item)">
-          <td class="text-center">
+        <tr class="south-item oi-clickable-row" (mouseenter)="itemHover.emit(item)" (click)="open.emit(item)">
+          <td class="text-center" (click)="$event.stopPropagation()">
             <input
               type="checkbox"
               class="form-check-input item-checkbox"
@@ -115,7 +100,13 @@
             />
           </td>
           <td class="text-center">
-            <span [translate]="label(item.enabled ? 'enabled-label' : 'disabled-label')"></span>
+            @let status = label(item.enabled ? 'enabled-label' : 'disabled-label') | translate;
+            <span
+              [class]="item.enabled ? 'fa-solid fa-check-circle status-green' : 'fa-solid fa-minus-circle status-grey'"
+              [ngbTooltip]="status"
+              aria-hidden="true"
+            ></span>
+            <span class="visually-hidden">{{ status }}</span>
           </td>
           <td><oi-described-name [name]="item.name" [description]="item.description" /></td>
           @if (cellsTemplate(); as cells) {
@@ -133,9 +124,29 @@
               }
             </td>
           }
-          <td class="oi-actions">
-            @if (actionsTemplate(); as actions) {
-              <ng-container *ngTemplateOutlet="actions; context: { $implicit: item }" />
+          <td class="oi-actions" (click)="$event.stopPropagation()">
+            <button
+              type="button"
+              class="btn btn-link edit-item"
+              [attr.aria-label]="label('edit-item') | translate: { name: item.name }"
+              (click)="open.emit(item)"
+            >
+              <span class="fa-solid fa-pencil" aria-hidden="true"></span>
+            </button>
+            @if (menuTemplate(); as menu) {
+              <div ngbDropdown class="d-inline-block" container="body" placement="bottom-end">
+                <button
+                  type="button"
+                  class="btn btn-link oi-menu-toggle item-menu"
+                  ngbDropdownToggle
+                  [attr.aria-label]="label('item-actions') | translate: { name: item.name }"
+                >
+                  <span class="fa-solid fa-ellipsis" aria-hidden="true"></span>
+                </button>
+                <div ngbDropdownMenu>
+                  <ng-container *ngTemplateOutlet="menu; context: { $implicit: item }" />
+                </div>
+              </div>
             }
           </td>
         </tr>

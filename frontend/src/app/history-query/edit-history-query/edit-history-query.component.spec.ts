@@ -66,8 +66,9 @@ class EditHistoryQueryComponentTester {
   readonly deleteAllButton = this.root.getByCss('#delete-all');
   readonly searchItems = this.root.getByCss('oi-item-table').getByRole('textbox', { name: 'Search' });
   readonly statusFilter = this.root.getByRole('combobox', { name: 'Status' });
-  readonly selectAllButton = this.root.getByRole('button', { name: 'Select all' });
-  readonly massActions = this.root.getByRole('button', { name: /Mass actions/ });
+  readonly selectAllCheckbox = this.root.getByRole('checkbox', { name: 'Select all the items shown' });
+  /** The bar of the actions on the selected items, shown once some are selected */
+  readonly bulkActions = this.root.getByRole('toolbar', { name: 'Actions on the selected items' });
   readonly component = this.fixture.componentInstance;
   readonly description = this.root.getByLabelText('Description', { exact: true });
   readonly schedule = this.root.getByLabelText('Schedule');
@@ -97,6 +98,21 @@ class EditHistoryQueryComponentTester {
 
   itemStatus(index: number) {
     return this.items.nth(index).getByRole('cell').nth(1);
+  }
+
+  /** Edits an item with the button of its row, or runs one of the actions of its menu */
+  async itemAction(index: number, action: 'Edit' | 'Duplicate' | 'Delete…') {
+    if (action === 'Edit') {
+      await this.items.nth(index).getByCss('.edit-item').click();
+      return;
+    }
+    await this.items.nth(index).getByCss('.item-menu').click();
+    // the menu is rendered in the body, out of the table
+    await page.getByCss('.dropdown-menu.show').getByRole('button', { name: action }).click();
+  }
+
+  bulkAction(action: 'Enable' | 'Disable' | 'Delete') {
+    return this.bulkActions.getByRole('button', { name: action, exact: true });
   }
 
   async expectItemNames(...names: Array<string>) {
@@ -326,7 +342,7 @@ describe('EditHistoryQueryComponent', () => {
       await tester.goTo('general');
       await tester.description.fill('changed description');
       await tester.goTo('items');
-      await tester.items.nth(0).getByRole('button', { name: 'Delete item' }).click();
+      await tester.itemAction(0, 'Delete…');
       await tester.goTo('review');
 
       await expect.element(tester.reviewChanges).toHaveTextContent('Changes since the history query was saved: 2');
@@ -488,11 +504,11 @@ describe('EditHistoryQueryComponent', () => {
       await tester.expectItemNames('item1', 'item2', 'new item');
 
       mockModal(itemModal, { ...newItem, name: 'copy' });
-      await tester.items.nth(0).getByRole('button', { name: 'Duplicate item' }).click();
+      await tester.itemAction(0, 'Duplicate');
       await tester.expectItemNames('item1', 'item2', 'new item', 'copy');
 
       mockModal(itemModal, { ...newItem, name: 'edited' });
-      await tester.items.nth(1).getByRole('button', { name: 'Edit item' }).click();
+      await tester.itemAction(1, 'Edit');
       expect(itemModal.prepareForEdition.mock.calls[0][6]).toBe(1);
       await tester.expectItemNames('item1', 'edited', 'new item', 'copy');
       // nothing is saved until the history query is saved
@@ -538,7 +554,7 @@ describe('EditHistoryQueryComponent', () => {
       await tester.expectItemNames('item1', 'item2', 'unsaved-1', 'unsaved-2');
 
       mockModal(itemModal, { ...newItem, name: 'unsaved-2-edited' });
-      await tester.items.nth(3).getByRole('button', { name: 'Edit item' }).click();
+      await tester.itemAction(3, 'Edit');
 
       expect(itemModal.prepareForEdition.mock.calls[0][1]).toEqual({ ...newItem, name: 'unsaved-2' });
       expect(itemModal.prepareForEdition.mock.calls[0][6]).toBe(3);
@@ -548,7 +564,7 @@ describe('EditHistoryQueryComponent', () => {
     test('should delete an item and all the items', async () => {
       const tester = await createTester('items');
 
-      await tester.items.nth(0).getByRole('button', { name: 'Delete item' }).click();
+      await tester.itemAction(0, 'Delete…');
       expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'history-query.items.confirm-deletion', danger: true });
       await tester.expectItemNames('item2');
 
@@ -565,20 +581,17 @@ describe('EditHistoryQueryComponent', () => {
       const tester = await createTester('items');
 
       await tester.items.nth(0).getByRole('checkbox').click();
-      await tester.massActions.click();
-      await tester.root.getByRole('button', { name: 'Disable', exact: true }).click();
+      await tester.bulkAction('Disable').click();
       await expect.element(tester.itemStatus(0)).toHaveTextContent('Disabled');
       await expect.element(tester.itemStatus(1)).toHaveTextContent('Enabled');
-      await expect.element(tester.massActions).not.toBeInTheDocument();
+      await expect.element(tester.bulkActions).not.toBeInTheDocument();
 
-      await tester.selectAllButton.click();
-      await tester.massActions.click();
-      await tester.root.getByRole('button', { name: 'Enable', exact: true }).click();
+      await tester.selectAllCheckbox.click();
+      await tester.bulkAction('Enable').click();
       await expect.element(tester.itemStatus(0)).toHaveTextContent('Enabled');
 
       await tester.items.nth(1).getByRole('checkbox').click();
-      await tester.massActions.click();
-      await tester.root.getByRole('button', { name: 'Delete', exact: true }).click();
+      await tester.bulkAction('Delete').click();
       expect(confirmationService.confirm).toHaveBeenCalledWith({
         messageKey: 'history-query.items.delete-multiple-message',
         danger: true,
