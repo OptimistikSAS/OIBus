@@ -3372,6 +3372,17 @@
     "groups": {
       "create-title": "Create a new group",
       "edit-title": "Edit group",
+      "title": "Groups",
+      "more-actions": "More actions on the groups",
+      "all-items": "All items",
+      "no-group": "No group",
+      "own-schedule": "Own schedule",
+      "edit-group": "Edit the group {{name}}",
+      "new-group": "New group",
+      "delete-group": "Delete group…",
+      "reading-settings": "Reading settings",
+      "reading-summary": "Up to {{maxReadInterval}} s per query, {{readDelay}} ms delay",
+      "item-usage": "{{count}} item(s) read on the schedule of this group",
       "name": "Group name",
       "start-time-offset": "Default start time offset",
       "end-time-offset": "Default end time offset",
@@ -3392,16 +3403,11 @@
       "updated": "Group updated",
       "deleted": "Group deleted",
       "delete-error": "Error deleting group: {{error}}",
-      "manage-title": "Groups ({{count}})",
-      "manage-button": "Manage groups",
-      "item-count": "Items",
-      "none": "No groups configured",
       "export": {
         "button": "Export"
       },
       "import": {
         "button": "Import",
-        "in-progress": "Importing groups...",
         "success": "{{count}} group(s) imported",
         "errors-title": "{{count}} row(s) could not be imported",
         "row": "Row {{row}}",
@@ -3410,9 +3416,7 @@
           "duplicate-name": "A group named \"{{name}}\" already exists",
           "unknown-scan-mode": "Scan mode \"{{scanMode}}\" was not found"
         }
-      },
-      "search-placeholder": "Search groups by name",
-      "none-match": "No groups match the current filters"
+      }
     },
     "workflows": {
       "manage-title": "Items synchronisations ({{count}})",
