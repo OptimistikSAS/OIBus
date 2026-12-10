@@ -106,7 +106,7 @@
   "optionalDependencies": {
     "@oibus/oledb": "1.0.0",
     "@oibus/opc-classic": "1.0.0",
-    "@oibus/pi": "1.0.0-beta.0",
+    "@oibus/pi": "1.0.0",
     "odbc": "2.6.0"
   },
   "devDependencies": {
