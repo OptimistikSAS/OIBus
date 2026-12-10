@@ -120,12 +120,12 @@ standard produisant le format propre au connecteur North (par exemple des valeur
 sinon le passage direct des données (**Fichier** : les enregistrements dans un fichier CSV). Les choix disponibles
 dépendent du type de connecteur South choisi :
 
-| Type de connecteur South                                                                                                                                         | Transformateurs standard compatibles                                                                                                   |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Type de connecteur South                                                                                                                                          | Transformateurs standard compatibles                                                                                                   |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | **OPC UA®, OPC Classic, Modbus, ADS, S7, BACnet, OSIsoft PI, MySQL, PostgreSQL, MSSQL, Oracle, SQLite, MongoDB, ODBC, OLEDB, InfluxDB** (liste d'enregistrements) | Fichier, Charges utiles MQTT, Valeurs Modbus, Charge utile OIAnalytics, Valeurs OPCUA                                                  |
-| **MQTT, REST, SFTP, FTP, Folder Scanner, OIAnalytics** (fichier)                                                                                                 | Fichier (tel quel, renommé ou converti), Enregistrements, Charges utiles MQTT, Valeurs Modbus, Charge utile OIAnalytics, Valeurs OPCUA |
-| **API OIBus**                                                                                                                                                    | Fichier (tel quel, renommé ou converti), Enregistrements, Charges utiles MQTT, Valeurs Modbus, Charge utile OIAnalytics, Valeurs OPCUA |
-| **Consignes OIAnalytics** (liste d'enregistrements)                                                                                                              | Fichier, Charges utiles MQTT, Valeurs Modbus, Charge utile OIAnalytics, Valeurs OPCUA                                                  |
+| **MQTT, REST, SFTP, FTP, Folder Scanner, OIAnalytics** (fichier)                                                                                                  | Fichier (tel quel, renommé ou converti), Enregistrements, Charges utiles MQTT, Valeurs Modbus, Charge utile OIAnalytics, Valeurs OPCUA |
+| **API OIBus**                                                                                                                                                     | Fichier (tel quel, renommé ou converti), Enregistrements, Charges utiles MQTT, Valeurs Modbus, Charge utile OIAnalytics, Valeurs OPCUA |
+| **Consignes OIAnalytics** (liste d'enregistrements)                                                                                                               | Fichier, Charges utiles MQTT, Valeurs Modbus, Charge utile OIAnalytics, Valeurs OPCUA                                                  |
 
 Les transformateurs personnalisés apparaissent également dans cette liste et sont toujours nommés par l'utilisateur.
 
@@ -500,9 +500,7 @@ Ces transformateurs traitent des fichiers ou des charges utiles JSON produits pa
 SFTP, FTP, Folder Scanner et OIAnalytics, ainsi que des données injectées via l'**API OIBus**.
 
 Hormis les fichiers de type **Tout fichier**, copiés en flux dans le cache, un transformateur lit tout le fichier en
-mémoire. Pour borner la mémoire utilisée, OIBus transforme au plus deux fichiers de 16 Mio ou plus à la fois, tous
-connecteurs North et requêtes d'historique confondus : les autres attendent leur tour. Ces deux limites sont fixées dans
-les [paramètres de transformation](./engine-settings.mdx#transformations) du moteur.
+mémoire.
 
 #### Lecture du fichier {#reading-the-file}
 
@@ -959,24 +957,42 @@ journal (logger) d'OIBus. Tous les messages apparaissent préfixés par `CUSTOM 
 
 ### Limites {#limits}
 
-| Limite                 | Valeur                                                                                                                                                                                                                                                                                                                                                                |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Mémoire                | 256 Mio par exécution par défaut, fixée dans les [paramètres de transformation](./engine-settings.mdx#transformations) du moteur                                                                                                                                                                                                                                      |
-| Taille en entrée       | 64 Mio par fichier ou lot d'enregistrements par défaut, fixée dans les paramètres du transformateur (voir ci-dessous)                                                                                                                                                                                                                                                 |
-| Exécutions simultanées | 3 transformateurs personnalisés au plus par défaut (fixé dans les [paramètres de transformation](./engine-settings.mdx#transformations) du moteur), pour l'ensemble des connecteurs North et des requêtes d'historique : les autres attendent leur tour, et une exécution qui attend plus de 10 s est journalisée en avertissement, avec les transformateurs en cours |
-| Délai d'expiration     | Configurable dans les paramètres du transformateur. Il s'applique séparément au code de premier niveau et à l'appel de `transform`, jusqu'à ce que sa promesse aboutisse : du code encore en cours ou en attente au-delà échoue avec une erreur de délai. Le temps qu'une exécution attend son tour n'est pas compté                                                  |
-| Accès aux modules      | Uniquement `luxon`, `jsonpath-plus`, `papaparse`                                                                                                                                                                                                                                                                                                                      |
-| Accès à l'hôte         | Aucun (système de fichiers, réseau et variables d'environnement bloqués)                                                                                                                                                                                                                                                                                              |
+| Limite                 | Valeur                                                                                                                                                                                                                                                                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Mémoire                | 256 Mio par exécution par défaut, fixée dans les [limites d'exécution](#run-limits)                                                                                                                                                                                                                                      |
+| Taille en entrée       | 64 Mio par fichier ou lot d'enregistrements par défaut, fixée dans les paramètres du transformateur (voir ci-dessous)                                                                                                                                                                                                    |
+| Exécutions simultanées | 3 transformateurs personnalisés au plus par défaut (fixé dans les [limites d'exécution](#run-limits)), pour l'ensemble des connecteurs North et des requêtes d'historique : les autres attendent leur tour, et une exécution qui attend plus de 10 s est journalisée en avertissement, avec les transformateurs en cours |
+| Délai d'expiration     | Configurable dans les paramètres du transformateur. Il s'applique séparément au code de premier niveau et à l'appel de `transform`, jusqu'à ce que sa promesse aboutisse : du code encore en cours ou en attente au-delà échoue avec une erreur de délai. Le temps qu'une exécution attend son tour n'est pas compté     |
+| Accès aux modules      | Uniquement `luxon`, `jsonpath-plus`, `papaparse`                                                                                                                                                                                                                                                                         |
+| Accès à l'hôte         | Aucun (système de fichiers, réseau et variables d'environnement bloqués)                                                                                                                                                                                                                                                 |
 
 Un fichier ou un lot d'enregistrements plus gros que la **Taille maximale en entrée** d'un transformateur personnalisé
 (64 Mio par défaut) ne lui est pas transmis, son bac à sable ne pouvant pas le contenir avec ce que le code en fait : le
 connecteur North journalise une erreur qui nomme le fichier et le transformateur, et le contenu n'est pas mis en cache.
 La taille maximale en entrée vaut au plus la moitié de la mémoire du bac à sable, fixée dans les
-[paramètres de transformation](./engine-settings.mdx#transformations) du moteur : augmentez d'abord la mémoire pour
+[limites d'exécution](#run-limits) : augmentez d'abord la mémoire pour
 accepter de plus gros contenus. Une modification de la taille maximale en entrée s'applique aux connecteurs North et aux
 requêtes d'historique sans les redémarrer. Réduisez le **Nombre maximal d'éléments** dans les
 [paramètres de cache](../north-connectors/common-settings.md) du connecteur North pour transformer les gros lots
 d'enregistrements par morceaux plus petits.
+
+### Limites d'exécution {#run-limits}
+
+Les transformateurs personnalisés lisent leur contenu en mémoire. Les **Limites d'exécution**, au-dessus de la liste de
+la page **Transformateurs personnalisés**, bornent la mémoire qu'ils utilisent, tous connecteurs North et requêtes
+d'historique confondus :
+
+| Paramètre                                            | Défaut  | Plage                       | Description                                                                                                                                                                                                                                              |
+| ---------------------------------------------------- | ------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Taille d'un gros fichier**                         | 16 Mio  | 1 Mio – 1048576 Mio (1 Tio) | Un fichier sur disque de cette taille ou plus est un gros fichier. Un transformateur personnalisé lit le fichier entier en mémoire                                                                                                                       |
+| **Gros fichiers transformés à la fois**              | 2       | 1 – 64                      | Les gros fichiers transformés en même temps par des transformateurs personnalisés : les autres attendent leur tour. Les transformateurs standards n'attendent pas                                                                                        |
+| **Transformateurs personnalisés exécutés à la fois** | 3       | 1 – 64                      | Les exécutions de transformateurs personnalisés en même temps : les autres attendent leur tour                                                                                                                                                           |
+| **Mémoire d'un transformateur personnalisé**         | 256 Mio | 32 Mio – 16384 Mio (16 Gio) | La mémoire du bac à sable de chaque exécution d'un transformateur personnalisé : une exécution qui a besoin de plus échoue. Elle doit valoir au moins le double du plus gros contenu qu'accepte un transformateur personnalisé, fixé dans ses paramètres |
+
+Une modification s'applique sans redémarrage aux transformations qui démarrent ensuite : celles en cours se terminent avec
+les limites précédentes. N'augmentez la mémoire ou le nombre d'exécutions simultanées que si la machine dispose de la
+mémoire nécessaire : les transformateurs personnalisés exécutés à la fois peuvent utiliser jusqu'à leur nombre fois leur
+mémoire.
 
 ---
 

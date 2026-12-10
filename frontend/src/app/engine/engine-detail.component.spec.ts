@@ -29,7 +29,6 @@ import { ImportConfigModalComponent } from './config-transfer/import-config-moda
 import { EditEngineGeneralModalComponent } from './edit-engine-general-modal/edit-engine-general-modal.component';
 import { EditEngineLoggerModalComponent } from './edit-engine-logger-modal/edit-engine-logger-modal.component';
 import { EditEngineProxyModalComponent } from './edit-engine-proxy-modal/edit-engine-proxy-modal.component';
-import { EditEngineTransformationModalComponent } from './edit-engine-transformation-modal/edit-engine-transformation-modal.component';
 import { EditEngineWebServerModalComponent } from './edit-engine-web-server-modal/edit-engine-web-server-modal.component';
 import { EngineDetailComponent } from './engine-detail.component';
 
@@ -55,11 +54,7 @@ class EngineDetailComponentTester {
 }
 
 type EngineSettingsModal =
-  | EditEngineGeneralModalComponent
-  | EditEngineWebServerModalComponent
-  | EditEngineTransformationModalComponent
-  | EditEngineProxyModalComponent
-  | EditEngineLoggerModalComponent;
+  EditEngineGeneralModalComponent | EditEngineWebServerModalComponent | EditEngineProxyModalComponent | EditEngineLoggerModalComponent;
 
 const importResponse: ConfigImportResponseDTO = {
   fromVersion: '3.10.0',
@@ -136,18 +131,14 @@ describe('EngineDetailComponent', () => {
     await expect.element(tester.settingRows.nth(2)).toMatchTextContent('Loki levelError');
     await expect.element(tester.settingRows.nth(3)).toMatchTextContent('Audit trail retention90 daysView the audit trail');
     await expect.element(tester.settingRows.nth(4)).toMatchTextContent('Metrics history retention30 daysView the metrics history');
-    await expect.element(tester.settingRows.nth(5)).toMatchTextContent(/Large file size\s*16 MiB/);
-    await expect.element(tester.settingRows.nth(6)).toMatchTextContent(/Large files transformed at once\s*2/);
-    await expect.element(tester.settingRows.nth(7)).toMatchTextContent(/Custom transformers running at once\s*3/);
-    await expect.element(tester.settingRows.nth(8)).toMatchTextContent(/Custom transformer memory\s*256 MiB/);
-    await expect.element(tester.settingRows.nth(9)).toMatchTextContent('ProtocolHTTP');
-    await expect.element(tester.settingRows.nth(10)).toMatchTextContent('Port2223');
-    await expect.element(tester.settingRows.nth(11)).toMatchTextContent('Authentication duration7 days');
+    await expect.element(tester.settingRows.nth(5)).toMatchTextContent('ProtocolHTTP');
+    await expect.element(tester.settingRows.nth(6)).toMatchTextContent('Port2223');
+    await expect.element(tester.settingRows.nth(7)).toMatchTextContent('Authentication duration7 days');
     // no address allowed: the entry is hidden
-    await expect.element(tester.settingRows.nth(12)).toMatchTextContent('Content endpointsDisabled');
-    await expect.element(tester.settingRows.nth(13)).toMatchTextContent('Proxy serverEnabled on port 8888');
-    await expect.element(tester.settingRows.nth(14)).toMatchTextContent('ProtocolHTTP');
-    await expect.element(tester.settingRows).toHaveLength(15);
+    await expect.element(tester.settingRows.nth(8)).toMatchTextContent('Content endpointsDisabled');
+    await expect.element(tester.settingRows.nth(9)).toMatchTextContent('Proxy serverEnabled on port 8888');
+    await expect.element(tester.settingRows.nth(10)).toMatchTextContent('ProtocolHTTP');
+    await expect.element(tester.settingRows).toHaveLength(11);
     // the pages of the resources shared by the connectors, with their number
     await expect
       .element(tester.root.getByCss('#scan-mode-count'))
@@ -319,9 +310,9 @@ describe('EngineDetailComponent', () => {
 
     await expect.element(tester.root.getByCss('#audit-retention-duration')).toHaveTextContent('0 days');
     await expect.element(tester.root.getByCss('#metrics-retention-duration')).toHaveTextContent('0 days');
-    await expect.element(tester.settingRows.nth(13)).toMatchTextContent('Proxy serverDisabled');
+    await expect.element(tester.settingRows.nth(9)).toMatchTextContent('Proxy serverDisabled');
     // the upstream proxy and the addresses allowed on a disabled proxy server are not displayed
-    await expect.element(tester.settingRows).toHaveLength(14);
+    await expect.element(tester.settingRows).toHaveLength(10);
   });
 
   test('should display the certificate the proxy server serves HTTPS with', async () => {
@@ -386,31 +377,9 @@ describe('EngineDetailComponent', () => {
     await expect.element(tester.root.getByCss('#proxy-allowed-addresses')).toHaveTextContent('192.168.2.0/24');
   });
 
-  test('should display the transformation settings', async () => {
-    engineService.getEngineSettings.mockReturnValue(
-      of(
-        buildEngineSettings({
-          transformation: {
-            largeFileSize: 32,
-            maxConcurrentLargeFiles: 4,
-            maxConcurrentCustomTransformers: 6,
-            customTransformerMemory: 512
-          }
-        })
-      )
-    );
-    const tester = new EngineDetailComponentTester();
-
-    await expect.element(tester.root.getByCss('#large-file-size')).toHaveTextContent('32 MiB');
-    await expect.element(tester.root.getByCss('#max-concurrent-large-files')).toHaveTextContent('4');
-    await expect.element(tester.root.getByCss('#max-concurrent-custom-transformers')).toHaveTextContent('6');
-    await expect.element(tester.root.getByCss('#custom-transformer-memory')).toHaveTextContent('512 MiB');
-  });
-
   test.each<[string, Type<EngineSettingsModal>]>([
     ['#edit-name-button', EditEngineGeneralModalComponent],
     ['#edit-web-server-button', EditEngineWebServerModalComponent],
-    ['#edit-transformation-button', EditEngineTransformationModalComponent],
     ['#edit-proxy-button', EditEngineProxyModalComponent],
     ['#edit-logger-button', EditEngineLoggerModalComponent]
   ])('should open the edit modal with %s and refresh the settings once it is closed', async (button, modalComponent) => {
@@ -441,7 +410,6 @@ describe('EngineDetailComponent', () => {
   test.each([
     ['#show-audit-general-button', 'engine_general'],
     ['#show-audit-web-server-button', 'engine_web_server'],
-    ['#show-audit-transformation-button', 'engine_transformation'],
     ['#show-audit-proxy-button', 'engine_proxy_server'],
     ['#show-audit-logger-button', 'engine_logging']
   ])('should open the audit history of an engine settings section with %s', async (button, section) => {

@@ -910,14 +910,15 @@
       "protocol": "Protocol"
     },
     "transformation-settings": {
-      "title": "Transformations",
-      "hint": "Limits shared by every North and history query, bounding the memory used to transform data. The changes apply without restart to the transformations starting next.",
+      "title": "Run limits",
+      "hint": "Limits shared by every custom transformer, in all the Norths and history queries, bounding the memory they use. The changes apply without restart to the transformations starting next.",
       "large-file-size": "Large file size",
       "max-concurrent-large-files": "Large files transformed at once",
-      "large-file-hint": "A transformer reads a whole file in memory: from this size on, a file on disk waits for its turn to be transformed.",
+      "large-file-hint": "A custom transformer reads a whole file in memory: from this size on, a file on disk waits for its turn to be transformed. The standard transformers do not wait.",
       "max-concurrent-custom-transformers": "Custom transformers running at once",
       "custom-transformer-memory": "Custom transformer memory",
-      "custom-transformer-hint": "Each run of a custom transformer has its own sandbox, with this memory: a run needing more fails, and the others wait for their turn. It must be at least twice the largest content a custom transformer accepts."
+      "custom-transformer-hint": "Each run of a custom transformer has its own sandbox, with this memory: a run needing more fails, and the others wait for their turn. It must be at least twice the largest content a custom transformer accepts.",
+      "updated": "Run limits updated"
     },
     "proxy-settings": {
       "title": "Proxy server",
