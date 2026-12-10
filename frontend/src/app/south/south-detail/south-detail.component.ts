@@ -838,7 +838,7 @@ export class SouthDetailComponent {
 
   /** Displays the item, with what its cache holds, and edits it if the user chooses to */
   viewItem(item: SouthConnectorItemDTO) {
-    const modalRef = this.modalService.open(ViewSouthItemModalComponent, { size: 'lg' });
+    const modalRef = this.modalService.open(ViewSouthItemModalComponent, { size: 'xl' });
     const component: ViewSouthItemModalComponent = modalRef.componentInstance;
     component.prepare(item, this.southConnector()!, this.manifest()!, this.scanModes(), this.certificates());
 

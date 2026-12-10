@@ -836,6 +836,15 @@ val-errors > div {
   }
 }
 
+// The test beside an item, in its edit and view modals, kept in view while the item is scrolled
+.oi-item-test-panel {
+  position: sticky;
+  top: 0;
+  padding: 0.75rem;
+  background-color: var(--oib-color-surface-sunken);
+  border-radius: var(--bs-border-radius);
+}
+
 // An editor in steps (a connector, a history query): its body keeps its height from one step to the next, the page not jumping
 .oi-editor-modal .modal-body {
   min-height: min(60vh, 560px);

@@ -9,12 +9,3 @@
     cursor: pointer;
   }
 }
-
-// The test beside the item, kept in view while the item is scrolled
-.oi-item-test-panel {
-  position: sticky;
-  top: 0;
-  padding: 0.75rem;
-  background-color: var(--oib-color-surface-sunken);
-  border-radius: var(--bs-border-radius);
-}

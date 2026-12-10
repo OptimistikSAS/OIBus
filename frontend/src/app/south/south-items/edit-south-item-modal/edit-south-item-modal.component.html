@@ -4,7 +4,7 @@
 </div>
 @if (manifest(); as manifest) {
   <div class="modal-body">
-    <div class="row g-4">
+    <div class="row gx-4">
       <!-- The item: what it is, the settings of its connector, and where its data goes -->
       <div class="col-lg-7">
         <form [formGroup]="form" (ngSubmit)="save()" (keydown.enter)="onEnter($event)" id="form">
@@ -325,7 +325,7 @@
       </div>
 
       <!-- The item tried out with the settings above, before it is saved: the test panel has its own form -->
-      <aside class="col-lg-5" id="item-test" [attr.aria-label]="'south.test-item.title' | translate">
+      <aside class="col-lg-5 mt-4 mt-lg-0" id="item-test" [attr.aria-label]="'south.test-item.title' | translate">
         <div class="oi-item-test-panel">
           <oi-south-item-test
             type="south"
