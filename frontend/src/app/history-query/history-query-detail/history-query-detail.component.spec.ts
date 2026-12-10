@@ -79,7 +79,7 @@ class HistoryQueryDetailComponentTester {
   }
 
   /** Edits an item with the button of its row, or runs one of the actions of its menu */
-  async itemAction(index: number, action: 'Edit' | 'Duplicate' | 'Audit history' | 'Delete…') {
+  async itemAction(index: number, action: 'Edit' | 'Duplicate' | 'Audit trail' | 'Delete…') {
     if (action === 'Edit') {
       await this.item(index).getByCss('.edit-item').click();
       return;
@@ -337,7 +337,7 @@ describe('HistoryQueryDetailComponent', () => {
     await tester.root.getByRole('button', { name: 'View history query audit history' }).click();
     expect(auditModal.prepare).toHaveBeenCalledWith('history_query', historyQuery.id);
 
-    await tester.itemAction(1, 'Audit history');
+    await tester.itemAction(1, 'Audit trail');
     expect(auditModal.prepare).toHaveBeenLastCalledWith('history_query_item', historyQuery.items[1].id);
   });
 
