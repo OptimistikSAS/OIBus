@@ -1,0 +1,25 @@
+<section class="oi-panel" [oiSectionAnchor]="tab()">
+  <div class="oi-section-title">
+    <h5 id="activity-title"><span translate="common.activity.title"></span><oi-section-link [fragment]="tab()" /></h5>
+  </div>
+  <nav class="nav nav-tabs mb-3" role="tablist" id="activity-tabs">
+    @for (tab of tabs; track tab.fragment) {
+      <a
+        class="nav-link"
+        role="tab"
+        [id]="tab.fragment + '-tab'"
+        [class.active]="this.tab() === tab.fragment"
+        [attr.aria-selected]="this.tab() === tab.fragment"
+        aria-controls="activity-panel"
+        [routerLink]="[]"
+        [fragment]="tab.fragment"
+        queryParamsHandling="preserve"
+        [replaceUrl]="true"
+        [translate]="tab.label"
+      ></a>
+    }
+  </nav>
+  <div role="tabpanel" id="activity-panel" [attr.aria-labelledby]="tab() + '-tab'">
+    <ng-content />
+  </div>
+</section>

@@ -95,30 +95,29 @@
             </button>
           </div>
         </div>
-        @if (historyMetrics(); as historyMetrics) {
-          <oi-history-metrics
-            [historyMetrics]="historyMetrics"
-            [historyQuery]="historyQuery"
-            [northManifest]="northManifest()!"
-            [southManifest]="southManifest()!"
-          />
-        }
-        @if (southServerTrust(); as southServerTrust) {
-          <oi-server-trust-panel
-            id="south-server-trust"
-            titleKey="server-trust.panel.south-title"
-            [serverTrust]="southServerTrust"
-            (review)="reviewServerIdentity('south', $event)"
-          />
-        }
-        @if (northServerTrust(); as northServerTrust) {
-          <oi-server-trust-panel
-            id="north-server-trust"
-            titleKey="server-trust.panel.north-title"
-            [serverTrust]="northServerTrust"
-            (review)="reviewServerIdentity('north', $event)"
-          />
-        }
+        <!-- Activity: the metrics (the progress of the query first), their history and the logs, one at a time -->
+        <oi-activity-section id="history-query-activity" #activity>
+          @let tab = activity.tab();
+          @switch (tab) {
+            @case ('metrics') {
+              @if (historyMetrics(); as historyMetrics) {
+                <oi-history-metrics
+                  [historyMetrics]="historyMetrics"
+                  [historyQuery]="historyQuery"
+                  [northManifest]="northManifest()!"
+                  [southManifest]="southManifest()!"
+                />
+              }
+            }
+            @case ('metrics-history') {
+              <oi-connector-metrics-history owner="history-query" [ownerId]="historyQueryId()" />
+            }
+            @case ('logs') {
+              <oi-logs [scopeId]="historyQueryId()" scopeType="history-query" [embedded]="true" />
+            }
+            @default never(tab);
+          }
+        </oi-activity-section>
         <!-- South specific settings -->
         <section class="oi-panel">
           <div class="oi-section-title">
@@ -136,13 +135,21 @@
             ></button>
           </div>
           <oi-oibus-settings-summary id="south-settings" [settings]="southDisplayedSettings()" />
+          @if (southServerTrust(); as southServerTrust) {
+            <oi-server-trust-panel
+              class="d-block mt-3"
+              id="south-server-trust"
+              [serverTrust]="southServerTrust"
+              [folded]="true"
+              (review)="reviewServerIdentity('south', $event)"
+            />
+          }
         </section>
         <!-- Items -->
         <section class="oi-panel oi-south-items" id="history-query-items" oiSectionAnchor="items">
           <div class="oi-section-title">
             <h5>
               <span translate="south.items.title"></span>
-              <oi-section-link fragment="items" />
               <!-- rendered once the item table below has its inputs: an embedded view is refreshed after the bindings of its parent -->
               <ng-container [ngTemplateOutlet]="itemCount" />
               <ng-template #itemCount>
@@ -150,6 +157,8 @@
                   <span class="mx-1">({{ itemTable.filteredItems().length }})</span>
                 }
               </ng-template>
+              <oi-help [url]="itemSectionHelpUrl" />
+              <oi-section-link fragment="items" />
             </h5>
             @if (southManifest()!.explore) {
               <oi-explore-button (explore)="explore()" />
@@ -164,7 +173,6 @@
               (exportItems)="exportItems()"
               (deleteAllItems)="deleteAllItems()"
             />
-            <oi-help [url]="itemSectionHelpUrl" />
           </div>
           <div class="mb-3">
             <oi-item-table
@@ -236,6 +244,15 @@
             ></button>
           </div>
           <oi-oibus-settings-summary id="north-settings" [settings]="northDisplayedSettings()" />
+          @if (northServerTrust(); as northServerTrust) {
+            <oi-server-trust-panel
+              class="d-block mt-3"
+              id="north-server-trust"
+              [serverTrust]="northServerTrust"
+              [folded]="true"
+              (review)="reviewServerIdentity('north', $event)"
+            />
+          }
         </section>
         <!-- Cache -->
         <section class="oi-panel">
@@ -267,22 +284,6 @@
             [saveChangesDirectly]="true"
             (inMemoryTransformersWithOptions)="updateInMemoryTransformers($event)"
           />
-        </section>
-        <!-- Metrics history -->
-        <section class="oi-panel" oiSectionAnchor="metrics-history">
-          <div class="oi-section-title">
-            <h5 id="metrics-history-title">
-              <span translate="metrics-history.title"></span><oi-section-link fragment="metrics-history" />
-            </h5>
-          </div>
-          <oi-connector-metrics-history owner="history-query" [ownerId]="historyQueryId()" />
-        </section>
-        <!-- Logs -->
-        <section class="oi-panel" oiSectionAnchor="logs">
-          <div class="oi-section-title">
-            <h5 id="logs-title"><span translate="logs.title"></span><oi-section-link fragment="logs" /></h5>
-          </div>
-          <oi-logs [scopeId]="historyQueryId()" scopeType="history-query" [embedded]="true" />
         </section>
       </div>
     </div>
