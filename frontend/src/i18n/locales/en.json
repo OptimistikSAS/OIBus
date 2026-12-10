@@ -3696,6 +3696,9 @@
     },
     "transformers": {
       "title": "Transform payloads",
+      "sources-title": "Data sources",
+      "sources-description": "What reaches this North, and the transformer it goes through. Data without a transformer is not sent.",
+      "source-saved": "Transformers of the source saved",
       "source": "Source",
       "output": "Output",
       "add": "Add a transformer",
@@ -3704,9 +3707,6 @@
         "title": "Choose how to handle payloads"
       },
       "added": "Transformer added",
-      "edited": "Transformer options edited",
-      "confirm-deletion": "Are you sure you want to delete this transformer from this North connector?",
-      "removed": "Transformer removed",
       "test": {
         "title": "Testing transformer",
         "run": "Run test",
@@ -3724,9 +3724,9 @@
       },
       "list": {
         "filters": {
+          "all": "All sources",
           "sent": "Sent",
-          "partial": "Partly sent",
-          "dropped": "Dropped"
+          "partial": "Partly sent"
         },
         "search": "Search sources",
         "transformer": "Transformer",
@@ -3734,13 +3734,9 @@
         "collapse": "Hide the groups and items",
         "paused": "paused",
         "unused": "Never used: a transformer listed before applies first",
-        "partly-sent": "Partly sent",
         "dropped": "Dropped",
-        "on-groups-or-items": "{{ count }} transformer(s) for groups or items",
-        "add-data-source": "Add for a data source",
-        "other": "Other…",
         "no-source": "No source matches",
-        "all-items-except": "All items, except {{ count }}",
+        "nothing-sent": "No source sends data to this North yet.",
         "no-group": "No group",
         "dropped-items": "{{ count }} dropped",
         "except": "except {{ count }} items",
@@ -3753,10 +3749,27 @@
         "exclude": "Exclude",
         "remove-item": "Remove this item from the transformer",
         "no-item": "No item",
-        "sent": "Sent"
+        "sent": "Sent",
+        "show": "Show",
+        "exceptions": "Exceptions",
+        "actions": "Actions",
+        "all-items": "All items",
+        "all-data": "All data",
+        "some-items": "Some items",
+        "some-data": "Some data sources",
+        "some-items-count": "{{ sent }} of {{ total }} items",
+        "no-item-sent": "No item sent",
+        "exception-count": "{{ count }} exception(s)",
+        "edit-source": "Edit {{ name }}",
+        "not-sent": "Not sent to this North",
+        "source-count": "{{ count }} source(s)",
+        "suggested": "Suggested: {{ transformer }}",
+        "send": "Send",
+        "send-label": "Send {{ name }} to this North"
       },
       "modal": {
         "items-required": "Select at least one item",
+        "group-required": "Select a group",
         "impact": {
           "sent": "{{ count }} item(s) sent through this transformer",
           "newly-sent": "{{ count }} currently dropped",
@@ -3764,17 +3777,48 @@
           "kept": "{{ count }} of the selected items keep a transformer applying first",
           "none": "No item would go through this transformer: transformers applying first send all the selected items"
         },
-        "steps": "Transformer steps",
-        "step": {
-          "source": "Source & transformer",
-          "options": "Options",
-          "review": "Review & save"
+        "add-title": "Add a transformer",
+        "edit-title": "Edit the transformer",
+        "options": "Options",
+        "choose-to-test": "Choose a transformer to test it on the data of the source.",
+        "change-count": "{{ count }} change(s) since the transformer was saved"
+      },
+      "source-modal": {
+        "meta": "Data source of {{ north }}",
+        "this-north": "this North",
+        "all-items": "All the items of this source",
+        "all-data": "All the data of this source",
+        "never-used": "Never used",
+        "change": "Change",
+        "change-label": "Change the transformer for all the data",
+        "stop": "Stop sending",
+        "stop-label": "Stop sending all the data through this transformer",
+        "not-sent": "Not sent",
+        "only-exceptions": "Only the exceptions below reach this North.",
+        "choose-description": "Choose the transformer the data of this source goes through.",
+        "choose": "Choose a transformer",
+        "exceptions": "Exceptions",
+        "exceptions-description": "Groups or items handled differently",
+        "api-exceptions-description": "Data sources handled differently",
+        "applies-to": "Applies to",
+        "handled-as": "Handled as",
+        "actions": "Actions",
+        "kind": {
+          "group": "Group",
+          "items": "Items",
+          "data-source": "Data source",
+          "left-out": "Item"
         },
-        "no-options": "This transformer has no options.",
-        "no-transformer": "Choose a transformer in the first step.",
-        "review-errors": "Fix these steps before saving:",
-        "review-changes": "Settings changed since the transformer was saved: {{count}}",
-        "review-no-changes": "No change since the transformer was saved"
+        "left-out-of": "Left out of {{ transformer }}",
+        "edit-exception": "Edit the exception for {{ target }}",
+        "remove-exception": "Remove the exception for {{ target }}",
+        "no-exception": "No exception: all the data goes through the transformer above.",
+        "add-exception": "Add an exception",
+        "see-items": "See every item",
+        "hide-items": "Hide the items",
+        "coverage": "{{ sent }} of {{ total }} items sent",
+        "change-count": "{{ count }} change(s)",
+        "more-items": "+{{ count }}"
       }
     },
     "monitoring": {

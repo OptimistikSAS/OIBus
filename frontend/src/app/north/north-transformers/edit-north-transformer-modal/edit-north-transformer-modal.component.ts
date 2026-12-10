@@ -1,14 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, forwardRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import {
-  AbstractControl,
-  FormControl,
-  FormGroup,
-  FormsModule,
-  NonNullableFormBuilder,
-  ReactiveFormsModule,
-  Validators
-} from '@angular/forms';
+import { FormControl, FormGroup, FormsModule, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { NgbActiveModal, NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -34,7 +26,6 @@ import { addAttributeToForm, addEnablingConditions } from '../../../shared/form/
 import { FormControlValidationDirective } from '../../../shared/form/form-control-validation.directive';
 import { OIBUS_FORM_MODE } from '../../../shared/form/oibus-form-mode.token';
 import { OIBusObjectFormControlComponent } from '../../../shared/form/oibus-object-form-control/oibus-object-form-control.component';
-import { OIBusSettingsSummaryComponent } from '../../../shared/form/oibus-settings-summary/oibus-settings-summary.component';
 import {
   compareSettings,
   countChanges,
@@ -43,8 +34,7 @@ import {
 } from '../../../shared/form/oibus-settings-summary/settings-summary';
 import { RequiredFieldDirective } from '../../../shared/form/required-field.directive';
 import { ValErrorDelayDirective } from '../../../shared/form/val-error-delay.directive';
-import { ModalStepsComponent } from '../../../shared/modal-steps/modal-steps.component';
-import { submitsOnEnter, WizardSteps } from '../../../shared/modal-steps/wizard-steps';
+import { submitsOnEnter } from '../../../shared/modal-steps/wizard-steps';
 import { OIBusSouthTypeEnumPipe } from '../../../shared/oibus-south-type-enum.pipe';
 import { ObservableState, SaveButtonComponent } from '../../../shared/save-button/save-button.component';
 import { ItemChecklistComponent } from '../../../shared/transformer/item-checklist/item-checklist.component';
@@ -61,13 +51,11 @@ export interface TransformerSourcePreset {
   south?: SouthConnectorLightDTO;
   group?: SouthItemGroupLightDTO;
   items?: Array<ItemLightDTO>;
+  /** For a south, what to choose the transformer for, when neither a group nor items are given: by default, all the items */
+  selection?: 'group' | 'items';
 }
 
-/** The steps of the modal: where the data comes from and the transformer, its options (tried out right away), then a review */
-export const TRANSFORMER_MODAL_STEPS = ['source', 'options', 'review'] as const;
-export type TransformerModalStep = (typeof TRANSFORMER_MODAL_STEPS)[number];
-
-/** A transformer as summed up in the Review step: its source and the transformer, and its options */
+/** A transformer as summed up to count what changed since it was saved: its source and the transformer, and its options */
 export interface TransformerSummary {
   source: Array<SettingSummary>;
   options: Array<SettingSummary>;
@@ -98,6 +86,19 @@ const toItemLight = (item: ItemLightDTO): ItemLightDTO => ({
   updatedAt: item.updatedAt
 });
 
+/** The south of a source as the API takes it: a south of the list also has its item counts, which it refuses */
+const toSouthLight = (south: SouthConnectorLightDTO): SouthConnectorLightDTO => ({
+  id: south.id,
+  name: south.name,
+  type: south.type,
+  description: south.description,
+  enabled: south.enabled,
+  createdBy: south.createdBy,
+  updatedBy: south.updatedBy,
+  createdAt: south.createdAt,
+  updatedAt: south.updatedAt
+});
+
 interface TransformerSourceOption {
   dataSourceType: DataSourceType | null;
   south: SouthConnectorLightDTO | null;
@@ -121,8 +122,6 @@ interface TransformerSourceOption {
     ValidationErrorsComponent,
     NorthTransformerTestComponent,
     NgbTooltip,
-    ModalStepsComponent,
-    OIBusSettingsSummaryComponent,
     SelectExistingTransformerComponent,
     ItemChecklistComponent
   ],
@@ -168,23 +167,25 @@ export class EditNorthTransformerModalComponent {
     transformer: this.fb.control<TransformerDTO | null>(null, Validators.required),
     options: this.fb.group({})
   });
-  /** Emits on every change of the form, so that the steps with errors are kept up to date */
+  /** Emits on every change of the form, so that what changed is kept up to date */
   private readonly formEvents = toSignal(this.form.events);
-  readonly steps = new WizardSteps<TransformerModalStep>(TRANSFORMER_MODAL_STEPS, step => this.stepControls(step), this.formEvents);
-  /** A new transformer is saved once its source and the transformer are chosen, an edited one from any step */
-  readonly canSave = computed(() => this.mode() === 'edit' || this.steps.current() !== 'source');
-  /** The transformer as summed up in the Review step */
-  readonly reviewSummary = computed(() => {
+  /** The transformer as currently configured, summed up */
+  readonly currentSummary = computed(() => {
     this.formEvents();
+    // the scope of a south source is kept apart from the form
+    this.selectionType();
+    this.selectedGroup();
+    this.selectedItems();
+    this.excludeItems();
     return this.summarize();
   });
-  /** The transformer as it was when opened for edition, to show what changed in the Review step: null for a new one */
+  /** The transformer as it was when opened for edition, to count what changed in the footer: null for a new one */
   readonly savedSummary = signal<TransformerSummary | null>(null);
   /** How many settings changed since the transformer was saved: null for a new one */
   readonly changeCount = computed(() => {
     const saved = this.savedSummary();
     if (!saved) return null;
-    const summary = this.reviewSummary();
+    const summary = this.currentSummary();
     return countChanges(compareSettings(summary.source, saved.source)) + countChanges(compareSettings(summary.options, saved.options));
   });
   private allTransformers: Array<TransformerDTO> = [];
@@ -222,7 +223,7 @@ export class EditNorthTransformerModalComponent {
   readonly impact = computed<TransformerImpact | null>(() => {
     const southConnector = this.southConnector();
     const source = this.southSource();
-    if (!southConnector || !source || (this.selectionType() === 'items' && this.selectedItems().length === 0)) return null;
+    if (!southConnector || !source || !this.scopeChosen()) return null;
     const id = this.existingTransformerWithOptions?.id ?? NEW_TRANSFORMER_ID;
     const existing: Array<RoutedTransformer> = this.existingTransformers();
     const candidate: RoutedTransformer = { id, source };
@@ -248,7 +249,7 @@ export class EditNorthTransformerModalComponent {
     return impact;
   });
 
-  /** The ids of the items of the south the transformer applies to, the first one being tested in the options step */
+  /** The ids of the items of the south the transformer applies to, the first one being tested beside the options */
   readonly scopeItemIds = computed<Array<string>>(() => {
     const southConnector = this.southConnector();
     const source = this.southSource();
@@ -280,6 +281,8 @@ export class EditNorthTransformerModalComponent {
       } else if (preset.items?.length) {
         this.selectionType.set('items');
         this.selectedItems.set(preset.items);
+      } else if (preset.selection) {
+        this.setSelectionType(preset.selection);
       }
     }
   }
@@ -423,38 +426,19 @@ export class EditNorthTransformerModalComponent {
     this.modal.dismiss();
   }
 
-  /** Pressing Enter in a field submits the form, whether the Save button shows or not */
+  /** Pressing Enter in a field saves the transformer */
   onEnter(event: Event) {
     if (submitsOnEnter(event)) {
       event.preventDefault();
-      this.submit();
-    }
-  }
-
-  /** Submitting the form (e.g. pressing Enter) saves the transformer once it can be, and opens the next step before */
-  submit() {
-    if (this.canSave()) {
       this.save();
-    } else {
-      this.nextStep();
     }
   }
 
-  /** Opens the next step, once the current one is complete */
-  nextStep() {
-    if (this.steps.current() === 'source' && !this.checkItems()) {
-      return;
-    }
-    this.steps.next();
-  }
-
+  /** Saves the transformer, or shows what to fix */
   save() {
-    if (!this.checkItems()) {
-      this.steps.current.set('source');
-      return;
-    }
-    if (!this.form.valid) {
-      this.steps.showFirstInvalid();
+    const itemsChosen = this.checkItems();
+    if (!itemsChosen || !this.form.valid) {
+      this.form.markAllAsTouched();
       return;
     }
 
@@ -484,7 +468,7 @@ export class EditNorthTransformerModalComponent {
     }
   }
 
-  /** The transformer as currently configured, summed up: see `reviewSummary` */
+  /** The transformer as currently configured, summed up: see `currentSummary` */
   private summarize(): TransformerSummary {
     const transformer = this.form.controls.transformer.value;
     const source = this.source();
@@ -513,22 +497,16 @@ export class EditNorthTransformerModalComponent {
     };
   }
 
-  /** Whether the chosen items are fine: a transformer for specific items needs one at least, without, it would apply to all */
-  private checkItems(): boolean {
-    this.itemsRequired.set(!!this.selectedSouth() && this.selectionType() === 'items' && this.selectedItems().length === 0);
-    return !this.itemsRequired();
+  /** Whether the group or the items of a south source are chosen: without, the transformer would apply to all the items */
+  private scopeChosen(): boolean {
+    if (this.selectionType() === 'group') return !!this.selectedGroup();
+    return this.selectionType() !== 'items' || this.selectedItems().length > 0;
   }
 
-  /** The controls edited in each step */
-  private stepControls(step: TransformerModalStep): Array<AbstractControl> {
-    switch (step) {
-      case 'source':
-        return [this.form.controls.source, this.form.controls.apiDataSourceId, this.form.controls.transformer];
-      case 'options':
-        return [this.form.controls.options];
-      default:
-        return [];
-    }
+  /** Whether the chosen scope is fine, telling what is missing otherwise */
+  private checkItems(): boolean {
+    this.itemsRequired.set(!!this.selectedSouth() && !this.scopeChosen());
+    return !this.itemsRequired();
   }
 
   /** The south source of the transformer, as configured */
@@ -538,7 +516,7 @@ export class EditNorthTransformerModalComponent {
     const selectedGroup = this.selectedGroup();
     return {
       type: 'south',
-      south,
+      south: toSouthLight(south),
       group: this.selectionType() === 'group' && selectedGroup ? { id: selectedGroup.id, name: selectedGroup.name } : undefined,
       items: this.selectionType() === 'items' ? this.selectedItems().map(toItemLight) : [],
       excludedItems: this.selectionType() !== 'items' && this.excludeItems() ? this.selectedItems().map(toItemLight) : []
@@ -617,6 +595,11 @@ export class EditNorthTransformerModalComponent {
     if (type !== 'group') {
       this.selectedGroup.set(null);
     }
+  }
+
+  selectGroup(group: SouthItemGroupLightDTO | null) {
+    this.itemsRequired.set(false);
+    this.selectedGroup.set(group);
   }
 
   /** Leaves (or no longer leaves) some items out of the transformer applying to all the items */

@@ -32,6 +32,7 @@ import { ServerTrustModalComponent } from '../../shared/server-trust/server-trus
 import { TestConnectionResultModalComponent } from '../../shared/test-connection-result-modal/test-connection-result-modal.component';
 import { emptyPage } from '../../shared/utils/page.utils';
 import { NorthEditorService } from '../north-editor.service';
+import { EditNorthSourceModalComponent } from '../north-transformers/edit-north-source-modal/edit-north-source-modal.component';
 import { NorthDetailComponent } from './north-detail.component';
 
 const manifest: NorthConnectorManifest = {
@@ -87,8 +88,8 @@ class NorthDetailComponentTester {
   readonly testConnectionButton = this.root.getByRole('button', { name: 'Test settings' });
   readonly copyCachePath = this.root.getByRole('button', { name: 'Copy cache path to clipboard' });
   readonly metrics = this.root.getByCss('oi-north-metrics');
-  // the transformers of the sources: without south, only the one of the OIBus API data source
-  readonly transformers = this.root.getByCss('oi-north-transformers').getByRole('button', { name: 'Delete transformer' });
+  // the sources sending data to the North: without south, only the OIBus API
+  readonly dataSources = this.root.getByCss('oi-north-transformers tr.data-source');
   readonly status = this.root.getByCss('#north-status');
   readonly caching = this.root.getByCss('#north-caching .oi-summary-entry');
   readonly serverTrustPanel = this.root.getByCss('oi-server-trust-panel');
@@ -100,7 +101,9 @@ describe('NorthDetailComponent', () => {
   let northConnectorService: MockObject<NorthConnectorService>;
   let notificationService: MockObject<NotificationService>;
   let northEditor: MockObject<NorthEditorService>;
-  let modalService: MockModalService<AuditHistoryModalComponent | TestConnectionResultModalComponent | ServerTrustModalComponent>;
+  let modalService: MockModalService<
+    AuditHistoryModalComponent | TestConnectionResultModalComponent | ServerTrustModalComponent | EditNorthSourceModalComponent
+  >;
   let northConnector: NorthConnectorDTO;
 
   beforeEach(() => {
@@ -177,7 +180,7 @@ describe('NorthDetailComponent', () => {
     await expect.element(tester.settings.nth(1)).toHaveTextContent('SMB password–');
     await expect.element(tester.caching.nth(0)).toHaveTextContent('Schedule scanMode1');
     await expect.element(tester.caching.nth(1)).toHaveTextContent('Number of elements 250');
-    await expect.element(tester.transformers).toHaveLength(1);
+    await expect.element(tester.dataSources).toHaveLength(1);
     await expect.element(tester.metrics).toBeInTheDocument();
     await expect.element(tester.stopButton).toBeInTheDocument();
   });
@@ -292,14 +295,17 @@ describe('NorthDetailComponent', () => {
 
   test('should reload the connector when its transformers change', async () => {
     const tester = new NorthDetailComponentTester();
-    await expect.element(tester.transformers).toHaveLength(1);
+    await expect.element(tester.dataSources).toHaveLength(1);
     northConnectorService.findById.mockReturnValue(of({ ...northConnector, transformers: [] }));
     northConnectorService.removeTransformer.mockReturnValue(of(undefined));
+    const apiTransformers = northConnector.transformers.filter(transformer => transformer.source.type === 'oibus-api');
+    modalService.mockClosedModal(createMock(EditNorthSourceModalComponent), { saved: [], removed: apiTransformers });
 
-    // deleting a transformer from the embedded list makes the detail page reload the connector
-    await tester.transformers.nth(0).click();
+    // no longer sending the OIBus API from its source makes the detail page reload the connector
+    await tester.dataSources.nth(0).click();
 
-    await expect.element(tester.transformers).toHaveLength(0);
+    expect(northConnectorService.removeTransformer).toHaveBeenCalledWith(northConnector.id, apiTransformers[0].id);
+    await expect.element(tester.dataSources).toHaveLength(0);
     expect(northConnectorService.findById).toHaveBeenCalledTimes(2);
   });
 
