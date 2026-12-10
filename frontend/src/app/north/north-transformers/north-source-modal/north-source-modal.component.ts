@@ -284,10 +284,18 @@ export class NorthSourceModalComponent {
     return true;
   }
 
-  /** Applies the transformer edited, which closes its editor: whether there was none, or it could be applied */
+  /**
+   * Closes the editor of a transformer, from any of its steps: a transformer edited is applied, unless it was left
+   * unchanged. Whether there was none, or it could be applied (otherwise, it stays open to show what to fix).
+   */
   private leaveEditor(): boolean {
     const editor = this.editor();
-    return !editor || editor.save();
+    if (!editor) return true;
+    if (editor.mode() === 'edit' && !editor.isDirty()) {
+      this.closeEditor();
+      return true;
+    }
+    return editor.apply();
   }
 
   private openEditor(id: string, edited: TransformerDTOWithOptions | null, preset: TransformerSourcePreset | null) {
