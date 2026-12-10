@@ -18,3 +18,12 @@
     box-shadow: 0 0 0 1px var(--bs-primary);
   }
 }
+
+// The test beside the form, kept in view while the options are scrolled through
+.oi-transformer-test-panel {
+  position: sticky;
+  top: 0;
+  padding: 0.75rem;
+  background-color: var(--oib-color-surface-sunken);
+  border-radius: var(--bs-border-radius);
+}
