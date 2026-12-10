@@ -313,6 +313,7 @@
 
         <!-- Where the data of the item goes: outside the item form, the transformer to send it through having its own -->
         <oi-south-item-sent-to
+          #sentTo
           class="d-block mt-3"
           [southId]="southId()"
           [item]="formItem()"
@@ -331,6 +332,7 @@
             [item]="formItem()"
             [connectorCommand]="southConnectorCommand()!"
             [manifest]="manifest"
+            [transformers]="sentTo.testTransformers()"
           />
         </div>
       </aside>
