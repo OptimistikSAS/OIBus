@@ -71,7 +71,7 @@ describe('AuditHistoryModalComponent', () => {
     auditService.getHistory.mockReturnValue(NEVER);
     tester.fixture.componentInstance.prepare('south_connector', 'entityId1');
 
-    await expect.element(tester.root.getByText('Loading audit history…')).toBeVisible();
+    await expect.element(tester.root.getByText('Loading the audit trail…')).toBeVisible();
   });
 
   test('should load and display the history rows', async () => {

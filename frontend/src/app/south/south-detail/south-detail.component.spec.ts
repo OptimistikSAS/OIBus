@@ -144,7 +144,7 @@ class SouthDetailComponentTester {
   }
 
   /** Views or edits an item with the buttons of its row, or runs one of the actions of its menu */
-  async itemAction(index: number, action: 'Edit' | 'View and test' | 'Duplicate' | 'Audit history' | 'Delete…') {
+  async itemAction(index: number, action: 'Edit' | 'View and test' | 'Duplicate' | 'Audit trail' | 'Delete…') {
     if (action === 'Edit' || action === 'View and test') {
       await this.row(index)
         .getByCss(action === 'Edit' ? '.edit-item' : '.view-item')
@@ -489,7 +489,7 @@ describe('SouthDetailComponent', () => {
       expect(open).toHaveBeenCalledWith(AuditHistoryModalComponent, { size: 'xl' });
       expect(auditModal.prepare).toHaveBeenCalledWith('south_connector', 'southId1');
 
-      await tester.itemAction(0, 'Audit history');
+      await tester.itemAction(0, 'Audit trail');
       expect(auditModal.prepare).toHaveBeenLastCalledWith('south_item', 'itemB');
     });
   });

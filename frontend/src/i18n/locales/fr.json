@@ -1924,7 +1924,7 @@
       "bulk-actions": "Actions sur les éléments sélectionnés",
       "menu": {
         "duplicate": "Dupliquer",
-        "audit": "Historique d'audit",
+        "audit": "Piste d'audit",
         "delete": "Supprimer…"
       }
     },
@@ -3256,7 +3256,7 @@
       "bulk-actions": "Actions sur les éléments sélectionnés",
       "menu": {
         "duplicate": "Dupliquer",
-        "audit": "Historique d'audit",
+        "audit": "Piste d'audit",
         "delete": "Supprimer…"
       }
     },
@@ -3409,8 +3409,8 @@
   "audit": {
     "none": "Aucune entrée de la piste d'audit trouvée",
     "history-modal": {
-      "title": "Historique d'audit",
-      "loading": "Chargement de l'historique d'audit…",
+      "title": "Piste d'audit",
+      "loading": "Chargement de la piste d'audit…",
       "none": "Aucun historique trouvé",
       "tooltips": {
         "expand": "Afficher les détails",
@@ -3636,7 +3636,7 @@
         "choose-label": "Choisir le transformateur de toutes les données de {{ name }}",
         "add-exception": "Ajouter une exception à {{ name }}",
         "source-actions": "Autres actions sur {{ name }}",
-        "audit": "Historique de {{ name }}",
+        "audit": "Piste d'audit",
         "remove-default": "Supprimer {{ name }}, pour toutes les données",
         "stop-sending": "Ne plus envoyer cette source",
         "kind": {

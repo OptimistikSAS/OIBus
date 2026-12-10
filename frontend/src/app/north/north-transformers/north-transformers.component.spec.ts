@@ -524,7 +524,7 @@ describe('NorthTransformersComponent', () => {
       modalService.mockOpenModal(fakeModal, of());
       const tester = new NorthTransformersComponentTester(northConnector, true);
 
-      await tester.menuAction('South 2', 'History of my transformer 3');
+      await tester.menuAction('South 2', 'Audit trail');
 
       expect(fakeModal.prepare).toHaveBeenCalledWith('north_transformer', 'northTransformerId3');
     });

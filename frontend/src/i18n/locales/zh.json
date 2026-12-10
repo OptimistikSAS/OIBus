@@ -1924,7 +1924,7 @@
       "bulk-actions": "对所选项目的操作",
       "menu": {
         "duplicate": "复制",
-        "audit": "审计历史",
+        "audit": "审计跟踪",
         "delete": "删除…"
       }
     },
@@ -3256,7 +3256,7 @@
       "bulk-actions": "对所选项目的操作",
       "menu": {
         "duplicate": "复制",
-        "audit": "审计历史",
+        "audit": "审计跟踪",
         "delete": "删除…"
       }
     },
@@ -3409,8 +3409,8 @@
   "audit": {
     "none": "未找到审计追踪",
     "history-modal": {
-      "title": "审计历史",
-      "loading": "正在加载审计历史……",
+      "title": "审计跟踪",
+      "loading": "正在加载审计跟踪……",
       "none": "未找到历史记录",
       "tooltips": {
         "expand": "显示详情",
@@ -3636,7 +3636,7 @@
         "choose-label": "为 {{ name }} 的所有数据选择转换器",
         "add-exception": "为 {{ name }} 添加例外",
         "source-actions": "{{ name }} 的其他操作",
-        "audit": "{{ name }} 的历史",
+        "audit": "审计跟踪",
         "remove-default": "删除 {{ name }}（所有数据）",
         "stop-sending": "停止发送此数据源",
         "kind": {
