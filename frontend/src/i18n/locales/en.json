@@ -3710,7 +3710,6 @@
       "title": "Transform payloads",
       "sources-title": "Data sources",
       "sources-description": "What reaches this North, and the transformer it goes through. Data without a transformer is not sent.",
-      "source-saved": "Transformers of the source saved",
       "source": "Source",
       "output": "Output",
       "add": "Add a transformer",
@@ -3719,6 +3718,8 @@
         "title": "Choose how to handle payloads"
       },
       "added": "Transformer added",
+      "saved": "Transformer saved",
+      "removed": "Transformer removed",
       "test": {
         "title": "Testing transformer",
         "run": "Run test",
@@ -3772,12 +3773,34 @@
         "some-items-count": "{{ sent }} of {{ total }} items",
         "no-item-sent": "No item sent",
         "exception-count": "{{ count }} exception(s)",
-        "edit-source": "Edit {{ name }}",
         "not-sent": "Not sent to this North",
         "source-count": "{{ count }} source(s)",
         "suggested": "Suggested: {{ transformer }}",
         "send": "Send",
-        "send-label": "Send {{ name }} to this North"
+        "send-label": "Send {{ name }} to this North",
+        "edit-transformer": "Change the transformer {{ name }}",
+        "never-used": "Never used",
+        "choose": "Choose a transformer",
+        "choose-label": "Choose the transformer for all the data of {{ name }}",
+        "add-exception": "Add an exception to {{ name }}",
+        "source-actions": "Other actions on {{ name }}",
+        "audit": "History of {{ name }}",
+        "remove-default": "Remove {{ name }}, for all the data",
+        "stop-sending": "Stop sending this source",
+        "kind": {
+          "group": "Group",
+          "items": "Items",
+          "data-source": "Data source",
+          "left-out": "Item"
+        },
+        "item-not-sent": "Not sent",
+        "left-out-of": "Left out of {{ transformer }}",
+        "edit-exception": "Change the exception for {{ target }}",
+        "include-item": "Send {{ item }} through {{ transformer }} again",
+        "remove-exception": "Remove the exception for {{ target }}",
+        "more-items": "+{{ count }}",
+        "confirm-remove": "Remove the transformer {{ transformer }}?",
+        "confirm-stop": "Stop sending {{ name }} to this North? Its {{ count }} transformer(s) will be removed."
       },
       "modal": {
         "items-required": "Select at least one item",
@@ -3829,43 +3852,6 @@
           "data-source": "the data source {{ id }}"
         },
         "source-required": "Choose a source"
-      },
-      "source-modal": {
-        "meta": "Data source of {{ north }}",
-        "this-north": "this North",
-        "all-items": "All the items of this source",
-        "all-data": "All the data of this source",
-        "never-used": "Never used",
-        "change": "Change",
-        "change-label": "Change the transformer for all the data",
-        "stop": "Stop sending",
-        "stop-label": "Stop sending all the data through this transformer",
-        "not-sent": "Not sent",
-        "only-exceptions": "Only the exceptions below reach this North.",
-        "choose-description": "Choose the transformer the data of this source goes through.",
-        "choose": "Choose a transformer",
-        "exceptions": "Exceptions",
-        "exceptions-description": "Groups or items handled differently",
-        "api-exceptions-description": "Data sources handled differently",
-        "applies-to": "Applies to",
-        "handled-as": "Handled as",
-        "actions": "Actions",
-        "kind": {
-          "group": "Group",
-          "items": "Items",
-          "data-source": "Data source",
-          "left-out": "Item"
-        },
-        "left-out-of": "Left out of {{ transformer }}",
-        "edit-exception": "Edit the exception for {{ target }}",
-        "remove-exception": "Remove the exception for {{ target }}",
-        "no-exception": "No exception: all the data goes through the transformer above.",
-        "add-exception": "Add an exception",
-        "see-items": "See every item",
-        "hide-items": "Hide the items",
-        "coverage": "{{ sent }} of {{ total }} items sent",
-        "change-count": "{{ count }} change(s)",
-        "more-items": "+{{ count }}"
       }
     },
     "monitoring": {

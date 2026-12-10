@@ -3562,7 +3562,6 @@
       "title": "Transformer les charges utiles",
       "sources-title": "Sources de données",
       "sources-description": "Ce qui parvient à ce North, et le transformateur par lequel cela passe. Les données sans transformateur ne sont pas envoyées.",
-      "source-saved": "Transformateurs de la source enregistrés",
       "source": "Source",
       "output": "Sortie",
       "add": "Ajouter un transformateur",
@@ -3571,6 +3570,8 @@
         "title": "Choisissez comment traiter les charges utiles"
       },
       "added": "Transformateur ajouté",
+      "saved": "Transformateur enregistré",
+      "removed": "Transformateur supprimé",
       "test": {
         "title": "Test du transformateur",
         "run": "Lancer le test",
@@ -3624,12 +3625,34 @@
         "some-items-count": "{{ sent }} items sur {{ total }}",
         "no-item-sent": "Aucun item envoyé",
         "exception-count": "{{ count }} exception(s)",
-        "edit-source": "Modifier {{ name }}",
         "not-sent": "Non envoyées à ce North",
         "source-count": "{{ count }} source(s)",
         "suggested": "Suggéré : {{ transformer }}",
         "send": "Envoyer",
-        "send-label": "Envoyer {{ name }} à ce North"
+        "send-label": "Envoyer {{ name }} à ce North",
+        "edit-transformer": "Modifier le transformateur {{ name }}",
+        "never-used": "Jamais utilisé",
+        "choose": "Choisir un transformateur",
+        "choose-label": "Choisir le transformateur de toutes les données de {{ name }}",
+        "add-exception": "Ajouter une exception à {{ name }}",
+        "source-actions": "Autres actions sur {{ name }}",
+        "audit": "Historique de {{ name }}",
+        "remove-default": "Supprimer {{ name }}, pour toutes les données",
+        "stop-sending": "Ne plus envoyer cette source",
+        "kind": {
+          "group": "Groupe",
+          "items": "Items",
+          "data-source": "Source de données",
+          "left-out": "Item"
+        },
+        "item-not-sent": "Non envoyé",
+        "left-out-of": "Exclu de {{ transformer }}",
+        "edit-exception": "Modifier l'exception pour {{ target }}",
+        "include-item": "Envoyer à nouveau {{ item }} par {{ transformer }}",
+        "remove-exception": "Supprimer l'exception pour {{ target }}",
+        "more-items": "+{{ count }}",
+        "confirm-remove": "Supprimer le transformateur {{ transformer }} ?",
+        "confirm-stop": "Ne plus envoyer {{ name }} à ce North ? Ses {{ count }} transformateur(s) seront supprimés."
       },
       "modal": {
         "items-required": "Sélectionnez au moins un item",
@@ -3681,43 +3704,6 @@
           "data-source": "la source de données {{ id }}"
         },
         "source-required": "Choisissez une source"
-      },
-      "source-modal": {
-        "meta": "Source de données de {{ north }}",
-        "this-north": "ce North",
-        "all-items": "Tous les items de cette source",
-        "all-data": "Toutes les données de cette source",
-        "never-used": "Jamais utilisé",
-        "change": "Changer",
-        "change-label": "Changer le transformateur de toutes les données",
-        "stop": "Ne plus envoyer",
-        "stop-label": "Ne plus envoyer toutes les données par ce transformateur",
-        "not-sent": "Non envoyé",
-        "only-exceptions": "Seules les exceptions ci-dessous parviennent à ce North.",
-        "choose-description": "Choisissez le transformateur par lequel passent les données de cette source.",
-        "choose": "Choisir un transformateur",
-        "exceptions": "Exceptions",
-        "exceptions-description": "Groupes ou items traités autrement",
-        "api-exceptions-description": "Sources de données traitées autrement",
-        "applies-to": "S'applique à",
-        "handled-as": "Traité par",
-        "actions": "Actions",
-        "kind": {
-          "group": "Groupe",
-          "items": "Items",
-          "data-source": "Source de données",
-          "left-out": "Item"
-        },
-        "left-out-of": "Exclu de {{ transformer }}",
-        "edit-exception": "Modifier l'exception pour {{ target }}",
-        "remove-exception": "Supprimer l'exception pour {{ target }}",
-        "no-exception": "Aucune exception : toutes les données passent par le transformateur ci-dessus.",
-        "add-exception": "Ajouter une exception",
-        "see-items": "Voir chaque item",
-        "hide-items": "Masquer les items",
-        "coverage": "{{ sent }} items envoyés sur {{ total }}",
-        "change-count": "{{ count }} modification(s)",
-        "more-items": "+{{ count }}"
       }
     },
     "monitoring": {

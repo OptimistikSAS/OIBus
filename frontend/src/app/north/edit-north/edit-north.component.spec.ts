@@ -29,7 +29,6 @@ import { FormServerTrustService } from '../../shared/server-trust/form-server-tr
 import { ServerTrustModalComponent } from '../../shared/server-trust/server-trust-modal/server-trust-modal.component';
 import { TestConnectionResultModalComponent } from '../../shared/test-connection-result-modal/test-connection-result-modal.component';
 import { UnsavedChangesConfirmationService } from '../../shared/unsaved-changes-confirmation.service';
-import { EditNorthSourceModalComponent } from '../north-transformers/edit-north-source-modal/edit-north-source-modal.component';
 import { EditNorthComponent, NORTH_EDITION, NorthConnectorStep, NorthEdition } from './edit-north.component';
 
 const manifest: NorthConnectorManifest = {
@@ -99,13 +98,10 @@ class EditNorthComponentTester {
   readonly transformerChanges = this.root.getByCss('#transformer-changes');
   readonly cachingSummary = this.root.getByCss('#caching-summary');
 
-  /** Stops sending the data of the OIBus API, from its source modal */
+  /** Stops sending the data of the OIBus API, from the menu of its source */
   async stopSendingTheApi() {
-    const apiTransformers = this.fixture.componentInstance
-      .northConnector()!
-      .transformers.filter(transformer => transformer.source.type === 'oibus-api');
-    TestBed.inject(MockModalService).mockClosedModal(createMock(EditNorthSourceModalComponent), { saved: [], removed: apiTransformers });
-    await this.dataSources.nth(0).click();
+    await this.root.getByRole('button', { name: 'Other actions on OIBus API data source' }).click();
+    await page.getByRole('button', { name: 'Stop sending this source' }).click();
   }
 
   step(step: NorthConnectorStep) {
