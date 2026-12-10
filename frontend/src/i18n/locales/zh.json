@@ -1683,9 +1683,10 @@
       "hide-settings": "隐藏设置",
       "pipeline": {
         "show": "显示",
-        "both": "两者",
         "raw": "原始结果",
-        "output": "转换器输出"
+        "output": "转换器输出",
+        "expand": "全屏",
+        "full-screen-title": "测试结果"
       },
       "status-message": {
         "initial": "测试结果将显示在此处",

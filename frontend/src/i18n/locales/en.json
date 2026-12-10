@@ -3117,9 +3117,10 @@
       "hide-settings": "Hide settings",
       "pipeline": {
         "show": "Show",
-        "both": "Both",
         "raw": "Raw result",
-        "output": "Transformer output"
+        "output": "Transformer output",
+        "expand": "Full screen",
+        "full-screen-title": "Test result"
       },
       "status-message": {
         "initial": "Test results will appear here",

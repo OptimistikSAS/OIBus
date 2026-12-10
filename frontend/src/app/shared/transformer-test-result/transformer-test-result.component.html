@@ -1,37 +1,70 @@
-<div class="transformer-pipeline">
-  <!-- Which panes are shown: both side by side, or one of them on the full width; the actions given by the parent on the far right -->
-  @if (hasTransformer() || actions()) {
-    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-      @if (hasTransformer()) {
-        <div
-          class="d-flex flex-wrap align-items-center gap-1"
-          role="group"
-          [attr.aria-label]="'south.test-item.pipeline.show' | translate"
-          id="pipeline-panes"
-        >
-          <span class="small text-body-secondary me-1" translate="south.test-item.pipeline.show"></span>
-          @for (choice of paneChoices; track choice) {
-            <button
-              type="button"
-              class="filter-chip px-2 py-1"
-              [class.active]="panes() === choice"
-              [attr.aria-pressed]="panes() === choice"
-              (click)="panes.set(choice)"
-              [translate]="'south.test-item.pipeline.' + choice"
-            ></button>
-          }
-        </div>
-      }
-      <div class="pipeline-actions ms-auto">
-        <ng-content select="[oiPipelineActions]" />
-      </div>
+<!-- The result fits in the panel, one pane at a time; in full screen, both panes side by side on the whole window -->
+<div
+  #pipeline
+  class="transformer-pipeline"
+  [class.full-screen]="fullScreen()"
+  [attr.popover]="fullScreen() ? 'manual' : null"
+  [attr.role]="fullScreen() ? 'dialog' : null"
+  [attr.aria-modal]="fullScreen() ? 'true' : null"
+  [attr.aria-labelledby]="fullScreen() ? 'full-screen-title' : null"
+>
+  @if (fullScreen()) {
+    <div class="d-flex align-items-center mb-3">
+      <h5 class="m-0" id="full-screen-title" translate="south.test-item.pipeline.full-screen-title"></h5>
+      <button
+        #closeButton
+        type="button"
+        class="btn-close ms-auto"
+        id="close-full-screen"
+        [attr.aria-label]="'common.close' | translate"
+        (click)="closeFullScreen()"
+      ></button>
     </div>
   }
+  <!-- The tabs of the panes, then the full screen and the actions given by the parent on the far right -->
+  <div class="d-flex flex-wrap align-items-end gap-2 mb-2">
+    @if (hasTransformer() && !fullScreen()) {
+      <nav
+        class="nav nav-tabs pipeline-tabs"
+        role="tablist"
+        [attr.aria-label]="'south.test-item.pipeline.show' | translate"
+        id="pipeline-panes"
+      >
+        @for (choice of paneChoices; track choice) {
+          <button
+            type="button"
+            class="nav-link"
+            role="tab"
+            [class.active]="pane() === choice"
+            [attr.aria-selected]="pane() === choice"
+            (click)="pane.set(choice)"
+            [translate]="'south.test-item.pipeline.' + choice"
+          ></button>
+        }
+      </nav>
+    }
+    <div class="pipeline-actions d-flex align-items-center gap-2 ms-auto">
+      @if (!fullScreen()) {
+        <button
+          #expandButton
+          type="button"
+          class="btn btn-sm btn-link text-secondary p-0"
+          id="open-full-screen"
+          [attr.aria-label]="'south.test-item.pipeline.expand' | translate"
+          [title]="'south.test-item.pipeline.expand' | translate"
+          (click)="openFullScreen()"
+        >
+          <span class="fa-solid fa-expand" aria-hidden="true"></span>
+        </button>
+      }
+      <ng-content select="[oiPipelineActions]" />
+    </div>
+  </div>
   <!-- flex + gap, not the Bootstrap grid: a .row's negative margins would bleed this wider than
        the plain-block .pipeline-transformer box above it, misaligning their borders. -->
-  <div class="d-flex flex-column flex-md-row gap-3">
+  <div class="pipeline-stages d-flex gap-3">
     <!-- Raw result -->
-    <div class="pipeline-stage" [class.d-none]="hasTransformer() && panes() === 'output'">
+    <div class="pipeline-stage" [class.d-none]="hasTransformer() && !fullScreen() && pane() === 'output'">
       <div class="d-flex justify-content-between align-items-center pipeline-caption">
         <span translate="south.test-item.pipeline.raw"></span>
         @if (rawMode(); as rawMode) {
@@ -61,7 +94,7 @@
 
     @if (hasTransformer()) {
       <!-- Transformer output -->
-      <div class="pipeline-stage pipeline-stage-output" [class.d-none]="panes() === 'raw'">
+      <div class="pipeline-stage pipeline-stage-output" [class.d-none]="!fullScreen() && pane() === 'raw'">
         <div class="d-flex justify-content-between align-items-center pipeline-caption">
           <span translate="south.test-item.pipeline.output"></span>
           @if (outputMode(); as outputMode) {

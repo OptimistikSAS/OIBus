@@ -1683,9 +1683,10 @@
       "hide-settings": "Masquer les paramètres",
       "pipeline": {
         "show": "Afficher",
-        "both": "Les deux",
         "raw": "Résultat brut",
-        "output": "Sortie du transformateur"
+        "output": "Sortie du transformateur",
+        "expand": "Plein écran",
+        "full-screen-title": "Résultat du test"
       },
       "status-message": {
         "initial": "Les résultats du test apparaîtront ici",

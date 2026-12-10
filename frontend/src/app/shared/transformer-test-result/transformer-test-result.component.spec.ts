@@ -47,40 +47,72 @@ describe('TransformerTestResultComponent', () => {
     await expect.element(tester.rawStage).toMatchTextContent(/raw content/);
   });
 
-  test('should show both the raw and output stages once a transformer is involved', async () => {
+  test('should show the raw and output stages in tabs once a transformer is involved, the output first', async () => {
     tester.fixture.componentRef.setInput('raw', { type: 'file', content: 'raw content' });
     tester.fixture.componentRef.setInput('hasTransformer', true);
     tester.fixture.componentRef.setInput('output', { type: 'file', content: 'transformed content' });
+    const tabs = tester.root.getByRole('tablist', { name: 'Show' });
 
     await expect.element(tester.stages).toHaveLength(2);
+    await expect.element(tabs.getByRole('tab', { name: 'Transformer output' })).toHaveAttribute('aria-selected', 'true');
     await expect.element(tester.outputStage.getByCss('.pipeline-caption')).toMatchTextContent(/^Transformer output/);
     await expect.element(tester.outputStage).toMatchTextContent(/transformed content/);
+    await expect.element(tester.rawStage).not.toBeVisible();
+
+    await tabs.getByRole('tab', { name: 'Raw result' }).click();
+    await expect.element(tester.rawStage).toBeVisible();
+    await expect.element(tester.outputStage).not.toBeVisible();
   });
 
-  test('should show one of the stages on the full width', async () => {
+  test('should not offer tabs without transformer', async () => {
+    tester.fixture.componentRef.setInput('raw', { type: 'file', content: 'raw content' });
+
+    await expect.element(tester.rawStage).toBeVisible();
+    await expect.element(tester.root.getByRole('tablist')).not.toBeInTheDocument();
+  });
+
+  test('should show both stages side by side in full screen, and close it', async () => {
     tester.fixture.componentRef.setInput('raw', { type: 'file', content: 'raw content' });
     tester.fixture.componentRef.setInput('hasTransformer', true);
     tester.fixture.componentRef.setInput('output', { type: 'file', content: 'transformed content' });
-    const panes = tester.root.getByRole('group', { name: 'Show' });
-    await expect.element(panes.getByRole('button', { name: 'Both' })).toHaveAttribute('aria-pressed', 'true');
+    const fullScreen = tester.root.getByRole('dialog', { name: 'Test result' });
+    const expand = tester.root.getByRole('button', { name: 'Full screen' });
 
-    await panes.getByRole('button', { name: 'Transformer output' }).click();
+    await expand.click();
+
+    await expect.element(fullScreen).toBeVisible();
+    await expect.element(tester.rawStage).toBeVisible();
+    await expect.element(tester.outputStage).toBeVisible();
+    await expect.element(tester.root.getByRole('tablist')).not.toBeInTheDocument();
+    await expect.element(fullScreen.getByRole('button', { name: 'Close' })).toHaveFocus();
+
+    await fullScreen.getByRole('button', { name: 'Close' }).click();
+    await expect.element(fullScreen).not.toBeInTheDocument();
     await expect.element(tester.rawStage).not.toBeVisible();
-    await expect.element(tester.outputStage).toBeVisible();
-
-    await panes.getByRole('button', { name: 'Raw result' }).click();
-    await expect.element(tester.rawStage).toBeVisible();
-    await expect.element(tester.outputStage).not.toBeVisible();
-
-    await panes.getByRole('button', { name: 'Both' }).click();
-    await expect.element(tester.rawStage).toBeVisible();
-    await expect.element(tester.outputStage).toBeVisible();
+    await expect.element(expand).toHaveFocus();
   });
 
-  test('should not offer to choose the stages without transformer', async () => {
-    tester.fixture.componentRef.setInput('raw', { type: 'file', content: 'raw content' });
+  test('should close the full screen with the Escape key, without letting it through, an open menu first', async () => {
+    tester.fixture.componentRef.setInput('raw', {
+      type: 'record-list',
+      content: [{ pointId: 'point1', timestamp: '2024-01-01T00:00:00.000Z', value: '42' }]
+    });
+    const escapes: Array<KeyboardEvent> = [];
+    tester.fixture.nativeElement.parentElement.addEventListener('keydown', (event: KeyboardEvent) => escapes.push(event));
+    const fullScreen = tester.root.getByRole('dialog', { name: 'Test result' });
+    await tester.root.getByRole('button', { name: 'Full screen' }).click();
+    const modeToggle = tester.rawStage.getByCss('[ngbDropdownToggle]');
+    await modeToggle.click();
+    await expect.element(tester.rawStage.getByRole('button', { name: 'JSON view' })).toBeVisible();
 
-    await expect.element(tester.root.getByRole('group', { name: 'Show' })).not.toBeInTheDocument();
+    const escape = () => modeToggle.element().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    escape();
+    await expect.element(tester.rawStage.getByRole('button', { name: 'JSON view' })).not.toBeInTheDocument();
+    await expect.element(fullScreen).toBeVisible();
+
+    escape();
+    await expect.element(fullScreen).not.toBeInTheDocument();
+    expect(escapes).toEqual([]);
   });
 
   test('should switch the display mode of a stage', async () => {
@@ -98,23 +130,16 @@ describe('TransformerTestResultComponent', () => {
     await expect.element(tester.rawStage).toMatchTextContent(/"pointId": "point1"/);
   });
 
-  test('should show the actions given by the parent next to the choice of the stages, or alone without transformer', async () => {
+  test('should show the actions given by the parent next to the tabs, or alone without transformer', async () => {
     const fixture = TestBed.createComponent(ActionsTestComponent);
     const root = page.elementLocator(fixture.nativeElement);
-    const panes = root.getByRole('group', { name: 'Show' });
+    const tabs = root.getByRole('tablist', { name: 'Show' });
 
     await expect.element(root.getByCss('.pipeline-actions').getByRole('button', { name: 'Action' })).toBeVisible();
-    await expect.element(panes).not.toBeInTheDocument();
+    await expect.element(tabs).not.toBeInTheDocument();
 
     fixture.componentInstance.hasTransformer.set(true);
-    await expect.element(panes).toBeVisible();
+    await expect.element(tabs).toBeVisible();
     await expect.element(root.getByRole('button', { name: 'Action' })).toBeVisible();
-  });
-
-  test('should show no row of actions without transformer nor actions', async () => {
-    tester.fixture.componentRef.setInput('raw', { type: 'file', content: 'raw content' });
-
-    await expect.element(tester.rawStage).toBeVisible();
-    await expect.element(tester.root.getByCss('.pipeline-actions')).not.toBeInTheDocument();
   });
 });

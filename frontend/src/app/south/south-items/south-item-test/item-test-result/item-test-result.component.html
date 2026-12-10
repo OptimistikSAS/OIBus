@@ -25,7 +25,7 @@
       @if (page.totalElements) {
         <div class="d-flex flex-row-reverse">
           <div [class]="page.totalPages > 1 ? 'ms-2' : ''">
-            <oi-pagination [page]="page" (pageChanged)="changePage($event)" />
+            <oi-pagination [page]="page" [compact]="compact()" (pageChanged)="changePage($event)" />
           </div>
         </div>
       }
@@ -34,16 +34,21 @@
       @if (page.totalElements === 0) {
         <div class="alert alert-info m-2">{{ 'south.test-item.table.no-values' | translate }}</div>
       } @else {
-        <div id="tableView" class="mb-2 grid-table" [style.grid-template-columns]="'repeat(' + headerNames?.length + ', minmax(0, 1fr))'">
+        <!-- Each value on one line, the table scrolling sideways when it is wider than its frame -->
+        <div
+          id="tableView"
+          class="mb-2 grid-table"
+          [style.grid-template-columns]="'repeat(' + headerNames?.length + ', minmax(max-content, 1fr))'"
+        >
           <div class="grid-table-header fw-bold">
             @for (header of headerNames; track $index) {
-              <div class="p-2">{{ header }}</div>
+              <div class="grid-table-cell p-2">{{ header }}</div>
             }
           </div>
           @for (items of page.content; track $index) {
             <div class="grid-table-row">
               @for (item of items; track $index) {
-                <div class="align-items-center d-flex h-100 p-2 break-anywhere">{{ item }}</div>
+                <div class="grid-table-cell p-2" [title]="item">{{ item }}</div>
               }
             </div>
           }
