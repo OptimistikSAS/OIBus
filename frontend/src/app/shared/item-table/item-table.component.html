@@ -170,7 +170,15 @@
     </tbody>
   </table>
 } @else {
-  <div class="oi-grey-container" [translate]="label(items().length !== 0 ? 'none-match' : 'none')"></div>
+  <div class="oi-grey-container">
+    <span [translate]="label(items().length !== 0 ? 'none-match' : 'none')"></span>
+    @let empty = emptyTemplate();
+    @if (items().length === 0 && empty) {
+      <div class="d-flex flex-wrap gap-2 mt-2" id="item-table-empty-actions">
+        <ng-container *ngTemplateOutlet="empty" />
+      </div>
+    }
+  </div>
 }
 
 @if (itemsPage.totalElements) {

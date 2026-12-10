@@ -21,7 +21,7 @@ Seuls les connecteurs South disposant de capacités d'historisation prennent en 
 | [ODBC](./south-connectors/odbc.mdx)                     |
 | [OIAnalytics®](./south-connectors/oianalytics.mdx)      |
 | [OLEDB](./south-connectors/oledb.mdx)                   |
-| [OPC Classic (mode HDA)](./south-connectors/opc.mdx)   |
+| [OPC Classic (mode HDA)](./south-connectors/opc.mdx)    |
 | [OPC UA® (mode HA)](./south-connectors/opcua.mdx)       |
 | [Oracle Database™](./south-connectors/oracle.mdx)       |
 | [OSIsoft PI System™](./south-connectors/osisoft-pi.mdx) |
@@ -95,6 +95,14 @@ panneau de test), **Nom** et **Vérification et enregistrement**, avec **Enregis
 série d'éléments — voir [Créer et modifier un élément](./south-connectors/common-settings.md#creating-and-editing-an-item).
 Pour les connecteurs qui le permettent, **Explorer** parcourt la source de données, en lecture seule : les requêtes
 d'historique n'ont ni **Ajouter comme points** ni synchronisation des points.
+
+Les transformateurs d'une requête d'historique sont listés sous son North, celui de tous ses éléments en premier. Chacun
+ouvre, sous lui, les deux mêmes étapes que le transformateur d'un connecteur North — **Données**, puis **Transformateur**
+avec le panneau de test — voir [Configurer un transformateur](./engine/transformers.mdx#configuring-a-transformer). Une
+requête d'historique n'a qu'une source, son South, dont les éléments n'ont pas de groupe : son étape de données ne propose
+que **Tous les items** ou **Items choisis**, et aucun élément n'est laissé de côté. Sur la page d'une requête
+d'historique, une modification est enregistrée aussitôt ; lors de sa création ou de sa modification, elle l'est avec la
+requête. Sans élément, le tableau des éléments propose d'**Explorer** la source de données ou d'ajouter un élément.
 
 ## Contrôles d'exécution {#execution-controls}
 
