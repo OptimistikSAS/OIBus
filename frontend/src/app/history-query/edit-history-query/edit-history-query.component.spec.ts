@@ -661,17 +661,21 @@ describe('EditHistoryQueryComponent', () => {
       expect(southConnectorService.getSouthManifest).toHaveBeenCalledWith('mssql');
       // a new history query is saved from the last step
       await expect.element(tester.saveButton).not.toBeInTheDocument();
+      // no step is copied from an existing connector
+      await expect.element(tester.root.getByCss('.modal-step-skipped')).not.toBeInTheDocument();
 
       await tester.goTo('review');
       await tester.saveButton.click();
       expect(historyQueryService.create).not.toHaveBeenCalled();
       // the first step with an error opens
-      await expect.element(tester.step('north')).toHaveAttribute('aria-current', 'step');
+      await expect.element(tester.step('general')).toHaveAttribute('aria-current', 'step');
       await expect.element(tester.root.getByText('This field is required').first()).toBeVisible();
 
-      await chooseSelectOrCreateEntry(tester.schedule, testData.scanMode.list[0].name);
-      await tester.goTo('general');
       await tester.name.fill('new query');
+      await tester.goTo('review');
+      await tester.saveButton.click();
+      await expect.element(tester.step('north')).toHaveAttribute('aria-current', 'step');
+      await chooseSelectOrCreateEntry(tester.schedule, testData.scanMode.list[0].name);
       await tester.goTo('review');
       await tester.saveButton.click();
 
@@ -687,7 +691,16 @@ describe('EditHistoryQueryComponent', () => {
 
     test('should go through the steps of a new history query, the next one opening once the current one is valid', async () => {
       configure({ southType: 'mssql', northType: 'console' });
-      const tester = await createTester('south');
+      const tester = await createTester();
+      await expect.element(tester.step('general')).toMatchTextContent(/1\s*General/);
+
+      // the name is required
+      await tester.nextButton.click();
+      await expect.element(tester.step('general')).toHaveAttribute('aria-current', 'step');
+      await expect.element(tester.step('general')).toHaveClass('modal-step-invalid');
+      await tester.name.fill('new query');
+      // Enter in a field opens the next step too
+      await userEvent.keyboard('{Enter}');
       await expect.element(tester.testSouthButton).toBeVisible();
 
       await tester.nextButton.click();
@@ -703,60 +716,79 @@ describe('EditHistoryQueryComponent', () => {
 
       await chooseSelectOrCreateEntry(tester.schedule, testData.scanMode.list[0].name);
       await tester.nextButton.click();
-      await expect.element(tester.step('general')).toHaveAttribute('aria-current', 'step');
-      // the name is required
-      await tester.nextButton.click();
-      await expect.element(tester.step('general')).toHaveAttribute('aria-current', 'step');
-      await expect.element(tester.step('general')).toHaveClass('modal-step-invalid');
-
-      await tester.name.fill('new query');
-      // Enter in a field opens the next step too
-      await userEvent.keyboard('{Enter}');
       await expect.element(tester.step('review')).toHaveAttribute('aria-current', 'step');
       await expect.element(tester.saveButton).toBeVisible();
       await expect.element(tester.nextButton).not.toBeInTheDocument();
       await expect.element(tester.reviewErrors).not.toBeInTheDocument();
       await expect.element(tester.reviewChanges).not.toBeInTheDocument();
       await expect.element(tester.generalSummary).toMatchTextContent(/Name\s*new query/);
+      // each section of the review opens its step
+      await tester.root.getByRole('button', { name: 'Open the North step' }).click();
+      await expect.element(tester.step('north')).toHaveAttribute('aria-current', 'step');
+      await tester.root.getByRole('button', { name: 'Back' }).click();
+      await expect.element(tester.step('transformers')).toHaveAttribute('aria-current', 'step');
     });
 
-    test('should start a new history query with the connectors it is created from', async () => {
+    test('should fold the reading in chunks, unfolding it when one of its settings is invalid', async () => {
+      configure({ southType: 'mssql', northType: 'console' });
+      const tester = await createTester();
+      const toggle = tester.root.getByCss('#read-in-chunks-toggle');
+      const maxReadInterval = tester.root.getByLabelText('Max read interval');
+      await expect.element(toggle).toMatchTextContent(/Read in chunks\s*Max 3600 s · delay 200 ms/);
+      await expect.element(maxReadInterval).not.toBeVisible();
+
+      await toggle.click();
+      await expect.element(toggle).toHaveAttribute('aria-expanded', 'true');
+      await maxReadInterval.clear();
+      await toggle.click();
+      await expect.element(maxReadInterval).not.toBeVisible();
+
+      await tester.name.fill('new query');
+      await tester.nextButton.click();
+
+      await expect.element(maxReadInterval).toBeVisible();
+      await expect.element(tester.step('general')).toHaveAttribute('aria-current', 'step');
+    });
+
+    test('should start a new history query with the connectors it is created from, along with its name and period', async () => {
       configure({});
       const tester = new EditHistoryQueryComponentTester();
       await expect.element(tester.step('connectors')).toHaveAttribute('aria-current', 'step');
-      await expect.element(tester.name).not.toBeInTheDocument();
+      await expect.element(tester.step('connectors')).toMatchTextContent(/1\s*Source and destination/);
+      await expect.element(tester.step('general')).not.toBeInTheDocument();
+      await expect.element(tester.name).toBeVisible();
 
       await tester.nextButton.click();
       await expect.element(tester.root.getByText('This field is required').first()).toBeVisible();
       expect(southConnectorService.getSouthManifest).not.toHaveBeenCalled();
 
-      // the next step opens once both connectors are chosen, without Next
       await tester.connectorType('south', 'Microsoft SQL Server™').click();
-      await expect.element(tester.step('connectors')).toHaveAttribute('aria-current', 'step');
-      expect(southConnectorService.getSouthManifest).not.toHaveBeenCalled();
-      // the other steps cannot be opened before both connectors are chosen
+      // the other steps cannot be opened before both connectors are chosen, and the name given
       await expect.element(tester.step('south')).toBeDisabled();
       await tester.connectorType('north', 'Console').click();
+      await expect.element(tester.step('south')).toBeDisabled();
+      // choosing the connectors does not leave the step, which also holds the name and the period
+      await expect.element(tester.step('connectors')).toHaveAttribute('aria-current', 'step');
+      expect(southConnectorService.getSouthManifest).not.toHaveBeenCalled();
+      await tester.name.fill('new query');
+      await expect.element(tester.step('south')).toBeEnabled();
+      await tester.nextButton.click();
 
       await expect.element(tester.step('south')).toHaveAttribute('aria-current', 'step');
-      await expect.element(tester.step('general')).toBeEnabled();
       await expect.element(tester.testSouthButton).toBeVisible();
       expect(southConnectorService.getSouthManifest).toHaveBeenCalledWith('mssql');
       expect(northConnectorService.getNorthManifest).toHaveBeenCalledWith('console');
 
       // back to the same connectors: the history query is kept
-      await tester.goTo('general');
-      await tester.name.fill('new query');
       await tester.goTo('connectors');
-      await tester.goTo('south');
-      await expect.element(tester.step('south')).toHaveAttribute('aria-current', 'step');
+      await tester.goTo('items');
+      await expect.element(tester.step('items')).toHaveAttribute('aria-current', 'step');
       expect(confirmationService.confirm).not.toHaveBeenCalled();
       expect(southConnectorService.getSouthManifest).toHaveBeenCalledTimes(1);
 
-      // other connectors start it over, once confirmed
+      // other connectors start it over, once confirmed, keeping its name and period
       await tester.goTo('connectors');
       await tester.connectorType('north', 'File writer').click();
-      // coming back to the step, choosing other connectors does not leave it: Next does
       await expect.element(tester.step('connectors')).toHaveAttribute('aria-current', 'step');
       expect(confirmationService.confirm).not.toHaveBeenCalled();
       await tester.nextButton.click();
@@ -766,10 +798,9 @@ describe('EditHistoryQueryComponent', () => {
       });
       await expect.element(tester.step('south')).toHaveAttribute('aria-current', 'step');
       expect(northConnectorService.getNorthManifest).toHaveBeenLastCalledWith('file-writer');
-      await tester.goTo('general');
-      await expect.element(tester.name).toHaveValue('');
+      await tester.goTo('connectors');
+      await expect.element(tester.name).toHaveValue('new query');
 
-      await tester.name.fill('new query');
       await tester.goTo('north');
       await chooseSelectOrCreateEntry(tester.schedule, testData.scanMode.list[0].name);
       await tester.goTo('review');
@@ -782,11 +813,67 @@ describe('EditHistoryQueryComponent', () => {
       );
     });
 
+    test('should go from the first step to the review when both connectors are copied', async () => {
+      configure({});
+      const south = testData.south.list[0];
+      const north = testData.north.list[0];
+      // only the souths of a type reading history are proposed
+      southConnectorService.list.mockReturnValue(of([{ ...testData.south.listLight[0], type: 'mssql' }]));
+      southConnectorService.findById.mockReturnValue(of(south));
+      northConnectorService.list.mockReturnValue(of([testData.north.listLight[0]]));
+      northConnectorService.findById.mockReturnValue(of(north));
+      const tester = new EditHistoryQueryComponentTester();
+      await tester.root.getByCss('#south-connector').getByText('South 1').click();
+      await tester.root.getByCss('#north-connector').getByText('North 1').click();
+      await tester.name.fill('new query');
+
+      await tester.nextButton.click();
+
+      await expect.element(tester.step('review')).toHaveAttribute('aria-current', 'step');
+      for (const step of ['south', 'items', 'transformers', 'north'] as const) {
+        await expect.element(tester.step(step)).toHaveClass('modal-step-skipped');
+        await expect.element(tester.step(step)).toMatchTextContent(/Copied/);
+      }
+      await expect.element(tester.root.getByCss('.review-copied')).toHaveLength(4);
+      await expect.element(tester.root.getByCss('.review-copied').first()).toHaveTextContent('Copied from South 1');
+      await expect.element(tester.root.getByCss('.review-copied').last()).toHaveTextContent('Copied from North 1');
+      // Back passes over the copied steps
+      await tester.root.getByRole('button', { name: 'Back' }).click();
+      await expect.element(tester.step('connectors')).toHaveAttribute('aria-current', 'step');
+      await tester.nextButton.click();
+      // a copied step opens from the review, to change its settings
+      await tester.root.getByRole('button', { name: 'Open the Items step' }).click();
+      await expect.element(tester.step('items')).toHaveAttribute('aria-current', 'step');
+      await tester.expectItemNames(...south.items.map(item => item.name));
+      await tester.nextButton.click();
+      await expect.element(tester.step('review')).toHaveAttribute('aria-current', 'step');
+    });
+
+    test('should only pass over the North when the South is new', async () => {
+      configure({});
+      northConnectorService.list.mockReturnValue(of([testData.north.listLight[0]]));
+      northConnectorService.findById.mockReturnValue(of(testData.north.list[0]));
+      const tester = new EditHistoryQueryComponentTester();
+      await tester.connectorType('south', 'Microsoft SQL Server™').click();
+      await tester.root.getByCss('#north-connector').getByText('North 1').click();
+      await tester.name.fill('new query');
+
+      await tester.nextButton.click();
+      await expect.element(tester.step('south')).toHaveAttribute('aria-current', 'step');
+      await expect.element(tester.step('north')).toHaveClass('modal-step-skipped');
+      // the transformers of the North apply to its South, not to a new one
+      await expect.element(tester.step('transformers')).not.toHaveClass('modal-step-skipped');
+      await tester.goTo('transformers');
+      await tester.nextButton.click();
+
+      await expect.element(tester.step('review')).toHaveAttribute('aria-current', 'step');
+    });
+
     test('should list the steps to fix in the review, and open them', async () => {
       configure({ southType: 'mssql', northType: 'console' });
       const tester = await createTester('review');
 
-      await expect.element(tester.reviewErrors).toMatchTextContent(/Fix these steps before saving:\s*North\s*General/);
+      await expect.element(tester.reviewErrors).toMatchTextContent(/Fix these steps before saving:\s*General\s*North/);
       await tester.reviewErrors.getByRole('button', { name: 'North' }).click();
 
       await expect.element(tester.step('north')).toHaveAttribute('aria-current', 'step');

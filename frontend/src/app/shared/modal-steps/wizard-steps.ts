@@ -32,7 +32,8 @@ function hasShownError(control: AbstractControl): boolean {
 
 /**
  * The navigation between the steps of a wizard (shown with `oi-modal-steps`): the next step opens once the current one is
- * valid, and a save attempt with errors opens the first step that has some.
+ * valid, and a save attempt with errors opens the first step that has some. Skipped steps (e.g. the settings copied from an
+ * existing connector) are passed over by Next and Back, but can still be opened.
  */
 export class WizardSteps<S extends string> {
   readonly current: WritableSignal<S>;
@@ -74,12 +75,14 @@ export class WizardSteps<S extends string> {
    * @param controlsOf the controls edited in a step
    * @param formEvents changes on every change of the form, so that the invalid steps are kept up to date
    * @param firstStepUnlocksOthers whether the other steps stay locked until the first one is valid
+   * @param skipped the steps Next and Back pass over
    */
   constructor(
     readonly steps: ReadonlyArray<S>,
     private readonly controlsOf: (step: S) => Array<AbstractControl>,
     private readonly formEvents: Signal<unknown>,
-    private readonly firstStepUnlocksOthers = false
+    private readonly firstStepUnlocksOthers = false,
+    readonly skipped: Signal<ReadonlyArray<S>> = signal([])
   ) {
     this.current = signal<S>(steps[0]);
   }
@@ -90,11 +93,21 @@ export class WizardSteps<S extends string> {
     if (controls.some(control => control.invalid)) {
       return;
     }
-    this.current.set(this.steps[this.steps.indexOf(this.current()) + 1]);
+    this.current.set(this.following(this.current()));
   }
 
   back() {
-    this.current.set(this.steps[this.steps.indexOf(this.current()) - 1]);
+    const previous = this.steps
+      .slice(0, this.steps.indexOf(this.current()))
+      .reverse()
+      .find(step => !this.skipped().includes(step));
+    this.current.set(previous ?? this.steps[0]);
+  }
+
+  /** The step Next opens after the given one: the next one not skipped, the last one at worst */
+  following(step: S): S {
+    const next = this.steps.slice(this.steps.indexOf(step) + 1).find(element => !this.skipped().includes(element));
+    return next ?? this.steps[this.steps.length - 1];
   }
 
   /** Opens the first step with an invalid control, after showing all the errors. */

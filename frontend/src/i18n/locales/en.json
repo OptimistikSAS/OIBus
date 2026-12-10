@@ -116,6 +116,7 @@
     "edit": "Edit",
     "cache": "Cache",
     "step-invalid": "(has errors)",
+    "step-skipped": "Skipped",
     "changed": "Changed",
     "was": "Was",
     "start": "Start",
@@ -3970,7 +3971,9 @@
       "start": "Start",
       "end": "End",
       "max-read-interval": "Max read interval",
-      "read-delay": "Read delay"
+      "read-delay": "Read delay",
+      "read-in-chunks": "Read in chunks",
+      "read-in-chunks-summary": "Max {{ maxReadInterval }} s · delay {{ readDelay }} ms"
     },
     "created-by": "Created by",
     "created-at": "Created on",
@@ -3982,7 +3985,7 @@
       "error": "Error while copying cache path into clipboard"
     },
     "modal": {
-      "create-details": "Import existing connector configurations or create a new one from scratch"
+      "create-details": "Copy existing connectors to go straight to the review, or set up new ones step by step."
     },
     "north": {
       "specific-settings": "{{ type }} settings"
@@ -4140,7 +4143,7 @@
     "steps": {
       "steps": "History query steps",
       "step": {
-        "connectors": "Connectors",
+        "connectors": "Source and destination",
         "general": "General",
         "south": "South",
         "items": "Items",
@@ -4148,6 +4151,10 @@
         "north": "North",
         "review": "Review & save"
       },
+      "copied": "Copied",
+      "copied-from": "Copied from {{ name }}",
+      "change": "Change",
+      "open-step": "Open the {{ step }} step",
       "review-errors": "Fix these steps before saving:",
       "review-changes": "Changes since the history query was saved: {{count}}",
       "review-no-changes": "No change since the history query was saved",

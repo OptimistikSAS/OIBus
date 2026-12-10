@@ -26,4 +26,8 @@ export class ModalStepsComponent<S extends string> {
   readonly invalidSteps = input<ReadonlyArray<S>>([]);
   /** The steps which cannot be opened yet, e.g. until the connector to create is chosen */
   readonly lockedSteps = input<ReadonlyArray<S>>([]);
+  /** The steps Next and Back pass over, e.g. the settings copied from an existing connector: they can still be opened */
+  readonly skippedSteps = input<ReadonlyArray<S>>([]);
+  /** Translation key of the note telling why a step is skipped */
+  readonly skippedLabel = input('common.step-skipped');
 }
