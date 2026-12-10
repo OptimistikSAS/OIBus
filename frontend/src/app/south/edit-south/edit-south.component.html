@@ -48,11 +48,10 @@
         <!-- 1. Specific settings -->
         <section [hidden]="steps.current() !== 'settings'">
           <div class="oi-section-title">
-            <h5
-              translate="south.specific-settings"
-              [translateParams]="{ type: manifest.id | oIBusSouthTypeEnum }"
-              id="specific-settings-title"
-            ></h5>
+            <h5 id="specific-settings-title">
+              <span translate="south.specific-settings" [translateParams]="{ type: manifest.id | oIBusSouthTypeEnum }"></span>
+              <oi-help [url]="southTypeHelpUrl()" />
+            </h5>
             <button
               type="button"
               class="btn btn-secondary btn-sm"
@@ -60,7 +59,6 @@
               (click)="form!.controls.settings.markAllAsTouched(); submit('test')"
               translate="south.test-connection.button"
             ></button>
-            <oi-help [url]="southTypeHelpUrl()" />
           </div>
           <div class="row" formGroupName="settings">
             <oi-oibus-object-form-control
@@ -84,9 +82,10 @@
                   <span class="mx-1">({{ itemTable.filteredItems().length }})</span>
                 }
               </ng-template>
+              <oi-help [url]="itemSectionHelpUrl" />
             </h5>
             @if (manifest.explore) {
-              <oi-explore-button [sync]="!!manifest.discovery" (explore)="explore()" />
+              <oi-explore-button (explore)="explore()" />
             }
             <button type="button" class="btn btn-primary btn-sm" id="add-item" (click)="addItem()">
               <span class="fa-solid fa-plus me-1" aria-hidden="true"></span>
@@ -98,7 +97,6 @@
               (exportItems)="exportItems()"
               (deleteAllItems)="deleteAllItems()"
             />
-            <oi-help [url]="itemSectionHelpUrl" />
           </div>
 
           @if (manifest.discovery && inMemoryWorkflows().length > 0) {
@@ -287,8 +285,7 @@
         <!-- 3. General settings: last, once the connector is set up and tested -->
         <section [hidden]="steps.current() !== 'general'">
           <div class="oi-section-title">
-            <h5 translate="south.general-settings"></h5>
-            <oi-help [url]="generalSettingsHelpUrl" />
+            <h5><span translate="south.general-settings"></span><oi-help [url]="generalSettingsHelpUrl" /></h5>
           </div>
           <div class="row">
             <!-- Name -->
