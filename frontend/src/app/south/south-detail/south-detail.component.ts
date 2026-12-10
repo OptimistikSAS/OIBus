@@ -49,9 +49,12 @@ import { SectionLinkComponent } from '../../shared/section-anchor/section-link.c
 import { TestConnectionResultModalComponent } from '../../shared/test-connection-result-modal/test-connection-result-modal.component';
 import EditSouthItemModalComponent from '../south-items/edit-south-item-modal/edit-south-item-modal.component';
 import { ImportSouthItemsModalComponent } from '../south-items/import-south-items-modal/import-south-items-modal.component';
-import ManageGroupsModalComponent from '../south-items/manage-groups-modal/manage-groups-modal.component';
 import { SelectGroupModalComponent } from '../south-items/select-group-modal/select-group-modal.component';
-import { SaveGroupCommand, SouthItemGroup, SouthItemGroups } from '../south-items/south-item-groups';
+import { countItemsByGroup, SaveGroupCommand, SouthItemGroup, SouthItemGroups } from '../south-items/south-item-groups';
+import {
+  SouthItemGroupSelection,
+  SouthItemGroupsRailComponent
+} from '../south-items/south-item-groups-rail/south-item-groups-rail.component';
 import { ViewSouthItemModalComponent } from '../south-items/view-south-item-modal/view-south-item-modal.component';
 import { openExploreWizard } from '../south-workflows/edit-workflow-modal/edit-workflow-modal.component';
 import ManageWorkflowsModalComponent, {
@@ -103,6 +106,7 @@ const ITEM_PARAMS = {
     NgbDropdownItem,
     ItemTableComponent,
     ...ITEM_TABLE_TEMPLATES,
+    SouthItemGroupsRailComponent,
     OIBusSettingsSummaryComponent,
     ExploreButtonComponent,
     ItemsMenuComponent,
@@ -203,9 +207,8 @@ export class SouthDetailComponent {
   /** The trust shown on the page (see toDisplayedServerTrust) */
   readonly serverTrust = computed(() => toDisplayedServerTrust(this.polledServerTrust(), this.southConnector()?.enabled ?? false));
 
-  // --- Items table: the group and scan mode filters are added to the name and status filters of the table ---
+  // --- Items table: the group (chosen in the groups rail) and scan mode filters are added to the name and status filters of the table ---
   // They are kept in the URL with the filters of the table (see ITEM_PARAMS)
-  readonly groupFilterControl = this.fb.control(null as string | null);
   readonly scanModeFilterControl = this.fb.control(null as string | null);
   /** The group filtered on: `none` for the items without group, null for all; a group that does not exist (anymore) is ignored */
   private readonly groupParam: QueryParam<string | null> = {
@@ -224,7 +227,7 @@ export class SouthDetailComponent {
       return scanModeId && this.scanModes().some(scanMode => scanMode.id === scanModeId) ? scanModeId : null;
     }
   };
-  private readonly groupFilter = this.urlState.get(this.groupParam);
+  protected readonly groupFilter = this.urlState.get(this.groupParam);
   private readonly scanModeFilter = this.urlState.get(this.scanModeParam);
   /**
    * The connector of the page, once what its items refer to is loaded too, to open an item: null while loading, or while
@@ -254,13 +257,14 @@ export class SouthDetailComponent {
   });
   /** The items of the connector, as an array of the item union type (the DTO is typed by connector type) */
   readonly items = computed<Array<SouthConnectorItemDTO>>(() => this.southConnector()?.items ?? []);
+  /** How many items each group has, and under `none` how many have no group */
+  protected readonly groupItemCounts = computed(() => countItemsByGroup(this.items().map(item => item.group?.id ?? null)));
   protected readonly itemParamsPrefix = ITEM_PARAMS_PREFIX;
   protected readonly itemSortValue = sortValue;
   private readonly itemTable = viewChild(ItemTableComponent);
 
   constructor() {
     const firstPage = () => paramValue(ITEM_PARAMS.page, 0);
-    this.urlState.syncControl(this.groupParam, this.groupFilterControl, { otherChanges: firstPage });
     this.urlState.syncControl(this.scanModeParam, this.scanModeFilterControl, { otherChanges: firstPage });
     // a group or a scan mode of the URL that does not exist (anymore) is ignored, and removed from the URL once known
     effect(() => {
@@ -280,13 +284,18 @@ export class SouthDetailComponent {
     );
   }
 
+  /** Shows the items of a group, from the first page */
+  selectGroup(selection: SouthItemGroupSelection) {
+    this.urlState.patch({ ...paramValue(ITEM_PARAMS.group, selection), ...paramValue(ITEM_PARAMS.page, 0) });
+  }
+
   /** Resets the group and scan mode filters, when the filters of the items table are reset */
   resetItemExtraFilters() {
     this.urlState.patch({ ...paramValue(ITEM_PARAMS.group, null), ...paramValue(ITEM_PARAMS.scanMode, null) });
   }
 
   /** The groups, as given to the modals that list or change them: saved through the API, then the connector is reloaded */
-  private readonly itemGroups: SouthItemGroups = {
+  protected readonly itemGroups: SouthItemGroups = {
     list: computed(() => this.southConnector()?.groups ?? []),
     save: command => this.addOrEditGroup(command),
     delete: group => this.deleteGroup(group)
@@ -792,18 +801,6 @@ export class SouthDetailComponent {
         this.refresh(southConnector);
         this.notificationService.success('south.items.moved-to-group', { count: itemIds.length.toString() });
       });
-  }
-
-  manageGroups() {
-    const modalRef = this.modalService.open(ManageGroupsModalComponent, { size: 'lg', backdrop: 'static' });
-    const component: ManageGroupsModalComponent = modalRef.componentInstance;
-    component.prepare(
-      this.itemGroups,
-      this.scanModes(),
-      this.manifest()!,
-      true,
-      groupId => this.southConnector()!.items.filter(item => item.group?.id === groupId).length
-    );
   }
 
   manageWorkflows() {

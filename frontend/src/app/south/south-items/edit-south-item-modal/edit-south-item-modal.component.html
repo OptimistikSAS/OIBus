@@ -74,30 +74,9 @@
                 </button>
                 <div ngbDropdownMenu aria-labelledby="group" class="w-100">
                   <button type="button" ngbDropdownItem (click)="onSelectGroup(null)" translate="south.items.group-none"></button>
+                  <!-- the groups are edited and deleted from the groups of the items, beside them -->
                   @for (group of groups(); track group.id) {
-                    <div class="d-flex align-items-center justify-content-between px-2 group-row">
-                      <button type="button" ngbDropdownItem (click)="onSelectGroup(group.id)" class="flex-grow-1 text-start ps-2">
-                        {{ group.standardSettings.name }}
-                      </button>
-                      <div class="d-flex gap-1 pe-2">
-                        <button
-                          type="button"
-                          class="btn btn-sm btn-link p-0 text-primary"
-                          [attr.aria-label]="'south.groups.edit-title' | translate"
-                          (click)="onEditGroup(group, $event)"
-                        >
-                          <i class="fa-solid fa-pencil" aria-hidden="true"></i>
-                        </button>
-                        <button
-                          type="button"
-                          class="btn btn-sm btn-link p-0 text-danger"
-                          [attr.aria-label]="'common.delete' | translate"
-                          (click)="onDeleteGroup(group, $event)"
-                        >
-                          <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
-                        </button>
-                      </div>
-                    </div>
+                    <button type="button" ngbDropdownItem (click)="onSelectGroup(group.id)">{{ group.standardSettings.name }}</button>
                   }
                   <div class="dropdown-divider"></div>
                   <button type="button" ngbDropdownItem (click)="onAddGroup()" translate="south.items.create-new-group"></button>

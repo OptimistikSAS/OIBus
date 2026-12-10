@@ -94,8 +94,6 @@
             </button>
             <oi-items-menu
               [itemCount]="inMemoryItems().length"
-              [groupCount]="inMemoryGroups().length"
-              (manageGroups)="manageGroups()"
               (importItems)="importItems()"
               (exportItems)="exportItems()"
               (deleteAllItems)="deleteAllItems()"
@@ -119,36 +117,74 @@
               ></button>
             </div>
           }
-          <div class="mb-3">
-            <!-- Tooltip template for the schedule column — bound to tooltipItem set on row hover -->
-            <ng-template #scheduleTooltip>
-              @if (tooltipItem(); as tooltipItem) {
-                @let group = getTooltipGroup(tooltipItem);
-                <div class="text-start schedule-tooltip-content">
-                  @if (group) {
-                    <div><strong translate="south.items.group"></strong>: {{ tooltipItem.groupName }}</div>
-                    @if (tooltipItem.syncWithGroup) {
-                      <div><strong translate="south.items.scan-mode"></strong>: {{ getEffectiveScanModeName(tooltipItem) }}</div>
-                      @if (manifest!.modes.history) {
-                        @if (group.historySettings.maxReadInterval !== null) {
-                          <div>
-                            <strong translate="south.items.max-read-interval"></strong>: {{ group.historySettings.maxReadInterval }}s
-                          </div>
+          <!-- The groups, beside the items: selecting one shows its items -->
+          <div class="oi-items-layout mb-3">
+            <oi-south-item-groups-rail
+              [groups]="itemGroups"
+              [scanModes]="scanModes()"
+              [manifest]="manifest"
+              [directSave]="false"
+              [groupItemCounts]="groupItemCounts()"
+              [itemCount]="inMemoryItems().length"
+              [(selected)]="groupFilter"
+            />
+            <div class="oi-items-layout-table">
+              <!-- Tooltip template for the schedule column — bound to tooltipItem set on row hover -->
+              <ng-template #scheduleTooltip>
+                @if (tooltipItem(); as tooltipItem) {
+                  @let group = getTooltipGroup(tooltipItem);
+                  <div class="text-start schedule-tooltip-content">
+                    @if (group) {
+                      <div><strong translate="south.items.group"></strong>: {{ tooltipItem.groupName }}</div>
+                      @if (tooltipItem.syncWithGroup) {
+                        <div><strong translate="south.items.scan-mode"></strong>: {{ getEffectiveScanModeName(tooltipItem) }}</div>
+                        @if (manifest!.modes.history) {
+                          @if (group.historySettings.maxReadInterval !== null) {
+                            <div>
+                              <strong translate="south.items.max-read-interval"></strong>: {{ group.historySettings.maxReadInterval }}s
+                            </div>
+                          }
+                          @if (group.historySettings.readDelay !== null) {
+                            <div><strong translate="south.items.read-delay"></strong>: {{ group.historySettings.readDelay }}ms</div>
+                          }
+                          @if (group.historySettings.startTimeOffset !== null) {
+                            <div>
+                              <strong translate="south.items.start-time-offset"></strong>: {{ group.historySettings.startTimeOffset }}ms
+                            </div>
+                          }
+                          @if (group.historySettings.endTimeOffset !== null) {
+                            <div>
+                              <strong translate="south.items.end-time-offset"></strong>: {{ group.historySettings.endTimeOffset }}ms
+                            </div>
+                          }
                         }
-                        @if (group.historySettings.readDelay !== null) {
-                          <div><strong translate="south.items.read-delay"></strong>: {{ group.historySettings.readDelay }}ms</div>
+                      } @else {
+                        <div><strong translate="south.items.scan-mode"></strong>: {{ getEffectiveScanModeName(tooltipItem) }}</div>
+                        @if (manifest!.modes.history) {
+                          @if (tooltipItem.maxReadInterval !== null) {
+                            <div><strong translate="south.items.max-read-interval"></strong>: {{ tooltipItem.maxReadInterval }}s</div>
+                          }
+                          @if (tooltipItem.readDelay !== null) {
+                            <div><strong translate="south.items.read-delay"></strong>: {{ tooltipItem.readDelay }}ms</div>
+                          }
+                          @if (tooltipItem.startTimeOffset !== null) {
+                            <div><strong translate="south.items.start-time-offset"></strong>: {{ tooltipItem.startTimeOffset }}ms</div>
+                          }
+                          @if (tooltipItem.endTimeOffset !== null) {
+                            <div><strong translate="south.items.end-time-offset"></strong>: {{ tooltipItem.endTimeOffset }}ms</div>
+                          }
                         }
-                        @if (group.historySettings.startTimeOffset !== null) {
-                          <div>
-                            <strong translate="south.items.start-time-offset"></strong>: {{ group.historySettings.startTimeOffset }}ms
-                          </div>
-                        }
-                        @if (group.historySettings.endTimeOffset !== null) {
-                          <div><strong translate="south.items.end-time-offset"></strong>: {{ group.historySettings.endTimeOffset }}ms</div>
-                        }
+                        <div class="text-warning mt-1">⚠ {{ 'south.items.not-synced-notice' | translate }}</div>
                       }
                     } @else {
-                      <div><strong translate="south.items.scan-mode"></strong>: {{ getEffectiveScanModeName(tooltipItem) }}</div>
+                      <div>
+                        <strong translate="south.items.scan-mode"></strong>:
+                        {{
+                          tooltipItem.scanModeId === 'subscription'
+                            ? ('scan-mode.subscription' | translate)
+                            : tooltipItem.scanModeName || ''
+                        }}
+                      </div>
                       @if (manifest!.modes.history) {
                         @if (tooltipItem.maxReadInterval !== null) {
                           <div><strong translate="south.items.max-read-interval"></strong>: {{ tooltipItem.maxReadInterval }}s</div>
@@ -163,120 +199,89 @@
                           <div><strong translate="south.items.end-time-offset"></strong>: {{ tooltipItem.endTimeOffset }}ms</div>
                         }
                       }
-                      <div class="text-warning mt-1">⚠ {{ 'south.items.not-synced-notice' | translate }}</div>
                     }
-                  } @else {
-                    <div>
-                      <strong translate="south.items.scan-mode"></strong>:
-                      {{
-                        tooltipItem.scanModeId === 'subscription' ? ('scan-mode.subscription' | translate) : tooltipItem.scanModeName || ''
-                      }}
-                    </div>
-                    @if (manifest!.modes.history) {
-                      @if (tooltipItem.maxReadInterval !== null) {
-                        <div><strong translate="south.items.max-read-interval"></strong>: {{ tooltipItem.maxReadInterval }}s</div>
-                      }
-                      @if (tooltipItem.readDelay !== null) {
-                        <div><strong translate="south.items.read-delay"></strong>: {{ tooltipItem.readDelay }}ms</div>
-                      }
-                      @if (tooltipItem.startTimeOffset !== null) {
-                        <div><strong translate="south.items.start-time-offset"></strong>: {{ tooltipItem.startTimeOffset }}ms</div>
-                      }
-                      @if (tooltipItem.endTimeOffset !== null) {
-                        <div><strong translate="south.items.end-time-offset"></strong>: {{ tooltipItem.endTimeOffset }}ms</div>
-                      }
-                    }
-                  }
-                </div>
-              }
-            </ng-template>
-            <oi-item-table
-              #itemTable
-              [items]="inMemoryItems()"
-              translationPrefix="south.items"
-              [showDates]="false"
-              [extraFilter]="itemFilter()"
-              [sortValue]="itemSortValue"
-              [(selection)]="selectedItems"
-              (open)="editItem($event)"
-              (enableSelected)="enableSelectedItems()"
-              (disableSelected)="disableSelectedItems()"
-              (deleteSelected)="deleteSelectedItems()"
-              (itemHover)="tooltipItem.set($event)"
-            >
-              <ng-template oiItemTableFilters>
-                <select
-                  class="form-select form-select-sm w-auto"
-                  [attr.aria-label]="'south.items.group' | translate"
-                  [formControl]="groupFilterControl"
-                >
-                  <option [ngValue]="null" translate="south.items.all-groups"></option>
-                  <option value="none" translate="south.items.group-none"></option>
-                  @for (group of inMemoryGroups(); track group.id) {
-                    <option [value]="group.id">{{ group.standardSettings.name }}</option>
-                  }
-                </select>
-                <select
-                  class="form-select form-select-sm w-auto"
-                  [attr.aria-label]="'south.items.scan-mode' | translate"
-                  [formControl]="scanModeFilterControl"
-                >
-                  <option [ngValue]="null" translate="south.items.all-scan-modes"></option>
-                  @for (scanMode of scanModes(); track scanMode.id) {
-                    <option [value]="scanMode.id">{{ scanMode.name }}</option>
-                  }
-                </select>
+                  </div>
+                }
               </ng-template>
-              <ng-template oiItemTableHeaders let-sortIcon="sortIcon" let-toggleSort="toggleSort">
-                <th class="group-column">
-                  <button type="button" class="sort-button" (click)="toggleSort('group')">
-                    <span translate="south.items.group-and-schedule" class="me-2"></span>
-                    <span class="fa-solid {{ sortIcon('group') }}" aria-hidden="true"></span>
+              <oi-item-table
+                #itemTable
+                [items]="inMemoryItems()"
+                translationPrefix="south.items"
+                [showDates]="false"
+                [extraFilter]="itemFilter()"
+                [sortValue]="itemSortValue"
+                [(selection)]="selectedItems"
+                (open)="editItem($event)"
+                (enableSelected)="enableSelectedItems()"
+                (disableSelected)="disableSelectedItems()"
+                (deleteSelected)="deleteSelectedItems()"
+                (itemHover)="tooltipItem.set($event)"
+              >
+                <ng-template oiItemTableFilters>
+                  <select
+                    class="form-select form-select-sm w-auto"
+                    [attr.aria-label]="'south.items.scan-mode' | translate"
+                    [formControl]="scanModeFilterControl"
+                  >
+                    <option [ngValue]="null" translate="south.items.all-scan-modes"></option>
+                    @for (scanMode of scanModes(); track scanMode.id) {
+                      <option [value]="scanMode.id">{{ scanMode.name }}</option>
+                    }
+                  </select>
+                </ng-template>
+                <ng-template oiItemTableHeaders let-sortIcon="sortIcon" let-toggleSort="toggleSort">
+                  <th class="group-column">
+                    <button type="button" class="sort-button" (click)="toggleSort('group')">
+                      <span translate="south.items.group-and-schedule" class="me-2"></span>
+                      <span class="fa-solid {{ sortIcon('group') }}" aria-hidden="true"></span>
+                    </button>
+                  </th>
+                </ng-template>
+                <ng-template [oiItemTableCells]="inMemoryItems()" let-item>
+                  <td>
+                    <span [ngbTooltip]="scheduleTooltip" container="body" tooltipClass="schedule-tooltip">
+                      @if (!item.groupId) {
+                        <span translate="south.items.group-none"></span>
+                        <span class="text-muted ms-1"
+                          >({{
+                            item.scanModeId === 'subscription' ? ('scan-mode.subscription' | translate) : item.scanModeName || ''
+                          }})</span
+                        >
+                      } @else {
+                        {{ item.groupName }}
+                        <span class="text-muted">({{ getEffectiveScanModeName(item) }})</span>
+                        @if (!item.syncWithGroup) {
+                          <i class="fa-solid fa-triangle-exclamation text-warning ms-1" aria-hidden="true"></i>
+                        }
+                      }
+                    </span>
+                  </td>
+                </ng-template>
+                <ng-template oiItemTableMassActions>
+                  <button type="button" class="btn btn-sm btn-outline-secondary" id="move-selected" (click)="moveSelectedItemsToGroup()">
+                    <span class="fa-solid fa-folder me-1" aria-hidden="true"></span>
+                    <span translate="south.items.move-to-group"></span>
                   </button>
-                </th>
-              </ng-template>
-              <ng-template [oiItemTableCells]="inMemoryItems()" let-item>
-                <td>
-                  <span [ngbTooltip]="scheduleTooltip" container="body" tooltipClass="schedule-tooltip">
-                    @if (!item.groupId) {
-                      <span translate="south.items.group-none"></span>
-                      <span class="text-muted ms-1"
-                        >({{ item.scanModeId === 'subscription' ? ('scan-mode.subscription' | translate) : item.scanModeName || '' }})</span
-                      >
-                    } @else {
-                      {{ item.groupName }}
-                      <span class="text-muted">({{ getEffectiveScanModeName(item) }})</span>
-                      @if (!item.syncWithGroup) {
-                        <i class="fa-solid fa-triangle-exclamation text-warning ms-1" aria-hidden="true"></i>
-                      }
-                    }
-                  </span>
-                </td>
-              </ng-template>
-              <ng-template oiItemTableMassActions>
-                <button type="button" class="btn btn-sm btn-outline-secondary" id="move-selected" (click)="moveSelectedItemsToGroup()">
-                  <span class="fa-solid fa-folder me-1" aria-hidden="true"></span>
-                  <span translate="south.items.move-to-group"></span>
-                </button>
-              </ng-template>
-              <ng-template [oiItemTableMenu]="inMemoryItems()" let-item>
-                <button
-                  type="button"
-                  ngbDropdownItem
-                  class="duplicate-south-item"
-                  (click)="duplicateItem(item)"
-                  translate="south.items.menu.duplicate"
-                ></button>
-                <div class="dropdown-divider"></div>
-                <button
-                  type="button"
-                  ngbDropdownItem
-                  class="delete-south-item text-danger"
-                  (click)="deleteItem(item)"
-                  translate="south.items.menu.delete"
-                ></button>
-              </ng-template>
-            </oi-item-table>
+                </ng-template>
+                <ng-template [oiItemTableMenu]="inMemoryItems()" let-item>
+                  <button
+                    type="button"
+                    ngbDropdownItem
+                    class="duplicate-south-item"
+                    (click)="duplicateItem(item)"
+                    translate="south.items.menu.duplicate"
+                  ></button>
+                  <div class="dropdown-divider"></div>
+                  <button
+                    type="button"
+                    ngbDropdownItem
+                    class="delete-south-item text-danger"
+                    (click)="deleteItem(item)"
+                    translate="south.items.menu.delete"
+                  ></button>
+                </ng-template>
+              </oi-item-table>
+            </div>
           </div>
         </section>
         <!-- 3. General settings: last, once the connector is set up and tested -->
