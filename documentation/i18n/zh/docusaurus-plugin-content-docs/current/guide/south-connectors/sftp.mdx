@@ -17,7 +17,7 @@ import RegexTester from '../../../../../../src/components/RegexTester/index';
 | **受信任的主机密钥** | SFTP 服务器的主机密钥，从[证书存储](../engine/certificates.md#adding-an-ssh-host-key)中选择。参见[服务器主机密钥](#server-host-key)。 | `SFTP server`   |
 | **重试间隔**         | 连接失败或意外断开后重新连接前的延迟（毫秒）。默认值：`10000` 毫秒。                                                                  | `10000`         |
 
-要压缩文件（gzip），请使用[文件（原样、重命名或转换）](../engine/transformers.mdx#file-as-is-renamed-or-converted)转换器，
+要压缩文件（gzip），请使用[文件](../engine/transformers.mdx#file-from-file)转换器，
 将文件类型设为 **任意文件** 并启用 **压缩文件**。
 
 ### 身份验证 {#authentication}

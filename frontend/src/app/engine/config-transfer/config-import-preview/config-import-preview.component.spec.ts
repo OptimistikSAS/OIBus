@@ -134,7 +134,7 @@ describe('ConfigImportPreviewComponent', () => {
 
     await expect.element(tester.toggle('north:north1:transformer:0')).toMatchTextContent('My transformer');
     await expect.element(tester.toggle('north:north1:transformer:0')).toMatchTextContent('My folder scanner (Folder scanner) [All items]');
-    await expect.element(tester.toggle('north:north1:transformer:1')).toMatchTextContent('File (as is, renamed or converted)');
+    await expect.element(tester.toggle('north:north1:transformer:1')).toMatchTextContent('File');
     await expect.element(tester.toggle('north:north1:transformer:1')).toMatchTextContent('OIAnalytics setpoints');
     await expect.element(tester.toggle('north:north1:transformer:2')).toMatchTextContent('OIBus API (all data sources)');
 
@@ -151,7 +151,7 @@ describe('ConfigImportPreviewComponent', () => {
     await tester.open('history:history1', 'history:history1:items', 'history:history1:transformers', 'history:history1:time-range');
     await expect.element(tester.toggle('history:history1:item:hItem1')).toMatchTextContent('History item');
     await expect.element(tester.toggle('history:history1:item:hItem1')).toMatchTextContent('active');
-    await expect.element(tester.toggle('history:history1:transformer:0')).toMatchTextContent('File (as is, renamed or converted)');
+    await expect.element(tester.toggle('history:history1:transformer:0')).toMatchTextContent('File');
     await expect.element(tester.toggle('history:history1:transformer:0')).toMatchTextContent('All items');
     await expect.element(tester.root.getByText('2026-01-02T00:00:00.000Z', { exact: false })).toBeInTheDocument();
   });
@@ -172,11 +172,9 @@ describe('ConfigImportPreviewComponent', () => {
     createTester();
 
     await tester.open('transformers', 'north', 'north:north1', 'north:north1:transformers');
-    await expect.element(tester.missingStandardTransformers).toMatchTextContent('File (as is, renamed or converted)');
+    await expect.element(tester.missingStandardTransformers).toMatchTextContent('File');
     await expect.element(tester.missingStandardTransformers.getByRole('listitem')).toHaveLength(1);
-    await expect
-      .element(tester.toggle('north:north1:transformer:1'))
-      .toMatchTextContent('File (as is, renamed or converted) (not available, will be skipped)');
+    await expect.element(tester.toggle('north:north1:transformer:1')).toMatchTextContent('File (not available, will be skipped)');
     await expect.element(tester.toggle('north:north1:transformer:0')).not.toMatchTextContent('will be skipped');
   });
 

@@ -33,7 +33,7 @@ unreliable even under an account that otherwise has access to the share.
 ### File Names {#file-names}
 
 The files are written with the name given by their transformer, without their sub-folder: the **Filename** of the
-[File (as is, renamed or converted)](../engine/transformers.mdx#file-as-is-renamed-or-converted) and
+[File](../engine/transformers.mdx#file-from-file) and
 [File](../engine/transformers.mdx#file-from-records) transformers (e.g. `@SourceFilename-@CurrentDate@SourceExtension`).
 
 ## Best Practices {#best-practices}

@@ -112,7 +112,7 @@ describe('SentToTransformerModalComponent', () => {
     await expect.element(tester.itemScope).toBeChecked();
     await expect.element(tester.southScope).toBeInTheDocument();
     await expect.element(tester.groupScope).not.toBeInTheDocument();
-    await expect.element(tester.transformer).toHaveDisplayValue('File (as is, renamed or converted) (suggested)');
+    await expect.element(tester.transformer).toHaveDisplayValue('File (suggested)');
     await expect.element(tester.root.getByCss('#transformer-description')).toMatchTextContent(/^\s*Sends the files as they are/);
     await expect.element(tester.takesOver).not.toBeInTheDocument();
 

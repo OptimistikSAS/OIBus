@@ -315,7 +315,6 @@
           "select-matching": "选择所有匹配的数据项",
           "selected-only": "仅显示已选",
           "clear-selection": "清除",
-          "more-items": "显示前 {{ limit }} 个，共 {{ total }} 个数据项：请搜索或筛选以查看其他数据项",
           "search-items": "搜索项...",
           "no-items-found": "未找到项",
           "search-results-count": "{{ count }} 个结果",
@@ -334,7 +333,7 @@
           "confirm-edit": "确定要更新自定义转换器 {{ name }} 吗？所有使用它的 North 连接器和历史查询将被重新加载。",
           "deleted": "转换器 {{ name }} 已删除",
           "standard": {
-            "file-to-file": "文件（原样、重命名或转换）",
+            "file-to-file": "文件",
             "file-to-modbus": "Modbus 值",
             "file-to-mqtt": "MQTT 有效载荷",
             "file-to-oianalytics": "OIAnalytics 有效载荷",
@@ -3636,17 +3635,52 @@
         "items-required": "请至少选择一个数据项",
         "group-required": "请选择一个组",
         "impact": {
-          "sent": "{{ count }} 个数据项通过此转换器发送",
-          "newly-sent": "{{ count }} 个当前被丢弃",
-          "taken-over": "{{ count }} 个当前通过其他转换器发送",
-          "kept": "所选数据项中有 {{ count }} 个保留优先生效的转换器",
-          "none": "没有数据项会经过此转换器：优先生效的转换器会发送所有所选数据项"
+          "sent": "{{ count }} 项将经过此转换器",
+          "newly-sent": "{{ count }} 项目前未发送",
+          "taken-over": "{{ count }} 项从其他转换器切换过来",
+          "kept": "{{ count }} 项保留优先应用的转换器",
+          "none": "没有项会经过此转换器：优先应用的转换器已发送所有选定的项。"
         },
         "add-title": "添加转换器",
         "edit-title": "编辑转换器",
         "options": "选项",
         "choose-to-test": "选择一个转换器，以便用该数据源的数据进行测试。",
-        "change-count": "自转换器保存以来有 {{ count }} 处更改"
+        "change-count": "自转换器保存以来有 {{ count }} 处更改",
+        "steps": "转换器步骤",
+        "step": {
+          "data": "数据",
+          "transformer": "转换器"
+        },
+        "data-question": "此转换器处理 {{ source }} 的哪些数据？",
+        "scope": {
+          "all-items": "所有项",
+          "all-items-description": "数据源的每一项，包括以后添加的项。",
+          "group": "某个组的项",
+          "group-description": "该组的项，包括以后添加到组中的项。",
+          "items": "选定的项",
+          "items-description": "逐个选择项。",
+          "all-data-sources": "所有数据源",
+          "all-data-sources-description": "发送到 OIBus API 的所有数据。",
+          "one-data-source": "一个数据源",
+          "one-data-source-description": "以此数据源 ID 发送到 OIBus API 的数据。"
+        },
+        "item-count": "{{ count }} 项",
+        "leave-out": "排除部分项",
+        "keep-all": "不排除任何项",
+        "handles": "处理{{ scope }}。",
+        "change-data": "更改",
+        "suggested": "推荐",
+        "copy-existing": "从其他 North 或历史查询复制",
+        "choose-from-list": "从列表中选择",
+        "summary": {
+          "all-items": "所有项",
+          "group": "{{ name }} 的项",
+          "items": "{{ count }} 项",
+          "left-out": "排除 {{ count }} 项",
+          "all-data-sources": "所有数据源",
+          "data-source": "数据源 {{ id }}"
+        },
+        "source-required": "请选择数据源"
       },
       "source-modal": {
         "meta": "{{ north }} 的数据源",

@@ -8,7 +8,7 @@ import { ItemLightDTO, SouthConnectorItemDTO } from '@oibus/shared/api/south-con
 import { provideI18nTesting } from '../../../../i18n/mock-i18n';
 import { buildSouthItemGroup } from '../../../../test/builders';
 import testData from '../../../../test/test-data';
-import { ItemChecklistComponent, SHOWN_ITEMS_LIMIT } from './item-checklist.component';
+import { ItemChecklistComponent, ITEMS_PAGE_SIZE } from './item-checklist.component';
 
 const group = buildSouthItemGroup('groupId1', 'Group 1');
 const [item1, item2] = testData.south.list[0].items;
@@ -105,16 +105,44 @@ describe('ItemChecklistComponent', () => {
     await expect.element(tester.count).toHaveTextContent('1 of 2 items left out');
   });
 
-  test('should list the first items only, and select all the matching ones', async () => {
-    const manyItems = Array.from({ length: SHOWN_ITEMS_LIMIT + 5 }, (_, index) => ({ ...item1, id: `id${index}`, name: `item${index}` }));
+  test('should page the items, back to the first page when searching, and select the matching ones of every page', async () => {
+    const manyItems = Array.from({ length: 2 * ITEMS_PAGE_SIZE + 5 }, (_, index) => ({ ...item1, id: `id${index}`, name: `item${index}` }));
     const tester = new ItemChecklistComponentTester(manyItems);
+    const position = tester.root.getByCss('#pagination-position');
+    const next = tester.root.getByRole('link', { name: 'Next' });
 
-    await expect.element(tester.rows).toHaveLength(SHOWN_ITEMS_LIMIT);
-    await expect
-      .element(tester.root.getByCss('#more-items'))
-      .toHaveTextContent(`Showing the first ${SHOWN_ITEMS_LIMIT} of ${SHOWN_ITEMS_LIMIT + 5} items: search or filter to reach the others`);
+    await expect.element(tester.rows).toHaveLength(ITEMS_PAGE_SIZE);
+    await expect.element(position).toHaveTextContent('1 / 3');
+    await next.click();
+    await expect.element(position).toHaveTextContent('2 / 3');
+    await expect.element(tester.rows).toHaveLength(ITEMS_PAGE_SIZE);
+    // the first page is no longer shown
+    await expect.element(tester.root.getByRole('checkbox', { name: 'item0', exact: true })).not.toBeInTheDocument();
+
+    // item2 and item20 to item24: a single page
+    await tester.search.fill('item2');
+    await expect.element(tester.rows).toHaveLength(6);
+    await expect.element(position).not.toBeInTheDocument();
+    await tester.search.fill('');
+    await expect.element(position).toHaveTextContent('1 / 3');
 
     await tester.selectMatching.click();
-    expect(tester.selectedNames()).toHaveLength(SHOWN_ITEMS_LIMIT + 5);
+    expect(tester.selectedNames()).toHaveLength(2 * ITEMS_PAGE_SIZE + 5);
+  });
+
+  test('should show the last page left when the items of the page shown are unselected in "Selected only"', async () => {
+    const manyItems = Array.from({ length: 2 * ITEMS_PAGE_SIZE + 5 }, (_, index) => ({ ...item1, id: `id${index}`, name: `item${index}` }));
+    const tester = new ItemChecklistComponentTester(manyItems, manyItems);
+    await tester.selectedOnly.click();
+    await tester.root.getByRole('link', { name: 'Next' }).click();
+    await tester.root.getByRole('link', { name: 'Next' }).click();
+    await expect.element(tester.rows).toHaveLength(5);
+
+    for (const index of [20, 21, 22, 23, 24]) {
+      await tester.root.getByRole('checkbox', { name: `item${index}`, exact: true }).click();
+    }
+
+    await expect.element(tester.root.getByCss('#pagination-position')).toHaveTextContent('2 / 2');
+    await expect.element(tester.rows).toHaveLength(ITEMS_PAGE_SIZE);
   });
 });

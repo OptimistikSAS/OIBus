@@ -176,13 +176,16 @@ describe('NorthTransformersComponent', () => {
     await expect.element(tester.root.getByRole('button', { name: 'Send OIAnalytics setpoints to this North' })).toBeVisible();
   });
 
-  test('should show the sources not sent at once when none is sent', async () => {
+  test('should fold the sources not sent even when none is sent', async () => {
     const tester = new NorthTransformersComponentTester(null, false);
     // without standard transformer, none is suggested
     tester.fixture.componentRef.setInput('transformers', [customTransformer]);
 
     await expect.element(tester.noSource).toHaveTextContent('No source sends data to this North yet.');
-    await expect.element(tester.notSentToggle).toHaveAttribute('aria-expanded', 'true');
+    await expect.element(tester.notSentToggle).toHaveAttribute('aria-expanded', 'false');
+
+    await tester.notSentToggle.click();
+
     await expect.element(tester.notSent).toHaveLength(5);
     await expect.element(tester.notSentSource('South 3')).not.toMatchTextContent(/Suggested/);
   });

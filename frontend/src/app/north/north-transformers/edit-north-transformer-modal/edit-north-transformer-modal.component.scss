@@ -1,22 +1,60 @@
-.transformer-card {
-  display: block;
-  width: 100%;
-  height: 100%;
-  padding: 0.5rem 0.75rem;
-  text-align: start;
-  color: inherit;
+// The data step: one choice per card, its details unfolded under it once chosen
+.data-step {
+  max-width: 48rem;
+}
+
+.scope-card,
+.transformer-row {
+  margin-bottom: 0.5rem;
   background-color: var(--bs-body-bg);
   border: var(--bs-border-width) solid var(--bs-border-color);
   border-radius: var(--bs-border-radius);
-
-  &:hover {
-    background-color: var(--bs-tertiary-bg);
-  }
 
   &.selected {
     border-color: var(--bs-primary);
     box-shadow: 0 0 0 1px var(--bs-primary);
   }
+}
+
+.scope-choice,
+.transformer-choice {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  text-align: start;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: var(--bs-border-radius);
+
+  &:hover {
+    background-color: var(--bs-tertiary-bg);
+  }
+}
+
+.transformer-choice {
+  align-items: center;
+}
+
+// The radio icon of a choice with a description, on the line of its label
+.scope-choice > .fa-circle-dot,
+.scope-choice > .fa-circle {
+  margin-top: 0.25rem;
+}
+
+// Under the choice, aligned with its label
+.scope-details,
+.transformer-details {
+  padding: 0 0.75rem 0.5rem 2.25rem;
+}
+
+.transformer-impact {
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  background-color: var(--oib-color-surface-sunken);
+  border-radius: var(--bs-border-radius);
 }
 
 // The test beside the form, kept in view while the options are scrolled through

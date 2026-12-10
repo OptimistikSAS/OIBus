@@ -32,5 +32,5 @@ voir [Clé d'hôte du serveur](../south-connectors/sftp.mdx#server-host-key) et
 | **Dossier distant** | Répertoire sur le serveur SFTP où les fichiers seront stockés. | `/data/oibus`     |
 
 Les fichiers sont écrits avec le nom donné par leur transformateur, sans leur sous-dossier : le **Nom du fichier** des
-transformateurs [Fichier (tel quel, renommé ou converti)](../engine/transformers.mdx#file-as-is-renamed-or-converted)
+transformateurs [Fichier](../engine/transformers.mdx#file-from-file)
 et [Fichier](../engine/transformers.mdx#file-from-records) (par exemple `@SourceFilename-@CurrentDate@SourceExtension`).

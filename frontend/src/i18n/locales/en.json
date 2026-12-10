@@ -1751,7 +1751,6 @@
           "select-matching": "Select all the matching items",
           "selected-only": "Selected only",
           "clear-selection": "Clear",
-          "more-items": "Showing the first {{ limit }} of {{ total }} items: search or filter to reach the others",
           "search-items": "Search items...",
           "no-items-found": "No items found",
           "search-results-count": "{{ count }} results",
@@ -1770,7 +1769,7 @@
           "confirm-edit": "Are you sure you want to update the custom transformer {{ name }}? All north connectors and history queries using it will be reloaded.",
           "deleted": "Transformer {{ name }} deleted",
           "standard": {
-            "file-to-file": "File (as is, renamed or converted)",
+            "file-to-file": "File",
             "file-to-modbus": "Modbus values",
             "file-to-mqtt": "MQTT payloads",
             "file-to-oianalytics": "OIAnalytics payload",
@@ -3784,17 +3783,52 @@
         "items-required": "Select at least one item",
         "group-required": "Select a group",
         "impact": {
-          "sent": "{{ count }} item(s) sent through this transformer",
-          "newly-sent": "{{ count }} currently dropped",
-          "taken-over": "{{ count }} currently sent through another transformer",
-          "kept": "{{ count }} of the selected items keep a transformer applying first",
-          "none": "No item would go through this transformer: transformers applying first send all the selected items"
+          "sent": "{{ count }} item(s) will go through this transformer",
+          "newly-sent": "{{ count }} not sent today",
+          "taken-over": "{{ count }} switch from another transformer",
+          "kept": "{{ count }} keep a transformer applying to them first",
+          "none": "No item would go through this transformer: transformers applying first send all the chosen items."
         },
         "add-title": "Add a transformer",
         "edit-title": "Edit the transformer",
         "options": "Options",
         "choose-to-test": "Choose a transformer to test it on the data of the source.",
-        "change-count": "{{ count }} change(s) since the transformer was saved"
+        "change-count": "{{ count }} change(s) since the transformer was saved",
+        "steps": "Steps of the transformer",
+        "step": {
+          "data": "Data",
+          "transformer": "Transformer"
+        },
+        "data-question": "Which data of {{ source }} does this transformer handle?",
+        "scope": {
+          "all-items": "All the items",
+          "all-items-description": "Every item of the source, also the ones added later.",
+          "group": "The items of a group",
+          "group-description": "The items of the group, also the ones added to it later.",
+          "items": "Chosen items",
+          "items-description": "Pick the items one by one.",
+          "all-data-sources": "All the data sources",
+          "all-data-sources-description": "All the data sent to the OIBus API.",
+          "one-data-source": "One data source",
+          "one-data-source-description": "The data sent to the OIBus API with this data source id."
+        },
+        "item-count": "{{ count }} item(s)",
+        "leave-out": "Leave some items out",
+        "keep-all": "Don't leave any item out",
+        "handles": "Handles {{ scope }}.",
+        "change-data": "Change",
+        "suggested": "Suggested",
+        "copy-existing": "Copy from another North or history query",
+        "choose-from-list": "Choose from the list",
+        "summary": {
+          "all-items": "all the items",
+          "group": "the items of {{ name }}",
+          "items": "{{ count }} items",
+          "left-out": "{{ count }} left out",
+          "all-data-sources": "all the data sources",
+          "data-source": "the data source {{ id }}"
+        },
+        "source-required": "Choose a source"
       },
       "source-modal": {
         "meta": "Data source of {{ north }}",

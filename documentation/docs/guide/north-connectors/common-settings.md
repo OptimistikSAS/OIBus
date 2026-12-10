@@ -168,6 +168,6 @@ Your custom transformer will then be available for selection in the North connec
 Transformers are also the mechanism for filtering which data a North connector receives: a North connector only
 caches the data of the sources (and items) a transformer is configured for. **Data without transformer is ignored.**
 
-To send data as it is, use a passthrough transformer: [File (as is, renamed or converted)](../engine/transformers.mdx#file-as-is-renamed-or-converted) for files
+To send data as it is, use a passthrough transformer: [File](../engine/transformers.mdx#file-from-file) for files
 and JSON payloads, or [File](../engine/transformers.mdx#file-from-records) for record lists (the OIAnalytics setpoints
 included).

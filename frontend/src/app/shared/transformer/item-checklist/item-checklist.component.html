@@ -79,7 +79,7 @@
   </div>
 
   <div class="checklist-items">
-    @for (row of shownItems(); track row.item.id) {
+    @for (row of page().content; track row.item.id) {
       <label class="checklist-item d-flex align-items-center gap-2 px-2 py-1 mb-0" [class.selected]="isSelected(row.item)">
         <input
           type="checkbox"
@@ -103,13 +103,13 @@
     } @empty {
       <div class="px-2 py-2 small text-body-secondary" translate="configuration.oibus.manifest.transformers.no-items-found"></div>
     }
-    @if (matchingItems().length > shownItems().length) {
-      <div
-        class="px-2 py-2 small text-body-secondary border-top"
-        id="more-items"
-        translate="configuration.oibus.manifest.transformers.more-items"
-        [translateParams]="{ limit: shownLimit, total: matchingItems().length }"
-      ></div>
-    }
   </div>
+  @if (page().totalPages > 1) {
+    <oi-pagination
+      class="d-flex justify-content-end px-2 py-2 border-top"
+      [page]="page()"
+      [compact]="true"
+      (pageChanged)="pageNumber.set($event)"
+    />
+  }
 </div>

@@ -139,8 +139,8 @@ export class NorthTransformersComponent {
   readonly filter = signal<SourceFilter>('all');
   /** Whether no source sends data to the North yet */
   readonly nothingSent = computed(() => !this.sources().some(isSent));
-  /** Whether the sources not sent to the North show: at first only when none is sent */
-  readonly notSentOpen = linkedSignal(() => this.nothingSent());
+  /** Whether the sources not sent to the North show: folded at first */
+  readonly notSentOpen = signal(false);
   /** The souths loaded with their groups and items: the ones whose items are not all sent the same way */
   readonly loadedSouths = signal<Map<string, SouthConnectorDTO>>(new Map());
   private readonly requestedSouthIds = new Set<string>();

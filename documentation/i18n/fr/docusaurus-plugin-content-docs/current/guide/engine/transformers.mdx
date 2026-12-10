@@ -114,18 +114,18 @@ niveau sont départagées par la position du transformateur dans la liste. Un tr
 ### 3 — Transformateur {#3--transformer}
 
 Une fois une source sélectionnée, la liste est automatiquement filtrée pour n'afficher que les transformateurs
-compatibles, et le transformateur évident est présélectionné : **Fichier (tel quel, renommé ou converti)**, qui les
+compatibles, et le transformateur évident est présélectionné : **Fichier**, qui les
 envoie tels quels, pour des fichiers envoyés à un connecteur North acceptant des fichiers, sinon le seul transformateur
 standard produisant le format propre au connecteur North (par exemple des valeurs OIAnalytics, des charges utiles MQTT),
 sinon le passage direct des données (**Fichier** : les enregistrements dans un fichier CSV). Les choix disponibles
 dépendent du type de connecteur South choisi :
 
-| Type de connecteur South                                                                                                                                          | Transformateurs standard compatibles                                                                                                   |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| **OPC UA®, OPC Classic, Modbus, ADS, S7, BACnet, OSIsoft PI, MySQL, PostgreSQL, MSSQL, Oracle, SQLite, MongoDB, ODBC, OLEDB, InfluxDB** (liste d'enregistrements) | Fichier, Charges utiles MQTT, Valeurs Modbus, Charge utile OIAnalytics, Valeurs OPCUA                                                  |
-| **MQTT, REST, SFTP, FTP, Folder Scanner, OIAnalytics** (fichier)                                                                                                  | Fichier (tel quel, renommé ou converti), Enregistrements, Charges utiles MQTT, Valeurs Modbus, Charge utile OIAnalytics, Valeurs OPCUA |
-| **API OIBus**                                                                                                                                                     | Fichier (tel quel, renommé ou converti), Enregistrements, Charges utiles MQTT, Valeurs Modbus, Charge utile OIAnalytics, Valeurs OPCUA |
-| **Consignes OIAnalytics** (liste d'enregistrements)                                                                                                               | Fichier, Charges utiles MQTT, Valeurs Modbus, Charge utile OIAnalytics, Valeurs OPCUA                                                  |
+| Type de connecteur South                                                                                                                                          | Transformateurs standard compatibles                                                                   |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| **OPC UA®, OPC Classic, Modbus, ADS, S7, BACnet, OSIsoft PI, MySQL, PostgreSQL, MSSQL, Oracle, SQLite, MongoDB, ODBC, OLEDB, InfluxDB** (liste d'enregistrements) | Fichier, Charges utiles MQTT, Valeurs Modbus, Charge utile OIAnalytics, Valeurs OPCUA                  |
+| **MQTT, REST, SFTP, FTP, Folder Scanner, OIAnalytics** (fichier)                                                                                                  | Fichier, Enregistrements, Charges utiles MQTT, Valeurs Modbus, Charge utile OIAnalytics, Valeurs OPCUA |
+| **API OIBus**                                                                                                                                                     | Fichier, Enregistrements, Charges utiles MQTT, Valeurs Modbus, Charge utile OIAnalytics, Valeurs OPCUA |
+| **Consignes OIAnalytics** (liste d'enregistrements)                                                                                                               | Fichier, Charges utiles MQTT, Valeurs Modbus, Charge utile OIAnalytics, Valeurs OPCUA                  |
 
 Les transformateurs personnalisés apparaissent également dans cette liste et sont toujours nommés par l'utilisateur.
 
@@ -505,7 +505,7 @@ mémoire.
 #### Lecture du fichier {#reading-the-file}
 
 Les transformateurs de fichiers lisent d'abord les lignes du fichier (sauf les fichiers de type **Tout fichier** de
-[Fichier (tel quel, renommé ou converti)](#file-as-is-renamed-or-converted)), avec les paramètres de leur groupe
+[Fichier](#file-from-file)), avec les paramètres de leur groupe
 **Fichier** :
 
 | Paramètre                            | Description                                                                                                                     |
@@ -687,7 +687,7 @@ Avec l'itérateur de ligne `$.setpoints[*]`, la colonne ID du point `tag`, la co
 
 ---
 
-#### Fichier (tel quel, renommé ou converti) {#file-as-is-renamed-or-converted}
+#### Fichier {#file-from-file}
 
 Par défaut (type de fichier **Tout fichier**, nom de fichier `@SourceFilename@SourceExtension`), envoie les fichiers tels
 quels, en conservant leur nom, à un connecteur North attendant des fichiers (Azure Blob, Amazon S3, SFTP, REST, File
