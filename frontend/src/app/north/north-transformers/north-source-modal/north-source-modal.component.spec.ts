@@ -326,8 +326,14 @@ describe('NorthSourceModalComponent', () => {
     await tester.root.getByRole('button', { name: 'Remove my transformer 1' }).click();
     await expect.element(tester.rules).toHaveLength(0);
     await expect.element(tester.editor).not.toBeInTheDocument();
-    await expect.element(tester.noRule).toBeVisible();
+    // nothing is sent: saving stops sending the source, unless it is sent again
+    await expect
+      .element(tester.noRule)
+      .toMatchTextContent(/Not sent to this North\s*Once saved, none of the data of this source reaches this North any more./);
+    await expect.element(tester.coverage).not.toBeInTheDocument();
     await expect.element(tester.stopSending).not.toBeInTheDocument();
+    await expect.element(tester.addForAllData).toBeVisible();
+    await expect.element(tester.addException).toBeVisible();
 
     await tester.saveButton.click();
     expect(activeModal.close).toHaveBeenCalledWith({ saved: [], removed: [itemTransformer] });
@@ -341,6 +347,27 @@ describe('NorthSourceModalComponent', () => {
 
     await expect.element(tester.rules).toHaveLength(0);
     expect(tester.component.changes()).toEqual({ saved: [], removed: [itemTransformer] });
+  });
+
+  test('should restore the transformers of a source no longer sent', async () => {
+    const tester = new NorthSourceModalComponentTester();
+    tester.prepare();
+    await tester.stopSending.click();
+
+    await tester.root.getByRole('button', { name: 'Restore the transformers' }).click();
+
+    await expect.element(tester.rules).toHaveLength(1);
+    await expect.element(tester.noRule).not.toBeInTheDocument();
+    expect(tester.component.changes()).toEqual({ saved: [], removed: [] });
+  });
+
+  test('should tell a source not sent yet, without restoring anything', async () => {
+    north.transformers = [];
+    const tester = new NorthSourceModalComponentTester();
+    tester.prepare({ south: testData.south.listLight[2] });
+
+    await expect.element(tester.noRule).toMatchTextContent(/None of the data of this source reaches this North yet./);
+    await expect.element(tester.root.getByRole('button', { name: 'Restore the transformers' })).not.toBeInTheDocument();
   });
 
   test('should show every item with its transformer, its changes applied to the source', async () => {

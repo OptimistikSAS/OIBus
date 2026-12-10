@@ -3705,10 +3705,13 @@
         "not-sent": "未发送",
         "send-again": "重新发送",
         "send-again-label": "让 {{ item }} 重新通过 {{ transformer }} 发送",
-        "none": "此数据源的数据均未发送：保存后，它将不再到达此北向连接器。",
+        "empty-title": "未发送到此北向连接器",
+        "none": "保存后，此数据源的任何数据都将不再到达此北向连接器。",
+        "none-yet": "此数据源的数据尚未到达此北向连接器。",
         "add-for-all-data": "为所有数据选择转换器",
         "add-exception": "添加例外",
-        "stop-sending": "停止发送此数据源"
+        "stop-sending": "停止发送此数据源",
+        "restore": "恢复转换器"
       }
     },
     "monitoring": {

@@ -3705,10 +3705,13 @@
         "not-sent": "Non envoyé",
         "send-again": "Envoyer à nouveau",
         "send-again-label": "Envoyer à nouveau {{ item }} par {{ transformer }}",
-        "none": "Aucune donnée de cette source n'est envoyée : une fois enregistrée, elle n'atteint plus ce North.",
+        "empty-title": "Non envoyée à ce North",
+        "none": "Une fois enregistrée, plus aucune donnée de cette source n'atteint ce North.",
+        "none-yet": "Aucune donnée de cette source n'atteint encore ce North.",
         "add-for-all-data": "Choisir un transformateur pour toutes les données",
         "add-exception": "Ajouter une exception",
-        "stop-sending": "Arrêter d'envoyer cette source"
+        "stop-sending": "Arrêter d'envoyer cette source",
+        "restore": "Restaurer les transformateurs"
       }
     },
     "monitoring": {
