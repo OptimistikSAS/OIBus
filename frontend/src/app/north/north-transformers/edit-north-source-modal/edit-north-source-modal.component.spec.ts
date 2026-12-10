@@ -253,7 +253,7 @@ describe('EditNorthSourceModalComponent', () => {
 
     await tester.root.getByRole('button', { name: 'Add an exception' }).click();
 
-    expect(fakeModal.prepareForCreation.mock.lastCall![5]).toEqual({ dataSourceType: 'oibus-api' });
+    expect(fakeModal.prepareForCreation.mock.lastCall![5]).toEqual({ dataSourceType: 'oibus-api', selection: 'data-source' });
   });
 
   test('should show the items left out of a transformer, and send them through it again', async () => {

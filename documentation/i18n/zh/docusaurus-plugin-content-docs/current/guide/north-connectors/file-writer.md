@@ -30,7 +30,7 @@
 ### 文件名 {#file-names}
 
 文件以其转换器给出的名称写入，不含其子文件夹：即
-[文件（原样、重命名或转换）](../engine/transformers.mdx#file-as-is-renamed-or-converted)和
+[文件](../engine/transformers.mdx#file-from-file)和
 [文件](../engine/transformers.mdx#file-from-records)转换器的**文件名**（例如 `@SourceFilename-@CurrentDate@SourceExtension`）。
 
 ## 最佳实践 {#best-practices}

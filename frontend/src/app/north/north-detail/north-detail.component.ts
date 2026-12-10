@@ -109,10 +109,10 @@ export class NorthDetailComponent {
     });
   });
 
-  /** The caching settings of the connector, summed up as in the review step of its edition */
+  /** When and how fast the connector sends its cache (its trigger conditions and throttling): the rest shows when editing it */
   readonly cachingSummary = computed<Array<SettingSummary>>(() => {
     const northConnector = this.northConnector();
-    return northConnector ? summarizeCaching(northConnector.caching, this.translateService, () => false) : [];
+    return northConnector ? summarizeCaching(northConnector.caching, this.translateService, () => false, 'sending') : [];
   });
 
   // the metrics are polled once the connector and its manifest are loaded

@@ -1,173 +1,166 @@
 <div class="modal-header">
-  <h4
-    class="modal-title"
-    [translate]="mode() === 'edit' ? 'north.transformers.modal.edit-title' : 'north.transformers.modal.add-title'"
-  ></h4>
+  <div>
+    <!-- Where the data comes from: shown when the transformer is configured from its source (or edited), chosen otherwise -->
+    @if (presetSource()) {
+      <div class="small text-body-secondary" id="transformer-source">
+        @if (selectedSouth(); as south) {
+          {{ south.name }} · {{ south.type | oIBusSouthTypeEnum
+          }}{{ south.enabled ? '' : ' — ' + ('north.transformers.list.paused' | translate) }}
+        } @else if (sourceType(); as sourceType) {
+          {{ 'enums.oibus-data-source-type.' + sourceType | translate }}
+        }
+      </div>
+    }
+    <h4
+      class="modal-title"
+      [translate]="mode() === 'edit' ? 'north.transformers.modal.edit-title' : 'north.transformers.modal.add-title'"
+    ></h4>
+  </div>
   <button type="button" class="btn-close" [attr.aria-label]="'common.close' | translate" (click)="cancel()"></button>
 </div>
-<!-- One page: where the data comes from and the transformer, its options, and the test beside them -->
+@if (hasDataStep()) {
+  <oi-modal-steps
+    [steps]="steps"
+    [current]="step()"
+    (currentChange)="goTo($event)"
+    [lockedSteps]="dataChosen() ? [] : ['transformer']"
+    labelPrefix="north.transformers.modal.step."
+    ariaLabel="north.transformers.modal.steps"
+    idPrefix="transformer-step-"
+  />
+}
 <div class="modal-body">
-  <div class="row g-4">
-    <form class="col-lg-7" [formGroup]="form" (ngSubmit)="save()" (keydown.enter)="onEnter($event)" id="choose-transformer-form">
-      <div id="transformer-source-section">
-        <!-- 1. Where the data comes from: shown when the transformer is configured from its line (or edited), chosen otherwise -->
-        <div class="row">
-          @if (presetSource()) {
-            <div [class]="form.controls.source.value.dataSourceType === 'oibus-api' ? 'col-8' : 'col-12'">
-              <h5 class="oi-section-title" translate="north.transformers.source"></h5>
-              <div class="transformer-source" id="transformer-source">
-                @if (form.controls.source.value.south; as south) {
-                  @if (south.enabled) {
-                    <span [ngbTooltip]="'south.enabled' | translate" class="fa-solid fa-check-circle status-green me-2"></span>
-                  } @else {
-                    <span [ngbTooltip]="'south.disabled' | translate" class="fa-solid fa-minus-circle status-grey me-2"></span>
-                  }
-                  <span class="fw-medium">{{ south.name }}</span>
-                  <small class="text-body-secondary ms-1"
-                    >{{ south.type | oIBusSouthTypeEnum
-                    }}{{ south.enabled ? '' : ' — ' + ('north.transformers.list.paused' | translate) }}</small
-                  >
-                } @else {
-                  <span
-                    [class]="form.controls.source.value.dataSourceType === 'oibus-api' ? 'fa-solid fa-plug me-2' : 'fa-solid fa-bolt me-2'"
-                    aria-hidden="true"
-                  ></span>
-                  <span class="fw-medium">{{
-                    'enums.oibus-data-source-type.' + form.controls.source.value.dataSourceType | translate
-                  }}</span>
-                }
-              </div>
-            </div>
-          } @else {
-            <div [class]="form.controls.source.value.dataSourceType === 'oibus-api' ? 'col-8' : 'col-12'">
-              <h5 class="oi-section-title"><label class="mb-0" for="source" translate="north.transformers.source"></label></h5>
-              <select formControlName="source" class="form-select mb-2 mr-sm-2" id="source" [compareWith]="compareSource">
-                <option [ngValue]="{ dataSourceType: null, south: null }"></option>
-
-                @for (southConnector of southConnectors(); track southConnector.id) {
-                  <option [ngValue]="{ dataSourceType: 'south', south: southConnector }">
-                    {{ southConnector.name }} ({{ southConnector.type | oIBusSouthTypeEnum }}){{
-                      !southConnector.enabled ? ' — ' + ('disabled' | translate) : ''
-                    }}
-                  </option>
-                }
-                @if (oibusApiAvailable()) {
-                  <option [ngValue]="{ dataSourceType: 'oibus-api', south: null }">
-                    {{ 'enums.oibus-data-source-type.oibus-api' | translate }}
-                  </option>
-                }
-                @if (setpointsAvailable()) {
-                  <option [ngValue]="{ dataSourceType: 'oianalytics-setpoint', south: null }">
-                    {{ 'enums.oibus-data-source-type.oianalytics-setpoint' | translate }}
-                  </option>
-                }
-              </select>
-            </div>
-          }
-          @if (form.controls.source.value.dataSourceType === 'oibus-api') {
-            <div class="col-4">
-              <div class="form-group">
-                <label
-                  class="form-label"
-                  for="api-data-source"
-                  translate="configuration.oibus.manifest.transformers.api-data-source"
-                ></label>
-                <input
-                  formControlName="apiDataSourceId"
-                  id="api-data-source"
-                  class="form-control"
-                  [placeholder]="'configuration.oibus.manifest.transformers.all-data-sources' | translate"
-                />
-                <val-errors controlName="apiDataSourceId" />
-              </div>
-            </div>
-          }
-        </div>
-
-        <!-- 2. For a south, the items the transformer applies to (in the same section), and what it would send -->
-        @if (form.controls.source.value.south) {
-          <div
-            class="d-flex flex-wrap align-items-center gap-1 mb-2"
-            role="group"
-            [attr.aria-label]="'configuration.oibus.manifest.transformers.items' | translate"
-          >
-            <span class="small text-body-secondary me-1" translate="configuration.oibus.manifest.transformers.applies-to"></span>
-            <button
-              type="button"
-              class="filter-chip px-2 py-1"
-              id="selectionAll"
-              [class.active]="selectionType() === 'all'"
-              [attr.aria-pressed]="selectionType() === 'all'"
-              (click)="setSelectionType('all')"
-              translate="configuration.oibus.manifest.transformers.all-items"
-            ></button>
-            @if (availableGroups().length > 0) {
-              <button
-                type="button"
-                class="filter-chip px-2 py-1"
-                id="selectionGroup"
-                [class.active]="selectionType() === 'group'"
-                [attr.aria-pressed]="selectionType() === 'group'"
-                (click)="setSelectionType('group')"
-                translate="configuration.oibus.manifest.transformers.by-group"
-              ></button>
-            }
-            <button
-              type="button"
-              class="filter-chip px-2 py-1"
-              id="selectionItems"
-              [class.active]="selectionType() === 'items'"
-              [attr.aria-pressed]="selectionType() === 'items'"
-              (click)="setSelectionType('items')"
-              translate="configuration.oibus.manifest.transformers.specific-items"
-            ></button>
-            @if (selectionType() === 'group') {
-              <select
-                class="form-select form-select-sm w-auto ms-1"
-                id="group"
-                [attr.aria-label]="'configuration.oibus.manifest.transformers.select-group' | translate"
-                [ngModel]="selectedGroup()"
-                (ngModelChange)="selectGroup($event)"
-                [ngModelOptions]="{ standalone: true }"
-                [compareWith]="compareGroups"
-              >
-                <option [ngValue]="null" translate="configuration.oibus.manifest.transformers.select-group"></option>
-                @for (group of availableGroups(); track group.id) {
-                  <option [ngValue]="group">{{ group.name }}</option>
-                }
-              </select>
+  <form [formGroup]="form" (ngSubmit)="save()" (keydown.enter)="onEnter($event)" id="choose-transformer-form">
+    @if (step() === 'data') {
+      <!-- 1. The data the transformer handles: the source when it is not set, and what of its data -->
+      <div class="data-step" id="transformer-source-section">
+        @if (!presetSource()) {
+          <div class="form-group mb-3">
+            <label class="form-label" for="source" translate="north.transformers.source"></label>
+            <select formControlName="source" class="form-select" id="source" [compareWith]="compareSource">
+              <option [ngValue]="{ dataSourceType: null, south: null }"></option>
+              @for (southConnector of southConnectors(); track southConnector.id) {
+                <option [ngValue]="{ dataSourceType: 'south', south: southConnector }">
+                  {{ southConnector.name }} ({{ southConnector.type | oIBusSouthTypeEnum }}){{
+                    !southConnector.enabled ? ' — ' + ('disabled' | translate) : ''
+                  }}
+                </option>
+              }
+              @if (oibusApiAvailable()) {
+                <option [ngValue]="{ dataSourceType: 'oibus-api', south: null }">
+                  {{ 'enums.oibus-data-source-type.oibus-api' | translate }}
+                </option>
+              }
+              @if (setpointsAvailable()) {
+                <option [ngValue]="{ dataSourceType: 'oianalytics-setpoint', south: null }">
+                  {{ 'enums.oibus-data-source-type.oianalytics-setpoint' | translate }}
+                </option>
+              }
+            </select>
+            @if (sourceRequired()) {
+              <div class="text-danger small mt-1" id="source-required" translate="north.transformers.modal.source-required"></div>
             }
           </div>
-          @if (selectionType() !== 'items') {
-            <div class="form-check mb-2">
-              <input
-                class="form-check-input"
-                type="checkbox"
-                id="exclude-items"
-                [checked]="excludeItems()"
-                (change)="setExcludeItems(!excludeItems())"
-              />
-              <label
-                class="form-check-label"
-                for="exclude-items"
-                translate="configuration.oibus.manifest.transformers.exclude-items"
-              ></label>
+        }
+
+        @if (selectedSouth(); as south) {
+          <!-- For a south: all its items, the items of a group or chosen items, some of them possibly left out -->
+          <p class="text-body-secondary mb-2" id="data-question">
+            {{ 'north.transformers.modal.data-question' | translate: { source: south.name } }}
+          </p>
+          <div role="radiogroup" aria-labelledby="data-question" id="scope">
+            @if (allItemsChoice()) {
+              <div class="scope-card" [class.selected]="selectionType() === 'all'">
+                <button
+                  type="button"
+                  role="radio"
+                  class="scope-choice"
+                  id="selectionAll"
+                  [attr.aria-checked]="selectionType() === 'all'"
+                  (click)="setSelectionType('all')"
+                >
+                  <span [class]="radioIcon(selectionType() === 'all')" aria-hidden="true"></span>
+                  <span>
+                    <span class="d-block fw-medium" translate="north.transformers.modal.scope.all-items"></span>
+                    <small class="d-block text-body-secondary" translate="north.transformers.modal.scope.all-items-description"></small>
+                  </span>
+                </button>
+                @if (selectionType() === 'all') {
+                  <ng-container [ngTemplateOutlet]="leaveOut" />
+                }
+              </div>
+            }
+            @if (availableGroups().length > 0) {
+              <div class="scope-card" [class.selected]="selectionType() === 'group'">
+                <button
+                  type="button"
+                  role="radio"
+                  class="scope-choice"
+                  id="selectionGroup"
+                  [attr.aria-checked]="selectionType() === 'group'"
+                  (click)="setSelectionType('group')"
+                >
+                  <span [class]="radioIcon(selectionType() === 'group')" aria-hidden="true"></span>
+                  <span>
+                    <span class="d-block fw-medium" translate="north.transformers.modal.scope.group"></span>
+                    <small class="d-block text-body-secondary" translate="north.transformers.modal.scope.group-description"></small>
+                  </span>
+                </button>
+                @if (selectionType() === 'group') {
+                  <div class="scope-details">
+                    <select
+                      class="form-select form-select-sm w-auto"
+                      id="group"
+                      [attr.aria-label]="'configuration.oibus.manifest.transformers.select-group' | translate"
+                      [ngModel]="selectedGroup()"
+                      (ngModelChange)="selectGroup($event)"
+                      [ngModelOptions]="{ standalone: true }"
+                      [compareWith]="compareGroups"
+                    >
+                      <option [ngValue]="null" translate="configuration.oibus.manifest.transformers.select-group"></option>
+                      @for (group of availableGroups(); track group.id) {
+                        <option [ngValue]="group">
+                          {{ group.name }} ·
+                          {{ 'north.transformers.modal.item-count' | translate: { count: groupItemCounts().get(group.id) ?? 0 } }}
+                        </option>
+                      }
+                    </select>
+                  </div>
+                  @if (selectedGroup()) {
+                    <ng-container [ngTemplateOutlet]="leaveOut" />
+                  }
+                }
+              </div>
+            }
+            <div class="scope-card" [class.selected]="selectionType() === 'items'">
+              <button
+                type="button"
+                role="radio"
+                class="scope-choice"
+                id="selectionItems"
+                [attr.aria-checked]="selectionType() === 'items'"
+                (click)="setSelectionType('items')"
+              >
+                <span [class]="radioIcon(selectionType() === 'items')" aria-hidden="true"></span>
+                <span>
+                  <span class="d-block fw-medium" translate="north.transformers.modal.scope.items"></span>
+                  <small class="d-block text-body-secondary" translate="north.transformers.modal.scope.items-description"></small>
+                </span>
+              </button>
+              @if (selectionType() === 'items' && southConnector(); as southConnector) {
+                <div class="scope-details">
+                  <oi-item-checklist
+                    [items]="southConnector.items"
+                    [groups]="southConnector.groups"
+                    [scanModes]="scanModes()"
+                    countKey="configuration.oibus.manifest.transformers.selected-count"
+                    [selection]="selectedItems()"
+                    (selectionChange)="setSelectedItems($event)"
+                  />
+                </div>
+              }
             </div>
-          }
-          @if ((selectionType() === 'items' || excludeItems()) && southConnector(); as southConnector) {
-            <oi-item-checklist
-              [items]="southConnector.items"
-              [groups]="southConnector.groups"
-              [scanModes]="scanModes()"
-              [countKey]="
-                excludeItems()
-                  ? 'configuration.oibus.manifest.transformers.left-out-count'
-                  : 'configuration.oibus.manifest.transformers.selected-count'
-              "
-              [selection]="selectedItems()"
-              (selectionChange)="setSelectedItems($event)"
-            />
-          }
+          </div>
           @if (itemsRequired()) {
             <div
               class="text-danger small mt-1"
@@ -177,149 +170,223 @@
               "
             ></div>
           }
+          <!-- What the transformer would send, in one sentence -->
           @if (impact(); as impact) {
-            <div class="transformer-impact mt-2 d-flex flex-wrap align-items-center gap-2" id="transformer-impact">
+            <div class="transformer-impact mt-3" id="transformer-impact" role="status">
               @if (impact.sent) {
-                <span
-                  class="routing-chip routing-sent"
-                  translate="north.transformers.modal.impact.sent"
-                  [translateParams]="{ count: impact.sent }"
-                ></span>
-                @if (impact.newlySent) {
-                  <small
-                    class="text-body-secondary"
-                    translate="north.transformers.modal.impact.newly-sent"
-                    [translateParams]="{ count: impact.newlySent }"
-                  ></small>
-                }
-                @if (impact.takenOver) {
-                  <small
-                    class="text-body-secondary"
-                    translate="north.transformers.modal.impact.taken-over"
-                    [translateParams]="{ count: impact.takenOver }"
-                  ></small>
-                }
-                @if (impact.kept) {
-                  <small
-                    class="text-body-secondary"
-                    translate="north.transformers.modal.impact.kept"
-                    [translateParams]="{ count: impact.kept }"
-                  ></small>
-                }
+                <span class="fa-solid fa-arrow-right me-2 text-body-secondary" aria-hidden="true"></span>
+                <span>{{ impactSentence(impact) }}</span>
               } @else {
-                <div class="alert alert-warning py-1 mb-0" translate="north.transformers.modal.impact.none"></div>
+                <span class="fa-solid fa-triangle-exclamation me-2 text-warning-emphasis" aria-hidden="true"></span>
+                <span translate="north.transformers.modal.impact.none"></span>
               }
             </div>
           }
-        }
-
-        <!-- 3. The transformer: configured from scratch, or copied from another North or history query -->
-        <h5 class="oi-section-title" translate="north.transformers.list.transformer"></h5>
-        @if (mode() === 'create') {
-          <div class="d-flex flex-wrap gap-1 mb-2" role="group" [attr.aria-label]="'north.transformers.list.transformer' | translate">
-            <button
-              type="button"
-              class="filter-chip px-2 py-1"
-              id="creationModeNew"
-              [class.active]="creationMode() === 'new'"
-              [attr.aria-pressed]="creationMode() === 'new'"
-              (click)="setCreationMode('new')"
-              translate="configuration.oibus.manifest.transformers.copy-from-existing.mode-new"
-            ></button>
-            <button
-              type="button"
-              class="filter-chip px-2 py-1"
-              id="creationModeFromNorth"
-              [class.active]="creationMode() === 'from-north'"
-              [attr.aria-pressed]="creationMode() === 'from-north'"
-              (click)="setCreationMode('from-north')"
-              translate="configuration.oibus.manifest.transformers.copy-from-existing.mode-from-north"
-            ></button>
-            <button
-              type="button"
-              class="filter-chip px-2 py-1"
-              id="creationModeFromHistory"
-              [class.active]="creationMode() === 'from-history'"
-              [attr.aria-pressed]="creationMode() === 'from-history'"
-              (click)="setCreationMode('from-history')"
-              translate="configuration.oibus.manifest.transformers.copy-from-existing.mode-from-history"
-            ></button>
-          </div>
-        }
-        @if (creationMode() === 'new') {
-          <!-- Every transformer available for the data of the source, with what it does -->
-          <div class="form-label" id="output-label" translate="configuration.oibus.manifest.transformers.output"></div>
-          <div class="row row-cols-1 row-cols-md-2 g-2 mb-2" role="radiogroup" aria-labelledby="output-label" id="output">
-            @for (transformer of selectableOutputs(); track transformer.id) {
-              @let selected = isSelectedTransformer(transformer);
-              <div class="col">
+        } @else if (sourceType() === 'oibus-api') {
+          <!-- For the OIBus API: all its data sources, or one of them -->
+          <p class="text-body-secondary mb-2" id="data-question">
+            {{ 'north.transformers.modal.data-question' | translate: { source: ('enums.oibus-data-source-type.oibus-api' | translate) } }}
+          </p>
+          <div role="radiogroup" aria-labelledby="data-question" id="scope">
+            @if (allItemsChoice()) {
+              <div class="scope-card" [class.selected]="apiScope() === 'all'">
                 <button
                   type="button"
                   role="radio"
-                  class="transformer-card"
-                  [class.selected]="selected"
-                  [attr.aria-checked]="selected"
-                  [attr.aria-labelledby]="'transformer-name-' + $index"
-                  [attr.aria-describedby]="'transformer-description-' + $index"
-                  (click)="selectTransformer(transformer)"
+                  class="scope-choice"
+                  id="apiScopeAll"
+                  [attr.aria-checked]="apiScope() === 'all'"
+                  (click)="setApiScope('all')"
                 >
-                  <span class="d-flex align-items-center gap-2 mb-1">
-                    <span
-                      [class]="selected ? 'fa-solid fa-circle-dot text-primary' : 'fa-regular fa-circle text-body-secondary'"
-                      aria-hidden="true"
-                    ></span>
-                    <span class="fw-medium flex-grow-1" [id]="'transformer-name-' + $index">{{ transformerName(transformer) }}</span>
-                    @if (transformer.type === 'custom') {
-                      <span class="badge text-bg-secondary" translate="configuration.oibus.manifest.transformers.custom"></span>
-                    }
-                    <span class="badge bg-body-tertiary text-body border">{{
-                      'enums.oibus-output-data-type.' + transformer.outputType | translate
-                    }}</span>
+                  <span [class]="radioIcon(apiScope() === 'all')" aria-hidden="true"></span>
+                  <span>
+                    <span class="d-block fw-medium" translate="north.transformers.modal.scope.all-data-sources"></span>
+                    <small
+                      class="d-block text-body-secondary"
+                      translate="north.transformers.modal.scope.all-data-sources-description"
+                    ></small>
                   </span>
-                  <small class="d-block text-body-secondary" [id]="'transformer-description-' + $index">
-                    @if (transformer.type === 'standard') {
-                      {{ 'configuration.oibus.manifest.transformers.standard-description.' + transformer.functionName | translate }}
-                    } @else if (transformer.description) {
-                      {{ transformer.description }}
-                    } @else {
-                      <span class="fst-italic" translate="configuration.oibus.manifest.transformers.no-description"></span>
-                    }
-                  </small>
                 </button>
               </div>
-            } @empty {
-              <div
-                class="col text-body-secondary small"
-                id="no-transformer"
-                [translate]="
-                  form.controls.source.value.dataSourceType
-                    ? 'configuration.oibus.manifest.transformers.no-transformer-available'
-                    : 'configuration.oibus.manifest.transformers.choose-source-first'
-                "
-              ></div>
             }
-          </div>
-          <val-errors controlName="transformer" />
-        } @else {
-          <div class="row mb-2">
-            <div class="col-12">
-              <oi-select-existing-transformer
-                [sourceKind]="creationMode() === 'from-north' ? 'north' : 'history-query'"
-                [supportedOutputTypes]="supportedOutputTypes()"
-                [dataType]="sourceDataType()"
-                (transformerPicked)="applyExistingTransformer($event)"
-              />
-              <val-errors controlName="transformer" />
+            <div class="scope-card" [class.selected]="apiScope() === 'one'">
+              <button
+                type="button"
+                role="radio"
+                class="scope-choice"
+                id="apiScopeOne"
+                [attr.aria-checked]="apiScope() === 'one'"
+                (click)="setApiScope('one')"
+              >
+                <span [class]="radioIcon(apiScope() === 'one')" aria-hidden="true"></span>
+                <span>
+                  <span class="d-block fw-medium" translate="north.transformers.modal.scope.one-data-source"></span>
+                  <small class="d-block text-body-secondary" translate="north.transformers.modal.scope.one-data-source-description"></small>
+                </span>
+              </button>
+              @if (apiScope() === 'one') {
+                <div class="scope-details">
+                  <input
+                    formControlName="apiDataSourceId"
+                    id="api-data-source"
+                    class="form-control form-control-sm"
+                    [attr.aria-label]="'configuration.oibus.manifest.transformers.api-data-source' | translate"
+                  />
+                  <val-errors controlName="apiDataSourceId" />
+                </div>
+              }
             </div>
           </div>
         }
       </div>
+    } @else {
+      <!-- 2. The transformer, its options, and the test beside them -->
+      <div class="row g-4">
+        <div class="col-lg-7">
+          @if (hasDataStep() && scopeSummary(); as scopeSummary) {
+            <div class="small text-body-secondary mb-2" id="scope-summary">
+              <span id="scope-summary-text">{{ 'north.transformers.modal.handles' | translate: { scope: scopeSummary } }}</span>
+              <button
+                type="button"
+                class="btn btn-link btn-sm p-0 ms-1 align-baseline"
+                id="change-data"
+                (click)="goTo('data')"
+                translate="north.transformers.modal.change-data"
+              ></button>
+            </div>
+          }
+          @if (creationMode() === 'new') {
+            <!-- Every transformer available for the data of the source, the suggested one first: the chosen one shows what it does and its options -->
+            <div role="radiogroup" [attr.aria-label]="'north.transformers.list.transformer' | translate" id="output">
+              @for (transformer of selectableOutputs(); track transformer.id) {
+                @let selected = isSelectedTransformer(transformer);
+                <div class="transformer-row" [class.selected]="selected">
+                  <button
+                    type="button"
+                    role="radio"
+                    class="transformer-choice"
+                    [attr.aria-checked]="selected"
+                    [attr.aria-labelledby]="'transformer-name-' + $index"
+                    (click)="selectTransformer(transformer)"
+                  >
+                    <span [class]="radioIcon(selected)" aria-hidden="true"></span>
+                    <span class="fw-medium flex-grow-1" [id]="'transformer-name-' + $index">{{ transformerName(transformer) }}</span>
+                    @if (transformer.id === suggestedId()) {
+                      <span
+                        class="badge bg-primary-subtle text-primary-emphasis suggested"
+                        translate="north.transformers.modal.suggested"
+                      ></span>
+                    }
+                    @if (transformer.type === 'custom') {
+                      <span class="badge text-bg-secondary" translate="configuration.oibus.manifest.transformers.custom"></span>
+                    }
+                  </button>
+                  @if (selected) {
+                    <div class="transformer-details" id="transformer-details">
+                      <p class="small text-body-secondary mb-2" id="transformer-description">
+                        @if (transformer.type === 'standard') {
+                          {{ 'configuration.oibus.manifest.transformers.standard-description.' + transformer.functionName | translate }}
+                        } @else if (transformer.description) {
+                          {{ transformer.description }}
+                        } @else {
+                          <span class="fst-italic" translate="configuration.oibus.manifest.transformers.no-description"></span>
+                        }
+                      </p>
+                      <ng-container [ngTemplateOutlet]="options" />
+                    </div>
+                  }
+                </div>
+              } @empty {
+                <div
+                  class="text-body-secondary small"
+                  id="no-transformer"
+                  [translate]="
+                    form.controls.source.value.dataSourceType
+                      ? 'configuration.oibus.manifest.transformers.no-transformer-available'
+                      : 'configuration.oibus.manifest.transformers.choose-source-first'
+                  "
+                ></div>
+              }
+            </div>
+            <val-errors controlName="transformer" />
+            @if (mode() === 'create') {
+              <button type="button" class="btn btn-link btn-sm px-0 mt-1" id="copy-existing" (click)="setCreationMode('from-north')">
+                <span class="fa-solid fa-copy me-1" aria-hidden="true"></span
+                ><span translate="north.transformers.modal.copy-existing"></span>
+              </button>
+            }
+          } @else {
+            <!-- A transformer copied from another North or history query, with its options -->
+            <div
+              class="d-flex flex-wrap align-items-center gap-1 mb-2"
+              role="group"
+              [attr.aria-label]="'north.transformers.modal.copy-existing' | translate"
+            >
+              <button
+                type="button"
+                class="filter-chip px-2 py-1"
+                id="creationModeFromNorth"
+                [class.active]="creationMode() === 'from-north'"
+                [attr.aria-pressed]="creationMode() === 'from-north'"
+                (click)="setCreationMode('from-north')"
+                translate="configuration.oibus.manifest.transformers.copy-from-existing.mode-from-north"
+              ></button>
+              <button
+                type="button"
+                class="filter-chip px-2 py-1"
+                id="creationModeFromHistory"
+                [class.active]="creationMode() === 'from-history'"
+                [attr.aria-pressed]="creationMode() === 'from-history'"
+                (click)="setCreationMode('from-history')"
+                translate="configuration.oibus.manifest.transformers.copy-from-existing.mode-from-history"
+              ></button>
+              <button
+                type="button"
+                class="btn btn-link btn-sm ms-auto"
+                id="creationModeNew"
+                (click)="setCreationMode('new')"
+                translate="north.transformers.modal.choose-from-list"
+              ></button>
+            </div>
+            <oi-select-existing-transformer
+              [sourceKind]="creationMode() === 'from-north' ? 'north' : 'history-query'"
+              [supportedOutputTypes]="supportedOutputTypes()"
+              [dataType]="sourceDataType()"
+              (transformerPicked)="applyExistingTransformer($event)"
+            />
+            <val-errors controlName="transformer" />
+            @if (form.controls.transformer.value) {
+              <div class="mt-3">
+                <ng-container [ngTemplateOutlet]="options" />
+              </div>
+            }
+          }
+        </div>
 
-      <!-- 4. Options: those of the chosen transformer -->
+        <!-- The options, tried out right away: the test panel has its own form, so it sits apart from the options -->
+        <aside class="col-lg-5" id="transformer-test" [attr.aria-label]="'north.transformers.test.title' | translate">
+          <div class="oi-transformer-test-panel">
+            @if (form.controls.transformer.value) {
+              <oi-north-transformer-test
+                [transformer]="form.controls.transformer.value"
+                [options]="form.controls.options.value"
+                [itemSource]="transformerTestSource()"
+                [scopeItemIds]="scopeItemIds()"
+              />
+            } @else {
+              <h5 class="oi-section-title" translate="north.transformers.test.title"></h5>
+              <p class="text-body-secondary small mb-0" id="no-test" translate="north.transformers.modal.choose-to-test"></p>
+            }
+          </div>
+        </aside>
+      </div>
+    }
+
+    <!-- The options of the chosen transformer -->
+    <ng-template #options>
       @if (manifest(); as manifest) {
         @if (manifest.attributes.length) {
-          <section id="transformer-options">
-            <h5 class="oi-section-title" translate="north.transformers.modal.options"></h5>
+          <section id="transformer-options" [attr.aria-label]="'north.transformers.modal.options' | translate">
             <ng-container formGroupName="options">
               <oi-oibus-object-form-control
                 [scanModes]="scanModes()"
@@ -332,40 +399,71 @@
           </section>
         }
       }
-    </form>
-
-    <!-- The options, tried out right away: the test panel has its own form, so it sits outside the transformer one -->
-    <aside class="col-lg-5" id="transformer-test" [attr.aria-label]="'north.transformers.test.title' | translate">
-      <div class="oi-transformer-test-panel">
-        @if (form.controls.transformer.value) {
-          <oi-north-transformer-test
-            [transformer]="form.controls.transformer.value"
-            [options]="form.controls.options.value"
-            [itemSource]="transformerTestSource()"
-            [scopeItemIds]="scopeItemIds()"
-          />
-        } @else {
-          <h5 class="oi-section-title" translate="north.transformers.test.title"></h5>
-          <p class="text-body-secondary small mb-0" id="no-test" translate="north.transformers.modal.choose-to-test"></p>
-        }
-      </div>
-    </aside>
-  </div>
+    </ng-template>
+  </form>
 </div>
+
+<!-- Some items left out of all the items, or of the items of a group: unfolded when some are -->
+<ng-template #leaveOut>
+  <div class="scope-details">
+    @if (excludeItems()) {
+      @if (southConnector(); as southConnector) {
+        <oi-item-checklist
+          [items]="leaveOutCandidates()"
+          [groups]="southConnector.groups"
+          [scanModes]="scanModes()"
+          countKey="configuration.oibus.manifest.transformers.left-out-count"
+          [selection]="selectedItems()"
+          (selectionChange)="setSelectedItems($event)"
+        />
+      }
+      <button
+        type="button"
+        class="btn btn-link btn-sm px-0"
+        id="exclude-items"
+        aria-controls="scope"
+        (click)="setExcludeItems(false)"
+        translate="north.transformers.modal.keep-all"
+      ></button>
+    } @else {
+      <button
+        type="button"
+        class="btn btn-link btn-sm px-0"
+        id="exclude-items"
+        (click)="setExcludeItems(true)"
+        translate="north.transformers.modal.leave-out"
+      ></button>
+    }
+  </div>
+</ng-template>
+
 <div class="modal-footer">
-  @if (changeCount(); as changeCount) {
-    <span class="me-auto small text-body-secondary" id="change-count" role="status">{{
-      'north.transformers.modal.change-count' | translate: { count: changeCount }
-    }}</span>
-  }
+  <div class="d-flex align-items-center gap-2 me-auto">
+    @if (hasDataStep() && step() === 'transformer') {
+      <button type="button" class="btn btn-subtle" id="previous-step" (click)="goTo('data')">
+        <i class="fa-solid fa-chevron-left me-1" aria-hidden="true"></i><span translate="common.back"></span>
+      </button>
+    }
+    @if (changeCount(); as changeCount) {
+      <span class="small text-body-secondary" id="change-count" role="status">{{
+        'north.transformers.modal.change-count' | translate: { count: changeCount }
+      }}</span>
+    }
+  </div>
   <div class="btn-group">
     <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-button"></button>
-    <button
-      type="submit"
-      [oi-save-button]="state"
-      form="choose-transformer-form"
-      [translationKey]="directSave() ? 'common.save' : 'common.ok'"
-      [iconClass]="directSave() ? 'fa-floppy-disk' : 'fa-check'"
-    ></button>
+    @if (step() === 'data') {
+      <button type="button" class="btn btn-primary" id="next-step" (click)="next()">
+        <span translate="common.next"></span><i class="fa-solid fa-chevron-right ms-1" aria-hidden="true"></i>
+      </button>
+    } @else {
+      <button
+        type="submit"
+        [oi-save-button]="state"
+        form="choose-transformer-form"
+        [translationKey]="directSave() ? 'common.save' : 'common.ok'"
+        [iconClass]="directSave() ? 'fa-floppy-disk' : 'fa-check'"
+      ></button>
+    }
   </div>
 </div>

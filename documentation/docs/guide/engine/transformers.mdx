@@ -103,16 +103,16 @@ item, which falls back to the next level.
 ### 3 — Transformer {#3--transformer}
 
 Once a source is selected, the list is automatically filtered to show only compatible transformers, and the obvious
-one is preselected: **File (as is, renamed or converted)**, sending them as they are, for files sent to a North
+one is preselected: **File**, sending them as they are, for files sent to a North
 connector accepting files, otherwise the only standard transformer producing the North connector's own format (e.g.
 OIAnalytics values, MQTT payloads), otherwise the passthrough of the data (**File**: records in a CSV file). The available choices depend on the type of South connector chosen:
 
-| South connector type                                                                                                                                 | Compatible standard transformers                                                                             |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| **OPC UA®, OPC Classic, Modbus, ADS, S7, BACnet, OSIsoft PI, MySQL, PostgreSQL, MSSQL, Oracle, SQLite, MongoDB, ODBC, OLEDB, InfluxDB** (record list) | File, MQTT payloads, Modbus values, OIAnalytics payload, OPCUA values                                        |
-| **MQTT, REST, SFTP, FTP, Folder Scanner, OIAnalytics** (file-based)                                                                                  | File (as is, renamed or converted), Records, MQTT payloads, Modbus values, OIAnalytics payload, OPCUA values |
-| **OIBus API**                                                                                                                                        | File (as is, renamed or converted), Records, MQTT payloads, Modbus values, OIAnalytics payload, OPCUA values |
-| **OIAnalytics Setpoint** (record list)                                                                                                               | File, MQTT payloads, Modbus values, OIAnalytics payload, OPCUA values                                        |
+| South connector type                                                                                                                                  | Compatible standard transformers                                               |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| **OPC UA®, OPC Classic, Modbus, ADS, S7, BACnet, OSIsoft PI, MySQL, PostgreSQL, MSSQL, Oracle, SQLite, MongoDB, ODBC, OLEDB, InfluxDB** (record list) | File, MQTT payloads, Modbus values, OIAnalytics payload, OPCUA values          |
+| **MQTT, REST, SFTP, FTP, Folder Scanner, OIAnalytics** (file-based)                                                                                   | File, Records, MQTT payloads, Modbus values, OIAnalytics payload, OPCUA values |
+| **OIBus API**                                                                                                                                         | File, Records, MQTT payloads, Modbus values, OIAnalytics payload, OPCUA values |
+| **OIAnalytics Setpoint** (record list)                                                                                                                | File, MQTT payloads, Modbus values, OIAnalytics payload, OPCUA values          |
 
 Custom transformers are also shown in this list and are always named by the user.
 
@@ -478,7 +478,7 @@ memory.
 #### Reading the file {#reading-the-file}
 
 The file transformers first read the rows of the file (except the files of type **Any file** of
-[File (as is, renamed or converted)](#file-as-is-renamed-or-converted)), with the settings of their **File** group:
+[File](#file-from-file)), with the settings of their **File** group:
 
 | Setting                   | Description                                                                                                 |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------- |
@@ -654,7 +654,7 @@ mapping `valve1 → ns=1;s=Valve1`:
 
 ---
 
-#### File (as is, renamed or converted) {#file-as-is-renamed-or-converted}
+#### File {#file-from-file}
 
 By default (file type **Any file**, filename `@SourceFilename@SourceExtension`), sends the files as they are, keeping their
 name, to a North connector expecting files (Azure Blob, Amazon S3, SFTP, REST, File Writer, OIAnalytics...): the North

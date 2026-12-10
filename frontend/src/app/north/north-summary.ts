@@ -24,11 +24,14 @@ export interface CachingFormValue {
 /**
  * Sums up the caching settings, one group per section of the form.
  * @param isInvalid whether the control at this path (from the caching group) has an error
+ * @param scope all the sections, or only when and how fast the cache is sent (trigger conditions and throttling), as on the
+ * detail pages
  */
 export function summarizeCaching(
   caching: CachingFormValue,
   translateService: TranslateService,
-  isInvalid: (path: Array<string>) => boolean
+  isInvalid: (path: Array<string>) => boolean,
+  scope: 'all' | 'sending' = 'all'
 ): Array<SettingSummary> {
   const number = (raw: number | null | undefined, labelKey: string, path: [string, string], unitKey?: string): SettingSummary => ({
     kind: 'text',
@@ -37,7 +40,7 @@ export function summarizeCaching(
     invalid: isInvalid(path)
   });
   const { trigger, throttling, error, archive } = caching;
-  return [
+  const sending: Array<SettingSummary> = [
     {
       kind: 'group',
       labelKey: 'north.caching.trigger.title',
@@ -71,7 +74,13 @@ export function summarizeCaching(
               )
             ])
       ]
-    },
+    }
+  ];
+  if (scope === 'sending') {
+    return sending;
+  }
+  return [
+    ...sending,
     {
       kind: 'group',
       labelKey: 'north.caching.error.title',

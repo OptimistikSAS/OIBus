@@ -107,7 +107,7 @@ describe('DataFlowComponent', () => {
     await expect.element(tester.label('south:southId1>northId1')).toHaveTextContent('2 items');
     await expect.element(tester.label('south:southId3>northId1')).toHaveTextContent('5 items');
     // the other sources take no item: their label names the transformers
-    await expect.element(tester.label('oibus-api>northId1')).toHaveTextContent('File (as is, renamed or converted)');
+    await expect.element(tester.label('oibus-api>northId1')).toHaveTextContent('File');
 
     // a source and a north, with the page they open
     await expect.element(tester.node('south:southId1').getByRole('link')).toHaveAttribute('href', '/south/southId1');

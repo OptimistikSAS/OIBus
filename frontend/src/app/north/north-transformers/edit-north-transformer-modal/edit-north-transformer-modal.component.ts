@@ -1,8 +1,9 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, forwardRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, FormsModule, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
-import { NgbActiveModal, NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
+import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ValidationErrorsComponent } from 'ngx-valdemort';
 import { Observable } from 'rxjs';
@@ -34,6 +35,7 @@ import {
 } from '../../../shared/form/oibus-settings-summary/settings-summary';
 import { RequiredFieldDirective } from '../../../shared/form/required-field.directive';
 import { ValErrorDelayDirective } from '../../../shared/form/val-error-delay.directive';
+import { ModalStepsComponent } from '../../../shared/modal-steps/modal-steps.component';
 import { submitsOnEnter } from '../../../shared/modal-steps/wizard-steps';
 import { OIBusSouthTypeEnumPipe } from '../../../shared/oibus-south-type-enum.pipe';
 import { ObservableState, SaveButtonComponent } from '../../../shared/save-button/save-button.component';
@@ -51,9 +53,16 @@ export interface TransformerSourcePreset {
   south?: SouthConnectorLightDTO;
   group?: SouthItemGroupLightDTO;
   items?: Array<ItemLightDTO>;
-  /** For a south, what to choose the transformer for, when neither a group nor items are given: by default, all the items */
-  selection?: 'group' | 'items';
+  /**
+   * What to choose the transformer for, when neither a group nor items are given: by default, all the data of the source,
+   * the transformer being chosen right away. Otherwise, the data is chosen first: a group or items of a south, or one data
+   * source of the OIBus API.
+   */
+  selection?: 'group' | 'items' | 'data-source';
 }
+
+/** The steps of the modal: the data the transformer handles, then the transformer */
+export type TransformerModalStep = 'data' | 'transformer';
 
 /** A transformer as summed up to count what changed since it was saved: its source and the transformer, and its options */
 export interface TransformerSummary {
@@ -121,9 +130,10 @@ interface TransformerSourceOption {
     ValErrorDelayDirective,
     ValidationErrorsComponent,
     NorthTransformerTestComponent,
-    NgbTooltip,
     SelectExistingTransformerComponent,
-    ItemChecklistComponent
+    ItemChecklistComponent,
+    ModalStepsComponent,
+    NgTemplateOutlet
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   viewProviders: [
@@ -144,6 +154,9 @@ export class EditNorthTransformerModalComponent {
 
   readonly state = new ObservableState();
   readonly mode = signal<'create' | 'edit'>('create');
+  readonly steps: ReadonlyArray<TransformerModalStep> = ['data', 'transformer'];
+  /** The data step is shown first only when the data is to be chosen: a new transformer for all the data starts on the transformer */
+  readonly step = signal<TransformerModalStep>('transformer');
   /** Whether the transformer is configured from scratch or copied from an existing North/History attachment (create mode only). */
   readonly creationMode = signal<'new' | 'from-north' | 'from-history'>('new');
   /** Stable source descriptor for the embedded transformer-test panel (updated on source change). */
@@ -209,6 +222,22 @@ export class EditNorthTransformerModalComponent {
   readonly selectedGroup = signal<SouthItemGroupLightDTO | null>(null);
   /** Whether the source is set by the line it is configured from (or by the edited transformer): it is shown, not chosen */
   readonly presetSource = signal(false);
+  /** The type of the source chosen (`null` until it is) */
+  readonly sourceType = signal<DataSourceType | null>(null);
+  /** Whether all the data of the source can be chosen: not when the transformer is added as an exception (a group, items, a data source) */
+  readonly allItemsChoice = signal(true);
+  /** For the OIBus API, whether the transformer handles all its data sources or one of them */
+  readonly apiScope = signal<'all' | 'one'>('all');
+  /** Shown when Next is clicked without source */
+  readonly sourceRequired = signal(false);
+  /** Whether the data of the transformer is chosen: its source, and the group, items or data source it handles */
+  readonly dataChosen = computed(() => {
+    this.formEvents();
+    const { source, apiDataSourceId } = this.form.controls;
+    return !!source.value.dataSourceType && this.scopeChosen() && (this.apiScope() === 'all' || !!apiDataSourceId.value);
+  });
+  /** Whether there is data to choose: what of a south or of the OIBus API (and the source itself when it is not set) */
+  readonly hasDataStep = computed(() => !this.presetSource() || this.sourceType() === 'south' || this.sourceType() === 'oibus-api');
   /** The transformers of the North, to tell which items the configured one would send */
   readonly existingTransformers = signal<Array<TransformerDTOWithOptions>>([]);
   /** Whether the OIBus API and the OIAnalytics setpoints can be chosen as the source of a new transformer */
@@ -257,6 +286,46 @@ export class EditNorthTransformerModalComponent {
     return southConnector.items.filter(item => this.inScope(source, item)).map(item => item.id);
   });
 
+  /** The transformer the data of the source goes through unless another one is chosen, listed first */
+  readonly suggestedId = computed(
+    () => findDefaultTransformer(this.selectableOutputs(), this.sourceDataType(), this.supportedOutputTypes())?.id ?? null
+  );
+
+  /** The items which can be left out: those of the group, or all the items of the south */
+  readonly leaveOutCandidates = computed<Array<SouthConnectorItemDTO>>(() => {
+    const items = this.southConnector()?.items ?? [];
+    const group = this.selectionType() === 'group' ? this.selectedGroup() : null;
+    return group ? items.filter(item => item.group?.id === group.id) : items;
+  });
+
+  /** The number of items of each group of the south, by group id */
+  readonly groupItemCounts = computed(() => {
+    const counts = new Map<string, number>();
+    for (const item of this.southConnector()?.items ?? []) {
+      if (item.group) counts.set(item.group.id, (counts.get(item.group.id) ?? 0) + 1);
+    }
+    return counts;
+  });
+
+  /** The data the transformer handles, in a few words, recalled on the transformer step */
+  readonly scopeSummary = computed<string | null>(() => {
+    this.formEvents();
+    const translate = (key: string, params?: Record<string, unknown>) =>
+      this.translateService.instant(`north.transformers.modal.summary.${key}`, params);
+    if (this.sourceType() === 'oibus-api') {
+      const dataSourceId = this.form.controls.apiDataSourceId.value;
+      return this.apiScope() === 'one' && dataSourceId ? translate('data-source', { id: dataSourceId }) : translate('all-data-sources');
+    }
+    if (!this.selectedSouth()) return null;
+    const items = this.selectedItems();
+    if (this.selectionType() === 'items') {
+      return items.length === 1 ? items[0].name : translate('items', { count: items.length });
+    }
+    const group = this.selectionType() === 'group' ? this.selectedGroup() : null;
+    const scope = group ? translate('group', { name: group.name }) : translate('all-items');
+    return this.excludeItems() && items.length ? `${scope} · ${translate('left-out', { count: items.length })}` : scope;
+  });
+
   prepareForCreation(
     southConnectors: Array<SouthConnectorLightDTO>,
     scanModes: Array<ScanModeDTO>,
@@ -272,19 +341,27 @@ export class EditNorthTransformerModalComponent {
     this.allTransformers = transformers;
     this.supportedOutputTypes.set(supportedOutputTypes);
     this.buildForm();
-    if (preset) {
-      this.presetSource.set(true);
-      this.form.controls.source.setValue({ dataSourceType: preset.dataSourceType, south: preset.south ?? null });
-      if (preset.group) {
-        this.selectionType.set('group');
-        this.selectedGroup.set(preset.group);
-      } else if (preset.items?.length) {
-        this.selectionType.set('items');
-        this.selectedItems.set(preset.items);
-      } else if (preset.selection) {
-        this.setSelectionType(preset.selection);
-      }
+    if (!preset) {
+      // the source is chosen first
+      this.step.set('data');
+      return;
     }
+    this.presetSource.set(true);
+    this.form.controls.source.setValue({ dataSourceType: preset.dataSourceType, south: preset.south ?? null });
+    if (preset.group) {
+      this.selectionType.set('group');
+      this.selectedGroup.set(preset.group);
+    } else if (preset.items?.length) {
+      this.selectionType.set('items');
+      this.selectedItems.set(preset.items);
+    } else if (preset.selection === 'data-source') {
+      this.setApiScope('one');
+    } else if (preset.selection) {
+      this.setSelectionType(preset.selection);
+    }
+    // an exception is added for some of the data only, which is chosen first
+    this.allItemsChoice.set(!preset.group && !preset.items?.length && !preset.selection);
+    this.step.set(preset.selection ? 'data' : 'transformer');
   }
 
   prepareForEdition(
@@ -330,6 +407,10 @@ export class EditNorthTransformerModalComponent {
     };
     this.buildForm();
     this.updateSelectableOutput(sourceValue);
+    // the edited transformer stays listed, even when it would no longer be proposed for its source
+    if (!this.selectableOutputs().some(transformer => transformer.id === transformerWithOptionsToEdit.transformer.id)) {
+      this.selectableOutputs.update(transformers => [transformerWithOptionsToEdit.transformer, ...transformers]);
+    }
     this.createOptionsForm(transformerWithOptionsToEdit.transformer);
 
     // trigger rebuild of options form
@@ -344,6 +425,12 @@ export class EditNorthTransformerModalComponent {
       { emitEvent: false }
     );
     this.form.controls.source.disable({ emitEvent: false });
+    if (transformerWithOptionsToEdit.source.type === 'oibus-api' && transformerWithOptionsToEdit.source.dataSourceId) {
+      this.setApiScope('one');
+    }
+    // an exception stays an exception: the transformer for all the data is changed from the source
+    this.allItemsChoice.set(this.selectionType() === 'all' && this.apiScope() === 'all');
+    this.step.set('transformer');
     this.savedSummary.set(this.summarize());
   }
 
@@ -359,7 +446,9 @@ export class EditNorthTransformerModalComponent {
           options: {}
         });
       }
+      this.sourceRequired.set(false);
       this.selectionType.set('all');
+      this.setApiScope('all');
       this.excludeItems.set(false);
       this.selectedItems.set([]);
       this.selectedGroup.set(null);
@@ -426,7 +515,7 @@ export class EditNorthTransformerModalComponent {
     this.modal.dismiss();
   }
 
-  /** Pressing Enter in a field saves the transformer */
+  /** Pressing Enter in a field goes to the transformer step, or saves the transformer */
   onEnter(event: Event) {
     if (submitsOnEnter(event)) {
       event.preventDefault();
@@ -434,10 +523,32 @@ export class EditNorthTransformerModalComponent {
     }
   }
 
+  /** Opens a step: the transformer step once the data is chosen */
+  goTo(step: TransformerModalStep) {
+    if (step === 'transformer') {
+      this.next();
+    } else {
+      this.step.set(step);
+    }
+  }
+
+  /** Goes to the transformer step once the data is chosen, or shows what to fix */
+  next() {
+    if (!this.checkData()) return;
+    this.step.set('transformer');
+  }
+
   /** Saves the transformer, or shows what to fix */
   save() {
-    const itemsChosen = this.checkItems();
-    if (!itemsChosen || !this.form.valid) {
+    if (this.step() === 'data') {
+      this.next();
+      return;
+    }
+    if (!this.checkData()) {
+      this.step.set('data');
+      return;
+    }
+    if (!this.form.valid) {
       this.form.markAllAsTouched();
       return;
     }
@@ -450,6 +561,14 @@ export class EditNorthTransformerModalComponent {
     });
   }
 
+  /** Whether the data of the transformer is chosen, showing what is missing otherwise */
+  private checkData(): boolean {
+    this.checkItems();
+    this.sourceRequired.set(!this.form.controls.source.value.dataSourceType);
+    this.form.controls.apiDataSourceId.markAsTouched();
+    return this.dataChosen();
+  }
+
   /** The source of the transformer, as configured: `null` until it is chosen */
   private source(): TransformerSourceDTO | null {
     const sourceType = this.existingTransformerWithOptions
@@ -460,7 +579,10 @@ export class EditNorthTransformerModalComponent {
         return this.southSource();
       case 'oibus-api':
         // Without data source, the transformer applies to every data source
-        return { type: 'oibus-api', dataSourceId: this.form.controls.apiDataSourceId.value || undefined };
+        return {
+          type: 'oibus-api',
+          dataSourceId: (this.apiScope() === 'one' && this.form.controls.apiDataSourceId.value) || undefined
+        };
       case 'oianalytics-setpoint':
         return { type: 'oianalytics-setpoint' };
       default:
@@ -540,11 +662,12 @@ export class EditNorthTransformerModalComponent {
     this.transformerTestSource.set(source.south ? { kind: 'south', id: source.south.id, southType: source.south.type } : { kind: 'none' });
 
     this.selectedSouth.set(source.south);
+    this.sourceType.set(source.dataSourceType);
     const dataType = this.getSourceDataType(source);
     this.sourceDataType.set(dataType);
-    this.selectableOutputs.set(
-      this.allTransformers.filter(element => isTransformerApplicable(element, dataType, this.supportedOutputTypes()))
-    );
+    const applicable = this.allTransformers.filter(element => isTransformerApplicable(element, dataType, this.supportedOutputTypes()));
+    const suggested = findDefaultTransformer(applicable, dataType, this.supportedOutputTypes());
+    this.selectableOutputs.set(suggested ? [suggested, ...applicable.filter(element => element !== suggested)] : applicable);
   }
 
   /** Loads the groups and items of the south, to choose the scope of the transformer and to tell which items it would send */
@@ -600,11 +723,40 @@ export class EditNorthTransformerModalComponent {
   selectGroup(group: SouthItemGroupLightDTO | null) {
     this.itemsRequired.set(false);
     this.selectedGroup.set(group);
+    // only the items of the group can be left out of it
+    const groupItemIds = new Set(this.leaveOutCandidates().map(item => item.id));
+    this.selectedItems.update(items => items.filter(item => groupItemIds.has(item.id)));
   }
 
   /** Leaves (or no longer leaves) some items out of the transformer applying to all the items */
   setExcludeItems(exclude: boolean) {
     this.excludeItems.set(exclude);
     this.selectedItems.set([]);
+  }
+
+  /** Handles all the data sources of the OIBus API, or one of them, whose id is then required */
+  setApiScope(scope: 'all' | 'one') {
+    this.apiScope.set(scope);
+    const control = this.form.controls.apiDataSourceId;
+    control.setValidators(scope === 'one' ? Validators.required : null);
+    if (scope === 'all') {
+      control.setValue(null, { emitEvent: false });
+    }
+    control.updateValueAndValidity({ emitEvent: false });
+  }
+
+  /** The icon of a choice, filled when it is selected */
+  radioIcon(selected: boolean): string {
+    return selected ? 'fa-solid fa-circle-dot text-primary' : 'fa-regular fa-circle text-body-secondary';
+  }
+
+  /** What the transformer would send, in one sentence */
+  impactSentence(impact: TransformerImpact): string {
+    const translate = (key: string, count: number) => this.translateService.instant(`north.transformers.modal.impact.${key}`, { count });
+    const parts = [translate('sent', impact.sent)];
+    if (impact.newlySent) parts.push(translate('newly-sent', impact.newlySent));
+    if (impact.takenOver) parts.push(translate('taken-over', impact.takenOver));
+    if (impact.kept) parts.push(translate('kept', impact.kept));
+    return parts.join(' · ');
   }
 }

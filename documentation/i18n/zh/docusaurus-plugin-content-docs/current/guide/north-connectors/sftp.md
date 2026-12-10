@@ -31,5 +31,5 @@ OIBus 会检查 SFTP 服务器的主机密钥，并且只连接到提供**受信
 | **远程文件夹** | SFTP 服务器上存储文件的目录。 | `/data/oibus` |
 
 文件以其转换器给出的名称写入，不含其子文件夹：即
-[文件（原样、重命名或转换）](../engine/transformers.mdx#file-as-is-renamed-or-converted)和
+[文件](../engine/transformers.mdx#file-from-file)和
 [文件](../engine/transformers.mdx#file-from-records)转换器的**文件名**（例如 `@SourceFilename-@CurrentDate@SourceExtension`）。
