@@ -292,12 +292,24 @@
           <!-- The settings of the connector type -->
           <section id="item-settings">
             <h5 class="oi-section-title" [translate]="itemSettingsAttribute()!.translationKey"></h5>
-            <!-- The query of a SQL item is written from what the database holds -->
+            <!-- The query of a SQL item is written from what the database holds: its tables shown above the query -->
             @if (canBrowseTables()) {
-              <button type="button" class="btn btn-secondary btn-sm mb-2" id="browse-tables" (click)="browseTables()">
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm mb-2"
+                id="browse-tables"
+                [attr.aria-expanded]="browsingTables()"
+                aria-controls="item-explore-tree"
+                (click)="browsingTables.set(!browsingTables())"
+              >
                 <span class="fa-solid fa-database me-1" aria-hidden="true"></span>
-                <span translate="south.explore.browse-tables"></span>
+                <span [translate]="browsingTables() ? 'south.explore.hide-tables' : 'south.explore.browse-tables'"></span>
               </button>
+              @if (browsingTables()) {
+                <div class="border rounded p-2 mb-2" id="item-explore-tree">
+                  <oi-explore-tree #exploreTree maxHeight="16rem" />
+                </div>
+              }
             }
             <ng-container formGroupName="settings">
               <oi-oibus-object-form-control

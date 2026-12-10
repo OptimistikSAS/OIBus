@@ -134,6 +134,7 @@
     "filtered-count": "{{shown}} of {{total}}",
     "reset-filters": "Reset filters",
     "section-link": "Link to this section",
+    "section-link-copied": "Link to this section copied to the clipboard",
     "general": "General"
   },
   "datepicker": {
@@ -3083,7 +3084,8 @@
       "home-explore-sql": "Browse the database",
       "home-hint-sql": "See its tables and columns, to write the queries of your items",
       "home-go-sql": "Browse",
-      "browse-tables": "Browse tables"
+      "browse-tables": "Browse tables",
+      "hide-tables": "Hide tables"
     },
     "add-discovered-items": {
       "error": "Error while discovering the selected nodes",

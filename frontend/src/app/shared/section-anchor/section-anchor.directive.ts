@@ -25,7 +25,8 @@ export class SectionAnchorDirective {
         afterNextRender(
           () => {
             if (fragment && fragment === this.oiSectionAnchor()) {
-              element.scrollIntoView({ block: 'start' });
+              // at once: a smooth scroll would end where the section was when it started, while the page is still loading
+              element.scrollIntoView({ block: 'start', behavior: 'instant' });
             }
           },
           { injector }

@@ -1,8 +1,9 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
@@ -28,7 +29,6 @@ import { DefaultValidationErrorsComponent } from '../../../shared/default-valida
 import { chooseSelectOrCreateEntry, selectOrCreateEntryNames } from '../../../shared/form/select-or-create/select-or-create.testing';
 import { MockModalService, provideModalTesting } from '../../../shared/mock-modal.service.testing';
 import { UnsavedChangesConfirmationService } from '../../../shared/unsaved-changes-confirmation.service';
-import EditWorkflowModalComponent from '../../south-workflows/edit-workflow-modal/edit-workflow-modal.component';
 import { EditSouthItemGroupModalComponent } from '../edit-south-item-group-modal/edit-south-item-group-modal.component';
 import { SentToTransformerModalComponent } from '../sent-to-transformer-modal/sent-to-transformer-modal.component';
 import { FakeSouthItemGroups, fakeSouthItemGroups } from '../south-item-groups.testing';
@@ -796,24 +796,47 @@ describe('EditSouthItemModalComponent', () => {
       await expect.element(tester.mustBeUnique).toBeVisible();
     });
 
-    test('should offer to browse the tables of a database from the settings, nothing more', async () => {
+    test('should show the tables of a database above the query, and end the session once hidden', async () => {
+      const southConnectorService = TestBed.inject(SouthConnectorService) as MockObject<SouthConnectorService>;
+      southConnectorService.startExplore.mockReturnValue(
+        of({ sessionId: 'session1', entries: [{ id: 'measures', name: 'measures', metadata: { type: 'table' }, hasChildren: true }] })
+      );
+      southConnectorService.closeExplore.mockReturnValue(of(undefined));
       const tester = await open('create', { itemManifest: databaseManifest });
-      const wizard = createMock(EditWorkflowModalComponent);
-      TestBed.inject(MockModalService).mockDismissedModal(wizard);
+      const browse = tester.root.getByCss('#browse-tables');
+      await expect.element(browse).toHaveAttribute('aria-expanded', 'false');
+
+      await browse.click();
+
+      await expect.element(tester.root.getByCss('#item-explore-tree .explore-name')).toHaveTextContent('measures');
+      await expect.element(browse).toHaveAttribute('aria-expanded', 'true');
+      await expect.element(browse).toHaveTextContent('Hide tables');
+      expect(southConnectorService.startExplore).toHaveBeenCalledWith(southId, southConnectorCommand.settings, databaseManifest.id);
+
+      await browse.click();
+
+      await expect.element(tester.root.getByCss('#item-explore-tree')).not.toBeInTheDocument();
+      expect(southConnectorService.closeExplore).toHaveBeenCalledWith(southId, 'session1');
+    });
+
+    test('should show why the tables of a database cannot be listed above the query', async () => {
+      const southConnectorService = TestBed.inject(SouthConnectorService) as MockObject<SouthConnectorService>;
+      southConnectorService.startExplore.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 400, error: { message: 'Cannot open database' } }))
+      );
+      const tester = await open('create', { itemManifest: databaseManifest });
 
       await tester.root.getByCss('#browse-tables').click();
 
-      expect(wizard.prepareForExploration).toHaveBeenCalledWith({
-        southId,
-        exploreConnectorId: southId,
-        southSettings: southConnectorCommand.settings,
-        manifest: databaseManifest,
-        existingItems: [],
-        readOnly: true
-      });
+      await expect
+        .element(tester.root.getByCss('#item-explore-tree #explore-error'))
+        .toHaveTextContent('Error while exploring the data sourceCannot open database');
     });
 
     test('should browse a connector being created without a session to scope', async () => {
+      const southConnectorService = TestBed.inject(SouthConnectorService) as MockObject<SouthConnectorService>;
+      southConnectorService.startExplore.mockReturnValue(of({ sessionId: 'session1', entries: [] }));
+      southConnectorService.closeExplore.mockReturnValue(of(undefined));
       const tester = new EditSouthItemModalComponentTester();
       tester.fixture.componentInstance.prepareForCreation(
         [],
@@ -825,12 +848,11 @@ describe('EditSouthItemModalComponent', () => {
         southConnectorCommand,
         null
       );
-      const wizard = createMock(EditWorkflowModalComponent);
-      TestBed.inject(MockModalService).mockDismissedModal(wizard);
 
       await tester.root.getByCss('#browse-tables').click();
 
-      expect(wizard.prepareForExploration).toHaveBeenCalledWith(expect.objectContaining({ southId: 'create', exploreConnectorId: null }));
+      await expect.element(tester.root.getByCss('#item-explore-tree #explore-empty')).toBeVisible();
+      expect(southConnectorService.startExplore).toHaveBeenCalledWith('create', southConnectorCommand.settings, databaseManifest.id);
     });
 
     test('should not offer to browse the tables of a connector that is not a database, or cannot be explored', async () => {
