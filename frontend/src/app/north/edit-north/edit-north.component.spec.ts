@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
 import { NorthConnectorDTO } from '@oibus/shared/api/north-connector.model';
+import { TransformerDTOWithOptions } from '@oibus/shared/api/transformer.model';
 import { NorthConnectorManifest, NorthType } from '@oibus/shared/connector/north-manifest.model';
 
 import { provideI18nTesting } from '../../../i18n/mock-i18n';
@@ -29,6 +30,7 @@ import { FormServerTrustService } from '../../shared/server-trust/form-server-tr
 import { ServerTrustModalComponent } from '../../shared/server-trust/server-trust-modal/server-trust-modal.component';
 import { TestConnectionResultModalComponent } from '../../shared/test-connection-result-modal/test-connection-result-modal.component';
 import { UnsavedChangesConfirmationService } from '../../shared/unsaved-changes-confirmation.service';
+import { NorthSourceModalComponent } from '../north-transformers/north-source-modal/north-source-modal.component';
 import { EditNorthComponent, NORTH_EDITION, NorthConnectorStep, NorthEdition } from './edit-north.component';
 
 const manifest: NorthConnectorManifest = {
@@ -98,10 +100,13 @@ class EditNorthComponentTester {
   readonly transformerChanges = this.root.getByCss('#transformer-changes');
   readonly cachingSummary = this.root.getByCss('#caching-summary');
 
-  /** Stops sending the data of the OIBus API, from the menu of its source */
-  async stopSendingTheApi() {
-    await this.root.getByRole('button', { name: 'Other actions on OIBus API data source' }).click();
-    await page.getByRole('button', { name: 'Stop sending this source' }).click();
+  /** Stops sending the data of the OIBus API, from the modal of its source */
+  async stopSendingTheApi(transformers: Array<TransformerDTOWithOptions>) {
+    TestBed.inject(MockModalService).mockClosedModal(createMock(NorthSourceModalComponent), {
+      saved: [],
+      removed: transformers.filter(transformer => transformer.source.type === 'oibus-api')
+    });
+    await this.root.getByRole('button', { name: 'Edit the transformers of OIBus API data source' }).click();
   }
 
   step(step: NorthConnectorStep) {
@@ -448,7 +453,7 @@ describe('EditNorthComponent', () => {
       await tester.goTo('caching');
       await tester.numberOfElements.fill('300');
       await tester.goTo('transformers');
-      await tester.stopSendingTheApi();
+      await tester.stopSendingTheApi(northConnector.transformers);
       await tester.goTo('review');
 
       await expect.element(tester.reviewChanges).toHaveTextContent('Changes since the connector was saved: 3');
@@ -473,7 +478,7 @@ describe('EditNorthComponent', () => {
 
       await tester.goTo('transformers');
       await expect.element(tester.dataSources).toHaveLength(1);
-      await tester.stopSendingTheApi();
+      await tester.stopSendingTheApi(northConnector.transformers);
       await tester.goTo('general');
       await tester.description.fill('updated');
       await tester.saveButton.click();

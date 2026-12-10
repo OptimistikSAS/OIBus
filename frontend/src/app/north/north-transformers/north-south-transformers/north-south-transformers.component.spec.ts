@@ -8,7 +8,7 @@ import { TransformerDTOWithOptions } from '@oibus/shared/api/transformer.model';
 
 import { provideI18nTesting } from '../../../../i18n/mock-i18n';
 import testData from '../../../../test/test-data';
-import { TransformerSourcePreset } from '../edit-north-transformer-modal/edit-north-transformer-modal.component';
+import { TransformerSourcePreset } from '../north-transformer-editor/north-transformer-editor.component';
 import { ItemAction, NorthSouthTransformersComponent } from './north-south-transformers.component';
 
 const south = testData.south.listLight[0];

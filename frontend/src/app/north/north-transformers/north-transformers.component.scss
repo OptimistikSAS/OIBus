@@ -6,43 +6,6 @@
   width: 10rem;
 }
 
-.exceptions-column {
-  width: 9rem;
-}
-
-// No striping: the exceptions unfolded under a source would shift it
-#data-sources tbody tr.data-source {
-  background-color: transparent;
-}
-
-// An exception of a source, under it: a group, items or a data source going through another transformer, or an item left out
-.source-exception > td {
-  background-color: var(--oib-color-surface-sunken);
-}
-
-.exception-target {
-  padding-left: 1.75rem;
-}
-
-.oi-exception-kind {
-  margin-right: 0.375rem;
-  font-family: var(--oib-font-mono);
-  font-size: var(--oib-text-xs);
-  color: var(--oib-color-ink-500);
-  text-transform: uppercase;
-}
-
-.exceptions-toggle .fa-solid {
-  width: 0.75rem;
-  margin-right: 0.25rem;
-}
-
-// Every item of a south, with the transformer it goes through
-.source-items > td {
-  padding: 0.75rem;
-  background-color: var(--oib-color-surface-sunken);
-}
-
 // A source not sent yet: its name, the transformer suggested and the button sending it
 .not-sent-source {
   display: flex;

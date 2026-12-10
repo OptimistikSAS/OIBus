@@ -18,21 +18,26 @@ and the OIAnalytics setpoints — each with how much of its data is sent: in a g
 in a green outlined tag when only some of its items, or some OIBus API data sources, are, in a grey tag when none is.
 Search a source by name, or show only the sources whose data is all, or only partly, sent.
 
-Each source shows the transformer its data goes through: click it to change it. A source sending only some of its data
-offers **Choose a transformer** for all of it. Its **exceptions** — a group, items or an OIBus API data source going
-through another transformer, and the items left out of a transformer — are counted beside it: click the count to unfold
-them under the source. From there, click the transformer of an exception to change it, remove the exception, or send an
-item left out through its transformer again. A transformer that is never used, another one applying first to the same
-data, is marked **Never used**.
+Each source shows the transformers its data goes through — the one for all its data, then how many **exceptions**: a
+group, items or an OIBus API data source going through another transformer, and the items left out of a transformer.
+Click a source to open its modal, where its transformers are changed.
 
-- **+** adds an exception to the source: the modal opens on its data, to choose the group, the items or the data source.
-- **⋯** shows every group and item of a South connector, each with the transformer its data goes through (from there,
-  add a transformer to a group or to an item, or leave an item out of the transformer it inherits), shows the audit
-  trail of the transformer, removes the transformer for all the data while keeping the exceptions, or stops sending the source,
-  removing all its transformers.
+### The modal of a source {#the-modal-of-a-source}
 
-On the detail page of a North connector, each change is saved right away, a removal once confirmed. On its edit page, the
-changes are saved with the North connector.
+For a South connector, the modal tells how many of its items are sent; **See every item** lists each group and item with
+the transformer its data goes through (from there, add a transformer to a group or to an item, or leave an item out of
+the transformer it inherits). Then come the transformers of the source, the one for all its data first, each with what
+it handles: click one to change it, its [editor](#configuring-a-transformer) unfolding under it. Each one also shows its
+audit trail, once saved, and is removed with its bin. The items left out of a transformer are listed under it, each with
+the transformer it goes through instead, or **Not sent**: **Send again** sends it through the transformer again. A
+transformer that is never used, another one applying first to the same data, is marked **Never used**.
+
+- **Choose a transformer for all the data** adds a transformer for all the data of a source sending only some of it.
+- **Add an exception** adds a transformer for some of the data, chosen first: a group, items or an OIBus API data source.
+- **Stop sending this source** removes all its transformers.
+
+Nothing is saved until the modal is: on the detail page of a North connector, **Save** saves the changes right away; on
+its edit page, **OK** keeps them, to be saved with the North connector.
 
 The sources not sent yet are folded under the list, each with the transformer suggested for its data: **Send** opens the
 modal with it. The OIBus API is listed only when the [content endpoints](./engine-settings.mdx#content-endpoints) of the
@@ -43,9 +48,10 @@ and OIAnalytics is allowed to send setpoints.
 
 ## Configuring a Transformer {#configuring-a-transformer}
 
-The modal has two steps, under the source and the title: **Data**, then **Transformer**. Opened from the transformer of a
-source, or with **Send**, it opens on the transformer, for all the data of the source; **Change** goes back to the data.
-Opened to add an exception, it starts with the data, without **All the items**.
+A transformer is edited under it, in the [modal of its source](#the-modal-of-a-source), in two steps: **Data**, then
+**Transformer**. A transformer, or one for all the data of the source, opens on the transformer; **Change** goes back to
+the data. An exception starts with the data, without **All the items**. **Done** applies the transformer to the source,
+saved with the modal.
 
 ### 1 — Data {#1--data}
 
