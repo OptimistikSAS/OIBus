@@ -1,0 +1,80 @@
+<div class="modal-header">
+  <h4 class="modal-title">{{ titleKey() | translate: { north: route()?.north?.name } }}</h4>
+  <button type="button" class="btn-close" [attr.aria-label]="'common.close' | translate" (click)="cancel()"></button>
+</div>
+@if (route(); as route) {
+  <div class="modal-body">
+    @if (route.transformers.length === 0) {
+      <p class="text-body-secondary mb-0" id="no-transformer" translate="south.items.norths.no-transformer"></p>
+    } @else {
+      <form [formGroup]="form" id="attachment-form" (ngSubmit)="save()">
+        <div class="form-group">
+          <label class="form-label" for="sent-to-transformer" translate="south.items.norths.transformer"></label>
+          <select class="form-select" id="sent-to-transformer" formControlName="transformer">
+            <option [ngValue]="null" disabled translate="south.items.norths.transformer-required"></option>
+            @for (transformer of route.transformers; track transformer.id) {
+              <option [ngValue]="transformer">{{ transformerOption(transformer) }}</option>
+            }
+          </select>
+          @if (form.controls.transformer.touched && form.controls.transformer.invalid) {
+            <div class="text-danger small" id="transformer-required" translate="south.items.norths.transformer-required"></div>
+          }
+          @if (transformer(); as transformer) {
+            <div class="form-text" id="transformer-description">
+              @if (transformer.type === 'standard') {
+                {{ 'configuration.oibus.manifest.transformers.standard-description.' + transformer.functionName | translate }}
+              } @else if (transformer.description) {
+                {{ transformer.description }}
+              }
+            </div>
+          }
+        </div>
+        <div class="form-group">
+          <div class="form-label" id="scope-label" translate="south.items.sent-to.for"></div>
+          <div role="radiogroup" aria-labelledby="scope-label">
+            @for (scope of route.scopes; track scope) {
+              <div class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" formControlName="scope" [value]="scope" [id]="'sent-to-scope-' + scope" />
+                <label class="form-check-label" [for]="'sent-to-scope-' + scope">{{
+                  'south.items.norths.scope-option.' + scope | translate: { group: context()?.item?.groupName }
+                }}</label>
+              </div>
+            }
+          </div>
+          @if (impact(); as impact) {
+            <div class="form-text" id="attachment-impact">{{ 'south.items.norths.impact' | translate: { count: impact } }}</div>
+          }
+          @if (route.routing) {
+            <div class="form-text" id="attachment-takes-over" translate="south.items.norths.takes-over"></div>
+          }
+        </div>
+        @if (transformer(); as transformer) {
+          @if (transformer.manifest.attributes.length > 0) {
+            <div formGroupName="options">
+              <oi-oibus-object-form-control
+                [scanModes]="[]"
+                [certificates]="[]"
+                [group]="form.controls.options"
+                [objectAttribute]="transformer.manifest"
+              />
+            </div>
+          }
+        }
+      </form>
+    }
+  </div>
+  <div class="modal-footer">
+    <div class="btn-group">
+      <button type="button" class="btn btn-cancel" id="cancel-attachment" (click)="cancel()" translate="common.cancel"></button>
+      @if (route.transformers.length > 0) {
+        <button
+          type="submit"
+          form="attachment-form"
+          class="btn btn-primary"
+          id="add-attachment"
+          [translate]="route.attachment ? 'south.items.norths.update' : 'south.items.sent-to.add'"
+        ></button>
+      }
+    </div>
+  </div>
+}

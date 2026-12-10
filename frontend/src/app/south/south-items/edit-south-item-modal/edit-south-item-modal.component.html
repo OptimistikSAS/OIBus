@@ -86,27 +86,6 @@
             <textarea formControlName="description" id="description" class="form-control" rows="1"></textarea>
           </div>
 
-          <!-- The settings of the connector type -->
-          <section id="item-settings">
-            <h5 class="oi-section-title" [translate]="itemSettingsAttribute()!.translationKey"></h5>
-            <!-- The query of a SQL item is written from what the database holds -->
-            @if (canBrowseTables()) {
-              <button type="button" class="btn btn-secondary btn-sm mb-2" id="browse-tables" (click)="browseTables()">
-                <span class="fa-solid fa-database me-1" aria-hidden="true"></span>
-                <span translate="south.explore.browse-tables"></span>
-              </button>
-            }
-            <ng-container formGroupName="settings">
-              <oi-oibus-object-form-control
-                [scanModes]="scanModes()"
-                [certificates]="certificates()"
-                [group]="form.controls.settings"
-                [objectAttribute]="itemSettingsAttribute()!"
-                layout="sections"
-              />
-            </ng-container>
-          </section>
-
           <!-- How the item reads its history and caches its values: rarely changed, the group's ones while it has one -->
           @if (advancedTitleKey(); as advancedTitleKey) {
             <button
@@ -309,6 +288,27 @@
               }
             </div>
           }
+
+          <!-- The settings of the connector type -->
+          <section id="item-settings">
+            <h5 class="oi-section-title" [translate]="itemSettingsAttribute()!.translationKey"></h5>
+            <!-- The query of a SQL item is written from what the database holds -->
+            @if (canBrowseTables()) {
+              <button type="button" class="btn btn-secondary btn-sm mb-2" id="browse-tables" (click)="browseTables()">
+                <span class="fa-solid fa-database me-1" aria-hidden="true"></span>
+                <span translate="south.explore.browse-tables"></span>
+              </button>
+            }
+            <ng-container formGroupName="settings">
+              <oi-oibus-object-form-control
+                [scanModes]="scanModes()"
+                [certificates]="certificates()"
+                [group]="form.controls.settings"
+                [objectAttribute]="itemSettingsAttribute()!"
+                layout="sections"
+              />
+            </ng-container>
+          </section>
         </form>
 
         <!-- Where the data of the item goes: outside the item form, the transformer to send it through having its own -->

@@ -14,6 +14,8 @@ import testData from '../../../../test/test-data';
 import { createMock, MockObject } from '../../../../test/vitest-create-mock';
 import { NorthConnectorService } from '../../../services/north-connector.service';
 import { TransformerService } from '../../../services/transformer.service';
+import { MockModalService, provideModalTesting } from '../../../shared/mock-modal.service.testing';
+import { SentToTransformerModalComponent } from '../sent-to-transformer-modal/sent-to-transformer-modal.component';
 import { RoutedSouthItem } from '../south-item-routes';
 import { SouthItemSentToComponent } from './south-item-sent-to.component';
 
@@ -57,17 +59,6 @@ class SouthItemSentToComponentTester {
   readonly fixture = TestBed.createComponent(SouthItemSentToComponent);
   readonly root = page.elementLocator(this.fixture.nativeElement);
   readonly rows = this.root.getByRole('listitem');
-  readonly picker = this.root.getByCss('#attachment-form');
-  readonly transformer = this.root.getByLabelText('Transformer', { exact: true });
-  readonly addButton = this.root.getByRole('button', { name: 'Add', exact: true });
-  readonly updateButton = this.root.getByRole('button', { name: 'Update', exact: true });
-  readonly cancelButton = this.root.getByRole('button', { name: 'Cancel' });
-  readonly itemScope = this.root.getByRole('radio', { name: 'This item' });
-  readonly groupScope = this.root.getByRole('radio', { name: 'Its group (GroupA)' });
-  readonly southScope = this.root.getByRole('radio', { name: 'All the items of the south' });
-  readonly impact = this.root.getByCss('#attachment-impact');
-  readonly takesOver = this.root.getByCss('#attachment-takes-over');
-
   constructor(options: { item?: RoutedSouthItem; attachments?: Array<SouthItemNorthTransformerCommandDTO> } = {}) {
     this.fixture.componentRef.setInput('southId', southId);
     this.fixture.componentRef.setInput('item', options.item ?? item1);
@@ -96,10 +87,6 @@ class SouthItemSentToComponentTester {
     return this.root.getByRole('button', { name: `Remove the transformer to ${northName}` });
   }
 
-  async selectTransformer(name: RegExp) {
-    await this.transformer.selectOptions(this.root.getByRole('option', { name }));
-  }
-
   get attachments() {
     return this.fixture.componentInstance.attachments();
   }
@@ -108,6 +95,7 @@ class SouthItemSentToComponentTester {
 describe('SouthItemSentToComponent', () => {
   let norths: Array<NorthConnectorDTO>;
   let transformerService: MockObject<TransformerService>;
+  let modalService: MockModalService<SentToTransformerModalComponent>;
 
   beforeEach(() => {
     norths = [north1, north2];
@@ -123,10 +111,15 @@ describe('SouthItemSentToComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         provideI18nTesting(),
+        provideModalTesting(),
         { provide: NorthConnectorService, useValue: northConnectorService },
         { provide: TransformerService, useValue: transformerService }
       ]
     });
+  });
+
+  beforeEach(() => {
+    modalService = TestBed.inject(MockModalService);
   });
 
   test('should list the norths, with the transformer the item is sent through', async () => {
@@ -142,94 +135,68 @@ describe('SouthItemSentToComponent', () => {
     await expect.element(tester.change('North 1')).not.toBeInTheDocument();
   });
 
-  test('should send the item to a north through the transformer suggested', async () => {
-    const tester = new SouthItemSentToComponentTester();
-
-    await tester.send('North 2').click();
-
-    // the item has no group: its transformer applies to it, or to all the items of the south
-    await expect.element(tester.itemScope).toBeChecked();
-    await expect.element(tester.southScope).toBeInTheDocument();
-    await expect.element(tester.groupScope).not.toBeInTheDocument();
-    // the transformers taking the files of the south and giving a type the North accepts, the suggested one chosen
-    await expect.element(tester.root.getByRole('option', { name: /^my transformer 2/ })).toBeInTheDocument();
-    await expect.element(tester.root.getByRole('option', { name: /^my transformer 1/ })).not.toBeInTheDocument();
-    await expect.element(tester.transformer).toHaveDisplayValue('File (as is, renamed or converted) (suggested)');
-    await expect.element(tester.root.getByCss('#transformer-description')).toMatchTextContent(/^\s*Sends the files as they are/);
-    await expect.element(tester.send('North 2')).not.toBeInTheDocument();
-
-    await tester.addButton.click();
-
-    expect(tester.attachments).toEqual([{ northId: 'northId2', scope: 'item', transformerId: 'file-to-file', options: {} }]);
-    await expect.element(tester.picker).not.toBeInTheDocument();
-    await expect
-      .element(tester.row('North 2'))
-      .toMatchTextContent(/Through File \(as is, renamed or converted\), attached to this item\s*Added with this item/);
-  });
-
-  test('should send the item through another transformer than the one suggested', async () => {
-    const tester = new SouthItemSentToComponentTester();
-    await tester.send('North 2').click();
-
-    await tester.selectTransformer(/^my transformer 2/);
-    await tester.addButton.click();
-
-    expect(tester.attachments).toEqual([{ northId: 'northId2', scope: 'item', transformerId: 'transformerId2', options: {} }]);
-  });
-
-  test('should require a transformer when none is suggested', async () => {
-    transformerService.list.mockReturnValue(of(testData.transformers.customList));
-    const tester = new SouthItemSentToComponentTester();
-    await tester.send('North 2').click();
-
-    await tester.addButton.click();
-
-    await expect.element(tester.root.getByCss('#transformer-required')).toBeVisible();
-    expect(tester.attachments).toEqual([]);
-  });
-
-  test('should tell how many other items a transformer of the whole south also sends', async () => {
-    const tester = new SouthItemSentToComponentTester();
-    await tester.send('North 2').click();
-
-    await tester.southScope.click();
-
-    await expect.element(tester.impact).toMatchTextContent(/Also sends 2 other item\(s\) not sent to this north yet/);
-  });
-
-  test('should send the items of the group of the item', async () => {
+  test('should send the item to a north through the transformer chosen in a modal', async () => {
     const tester = new SouthItemSentToComponentTester({ item: item2 });
+    const attachment: SouthItemNorthTransformerCommandDTO = {
+      northId: 'northId2',
+      scope: 'group',
+      transformerId: 'file-to-file',
+      options: {}
+    };
+    const transformerModal = createMock(SentToTransformerModalComponent);
+    modalService.mockClosedModal(transformerModal, attachment);
+
     await tester.send('North 2').click();
 
-    await tester.groupScope.click();
-    await expect.element(tester.impact).toMatchTextContent(/Also sends 1 other item\(s\) not sent to this north yet/);
-    await tester.addButton.click();
+    expect(transformerModal.prepare).toHaveBeenCalledWith({
+      route: expect.objectContaining({
+        north: expect.objectContaining({ id: 'northId2' }),
+        routing: null,
+        attachment: null,
+        scopes: ['item', 'group', 'south']
+      }),
+      item: item2,
+      southId,
+      items: [item2, ...otherItems],
+      dataType: 'file'
+    });
+    // the transformers taking the files of the south and giving a type the North accepts
+    const route = transformerModal.prepare.mock.calls[0][0].route;
+    expect(route.transformers.map(transformer => transformer.id)).toEqual(['transformerId2', 'file-to-file']);
+    expect(tester.attachments).toEqual([attachment]);
+    await expect.element(tester.row('North 2')).toMatchTextContent(/attached to its group \(GroupA\)\s*Added with this item/);
+  });
 
-    expect(tester.attachments).toEqual([{ northId: 'northId2', scope: 'group', transformerId: 'file-to-file', options: {} }]);
-    await expect.element(tester.row('North 2')).toMatchTextContent(/attached to its group \(GroupA\)/);
+  test('should not send the item when the modal is cancelled', async () => {
+    const tester = new SouthItemSentToComponentTester();
+    modalService.mockDismissedModal(createMock(SentToTransformerModalComponent));
+
+    await tester.send('North 2').click();
+
+    expect(tester.attachments).toEqual([]);
   });
 
   test('should only offer the scopes taking over the transformer of the item', async () => {
     norths = [{ ...north1, transformers: [southTransformer('south')] }];
     const tester = new SouthItemSentToComponentTester({ item: item2 });
     await expect.element(tester.row('North 1')).toMatchTextContent(/attached to all the items of the south/);
+    const transformerModal = createMock(SentToTransformerModalComponent);
+    modalService.mockDismissedModal(transformerModal);
 
     await tester.change('North 1').click();
 
-    await expect.element(tester.itemScope).toBeInTheDocument();
-    await expect.element(tester.groupScope).toBeInTheDocument();
-    await expect.element(tester.southScope).not.toBeInTheDocument();
-    await expect.element(tester.takesOver).toMatchTextContent(/It takes over the current transformer of this item\./);
+    expect(transformerModal.prepare.mock.calls[0][0].route.scopes).toEqual(['item', 'group']);
   });
 
   test('should only offer the item scope over a transformer of its group', async () => {
     norths = [{ ...north1, transformers: [southTransformer('group', 'group1')] }];
     const tester = new SouthItemSentToComponentTester({ item: item2 });
+    const transformerModal = createMock(SentToTransformerModalComponent);
+    modalService.mockDismissedModal(transformerModal);
 
     await tester.change('North 1').click();
 
-    await expect.element(tester.itemScope).toBeInTheDocument();
-    await expect.element(tester.groupScope).not.toBeInTheDocument();
+    expect(transformerModal.prepare.mock.calls[0][0].route.scopes).toEqual(['item']);
   });
 
   test('should edit and remove a transformer to attach', async () => {
@@ -237,32 +204,23 @@ describe('SouthItemSentToComponent', () => {
       attachments: [{ northId: 'northId2', scope: 'south', transformerId: 'transformerId2', options: {} }]
     });
     await expect.element(tester.row('North 2')).toMatchTextContent(/attached to all the items of the south\s*Added with this item/);
+    const transformerModal = createMock(SentToTransformerModalComponent);
+    modalService.mockClosedModal(transformerModal, { northId: 'northId2', scope: 'item', transformerId: 'transformerId2', options: {} });
 
     await tester.edit('North 2').click();
-    await expect.element(tester.southScope).toBeChecked();
-    await expect.element(tester.transformer).toHaveDisplayValue('my transformer 2');
-    await tester.itemScope.click();
-    await tester.updateButton.click();
+
+    expect(transformerModal.prepare.mock.calls[0][0].route.attachment).toEqual({
+      northId: 'northId2',
+      scope: 'south',
+      transformerId: 'transformerId2',
+      options: {}
+    });
     expect(tester.attachments).toEqual([{ northId: 'northId2', scope: 'item', transformerId: 'transformerId2', options: {} }]);
 
-    await tester.edit('North 2').click();
-    await tester.cancelButton.click();
-    await expect.element(tester.picker).not.toBeInTheDocument();
     await tester.remove('North 2').click();
 
     expect(tester.attachments).toEqual([]);
     await expect.element(tester.row('North 2')).toMatchTextContent(/Not sent/);
-  });
-
-  test('should tell when no transformer can send the item to a north', async () => {
-    norths = [{ ...north2, transformers: [] }];
-    transformerService.list.mockReturnValue(of([]));
-    const tester = new SouthItemSentToComponentTester();
-
-    await tester.send('North 2').click();
-
-    await expect.element(tester.root.getByCss('#no-transformer')).toBeVisible();
-    await expect.element(tester.addButton).not.toBeInTheDocument();
   });
 
   test('should tell when there is no north', async () => {

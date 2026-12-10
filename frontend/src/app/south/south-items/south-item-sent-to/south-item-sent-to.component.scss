@@ -36,11 +36,3 @@
   color: var(--oib-color-neutral-ink);
   background-color: var(--oib-color-neutral-tint);
 }
-
-// The transformer to send the item through, below its North
-.oi-sent-to-picker {
-  margin-top: 0.5rem;
-  padding: 0.75rem;
-  background-color: var(--oib-color-surface-sunken);
-  border-radius: var(--bs-border-radius);
-}
