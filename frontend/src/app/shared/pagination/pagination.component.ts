@@ -21,6 +21,8 @@ export class PaginationComponent {
   readonly navigate = input(false);
   /** The query param of the page number, when the pagination navigates */
   readonly pageParam = input('page');
+  /** Only the previous and next links around the current page out of the total, where there is little room */
+  readonly compact = input(false);
 
   onPageChanged($event: number) {
     const newPage = $event - 1;

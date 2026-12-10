@@ -1,12 +1,33 @@
-// On md+ screens raw/output sit side by side, each taking the full width when shown alone
-@media (min-width: 768px) {
-  .pipeline-stage {
-    // Bootstrap's .flex-md-fill utility sets `flex: 1 1 auto !important`, whose "auto" basis
-    // sizes from content first and can make raw/output unequal widths — so this is a plain
-    // flex rule here (not that utility class) for a true 50/50 split.
-    flex: 1 1 0;
-    min-width: 0;
-  }
+// One pane at a time takes the full width; in full screen, both share it equally. A plain flex rule (not Bootstrap's
+// .flex-fill, whose "auto" basis sizes from content first and can make the two panes unequal widths) for a true 50/50 split.
+.pipeline-stage {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+// Tabs as small as the captions under them
+.pipeline-tabs .nav-link {
+  padding: 0.25rem 0.75rem;
+  font-size: 0.875rem;
+}
+
+// Over the whole window, in the top layer: the default style of a popover is reset
+.full-screen {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  color: var(--bs-body-color);
+  display: flex;
+  flex-direction: column;
+  padding: 1rem 1.5rem;
+  background-color: var(--bs-body-bg);
+  // the results take the height left under the title and the actions
+  --oib-test-result-height: calc(100vh - 9rem);
 }
 
 // One frame around the caption and its result, so that both share the same edges
