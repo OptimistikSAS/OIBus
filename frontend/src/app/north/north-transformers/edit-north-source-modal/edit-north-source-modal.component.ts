@@ -212,7 +212,7 @@ export class EditNorthSourceModalComponent {
   addException() {
     const south = this.source().south;
     if (!south) {
-      this.create({ dataSourceType: this.source().dataSourceType });
+      this.create({ dataSourceType: this.source().dataSourceType, selection: 'data-source' });
       return;
     }
     this.create({ dataSourceType: 'south', south, selection: this.southConnector()?.groups.length ? 'group' : 'items' });

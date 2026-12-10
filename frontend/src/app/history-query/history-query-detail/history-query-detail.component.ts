@@ -237,10 +237,10 @@ export class HistoryQueryDetailComponent {
   /** The selected items, by name */
   readonly selectedItems = signal<ReadonlyMap<string, HistoryQueryItemDTO>>(new Map());
 
-  /** The caching settings of the history query, summed up as in the review step of its edition */
+  /** When and how fast the history query sends its cache (its trigger conditions and throttling): the rest shows when editing it */
   readonly cachingSummary = computed<Array<SettingSummary>>(() => {
     const historyQuery = this.historyQuery();
-    return historyQuery ? summarizeCaching(historyQuery.caching, this.translateService, () => false) : [];
+    return historyQuery ? summarizeCaching(historyQuery.caching, this.translateService, () => false, 'sending') : [];
   });
 
   readonly statusIcon = (status: HistoryQueryStatus) => HISTORY_QUERY_STATUS_ICONS[status];

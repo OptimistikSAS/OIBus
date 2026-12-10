@@ -35,7 +35,7 @@ ailleurs d'un accès au partage.
 ### Noms des fichiers {#file-names}
 
 Les fichiers sont écrits avec le nom donné par leur transformateur, sans leur sous-dossier : le **Nom du fichier** des
-transformateurs [Fichier (tel quel, renommé ou converti)](../engine/transformers.mdx#file-as-is-renamed-or-converted)
+transformateurs [Fichier](../engine/transformers.mdx#file-from-file)
 et [Fichier](../engine/transformers.mdx#file-from-records) (par exemple `@SourceFilename-@CurrentDate@SourceExtension`).
 
 ## Bonnes pratiques {#best-practices}

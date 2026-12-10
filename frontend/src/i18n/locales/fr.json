@@ -315,7 +315,6 @@
           "select-matching": "Sélectionner tous les items correspondants",
           "selected-only": "Sélectionnés uniquement",
           "clear-selection": "Effacer",
-          "more-items": "{{ limit }} premiers items sur {{ total }} : recherchez ou filtrez pour atteindre les autres",
           "search-items": "Rechercher des éléments...",
           "no-items-found": "Aucun élément trouvé",
           "search-results-count": "{{ count }} résultats",
@@ -334,7 +333,7 @@
           "confirm-edit": "Êtes-vous sûr de vouloir mettre à jour le transformateur personnalisé {{ name }} ? Tous les connecteurs North et requêtes d'historique qui l'utilisent seront rechargés.",
           "deleted": "Transformateur {{ name }} supprimé",
           "standard": {
-            "file-to-file": "Fichier (tel quel, renommé ou converti)",
+            "file-to-file": "Fichier",
             "file-to-modbus": "Valeurs Modbus",
             "file-to-mqtt": "Charges utiles MQTT",
             "file-to-oianalytics": "Charge utile OIAnalytics",
@@ -3636,17 +3635,52 @@
         "items-required": "Sélectionnez au moins un item",
         "group-required": "Sélectionnez un groupe",
         "impact": {
-          "sent": "{{ count }} item(s) envoyé(s) par ce transformateur",
-          "newly-sent": "{{ count }} actuellement ignoré(s)",
-          "taken-over": "{{ count }} actuellement envoyé(s) par un autre transformateur",
-          "kept": "{{ count }} des items sélectionnés gardent un transformateur qui s'applique d'abord",
-          "none": "Aucun item ne passerait par ce transformateur : des transformateurs qui s'appliquent d'abord envoient tous les items sélectionnés"
+          "sent": "{{ count }} item(s) passeront par ce transformateur",
+          "newly-sent": "{{ count }} non envoyé(s) aujourd'hui",
+          "taken-over": "{{ count }} quittent un autre transformateur",
+          "kept": "{{ count }} gardent un transformateur qui s'applique avant",
+          "none": "Aucun item ne passerait par ce transformateur : des transformateurs s'appliquant avant envoient tous les items choisis."
         },
         "add-title": "Ajouter un transformateur",
         "edit-title": "Modifier le transformateur",
         "options": "Options",
         "choose-to-test": "Choisissez un transformateur pour le tester sur les données de la source.",
-        "change-count": "{{ count }} modification(s) depuis l'enregistrement du transformateur"
+        "change-count": "{{ count }} modification(s) depuis l'enregistrement du transformateur",
+        "steps": "Étapes du transformateur",
+        "step": {
+          "data": "Données",
+          "transformer": "Transformateur"
+        },
+        "data-question": "Quelles données de {{ source }} ce transformateur traite-t-il ?",
+        "scope": {
+          "all-items": "Tous les items",
+          "all-items-description": "Chaque item de la source, y compris ceux ajoutés plus tard.",
+          "group": "Les items d'un groupe",
+          "group-description": "Les items du groupe, y compris ceux qui y seront ajoutés.",
+          "items": "Items choisis",
+          "items-description": "Choisissez les items un par un.",
+          "all-data-sources": "Toutes les sources de données",
+          "all-data-sources-description": "Toutes les données envoyées à l'API OIBus.",
+          "one-data-source": "Une source de données",
+          "one-data-source-description": "Les données envoyées à l'API OIBus avec cet identifiant de source de données."
+        },
+        "item-count": "{{ count }} item(s)",
+        "leave-out": "Exclure certains items",
+        "keep-all": "N'exclure aucun item",
+        "handles": "Traite {{ scope }}.",
+        "change-data": "Modifier",
+        "suggested": "Suggéré",
+        "copy-existing": "Copier depuis un autre North ou une requête d'historique",
+        "choose-from-list": "Choisir dans la liste",
+        "summary": {
+          "all-items": "tous les items",
+          "group": "les items de {{ name }}",
+          "items": "{{ count }} items",
+          "left-out": "{{ count }} exclu(s)",
+          "all-data-sources": "toutes les sources de données",
+          "data-source": "la source de données {{ id }}"
+        },
+        "source-required": "Choisissez une source"
       },
       "source-modal": {
         "meta": "Source de données de {{ north }}",

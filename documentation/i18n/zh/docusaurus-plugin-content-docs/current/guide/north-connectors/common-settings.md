@@ -143,5 +143,5 @@ OIBus 会记录每个缓存内容的 SHA-256 哈希值，并在发送该内容�
 **没有转换器的数据会被忽略。**
 
 要按原样发送数据，请使用直通转换器：文件和 JSON 有效载荷使用
-[文件（原样、重命名或转换）](../engine/transformers.mdx#file-as-is-renamed-or-converted)，记录列表（包括 OIAnalytics
+[文件](../engine/transformers.mdx#file-from-file)，记录列表（包括 OIAnalytics
 设定值）使用[文件](../engine/transformers.mdx#file-from-records)。

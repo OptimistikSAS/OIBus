@@ -1,15 +1,17 @@
-import { ChangeDetectionStrategy, Component, computed, input, model, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, model, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 
 import { ScanModeDTO } from '@oibus/shared/api/scan-mode.model';
 import { ItemLightDTO, SouthConnectorItemDTO, SouthItemGroupDTO } from '@oibus/shared/api/south-connector.model';
+import { createPageFromArray, Page } from '@oibus/shared/common/types';
 
 import { filterItems } from '../../item-table/item-table';
+import { PaginationComponent } from '../../pagination/pagination.component';
 
-/** The items listed at most: the others are reached by searching or filtering */
-export const SHOWN_ITEMS_LIMIT = 200;
+/** The items listed on a page */
+export const ITEMS_PAGE_SIZE = 10;
 
 /** An item of the list, with the names of its group and of its scan mode */
 interface ItemRow {
@@ -30,13 +32,13 @@ const toItemLight = (item: ItemLightDTO): ItemLightDTO => ({
 
 /**
  * The items of a south, checked to select them: searched and filtered as in the south items list, the checkbox of the
- * header selecting (or unselecting) all the matching items.
+ * header selecting (or unselecting) all the matching items, on every page.
  */
 @Component({
   selector: 'oi-item-checklist',
   templateUrl: './item-checklist.component.html',
   styleUrl: './item-checklist.component.scss',
-  imports: [FormsModule, TranslateDirective, TranslatePipe],
+  imports: [FormsModule, TranslateDirective, TranslatePipe, PaginationComponent],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ItemChecklistComponent {
@@ -73,14 +75,28 @@ export class ItemChecklistComponent {
         scanMode: (item.group ? item.group.standardSettings.scanMode : item.scanMode)?.name ?? null
       }));
   });
-  readonly shownItems = computed(() => this.matchingItems().slice(0, SHOWN_ITEMS_LIMIT));
+  /** The page shown: the first one again when the items, the search or the filters change */
+  readonly pageNumber = linkedSignal(() => {
+    this.items();
+    this.searchText();
+    this.groupFilter();
+    this.scanModeFilter();
+    this.statusFilter();
+    this.selectedOnly();
+    return 0;
+  });
+  /** The matching items of the page shown: the last page when it no longer has any, as items are unselected in "Selected only" */
+  readonly page = computed<Page<ItemRow>>(() => {
+    const matching = this.matchingItems();
+    const page = createPageFromArray(matching, ITEMS_PAGE_SIZE, this.pageNumber());
+    return page.content.length || page.number === 0 ? page : createPageFromArray(matching, ITEMS_PAGE_SIZE, page.totalPages - 1);
+  });
   readonly allMatchingSelected = computed(
     () => this.matchingItems().length > 0 && this.matchingItems().every(row => this.selectedIds().has(row.item.id))
   );
   readonly someMatchingSelected = computed(
     () => !this.allMatchingSelected() && this.matchingItems().some(row => this.selectedIds().has(row.item.id))
   );
-  readonly shownLimit = SHOWN_ITEMS_LIMIT;
 
   isSelected(item: ItemLightDTO): boolean {
     return this.selectedIds().has(item.id);

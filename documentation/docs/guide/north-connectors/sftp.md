@@ -31,5 +31,5 @@ OIBus checks the host key of the SFTP server, and only connects to a server pres
 | **Remote folder** | Directory on the SFTP server where files will be stored. | `/data/oibus` |
 
 The files are written with the name given by their transformer, without their sub-folder: the **Filename** of the
-[File (as is, renamed or converted)](../engine/transformers.mdx#file-as-is-renamed-or-converted) and
+[File](../engine/transformers.mdx#file-from-file) and
 [File](../engine/transformers.mdx#file-from-records) transformers (e.g. `@SourceFilename-@CurrentDate@SourceExtension`).

@@ -170,6 +170,6 @@ connecteur North ne met en cache que les données des sources (et des items) pou
 configuré. **Les données sans transformateur sont ignorées.**
 
 Pour envoyer les données telles quelles, utilisez un transformateur de passage direct :
-[Fichier (tel quel, renommé ou converti)](../engine/transformers.mdx#file-as-is-renamed-or-converted) pour les fichiers
+[Fichier](../engine/transformers.mdx#file-from-file) pour les fichiers
 et les charges utiles JSON, ou [Fichier](../engine/transformers.mdx#file-from-records) pour les listes d'enregistrements
 (consignes OIAnalytics comprises).
