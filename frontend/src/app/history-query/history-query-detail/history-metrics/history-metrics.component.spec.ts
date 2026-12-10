@@ -13,7 +13,7 @@ import { HistoryMetricsComponent } from './history-metrics.component';
 class HistoryMetricsComponentTester {
   readonly fixture = TestBed.createComponent(HistoryMetricsComponent);
   readonly root = page.elementLocator(this.fixture.nativeElement);
-  readonly title = this.root.getByCss('#title');
+  readonly itemsStatus = this.root.getByCss('#items-status');
   readonly progressbars = this.root.getByRole('progressbar');
   readonly itemStatuses = this.root.getByCss('tr.history-item-status');
 
@@ -66,7 +66,7 @@ describe('HistoryMetricsComponent', () => {
   test('should display the per-item progress and the status of each item', async () => {
     const tester = new HistoryMetricsComponentTester(pendingQuery, testData.historyQueries.metrics);
 
-    await expect.element(tester.title).toHaveTextContent('Metrics');
+    await expect.element(tester.itemsStatus).toMatchTextContent(/^\s*Items status/);
     await expect.element(tester.value('Items processed')).toMatchTextContent('Current item: item1 (1 / 3)');
     await expect.element(tester.row('Current item progress')).toBeInTheDocument();
     await expect.element(tester.row('Data retrieved')).not.toBeInTheDocument();

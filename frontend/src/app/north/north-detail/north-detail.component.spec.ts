@@ -325,6 +325,9 @@ describe('NorthDetailComponent', () => {
       await vi.waitFor(() => expect(northConnectorService.getServerTrust).toHaveBeenCalledTimes(1));
       expect(northConnectorService.getServerTrust).toHaveBeenCalledWith('northId1');
 
+      // a sub-section of the settings, the identity trusted folded behind its name
+      await expect.element(tester.root.getByCss('#north-settings + oi-server-trust-panel')).toBeInTheDocument();
+      await tester.serverTrustPanel.getByRole('button', { name: /Identity of the server/ }).click();
       await expect
         .element(tester.serverTrustPanel)
         .toMatchTextContent(/Identity of the server\s*Trusted host key of the certificate store:\s*SFTP server\s*\(added by Admin on/);

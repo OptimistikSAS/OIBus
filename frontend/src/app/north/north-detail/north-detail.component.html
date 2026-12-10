@@ -88,13 +88,6 @@
               </button>
             </div>
           </div>
-          <!-- North metrics -->
-          @if (connectorMetrics(); as connectorMetrics) {
-            <oi-north-metrics [connectorMetrics]="connectorMetrics" [manifest]="manifest" [northConnector]="northConnector" />
-          }
-          @if (serverTrust(); as serverTrust) {
-            <oi-server-trust-panel [serverTrust]="serverTrust" (review)="reviewServerIdentity($event)" />
-          }
           <!-- Specific settings -->
           <section class="oi-panel">
             <div class="oi-section-title">
@@ -112,6 +105,14 @@
               ></button>
             </div>
             <oi-oibus-settings-summary id="north-settings" [settings]="displayedSettings()" />
+            @if (serverTrust(); as serverTrust) {
+              <oi-server-trust-panel
+                class="d-block mt-3"
+                [serverTrust]="serverTrust"
+                [folded]="true"
+                (review)="reviewServerIdentity($event)"
+              />
+            }
           </section>
           <!-- Cache -->
           <section class="oi-panel">
@@ -136,22 +137,24 @@
               (inMemoryTransformersWithOptions)="updateInMemoryTransformers($event)"
             />
           </section>
-          <!-- Metrics history -->
-          <section class="oi-panel" oiSectionAnchor="metrics-history">
-            <div class="oi-section-title">
-              <h5 id="metrics-history-title">
-                <span translate="metrics-history.title"></span><oi-section-link fragment="metrics-history" />
-              </h5>
-            </div>
-            <oi-connector-metrics-history owner="north" [ownerId]="northConnector.id" />
-          </section>
-          <!-- Logs -->
-          <section class="oi-panel" oiSectionAnchor="logs">
-            <div class="oi-section-title">
-              <h5 id="logs-title"><span translate="logs.title"></span><oi-section-link fragment="logs" /></h5>
-            </div>
-            <oi-logs [scopeId]="northId()" scopeType="north" [embedded]="true" />
-          </section>
+          <!-- Activity: the metrics, their history and the logs, one at a time -->
+          <oi-activity-section id="north-activity" #activity>
+            @let tab = activity.tab();
+            @switch (tab) {
+              @case ('metrics') {
+                @if (connectorMetrics(); as connectorMetrics) {
+                  <oi-north-metrics [connectorMetrics]="connectorMetrics" [manifest]="manifest" [northConnector]="northConnector" />
+                }
+              }
+              @case ('metrics-history') {
+                <oi-connector-metrics-history owner="north" [ownerId]="northConnector.id" />
+              }
+              @case ('logs') {
+                <oi-logs [scopeId]="northId()" scopeType="north" [embedded]="true" />
+              }
+              @default never(tab);
+            }
+          </oi-activity-section>
         </div>
       </div>
     </div>

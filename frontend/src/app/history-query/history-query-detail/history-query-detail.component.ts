@@ -31,6 +31,7 @@ import { NorthConnectorService } from '../../services/north-connector.service';
 import { ScanModeService } from '../../services/scan-mode.service';
 import { SouthConnectorService } from '../../services/south-connector.service';
 import { TransformerService } from '../../services/transformer.service';
+import { ActivitySectionComponent } from '../../shared/activity-section/activity-section.component';
 import { AuditHistoryModalComponent } from '../../shared/audit-history-modal/audit-history-modal.component';
 import { AuditInfoComponent } from '../../shared/audit-info/audit-info.component';
 import { ConnectorMetricsHistoryComponent } from '../../shared/chart/connector-metrics-history.component';
@@ -97,7 +98,8 @@ import { HistoryMetricsComponent } from './history-metrics/history-metrics.compo
     ItemsMenuComponent,
     NgTemplateOutlet,
     AuditInfoComponent,
-    ServerTrustPanelComponent
+    ServerTrustPanelComponent,
+    ActivitySectionComponent
   ],
   templateUrl: './history-query-detail.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
