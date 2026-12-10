@@ -13,7 +13,10 @@ $containerMinHeight: 30vh;
   &.compact {
     // the full-screen view of a result makes it taller
     height: var(--oib-test-result-height, 40vh);
-    overflow: auto;
+    // what sits above the values (the file name, the paging) stays: only the values scroll
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
     outline: none;
     border-bottom-left-radius: var(--bs-border-radius);
     border-bottom-right-radius: var(--bs-border-radius);
@@ -21,6 +24,10 @@ $containerMinHeight: 30vh;
     #loading-spinner-container,
     #message-container {
       min-height: 6rem;
+    }
+
+    #message-container {
+      overflow: auto;
     }
   }
 }
@@ -41,10 +48,11 @@ $containerMinHeight: 30vh;
   grid-template-columns: minmax(150px, 1fr) minmax(100px, 200px) minmax(75px, 1fr) minmax(100px, 1fr);
 }
 
-// What sits above the table (its file name, its paging) stays in view while the table is scrolled sideways
-.oi-result-pinned {
-  position: sticky;
-  left: 0;
+// The values of a result, scrolling under the names of their columns
+.compact .result-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
 }
 
 .grid-table-header,
