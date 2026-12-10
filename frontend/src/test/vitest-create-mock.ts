@@ -48,8 +48,8 @@ interface StubRouteOptions {
   queryParams?: Params;
   fragment?: string | null;
   /**
-   * When given, the query params are the ones of the URL of this router, instead of the given ones: for a component
-   * keeping its state in the query params (see UrlState). Create the route in a factory to inject the router.
+   * When given, the query params and the fragment are the ones of the URL of this router, instead of the given ones: for
+   * a component keeping its state in the URL (see UrlState). Create the route in a factory to inject the router.
    */
   router?: Router;
 }
@@ -62,8 +62,8 @@ interface StubRouteOptions {
  */
 export function stubRoute(options: StubRouteOptions = {}): Partial<ActivatedRoute> {
   const params = options.params ?? {};
-  const fragment = options.fragment ?? null;
   const router = options.router;
+  const fragment = router ? router.parseUrl(router.url).fragment : (options.fragment ?? null);
   const queryParams = router ? router.parseUrl(router.url).queryParams : (options.queryParams ?? {});
   const queryParams$: Observable<Params> = router
     ? router.events.pipe(
@@ -72,13 +72,20 @@ export function stubRoute(options: StubRouteOptions = {}): Partial<ActivatedRout
         startWith(queryParams)
       )
     : of(queryParams);
+  const fragment$: Observable<string | null> = router
+    ? router.events.pipe(
+        filter(event => event instanceof NavigationEnd),
+        map(() => router.parseUrl(router.url).fragment),
+        startWith(fragment)
+      )
+    : of(fragment);
 
   return {
     params: of(params),
     queryParams: queryParams$,
     paramMap: of(convertToParamMap(params)),
     queryParamMap: queryParams$.pipe(map(convertToParamMap)),
-    fragment: of(fragment),
+    fragment: fragment$,
     snapshot: {
       params,
       queryParams,

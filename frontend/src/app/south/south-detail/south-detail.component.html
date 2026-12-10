@@ -86,10 +86,6 @@
               </button>
             </div>
           </div>
-          <!-- South metrics -->
-          @if (connectorMetrics(); as connectorMetrics) {
-            <oi-south-metrics [connectorMetrics]="connectorMetrics" [manifest]="manifest" [southConnector]="southConnector" />
-          }
           <!-- Specific settings -->
           <section class="oi-panel">
             <div class="oi-section-title">
@@ -376,21 +372,45 @@
               </div>
             </div>
           </section>
-          <!-- Metrics history -->
-          <section class="oi-panel" oiSectionAnchor="metrics-history">
+          <!-- Activity: the metrics, their history and the logs, one at a time -->
+          <section class="oi-panel" id="south-activity" [oiSectionAnchor]="activityTab()">
             <div class="oi-section-title">
-              <h5 id="metrics-history-title">
-                <span translate="metrics-history.title"></span><oi-section-link fragment="metrics-history" />
-              </h5>
+              <h5 id="activity-title"><span translate="common.activity.title"></span><oi-section-link [fragment]="activityTab()" /></h5>
             </div>
-            <oi-connector-metrics-history owner="south" [ownerId]="southConnector.id" />
-          </section>
-          <!-- Logs -->
-          <section class="oi-panel" oiSectionAnchor="logs">
-            <div class="oi-section-title">
-              <h5 id="logs-title"><span translate="logs.title"></span><oi-section-link fragment="logs" /></h5>
+            <nav class="nav nav-tabs mb-3" role="tablist" id="activity-tabs">
+              @for (tab of activityTabs; track tab.fragment) {
+                <a
+                  class="nav-link"
+                  role="tab"
+                  [id]="tab.fragment + '-tab'"
+                  [class.active]="activityTab() === tab.fragment"
+                  [attr.aria-selected]="activityTab() === tab.fragment"
+                  aria-controls="activity-panel"
+                  [routerLink]="[]"
+                  [fragment]="tab.fragment"
+                  queryParamsHandling="preserve"
+                  [replaceUrl]="true"
+                  [translate]="tab.label"
+                ></a>
+              }
+            </nav>
+            <div role="tabpanel" id="activity-panel" [attr.aria-labelledby]="activityTab() + '-tab'">
+              @let tab = activityTab();
+              @switch (tab) {
+                @case ('metrics') {
+                  @if (connectorMetrics(); as connectorMetrics) {
+                    <oi-south-metrics [connectorMetrics]="connectorMetrics" [manifest]="manifest" [southConnector]="southConnector" />
+                  }
+                }
+                @case ('metrics-history') {
+                  <oi-connector-metrics-history owner="south" [ownerId]="southConnector.id" />
+                }
+                @case ('logs') {
+                  <oi-logs [scopeId]="southConnector.id" scopeType="south" [embedded]="true" />
+                }
+                @default never(tab);
+              }
             </div>
-            <oi-logs [scopeId]="southConnector.id" scopeType="south" [embedded]="true" />
           </section>
         </div>
       </div>
