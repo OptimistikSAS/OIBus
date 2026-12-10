@@ -338,6 +338,18 @@ describe('NorthTransformerEditorComponent', () => {
     expect(tester.applied).toHaveBeenCalledWith(expect.objectContaining({ source: { type: 'oibus-api', dataSourceId: undefined } }));
   });
 
+  test('should apply the transformer from the data step, without going to the transformer step', async () => {
+    const tester = new NorthTransformerEditorComponentTester();
+    tester.prepareForEdition({ id: 'northTransformerId1', transformer: anyToMqtt, options: {}, source: { type: 'oibus-api' } });
+    await tester.root.getByCss('#change-data').click();
+    await expect.element(tester.dataStep).toHaveAttribute('aria-current', 'step');
+
+    expect(tester.component.apply()).toBe(true);
+
+    expect(tester.applied).toHaveBeenCalledWith(expect.objectContaining({ id: 'northTransformerId1' }));
+    await expect.element(tester.dataStep).toHaveAttribute('aria-current', 'step');
+  });
+
   test('should edit a transformer applying to every OIBus API data source', async () => {
     const tester = new NorthTransformerEditorComponentTester();
     tester.prepareForEdition({ id: 'northTransformerId1', transformer: anyToMqtt, options: {}, source: { type: 'oibus-api' } });

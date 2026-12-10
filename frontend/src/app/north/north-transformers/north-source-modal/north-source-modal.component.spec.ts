@@ -226,6 +226,20 @@ describe('NorthSourceModalComponent', () => {
     expect(activeModal.close).toHaveBeenCalledWith({ saved: [], removed: [] });
   });
 
+  test('should collapse a transformer from its data step, without going to the transformer step', async () => {
+    const tester = new NorthSourceModalComponentTester();
+    tester.prepare();
+    const toggle = tester.ruleToggles.first();
+    await toggle.click();
+    await tester.root.getByCss('#change-data').click();
+
+    await toggle.click();
+
+    await expect.element(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect.element(tester.editor).not.toBeInTheDocument();
+    expect(tester.component.changes()).toEqual({ saved: [], removed: [] });
+  });
+
   test('should close the editor of a transformer without applying it', async () => {
     const tester = new NorthSourceModalComponentTester();
     tester.prepare();
