@@ -1629,7 +1629,6 @@
       "checked-count": "已选择 {{count}} 个",
       "keep-in-sync": "保持同步…",
       "add-as-items": "添加为项",
-      "button-sync": "浏览并同步",
       "in-sync": "已同步：",
       "in-sync-all": "整个数据源",
       "sync-target": "同步",
@@ -4378,7 +4377,8 @@
         "x509": "证书库中受信任的证书：",
         "ssh-host-key": "证书库中受信任的主机密钥："
       },
-      "trusted-by": "（由 {{ user }} 于 {{ date }} 添加）"
+      "trusted-by": "（由 {{ user }} 于 {{ date }} 添加）",
+      "none": "尚未信任任何身份"
     }
   }
 }

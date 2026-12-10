@@ -142,7 +142,7 @@ class EditSouthComponentTester {
   readonly items = this.root.getByCss('section.oi-south-items');
   readonly synchronisationsInfo = this.root.getByCss('#synchronisations-info');
 
-  /** Opens the home of the items synchronisations, from the Explore and sync button of a connector with discovery */
+  /** Opens the home of the items synchronisations, from the Explore button of a connector with discovery */
   async manageWorkflows() {
     await this.exploreButton.click();
   }
@@ -660,7 +660,6 @@ describe('EditSouthComponent', () => {
       const tester = await createTester('create');
       const wizard = mockModal(createMock(EditWorkflowModalComponent));
       await expect.element(tester.exploreButton).toHaveTextContent('Explore');
-      await expect.element(tester.exploreButton).not.toHaveTextContent('Explore and sync');
 
       await tester.goTo('items');
       await tester.exploreButton.click();
@@ -681,7 +680,7 @@ describe('EditSouthComponent', () => {
       const tester = await createTester('create');
       const homeModal = mockModal(createMock(ManageWorkflowsModalComponent));
       await tester.goTo('items');
-      await expect.element(tester.exploreButton).toHaveTextContent('Explore and sync');
+      await expect.element(tester.exploreButton).toMatchTextContent(/^\s*Explore\s*$/);
 
       await tester.exploreButton.click();
 

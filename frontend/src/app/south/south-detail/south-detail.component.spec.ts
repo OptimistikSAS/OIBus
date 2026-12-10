@@ -99,7 +99,7 @@ class SouthDetailComponentTester {
   readonly itemsTitle = this.items.getByCss('.oi-section-title');
   readonly synchronisationsInfo = this.root.getByCss('#synchronisations-info');
 
-  /** Opens the home of the items synchronisations, from the Explore and sync button of a connector with discovery */
+  /** Opens the home of the items synchronisations, from the Explore button of a connector with discovery */
   async manageWorkflows() {
     await this.exploreButton.click();
   }
@@ -362,7 +362,7 @@ describe('SouthDetailComponent', () => {
     test('should only browse the data source of a connector without discovery', async () => {
       const tester = await createTester();
       const wizard = mockModal(createMock(EditWorkflowModalComponent));
-      await expect.element(tester.exploreButton).not.toHaveTextContent('Explore and sync');
+      await expect.element(tester.exploreButton).toMatchTextContent(/^\s*Explore\s*$/);
 
       await tester.exploreButton.click();
 
@@ -380,7 +380,7 @@ describe('SouthDetailComponent', () => {
       southConnectorService.getSouthManifest.mockReturnValue(of(discoveryManifest));
       const tester = await createTester();
       const home = mockModal(createMock(ManageWorkflowsModalComponent));
-      await expect.element(tester.exploreButton).toHaveTextContent('Explore and sync');
+      await expect.element(tester.exploreButton).toMatchTextContent(/^\s*Explore\s*$/);
 
       await tester.exploreButton.click();
 
@@ -1304,6 +1304,10 @@ describe('SouthDetailComponent', () => {
       southConnectorService.getServerTrust.mockReturnValue(of(states.changedRefused));
       const tester = await createTester();
 
+      // a sub-section of the settings, the identity trusted folded behind its name
+      await expect.element(tester.root.getByCss('#south-settings + oi-server-trust-panel')).toBeInTheDocument();
+      await expect.element(tester.serverTrustPanel).not.toMatchTextContent(/added by Admin/);
+      await tester.root.getByRole('button', { name: /Identity of the server/ }).click();
       await expect.element(tester.serverTrustPanel).toMatchTextContent(/added by Admin/);
       await expect.element(tester.serverNotTrusted).not.toBeInTheDocument();
       await expect.element(tester.reviewServerIdentityButton).not.toBeInTheDocument();
@@ -1330,7 +1334,7 @@ describe('SouthDetailComponent', () => {
       expect(southConnectorService.findById).toHaveBeenCalledWith('southId1');
       // the trust is read again
       await expect.element(tester.serverNotTrusted).not.toBeInTheDocument();
-      await expect.element(tester.serverTrustPanel).toMatchTextContent('added by Admin');
+      await expect.element(tester.serverTrustPanel).toMatchTextContent(/Identity of the server\s*SFTP server/);
     });
 
     test('should not trust the identity the connector refused when the review is cancelled', async () => {

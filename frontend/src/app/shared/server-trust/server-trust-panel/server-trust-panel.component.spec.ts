@@ -126,4 +126,34 @@ describe('ServerTrustPanelComponent', () => {
 
     await expect.element(tester.title).toHaveTextContent('Identity of the North server');
   });
+
+  describe('folded in the settings', () => {
+    test('should fold the identity trusted behind its name', async () => {
+      const tester = new ServerTrustPanelComponentTester(states.trusted);
+      tester.fixture.componentRef.setInput('folded', true);
+      const toggle = tester.root.getByCss('#server-identity-toggle');
+
+      await expect.element(tester.title).not.toBeInTheDocument();
+      await expect.element(toggle).toMatchTextContent(/Identity of the server\s*SFTP server/);
+      await expect.element(toggle).toHaveAttribute('aria-expanded', 'false');
+      await expect.element(tester.trustedEntry).not.toBeInTheDocument();
+
+      await toggle.click();
+
+      await expect.element(toggle).toHaveAttribute('aria-expanded', 'true');
+      await expect.element(tester.root.getByCss('#server-identity-summary')).not.toBeInTheDocument();
+      await expect.element(tester.trustedEntryLink).toHaveTextContent('SFTP server');
+      await expect.element(tester.fingerprint).toHaveTextContent(trustedIdentities.sshHostKey.fingerprint);
+    });
+
+    test('should keep the identity refused shown, and tell when none is trusted', async () => {
+      const tester = new ServerTrustPanelComponentTester(states.unknownRefused);
+      tester.fixture.componentRef.setInput('folded', true);
+
+      await expect.element(tester.reviewButton).toBeVisible();
+      await expect.element(tester.root.getByCss('#server-identity-summary')).toHaveTextContent('No identity trusted yet');
+      await tester.root.getByCss('#server-identity-toggle').click();
+      await expect.element(tester.root.getByCss('#no-server-identity')).toHaveTextContent('No identity trusted yet');
+    });
+  });
 });

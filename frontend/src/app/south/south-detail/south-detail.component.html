@@ -90,9 +90,6 @@
           @if (connectorMetrics(); as connectorMetrics) {
             <oi-south-metrics [connectorMetrics]="connectorMetrics" [manifest]="manifest" [southConnector]="southConnector" />
           }
-          @if (serverTrust(); as serverTrust) {
-            <oi-server-trust-panel [serverTrust]="serverTrust" (review)="reviewServerIdentity($event)" />
-          }
           <!-- Specific settings -->
           <section class="oi-panel">
             <div class="oi-section-title">
@@ -110,13 +107,20 @@
               ></button>
             </div>
             <oi-oibus-settings-summary id="south-settings" [settings]="displayedSettings()" />
+            @if (serverTrust(); as serverTrust) {
+              <oi-server-trust-panel
+                class="d-block mt-3"
+                [serverTrust]="serverTrust"
+                [folded]="true"
+                (review)="reviewServerIdentity($event)"
+              />
+            }
           </section>
           <!-- Items -->
           <section class="oi-panel oi-south-items" id="south-items" oiSectionAnchor="items">
             <div class="oi-section-title">
               <h5>
                 <span translate="south.items.title"></span>
-                <oi-section-link fragment="items" />
                 <!-- rendered once the item table below has its inputs: an embedded view is refreshed after the bindings of its parent -->
                 <ng-container [ngTemplateOutlet]="itemCount" />
                 <ng-template #itemCount>
@@ -124,9 +128,11 @@
                     <span class="mx-1">({{ itemTable.filteredItems().length }})</span>
                   }
                 </ng-template>
+                <oi-help [url]="itemSectionHelpUrl" />
+                <oi-section-link fragment="items" />
               </h5>
               @if (manifest.explore) {
-                <oi-explore-button [sync]="!!manifest.discovery" (explore)="explore()" />
+                <oi-explore-button (explore)="explore()" />
               }
               <button type="button" class="btn btn-primary btn-sm" id="add-item" (click)="addItem()">
                 <span class="fa-solid fa-plus me-1" aria-hidden="true"></span>
@@ -138,7 +144,6 @@
                 (exportItems)="exportItems()"
                 (deleteAllItems)="deleteAllItems()"
               />
-              <oi-help [url]="itemSectionHelpUrl" />
             </div>
 
             @if (workflowCount(); as workflowCount) {
