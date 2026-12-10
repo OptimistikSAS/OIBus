@@ -88,6 +88,11 @@ class SouthDetailComponentTester {
   readonly startButton = this.root.getByRole('button', { name: 'Start south connector' });
   readonly copyCachePathButton = this.root.getByRole('button', { name: 'Copy cache path to clipboard' });
   readonly metrics = this.root.getByCss('oi-south-metrics');
+  readonly activity = this.root.getByCss('#south-activity');
+
+  activityTab(name: 'Metrics' | 'History' | 'Logs') {
+    return this.activity.getByRole('tab', { name });
+  }
   readonly exploreButton = this.root.getByCss('#explore');
   readonly testConnectionButton = this.root.getByRole('button', { name: 'Test settings' });
   readonly settings = this.root.getByCss('#south-settings .oi-summary-entry');
@@ -1027,19 +1032,48 @@ describe('SouthDetailComponent', () => {
       await vi.waitFor(() => expect(queryParams()).toEqual({ other: 'kept' }));
     });
 
-    test('should link to the items, the metrics history and the logs', async () => {
+    test('should link to the items and to each tab of the activity', async () => {
       await TestBed.inject(Router).navigateByUrl('/?itemsSearch=item');
       const tester = await createTester();
+      const activityLink = tester.activity.getByRole('link', { name: 'Link to this section' });
 
       await expect
         .element(tester.items.getByRole('link', { name: 'Link to this section' }))
         .toHaveAttribute('href', '/?itemsSearch=item#items');
-      await expect
-        .element(tester.root.getByRole('link', { name: 'Link to this section' }).nth(1))
-        .toHaveAttribute('href', '/?itemsSearch=item#metrics-history');
-      await expect
-        .element(tester.root.getByRole('link', { name: 'Link to this section' }).nth(2))
-        .toHaveAttribute('href', '/?itemsSearch=item#logs');
+      await expect.element(activityLink).toHaveAttribute('href', '/?itemsSearch=item#metrics');
+      await expect.element(tester.activityTab('History')).toHaveAttribute('href', '/?itemsSearch=item#metrics-history');
+      await expect.element(tester.activityTab('Logs')).toHaveAttribute('href', '/?itemsSearch=item#logs');
+    });
+
+    test('should show the metrics, their history and the logs one at a time', async () => {
+      const tester = await createTester();
+
+      await expect.element(tester.activityTab('Metrics')).toHaveAttribute('aria-selected', 'true');
+      await expect.element(tester.metrics).toBeVisible();
+      await expect.element(tester.activity.getByCss('oi-logs')).not.toBeInTheDocument();
+
+      await tester.activityTab('Logs').click();
+
+      await expect.element(tester.activityTab('Logs')).toHaveAttribute('aria-selected', 'true');
+      await expect.element(tester.activity.getByCss('oi-logs')).toBeInTheDocument();
+      await expect.element(tester.metrics).not.toBeInTheDocument();
+      expect(TestBed.inject(Router).url).toBe('/#logs');
+
+      await tester.activityTab('History').click();
+
+      await expect.element(tester.activity.getByCss('oi-connector-metrics-history')).toBeInTheDocument();
+      await expect.element(tester.activity.getByCss('oi-logs')).not.toBeInTheDocument();
+    });
+
+    test('should open the tab of the fragment of the URL, and keep it for another section', async () => {
+      await TestBed.inject(Router).navigateByUrl('/#logs');
+      const tester = await createTester();
+
+      await expect.element(tester.activityTab('Logs')).toHaveAttribute('aria-selected', 'true');
+
+      await TestBed.inject(Router).navigateByUrl('/#items');
+
+      await expect.element(tester.activityTab('Logs')).toHaveAttribute('aria-selected', 'true');
     });
   });
 

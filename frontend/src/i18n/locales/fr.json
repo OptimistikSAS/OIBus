@@ -4132,6 +4132,12 @@
     "resume": "Reprendre",
     "restart": "Redémarrer",
     "metrics": "Métriques",
+    "activity": {
+      "title": "Activité",
+      "metrics": "Métriques",
+      "history": "Historique",
+      "logs": "Logs"
+    },
     "filtered-count": "{{shown}} sur {{total}}",
     "reset-filters": "Réinitialiser les filtres",
     "section-link": "Lien vers cette section",
