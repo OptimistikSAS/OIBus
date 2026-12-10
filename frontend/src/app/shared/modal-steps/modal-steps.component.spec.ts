@@ -15,6 +15,7 @@ type ItemModalStep = 'general' | 'settings' | 'review';
     [(current)]="current"
     [invalidSteps]="invalidSteps()"
     [lockedSteps]="lockedSteps()"
+    [skippedSteps]="skippedSteps()"
     labelPrefix="south.edit-item-modal.step."
     ariaLabel="south.edit-item-modal.steps"
   />`,
@@ -26,6 +27,7 @@ class TestModalStepsWrapper {
   readonly current = signal<ItemModalStep>('general');
   readonly invalidSteps = signal<Array<ItemModalStep>>([]);
   readonly lockedSteps = signal<Array<ItemModalStep>>([]);
+  readonly skippedSteps = signal<Array<ItemModalStep>>([]);
 }
 
 class ModalStepsComponentTester {
@@ -80,5 +82,20 @@ describe('ModalStepsComponent', () => {
     await expect.element(tester.settings).toBeDisabled();
     await expect.element(tester.general).toBeEnabled();
     expect(tester.fixture.componentInstance.current()).toBe('general');
+  });
+
+  test('should mark the skipped steps, which can still be opened', async () => {
+    const tester = new ModalStepsComponentTester();
+
+    tester.fixture.componentInstance.skippedSteps.set(['settings']);
+
+    const skipped = tester.root.getByRole('button', { name: 'Settings Skipped' });
+    await expect.element(skipped).toHaveClass('modal-step-skipped');
+    await skipped.click();
+    expect(tester.fixture.componentInstance.current()).toBe('settings');
+
+    // an invalid step is flagged as such, even when skipped
+    tester.fixture.componentInstance.invalidSteps.set(['settings']);
+    await expect.element(tester.invalidSettings).not.toHaveClass('modal-step-skipped');
   });
 });

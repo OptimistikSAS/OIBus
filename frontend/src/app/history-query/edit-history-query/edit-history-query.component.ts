@@ -100,12 +100,15 @@ import { HistoryQueryTransformersComponent } from '../history-query-transformers
 import { ResetCacheHistoryQueryModalComponent } from '../reset-cache-history-query-modal/reset-cache-history-query-modal.component';
 
 /**
- * The steps of the history query page, in order: the north step comes after the items, which its transformers pick from, and the
- * general settings last, once the connectors are set up and tested
+ * The steps of the history query page, in order: the name and the period first, so that the review can be opened at once when
+ * the connectors are copied, then the north step after the items, which its transformers pick from
  */
-export const HISTORY_QUERY_STEPS = ['south', 'items', 'transformers', 'north', 'general', 'review'] as const;
-/** A new history query starts with the connectors it is created from */
+export const HISTORY_QUERY_STEPS = ['general', 'south', 'items', 'transformers', 'north', 'review'] as const;
+/** A new history query starts with the connectors it is created from, chosen along with its name and period */
 export type HistoryQueryStep = (typeof HISTORY_QUERY_STEPS)[number] | 'connectors';
+
+/** The steps of a new history query whose connectors are to choose: the general settings are chosen with them */
+const STEPS_WITH_CONNECTORS: ReadonlyArray<HistoryQueryStep> = ['connectors', ...HISTORY_QUERY_STEPS.filter(step => step !== 'general')];
 
 /**
  * What the editor opens on: an existing history query to edit, or a new one, created from a duplicated history query, from existing
@@ -158,14 +161,13 @@ interface HistoryQuerySummary {
   transformers: Array<SettingSummary>;
 }
 
+/** Which sides of a new history query are copied from existing connectors (or from the duplicated history query) */
+interface CopiedSides {
+  south: boolean;
+  north: boolean;
+}
+
 type HistoryQueryForm = FormGroup<{
-  name: FormControl<string>;
-  description: FormControl<string>;
-  queryTimeRange: FormGroup<{
-    dateRange: FormControl<DateRange>;
-    maxReadInterval: FormControl<number>;
-    readDelay: FormControl<number>;
-  }>;
   caching: FormGroup<{
     trigger: FormGroup<{
       scanMode: FormControl<ScanModeDTO | null>;
@@ -282,23 +284,70 @@ export class EditHistoryQueryComponent implements DismissibleEditor {
   readonly southManifest = signal<SouthConnectorManifest | null>(null);
   private existingHistoryQueries: Array<HistoryQueryLightDTO> = [];
 
+  /**
+   * The name, description and period of the history query: chosen with the connectors on the first step of a new one, before
+   * the form of the connector settings is built, and kept when other connectors are chosen
+   */
+  readonly generalForm = this.fb.group({
+    name: this.fb.control('', { validators: [Validators.required, this.checkUniqueness()] }),
+    description: '',
+    queryTimeRange: this.fb.group({
+      dateRange: this.fb.control<DateRange>(
+        { startTime: DateTime.now().minus({ days: 1 }).toUTC().toISO()!, endTime: DateTime.now().toUTC().toISO()! },
+        Validators.required
+      ),
+      maxReadInterval: [3600, Validators.required],
+      readDelay: [200, Validators.required]
+    })
+  });
+  /** Whether the reading in chunks (max read interval and read delay) shows, folded behind a summary until opened */
+  readonly readInChunksOpen = signal(false);
+
   /** Built along with the manifests */
   readonly form = signal<HistoryQueryForm | null>(null);
   /** The last change of the form (value, status, touched...) */
   private readonly formEvent = signal<unknown>(null);
 
   readonly choosesConnectors = choosesConnectors(this.edition);
+  /** The connectors the form was built with, to rebuild it only when other ones are chosen */
+  private readonly appliedChoice = signal<ConnectorChoice | null>(null);
+  /** The sides of a new history query copied from existing connectors: none for an edited one */
+  private readonly copiedSides = computed<CopiedSides>(() => {
+    if (this.edition.historyQueryId) {
+      return { south: false, north: false };
+    }
+    if (this.edition.duplicateId) {
+      return { south: true, north: true };
+    }
+    const choice = this.choosesConnectors ? this.appliedChoice() : { southId: this.edition.southId, northId: this.edition.northId };
+    return { south: !!choice?.southId, north: !!choice?.northId };
+  });
+  /**
+   * The steps of the settings copied from existing connectors, which Next passes over: the connection and the items of a copied
+   * South, the connection of a copied North, and the transformers when both are copied (the North ones apply to the South items)
+   */
+  readonly copiedSteps = computed<Array<HistoryQueryStep>>(() => {
+    const copied = this.copiedSides();
+    return [
+      ...(copied.south ? (['south', 'items'] as const) : []),
+      ...(copied.south && copied.north ? (['transformers'] as const) : []),
+      ...(copied.north ? (['north'] as const) : [])
+    ];
+  });
+  /** The names of the existing connectors copied, told in the review */
+  readonly copiedFrom = signal<{ south: string | null; north: string | null }>({ south: null, north: null });
   readonly steps = new WizardSteps<HistoryQueryStep>(
-    this.choosesConnectors ? ['connectors', ...HISTORY_QUERY_STEPS] : HISTORY_QUERY_STEPS,
+    this.choosesConnectors ? STEPS_WITH_CONNECTORS : HISTORY_QUERY_STEPS,
     step => this.stepControls(step),
     this.formEvent,
-    this.choosesConnectors
+    this.choosesConnectors,
+    this.copiedSteps
   );
+  /** The step of the name and the period: the first one */
+  readonly generalStep: HistoryQueryStep = this.choosesConnectors ? 'connectors' : 'general';
   private readonly connectorsStep = viewChild(HistoryQueryConnectorsComponent);
   /** The connectors chosen in the first step, given to the page, which loads them */
   private readonly connectorChoice = new Subject<ConnectorChoice>();
-  /** The connectors the form was built with, to rebuild it only when other ones are chosen */
-  private appliedChoice: ConnectorChoice | null = null;
   /** The step to open once the chosen connectors are loaded */
   private stepAfterConnectors: HistoryQueryStep = HISTORY_QUERY_STEPS[0];
   /** A new history query is saved from the last step, an edited one from any step */
@@ -382,6 +431,7 @@ export class EditHistoryQueryComponent implements DismissibleEditor {
           this.loadedCertificates.set(certificates);
           this.transformers.set(transformers);
           this.existingHistoryQueries = historyQueries;
+          this.generalForm.controls.name.updateValueAndValidity();
 
           // if there is a History ID, we are editing a History Query
           if (this.edition.historyQueryId) {
@@ -412,6 +462,7 @@ export class EditHistoryQueryComponent implements DismissibleEditor {
           // creating/duplicating a history query
           if (historyQuery) {
             if (this.duplicateId) {
+              this.copiedFrom.set({ south: historyQuery.name, north: historyQuery.name });
               historyQuery.name = `${historyQuery.name}-copy`;
             }
             this.southType.set(historyQuery.southType);
@@ -445,6 +496,7 @@ export class EditHistoryQueryComponent implements DismissibleEditor {
             // another choice of connectors starts the history query over
             this.fromSouthId = '';
             this.fromNorthId = '';
+            this.copiedFrom.set({ south: southConnector?.name ?? null, north: northConnector?.name ?? null });
             this.inMemoryItems.set([]);
             this.inMemoryTransformersWithOptions.set([]);
             if (southConnector) {
@@ -502,6 +554,7 @@ export class EditHistoryQueryComponent implements DismissibleEditor {
         }
       });
 
+    this.generalForm.events.pipe(takeUntilDestroyed()).subscribe(event => this.formEvent.set(event));
     // the errors of the connectors step are flagged like those of the history query form
     effect(onCleanup => {
       const subscription = this.connectorsStep()?.createForm.events.subscribe(event => this.formEvent.set(event));
@@ -524,23 +577,16 @@ export class EditHistoryQueryComponent implements DismissibleEditor {
     ]);
   }
 
-  /** Opens the next step: the first one, the connectors, loads the chosen connectors before */
+  /**
+   * Opens the next step, passing over the settings copied from existing connectors: the first one, the connectors, loads the
+   * chosen connectors before
+   */
   nextStep() {
+    this.revealInvalidReading();
     if (this.steps.current() === 'connectors') {
-      this.applyConnectors(HISTORY_QUERY_STEPS[0]);
+      this.applyConnectors(null);
     } else {
       this.steps.next();
-    }
-  }
-
-  /**
-   * Picking the South and North connectors on the connectors step opens the next step once both are chosen, the first time
-   * only: once the step has been left, coming back to change the connectors takes the Next button, as it starts the history
-   * query over.
-   */
-  onConnectorsPicked() {
-    if (!this.appliedChoice) {
-      this.nextStep();
     }
   }
 
@@ -554,24 +600,26 @@ export class EditHistoryQueryComponent implements DismissibleEditor {
   }
 
   /**
-   * Loads the chosen connectors, then opens the given step. The history query is built again when other connectors are chosen,
-   * which the user confirms once it has been built: its settings, items and transformers start over.
+   * Loads the chosen connectors, then opens the given step, or the one Next opens with these connectors. The history query is
+   * built again when other connectors are chosen, which the user confirms once it has been built: its settings, items and
+   * transformers start over.
    */
-  private applyConnectors(step: HistoryQueryStep) {
+  private applyConnectors(step: HistoryQueryStep | null) {
     const connectorsStep = this.connectorsStep();
-    if (!connectorsStep || connectorsStep.createForm.invalid) {
+    if (!connectorsStep || connectorsStep.createForm.invalid || this.generalForm.invalid) {
       // shows the errors, without leaving the step
       this.steps.next();
       return;
     }
     const choice = connectorsStep.choice();
-    if (this.form() && sameConnectorChoice(choice, this.appliedChoice)) {
-      this.steps.current.set(step);
+    if (this.form() && sameConnectorChoice(choice, this.appliedChoice())) {
+      this.steps.current.set(step ?? this.steps.following('connectors'));
       return;
     }
     const apply = () => {
-      this.appliedChoice = choice;
-      this.stepAfterConnectors = step;
+      this.appliedChoice.set(choice);
+      // the steps passed over depend on the connectors chosen
+      this.stepAfterConnectors = step ?? this.steps.following('connectors');
       this.form.set(null);
       this.connectorChoice.next(choice);
     };
@@ -603,21 +651,6 @@ export class EditHistoryQueryComponent implements DismissibleEditor {
 
   private buildForm(northConnector: NorthConnectorDTO | null, southConnector: SouthConnectorDTO | null) {
     const form: HistoryQueryForm = this.fb.group({
-      name: this.fb.control('', {
-        validators: [Validators.required, this.checkUniqueness()]
-      }),
-      description: '',
-      queryTimeRange: this.fb.group({
-        dateRange: [
-          {
-            startTime: DateTime.now().minus({ days: 1 }).toUTC().toISO()!,
-            endTime: DateTime.now().toUTC().toISO()!
-          } as DateRange,
-          Validators.required
-        ],
-        maxReadInterval: [3600, Validators.required],
-        readDelay: [200, Validators.required]
-      }),
       caching: this.fb.group({
         trigger: this.fb.group({
           scanMode: this.fb.control<ScanModeDTO | null>(null, Validators.required),
@@ -662,8 +695,10 @@ export class EditHistoryQueryComponent implements DismissibleEditor {
     if (historyQuery) {
       // used to have the same ref
       historyQuery.caching.trigger.scanMode = this.scanModes().find(element => element.id === historyQuery.caching.trigger.scanMode.id)!;
-      form.patchValue({
-        ...historyQuery,
+      form.patchValue(historyQuery);
+      this.generalForm.reset({
+        name: historyQuery.name,
+        description: historyQuery.description,
         queryTimeRange: {
           dateRange: {
             startTime: historyQuery.queryTimeRange.startTime,
@@ -688,7 +723,6 @@ export class EditHistoryQueryComponent implements DismissibleEditor {
       form.setValue(form.getRawValue());
     }
 
-    form.controls.name.updateValueAndValidity({ onlySelf: true, emitEvent: false });
     form.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(event => this.formEvent.set(event));
     // The identities trusted in the form are tied to its settings: a new form (other connector types) trusts none
     this.serverTrust.south.reset();
@@ -715,8 +749,9 @@ export class EditHistoryQueryComponent implements DismissibleEditor {
       return { general: [], southSettings: [], items: [], northSettings: [], caching: [], transformers: [] };
     }
     const value = form.getRawValue();
-    const timeRange = value.queryTimeRange;
-    const timeRangeControls = form.controls.queryTimeRange.controls;
+    const general = this.generalForm.getRawValue();
+    const timeRange = general.queryTimeRange;
+    const timeRangeControls = this.generalForm.controls.queryTimeRange.controls;
     const instant = (time: string | undefined) =>
       time ? formatDateTime(time, this.locale, this.currentUserService.getTimezone(), 'mediumWithSeconds') : null;
     const duration = (raw: number | null, unitKey: string) =>
@@ -729,8 +764,8 @@ export class EditHistoryQueryComponent implements DismissibleEditor {
     });
     return {
       general: [
-        { kind: 'text', labelKey: 'history-query.name', text: value.name || null, invalid: form.controls.name.invalid },
-        { kind: 'text', labelKey: 'history-query.description', text: value.description || null },
+        { kind: 'text', labelKey: 'history-query.name', text: general.name || null, invalid: this.generalForm.controls.name.invalid },
+        { kind: 'text', labelKey: 'history-query.description', text: general.description || null },
         {
           kind: 'text',
           labelKey: 'history-query.query-time-range.start',
@@ -817,15 +852,16 @@ export class EditHistoryQueryComponent implements DismissibleEditor {
   private stepControls(step: HistoryQueryStep): Array<AbstractControl> {
     if (step === 'connectors') {
       const connectorsStep = this.connectorsStep();
-      return connectorsStep ? [connectorsStep.createForm] : [];
+      return connectorsStep ? [connectorsStep.createForm, this.generalForm] : [];
+    }
+    if (step === 'general') {
+      return [this.generalForm];
     }
     const form = this.form();
     if (!form) {
       return [];
     }
     switch (step) {
-      case 'general':
-        return [form.controls.name, form.controls.description, form.controls.queryTimeRange];
       case 'south':
         return [form.controls.southSettings];
       case 'north':
@@ -838,7 +874,7 @@ export class EditHistoryQueryComponent implements DismissibleEditor {
   }
 
   canDismiss(): boolean | Promise<boolean> {
-    if (this.form()?.dirty) {
+    if (this.form()?.dirty || this.generalForm.dirty) {
       return firstValueFrom(this.unsavedChangesConfirmation.confirmUnsavedChanges(), { defaultValue: false });
     }
     return true;
@@ -860,6 +896,7 @@ export class EditHistoryQueryComponent implements DismissibleEditor {
             name: command.name
           });
           this.form()?.markAsPristine();
+          this.generalForm.markAsPristine();
         }),
         switchMap(() => this.historyQueryService.findById(historyQueryId))
       );
@@ -870,6 +907,7 @@ export class EditHistoryQueryComponent implements DismissibleEditor {
             name: command.name
           });
           this.form()?.markAsPristine();
+          this.generalForm.markAsPristine();
         })
       );
     }
@@ -878,20 +916,22 @@ export class EditHistoryQueryComponent implements DismissibleEditor {
 
   save() {
     const form = this.form();
-    if (!form?.valid) {
+    if (!form?.valid || !this.generalForm.valid) {
+      this.revealInvalidReading();
       this.steps.showFirstInvalid();
       return;
     }
 
     const formValue = form.value;
+    const general = this.generalForm.getRawValue();
     const command = {
-      name: formValue.name!,
-      description: formValue.description!,
+      name: general.name,
+      description: general.description,
       queryTimeRange: {
-        startTime: formValue.queryTimeRange!.dateRange!.startTime,
-        endTime: formValue.queryTimeRange!.dateRange!.endTime,
-        maxReadInterval: formValue.queryTimeRange!.maxReadInterval!,
-        readDelay: formValue.queryTimeRange!.readDelay!
+        startTime: general.queryTimeRange.dateRange.startTime,
+        endTime: general.queryTimeRange.dateRange.endTime,
+        maxReadInterval: general.queryTimeRange.maxReadInterval,
+        readDelay: general.queryTimeRange.readDelay
       },
       southType: this.southType() as OIBusSouthType,
       southSettings: formValue.southSettings,
@@ -944,6 +984,12 @@ export class EditHistoryQueryComponent implements DismissibleEditor {
     } else {
       this.createOrUpdateHistoryQuery(command, false);
     }
+  }
+
+  /** Unfolds the reading in chunks when one of its settings is invalid, so that its error shows */
+  private revealInvalidReading() {
+    const controls = this.generalForm.controls.queryTimeRange.controls;
+    this.readInChunksOpen.update(open => open || controls.maxReadInterval.invalid || controls.readDelay.invalid);
   }
 
   updateInMemoryTransformers(transformersWithOptions: Array<HistoryTransformerDTOWithOptions> | null) {

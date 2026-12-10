@@ -14,16 +14,113 @@
     (currentChange)="goTo($event)"
     [invalidSteps]="steps.invalid()"
     [lockedSteps]="steps.locked()"
+    [skippedSteps]="steps.skipped()"
+    skippedLabel="history-query.steps.copied"
     labelPrefix="history-query.steps.step."
     ariaLabel="history-query.steps.steps"
     idPrefix="history-query-step-"
   />
 }
 <div class="modal-body">
-  <!-- 0. A new history query starts with the connectors it is created from, the form being built from them -->
+  <!-- The name and the period: on the first step, with the connectors of a new history query, so that the review can be opened at once -->
+  @if (form || choosesConnectors) {
+    <form
+      [formGroup]="generalForm"
+      (keydown.enter)="onEnter($event)"
+      id="history-query-general-form"
+      [hidden]="steps.current() !== generalStep"
+    >
+      <section aria-labelledby="general-settings-title">
+        <div class="oi-section-title">
+          <h5 translate="south.general-settings" id="general-settings-title"></h5>
+          <oi-help [url]="generalSettingsHelpUrl" />
+        </div>
+        <div class="row">
+          <!-- Name -->
+          <div class="col-8">
+            <div class="form-group">
+              <label class="form-label" for="history-query-name" translate="history-query.name"></label>
+              <input formControlName="name" id="history-query-name" class="form-control" />
+              <val-errors controlName="name" />
+            </div>
+          </div>
+        </div>
+        <div class="row">
+          <!-- Description -->
+          <div class="col-12">
+            <div class="form-group">
+              <label class="form-label" for="history-query-description" translate="history-query.description"></label>
+              <textarea formControlName="description" id="history-query-description" class="form-control" rows="2"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div formGroupName="queryTimeRange">
+          <!-- Date Range Selector -->
+          <div class="row">
+            <div class="col-12">
+              <div class="form-group">
+                <oi-date-range-selector
+                  formControlName="dateRange"
+                  [startLabel]="'history-query.query-time-range.start'"
+                  [endLabel]="'history-query.query-time-range.end'"
+                  [defaultRange]="'last-day'"
+                />
+                <val-errors controlName="dateRange" />
+              </div>
+            </div>
+          </div>
+          <!-- How the period is read: folded behind a summary -->
+          @let timeRange = generalForm.controls.queryTimeRange.controls;
+          <button
+            type="button"
+            class="oi-disclosure-toggle"
+            id="read-in-chunks-toggle"
+            aria-controls="read-in-chunks"
+            [attr.aria-expanded]="readInChunksOpen()"
+            (click)="readInChunksOpen.set(!readInChunksOpen())"
+          >
+            <span [class]="readInChunksOpen() ? 'fa-solid fa-chevron-down' : 'fa-solid fa-chevron-right'" aria-hidden="true"></span>
+            <span translate="history-query.query-time-range.read-in-chunks"></span>
+            @if (!readInChunksOpen()) {
+              <span class="oi-disclosure-summary">{{
+                'history-query.query-time-range.read-in-chunks-summary'
+                  | translate: { maxReadInterval: timeRange.maxReadInterval.value, readDelay: timeRange.readDelay.value }
+              }}</span>
+            }
+          </button>
+          <div class="row" id="read-in-chunks" [hidden]="!readInChunksOpen()">
+            <!-- Max read interval -->
+            <div class="col-3">
+              <div class="form-group">
+                <label class="form-label" for="max-read-interval" translate="history-query.query-time-range.max-read-interval"></label>
+                <div class="input-group">
+                  <input type="number" formControlName="maxReadInterval" id="max-read-interval" class="form-control" />
+                  <span class="input-group-text" translate="common.unit.s"></span>
+                </div>
+                <val-errors controlName="maxReadInterval" />
+              </div>
+            </div>
+            <!-- Read delay -->
+            <div class="col-3">
+              <div class="form-group">
+                <label class="form-label" for="read-delay" translate="history-query.query-time-range.read-delay"></label>
+                <div class="input-group">
+                  <input type="number" formControlName="readDelay" id="read-delay" class="form-control" />
+                  <span class="input-group-text" translate="common.unit.ms"></span>
+                </div>
+                <val-errors controlName="readDelay" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </form>
+  }
+  <!-- A new history query starts with the connectors it is created from, the form being built from them -->
   @if (choosesConnectors) {
-    <div [hidden]="steps.current() !== 'connectors'">
-      <oi-history-query-connectors (picked)="onConnectorsPicked()" />
+    <div class="mt-4" [hidden]="steps.current() !== 'connectors'">
+      <oi-history-query-connectors />
     </div>
   }
   @if (form) {
@@ -32,7 +129,7 @@
       (ngSubmit)="submitStep()"
       (keydown.enter)="onEnter($event)"
       id="history-query-form"
-      [hidden]="steps.current() === 'connectors'"
+      [hidden]="steps.current() === generalStep"
     >
       <div>
         <!-- 1. South settings -->
@@ -318,74 +415,6 @@
             (inMemoryTransformersWithOptions)="updateInMemoryTransformers($event)"
           />
         </section>
-        <!-- 5. General settings: last, once the connectors are set up and tested -->
-        <section [hidden]="steps.current() !== 'general'">
-          <div class="oi-section-title">
-            <h5 translate="south.general-settings"></h5>
-            <oi-help [url]="generalSettingsHelpUrl" />
-          </div>
-          <div class="row">
-            <!-- Name -->
-            <div class="col-8">
-              <div class="form-group">
-                <label class="form-label" for="history-query-name" translate="history-query.name"></label>
-                <input formControlName="name" id="history-query-name" class="form-control" />
-                <val-errors controlName="name" />
-              </div>
-            </div>
-          </div>
-          <div class="row">
-            <!-- Description -->
-            <div class="col-12">
-              <div class="form-group">
-                <label class="form-label" for="history-query-description" translate="history-query.description"></label>
-                <textarea formControlName="description" id="history-query-description" class="form-control" rows="3"></textarea>
-              </div>
-            </div>
-          </div>
-
-          <div formGroupName="queryTimeRange">
-            <!-- Date Range Selector -->
-            <div class="row">
-              <div class="col-12">
-                <div class="form-group">
-                  <oi-date-range-selector
-                    formControlName="dateRange"
-                    [startLabel]="'history-query.query-time-range.start'"
-                    [endLabel]="'history-query.query-time-range.end'"
-                    [defaultRange]="'last-day'"
-                  />
-                  <val-errors controlName="dateRange" />
-                </div>
-              </div>
-            </div>
-            <div class="row">
-              <!-- Max read interval -->
-              <div class="col-3">
-                <div class="form-group">
-                  <label class="form-label" for="max-read-interval" translate="history-query.query-time-range.max-read-interval"></label>
-                  <div class="input-group">
-                    <input type="number" formControlName="maxReadInterval" id="max-read-interval" class="form-control" />
-                    <span class="input-group-text" translate="common.unit.s"></span>
-                  </div>
-                  <val-errors controlName="maxReadInterval" />
-                </div>
-              </div>
-              <!-- Read delay -->
-              <div class="col-3">
-                <div class="form-group">
-                  <label class="form-label" for="read-delay" translate="history-query.query-time-range.read-delay"></label>
-                  <div class="input-group">
-                    <input type="number" formControlName="readDelay" id="read-delay" class="form-control" />
-                    <span class="input-group-text" translate="common.unit.ms"></span>
-                  </div>
-                  <val-errors controlName="readDelay" />
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
         <!-- 6. Review & save: the history query as it will be saved, what changed since it was saved, and what to fix before -->
         <section [hidden]="steps.current() !== 'review'" id="history-query-review">
           @let summary = reviewSummary();
@@ -415,19 +444,29 @@
               translate="history-query.steps.review-no-changes"
             ></div>
           }
-          <h5 class="oi-section-title" translate="south.general-settings"></h5>
+          <ng-container
+            [ngTemplateOutlet]="reviewTitle"
+            [ngTemplateOutletContext]="{ step: generalStep, titleKey: 'south.general-settings', copiedFrom: null }"
+          />
           <oi-oibus-settings-summary id="general-summary" [settings]="summary.general" [previous]="saved?.general ?? null" />
-          <h5
-            class="oi-section-title"
-            translate="history-query.south.specific-settings"
-            [translateParams]="{ type: southManifest()!.id | oIBusSouthTypeEnum }"
-          ></h5>
+          <ng-container
+            [ngTemplateOutlet]="reviewTitle"
+            [ngTemplateOutletContext]="{
+              step: 'south',
+              titleKey: 'history-query.south.specific-settings',
+              titleParams: { type: southManifest()!.id | oIBusSouthTypeEnum },
+              copiedFrom: copiedFrom().south
+            }"
+          />
           <oi-oibus-settings-summary
             id="south-settings-summary"
             [settings]="summary.southSettings"
             [previous]="saved?.southSettings ?? null"
           />
-          <h5 class="oi-section-title" translate="history-query.items.title"></h5>
+          <ng-container
+            [ngTemplateOutlet]="reviewTitle"
+            [ngTemplateOutletContext]="{ step: 'items', titleKey: 'history-query.items.title', copiedFrom: copiedFrom().south }"
+          />
           <oi-oibus-settings-summary id="items-summary" [settings]="summary.items" [previous]="saved?.items ?? null" />
           @if (itemChanges(); as itemChanges) {
             @if (itemChanges.added + itemChanges.changed + itemChanges.removed > 0) {
@@ -436,7 +475,14 @@
               </div>
             }
           }
-          <h5 class="oi-section-title" translate="history-query.transformers.title"></h5>
+          <ng-container
+            [ngTemplateOutlet]="reviewTitle"
+            [ngTemplateOutletContext]="{
+              step: 'transformers',
+              titleKey: 'history-query.transformers.title',
+              copiedFrom: copiedFrom().north
+            }"
+          />
           <oi-oibus-settings-summary id="transformers-summary" [settings]="summary.transformers" [previous]="saved?.transformers ?? null" />
           @if (transformerChanges(); as transformerChanges) {
             @if (transformerChanges.added + transformerChanges.changed + transformerChanges.removed > 0) {
@@ -445,11 +491,15 @@
               </div>
             }
           }
-          <h5
-            class="oi-section-title"
-            translate="north.specific-settings"
-            [translateParams]="{ type: northManifest()!.id | oIBusNorthTypeEnum }"
-          ></h5>
+          <ng-container
+            [ngTemplateOutlet]="reviewTitle"
+            [ngTemplateOutletContext]="{
+              step: 'north',
+              titleKey: 'north.specific-settings',
+              titleParams: { type: northManifest()!.id | oIBusNorthTypeEnum },
+              copiedFrom: copiedFrom().north
+            }"
+          />
           <oi-oibus-settings-summary
             id="north-settings-summary"
             [settings]="summary.northSettings"
@@ -458,6 +508,29 @@
           <h5 class="oi-section-title" translate="north.caching.title"></h5>
           <oi-oibus-settings-summary id="caching-summary" [settings]="summary.caching" [previous]="saved?.caching ?? null" />
         </section>
+        <!-- The title of a section of the review: whether its settings are copied, and the button opening its step -->
+        <ng-template #reviewTitle let-step="step" let-titleKey="titleKey" let-titleParams="titleParams" let-copiedFrom="copiedFrom">
+          @let copied = steps.skipped().includes(step);
+          <div class="oi-section-title review-section-title">
+            <h5 [translate]="titleKey" [translateParams]="titleParams"></h5>
+            @if (copied) {
+              <span class="badge text-bg-secondary review-copied">
+                @if (copiedFrom) {
+                  {{ 'history-query.steps.copied-from' | translate: { name: copiedFrom } }}
+                } @else {
+                  {{ 'history-query.steps.copied' | translate }}
+                }
+              </span>
+            }
+            <button
+              type="button"
+              class="btn btn-sm btn-link review-open-step"
+              [attr.aria-label]="'history-query.steps.open-step' | translate: { step: ('history-query.steps.step.' + step | translate) }"
+              (click)="steps.current.set(step)"
+              [translate]="copied ? 'history-query.steps.change' : 'common.edit'"
+            ></button>
+          </div>
+        </ng-template>
       </div>
     </form>
   }

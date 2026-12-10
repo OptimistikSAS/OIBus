@@ -3150,7 +3150,9 @@
       "start": "Début",
       "end": "Fin",
       "max-read-interval": "Intervalle de lecture maximum",
-      "read-delay": "Délai de lecture"
+      "read-delay": "Délai de lecture",
+      "read-in-chunks": "Lecture par tranches",
+      "read-in-chunks-summary": "Max {{ maxReadInterval }} s · délai {{ readDelay }} ms"
     },
     "created-by": "Créé par",
     "created-at": "Créé le",
@@ -3162,7 +3164,7 @@
       "error": "Erreur lors de la copie du chemin du cache dans le presse-papiers"
     },
     "modal": {
-      "create-details": "Importer des configurations de connecteurs existantes ou en créer une nouvelle à partir de zéro"
+      "create-details": "Copiez des connecteurs existants pour passer directement à la revue, ou configurez-en de nouveaux étape par étape."
     },
     "north": {
       "specific-settings": "Paramètres {{ type }}"
@@ -3320,7 +3322,7 @@
     "steps": {
       "steps": "Étapes de la requête d'historique",
       "step": {
-        "connectors": "Connecteurs",
+        "connectors": "Source et destination",
         "general": "Général",
         "south": "South",
         "items": "Éléments",
@@ -3328,6 +3330,10 @@
         "north": "North",
         "review": "Vérification et enregistrement"
       },
+      "copied": "Copié",
+      "copied-from": "Copié depuis {{ name }}",
+      "change": "Changer",
+      "open-step": "Ouvrir l'étape {{ step }}",
       "review-errors": "Corrigez ces étapes avant d'enregistrer :",
       "review-changes": "Modifications depuis l'enregistrement de la requête d'historique : {{count}}",
       "review-no-changes": "Aucune modification depuis l'enregistrement de la requête d'historique",
@@ -4118,6 +4124,7 @@
     "edit": "Modifier",
     "cache": "Cache",
     "step-invalid": "(contient des erreurs)",
+    "step-skipped": "Passée",
     "changed": "Modifié",
     "was": "Avant",
     "start": "Démarrer",
