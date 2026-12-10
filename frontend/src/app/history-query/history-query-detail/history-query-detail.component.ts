@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild
 import { rxResource, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
-import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
+import { NgbDropdownItem, NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { combineLatest, EMPTY, firstValueFrom, map, Observable, of, switchMap, tap } from 'rxjs';
 
@@ -86,6 +86,7 @@ import { HistoryMetricsComponent } from './history-metrics/history-metrics.compo
     OIBusSouthTypeEnumPipe,
     TranslatePipe,
     NgbTooltip,
+    NgbDropdownItem,
     HistoryQueryTransformersComponent,
     OiHelpComponent,
     DatetimePipe,

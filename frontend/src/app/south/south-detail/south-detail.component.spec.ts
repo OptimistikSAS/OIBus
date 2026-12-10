@@ -113,10 +113,9 @@ class SouthDetailComponentTester {
   readonly groupFilter = this.items.getByRole('combobox', { name: 'Group' });
   readonly scanModeFilter = this.items.getByRole('combobox', { name: 'Schedule' });
   readonly statusFilter = this.items.getByRole('combobox', { name: 'Status' });
-  readonly selectAllButton = this.items.getByRole('button', { name: 'Select all' });
-  readonly unselectAllButton = this.items.getByRole('button', { name: 'Unselect all' });
-  readonly massActionsButton = this.items.getByCss('#mass-actions-dropdown');
-  readonly massActions = this.items.getByCss('.dropdown-menu');
+  readonly selectAllCheckbox = this.items.getByRole('checkbox', { name: 'Select all the items shown' });
+  /** The bar of the actions on the selected items, shown once some are selected */
+  readonly bulkActions = this.items.getByRole('toolbar', { name: 'Actions on the selected items' });
   readonly rows = this.items.getByCss('tr.south-item');
   readonly itemNames = this.items.getByCss('tr.south-item td:nth-child(3)');
   readonly noItems = this.items.getByText('No items has been defined on this connector yet');
@@ -127,8 +126,15 @@ class SouthDetailComponentTester {
     return this.rows.nth(index);
   }
 
-  itemAction(index: number, action: 'Edit item' | 'View item' | 'Copy item' | 'Delete item' | 'View item audit history') {
-    return this.row(index).getByRole('button', { name: action });
+  /** Edits an item with the button of its row, or runs one of the actions of its menu */
+  async itemAction(index: number, action: 'Edit' | 'View and test' | 'Duplicate' | 'Audit history' | 'Delete…') {
+    if (action === 'Edit') {
+      await this.row(index).getByCss('.edit-item').click();
+      return;
+    }
+    await this.row(index).getByCss('.item-menu').click();
+    // the menu is rendered in the body, out of the table
+    await page.getByCss('.dropdown-menu.show').getByRole('button', { name: action }).click();
   }
 
   sortBy(column: 'Status' | 'Name' | 'Group (Schedule)' | 'Updated') {
@@ -136,7 +142,7 @@ class SouthDetailComponentTester {
   }
 
   massAction(action: 'Enable' | 'Disable' | 'Move to group' | 'Delete') {
-    return this.massActions.getByRole('button', { name: action, exact: true });
+    return this.bulkActions.getByRole('button', { name: action, exact: true });
   }
 
   async expectItems(...names: Array<string>) {
@@ -464,7 +470,7 @@ describe('SouthDetailComponent', () => {
       expect(open).toHaveBeenCalledWith(AuditHistoryModalComponent, { size: 'xl' });
       expect(auditModal.prepare).toHaveBeenCalledWith('south_connector', 'southId1');
 
-      await tester.itemAction(0, 'View item audit history').click();
+      await tester.itemAction(0, 'Audit history');
       expect(auditModal.prepare).toHaveBeenLastCalledWith('south_item', 'itemB');
     });
   });
@@ -654,7 +660,7 @@ describe('SouthDetailComponent', () => {
         of({ ...southConnector, items: [itemB, { ...itemA, name: 'item a renamed' }, itemC] })
       );
 
-      await tester.itemAction(1, 'Edit item').click();
+      await tester.itemAction(1, 'Edit');
 
       expect(editModal.prepareForEdition).toHaveBeenCalledWith(
         southConnector.items,
@@ -682,7 +688,7 @@ describe('SouthDetailComponent', () => {
       const open = vi.spyOn(modalService, 'open');
       southConnectorService.createItem.mockReturnValue(of(buildItem('copy', 'item a copy')));
 
-      await tester.itemAction(1, 'Copy item').click();
+      await tester.itemAction(1, 'Duplicate');
 
       expect(open).toHaveBeenCalledWith(EditSouthItemModalComponent, { size: 'xl', backdrop: 'static' });
       expect(editModal.prepareForCopy).toHaveBeenCalledWith(
@@ -704,7 +710,7 @@ describe('SouthDetailComponent', () => {
       southConnectorService.deleteItem.mockReturnValue(of(undefined));
       southConnectorService.findById.mockReturnValue(of({ ...southConnector, items: [itemB, itemC] }));
 
-      await tester.itemAction(1, 'Delete item').click();
+      await tester.itemAction(1, 'Delete…');
 
       expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'south.items.confirm-deletion', danger: true });
       expect(southConnectorService.deleteItem).toHaveBeenCalledWith('southId1', 'itemA');
@@ -734,7 +740,7 @@ describe('SouthDetailComponent', () => {
       const response: SouthItemLastValueResponse = { itemLastValue: null, groupLastValue: null };
       southConnectorService.getItemLastValue.mockReturnValue(of(response));
 
-      await tester.itemAction(2, 'View item').click();
+      await tester.itemAction(2, 'View and test');
 
       expect(viewModal.prepare).toHaveBeenCalledWith(itemC, southConnector, manifest, scanModes, []);
       expect(southConnectorService.getItemLastValue).toHaveBeenCalledWith('southId1', 'itemC');
@@ -747,7 +753,7 @@ describe('SouthDetailComponent', () => {
       modalService.mockDismissedModal(viewModal);
       southConnectorService.getItemLastValue.mockReturnValue(throwError(() => new Error('boom')));
 
-      await tester.itemAction(0, 'View item').click();
+      await tester.itemAction(0, 'View and test');
 
       expect(viewModal.prepare).toHaveBeenCalledWith(itemB, southConnector, manifest, scanModes, []);
       expect(viewModal.setError).toHaveBeenCalledWith('boom');
@@ -761,7 +767,7 @@ describe('SouthDetailComponent', () => {
       viewModal.prepare.mockImplementation(() => modalService.mockDismissedModal(editModal));
       southConnectorService.getItemLastValue.mockReturnValue(of({ itemLastValue: null, groupLastValue: null }));
 
-      await tester.itemAction(1, 'View item').click();
+      await tester.itemAction(1, 'View and test');
 
       expect(editModal.prepareForEdition).toHaveBeenCalledWith(
         southConnector.items,
@@ -923,7 +929,7 @@ describe('SouthDetailComponent', () => {
       modalService.mockOpenModal(createMock(ViewSouthItemModalComponent), viewModalResult);
       southConnectorService.getItemLastValue.mockReturnValue(of({ itemLastValue: null, groupLastValue: null }));
 
-      await tester.itemAction(1, 'View item').click();
+      await tester.itemAction(1, 'View and test');
       await vi.waitFor(() => expect(queryParams()).toEqual({ item: 'itemA' }));
 
       viewModalResult.complete();
@@ -980,7 +986,7 @@ describe('SouthDetailComponent', () => {
         of({ ...southConnector, items: [{ ...itemB, name: 'item b renamed' }, itemA, itemC, buildItem('itemD', 'item d')] })
       );
 
-      await tester.itemAction(0, 'Edit item').click();
+      await tester.itemAction(0, 'Edit');
 
       await tester.expectItems('item d', 'item b renamed');
       await expect.element(tester.search).toHaveValue('item');
@@ -1030,27 +1036,24 @@ describe('SouthDetailComponent', () => {
       for (const name of names) {
         await tester.items.getByRole('checkbox', { name, exact: true }).click();
       }
-      await expect.element(tester.massActionsButton).toHaveTextContent(`Mass actions (${names.length} items)`);
-      await tester.massActionsButton.click();
+      await expect.element(tester.bulkActions).toMatchTextContent(new RegExp(`^\\s*${names.length} selected`));
     }
 
     test('should select and unselect the items', async () => {
       const tester = await createTester();
-      await expect.element(tester.unselectAllButton).toBeDisabled();
-      await expect.element(tester.massActionsButton).not.toBeInTheDocument();
+      await expect.element(tester.bulkActions).not.toBeInTheDocument();
 
       await tester.items.getByRole('checkbox', { name: 'item a' }).click();
-      await expect.element(tester.massActionsButton).toHaveTextContent('Mass actions (1 items)');
+      await expect.element(tester.bulkActions).toMatchTextContent(/^\s*1 selected/);
       await tester.items.getByRole('checkbox', { name: 'item a' }).click();
-      await expect.element(tester.massActionsButton).not.toBeInTheDocument();
+      await expect.element(tester.bulkActions).not.toBeInTheDocument();
 
-      await tester.selectAllButton.click();
-      await expect.element(tester.massActionsButton).toHaveTextContent('Mass actions (3 items)');
-      await expect.element(tester.selectAllButton).toBeDisabled();
+      await tester.selectAllCheckbox.click();
+      await expect.element(tester.bulkActions).toMatchTextContent(/^\s*3 selected/);
       await expect.element(tester.items.getByRole('checkbox', { name: 'item c' })).toBeChecked();
 
-      await tester.unselectAllButton.click();
-      await expect.element(tester.massActionsButton).not.toBeInTheDocument();
+      await tester.selectAllCheckbox.click();
+      await expect.element(tester.bulkActions).not.toBeInTheDocument();
       await expect.element(tester.items.getByRole('checkbox', { name: 'item c' })).not.toBeChecked();
     });
 
@@ -1070,7 +1073,7 @@ describe('SouthDetailComponent', () => {
       expect(southConnectorService[method]).toHaveBeenCalledWith('southId1', ['itemA', 'itemC']);
       expect(notificationService.success).toHaveBeenCalledWith(message, { count: '2' });
       await tester.expectItems('item b', 'item a reloaded', 'item c');
-      await expect.element(tester.massActionsButton).not.toBeInTheDocument();
+      await expect.element(tester.bulkActions).not.toBeInTheDocument();
     });
 
     test('should delete the selected items', async () => {

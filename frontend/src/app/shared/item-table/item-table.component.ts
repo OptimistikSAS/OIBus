@@ -15,7 +15,7 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 
-import { NgbDropdown, NgbDropdownItem, NgbDropdownMenu, NgbDropdownToggle } from '@ng-bootstrap/ng-bootstrap';
+import { NgbDropdown, NgbDropdownMenu, NgbDropdownToggle, NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 
 import { createPageFromArray } from '@oibus/shared/common/types';
@@ -41,12 +41,12 @@ import {
   toggleItemSelection
 } from './item-table';
 import {
-  ItemTableActionsDirective,
   ItemTableCellsDirective,
   ItemTableFiltersDirective,
   ItemTableHeaderContext,
   ItemTableHeadersDirective,
-  ItemTableMassActionsDirective
+  ItemTableMassActionsDirective,
+  ItemTableMenuDirective
 } from './item-table-templates';
 
 const PAGE_SIZE = 20;
@@ -56,8 +56,9 @@ const PAGE_SIZE = 20;
  * pagination, and selection with actions on the selected items.
  *
  * The page provides what is specific to it through templates (see item-table-templates.ts): additional filters,
- * columns and mass actions, and the action buttons of each item. The selection is two-way bound (`[(selection)]`), so
- * that the page can act on the selected items and clear the selection once done.
+ * columns and mass actions, and the menu of each item. A row, and its edit button, emit `open`: the page opens the item.
+ * The selection is two-way bound (`[(selection)]`), so that the page can act on the selected items and clear the
+ * selection once done: the actions on the selected items show in a bar once some are selected.
  */
 @Component({
   selector: 'oi-item-table',
@@ -73,7 +74,7 @@ const PAGE_SIZE = 20;
     NgbDropdown,
     NgbDropdownToggle,
     NgbDropdownMenu,
-    NgbDropdownItem,
+    NgbTooltip,
     AuditInfoComponent,
     DescribedNameComponent,
     PaginationComponent,
@@ -95,8 +96,6 @@ export class ItemTableComponent<T extends TableItem> {
   readonly extraFilter = input<(item: T) => boolean>(() => true);
   /** Value to compare to sort the columns added by the page (the built-in columns are sorted by the table) */
   readonly sortValue = input<(item: T, column: string) => string | number>(builtInSortValue);
-  /** Maximum number of action buttons a row displays (1 to 6), to size the actions column */
-  readonly actionCount = input(0);
   /**
    * Prefix of the query params keeping the search, the status filter, the sort and the page of the table in the URL of
    * the page (see itemTableParams()), so that they are kept when the page is reloaded or its link shared; null to keep
@@ -112,13 +111,15 @@ export class ItemTableComponent<T extends TableItem> {
   readonly enableSelected = output<void>();
   readonly disableSelected = output<void>();
   readonly deleteSelected = output<void>();
+  /** Emits the item whose row, or edit button, is clicked */
+  readonly open = output<T>();
   /** Emits the item under the mouse, e.g. for a tooltip showing details of the hovered item */
   readonly itemHover = output<T>();
 
   protected readonly filtersTemplate = contentChild(ItemTableFiltersDirective, { read: TemplateRef });
   protected readonly headersTemplate = contentChild(ItemTableHeadersDirective, { read: TemplateRef });
   protected readonly cellsTemplate = contentChild(ItemTableCellsDirective, { read: TemplateRef });
-  protected readonly actionsTemplate = contentChild(ItemTableActionsDirective, { read: TemplateRef });
+  protected readonly menuTemplate = contentChild(ItemTableMenuDirective, { read: TemplateRef });
   protected readonly massActionsTemplate = contentChild(ItemTableMassActionsDirective, { read: TemplateRef });
 
   readonly searchControl = this.fb.control('');
@@ -182,6 +183,12 @@ export class ItemTableComponent<T extends TableItem> {
     return createPageFromArray(items, PAGE_SIZE, Math.min(this.pageNumber(), lastPage));
   });
   protected readonly selectedCount = computed(() => this.selection().size);
+  /** True when every item the filters show is selected */
+  protected readonly allSelected = computed(() => {
+    const selection = this.selection();
+    const items = this.filteredItems();
+    return items.length > 0 && items.every(item => selection.has(item.name));
+  });
 
   protected readonly headerContext: ItemTableHeaderContext = {
     sortIcon: column => this.sortIcon(column),
@@ -235,8 +242,13 @@ export class ItemTableComponent<T extends TableItem> {
     this.selection.update(selection => toggleItemSelection(selection, item));
   }
 
-  protected selectAll() {
-    this.selection.update(selection => selectItems(selection, this.filteredItems()));
+  /** Selects the items the filters show, or unselects all the items once those are all selected */
+  protected toggleAll() {
+    if (this.allSelected()) {
+      this.unselectAll();
+    } else {
+      this.selection.update(selection => selectItems(selection, this.filteredItems()));
+    }
   }
 
   protected unselectAll() {

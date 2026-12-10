@@ -194,11 +194,11 @@
               #itemTable
               [items]="inMemoryItems()"
               translationPrefix="south.items"
-              [actionCount]="3"
               [showDates]="false"
               [extraFilter]="itemFilter()"
               [sortValue]="itemSortValue"
               [(selection)]="selectedItems"
+              (open)="editItem($event)"
               (enableSelected)="enableSelectedItems()"
               (disableSelected)="disableSelectedItems()"
               (deleteSelected)="deleteSelectedItems()"
@@ -254,42 +254,27 @@
                 </td>
               </ng-template>
               <ng-template oiItemTableMassActions>
-                <button type="button" ngbDropdownItem (click)="moveSelectedItemsToGroup()">
-                  <span class="fa-solid fa-folder me-2" aria-hidden="true"></span>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="move-selected" (click)="moveSelectedItemsToGroup()">
+                  <span class="fa-solid fa-folder me-1" aria-hidden="true"></span>
                   <span translate="south.items.move-to-group"></span>
                 </button>
               </ng-template>
-              <ng-template [oiItemTableActions]="inMemoryItems()" let-item>
-                <!-- Edit button -->
+              <ng-template [oiItemTableMenu]="inMemoryItems()" let-item>
                 <button
                   type="button"
-                  class="btn btn-link edit-south-item"
-                  [ngbTooltip]="'configuration.oibus.manifest.south.tooltips.edit' | translate"
-                  [attr.aria-label]="'configuration.oibus.manifest.south.tooltips.edit' | translate"
-                  (click)="editItem(item)"
-                >
-                  <span class="fa-solid fa-pencil" aria-hidden="true"></span>
-                </button>
-                <!-- Duplicate button -->
-                <button
-                  type="button"
-                  class="btn btn-link duplicate-south-item"
-                  [ngbTooltip]="'configuration.oibus.manifest.south.tooltips.copy' | translate"
-                  [attr.aria-label]="'configuration.oibus.manifest.south.tooltips.copy' | translate"
+                  ngbDropdownItem
+                  class="duplicate-south-item"
                   (click)="duplicateItem(item)"
-                >
-                  <span class="fa-solid fa-copy" aria-hidden="true"></span>
-                </button>
-                <!-- Delete button -->
+                  translate="south.items.menu.duplicate"
+                ></button>
+                <div class="dropdown-divider"></div>
                 <button
                   type="button"
-                  class="btn btn-link delete-south-item"
-                  [ngbTooltip]="'configuration.oibus.manifest.south.tooltips.delete' | translate"
-                  [attr.aria-label]="'configuration.oibus.manifest.south.tooltips.delete' | translate"
+                  ngbDropdownItem
+                  class="delete-south-item text-danger"
                   (click)="deleteItem(item)"
-                >
-                  <span class="fa-solid fa-trash-can" aria-hidden="true"></span>
-                </button>
+                  translate="south.items.menu.delete"
+                ></button>
               </ng-template>
             </oi-item-table>
           </div>

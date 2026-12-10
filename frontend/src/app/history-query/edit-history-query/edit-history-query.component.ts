@@ -25,7 +25,7 @@ import {
   Validators
 } from '@angular/forms';
 
-import { NgbActiveModal, NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
+import { NgbActiveModal, NgbDropdownItem } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { DateTime } from 'luxon';
 import { combineLatest, first, firstValueFrom, Observable, of, Subject, switchMap, tap } from 'rxjs';
@@ -209,7 +209,7 @@ type HistoryQueryForm = FormGroup<{
     OIBusObjectFormControlComponent,
     HistoryQueryTransformersComponent,
     TranslatePipe,
-    NgbTooltip,
+    NgbDropdownItem,
     ItemTableComponent,
     ...ITEM_TABLE_TEMPLATES,
     ModalStepsComponent,

@@ -1809,8 +1809,7 @@
       "enable-selected": "Activer la sélection",
       "disable-selected": "Désactiver la sélection",
       "delete-selected": "Supprimer la sélection",
-      "select-all": "Tout sélectionner",
-      "unselect-all": "Tout désélectionner",
+      "select-all": "Sélectionner tous les éléments affichés",
       "selected-items": "{{count}} sélectionné(s)",
       "selected-count": "{{count}} sélectionné(s)",
       "delete-multiple-message": "Êtes-vous sûr de vouloir supprimer les {{count}} éléments sélectionnés ?",
@@ -1826,7 +1825,6 @@
       "created-at": "Créé",
       "updated-at": "Mis à jour",
       "create-new-group": "Créer un nouveau groupe...",
-      "mass-actions": "Actions groupées ({{count}} éléments)",
       "move-to-group": "Déplacer vers le groupe",
       "move-to-group-title": "Déplacer les éléments vers un groupe",
       "select-group": "Sélectionner un groupe",
@@ -1933,6 +1931,15 @@
         "test-description": "Testez l'item brut, ou via le transformateur avec lequel un north envoie ses données.",
         "raw": "Brut",
         "raw-description": "Les données telles que l'item les obtient, sans transformateur"
+      },
+      "edit-item": "Modifier {{name}}",
+      "item-actions": "Actions — {{name}}",
+      "bulk-actions": "Actions sur les éléments sélectionnés",
+      "menu": {
+        "view": "Voir et tester",
+        "duplicate": "Dupliquer",
+        "audit": "Historique d'audit",
+        "delete": "Supprimer…"
       }
     },
     "groups": {
@@ -3223,8 +3230,7 @@
       "enable-selected": "Activer la sélection",
       "disable-selected": "Désactiver la sélection",
       "delete-selected": "Supprimer la sélection",
-      "select-all": "Tout sélectionner",
-      "unselect-all": "Tout désélectionner",
+      "select-all": "Sélectionner tous les éléments affichés",
       "selected-items": "{{count}} sélectionnés",
       "selected-count": "{{count}} sélectionnés",
       "delete-multiple-message": "Êtes-vous sûr de vouloir supprimer les {{count}} éléments sélectionnés ?",
@@ -3234,7 +3240,6 @@
       "all-statuses": "Tous les statuts",
       "created-at": "Créé",
       "updated-at": "Mis à jour",
-      "mass-actions": "Actions groupées ({{count}} éléments)",
       "enable": "Activer",
       "disable": "Désactiver",
       "delete": "Supprimer",
@@ -3251,6 +3256,14 @@
         "settings": "Paramètres",
         "general": "Nom",
         "review": "Vérification et enregistrement"
+      },
+      "edit-item": "Modifier {{name}}",
+      "item-actions": "Actions — {{name}}",
+      "bulk-actions": "Actions sur les éléments sélectionnés",
+      "menu": {
+        "duplicate": "Dupliquer",
+        "audit": "Historique d'audit",
+        "delete": "Supprimer…"
       }
     },
     "monitoring": {

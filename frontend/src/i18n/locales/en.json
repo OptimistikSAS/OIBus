@@ -3236,8 +3236,7 @@
       "enable-selected": "Enable selected",
       "disable-selected": "Disable selected",
       "delete-selected": "Delete selected",
-      "select-all": "Select all",
-      "unselect-all": "Unselect all",
+      "select-all": "Select all the items shown",
       "selected-items": "{{count}} selected",
       "selected-count": "{{count}} selected",
       "delete-multiple-message": "Are you sure you want to delete {{count}} selected items?",
@@ -3253,7 +3252,6 @@
       "created-at": "Created",
       "updated-at": "Updated",
       "create-new-group": "Create a new group...",
-      "mass-actions": "Mass actions ({{count}} items)",
       "move-to-group": "Move to group",
       "move-to-group-title": "Move items to group",
       "select-group": "Select group",
@@ -3360,6 +3358,15 @@
         "test-description": "Test the item raw, or through the transformer a north sends its data with.",
         "raw": "Raw",
         "raw-description": "The data as the item gets it, without transformer"
+      },
+      "edit-item": "Edit {{name}}",
+      "item-actions": "Actions — {{name}}",
+      "bulk-actions": "Actions on the selected items",
+      "menu": {
+        "view": "View and test",
+        "duplicate": "Duplicate",
+        "audit": "Audit history",
+        "delete": "Delete…"
       }
     },
     "groups": {
@@ -3999,8 +4006,7 @@
       "enable-selected": "Enable selected",
       "disable-selected": "Disable selected",
       "delete-selected": "Delete selected",
-      "select-all": "Select all",
-      "unselect-all": "Unselect all",
+      "select-all": "Select all the items shown",
       "selected-items": "{{count}} selected",
       "selected-count": "{{count}} selected",
       "delete-multiple-message": "Are you sure you want to delete {{count}} selected items?",
@@ -4010,7 +4016,6 @@
       "all-statuses": "All statuses",
       "created-at": "Created",
       "updated-at": "Updated",
-      "mass-actions": "Mass actions ({{count}} items)",
       "enable": "Enable",
       "disable": "Disable",
       "delete": "Delete",
@@ -4027,6 +4032,14 @@
         "settings": "Settings",
         "general": "Name",
         "review": "Review & save"
+      },
+      "edit-item": "Edit {{name}}",
+      "item-actions": "Actions — {{name}}",
+      "bulk-actions": "Actions on the selected items",
+      "menu": {
+        "duplicate": "Duplicate",
+        "audit": "Audit history",
+        "delete": "Delete…"
       }
     },
     "monitoring": {

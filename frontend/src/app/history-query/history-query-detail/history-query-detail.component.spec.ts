@@ -64,9 +64,9 @@ class HistoryQueryDetailComponentTester {
   readonly deleteAllButton = this.root.getByCss('#delete-all');
   readonly searchItems = this.root.getByCss('oi-item-table').getByRole('textbox', { name: 'Search' });
   readonly statusFilter = this.root.getByRole('combobox', { name: 'Status' });
-  readonly selectAllButton = this.root.getByRole('button', { name: 'Select all' });
-  readonly unselectAllButton = this.root.getByRole('button', { name: 'Unselect all' });
-  readonly massActions = this.root.getByRole('button', { name: /Mass actions/ });
+  readonly selectAllCheckbox = this.root.getByRole('checkbox', { name: 'Select all the items shown' });
+  /** The bar of the actions on the selected items, shown once some are selected */
+  readonly bulkActions = this.root.getByRole('toolbar', { name: 'Actions on the selected items' });
   readonly serverNotTrusted = this.root.getByCss('#server-not-trusted-status');
 
   /** The panel of the trust of a side in the identity of its server */
@@ -76,6 +76,21 @@ class HistoryQueryDetailComponentTester {
 
   item(index: number) {
     return this.items.nth(index);
+  }
+
+  /** Edits an item with the button of its row, or runs one of the actions of its menu */
+  async itemAction(index: number, action: 'Edit' | 'Duplicate' | 'Audit history' | 'Delete…') {
+    if (action === 'Edit') {
+      await this.item(index).getByCss('.edit-item').click();
+      return;
+    }
+    await this.item(index).getByCss('.item-menu').click();
+    // the menu is rendered in the body, out of the table
+    await page.getByCss('.dropdown-menu.show').getByRole('button', { name: action }).click();
+  }
+
+  bulkAction(action: 'Enable' | 'Disable' | 'Delete') {
+    return this.bulkActions.getByRole('button', { name: action, exact: true });
   }
 
   itemName(index: number) {
@@ -319,7 +334,7 @@ describe('HistoryQueryDetailComponent', () => {
     await tester.root.getByRole('button', { name: 'View history query audit history' }).click();
     expect(auditModal.prepare).toHaveBeenCalledWith('history_query', historyQuery.id);
 
-    await tester.item(1).getByRole('button', { name: 'View item audit history' }).click();
+    await tester.itemAction(1, 'Audit history');
     expect(auditModal.prepare).toHaveBeenLastCalledWith('history_query_item', historyQuery.items[1].id);
   });
 
@@ -453,7 +468,7 @@ describe('HistoryQueryDetailComponent', () => {
     historyQueryService.updateItem.mockReturnValue(of(undefined));
     const tester = new HistoryQueryDetailComponentTester();
 
-    await tester.item(1).getByRole('button', { name: 'Edit item' }).click();
+    await tester.itemAction(1, 'Edit');
 
     expect(itemModal.prepareForEdition).toHaveBeenCalledWith(
       historyQuery.items,
@@ -488,7 +503,7 @@ describe('HistoryQueryDetailComponent', () => {
       TestBed.inject(MockModalService).mockOpenModal(createMock(EditHistoryQueryItemModalComponent), itemModalResult);
       const tester = new HistoryQueryDetailComponentTester();
 
-      await tester.item(1).getByRole('button', { name: 'Edit item' }).click();
+      await tester.itemAction(1, 'Edit');
       await vi.waitFor(() => expect(queryParams()).toEqual({ item: historyQuery.items[1].id }));
 
       itemModalResult.complete();
@@ -523,7 +538,7 @@ describe('HistoryQueryDetailComponent', () => {
     historyQueryService.createItem.mockReturnValue(of(historyQuery.items[0]));
     const tester = new HistoryQueryDetailComponentTester();
 
-    await tester.item(0).getByRole('button', { name: 'Duplicate item' }).click();
+    await tester.itemAction(0, 'Duplicate');
 
     expect(itemModal.prepareForCopy).toHaveBeenCalledWith(
       historyQuery.items,
@@ -541,7 +556,7 @@ describe('HistoryQueryDetailComponent', () => {
     historyQueryService.deleteAllItems.mockReturnValue(of(undefined));
     const tester = new HistoryQueryDetailComponentTester();
 
-    await tester.item(0).getByRole('button', { name: 'Delete item' }).click();
+    await tester.itemAction(0, 'Delete…');
     expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'history-query.items.confirm-deletion', danger: true });
     expect(historyQueryService.deleteItem).toHaveBeenCalledWith(historyQuery.id, historyQuery.items[0].id);
     expect(notificationService.success).toHaveBeenCalledWith('history-query.items.deleted');
@@ -560,26 +575,23 @@ describe('HistoryQueryDetailComponent', () => {
     historyQueryService.deleteItems.mockReturnValue(of(undefined));
     const itemIds = historyQuery.items.map(item => item.id);
     const tester = new HistoryQueryDetailComponentTester();
-    await expect.element(tester.massActions).not.toBeInTheDocument();
+    await expect.element(tester.bulkActions).not.toBeInTheDocument();
 
     await tester.item(0).getByRole('checkbox').click();
-    await expect.element(tester.massActions).toHaveTextContent('Mass actions (1 items)');
-    await tester.selectAllButton.click();
-    await expect.element(tester.selectAllButton).toBeDisabled();
-    await tester.massActions.click();
-    await tester.root.getByRole('button', { name: 'Enable', exact: true }).click();
+    await expect.element(tester.bulkActions).toMatchTextContent(/^\s*1 selected/);
+    await tester.selectAllCheckbox.click();
+    await expect.element(tester.selectAllCheckbox).toBeChecked();
+    await tester.bulkAction('Enable').click();
     expect(historyQueryService.enableItems).toHaveBeenCalledWith(historyQuery.id, itemIds);
     expect(notificationService.success).toHaveBeenCalledWith('history-query.items.enabled-multiple', { count: '2' });
-    await expect.element(tester.massActions).not.toBeInTheDocument();
+    await expect.element(tester.bulkActions).not.toBeInTheDocument();
 
     await tester.item(1).getByRole('checkbox').click();
-    await tester.massActions.click();
-    await tester.root.getByRole('button', { name: 'Disable', exact: true }).click();
+    await tester.bulkAction('Disable').click();
     expect(historyQueryService.disableItems).toHaveBeenCalledWith(historyQuery.id, [itemIds[1]]);
 
-    await tester.selectAllButton.click();
-    await tester.massActions.click();
-    await tester.root.getByRole('button', { name: 'Delete', exact: true }).click();
+    await tester.selectAllCheckbox.click();
+    await tester.bulkAction('Delete').click();
     expect(confirmationService.confirm).toHaveBeenCalledWith({
       messageKey: 'history-query.items.delete-multiple-message',
       danger: true,
@@ -591,12 +603,12 @@ describe('HistoryQueryDetailComponent', () => {
   test('should unselect all the items', async () => {
     const tester = new HistoryQueryDetailComponentTester();
 
-    await tester.selectAllButton.click();
+    await tester.selectAllCheckbox.click();
     await expect.element(tester.item(0).getByRole('checkbox')).toBeChecked();
-    await tester.unselectAllButton.click();
+    await tester.bulkActions.getByRole('button', { name: 'Clear' }).click();
 
     await expect.element(tester.item(0).getByRole('checkbox')).not.toBeChecked();
-    await expect.element(tester.unselectAllButton).toBeDisabled();
+    await expect.element(tester.bulkActions).not.toBeInTheDocument();
   });
 
   test('should export the items', async () => {
