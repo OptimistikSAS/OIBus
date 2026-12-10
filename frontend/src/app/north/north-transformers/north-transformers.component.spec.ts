@@ -343,14 +343,17 @@ describe('NorthTransformersComponent', () => {
       expect(tester.emitted).toHaveLength(1);
     });
 
-    test('should reload the North when saving fails', async () => {
-      northConnectorService.addOrEditTransformer.mockReturnValue(throwError(() => new Error('invalid')));
-      mockSourceModal({ saved: [northConnector.transformers[2]], removed: [] });
+    test('should send every change when one fails, and reload the North', async () => {
+      const [itemTransformer, , south2Transformer] = northConnector.transformers;
+      northConnectorService.removeTransformer.mockReturnValue(throwError(() => new Error('conflict')));
+      mockSourceModal({ saved: [south2Transformer], removed: [itemTransformer] });
       const tester = new NorthTransformersComponentTester(northConnector, true);
 
       await tester.root.getByRole('button', { name: 'Edit the transformers of South 2' }).click();
 
+      expect(northConnectorService.addOrEditTransformer).toHaveBeenCalledWith('northId1', south2Transformer);
       expect(notificationService.success).not.toHaveBeenCalled();
+      expect(notificationService.error).toHaveBeenCalledWith('north.transformers.not-all-saved', { failed: '1', total: '2' });
       expect(tester.emitted).toHaveLength(1);
     });
   });

@@ -127,9 +127,9 @@ export class NorthSourceModalComponent {
       .sort((rule1, rule2) => KIND_ORDER[rule1.kind] - KIND_ORDER[rule2.kind]);
   });
 
-  /** Whether a transformer handles all the data of the source */
   /** Whether the source was sent to the North when the modal opened */
   readonly wasSent = computed(() => this.initialRules().length > 0);
+  /** Whether a transformer handles all the data of the source */
   readonly allDataHandled = computed(() => this.sourceRules().some(rule => rule.kind === 'all'));
 
   /** How many items of the south are sent, once its items are loaded */
@@ -293,8 +293,9 @@ export class NorthSourceModalComponent {
   }
 
   /**
-   * Closes the editor of a transformer, from any of its steps: a transformer edited is applied, unless it was left
-   * unchanged. Whether there was none, or it could be applied (otherwise, it stays open to show what to fix).
+   * Closes the editor of a transformer: whether there was none, or it could be closed. A transformer edited is applied from
+   * any of its steps, unless it was left unchanged. A new one is applied from its transformer step only, where its
+   * transformer is chosen: from its data step, it goes on to it. Otherwise, it stays open to show what to fix.
    */
   private leaveEditor(): boolean {
     const editor = this.editor();
@@ -302,6 +303,10 @@ export class NorthSourceModalComponent {
     if (editor.mode() === 'edit' && !editor.isDirty()) {
       this.closeEditor();
       return true;
+    }
+    if (editor.mode() === 'create' && editor.step() === 'data') {
+      editor.save();
+      return false;
     }
     return editor.apply();
   }

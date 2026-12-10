@@ -3570,6 +3570,7 @@
         "title": "选择如何处理负载"
       },
       "saved": "转换器已保存",
+      "not-all-saved": "{{ total }} 项更改中有 {{ failed }} 项未能保存",
       "test": {
         "title": "测试转换器",
         "run": "运行测试",
