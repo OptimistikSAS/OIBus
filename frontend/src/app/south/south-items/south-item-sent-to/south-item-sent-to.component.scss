@@ -1,0 +1,46 @@
+// One North per row: its name and the transformer the item goes through | the status | the actions
+.oi-sent-to-row {
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--oib-color-border);
+
+  &:last-child {
+    border-bottom: 1px solid var(--oib-color-border);
+  }
+}
+
+// The name of the North and the transformer the item goes through: what wraps, beside the status and the actions
+.oi-sent-to-north {
+  flex-grow: 1;
+  min-width: 0;
+}
+
+.oi-sent-to-status {
+  flex-shrink: 0;
+  padding: 0.0625rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  border-radius: var(--oib-radius-pill);
+}
+
+.oi-sent-to-sent {
+  color: var(--bs-success-text-emphasis);
+  background-color: var(--bs-success-bg-subtle);
+}
+
+.oi-sent-to-added {
+  color: var(--oib-color-accent-ink);
+  background-color: var(--oib-color-accent-tint);
+}
+
+.oi-sent-to-not-sent {
+  color: var(--oib-color-neutral-ink);
+  background-color: var(--oib-color-neutral-tint);
+}
+
+// The transformer to send the item through, below its North
+.oi-sent-to-picker {
+  margin-top: 0.5rem;
+  padding: 0.75rem;
+  background-color: var(--oib-color-surface-sunken);
+  border-radius: var(--bs-border-radius);
+}

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, forwardRef, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, forwardRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
@@ -40,17 +40,15 @@ import { EnabledSelectorComponent } from '../../../shared/form/enabled-selector/
 import { OI_FORM_VALIDATION_DIRECTIVES } from '../../../shared/form/form-validation-directives';
 import { OIBUS_FORM_MODE } from '../../../shared/form/oibus-form-mode.token';
 import { OIBusObjectFormControlComponent } from '../../../shared/form/oibus-object-form-control/oibus-object-form-control.component';
-import { OIBusSettingsSummaryComponent } from '../../../shared/form/oibus-settings-summary/oibus-settings-summary.component';
 import { SelectOrCreateComponent, withCreated } from '../../../shared/form/select-or-create/select-or-create.component';
 import { ModalService } from '../../../shared/modal.service';
-import { ModalStepsComponent } from '../../../shared/modal-steps/modal-steps.component';
 import { submitsOnEnter } from '../../../shared/modal-steps/wizard-steps';
 import { ObservableState, SaveButtonComponent } from '../../../shared/save-button/save-button.component';
 import { UnsavedChangesConfirmationService } from '../../../shared/unsaved-changes-confirmation.service';
 import { openExploreWizard } from '../../south-workflows/edit-workflow-modal/edit-workflow-modal.component';
-import { countItemChanges, ITEM_MODAL_STEPS, ItemModalStep, ItemModalSteps, ItemSummary } from '../item-modal-steps';
+import { countItemChanges, ItemSummary } from '../item-modal-steps';
 import { openGroupModal, SouthItemGroups } from '../south-item-groups';
-import { SouthItemNorthsComponent } from '../south-item-norths/south-item-norths.component';
+import { SouthItemSentToComponent } from '../south-item-sent-to/south-item-sent-to.component';
 import {
   CACHING_STRATEGIES,
   EMPTY_INTERVAL_STRATEGIES,
@@ -61,6 +59,22 @@ import {
   THRESHOLD_TYPES
 } from '../south-item-summary';
 import SouthItemTestComponent from '../south-item-test/south-item-test.component';
+
+/** The history and caching settings of an item, folded at first */
+const ADVANCED_CONTROLS = [
+  'maxReadInterval',
+  'readDelay',
+  'startTimeOffset',
+  'endTimeOffset',
+  'recoveryStrategy',
+  'emptyIntervalStrategy',
+  'cachingStrategy',
+  'thresholdType',
+  'threshold',
+  'rangeLow',
+  'rangeHigh',
+  'maxCachingInterval'
+] as const;
 
 @Component({
   selector: 'oi-edit-south-item-modal',
@@ -76,9 +90,7 @@ import SouthItemTestComponent from '../south-item-test/south-item-test.component
     OI_FORM_VALIDATION_DIRECTIVES,
     OIBusObjectFormControlComponent,
     NgbDropdownModule,
-    ModalStepsComponent,
-    OIBusSettingsSummaryComponent,
-    SouthItemNorthsComponent,
+    SouthItemSentToComponent,
     SelectOrCreateComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -129,7 +141,7 @@ class EditSouthItemModalComponent {
   /** The item added just before, in a row of new items: the new one starts with its group, schedule and history settings */
   private previousItem: SouthConnectorItemCommandDTO | null = null;
   private itemList: Array<SouthConnectorItemDTO | SouthConnectorItemCommandDTO> = [];
-  /** The items of the south, to tell where their data goes in the North step */
+  /** The items of the south, to tell how many others a transformer of the group or of the south would send */
   readonly southItems = signal<Array<SouthConnectorItemDTO | SouthConnectorItemCommandDTO>>([]);
   /** The groups of the page, changed through it only */
   private readonly groupStore = signal<SouthItemGroups | null>(null);
@@ -137,11 +149,12 @@ class EditSouthItemModalComponent {
   private previousGroupId: string | null = null;
   /**
    * The transformers to attach to Norths when the item is saved (with it, or with its south from edit-south): those chosen
-   * in the North step, and, for an item edited in memory, the ones chosen before
+   * in the Sent to section, and, for an item edited in memory, the ones chosen before
    */
   readonly northTransformers = signal<Array<SouthItemNorthTransformerCommandDTO>>([]);
   private savedNorthTransformers: Array<SouthItemNorthTransformerCommandDTO> = [];
-  readonly norths = viewChild(SouthItemNorthsComponent);
+  /** Whether the history and caching settings show: folded at first, as they rarely change */
+  readonly advancedOpen = signal(false);
 
   /** Not every item passed will have an id, but we still need to check for uniqueness.
    * This ensures that we have a backup identifier for the currently edited item.
@@ -231,24 +244,20 @@ class EditSouthItemModalComponent {
   /** Name of the schedule of the item: its own, or its group's while it has one */
   readonly scanModeName = computed(() => this.scanModes().find(scanMode => scanMode.id === this.formItem().scanModeId)?.name ?? null);
 
-  readonly steps = new ItemModalSteps(ITEM_MODAL_STEPS, step => this.stepControls(step), this.formEvents);
-  /** A new item is saved from the last step, an edited or copied one from any step */
-  readonly canSave = computed(() => this.mode() !== 'create' || this.steps.isLast());
-
   /**
-   * The item as summed up in the Review step. Its history and caching settings are read from the controls, which hold the
-   * group's values while the item is synced with it.
+   * The item as currently edited, summed up to tell what changed. Its history and caching settings are read from the
+   * controls, which hold the group's values while the item is synced with it.
    */
-  readonly reviewSummary = computed(() => {
+  readonly currentSummary = computed(() => {
     this.formEvents();
     return this.summarizeItem();
   });
-  /** The item as it was when opened for edition, to show what changed in the Review step: null for a new item */
+  /** The item as it was when opened for edition, to tell what changed: null for a new item */
   readonly savedSummary = signal<ItemSummary | null>(null);
   /** How many settings changed since the item was saved: null for a new item */
   readonly changeCount = computed(() => {
     const saved = this.savedSummary();
-    return saved ? countItemChanges(this.reviewSummary(), saved) + this.northTransformerChanges() : null;
+    return saved ? countItemChanges(this.currentSummary(), saved) + this.northTransformerChanges() : null;
   });
 
   readonly itemSettingsAttribute = computed(() => {
@@ -272,6 +281,38 @@ class EditSouthItemModalComponent {
    * payloads aren't guaranteed numeric).
    */
   readonly isThresholdAvailable = computed(() => this.isIotFamilySouthType() && this.manifest()?.id !== 'mqtt');
+
+  /** The title of the history and caching settings of the item, null when its connector has none */
+  readonly advancedTitleKey = computed(() => {
+    const history = this.hasHistorianCapabilities();
+    const caching = this.isIotFamilySouthType();
+    if (history && caching) return 'south.edit-item-modal.reading-and-caching';
+    if (history) return 'south.edit-item-modal.reading';
+    return caching ? 'south.edit-item-modal.caching' : null;
+  });
+  /** The history and caching settings of the item in a few words, while they are folded */
+  readonly advancedSummary = computed(() => {
+    this.formEvents();
+    const controls = this.form.controls;
+    const groupName = this.selectedGroupName();
+    if (groupName && controls.syncWithGroup.value) {
+      return this.translateService.instant('south.edit-item-modal.group-settings', { group: groupName });
+    }
+    const parts: Array<string> = [];
+    if (this.hasHistorianCapabilities()) {
+      parts.push(
+        this.translateService.instant('south.groups.reading-summary', {
+          maxReadInterval: controls.maxReadInterval.value ?? '',
+          readDelay: controls.readDelay.value ?? ''
+        })
+      );
+    }
+    const cachingStrategy = CACHING_STRATEGIES.find(strategy => strategy.value === controls.cachingStrategy.value);
+    if (this.isIotFamilySouthType() && cachingStrategy) {
+      parts.push(this.translateService.instant(cachingStrategy.labelKey));
+    }
+    return parts.join(' · ');
+  });
 
   constructor() {
     // threshold/rangeLow/rangeHigh are only meaningful (and only shown, see the template) once
@@ -411,45 +452,24 @@ class EditSouthItemModalComponent {
     this.modal.dismiss();
   }
 
-  /** Pressing Enter in a field submits the form, whether the Save button shows or not */
+  /** Pressing Enter in a field saves the item */
   onEnter(event: Event) {
     if (submitsOnEnter(event)) {
       event.preventDefault();
-      this.submit();
-    }
-  }
-
-  /** Submitting the form (e.g. pressing Enter) saves the item once it can be, and opens the next step before. */
-  submit() {
-    if (this.canSave()) {
       this.save();
-    } else {
-      this.steps.next();
     }
   }
 
   /** @param addAnother true to open the modal again for a new item once this one is saved */
   save(addAnother = false) {
     if (!this.form.valid) {
-      this.steps.showFirstInvalid();
+      this.form.markAllAsTouched();
+      // the errors of the folded settings show once they are unfolded
+      this.advancedOpen.update(open => open || ADVANCED_CONTROLS.some(name => this.form.controls[name].invalid));
       return;
     }
     this.addAnother = addAnother;
     this.modal.close(this.formItem());
-  }
-
-  /** The controls edited in each step: the manifest settings in the Settings step, all the others in the General one. */
-  private stepControls(step: ItemModalStep): Array<AbstractControl> {
-    const { settings, ...generalControls } = this.form.controls;
-    switch (step) {
-      case 'general':
-        return Object.values(generalControls);
-      case 'settings':
-        return [settings];
-      case 'north':
-      case 'review':
-        return [];
-    }
   }
 
   private buildFormItem(): SouthConnectorItemCommandDTO {
@@ -631,7 +651,7 @@ class EditSouthItemModalComponent {
     this.savedSummary.set(this.mode() === 'edit' ? this.summarizeItem() : null);
   }
 
-  /** The item as currently edited, summed up: see `reviewSummary` */
+  /** The item as currently edited, summed up: see `currentSummary` */
   private summarizeItem(): ItemSummary {
     // the history and caching settings are read from the controls, which hold the group's values while the item is synced with it
     const controls = this.form.controls;

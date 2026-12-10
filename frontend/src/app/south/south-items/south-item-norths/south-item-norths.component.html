@@ -1,368 +1,127 @@
-<p
-  class="text-body-secondary small"
-  [translate]="rawEntry() ? 'south.items.norths.test-description' : 'south.items.norths.description'"
-></p>
-@if (loading() && !rawEntry()) {
-  <div class="text-body-secondary" id="norths-loading">
-    <span class="fa-solid fa-spinner fa-spin me-1" aria-hidden="true"></span><span translate="south.items.norths.loading"></span>
+<p class="text-body-secondary small" translate="south.items.norths.test-description"></p>
+<div class="row g-3">
+  <!-- The item raw, then the Norths with the transformer the data of the item goes through -->
+  <div class="col-md-4">
+    <div class="d-flex flex-column gap-2" role="list" [attr.aria-label]="'south.items.norths.list' | translate" id="north-list">
+      <button
+        type="button"
+        role="listitem"
+        class="north-entry"
+        [class.selected]="!selectedRoute()"
+        [attr.aria-current]="!selectedRoute()"
+        id="north-raw"
+        (click)="selectNorth(null)"
+      >
+        <span class="fw-medium d-block" translate="south.items.norths.raw"></span>
+        <span class="d-block mt-1 small text-body-secondary" translate="south.items.norths.raw-description"></span>
+      </button>
+      @for (route of routes(); track route.north.id) {
+        @let selected = route.north.id === selectedNorthId();
+        <button
+          type="button"
+          role="listitem"
+          class="north-entry"
+          [class.selected]="selected"
+          [attr.aria-current]="selected"
+          [id]="'north-' + route.north.id"
+          (click)="selectNorth(route.north.id)"
+        >
+          <span class="d-flex align-items-center gap-2">
+            <span class="fw-medium text-truncate flex-grow-1">{{ route.north.name }}</span>
+            @if (!route.north.enabled) {
+              <span class="badge text-bg-secondary" translate="south.items.norths.disabled"></span>
+            }
+          </span>
+          <span class="d-flex flex-wrap align-items-center gap-1 mt-1 small">
+            @if (route.routing; as routing) {
+              <span class="routing-chip routing-sent">{{ transformerName(routing.transformer.transformer) }}</span>
+              <span class="text-body-secondary">{{ 'south.items.norths.level.' + routing.level | translate }}</span>
+            } @else {
+              <span class="routing-chip routing-dropped" translate="south.items.norths.not-sent"></span>
+            }
+          </span>
+        </button>
+      }
+      @if (loading()) {
+        <div class="small text-body-secondary" id="norths-loading">
+          <span class="fa-solid fa-spinner fa-spin me-1" aria-hidden="true"></span><span translate="south.items.norths.loading"></span>
+        </div>
+      }
+    </div>
   </div>
-} @else if (routes().length === 0 && !rawEntry()) {
-  <div class="alert alert-secondary py-2" id="no-north" role="status" translate="south.items.norths.no-north"></div>
-} @else {
-  <div class="row g-3">
-    <!-- The Norths, with the transformer the data of the item goes through: after the item raw, when it is tested raw too -->
-    <div class="col-md-4">
-      <div class="d-flex flex-column gap-2" role="list" [attr.aria-label]="'south.items.norths.list' | translate" id="north-list">
-        @if (rawEntry()) {
-          <button
-            type="button"
-            role="listitem"
-            class="north-entry"
-            [class.selected]="!selectedRoute()"
-            [attr.aria-current]="!selectedRoute()"
-            id="north-raw"
-            (click)="selectNorth(null)"
-          >
-            <span class="fw-medium d-block" translate="south.items.norths.raw"></span>
-            <span class="d-block mt-1 small text-body-secondary" translate="south.items.norths.raw-description"></span>
-          </button>
+
+  @if (selectedRoute(); as route) {
+    <!-- The selected North: the transformer the data of the item goes through, and the item tested through it -->
+    <div class="col-md-8" id="north-detail">
+      <h6 class="mb-0">{{ route.north.name }}</h6>
+      <div class="small text-body-secondary mb-2">{{ route.north.type | oIBusNorthTypeEnum }}</div>
+      @if (route.routing; as routing) {
+        @let transformer = routing.transformer.transformer;
+        <div class="route-summary" id="route-routing">
+          <span class="d-flex flex-wrap align-items-center gap-2 mb-1">
+            <span class="fa-solid fa-shuffle text-body-secondary" aria-hidden="true"></span>
+            <span class="fw-medium flex-grow-1" id="transformer-name">{{ transformerName(transformer) }}</span>
+            @if (transformer.type === 'custom') {
+              <span class="badge text-bg-secondary" translate="configuration.oibus.manifest.transformers.custom"></span>
+            }
+            <span class="badge bg-body-tertiary text-body border">{{
+              'enums.oibus-output-data-type.' + transformer.outputType | translate
+            }}</span>
+          </span>
+          <small class="d-block text-body-secondary">
+            @if (transformer.type === 'standard') {
+              {{ 'configuration.oibus.manifest.transformers.standard-description.' + transformer.functionName | translate }}
+            } @else if (transformer.description) {
+              {{ transformer.description }}
+            } @else {
+              <span class="fst-italic" translate="configuration.oibus.manifest.transformers.no-description"></span>
+            }
+          </small>
+          <small class="d-block text-body-secondary">{{
+            'south.items.norths.attached-to' | translate: { scope: scopeLabel(routing.level) }
+          }}</small>
+        </div>
+        @if (transformer.manifest.attributes.length > 0) {
+          <oi-oibus-settings-summary
+            class="d-block mt-2"
+            id="routed-options"
+            [settings]="summarizeOptions(transformer, routing.transformer.options)"
+          />
         }
-        @for (route of routes(); track route.north.id) {
-          @let selected = route.north.id === selectedNorthId();
-          <button
-            type="button"
-            role="listitem"
-            class="north-entry"
-            [class.selected]="selected"
-            [attr.aria-current]="selected"
-            [id]="'north-' + route.north.id"
-            (click)="selectNorth(route.north.id)"
-          >
-            <span class="d-flex align-items-center gap-2">
-              <span class="fw-medium text-truncate flex-grow-1">{{ route.north.name }}</span>
-              @if (!route.north.enabled) {
-                <span class="badge text-bg-secondary" translate="south.items.norths.disabled"></span>
-              }
-            </span>
-            <span class="d-flex flex-wrap align-items-center gap-1 mt-1 small">
-              @if (route.attachment) {
-                @let transformer = findTransformer(route.attachment.transformerId);
-                <span class="routing-chip routing-sent">{{
-                  transformer ? transformerName(transformer) : route.attachment.transformerId
-                }}</span>
-                <span class="badge text-bg-primary" translate="south.items.norths.new"></span>
-              } @else if (route.routing; as routing) {
-                <span class="routing-chip routing-sent">{{ transformerName(routing.transformer.transformer) }}</span>
-                <span class="text-body-secondary">{{ 'south.items.norths.level.' + routing.level | translate }}</span>
-              } @else {
-                <span class="routing-chip routing-dropped" translate="south.items.norths.not-sent"></span>
-              }
-            </span>
-          </button>
-        }
-        @if (loading()) {
-          <div class="small text-body-secondary" id="norths-loading">
-            <span class="fa-solid fa-spinner fa-spin me-1" aria-hidden="true"></span><span translate="south.items.norths.loading"></span>
+      } @else {
+        <div class="route-summary text-body-secondary" id="route-not-sent" translate="south.items.norths.not-sent-description"></div>
+      }
+
+      <!-- A new test for each North -->
+      @if (testTransformer(); as transformer) {
+        @for (testedRoute of [route]; track testedRoute.north.id) {
+          <div class="mt-3" id="north-test">
+            <oi-south-item-test
+              type="south"
+              [entityId]="southId()"
+              [item]="item()"
+              [connectorCommand]="connectorCommand()"
+              [manifest]="manifest()"
+              [transformer]="transformer"
+              [showTitle]="false"
+            />
           </div>
         }
-      </div>
+      }
     </div>
-
-    <!-- The selected North: the transformer of the item, the one to attach, and the item tested through it -->
-    @if (selectedRoute(); as route) {
-      <div class="col-md-8" id="north-detail">
-        <h6 class="mb-0">{{ route.north.name }}</h6>
-        <div class="small text-body-secondary mb-2">{{ route.north.type | oIBusNorthTypeEnum }}</div>
-
-        <!-- The transformer the data of the item goes through for this North, before the item is tested through it -->
-        <section id="north-transformer">
-          <h5 class="oi-section-title" translate="south.items.norths.transformer"></h5>
-          @if (draftNorthId() !== route.north.id) {
-            @if (route.attachment; as attachment) {
-              @let transformer = findTransformer(attachment.transformerId);
-              <div class="route-summary" id="route-attachment">
-                @if (transformer) {
-                  <ng-container
-                    [ngTemplateOutlet]="transformerCard"
-                    [ngTemplateOutletContext]="{ $implicit: transformer, scope: scopeLabel(attachment.scope), isNew: true }"
-                  />
-                } @else {
-                  <span class="fw-medium">{{ attachment.transformerId }}</span>
-                }
-                <small class="d-block text-body-secondary" translate="south.items.norths.saved-with-item"></small>
-              </div>
-              @if (transformer && transformer.manifest.attributes.length > 0) {
-                <oi-oibus-settings-summary
-                  class="d-block mt-2"
-                  id="attachment-options"
-                  [settings]="summarizeOptions(transformer, attachment.options)"
-                />
-              }
-              @if (editable()) {
-                <div class="d-flex gap-2 mt-2">
-                  <button type="button" class="btn btn-sm btn-outline-secondary" id="edit-attachment" (click)="startAttachment(route)">
-                    <span class="fa-solid fa-pencil me-1" aria-hidden="true"></span><span translate="common.edit"></span>
-                  </button>
-                  <button type="button" class="btn btn-sm btn-outline-danger" id="remove-attachment" (click)="removeAttachment(route)">
-                    <span class="fa-solid fa-trash-can me-1" aria-hidden="true"></span><span translate="common.delete"></span>
-                  </button>
-                </div>
-              }
-            } @else if (route.routing; as routing) {
-              @let transformer = routing.transformer.transformer;
-              <div class="route-summary" id="route-routing">
-                <ng-container
-                  [ngTemplateOutlet]="transformerCard"
-                  [ngTemplateOutletContext]="{ $implicit: transformer, scope: scopeLabel(routing.level), isNew: false }"
-                />
-              </div>
-              @if (optionsNorthId() === route.north.id) {
-                <!-- The options, tried out right away by the test below: kept for the test only, or applied to the transformer -->
-                <form [formGroup]="optionsForm" id="options-form" class="mt-2" (ngSubmit)="useOptionsForTesting(route)">
-                  <div formGroupName="options">
-                    <oi-oibus-object-form-control
-                      [scanModes]="[]"
-                      [certificates]="[]"
-                      [group]="optionsForm.controls.options"
-                      [objectAttribute]="transformer.manifest"
-                      layout="sections"
-                    />
-                  </div>
-                  <div class="d-flex flex-wrap gap-2">
-                    <button type="submit" class="btn btn-sm btn-outline-primary" id="use-for-testing">
-                      <span class="fa-solid fa-flask me-1" aria-hidden="true"></span>
-                      <span translate="south.items.norths.use-for-testing"></span>
-                    </button>
-                    <button type="button" class="btn btn-sm btn-primary" id="apply-options" (click)="applyOptions(route)">
-                      <span class="fa-solid fa-check me-1" aria-hidden="true"></span>
-                      <span translate="south.items.norths.apply-to-transformer"></span>
-                    </button>
-                    <button
-                      type="button"
-                      class="btn btn-sm btn-cancel"
-                      id="cancel-options"
-                      (click)="cancelOptionsEdit()"
-                      translate="common.cancel"
-                    ></button>
-                  </div>
-                </form>
-              } @else if (transformer.manifest.attributes.length > 0) {
-                @if (routedOptions(); as options) {
-                  @if (options.tested) {
-                    <div
-                      class="alert alert-warning d-flex flex-wrap align-items-center gap-2 py-1 px-2 mt-2 mb-0"
-                      id="test-options"
-                      role="status"
-                    >
-                      <span class="fa-solid fa-flask" aria-hidden="true"></span>
-                      <span class="flex-grow-1" translate="south.items.norths.test-options"></span>
-                      <button type="button" class="btn btn-sm btn-outline-primary" id="apply-test-options" (click)="applyOptions(route)">
-                        <span translate="south.items.norths.apply-to-transformer"></span>
-                      </button>
-                      <button
-                        type="button"
-                        class="btn btn-sm btn-outline-secondary"
-                        id="discard-test-options"
-                        (click)="discardTestOptions(route)"
-                        translate="south.items.norths.discard-test-options"
-                      ></button>
-                    </div>
-                  }
-                  <oi-oibus-settings-summary
-                    class="d-block mt-2"
-                    id="routed-options"
-                    [settings]="options.settings"
-                    [previous]="options.previous"
-                  />
-                }
-                <!-- The view of an item only tests it -->
-                @if (editable()) {
-                  <button
-                    type="button"
-                    class="btn btn-sm btn-outline-secondary mt-2 me-1"
-                    id="edit-options"
-                    (click)="startOptionsEdit(route)"
-                  >
-                    <span class="fa-solid fa-pencil me-1" aria-hidden="true"></span
-                    ><span translate="south.items.norths.edit-options"></span>
-                  </button>
-                }
-              } @else {
-                <div class="small text-body-secondary mt-2" id="no-options" translate="south.items.norths.no-options"></div>
-              }
-            } @else {
-              <div class="route-summary text-body-secondary" id="route-not-sent" translate="south.items.norths.not-sent-description"></div>
-            }
-
-            @if (editable() && !route.attachment && optionsNorthId() !== route.north.id) {
-              @if (route.scopes.length > 0) {
-                <button type="button" class="btn btn-sm btn-outline-primary mt-2" id="start-attachment" (click)="startAttachment(route)">
-                  <span class="fa-solid fa-plus me-1" aria-hidden="true"></span>
-                  <span [translate]="route.routing ? 'south.items.norths.attach-other' : 'south.items.norths.attach'"></span>
-                </button>
-              } @else {
-                <div class="small text-body-secondary mt-2" id="routed-by-item" translate="south.items.norths.routed-by-item"></div>
-              }
-            }
-          } @else {
-            <!-- A transformer to attach: what it applies to, the transformer, and its options -->
-            <form [formGroup]="draftForm" id="attachment-form" class="route-summary" (ngSubmit)="addAttachment()">
-              <div class="form-group">
-                <div class="form-label" id="scope-label" translate="south.items.norths.applies-to"></div>
-                <div role="radiogroup" aria-labelledby="scope-label">
-                  @for (scope of route.scopes; track scope) {
-                    <div class="form-check form-check-inline">
-                      <input class="form-check-input" type="radio" formControlName="scope" [value]="scope" [id]="'scope-' + scope" />
-                      <label class="form-check-label" [for]="'scope-' + scope">{{
-                        'south.items.norths.scope-option.' + scope | translate: { group: item().groupName }
-                      }}</label>
-                    </div>
-                  }
-                </div>
-                @if (draftImpact(); as impact) {
-                  <div class="small text-body-secondary" id="attachment-impact">
-                    {{ 'south.items.norths.impact' | translate: { count: impact } }}
-                  </div>
-                }
-                @if (route.routing) {
-                  <div class="small text-body-secondary" id="attachment-takes-over" translate="south.items.norths.takes-over"></div>
-                }
-              </div>
-
-              <div class="form-label" id="transformer-label" translate="south.items.norths.transformer"></div>
-              @if (route.transformers.length === 0) {
-                <div class="alert alert-warning py-2" id="no-transformer" translate="south.items.norths.no-transformer"></div>
-              } @else {
-                <div class="row row-cols-1 row-cols-lg-2 g-2 mb-2" role="radiogroup" aria-labelledby="transformer-label" id="transformers">
-                  @for (transformer of route.transformers; track transformer.id) {
-                    @let selected = draftTransformer()?.id === transformer.id;
-                    <div class="col">
-                      <button
-                        type="button"
-                        role="radio"
-                        class="transformer-card"
-                        [class.selected]="selected"
-                        [attr.aria-checked]="selected"
-                        [attr.aria-labelledby]="'attach-transformer-name-' + $index"
-                        [attr.aria-describedby]="'attach-transformer-description-' + $index"
-                        (click)="selectTransformer(transformer)"
-                      >
-                        <span class="d-flex align-items-center gap-2 mb-1">
-                          <span
-                            [class]="selected ? 'fa-solid fa-circle-dot text-primary' : 'fa-regular fa-circle text-body-secondary'"
-                            aria-hidden="true"
-                          ></span>
-                          <span class="fw-medium flex-grow-1" [id]="'attach-transformer-name-' + $index">{{
-                            transformerName(transformer)
-                          }}</span>
-                          @if (transformer.type === 'custom') {
-                            <span class="badge text-bg-secondary" translate="configuration.oibus.manifest.transformers.custom"></span>
-                          }
-                        </span>
-                        <small class="d-block text-body-secondary" [id]="'attach-transformer-description-' + $index">
-                          @if (transformer.type === 'standard') {
-                            {{ 'configuration.oibus.manifest.transformers.standard-description.' + transformer.functionName | translate }}
-                          } @else if (transformer.description) {
-                            {{ transformer.description }}
-                          } @else {
-                            <span class="fst-italic" translate="configuration.oibus.manifest.transformers.no-description"></span>
-                          }
-                        </small>
-                      </button>
-                    </div>
-                  }
-                </div>
-                @if (draftForm.controls.transformer.touched && draftForm.controls.transformer.invalid) {
-                  <div class="text-danger small mb-2" id="transformer-required" translate="south.items.norths.transformer-required"></div>
-                }
-              }
-
-              @if (draftTransformer(); as transformer) {
-                @if (transformer.manifest.attributes.length > 0) {
-                  <div formGroupName="options">
-                    <oi-oibus-object-form-control
-                      [scanModes]="[]"
-                      [certificates]="[]"
-                      [group]="draftForm.controls.options"
-                      [objectAttribute]="transformer.manifest"
-                    />
-                  </div>
-                }
-              }
-
-              <div class="d-flex gap-2">
-                <button type="submit" class="btn btn-sm btn-primary" id="add-attachment">
-                  <span class="fa-solid fa-check me-1" aria-hidden="true"></span>
-                  <span [translate]="route.attachment ? 'south.items.norths.update' : 'south.items.norths.add'"></span>
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-sm btn-cancel"
-                  id="cancel-attachment"
-                  (click)="cancelAttachment()"
-                  translate="common.cancel"
-                ></button>
-              </div>
-            </form>
-          }
-        </section>
-
-        <!-- The item tested through the transformer of this North: a new test for each North -->
-        @if (testTransformer(); as transformer) {
-          @for (testedRoute of [route]; track testedRoute.north.id) {
-            <div class="mt-3" id="north-test">
-              <oi-south-item-test
-                type="south"
-                [entityId]="southId()"
-                [item]="item()"
-                [connectorCommand]="connectorCommand()"
-                [manifest]="manifest()"
-                [transformer]="transformer"
-                [showTitle]="!rawEntry()"
-              />
-            </div>
-          }
-        }
-      </div>
-    } @else if (rawEntry()) {
-      <!-- The item tested raw -->
-      <div class="col-md-8" id="raw-test">
-        <h6 class="mb-0" translate="south.items.norths.raw"></h6>
-        <div class="small text-body-secondary mb-2" translate="south.items.norths.raw-description"></div>
-        <oi-south-item-test
-          type="south"
-          [entityId]="southId()"
-          [item]="item()"
-          [connectorCommand]="connectorCommand()"
-          [manifest]="manifest()"
-          [showTitle]="false"
-        />
-      </div>
-    }
-  </div>
-}
-
-<!-- A transformer: its name, what it does, and the items it applies to -->
-<ng-template #transformerCard let-transformer let-scope="scope" let-isNew="isNew">
-  <span class="d-flex flex-wrap align-items-center gap-2 mb-1">
-    <span class="fa-solid fa-shuffle text-body-secondary" aria-hidden="true"></span>
-    <span class="fw-medium flex-grow-1" id="transformer-name">{{ transformerName(transformer) }}</span>
-    @if (isNew) {
-      <span class="badge text-bg-primary" translate="south.items.norths.new"></span>
-    }
-    @if (transformer.type === 'custom') {
-      <span class="badge text-bg-secondary" translate="configuration.oibus.manifest.transformers.custom"></span>
-    }
-    <span class="badge bg-body-tertiary text-body border">{{ 'enums.oibus-output-data-type.' + transformer.outputType | translate }}</span>
-  </span>
-  <small class="d-block text-body-secondary">
-    @if (transformer.type === 'standard') {
-      {{ 'configuration.oibus.manifest.transformers.standard-description.' + transformer.functionName | translate }}
-    } @else if (transformer.description) {
-      {{ transformer.description }}
-    } @else {
-      <span class="fst-italic" translate="configuration.oibus.manifest.transformers.no-description"></span>
-    }
-  </small>
-  <small class="d-block text-body-secondary">{{ 'south.items.norths.attached-to' | translate: { scope } }}</small>
-</ng-template>
+  } @else {
+    <!-- The item tested raw -->
+    <div class="col-md-8" id="raw-test">
+      <h6 class="mb-0" translate="south.items.norths.raw"></h6>
+      <div class="small text-body-secondary mb-2" translate="south.items.norths.raw-description"></div>
+      <oi-south-item-test
+        type="south"
+        [entityId]="southId()"
+        [item]="item()"
+        [connectorCommand]="connectorCommand()"
+        [manifest]="manifest()"
+        [showTitle]="false"
+      />
+    </div>
+  }
+</div>
