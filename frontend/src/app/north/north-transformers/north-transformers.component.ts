@@ -291,9 +291,11 @@ export class NorthTransformersComponent {
       ];
       concat(...requests)
         .pipe(last())
-        .subscribe(() => {
-          this.notificationService.success(successKey);
-          this.inMemoryTransformersWithOptions.emit(this.transformersWithOptions());
+        .subscribe({
+          next: () => this.notificationService.success(successKey),
+          // the page reloads the North, also when a request failed after others were saved: it shows what is saved
+          error: () => this.inMemoryTransformersWithOptions.emit(this.transformersWithOptions()),
+          complete: () => this.inMemoryTransformersWithOptions.emit(this.transformersWithOptions())
         });
       return;
     }

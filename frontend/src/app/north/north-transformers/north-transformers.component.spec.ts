@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 
@@ -297,6 +297,19 @@ describe('NorthTransformersComponent', () => {
       );
       // nothing changed
       expect(tester.emitted).toEqual([]);
+    });
+
+    test('should reload the North when a change fails after others were saved', async () => {
+      const [itemTransformer, , south2Transformer] = northConnector.transformers;
+      northConnectorService.addOrEditTransformer.mockReturnValue(throwError(() => new Error('invalid')));
+      mockSourceModal({ saved: [south2Transformer], removed: [itemTransformer] });
+      const tester = new NorthTransformersComponentTester(northConnector, true);
+
+      await tester.source('South 1').click();
+
+      expect(northConnectorService.removeTransformer).toHaveBeenCalledWith('northId1', 'northTransformerId1');
+      expect(notificationService.success).not.toHaveBeenCalled();
+      expect(tester.emitted).toHaveLength(1);
     });
 
     test('should send a source not sent yet', async () => {

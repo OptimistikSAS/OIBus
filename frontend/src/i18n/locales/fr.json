@@ -1974,7 +1974,8 @@
         "errors": {
           "missing-name": "Le nom du groupe est requis",
           "duplicate-name": "Un groupe nommé \"{{name}}\" existe déjà",
-          "unknown-scan-mode": "La planification \"{{scanMode}}\" n'a pas été trouvée"
+          "unknown-scan-mode": "La planification \"{{scanMode}}\" n'a pas été trouvée",
+          "invalid-number": "« {{value}} » n'est pas un nombre dans la colonne {{column}}"
         }
       }
     },

@@ -19,6 +19,9 @@ export interface GroupImportError {
   messageParams?: Record<string, string>;
 }
 
+/** The columns holding a number of the history settings */
+const NUMBER_COLUMNS = ['startTimeOffset', 'endTimeOffset', 'maxReadInterval', 'readDelay'] as const;
+
 export function groupsToCsv(groups: ReadonlyArray<SouthItemGroup>, scanModes: ReadonlyArray<ScanModeDTO>): string {
   const rows = groups.map(group => ({
     name: group.standardSettings.name,
@@ -70,6 +73,23 @@ export function parseGroupsCsv(
       return;
     }
 
+    // an empty cell takes the default value, a 0 is kept, anything else than a number fails the row
+    const numbers: Partial<Record<(typeof NUMBER_COLUMNS)[number], number>> = {};
+    const invalidColumn = NUMBER_COLUMNS.find(column => {
+      const value = (row[column] ?? '').trim();
+      if (value === '') return false;
+      numbers[column] = Number(value);
+      return !Number.isFinite(numbers[column]);
+    });
+    if (invalidColumn) {
+      errors.push({
+        row: rowNumber,
+        messageKey: 'south.groups.import.errors.invalid-number',
+        messageParams: { column: invalidColumn, value: row[invalidColumn].trim() }
+      });
+      return;
+    }
+
     takenNames.add(name.toLowerCase());
     const recoveryStrategy: SouthHistoryRecoveryStrategy = (row['recoveryStrategy'] || '').trim() === 'newest' ? 'newest' : 'oldest';
     const emptyIntervalStrategy: SouthHistoryEmptyIntervalStrategy =
@@ -78,10 +98,10 @@ export function parseGroupsCsv(
       id: null,
       standardSettings: { name, scanModeId: scanMode.id },
       historySettings: {
-        startTimeOffset: row['startTimeOffset'] ? Number(row['startTimeOffset']) : null,
-        endTimeOffset: row['endTimeOffset'] ? Number(row['endTimeOffset']) : null,
-        maxReadInterval: Number(row['maxReadInterval']) || 3600,
-        readDelay: Number(row['readDelay']) || 200,
+        startTimeOffset: numbers.startTimeOffset ?? null,
+        endTimeOffset: numbers.endTimeOffset ?? null,
+        maxReadInterval: numbers.maxReadInterval ?? 3600,
+        readDelay: numbers.readDelay ?? 200,
         recoveryStrategy,
         emptyIntervalStrategy,
         cachingStrategy: null
