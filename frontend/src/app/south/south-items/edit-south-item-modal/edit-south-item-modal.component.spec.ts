@@ -989,6 +989,17 @@ describe('EditSouthItemModalComponent', () => {
       expect(savedCommand()).toEqual(expect.objectContaining({ name: 'new item', northTransformers: [northTransformer] }));
     });
 
+    test('should highlight the north whose transformer the item is tested through', async () => {
+      const tester = await open('edit');
+      await tester.attachTransformer('North 2');
+
+      await tester.root
+        .getByLabelText('Transformer', { exact: true })
+        .selectOptions(tester.root.getByRole('option', { name: 'North 2 · my transformer 2' }));
+
+      await expect.element(tester.northRow('North 2')).toHaveClass('oi-sent-to-tested');
+    });
+
     test('should count the transformers attached as changes of an edited item', async () => {
       const tester = await open('edit');
 

@@ -151,7 +151,7 @@ describe('SouthItemTestComponent', () => {
     );
   });
 
-  test('should test a south item raw or through the transformer of a north it is sent to, chosen in the panel', async () => {
+  test('should test a south item raw or through the transformer of a north it is sent to, with its options as given', async () => {
     const tester = new SouthItemTestComponentTester({
       transformers: [
         { key: 'northId1', label: 'North 1 · my transformer 1', transformer: northTransformer },
@@ -159,11 +159,13 @@ describe('SouthItemTestComponent', () => {
       ]
     });
 
+    const chosen: Array<string | null> = [];
+    tester.fixture.componentInstance.transformerChosen.subscribe(key => chosen.push(key));
     await expect.element(tester.transformerSelect).toHaveDisplayValue('Raw (no transformer)');
     await tester.transformerSelect.selectOptions('North 2 · my transformer 1');
-    // the options of the transformer of the North, to tweak for the test
-    await expect.element(tester.pipelineTransformer).toMatchTextContent(/^\s*my transformer 1/);
-    await expect.element(tester.optionsSummary).toHaveTextContent('name: other');
+    // tested with the options of the transformer as the caller sets them
+    await expect.element(tester.pipelineTransformer).not.toBeInTheDocument();
+    expect(chosen).toEqual(['northId2']);
     await tester.testButton.click();
 
     expect(southConnectorService.testItem).toHaveBeenCalledWith(
@@ -175,12 +177,28 @@ describe('SouthItemTestComponent', () => {
       { history: undefined, transformer: { transformerId: 'transformerId1', options: { name: 'other' } } }
     );
 
+    // the options of the transformer changed by the caller: the result is outdated, and the test runs with them
+    tester.fixture.componentRef.setInput('transformers', [
+      { key: 'northId1', label: 'North 1 · my transformer 1', transformer: northTransformer },
+      { key: 'northId2', label: 'North 2 · my transformer 1', transformer: { transformer, options: { name: 'changed' } } }
+    ]);
+    await expect.element(tester.outdatedNotice).toBeVisible();
+    await tester.runAgainButton.click();
+    expect(southConnectorService.testItem).toHaveBeenLastCalledWith(
+      'southId1',
+      connectorCommand.type,
+      item.name,
+      connectorCommand.settings,
+      item.settings,
+      { history: undefined, transformer: { transformerId: 'transformerId1', options: { name: 'changed' } } }
+    );
+
     // the North no longer sends the item: back to the raw data
     tester.fixture.componentRef.setInput('transformers', [
       { key: 'northId1', label: 'North 1 · my transformer 1', transformer: northTransformer }
     ]);
     await expect.element(tester.transformerSelect).toHaveDisplayValue('Raw (no transformer)');
-    await expect.element(tester.pipelineTransformer).not.toBeInTheDocument();
+    expect(chosen).toEqual(['northId2', null]);
   });
 
   test('should leave the title to the caller', async () => {
