@@ -16,14 +16,15 @@
 
   @if (!isLoading() && !message() && result()) {
     @if (fileName(); as fileName) {
-      <div id="result-filename" class="small text-body-secondary px-2 py-1 break-anywhere">
+      <div id="result-filename" class="oi-result-pinned small text-body-secondary px-2 py-1 break-anywhere">
         <span class="fa-solid fa-file me-1" aria-hidden="true"></span>{{ fileName }}
       </div>
     }
     @if (displayMode() === 'table') {
       @let page = genericTableView();
       @if (page.totalElements) {
-        <div class="d-flex flex-row-reverse">
+        <!-- the paging stays in place while the table is scrolled sideways -->
+        <div class="oi-result-pinned d-flex flex-row-reverse" id="result-pagination">
           <div [class]="page.totalPages > 1 ? 'ms-2' : ''">
             <oi-pagination [page]="page" [compact]="compact()" (pageChanged)="changePage($event)" />
           </div>

@@ -1780,7 +1780,7 @@
       "updated": "South 连接器项已成功更新",
       "created": "South 连接器项已成功创建",
       "deleted": "South 连接器项已删除",
-      "view-item": "查看项",
+      "view-item": "查看和测试 {{name}}",
       "last-value-error": "获取最新值时出错：{{ error }}",
       "last-value-not-available-in-create-mode": "创建模式下无法查看最新值",
       "view-item-modal": {
@@ -1918,11 +1918,11 @@
         "tested": "测试中",
         "add": "添加"
       },
+      "view": "查看和测试",
       "edit-item": "编辑 {{name}}",
       "item-actions": "操作 — {{name}}",
       "bulk-actions": "对所选项目的操作",
       "menu": {
-        "view": "查看和测试",
         "duplicate": "复制",
         "audit": "审计历史",
         "delete": "删除…"

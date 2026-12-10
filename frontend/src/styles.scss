@@ -836,6 +836,23 @@ val-errors > div {
   }
 }
 
+// A name in a list opening what it names (a page, or a modal): a link, a button reset to look like one
+.oi-name-link {
+  max-width: 100%;
+  padding: 0;
+  font-weight: 500;
+  color: var(--bs-link-color);
+  text-align: start;
+  text-decoration: none;
+  background: none;
+  border: 0;
+
+  &:hover {
+    color: var(--bs-link-hover-color);
+    text-decoration: underline;
+  }
+}
+
 // The test beside an item, in its edit and view modals, kept in view while the item is scrolled
 .oi-item-test-panel {
   position: sticky;

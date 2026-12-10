@@ -111,8 +111,12 @@ export class ItemTableComponent<T extends TableItem> {
   readonly enableSelected = output<void>();
   readonly disableSelected = output<void>();
   readonly deleteSelected = output<void>();
-  /** Emits the item whose row, or edit button, is clicked */
-  readonly open = output<T>();
+  /** Whether an item can be viewed: its name and a button before the edit one view it, else its name edits it */
+  readonly viewable = input(false);
+  /** Emits the item whose edit button, or name when it cannot be viewed, is clicked */
+  readonly edit = output<T>();
+  /** Emits the item whose view button, or name, is clicked */
+  readonly view = output<T>();
   /** Emits the item under the mouse, e.g. for a tooltip showing details of the hovered item */
   readonly itemHover = output<T>();
 

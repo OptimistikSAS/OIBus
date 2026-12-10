@@ -85,6 +85,8 @@ describe('NorthListComponent', () => {
     await expect.element(tester.cell(0, 3)).toHaveTextContent('my file writer');
     await expect.element(tester.cell(1, 1)).toHaveTextContent('North 2');
     await expect.element(tester.row(0).getByRole('link', { name: 'View north connector details' })).toHaveAttribute('href', '/northId1');
+    // the name opens the page too
+    await expect.element(tester.row(0).getByCss('a.oi-name-link')).toHaveAttribute('href', '/northId1');
     await expect.element(tester.pagination).not.toBeInTheDocument();
   });
 

@@ -49,7 +49,9 @@ const buildItem = (name: string, enabled: boolean, group: string, createdAt = '2
       (disableSelected)="disableSelected()"
       (deleteSelected)="deleteSelected()"
       (itemHover)="hovered.set($event)"
-      (open)="edit($event)"
+      [viewable]="viewable()"
+      (view)="view($event)"
+      (edit)="edit($event)"
     >
       <ng-template oiItemTableFilters>
         <button type="button" id="only-group-a" (click)="onlyGroupA()">Only group A</button>
@@ -95,6 +97,8 @@ class HostComponent {
   readonly deleteSelected = vi.fn();
   readonly moveSelected = vi.fn();
   readonly edit = vi.fn();
+  readonly view = vi.fn();
+  readonly viewable = signal(false);
   readonly duplicate = vi.fn();
 
   onlyGroupA() {
@@ -146,16 +150,32 @@ describe('ItemTableComponent', () => {
     expect(tester.headers.elements().map(header => header.textContent!.trim())).toEqual(['', 'Status', 'Name', 'Group', 'Updated', '']);
   });
 
-  test('should open an item from its row or its edit button', async () => {
+  test('should edit an item from its name or its edit button, when it cannot be viewed', async () => {
     await tester.row('item c').getByRole('button', { name: 'Edit item c' }).click();
     expect(tester.host.edit).toHaveBeenCalledExactlyOnceWith(tester.host.items()[2]);
 
-    await tester.row('item b').getByText('item b', { exact: true }).click();
+    await tester.row('item b').getByRole('button', { name: 'item b', exact: true }).click();
     expect(tester.host.edit).toHaveBeenLastCalledWith(tester.host.items()[0]);
+    await expect.element(tester.row('item b').getByRole('button', { name: 'View and test item b' })).not.toBeInTheDocument();
 
-    // selecting an item does not open it
+    // the rest of the row does not open it, nor selecting it
+    await tester.row('item a').getByCss('.group-cell').click();
     await tester.row('item a').getByRole('checkbox').click();
     expect(tester.host.edit).toHaveBeenCalledTimes(2);
+  });
+
+  test('should view an item from its name or its view button, before the edit one', async () => {
+    tester.host.viewable.set(true);
+    const actions = tester.row('item c').getByCss('.oi-actions').getByRole('button');
+
+    await expect.element(actions.nth(0)).toHaveAccessibleName('View and test item c');
+    await expect.element(actions.nth(1)).toHaveAccessibleName('Edit item c');
+    await actions.nth(0).click();
+    expect(tester.host.view).toHaveBeenCalledExactlyOnceWith(tester.host.items()[2]);
+
+    await tester.row('item b').getByRole('button', { name: 'item b', exact: true }).click();
+    expect(tester.host.view).toHaveBeenLastCalledWith(tester.host.items()[0]);
+    expect(tester.host.edit).not.toHaveBeenCalled();
   });
 
   test('should list the other actions of an item in its menu', async () => {

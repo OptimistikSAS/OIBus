@@ -3214,7 +3214,7 @@
       "updated": "South connector item successfully updated",
       "created": "South connector item successfully created",
       "deleted": "South connector item deleted",
-      "view-item": "View item",
+      "view-item": "View and test {{name}}",
       "last-value-error": "Error fetching last value: {{ error }}",
       "last-value-not-available-in-create-mode": "Last value not available in create mode",
       "view-item-modal": {
@@ -3352,11 +3352,11 @@
         "tested": "In the test",
         "add": "Add"
       },
+      "view": "View and test",
       "edit-item": "Edit {{name}}",
       "item-actions": "Actions — {{name}}",
       "bulk-actions": "Actions on the selected items",
       "menu": {
-        "view": "View and test",
         "duplicate": "Duplicate",
         "audit": "Audit history",
         "delete": "Delete…"

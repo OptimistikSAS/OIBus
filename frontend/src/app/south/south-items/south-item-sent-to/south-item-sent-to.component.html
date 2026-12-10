@@ -14,6 +14,8 @@
             <div class="oi-sent-to-north">
               <div class="d-flex align-items-center gap-2">
                 <span class="fw-medium text-truncate">{{ route.north.name }}</span>
+                <!-- the type, muted after the name: a lighter label than parentheses -->
+                <span class="oi-sent-to-type text-nowrap">{{ route.north.type | oIBusNorthTypeEnum }}</span>
                 @if (!route.north.enabled) {
                   <span class="badge text-bg-secondary" translate="south.items.norths.disabled"></span>
                 }

@@ -99,6 +99,8 @@ describe('SouthListComponent', () => {
     await expect.element(tester.row(0)).toMatchTextContent('my folder scanner');
     await expect.element(tester.row(2)).toMatchTextContent('South 3');
     await expect.element(tester.row(0).getByRole('link', { name: 'View south connector details' })).toHaveAttribute('href', '/southId1');
+    // the name opens the page too
+    await expect.element(tester.row(0).getByCss('a.oi-name-link')).toHaveAttribute('href', '/southId1');
   });
 
   test('should edit a connector in the editor, reloading the list once it is saved', async () => {

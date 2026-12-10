@@ -262,7 +262,9 @@
                   (resetExtraFilters)="resetItemExtraFilters()"
                   [sortValue]="itemSortValue"
                   [(selection)]="selectedItems"
-                  (open)="editItem($event)"
+                  [viewable]="true"
+                  (view)="viewItem($event)"
+                  (edit)="editItem($event)"
                   (enableSelected)="enableSelectedItems()"
                   (disableSelected)="disableSelectedItems()"
                   (deleteSelected)="deleteSelectedItems()"
@@ -338,13 +340,6 @@
                     </button>
                   </ng-template>
                   <ng-template [oiItemTableMenu]="items()" let-item>
-                    <button
-                      type="button"
-                      ngbDropdownItem
-                      class="view-south-item"
-                      (click)="viewItem(item)"
-                      translate="south.items.menu.view"
-                    ></button>
                     <button
                       type="button"
                       ngbDropdownItem
