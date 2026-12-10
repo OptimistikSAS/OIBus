@@ -125,6 +125,12 @@
     "resume": "Resume",
     "restart": "Restart",
     "metrics": "Metrics",
+    "activity": {
+      "title": "Activity",
+      "metrics": "Metrics",
+      "history": "History",
+      "logs": "Logs"
+    },
     "filtered-count": "{{shown}} of {{total}}",
     "reset-filters": "Reset filters",
     "section-link": "Link to this section",

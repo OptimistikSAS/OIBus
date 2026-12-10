@@ -18,7 +18,7 @@ import { SouthMetricsComponent } from './south-metrics.component';
 class SouthMetricsComponentTester {
   readonly fixture = TestBed.createComponent(SouthMetricsComponent);
   readonly root = page.elementLocator(this.fixture.nativeElement);
-  readonly title = this.root.getByCss('#title');
+  readonly since = this.root.getByCss('#metrics-since');
   readonly entries = this.root.getByCss('.oi-summary-entry');
   readonly resetButton = this.root.getByRole('button', { name: 'Reset metrics' });
 
@@ -52,7 +52,7 @@ describe('SouthMetricsComponent', () => {
   test('should display the metrics with the given manifest', async () => {
     const tester = new SouthMetricsComponentTester({ manifest: testData.south.manifest });
 
-    await expect.element(tester.title).toHaveTextContent('Metrics');
+    await expect.element(tester.since).toMatchTextContent(/^since /);
     // no last connection, value, file nor run in the fixture
     await expect.element(tester.entries).toHaveLength(2);
     await expect.element(tester.entries.nth(0)).toHaveTextContent('Number of values retrieved11');
@@ -90,11 +90,11 @@ describe('SouthMetricsComponent', () => {
     const tester = new SouthMetricsComponentTester();
 
     await vi.waitFor(() => expect(southConnectorService.getSouthManifest).toHaveBeenCalledWith('folder-scanner'));
-    await expect.element(tester.title).not.toBeInTheDocument();
+    await expect.element(tester.since).not.toBeInTheDocument();
 
     manifest$.next(testData.south.manifest);
 
-    await expect.element(tester.title).toHaveTextContent('Metrics');
+    await expect.element(tester.since).toMatchTextContent(/^since /);
   });
 
   test('should reset the metrics', async () => {

@@ -1,9 +1,9 @@
 import { ClipboardModule } from '@angular/cdk/clipboard';
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, linkedSignal, signal, untracked, viewChild } from '@angular/core';
 import { rxResource, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule, NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { NgbDropdownItem, NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -87,6 +87,8 @@ const ITEM_PARAMS = {
   scanMode: optionalParam(`${ITEM_PARAMS_PREFIX}ScanMode`)
 };
 
+type ActivityTab = 'metrics' | 'metrics-history' | 'logs';
+
 @Component({
   selector: 'oi-south-detail',
   imports: [
@@ -112,7 +114,8 @@ const ITEM_PARAMS = {
     ItemsMenuComponent,
     NgTemplateOutlet,
     AuditInfoComponent,
-    ServerTrustPanelComponent
+    ServerTrustPanelComponent,
+    RouterLink
   ],
   templateUrl: './south-detail.component.html',
   styleUrl: './south-detail.component.scss',
@@ -205,6 +208,18 @@ export class SouthDetailComponent {
     { initialValue: null }
   );
   /** The trust shown on the page (see toDisplayedServerTrust) */
+  /** The tabs of the activity section, each shown by the fragment of the URL (linked to and kept when reloading) */
+  readonly activityTabs: ReadonlyArray<{ fragment: ActivityTab; label: string }> = [
+    { fragment: 'metrics', label: 'common.activity.metrics' },
+    { fragment: 'metrics-history', label: 'common.activity.history' },
+    { fragment: 'logs', label: 'common.activity.logs' }
+  ];
+  private readonly fragment = toSignal(this.route.fragment, { initialValue: null });
+  /** The tab shown: the one of the fragment, else the last one shown (the fragment may name another section) */
+  readonly activityTab = linkedSignal<string | null, ActivityTab>({
+    source: this.fragment,
+    computation: (fragment, previous) => this.activityTabs.find(tab => tab.fragment === fragment)?.fragment ?? previous?.value ?? 'metrics'
+  });
   readonly serverTrust = computed(() => toDisplayedServerTrust(this.polledServerTrust(), this.southConnector()?.enabled ?? false));
 
   // --- Items table: the group (chosen in the groups rail) and scan mode filters are added to the name and status filters of the table ---
