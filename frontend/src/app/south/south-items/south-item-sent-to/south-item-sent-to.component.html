@@ -9,13 +9,18 @@
   } @else {
     <ul class="list-unstyled mb-0" [attr.aria-label]="'south.items.norths.list' | translate">
       @for (route of routes(); track route.north.id) {
-        <li class="oi-sent-to-row">
+        <li class="oi-sent-to-row" [class.oi-sent-to-tested]="testedNorthId() === route.north.id">
           <div class="d-flex align-items-center gap-2">
             <div class="oi-sent-to-north">
               <div class="d-flex align-items-center gap-2">
                 <span class="fw-medium text-truncate">{{ route.north.name }}</span>
                 @if (!route.north.enabled) {
                   <span class="badge text-bg-secondary" translate="south.items.norths.disabled"></span>
+                }
+                @if (testedNorthId() === route.north.id) {
+                  <span class="oi-sent-to-tested-badge" id="tested-north">
+                    <span class="fa-solid fa-flask me-1" aria-hidden="true"></span><span translate="south.items.sent-to.tested"></span>
+                  </span>
                 }
               </div>
               <div class="small text-body-secondary">

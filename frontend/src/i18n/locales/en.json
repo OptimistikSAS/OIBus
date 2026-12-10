@@ -3348,6 +3348,7 @@
         "for": "For",
         "suggested": "{{transformer}} (suggested)",
         "test-through": "{{north}} · {{transformer}}",
+        "tested": "In the test",
         "add": "Add"
       },
       "edit-item": "Edit {{name}}",

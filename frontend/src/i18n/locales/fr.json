@@ -1914,6 +1914,7 @@
         "for": "Pour",
         "suggested": "{{transformer}} (suggéré)",
         "test-through": "{{north}} · {{transformer}}",
+        "tested": "Dans le test",
         "add": "Ajouter"
       },
       "edit-item": "Modifier {{name}}",

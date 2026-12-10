@@ -243,6 +243,18 @@ describe('SouthItemSentToComponent', () => {
     ]);
   });
 
+  test('should highlight the north the item is tested through', async () => {
+    const tester = new SouthItemSentToComponentTester();
+    await expect.element(tester.rows).toHaveLength(2);
+    await expect.element(tester.root.getByCss('.oi-sent-to-tested')).not.toBeInTheDocument();
+
+    tester.fixture.componentRef.setInput('testedNorthId', 'northId2');
+
+    await expect.element(tester.row('North 2')).toHaveClass('oi-sent-to-tested');
+    await expect.element(tester.row('North 2').getByCss('#tested-north')).toHaveTextContent('In the test');
+    await expect.element(tester.row('North 1')).not.toHaveClass('oi-sent-to-tested');
+  });
+
   test('should tell when there is no north', async () => {
     norths = [];
     const tester = new SouthItemSentToComponentTester();

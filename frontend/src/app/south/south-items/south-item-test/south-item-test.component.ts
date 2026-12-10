@@ -9,6 +9,7 @@ import {
   inject,
   input,
   linkedSignal,
+  output,
   signal,
   untracked,
   viewChild
@@ -73,9 +74,9 @@ type TestingSettingsForm = FormGroup<{
 /**
  * Test panel for a South/History item: the item is run, and its raw result shown, then the output of a transformer when
  * there is one. A south item is tested through the transformer given with its options (the one a North sends its data with,
- * shown and edited by the caller) or one of the transformers given to choose from (the ones of the Norths it is sent to),
- * raw without one; a history item through one of the transformers of the history query, picked in the panel. The options of
- * a transformer picked can be tweaked for the test.
+ * shown and edited by the caller) or one of the transformers given to choose from (the ones of the Norths it is sent to,
+ * with their options as set there), raw without one; a history item through one of the transformers of the history query,
+ * picked in the panel, whose options can be tweaked for the test.
  */
 @Component({
   selector: 'oi-south-item-test',
@@ -123,8 +124,10 @@ class SouthItemTestComponent {
   readonly inMemoryTransformers = input<Array<HistoryTransformerDTOWithOptions> | null>(null);
   /** South context only: the transformer the item is tested through, raw when null */
   readonly transformer = input<ItemTestTransformer | null>(null);
-  /** South context only: the transformers to choose from to test the item through, raw by default */
+  /** South context only: the transformers to choose from to test the item through, raw by default, with their options */
   readonly transformers = input<Array<ItemTestTransformerChoice>>([]);
+  /** South context only: the key of the transformer chosen among the ones given, `null` for the raw data */
+  readonly transformerChosen = output<string | null>();
   /** False when the caller titles the test itself */
   readonly showTitle = input(true);
 
@@ -138,6 +141,8 @@ class SouthItemTestComponent {
   readonly isHistory = computed(() => this.type() === 'history-south');
   /** Whether the transformer is picked in the panel: the one of a history item, or one of the ones given for a south item */
   readonly canChooseTransformer = computed(() => this.isHistory() || this.transformers().length > 0);
+  /** Whether the transformer is one of the ones given, tested with its options as given: they are set by the caller */
+  private readonly choosingGivenTransformer = computed(() => !this.isHistory() && this.transformers().length > 0);
 
   /**
    * The last saved transformers of the history query (history context only). While the history query's transformers are
@@ -173,8 +178,13 @@ class SouthItemTestComponent {
     const itemName = this.item().name;
     return toTransformerChoices(historyTransformers.filter(t => t.items.length === 0 || t.items.some(item => item.name === itemName)));
   });
+  /** The transformer currently selected, with its options */
+  private readonly selectedChoice = computed(() => {
+    const key = this.formValue()?.transformerId ?? null;
+    return key === null ? null : (this.transformerChoices().find(choice => choice.key === key) ?? null);
+  });
   /** The transformer currently selected (drives the options form + pipeline display). */
-  readonly selectedTransformer = signal<TransformerDTO | null>(null);
+  readonly selectedTransformer = computed(() => this.selectedChoice()?.transformer ?? null);
 
   /** Latest test result (raw + optional transformed) feeding the pipeline view. */
   readonly testResult = signal<SouthConnectorItemTestResult | null>(null);
@@ -192,7 +202,9 @@ class SouthItemTestComponent {
   private readonly formValue = signal<{ transformerId: string | null; options: Record<string, unknown> } | null>(null);
 
   /** Options currently entered for the test. */
-  readonly currentOptions = computed(() => this.formValue()?.options ?? {});
+  readonly currentOptions = computed(() =>
+    this.choosingGivenTransformer() ? (this.selectedChoice()?.options ?? {}) : (this.formValue()?.options ?? {})
+  );
 
   /** Current options, flattened for the read-only summary shown when not editing. */
   readonly currentOptionEntries = computed(() =>
@@ -280,9 +292,12 @@ class SouthItemTestComponent {
       form.addControl('history', this.fb.group({ dateRange: this.fb.control<DateRange | null>(null, Validators.required) }));
     }
 
-    form.controls.transformerId.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(transformerId => this.onTransformerChange(transformerId));
+    form.controls.transformerId.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(transformerId => {
+      this.onTransformerChange(transformerId);
+      if (this.choosingGivenTransformer()) {
+        this.transformerChosen.emit(transformerId);
+      }
+    });
     form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.updateFormValue(form));
     this.updateFormValue(form);
     this.form.set(form);
@@ -297,7 +312,6 @@ class SouthItemTestComponent {
 
   private onTransformerChange(key: string | null) {
     const choice = this.transformerChoices().find(c => c.key === key) ?? null;
-    this.selectedTransformer.set(choice?.transformer ?? null);
     this.optionsEditMode.set(false);
     // Rebuild the (editable, test-only) options form from the transformer's manifest, pre-filled
     // with the configured options.

@@ -152,6 +152,8 @@ class EditSouthItemModalComponent {
    * in the Sent to section, and, for an item edited in memory, the ones chosen before
    */
   readonly northTransformers = signal<Array<SouthItemNorthTransformerCommandDTO>>([]);
+  /** The North whose transformer the item is tested through, highlighted in where its data goes */
+  readonly testedNorthId = signal<string | null>(null);
   private savedNorthTransformers: Array<SouthItemNorthTransformerCommandDTO> = [];
   /** Whether the history and caching settings show: folded at first, as they rarely change */
   readonly advancedOpen = signal(false);

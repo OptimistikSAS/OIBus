@@ -70,6 +70,8 @@ export class SouthItemSentToComponent {
   readonly items = input<Array<SouthConnectorItemDTO | SouthConnectorItemCommandDTO>>([]);
   /** The transformers to attach along with the item when it is saved, one per North at most */
   readonly attachments = model<Array<SouthItemNorthTransformerCommandDTO>>([]);
+  /** The North whose transformer the item is tested through, highlighted */
+  readonly testedNorthId = input<string | null>(null);
 
   private readonly northsResource = rxResource({ stream: () => loadNorthsWithTypes(this.northConnectorService) });
   private readonly transformersResource = rxResource({

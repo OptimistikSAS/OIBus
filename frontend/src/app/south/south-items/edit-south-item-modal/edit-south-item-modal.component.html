@@ -320,6 +320,7 @@
           [manifest]="manifest"
           [items]="southItems()"
           [(attachments)]="northTransformers"
+          [testedNorthId]="testedNorthId()"
         />
       </div>
 
@@ -333,6 +334,7 @@
             [connectorCommand]="southConnectorCommand()!"
             [manifest]="manifest"
             [transformers]="sentTo.testTransformers()"
+            (transformerChosen)="testedNorthId.set($event)"
           />
         </div>
       </aside>

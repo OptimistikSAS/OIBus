@@ -85,10 +85,10 @@
       }
     </div>
 
-    <!-- The transformer picked + its options, shown as soon as it is picked, independent of whether the settings above are
-         collapsed or a test has even run yet. A south item tested through the transformer given shows it, and edits its
-         options, in its own section above the test. -->
-    @if (canChooseTransformer() ? selectedTransformer() : null; as selected) {
+    <!-- History item: the transformer picked + its options, shown as soon as it is picked, independent of whether the
+         settings above are collapsed or a test has even run yet. A south item is tested through a transformer with its
+         options as the caller shows and sets them (the Norths it is sent to). -->
+    @if (isHistory() ? selectedTransformer() : null; as selected) {
       <div class="pipeline-transformer mt-2">
         <div class="d-flex justify-content-between align-items-start">
           <div class="fw-bold">
