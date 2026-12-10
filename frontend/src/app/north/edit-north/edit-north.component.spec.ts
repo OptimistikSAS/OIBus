@@ -524,10 +524,8 @@ describe('EditNorthComponent', () => {
 
       await expect.element(tester.title).toHaveTextContent('Create File writer north connector');
       expect(northConnectorService.findById).toHaveBeenCalledWith('northId1');
-      await expect.element(tester.name).toHaveValue('North 1');
-      // the duplicated connector's name is already used
-      await tester.goTo('general');
-      await tester.name.fill('North 1 copy');
+      // the copy has its own name
+      await expect.element(tester.name).toHaveValue('North 1 copy');
       await tester.goTo('review');
       // a copy is new: nothing to compare with
       await expect.element(tester.reviewChanges).not.toBeInTheDocument();
@@ -584,9 +582,8 @@ describe('EditNorthComponent', () => {
       await tester.connectorMode('Duplicate existing').click();
       await tester.connectorCard('North 1').click();
       await tester.goTo('general');
-      await expect.element(tester.name).toHaveValue('North 1');
+      await expect.element(tester.name).toHaveValue('North 1 copy');
       expect(northConnectorService.findById).toHaveBeenCalledWith('northId1');
-      await tester.name.fill('North 1 copy');
       await tester.goTo('review');
       await tester.saveButton.click();
 

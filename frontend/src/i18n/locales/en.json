@@ -114,6 +114,8 @@
     "create": "Create",
     "add": "Add",
     "edit": "Edit",
+    "copy-name": "{{ name }} copy",
+    "copy-name-numbered": "{{ name }} copy {{ number }}",
     "cache": "Cache",
     "step-invalid": "(has errors)",
     "step-skipped": "Skipped",
