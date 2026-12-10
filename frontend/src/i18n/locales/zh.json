@@ -1913,6 +1913,7 @@
         "remove-label": "移除发送至 {{north}} 的转换器",
         "for": "适用于",
         "suggested": "{{transformer}}（推荐）",
+        "test-through": "{{north}} · {{transformer}}",
         "add": "添加"
       },
       "edit-item": "编辑 {{name}}",

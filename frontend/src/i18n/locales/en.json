@@ -3347,6 +3347,7 @@
         "remove-label": "Remove the transformer to {{north}}",
         "for": "For",
         "suggested": "{{transformer}} (suggested)",
+        "test-through": "{{north}} · {{transformer}}",
         "add": "Add"
       },
       "edit-item": "Edit {{name}}",

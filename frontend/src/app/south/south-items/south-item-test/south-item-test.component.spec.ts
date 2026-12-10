@@ -16,7 +16,7 @@ import { EngineService } from '../../../services/engine.service';
 import { HistoryQueryService } from '../../../services/history-query.service';
 import { SouthConnectorService } from '../../../services/south-connector.service';
 import { provideCurrentUser } from '../../../shared/current-user-testing';
-import SouthItemTestComponent, { ItemTestTransformer } from './south-item-test.component';
+import SouthItemTestComponent, { ItemTestTransformer, ItemTestTransformerChoice } from './south-item-test.component';
 
 const connectorCommand = testData.south.command;
 const item = testData.south.itemCommand;
@@ -50,6 +50,7 @@ interface TesterOptions {
   manifest?: SouthConnectorManifest;
   inMemoryTransformers?: Array<HistoryTransformerDTOWithOptions> | null;
   transformer?: ItemTestTransformer | null;
+  transformers?: Array<ItemTestTransformerChoice>;
 }
 
 class SouthItemTestComponentTester {
@@ -81,6 +82,7 @@ class SouthItemTestComponentTester {
     this.fixture.componentRef.setInput('manifest', options.manifest ?? manifestWithoutHistory);
     this.fixture.componentRef.setInput('inMemoryTransformers', options.inMemoryTransformers ?? null);
     this.fixture.componentRef.setInput('transformer', options.transformer ?? null);
+    this.fixture.componentRef.setInput('transformers', options.transformers ?? []);
   }
 }
 
@@ -147,6 +149,38 @@ describe('SouthItemTestComponent', () => {
       item.settings,
       { history: undefined, transformer: { transformerId: 'transformerId1', options: { name: 'configured' } } }
     );
+  });
+
+  test('should test a south item raw or through the transformer of a north it is sent to, chosen in the panel', async () => {
+    const tester = new SouthItemTestComponentTester({
+      transformers: [
+        { key: 'northId1', label: 'North 1 · my transformer 1', transformer: northTransformer },
+        { key: 'northId2', label: 'North 2 · my transformer 1', transformer: { transformer, options: { name: 'other' } } }
+      ]
+    });
+
+    await expect.element(tester.transformerSelect).toHaveDisplayValue('Raw (no transformer)');
+    await tester.transformerSelect.selectOptions('North 2 · my transformer 1');
+    // the options of the transformer of the North, to tweak for the test
+    await expect.element(tester.pipelineTransformer).toMatchTextContent(/^\s*my transformer 1/);
+    await expect.element(tester.optionsSummary).toHaveTextContent('name: other');
+    await tester.testButton.click();
+
+    expect(southConnectorService.testItem).toHaveBeenCalledWith(
+      'southId1',
+      connectorCommand.type,
+      item.name,
+      connectorCommand.settings,
+      item.settings,
+      { history: undefined, transformer: { transformerId: 'transformerId1', options: { name: 'other' } } }
+    );
+
+    // the North no longer sends the item: back to the raw data
+    tester.fixture.componentRef.setInput('transformers', [
+      { key: 'northId1', label: 'North 1 · my transformer 1', transformer: northTransformer }
+    ]);
+    await expect.element(tester.transformerSelect).toHaveDisplayValue('Raw (no transformer)');
+    await expect.element(tester.pipelineTransformer).not.toBeInTheDocument();
   });
 
   test('should leave the title to the caller', async () => {
