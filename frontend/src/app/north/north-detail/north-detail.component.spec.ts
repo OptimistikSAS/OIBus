@@ -180,9 +180,11 @@ describe('NorthDetailComponent', () => {
     await expect.element(tester.settings.nth(1)).toHaveTextContent('SMB password–');
     await expect.element(tester.caching.nth(0)).toHaveTextContent('Schedule scanMode1');
     await expect.element(tester.caching.nth(1)).toHaveTextContent('Number of elements 250');
-    // only the trigger conditions and the throttling: the errors and the archive show when editing the connector
+    // the trigger conditions and the throttling first: the errors and the archive show on demand
     await expect.element(tester.root.getByCss('#north-caching')).toMatchTextContent(/Trigger conditions.*Throttling/);
     await expect.element(tester.root.getByCss('#north-caching')).not.toMatchTextContent(/Errors|Archive/);
+    await tester.root.getByCss('#north-caching').getByRole('button', { name: 'Show more' }).click();
+    await expect.element(tester.root.getByCss('#north-caching')).toMatchTextContent(/Errors.*Archive/);
     await expect.element(tester.dataSources).toHaveLength(1);
     await expect.element(tester.metrics).toBeInTheDocument();
     await expect.element(tester.stopButton).toBeInTheDocument();

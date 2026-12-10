@@ -3524,6 +3524,8 @@
     "specific-settings": "Paramètres {{ type }}",
     "caching": {
       "title": "Paramètres du cache",
+      "show-more": "Afficher plus",
+      "show-less": "Afficher moins",
       "trigger": {
         "title": "Conditions de déclenchement",
         "schedule": "Planification",

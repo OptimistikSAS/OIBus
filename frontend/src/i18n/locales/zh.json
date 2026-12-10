@@ -3524,6 +3524,8 @@
     "specific-settings": "{{ type }} 设置",
     "caching": {
       "title": "缓存设置",
+      "show-more": "显示更多",
+      "show-less": "收起",
       "trigger": {
         "title": "触发条件",
         "schedule": "计划",
