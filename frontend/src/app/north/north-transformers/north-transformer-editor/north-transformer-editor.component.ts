@@ -562,21 +562,27 @@ export class NorthTransformerEditorComponent implements OnInit {
     this.step.set('transformer');
   }
 
-  /**
-   * Applies the transformer, or shows what to fix (from the data step, goes to the transformer): whether it was applied. An
-   * edited transformer left unchanged is applied as it was.
-   */
+  /** Submitting the form: from the data step, goes to the transformer; from the transformer step, applies it */
   save(): boolean {
     if (this.step() === 'data') {
       this.next();
       return false;
     }
+    return this.apply();
+  }
+
+  /**
+   * Applies the transformer from any step, or shows what to fix on the step to fix it: whether it was applied. An edited
+   * transformer left unchanged is applied as it was.
+   */
+  apply(): boolean {
     if (!this.checkData()) {
       this.step.set('data');
       return false;
     }
     if (!this.form.valid) {
       this.form.markAllAsTouched();
+      this.step.set('transformer');
       return false;
     }
     const edited = this.existingTransformerWithOptions;
