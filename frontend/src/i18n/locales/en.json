@@ -3360,7 +3360,7 @@
       "bulk-actions": "Actions on the selected items",
       "menu": {
         "duplicate": "Duplicate",
-        "audit": "Audit history",
+        "audit": "Audit trail",
         "delete": "Delete…"
       }
     },
@@ -3784,7 +3784,7 @@
         "choose-label": "Choose the transformer for all the data of {{ name }}",
         "add-exception": "Add an exception to {{ name }}",
         "source-actions": "Other actions on {{ name }}",
-        "audit": "History of {{ name }}",
+        "audit": "Audit trail",
         "remove-default": "Remove {{ name }}, for all the data",
         "stop-sending": "Stop sending this source",
         "kind": {
@@ -3901,8 +3901,8 @@
   "audit": {
     "none": "No audit trail entry found",
     "history-modal": {
-      "title": "Audit history",
-      "loading": "Loading audit history…",
+      "title": "Audit trail",
+      "loading": "Loading the audit trail…",
       "none": "No history found",
       "tooltips": {
         "expand": "Show details",
@@ -4105,7 +4105,7 @@
       "bulk-actions": "Actions on the selected items",
       "menu": {
         "duplicate": "Duplicate",
-        "audit": "Audit history",
+        "audit": "Audit trail",
         "delete": "Delete…"
       }
     },
