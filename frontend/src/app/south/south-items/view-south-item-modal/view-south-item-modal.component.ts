@@ -13,7 +13,8 @@ import { SouthItemLastValue } from '@oibus/shared/domain/south-connector.model';
 import { AuditInfoComponent } from '../../../shared/audit-info/audit-info.component';
 import { DatetimePipe } from '../../../shared/datetime.pipe';
 import { OIBusSettingsSummaryComponent } from '../../../shared/form/oibus-settings-summary/oibus-settings-summary.component';
-import { RoutedSouthItem, SouthItemNorthsComponent } from '../south-item-norths/south-item-norths.component';
+import { SouthItemNorthsComponent } from '../south-item-norths/south-item-norths.component';
+import { RoutedSouthItem } from '../south-item-routes';
 import { getItemSettingsAttribute, summarizeSouthItem, toSouthItemSummaryValues } from '../south-item-summary';
 
 /**

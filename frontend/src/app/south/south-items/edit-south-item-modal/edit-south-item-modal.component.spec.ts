@@ -29,7 +29,6 @@ import { MockModalService, provideModalTesting } from '../../../shared/mock-moda
 import { UnsavedChangesConfirmationService } from '../../../shared/unsaved-changes-confirmation.service';
 import EditWorkflowModalComponent from '../../south-workflows/edit-workflow-modal/edit-workflow-modal.component';
 import { EditSouthItemGroupModalComponent } from '../edit-south-item-group-modal/edit-south-item-group-modal.component';
-import { ITEM_MODAL_STEPS, ItemModalStep } from '../item-modal-steps';
 import { FakeSouthItemGroups, fakeSouthItemGroups } from '../south-item-groups.testing';
 import EditSouthItemModalComponent from './edit-south-item-modal.component';
 
@@ -52,7 +51,7 @@ const southConnectorCommand = testData.south.command;
 const scanModes = testData.scanMode.list;
 const southId = testData.south.list[0].id;
 const [savedItem1, savedItem2] = testData.south.list[0].items;
-// North 2 gets no data of the south: a transformer is attached to it in the North step
+// North 2 gets no data of the south: a transformer is attached to it in the Sent to section
 const northTransformer: SouthItemNorthTransformerCommandDTO = {
   northId: 'northId2',
   scope: 'item',
@@ -71,7 +70,7 @@ class EditSouthItemModalComponentTester {
   readonly enabled = this.root.getByLabelText('Enabled');
   /** The Disabled choice of the status, by its label: its radio button is hidden behind it */
   readonly disable = this.root.getByCss('label[for="item-enabled-disabled"]');
-  readonly syncWithGroup = this.root.getByLabelText('Sync with group');
+  readonly syncWithGroup = this.root.getByLabelText(/^Use the settings of the group/);
   readonly maxReadInterval = this.root.getByLabelText('Max read interval');
   readonly readDelay = this.root.getByLabelText('Read delay');
   readonly startTimeOffset = this.root.getByLabelText('Start time offset');
@@ -91,43 +90,28 @@ class EditSouthItemModalComponentTester {
   readonly cancelButton = this.root.getByCss('.modal-footer').getByRole('button', { name: 'Cancel' });
   readonly createGroupButton = this.root.getByRole('button', { name: 'Create a new group...' });
   readonly mustBeUnique = this.root.getByText('Must be unique');
-  readonly nextButton = this.root.getByRole('button', { name: 'Next' });
-  readonly backButton = this.root.getByRole('button', { name: 'Back' });
   readonly groupScanMode = this.root.getByCss('#group-scan-mode');
-  readonly summary = this.root.getByCss('#item-summary');
+  /** The toggle of the history and caching settings, folded at first */
+  readonly advancedToggle = this.root.getByCss('#advanced-toggle');
+  readonly changeCount = this.root.getByCss('#change-count');
+  readonly runTestButton = this.root.getByCss('#item-test #test-item');
 
-  readonly reviewErrors = this.root.getByCss('#review-errors');
-  readonly reviewChanges = this.root.getByCss('#review-changes');
-
-  /** A setting in the Review step, by its label */
-  reviewedEntry(label: string) {
-    return this.root.getByCss('#step-review .oi-summary-entry').filter({ has: page.getByText(label, { exact: true }) });
+  /** The row of a North in the Sent to section */
+  northRow(northName: string) {
+    return this.root.getByRole('listitem').filter({ hasText: northName });
   }
 
-  /** The value of a setting in the Review step, by its label */
-  reviewed(label: string) {
-    return this.reviewedEntry(label).getByRole('definition');
-  }
-  readonly runTestButton = this.root.getByCss('#step-settings-test #test-item');
-  readonly northTransformersSummary = this.root.getByCss('#north-transformers-summary');
-
-  /** Attaches "my transformer 2" to a North, in the North step */
+  /** Sends the item to a North through "my transformer 2", from the Sent to section */
   async attachTransformer(northName: string, scope = 'This item') {
-    await this.step('north').click();
-    await this.root.getByRole('listitem').filter({ hasText: northName }).click();
-    await this.root.getByRole('button', { name: 'Attach a transformer' }).click();
+    await this.root.getByRole('button', { name: `Send the item to ${northName}` }).click();
     await this.root.getByRole('radio', { name: scope }).click();
-    await this.root.getByRole('radio', { name: /^my transformer 2/ }).click();
-    await this.root.getByRole('button', { name: 'Attach', exact: true }).click();
+    await this.root
+      .getByLabelText('Transformer', { exact: true })
+      .selectOptions(this.root.getByRole('option', { name: /^my transformer 2/ }));
+    await this.root.getByRole('button', { name: 'Add', exact: true }).click();
   }
 
-  step(step: ItemModalStep) {
-    return this.root.getByCss(`#modal-step-${step}`);
-  }
-
-  /** Saves from the last step, where a new item is saved */
   async save() {
-    await this.step('review').click();
     await this.saveButton.click();
   }
 
@@ -197,11 +181,11 @@ describe('EditSouthItemModalComponent', () => {
     previousItem?: SouthConnectorItemCommandDTO;
     /** The item a new one starts from, e.g. the one the tables of a database give */
     prefill?: SouthConnectorItemCommandDTO;
-    /** The step to open: the name & schedule one by default, where most of the item is edited */
-    step?: ItemModalStep;
+    /** False to keep the history and caching settings folded, as they are at first */
+    unfold?: boolean;
   }
 
-  /** Opens the modal like its openers do: for creation, or for edition / copy of `item`, on the given step. */
+  /** Opens the modal like its openers do: for creation, or for edition / copy of `item`, its folded settings unfolded by default. */
   async function open(mode: 'create' | 'edit' | 'copy', options: OpenOptions = {}) {
     const {
       item = savedItem1,
@@ -211,7 +195,7 @@ describe('EditSouthItemModalComponent', () => {
       directSave = true,
       previousItem = null,
       prefill = null,
-      step = 'general'
+      unfold = true
     } = options;
     const tester = new EditSouthItemModalComponentTester();
     const component = tester.fixture.componentInstance;
@@ -227,8 +211,8 @@ describe('EditSouthItemModalComponent', () => {
         component.prepareForCopy(itemList, scanModes, [], groups, itemManifest, item, southId, southConnectorCommand);
         break;
     }
-    if (step !== ITEM_MODAL_STEPS[0]) {
-      await tester.step(step).click();
+    if (unfold && component.advancedTitleKey()) {
+      await tester.advancedToggle.click();
     }
     return tester;
   }
@@ -241,7 +225,6 @@ describe('EditSouthItemModalComponent', () => {
     const tester = await open('edit');
 
     await expect.element(tester.title).toHaveTextContent('Edit item');
-    await expect.element(tester.root.getByRole('heading', { level: 5, name: 'Name & schedule' })).toBeInTheDocument();
     await expect.element(tester.name).toHaveValue(savedItem1.name);
     await expect.element(tester.scanMode).toHaveTextContent(scanModes[0].name);
     await expect.element(tester.enabled).toBeChecked();
@@ -359,38 +342,32 @@ describe('EditSouthItemModalComponent', () => {
     expect(savedCommand()).toEqual(expect.objectContaining({ id: '', name: `${savedItem1.name}-copy`, description: 'Reactor inlet' }));
   });
 
-  test('should not save an invalid item, and show the step to fix', async () => {
+  test('should not save an invalid item, and show what to fix', async () => {
     const tester = await open('create');
 
     await tester.save();
 
     expect(activeModal.close).not.toHaveBeenCalled();
-    await expect.element(tester.step('general')).toHaveAttribute('aria-current', 'step');
-    await expect.element(tester.step('general')).toHaveClass('modal-step-invalid');
-    await expect.element(tester.step('settings')).not.toHaveClass('modal-step-invalid');
-
-    await tester.name.fill('new item');
-    await chooseSelectOrCreateEntry(tester.scanMode, scanModes[0].name);
-    await expect.element(tester.step('general')).not.toHaveClass('modal-step-invalid');
+    await expect.element(tester.root.getByText('This field is required').first()).toBeVisible();
   });
 
-  describe('steps', () => {
-    test('should open the next step when pressing Enter in a field of a new item', async () => {
+  describe('one page', () => {
+    test('should save a new item when pressing Enter in a field, once it is valid', async () => {
       const tester = await open('create');
       await chooseSelectOrCreateEntry(tester.scanMode, scanModes[0].name);
 
-      // not from a radio button, nor before the step is valid
+      // not from a radio button, nor before the item is valid
       await tester.disable.click();
       await userEvent.keyboard('{Enter}');
       await tester.name.click();
       await userEvent.keyboard('{Enter}');
-      await expect.element(tester.step('general')).toHaveAttribute('aria-current', 'step');
+      expect(activeModal.close).not.toHaveBeenCalled();
 
       await tester.name.fill('new item');
       await userEvent.keyboard('{Enter}');
 
-      await expect.element(tester.step('north')).toHaveAttribute('aria-current', 'step');
-      expect(activeModal.close).not.toHaveBeenCalled();
+      expect(activeModal.close).toHaveBeenCalledTimes(1);
+      expect(savedCommand()).toEqual(expect.objectContaining({ name: 'new item', enabled: false }));
     });
 
     test('should save an edited item once when pressing Enter in a field', async () => {
@@ -403,114 +380,69 @@ describe('EditSouthItemModalComponent', () => {
       expect(savedCommand()).toEqual(expect.objectContaining({ name: 'renamed' }));
     });
 
-    test('should only open the next step once the current one is valid', async () => {
-      const tester = await open('create', { step: 'settings' });
-      // the settings come first, tested right where they are edited
-      await expect.element(tester.step('settings')).toHaveAttribute('aria-current', 'step');
+    test('should show the item, where its data goes, and its test on one page', async () => {
+      const tester = await open('create');
+
+      await expect.element(tester.name).toBeVisible();
+      await expect.element(tester.root.getByRole('heading', { level: 5, name: 'Sent to' })).toBeVisible();
       await expect.element(tester.runTestButton).toBeVisible();
-      await expect.element(tester.saveButton).not.toBeInTheDocument();
-      await expect.element(tester.backButton).not.toBeInTheDocument();
-
-      await tester.nextButton.click();
-      await expect.element(tester.step('general')).toHaveAttribute('aria-current', 'step');
-      await expect.element(tester.runTestButton).not.toBeVisible();
-      await tester.nextButton.click();
-      await expect.element(tester.step('general')).toHaveAttribute('aria-current', 'step');
-      await expect.element(tester.step('general')).toHaveClass('modal-step-invalid');
-      await expect.element(tester.root.getByText('This field is required').first()).toBeInTheDocument();
-
-      await tester.name.fill('new item');
-      await chooseSelectOrCreateEntry(tester.scanMode, scanModes[0].name);
-      await tester.nextButton.click();
-      // where the data of the item goes, once its group is chosen
-      await expect.element(tester.step('north')).toHaveAttribute('aria-current', 'step');
-      await expect.element(tester.root.getByRole('listitem')).toHaveLength(2);
-      await tester.nextButton.click();
-      await expect.element(tester.step('review')).toHaveAttribute('aria-current', 'step');
-      await expect.element(tester.nextButton).not.toBeInTheDocument();
-      await expect.element(tester.saveButton).toBeInTheDocument();
-
-      await tester.backButton.click();
-      await expect.element(tester.step('north')).toHaveAttribute('aria-current', 'step');
+      await expect.element(tester.saveButton).toBeVisible();
     });
 
-    test('should save an edited item from any step', async () => {
-      const tester = await open('edit');
+    test('should fold the history settings, summed up', async () => {
+      const tester = await open('edit', { unfold: false });
 
-      await expect.element(tester.saveButton).toBeInTheDocument();
-      await tester.step('settings').click();
+      await expect.element(tester.advancedToggle).toHaveTextContent('Reading settingsUp to 3600 s per query, 200 ms delay');
+      await expect.element(tester.advancedToggle).toHaveAttribute('aria-expanded', 'false');
+      await expect.element(tester.maxReadInterval).not.toBeVisible();
+
+      await tester.advancedToggle.click();
+
+      await expect.element(tester.advancedToggle).toHaveTextContent('Reading settings');
+      await expect.element(tester.maxReadInterval).toBeVisible();
+    });
+
+    test('should sum up the settings of the group the item uses', async () => {
+      const item: SouthConnectorItemDTO = { ...savedItem1, group: groupA, syncWithGroup: true };
+      const tester = await open('edit', { item, unfold: false });
+
+      await expect.element(tester.advancedToggle).toHaveTextContent('Reading settingsSettings of the group GroupA');
+    });
+
+    test('should sum up the caching strategy of an IoT connector', async () => {
+      const item: SouthConnectorItemDTO = { ...savedItem1, cachingStrategy: 'threshold', thresholdType: 'absolute', threshold: 5 };
+      const tester = await open('edit', { item, itemManifest: opcuaManifest, unfold: false });
+
+      await expect.element(tester.advancedToggle).toMatchTextContent(/^Reading and caching.*· Threshold$/);
+    });
+
+    test('should unfold the folded settings to show their errors', async () => {
+      const tester = await open('edit', { unfold: false });
+      tester.fixture.componentInstance.form.controls.maxReadInterval.setValue(-1);
+
       await tester.saveButton.click();
 
-      expect(savedCommand()).toEqual(expect.objectContaining({ id: savedItem1.id }));
+      expect(activeModal.close).not.toHaveBeenCalled();
+      await expect.element(tester.advancedToggle).toHaveAttribute('aria-expanded', 'true');
+      await expect.element(tester.maxReadInterval).toBeVisible();
     });
 
-    test('should sum the item up on the last step', async () => {
-      const item: SouthConnectorItemDTO = { ...savedItem1, group: groupA, syncWithGroup: true, enabled: false };
-      const tester = await open('edit', { item });
-
-      await tester.step('review').click();
-
-      const values = tester.summary.getByRole('definition');
-      await expect.element(values.nth(0)).toHaveTextContent(savedItem1.name);
-      await expect.element(tester.reviewed('Description')).toBeInTheDocument();
-      await expect.element(values.nth(2)).toHaveTextContent('Disabled');
-      await expect.element(values.nth(3)).toHaveTextContent('GroupA');
-      await expect.element(values.nth(4)).toHaveTextContent(scanModes[0].name);
-      // the history settings that apply: the group's ones, since the item is synced with it
-      await expect.element(tester.reviewed('Sync with group')).toHaveTextContent('Yes');
-      await expect.element(tester.reviewed('Max read interval')).toHaveTextContent('60 s');
-      await expect.element(tester.reviewed('Recovery strategy')).toHaveTextContent('From newest to oldest');
-      await expect.element(tester.reviewed('When no data is found')).toHaveTextContent('Skip this period next time');
-      // the connector specific settings
-      await expect.element(tester.root.getByCss('#settings-summary')).toBeInTheDocument();
-    });
-
-    test('should sum the caching strategy up for an IoT connector', async () => {
-      const item: SouthConnectorItemDTO = { ...savedItem1, cachingStrategy: 'threshold', thresholdType: 'absolute', threshold: 5 };
-      const tester = await open('edit', { item, itemManifest: opcuaManifest });
-
-      await tester.step('review').click();
-
-      await expect.element(tester.reviewed('Caching strategy')).toHaveTextContent('Threshold');
-      await expect.element(tester.reviewed('Threshold type')).toHaveTextContent('Absolute');
-    });
-
-    test('should show what changed since the edited item was saved', async () => {
+    test('should count what changed since the edited item was saved', async () => {
       const tester = await open('edit');
-      await tester.step('review').click();
-      await expect.element(tester.reviewChanges).toHaveTextContent('No change since the item was saved');
+      await expect.element(tester.changeCount).not.toBeInTheDocument();
 
-      await tester.step('general').click();
       await tester.name.fill('renamed');
       await tester.maxReadInterval.fill('60');
-      await tester.step('review').click();
 
-      await expect.element(tester.reviewChanges).toHaveTextContent('Settings changed since the item was saved: 2');
-      await expect.element(tester.reviewedEntry('Name')).toHaveClass('oi-summary-changed');
-      await expect.element(tester.reviewed('Name')).toHaveTextContent(`renamed Was ${savedItem1.name}`);
-      await expect.element(tester.reviewed('Max read interval')).toHaveTextContent('60 s Was 3600 s');
-      await expect.element(tester.reviewedEntry('Read delay')).not.toHaveClass('oi-summary-changed');
+      await expect.element(tester.changeCount).toHaveTextContent('2 change(s) since the item was saved');
     });
 
     test('should not compare a new item with anything', async () => {
       const tester = await open('copy', { itemList: [] });
 
-      await tester.step('review').click();
+      await tester.name.fill('renamed');
 
-      await expect.element(tester.reviewed('Name')).toHaveTextContent(`${savedItem1.name}-copy`);
-      await expect.element(tester.reviewChanges).not.toBeInTheDocument();
-      await expect.element(tester.reviewedEntry('Name')).not.toHaveClass('oi-summary-changed');
-    });
-
-    test('should list the steps to fix, and open them', async () => {
-      const tester = await open('create');
-
-      await tester.step('review').click();
-
-      await expect.element(tester.reviewErrors.getByText('Fix these steps before saving:')).toBeInTheDocument();
-      await expect.element(tester.reviewedEntry('Name')).toHaveClass('oi-summary-invalid');
-      await tester.reviewErrors.getByRole('button', { name: 'Name & schedule' }).click();
-      await expect.element(tester.step('general')).toHaveAttribute('aria-current', 'step');
+      await expect.element(tester.changeCount).not.toBeInTheDocument();
     });
   });
 
@@ -682,7 +614,6 @@ describe('EditSouthItemModalComponent', () => {
       expect(groups.save).toHaveBeenCalledWith({ mode: 'create', group: command });
       await expect.element(tester.groupToggle).toHaveTextContent('GroupC');
       await expect.element(tester.syncWithGroup).toBeChecked();
-      await tester.step('review').click();
       await expect.element(tester.okButton).toBeInTheDocument();
     });
 
@@ -846,7 +777,6 @@ describe('EditSouthItemModalComponent', () => {
 
       await expect.element(tester.name).toHaveValue('measures_tags');
       await chooseSelectOrCreateEntry(tester.scanMode, scanModes[1].name);
-      await tester.step('review').click();
       await tester.saveButton.click();
 
       expect(savedCommand()).toEqual(expect.objectContaining({ name: 'measures_tags', scanModeId: scanModes[1].id }));
@@ -856,12 +786,14 @@ describe('EditSouthItemModalComponent', () => {
       const prefill: SouthConnectorItemCommandDTO = { ...testData.south.itemCommand, id: '', name: savedItem2.name };
       const tester = await open('create', { prefill, itemList: [savedItem1, savedItem2] });
 
-      await tester.step('review').click();
-      await expect.element(tester.root.getByCss('#review-errors')).toBeInTheDocument();
+      await tester.save();
+
+      expect(activeModal.close).not.toHaveBeenCalled();
+      await expect.element(tester.mustBeUnique).toBeVisible();
     });
 
     test('should offer to browse the tables of a database from the settings, nothing more', async () => {
-      const tester = await open('create', { itemManifest: databaseManifest, step: 'settings' });
+      const tester = await open('create', { itemManifest: databaseManifest });
       const wizard = createMock(EditWorkflowModalComponent);
       TestBed.inject(MockModalService).mockDismissedModal(wizard);
 
@@ -898,28 +830,23 @@ describe('EditSouthItemModalComponent', () => {
     });
 
     test('should not offer to browse the tables of a connector that is not a database, or cannot be explored', async () => {
-      const iot = await open('create', { itemManifest: { ...manifest, explore: true, discovery: { kind: 'tree' } }, step: 'settings' });
+      const iot = await open('create', { itemManifest: { ...manifest, explore: true, discovery: { kind: 'tree' } } });
       await expect.element(iot.root.getByCss('#browse-tables')).not.toBeInTheDocument();
 
-      const notExplorable = await open('create', { itemManifest: { ...databaseManifest, explore: false }, step: 'settings' });
+      const notExplorable = await open('create', { itemManifest: { ...databaseManifest, explore: false } });
       await expect.element(notExplorable.root.getByCss('#browse-tables')).not.toBeInTheDocument();
     });
   });
 
   describe('save and add another', () => {
-    test('should only be offered on the last step of a new item', async () => {
+    test('should be offered for a new item', async () => {
       const tester = await open('create');
-      await expect.element(tester.nextButton).toBeInTheDocument();
-      await expect.element(tester.saveAndAddAnotherButton).not.toBeInTheDocument();
-
-      await tester.step('review').click();
 
       await expect.element(tester.saveAndAddAnotherButton).toBeInTheDocument();
     });
 
     test.each(['edit' as const, 'copy' as const])('should not be offered in %s mode', async mode => {
       const tester = await open(mode);
-      await tester.step('review').click();
 
       await expect.element(tester.saveButton).toBeInTheDocument();
       await expect.element(tester.saveAndAddAnotherButton).not.toBeInTheDocument();
@@ -929,7 +856,6 @@ describe('EditSouthItemModalComponent', () => {
       const tester = await open('create');
       await tester.name.fill('new item');
       await chooseSelectOrCreateEntry(tester.scanMode, scanModes[1].name);
-      await tester.step('review').click();
 
       await tester.saveAndAddAnotherButton.click();
 
@@ -941,7 +867,6 @@ describe('EditSouthItemModalComponent', () => {
       const tester = await open('create');
       await chooseSelectOrCreateEntry(tester.scanMode, scanModes[1].name);
       // an invalid attempt first, without a name: the main action must not reuse it
-      await tester.step('review').click();
       await tester.saveAndAddAnotherButton.click();
       expect(activeModal.close).not.toHaveBeenCalled();
 
@@ -956,7 +881,6 @@ describe('EditSouthItemModalComponent', () => {
       const tester = await open('create', { directSave: false });
       await tester.name.fill('new item');
       await chooseSelectOrCreateEntry(tester.scanMode, scanModes[1].name);
-      await tester.step('review').click();
       await expect.element(tester.okButton).toBeInTheDocument();
 
       await tester.okAndAddAnotherButton.click();
@@ -979,11 +903,9 @@ describe('EditSouthItemModalComponent', () => {
         cachingStrategy: 'onChange',
         maxCachingInterval: 1000
       };
-      const tester = await open('create', { itemManifest: opcuaManifest, previousItem, itemList: [previousItem], step: 'settings' });
+      const tester = await open('create', { itemManifest: opcuaManifest, previousItem, itemList: [previousItem] });
 
-      // a fresh item, from the first step
-      await expect.element(tester.step('settings')).toHaveAttribute('aria-current', 'step');
-      await tester.step('general').click();
+      // a fresh item
       await expect.element(tester.name).toHaveValue('');
       await expect.element(tester.scanMode).toHaveTextContent(scanModes[1].name);
       await expect.element(tester.enabled).not.toBeChecked();
@@ -1049,15 +971,16 @@ describe('EditSouthItemModalComponent', () => {
   });
 
   describe('north transformers', () => {
-    test('should save the transformers attached in the North step with the item', async () => {
+    test('should save the transformers attached in the Sent to section with the item', async () => {
       const tester = await open('create');
       await tester.name.fill('new item');
       await chooseSelectOrCreateEntry(tester.scanMode, scanModes[0].name);
 
       await tester.attachTransformer('North 2');
-      await tester.step('review').click();
 
-      await expect.element(tester.northTransformersSummary).toMatchTextContent(/North 2\s*my transformer 2 · this item/);
+      await expect
+        .element(tester.northRow('North 2'))
+        .toMatchTextContent(/Through my transformer 2, attached to this item\s*Added with this item/);
       await tester.saveButton.click();
       expect(savedCommand()).toEqual(expect.objectContaining({ name: 'new item', northTransformers: [northTransformer] }));
     });
@@ -1066,9 +989,8 @@ describe('EditSouthItemModalComponent', () => {
       const tester = await open('edit');
 
       await tester.attachTransformer('North 2');
-      await tester.step('review').click();
 
-      await expect.element(tester.reviewChanges).toHaveTextContent('Settings changed since the item was saved: 1');
+      await expect.element(tester.changeCount).toHaveTextContent('1 change(s) since the item was saved');
     });
 
     test('should ask for confirmation before dismissing once a transformer is attached', async () => {
@@ -1099,7 +1021,6 @@ describe('EditSouthItemModalComponent', () => {
       await tester.selectGroup('GroupA');
       await tester.attachTransformer('North 2', 'Its group (GroupA)');
 
-      await tester.step('general').click();
       await tester.selectGroup('None');
       await tester.save();
 
