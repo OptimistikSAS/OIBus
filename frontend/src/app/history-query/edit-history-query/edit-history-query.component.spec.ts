@@ -73,7 +73,7 @@ class EditHistoryQueryComponentTester {
   readonly description = this.root.getByLabelText('Description', { exact: true });
   readonly schedule = this.root.getByLabelText('Schedule');
   readonly nextButton = this.root.getByRole('button', { name: 'Next' });
-  readonly addTransformerButton = this.root.getByRole('button', { name: 'Add a transformer' });
+  readonly addTransformerButton = this.root.getByRole('button', { name: 'Add a transformer for some items' });
 
   /** The card of a connector type in the connectors step, by the name it starts with */
   connectorType(side: 'south' | 'north', name: string) {
@@ -573,7 +573,7 @@ describe('EditHistoryQueryComponent', () => {
       await tester.deleteAllButton.click();
       expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'history-query.items.confirm-delete-all', danger: true });
       await expect.element(tester.items).not.toBeInTheDocument();
-      await expect.element(tester.root.getByText('No History query items')).toBeInTheDocument();
+      await expect.element(tester.root.getByText('No item yet')).toBeInTheDocument();
       await expect.element(tester.deleteAllButton).toBeDisabled();
     });
 

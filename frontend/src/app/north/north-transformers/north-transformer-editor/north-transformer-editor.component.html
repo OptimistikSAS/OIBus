@@ -65,7 +65,8 @@
                     <small class="d-block text-body-secondary" translate="north.transformers.modal.scope.all-items-description"></small>
                   </span>
                 </button>
-                @if (selectionType() === 'all') {
+                <!-- the items of a history query are not left out of its transformers -->
+                @if (selectionType() === 'all' && !history()) {
                   <ng-container [ngTemplateOutlet]="leaveOut" />
                 }
               </div>
@@ -132,7 +133,7 @@
                   <oi-item-checklist
                     [items]="southConnector.items"
                     [groups]="southConnector.groups"
-                    [scanModes]="scanModes()"
+                    [scanModes]="history() ? [] : scanModes()"
                     countKey="configuration.oibus.manifest.transformers.selected-count"
                     [selection]="selectedItems()"
                     (selectionChange)="setSelectedItems($event)"
@@ -391,7 +392,7 @@
         <oi-item-checklist
           [items]="leaveOutCandidates()"
           [groups]="southConnector.groups"
-          [scanModes]="scanModes()"
+          [scanModes]="history() ? [] : scanModes()"
           countKey="configuration.oibus.manifest.transformers.left-out-count"
           [selection]="selectedItems()"
           (selectionChange)="setSelectedItems($event)"

@@ -403,7 +403,6 @@
         <!-- 3. Transformers, applied to the items -->
         <section [hidden]="steps.current() !== 'transformers'">
           <oi-history-query-transformers
-            layout="section"
             [scanModes]="scanModes()"
             [certificates]="certificates()"
             [northManifest]="northManifest()!"

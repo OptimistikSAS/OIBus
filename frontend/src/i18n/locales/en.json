@@ -4032,31 +4032,21 @@
     "modal": {
       "create-details": "Copy existing connectors to go straight to the review, or set up new ones step by step."
     },
-    "north": {
-      "specific-settings": "{{ type }} settings"
-    },
     "south": {
       "specific-settings": "{{ type }} settings"
     },
     "transformers": {
-      "title": "Transform payloads",
-      "input-type": "Source type",
-      "output-type": "Destination type",
+      "title": "Transformers",
       "transformer": "Transformer",
-      "add": "Add a transformer",
-      "none": "No transformer",
-      "choose-transformer-modal": {
-        "title": "Choose how to handle payloads"
-      },
-      "added": "Transformer added",
-      "edited": "Transformer options edited",
+      "none": "Nothing sent to the North",
       "confirm-deletion": "Are you sure you want to delete this transformer from this History query?",
       "removed": "Transformer removed",
-      "tooltips": {
-        "edit": "Edit transformer",
-        "delete": "Delete transformer",
-        "audit": "View transformer audit history"
-      }
+      "rules": "Transformers of the history query",
+      "this-history-query": "This history query",
+      "none-description": "None of the data of the history query reaches its North yet: choose a transformer for its items.",
+      "add-for-all-items": "Choose a transformer for all the items",
+      "add-exception": "Add a transformer for some items",
+      "saved": "Transformers saved"
     },
     "items": {
       "title": "Items",
@@ -4071,7 +4061,8 @@
       "delete-all": "Delete all",
       "add": "Add",
       "edit": "Edit",
-      "none": "No History query items",
+      "none": "No item yet",
+      "add-first": "Add an item",
       "scan-mode": "Schedule",
       "export": "Export items",
       "import": "Import items",
@@ -4208,7 +4199,12 @@
       "confirm-connectors-change": "Changing the connectors starts the history query over: its settings, items and transformers will be those of the new connectors. Continue?"
     },
     "item-count": "Items",
-    "item-count-tooltip": "{{enabled}} enabled items out of {{total}}"
+    "item-count-tooltip": "{{enabled}} enabled items out of {{total}}",
+    "detail": {
+      "south": "South",
+      "north": "North",
+      "settings": "Settings"
+    }
   },
   "explore-cache": {
     "title": "Cache of {{ name }}",

@@ -118,14 +118,13 @@
             @default never(tab);
           }
         </oi-activity-section>
-        <!-- South specific settings -->
+        <!-- The South side: its settings and its items -->
+        <h2 class="side-title" id="south-side-title">
+          <span class="side-name" translate="history-query.detail.south"></span> · {{ southManifest()!.id | oIBusSouthTypeEnum }}
+        </h2>
         <section class="oi-panel">
           <div class="oi-section-title">
-            <h5
-              translate="history-query.south.specific-settings"
-              [translateParams]="{ type: southManifest()!.id | oIBusSouthTypeEnum }"
-              id="south-specific-settings-title"
-            ></h5>
+            <h5 translate="history-query.detail.settings" id="south-specific-settings-title"></h5>
             <button
               translate="south.test-connection.button"
               type="button"
@@ -195,6 +194,19 @@
                   }
                 }
               </ng-template>
+              <!-- No item yet: exploring the South to find them, or adding one -->
+              <ng-template oiItemTableEmpty>
+                @if (southManifest()!.explore) {
+                  <button type="button" class="btn btn-secondary btn-sm" id="explore-first-items" (click)="explore()">
+                    <span class="fa-solid fa-magnifying-glass me-1" aria-hidden="true"></span>
+                    <span translate="south.explore.button"></span>
+                  </button>
+                }
+                <button type="button" class="btn btn-primary btn-sm" id="add-first-item" (click)="addItem()">
+                  <span class="fa-solid fa-plus me-1" aria-hidden="true"></span>
+                  <span translate="history-query.items.add-first"></span>
+                </button>
+              </ng-template>
               <ng-template [oiItemTableCells]="items()" let-item>
                 @for (setting of displaySettings(); track setting) {
                   <td>{{ getFieldValue(item.settings, setting.key) }}</td>
@@ -227,14 +239,13 @@
             </oi-item-table>
           </div>
         </section>
-        <!-- North specific settings -->
+        <!-- The North side: its settings, its cache and the transformers of the data sent to it -->
+        <h2 class="side-title" id="north-side-title">
+          <span class="side-name" translate="history-query.detail.north"></span> · {{ northManifest()!.id | oIBusNorthTypeEnum }}
+        </h2>
         <section class="oi-panel">
           <div class="oi-section-title">
-            <h5
-              translate="history-query.north.specific-settings"
-              [translateParams]="{ type: northManifest()!.id | oIBusNorthTypeEnum }"
-              id="north-specific-settings-title"
-            ></h5>
+            <h5 translate="history-query.detail.settings" id="north-specific-settings-title"></h5>
             <button
               translate="north.test-connection.button"
               type="button"
@@ -274,7 +285,6 @@
         <!-- Transformers -->
         <section class="oi-panel">
           <oi-history-query-transformers
-            layout="section"
             [southType]="historyQuery.southType"
             [historyQuery]="historyQuery"
             [scanModes]="scanModes()"

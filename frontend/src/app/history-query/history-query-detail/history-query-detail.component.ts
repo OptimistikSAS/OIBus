@@ -103,6 +103,7 @@ import { HistoryMetricsComponent } from './history-metrics/history-metrics.compo
     ActivitySectionComponent
   ],
   templateUrl: './history-query-detail.component.html',
+  styleUrl: './history-query-detail.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [UrlState]
 })

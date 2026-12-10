@@ -21,7 +21,7 @@ Only South connectors with historian capabilities support history queries:
 | [ODBC](./south-connectors/odbc.mdx)                     |
 | [OIAnalytics®](./south-connectors/oianalytics.mdx)      |
 | [OLEDB](./south-connectors/oledb.mdx)                   |
-| [OPC Classic (HDA mode)](./south-connectors/opc.mdx)   |
+| [OPC Classic (HDA mode)](./south-connectors/opc.mdx)    |
 | [OPC UA® (HA mode)](./south-connectors/opcua.mdx)       |
 | [Oracle Database™](./south-connectors/oracle.mdx)       |
 | [OSIsoft PI System™](./south-connectors/osisoft-pi.mdx) |
@@ -93,6 +93,13 @@ Items are edited in the same three-step modal as South items — **Settings** (w
 [Creating and Editing an Item](./south-connectors/common-settings.md#creating-and-editing-an-item). For connectors
 that support it, **Explore** browses the data source, read-only: history queries have no Add as items or items
 synchronisation.
+
+The transformers of a history query are listed under its North, the one for all its items first. Each one opens, under
+it, the same two steps as a North connector's transformer — **Data**, then **Transformer** with the test panel — see
+[Configuring a transformer](./engine/transformers.mdx#configuring-a-transformer). A history query has a single source, its
+South, whose items have no group: its data step offers **All the items** or **Chosen items** only, and no item is left
+out. On the page of a history query, a change is saved right away; while creating or editing one, it is saved with the
+history query. With no item yet, the items table offers to **Explore** the data source or to add an item.
 
 ## Execution Controls {#execution-controls}
 

@@ -1,0 +1,12 @@
+/* The side of the history query the sections below belong to: its South, then its North, followed by its type */
+.side-title {
+  margin: 2rem 0 0;
+  font-size: var(--oib-text-sm);
+  font-weight: 600;
+  color: var(--oib-color-ink-500);
+}
+
+.side-name {
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}

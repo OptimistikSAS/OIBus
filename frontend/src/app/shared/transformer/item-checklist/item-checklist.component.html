@@ -22,17 +22,19 @@
         }
       </select>
     }
-    <select
-      class="form-select form-select-sm w-auto"
-      [attr.aria-label]="'south.items.scan-mode' | translate"
-      [(ngModel)]="scanModeFilter"
-      [ngModelOptions]="{ standalone: true }"
-    >
-      <option [ngValue]="null" translate="south.items.all-scan-modes"></option>
-      @for (scanMode of scanModes(); track scanMode.id) {
-        <option [ngValue]="scanMode.id">{{ scanMode.name }}</option>
-      }
-    </select>
+    @if (scanModes().length) {
+      <select
+        class="form-select form-select-sm w-auto"
+        [attr.aria-label]="'south.items.scan-mode' | translate"
+        [(ngModel)]="scanModeFilter"
+        [ngModelOptions]="{ standalone: true }"
+      >
+        <option [ngValue]="null" translate="south.items.all-scan-modes"></option>
+        @for (scanMode of scanModes(); track scanMode.id) {
+          <option [ngValue]="scanMode.id">{{ scanMode.name }}</option>
+        }
+      </select>
+    }
     <select
       class="form-select form-select-sm w-auto"
       [attr.aria-label]="'south.items.status' | translate"

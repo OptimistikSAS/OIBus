@@ -8,13 +8,7 @@ import { ValidationErrorsComponent } from 'ngx-valdemort';
 
 import { CertificateDTO } from '@oibus/shared/api/certificate.model';
 import { ScanModeDTO } from '@oibus/shared/api/scan-mode.model';
-import {
-  ItemLightDTO,
-  SouthConnectorDTO,
-  SouthConnectorItemDTO,
-  SouthConnectorLightDTO,
-  SouthItemGroupLightDTO
-} from '@oibus/shared/api/south-connector.model';
+import { ItemLightDTO, SouthConnectorLightDTO, SouthItemGroupDTO, SouthItemGroupLightDTO } from '@oibus/shared/api/south-connector.model';
 import { SourceOriginSouthDTO, TransformerDTO, TransformerDTOWithOptions, TransformerSourceDTO } from '@oibus/shared/api/transformer.model';
 import { OIBusObjectAttribute } from '@oibus/shared/connector/form.model';
 import { InputType } from '@oibus/shared/connector/transformer-manifest.model';
@@ -36,7 +30,7 @@ import { ValErrorDelayDirective } from '../../../shared/form/val-error-delay.dir
 import { ModalStepsComponent } from '../../../shared/modal-steps/modal-steps.component';
 import { submitsOnEnter } from '../../../shared/modal-steps/wizard-steps';
 import { OIBusSouthTypeEnumPipe } from '../../../shared/oibus-south-type-enum.pipe';
-import { ItemChecklistComponent } from '../../../shared/transformer/item-checklist/item-checklist.component';
+import { ChecklistItem, ItemChecklistComponent } from '../../../shared/transformer/item-checklist/item-checklist.component';
 import { SelectExistingTransformerComponent } from '../../../shared/transformer/select-existing-transformer/select-existing-transformer.component';
 import { getAssociatedInputType, isTransformerApplicable } from '../../../shared/utils/utils';
 import { formatTransformerSource, transformerName } from '../../north-summary';
@@ -69,6 +63,27 @@ export interface TransformerEditorSetup {
   edited: TransformerDTOWithOptions | null;
   /** For a new transformer, its source and what of its data to choose */
   preset: TransformerSourcePreset | null;
+  /** The history query whose transformer is edited, its source: `null` for the transformers of a North */
+  history?: EditorHistorySource | null;
+}
+
+/**
+ * A history query, the source of its transformers as the engine runs it: the history query is the south of its items, which
+ * have neither group nor scan mode, and none of them is left out of a transformer.
+ */
+export interface EditorHistorySource {
+  /** The history query, as the south of its transformers */
+  south: SouthConnectorLightDTO;
+  items: Array<ChecklistItem>;
+  /** Whether the history query is saved: its items can then be tested */
+  saved: boolean;
+}
+
+/** The items of the source of a transformer, with the groups of a south */
+interface SourceItems {
+  id: string;
+  items: Array<ChecklistItem>;
+  groups: Array<SouthItemGroupDTO>;
 }
 
 /** The steps of the editor: the data the transformer handles, then the transformer */
@@ -257,7 +272,9 @@ export class NorthTransformerEditorComponent implements OnInit {
   readonly oibusApiAvailable = signal(true);
   readonly setpointsAvailable = signal(true);
   /** The selected south, with its groups and items */
-  readonly southConnector = signal<SouthConnectorDTO | null>(null);
+  readonly southConnector = signal<SourceItems | null>(null);
+  /** The history query whose transformer is edited: `null` for the transformers of a North */
+  readonly history = signal<EditorHistorySource | null>(null);
   /** Shown when specific items are chosen without any */
   readonly itemsRequired = signal(false);
 
@@ -305,7 +322,7 @@ export class NorthTransformerEditorComponent implements OnInit {
   );
 
   /** The items which can be left out: those of the group, or all the items of the south */
-  readonly leaveOutCandidates = computed<Array<SouthConnectorItemDTO>>(() => {
+  readonly leaveOutCandidates = computed<Array<ChecklistItem>>(() => {
     const items = this.southConnector()?.items ?? [];
     const group = this.selectionType() === 'group' ? this.selectedGroup() : null;
     return group ? items.filter(item => item.group?.id === group.id) : items;
@@ -342,6 +359,7 @@ export class NorthTransformerEditorComponent implements OnInit {
   ngOnInit() {
     const setup = this.setup();
     if (!setup) return;
+    this.history.set(setup.history ?? null);
     this.existingTransformers.set(setup.existingTransformers);
     const { southConnectors, scanModes, certificates, transformers, supportedOutputTypes } = setup;
     if (setup.edited) {
@@ -695,7 +713,16 @@ export class NorthTransformerEditorComponent implements OnInit {
 
   private updateSelectableOutput(source: TransformerSourceOption) {
     // Keep the embedded test panel's source in sync (only south sources can run an item).
-    this.transformerTestSource.set(source.south ? { kind: 'south', id: source.south.id, southType: source.south.type } : { kind: 'none' });
+    const history = this.history();
+    if (history) {
+      this.transformerTestSource.set(
+        history.saved ? { kind: 'history', id: history.south.id, southType: history.south.type } : { kind: 'none' }
+      );
+    } else {
+      this.transformerTestSource.set(
+        source.south ? { kind: 'south', id: source.south.id, southType: source.south.type } : { kind: 'none' }
+      );
+    }
 
     this.selectedSouth.set(source.south);
     this.sourceType.set(source.dataSourceType);
@@ -708,6 +735,11 @@ export class NorthTransformerEditorComponent implements OnInit {
 
   /** Loads the groups and items of the south, to choose the scope of the transformer and to tell which items it would send */
   private loadSouth(southId: string) {
+    const history = this.history();
+    if (history) {
+      this.southConnector.set({ id: history.south.id, items: history.items, groups: [] });
+      return;
+    }
     this.southConnectorService.findById(southId).subscribe(southConnector => {
       // The source may have changed in the meantime
       if (this.selectedSouth()?.id !== southId) return;
@@ -717,7 +749,7 @@ export class NorthTransformerEditorComponent implements OnInit {
   }
 
   /** Whether an item is in the scope of a south source: listed, in its group, or not left out of all the items */
-  private inScope(source: SourceOriginSouthDTO, item: SouthConnectorItemDTO): boolean {
+  private inScope(source: SourceOriginSouthDTO, item: ChecklistItem): boolean {
     if (source.items.length > 0) return source.items.some(element => element.id === item.id);
     if ((source.excludedItems ?? []).some(element => element.id === item.id)) return false;
     return !source.group || item.group?.id === source.group.id;

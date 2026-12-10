@@ -42,6 +42,7 @@ import {
 } from './item-table';
 import {
   ItemTableCellsDirective,
+  ItemTableEmptyDirective,
   ItemTableFiltersDirective,
   ItemTableHeaderContext,
   ItemTableHeadersDirective,
@@ -125,6 +126,7 @@ export class ItemTableComponent<T extends TableItem> {
   protected readonly cellsTemplate = contentChild(ItemTableCellsDirective, { read: TemplateRef });
   protected readonly menuTemplate = contentChild(ItemTableMenuDirective, { read: TemplateRef });
   protected readonly massActionsTemplate = contentChild(ItemTableMassActionsDirective, { read: TemplateRef });
+  protected readonly emptyTemplate = contentChild(ItemTableEmptyDirective, { read: TemplateRef });
 
   readonly searchControl = this.fb.control('');
   readonly statusFilterControl = this.fb.control<'enabled' | 'disabled' | null>(null);
