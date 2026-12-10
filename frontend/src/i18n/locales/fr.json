@@ -4156,6 +4156,8 @@
     "create": "Créer",
     "add": "Ajouter",
     "edit": "Modifier",
+    "copy-name": "Copie de {{ name }}",
+    "copy-name-numbered": "Copie {{ number }} de {{ name }}",
     "cache": "Cache",
     "step-invalid": "(contient des erreurs)",
     "step-skipped": "Passée",

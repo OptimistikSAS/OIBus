@@ -1,3 +1,5 @@
+import { TranslateService } from '@ngx-translate/core';
+
 import { TransformerDTO, TransformerSourceCommandDTO, TransformerSourceDTO } from '@oibus/shared/api/transformer.model';
 import { OIBusSouthType } from '@oibus/shared/connector/south-manifest.model';
 import { InputType } from '@oibus/shared/connector/transformer-manifest.model';
@@ -57,4 +59,17 @@ export const toSourceCommand = (source: TransformerSourceDTO): TransformerSource
     case 'oibus-api':
       return source;
   }
+};
+
+/**
+ * The name of the copy of a South, North or history query: its name followed by "copy", numbered when another one has it
+ * already (names compared as the uniqueness validators do: trimmed, ignoring the case).
+ */
+export const copyName = (name: string, existingNames: Array<string>, translateService: TranslateService): string => {
+  const taken = new Set(existingNames.map(existing => existing.trim().toLowerCase()));
+  let copy = translateService.instant('common.copy-name', { name: name.trim() });
+  for (let number = 2; taken.has(copy.trim().toLowerCase()); number++) {
+    copy = translateService.instant('common.copy-name-numbered', { name: name.trim(), number });
+  }
+  return copy;
 };

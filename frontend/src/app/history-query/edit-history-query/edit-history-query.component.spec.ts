@@ -910,7 +910,7 @@ describe('EditHistoryQueryComponent', () => {
     test('should duplicate a history query', async () => {
       configure({ duplicateId: savedQuery.id });
       const tester = await createTester();
-      await expect.element(tester.name).toHaveValue(`${savedQuery.name}-copy`);
+      await expect.element(tester.name).toHaveValue(`${savedQuery.name} copy`);
       await tester.goTo('review');
       // a copy is new: nothing to compare with
       await expect.element(tester.reviewChanges).not.toBeInTheDocument();
@@ -919,7 +919,7 @@ describe('EditHistoryQueryComponent', () => {
 
       expect(historyQueryService.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          name: `${savedQuery.name}-copy`,
+          name: `${savedQuery.name} copy`,
           items: savedQuery.items.map(item => expect.objectContaining({ id: `temp_${item.id}` }))
         }),
         '',

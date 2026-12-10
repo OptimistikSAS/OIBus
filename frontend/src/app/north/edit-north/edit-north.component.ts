@@ -67,7 +67,7 @@ import { FormServerTrustService } from '../../shared/server-trust/form-server-tr
 import { reviewServerIdentity } from '../../shared/server-trust/server-trust-modal/server-trust-modal.component';
 import { TestConnectionResultModalComponent } from '../../shared/test-connection-result-modal/test-connection-result-modal.component';
 import { UnsavedChangesConfirmationService } from '../../shared/unsaved-changes-confirmation.service';
-import { toSourceCommand } from '../../shared/utils/utils';
+import { copyName, toSourceCommand } from '../../shared/utils/utils';
 import { compareLists, formatTransformerSource, summarizeCaching, transformerName } from '../north-summary';
 import { NorthTransformersComponent } from '../north-transformers/north-transformers.component';
 
@@ -497,6 +497,11 @@ export class EditNorthComponent implements DismissibleEditor {
           trigger: { ...trigger, scanMode: this.scanModes().find(element => element.id === trigger.scanMode.id)! }
         }
       });
+      if (this.duplicateId) {
+        // a copy needs its own name
+        const names = this.existingNorthConnectors().map(north => north.name);
+        form.controls.name.setValue(copyName(northConnector.name, names, this.translateService));
+      }
       // Initialize in-memory transformers for edit mode to allow deferring persistence
       this.inMemoryTransformersWithOptions.set([...northConnector.transformers]);
     } else {

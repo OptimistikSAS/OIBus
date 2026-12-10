@@ -411,11 +411,12 @@ describe('EditSouthComponent', () => {
       await tester.goTo('general');
       await expect.element(tester.step('general')).toHaveAttribute('aria-current', 'step');
       expect(southConnectorService.findById).toHaveBeenCalledWith('southId1');
-      await tester.name.fill('South copy');
+      await expect.element(tester.name).toHaveValue('South 1 copy');
 
       const command = await lastSavedCommand(tester);
 
       expect(southConnectorService.create).toHaveBeenCalledWith(command, 'southId1');
+      expect(command.name).toBe('South 1 copy');
       expect(command.items.map(item => item.name)).toEqual(['item b', 'item a', 'item c']);
     });
 
@@ -604,7 +605,7 @@ describe('EditSouthComponent', () => {
       );
       const tester = await createTester('duplicate');
       await expect.element(tester.title).toHaveTextContent('Create Folder scanner south connector');
-      await tester.name.fill('South copy');
+      await expect.element(tester.name).toHaveValue('South 1 copy');
 
       const command = await lastSavedCommand(tester);
 

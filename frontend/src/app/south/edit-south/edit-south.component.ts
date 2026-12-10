@@ -70,6 +70,7 @@ import { FormServerTrustService } from '../../shared/server-trust/form-server-tr
 import { reviewServerIdentity } from '../../shared/server-trust/server-trust-modal/server-trust-modal.component';
 import { TestConnectionResultModalComponent } from '../../shared/test-connection-result-modal/test-connection-result-modal.component';
 import { UnsavedChangesConfirmationService } from '../../shared/unsaved-changes-confirmation.service';
+import { copyName } from '../../shared/utils/utils';
 import EditSouthItemModalComponent from '../south-items/edit-south-item-modal/edit-south-item-modal.component';
 import { ImportSouthItemsModalComponent } from '../south-items/import-south-items-modal/import-south-items-modal.component';
 import { SelectGroupModalComponent } from '../south-items/select-group-modal/select-group-modal.component';
@@ -1032,6 +1033,11 @@ export class EditSouthComponent implements DismissibleEditor {
     const southConnector = this.southConnector();
     if (southConnector) {
       form.patchValue(southConnector);
+      if (this.duplicateId) {
+        // a copy needs its own name
+        const names = this.existingSouthConnectors().map(south => south.name);
+        form.controls.name.setValue(copyName(southConnector.name, names, this.translateService));
+      }
     } else {
       // we should provoke all value changes to make sure fields are properly hidden and disabled
       form.setValue(form.getRawValue());

@@ -4156,6 +4156,8 @@
     "create": "创建",
     "add": "添加",
     "edit": "编辑",
+    "copy-name": "{{ name }} 副本",
+    "copy-name-numbered": "{{ name }} 副本 {{ number }}",
     "cache": "缓存",
     "step-invalid": "(有错误)",
     "step-skipped": "已跳过",

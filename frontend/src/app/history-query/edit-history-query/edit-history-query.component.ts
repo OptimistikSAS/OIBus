@@ -87,6 +87,7 @@ import { ObservableState, SaveButtonComponent } from '../../shared/save-button/s
 import { FormServerTrustService } from '../../shared/server-trust/form-server-trust.service';
 import { TestConnectionResultModalComponent } from '../../shared/test-connection-result-modal/test-connection-result-modal.component';
 import { UnsavedChangesConfirmationService } from '../../shared/unsaved-changes-confirmation.service';
+import { copyName } from '../../shared/utils/utils';
 import { openExploreWizard } from '../../south/south-workflows/edit-workflow-modal/edit-workflow-modal.component';
 import {
   ConnectorChoice,
@@ -463,7 +464,12 @@ export class EditHistoryQueryComponent implements DismissibleEditor {
           if (historyQuery) {
             if (this.duplicateId) {
               this.copiedFrom.set({ south: historyQuery.name, north: historyQuery.name });
-              historyQuery.name = `${historyQuery.name}-copy`;
+              // a copy needs its own name
+              historyQuery.name = copyName(
+                historyQuery.name,
+                this.existingHistoryQueries.map(existing => existing.name),
+                this.translateService
+              );
             }
             this.southType.set(historyQuery.southType);
             this.northType.set(historyQuery.northType);
