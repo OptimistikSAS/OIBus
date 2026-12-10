@@ -1,0 +1,222 @@
+<div class="modal-header">
+  <div>
+    <div class="small text-body-secondary" id="source-meta">
+      {{ 'north.transformers.source-modal.meta' | translate: { north: northName() } }}
+      @if (source().south; as south) {
+        · {{ south.type | oIBusSouthTypeEnum }}
+      }
+    </div>
+    <h4 class="modal-title" id="source-title">{{ sourceName() }}</h4>
+  </div>
+  <button type="button" class="btn-close" [attr.aria-label]="'common.close' | translate" (click)="cancel()"></button>
+</div>
+<div class="modal-body">
+  <!-- The transformer for all the data of the source -->
+  <section aria-labelledby="default-title" id="default-transformer">
+    <h5
+      class="oi-section-title"
+      id="default-title"
+      [translate]="source().south ? 'north.transformers.source-modal.all-items' : 'north.transformers.source-modal.all-data'"
+    ></h5>
+    @for (transformer of defaults(); track transformer.id) {
+      <div class="oi-transformer-card default-transformer" [class.mt-2]="!$first">
+        <span class="fa-solid fa-right-left text-body-secondary mt-1" aria-hidden="true"></span>
+        <div class="oi-transformer-card-text">
+          <div class="fw-medium">
+            {{ name(transformer) }}
+            @if (unusedIds().has(transformer.id)) {
+              <span class="badge text-bg-warning ms-1" translate="north.transformers.source-modal.never-used"></span>
+            }
+          </div>
+          @if (description(transformer); as description) {
+            <div class="small text-body-secondary">{{ description }}</div>
+          }
+          @if (options(transformer); as options) {
+            <div class="small text-body-secondary font-monospace mt-1">{{ options }}</div>
+          }
+        </div>
+        <div class="oi-transformer-card-actions">
+          @if (canAudit(transformer)) {
+            <button
+              type="button"
+              class="btn btn-link"
+              [attr.aria-label]="'north.transformers.tooltips.audit' | translate"
+              (click)="showAudit(transformer)"
+            >
+              <span class="fa-solid fa-history" aria-hidden="true"></span>
+            </button>
+          }
+          <button
+            type="button"
+            class="btn btn-sm btn-outline-secondary"
+            [attr.aria-label]="'north.transformers.source-modal.change-label' | translate"
+            (click)="edit(transformer)"
+            translate="north.transformers.source-modal.change"
+          ></button>
+          <button
+            type="button"
+            class="btn btn-sm btn-outline-secondary"
+            [attr.aria-label]="'north.transformers.source-modal.stop-label' | translate"
+            (click)="remove(transformer)"
+            translate="north.transformers.source-modal.stop"
+          ></button>
+        </div>
+      </div>
+    } @empty {
+      <div class="oi-transformer-card" id="no-default">
+        <span class="fa-solid fa-ban text-body-secondary mt-1" aria-hidden="true"></span>
+        <div class="oi-transformer-card-text">
+          <div class="fw-medium" translate="north.transformers.source-modal.not-sent"></div>
+          <div
+            class="small text-body-secondary"
+            [translate]="
+              exceptions().length ? 'north.transformers.source-modal.only-exceptions' : 'north.transformers.source-modal.choose-description'
+            "
+          ></div>
+        </div>
+        <div class="oi-transformer-card-actions">
+          <button
+            type="button"
+            class="btn btn-sm btn-primary"
+            id="choose-default"
+            (click)="chooseDefault()"
+            translate="north.transformers.source-modal.choose"
+          ></button>
+        </div>
+      </div>
+    }
+  </section>
+
+  <!-- The groups, items or data sources handled otherwise: the setpoints have none -->
+  @if (source().dataSourceType !== 'oianalytics-setpoint') {
+    <section class="mt-4" aria-labelledby="exceptions-title" id="exceptions">
+      <div class="oi-section-title">
+        <h5 id="exceptions-title" translate="north.transformers.source-modal.exceptions"></h5>
+        <small
+          class="text-body-secondary"
+          [translate]="
+            source().south
+              ? 'north.transformers.source-modal.exceptions-description'
+              : 'north.transformers.source-modal.api-exceptions-description'
+          "
+        ></small>
+      </div>
+      @if (exceptions().length) {
+        <table class="table table-sm oi-table mb-2">
+          <thead class="light">
+            <tr>
+              <th translate="north.transformers.source-modal.applies-to"></th>
+              <th translate="north.transformers.source-modal.handled-as"></th>
+              <th class="oi-actions-column-2"><span class="visually-hidden" translate="north.transformers.source-modal.actions"></span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (exception of exceptions(); track $index) {
+              <tr class="source-exception">
+                <td>
+                  <span class="oi-exception-kind" [translate]="'north.transformers.source-modal.kind.' + exception.kind"></span>
+                  {{ exception.target }}
+                </td>
+                <td>
+                  @if (exception.kind === 'left-out') {
+                    @if (exception.routedTo; as routedTo) {
+                      <span class="routing-chip routing-sent">{{ name(routedTo) }}</span>
+                    } @else {
+                      <span class="routing-chip routing-dropped" translate="north.transformers.source-modal.not-sent"></span>
+                    }
+                    <small
+                      class="d-block text-body-secondary"
+                      translate="north.transformers.source-modal.left-out-of"
+                      [translateParams]="{ transformer: name(exception.transformer) }"
+                    ></small>
+                  } @else {
+                    <span class="routing-chip routing-sent" [class.routing-unused]="unusedIds().has(exception.transformer.id)">{{
+                      name(exception.transformer)
+                    }}</span>
+                    @if (unusedIds().has(exception.transformer.id)) {
+                      <small class="d-block text-warning-emphasis" translate="north.transformers.list.unused"></small>
+                    }
+                  }
+                </td>
+                <td class="oi-actions">
+                  @if (exception.kind !== 'left-out') {
+                    <button
+                      type="button"
+                      class="btn btn-link"
+                      [attr.aria-label]="'north.transformers.source-modal.edit-exception' | translate: { target: exception.target }"
+                      (click)="edit(exception.transformer)"
+                    >
+                      <span class="fa-solid fa-pencil" aria-hidden="true"></span>
+                    </button>
+                  }
+                  <button
+                    type="button"
+                    class="btn btn-link"
+                    [attr.aria-label]="'north.transformers.source-modal.remove-exception' | translate: { target: exception.target }"
+                    (click)="exception.kind === 'left-out' ? includeItem(exception) : remove(exception.transformer)"
+                  >
+                    <span class="fa-solid fa-xmark" aria-hidden="true"></span>
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      } @else {
+        <p class="small text-body-secondary" id="no-exception" translate="north.transformers.source-modal.no-exception"></p>
+      }
+      <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="add-exception" (click)="addException()">
+          <span class="fa-solid fa-plus me-1" aria-hidden="true"></span
+          ><span translate="north.transformers.source-modal.add-exception"></span>
+        </button>
+        @if (source().south) {
+          <button
+            type="button"
+            class="btn btn-sm btn-link"
+            id="toggle-items"
+            aria-controls="source-items"
+            [attr.aria-expanded]="showItems()"
+            (click)="showItems.set(!showItems())"
+            [translate]="showItems() ? 'north.transformers.source-modal.hide-items' : 'north.transformers.source-modal.see-items'"
+          ></button>
+        }
+      </div>
+      @if (showItems() && source().south; as south) {
+        <div class="oi-source-items mt-2" id="source-items">
+          <oi-north-south-transformers
+            [south]="south"
+            [southConnector]="southConnector()"
+            [transformers]="transformers()"
+            [unusedTransformerIds]="unusedIds()"
+            (add)="create($event)"
+            (edit)="edit($event)"
+            (remove)="remove($event)"
+            (exclude)="excludeItem($event)"
+            (removeItem)="removeItem($event)"
+          />
+        </div>
+      }
+    </section>
+  }
+</div>
+<div class="modal-footer">
+  <span class="me-auto small text-body-secondary" id="source-status" role="status">
+    @if (coverage(); as coverage) {
+      {{ 'north.transformers.source-modal.coverage' | translate: coverage }}
+    }
+    @if (changeCount(); as changeCount) {
+      @if (coverage()) {
+        ·
+      }
+      {{ 'north.transformers.source-modal.change-count' | translate: { count: changeCount } }}
+    }
+  </span>
+  <div class="btn-group">
+    <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-button"></button>
+    <button type="button" class="btn btn-primary" id="save-source" (click)="save()">
+      <span [class]="directSave() ? 'fa-solid fa-floppy-disk me-1' : 'fa-solid fa-check me-1'" aria-hidden="true"></span
+      ><span [translate]="directSave() ? 'common.save' : 'common.ok'"></span>
+    </button>
+  </div>
+</div>

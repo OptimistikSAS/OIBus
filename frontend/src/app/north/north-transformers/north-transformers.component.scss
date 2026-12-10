@@ -1,0 +1,29 @@
+.source-search {
+  width: 16rem;
+}
+
+.sent-column {
+  width: 10rem;
+}
+
+.exceptions-column {
+  width: 9rem;
+}
+
+.oi-clickable-row {
+  cursor: pointer;
+}
+
+// A source not sent yet: its name, the transformer suggested and the button sending it
+.not-sent-source {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--oib-color-border);
+}
+
+.not-sent-name {
+  flex-grow: 1;
+  min-width: 0;
+}

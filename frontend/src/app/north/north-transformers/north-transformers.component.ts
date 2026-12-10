@@ -9,59 +9,48 @@ import {
   linkedSignal,
   output,
   signal,
-  untracked,
-  WritableSignal
+  untracked
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { FormGroup, FormsModule, NonNullableFormBuilder } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 
-import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { firstValueFrom } from 'rxjs';
+import { concat, firstValueFrom, last, Observable } from 'rxjs';
 
 import { CertificateDTO } from '@oibus/shared/api/certificate.model';
 import { NorthConnectorDTO } from '@oibus/shared/api/north-connector.model';
 import { ScanModeDTO } from '@oibus/shared/api/scan-mode.model';
 import { SouthConnectorDTO, SouthConnectorLightDTO } from '@oibus/shared/api/south-connector.model';
-import { TransformerDTO, TransformerDTOWithOptions, TransformerSourceDTO } from '@oibus/shared/api/transformer.model';
+import { TransformerDTO, TransformerDTOWithOptions } from '@oibus/shared/api/transformer.model';
 import { NorthConnectorManifest } from '@oibus/shared/connector/north-manifest.model';
-import { OIBusSouthType } from '@oibus/shared/connector/south-manifest.model';
 import { InputType } from '@oibus/shared/connector/transformer-manifest.model';
 import { DataSourceType } from '@oibus/shared/domain/transformer.model';
 
 import { EngineService } from '../../services/engine.service';
 import { NorthConnectorService } from '../../services/north-connector.service';
 import { SouthConnectorService } from '../../services/south-connector.service';
-import { AuditHistoryModalComponent } from '../../shared/audit-history-modal/audit-history-modal.component';
 import { BoxComponent, BoxTitleDirective } from '../../shared/box/box.component';
-import { ConfirmationService } from '../../shared/confirmation.service';
 import { DocsUrlService } from '../../shared/docs-url.service';
-import { addAttributeToForm, addEnablingConditions } from '../../shared/form/dynamic-form.builder';
-import { ModalService } from '../../shared/modal.service';
+import { Modal, ModalService } from '../../shared/modal.service';
 import { NotificationService } from '../../shared/notification.service';
 import { OiHelpComponent } from '../../shared/oi-help/oi-help.component';
 import { OIBusSouthTypeEnumPipe } from '../../shared/oibus-south-type-enum.pipe';
 import { getAssociatedInputType } from '../../shared/utils/utils';
-import { transformerName, transformerOptionsSummary } from '../north-summary';
-import {
-  EditNorthTransformerModalComponent,
-  TransformerSourcePreset
-} from './edit-north-transformer-modal/edit-north-transformer-modal.component';
-import { ItemAction, NorthSouthTransformersComponent } from './north-south-transformers/north-south-transformers.component';
+import { transformerName } from '../north-summary';
+import { EditNorthSourceModalComponent, NorthSourceChanges } from './edit-north-source-modal/edit-north-source-modal.component';
+import { EditNorthTransformerModalComponent } from './edit-north-transformer-modal/edit-north-transformer-modal.component';
 import {
   findDefaultTransformer,
   isSouthLevel,
   resolveItemRouting,
   southLevelTransformers,
   SouthTransformer,
-  southTransformers,
-  unusedTransformerIds
+  southTransformers
 } from './transformer-routing';
 
 /**
  * Whether the data of a source reaches the North: through a transformer for all of it, only for some of it (some items of
- * a south, some data sources of the OIBus API), or not at all. A source no standard transformer can send to the North is
- * dropped too: a custom transformer can still send it.
+ * a south, some data sources of the OIBus API), or not at all although it has transformers (none of its items is sent).
  */
 export type SourceStatus = 'sent' | 'partial' | 'dropped';
 
@@ -75,10 +64,21 @@ export interface SourceRow {
   /** The transformers applying to some of it: groups or items of a south, data sources of the OIBus API */
   otherTransformers: Array<TransformerDTOWithOptions>;
   status: SourceStatus;
-  /** The transformer to add in one click, when its default options are valid */
-  quickTransformer: TransformerDTO | null;
+  /** The groups, items and data sources handled otherwise than by the transformer for all the data, or left out of it */
+  exceptionCount: number;
+  /** How many items of a south are sent, once its items are loaded to tell (when they are not all sent the same way) */
+  coverage: { sent: number; total: number } | null;
+  /** The transformer to propose to send the data of a source not sent yet */
+  suggested: TransformerDTO | null;
 }
 
+/** The sources shown: all of them, or the ones whose data is all, or only partly, sent */
+export type SourceFilter = 'all' | 'sent' | 'partial';
+
+/**
+ * The data sources of a North: the sources sending data to it, with the transformer it goes through and its exceptions,
+ * each opening a modal to change them, then the sources not sent yet, each with a button to send it.
+ */
 @Component({
   selector: 'oi-north-transformers',
   imports: [
@@ -89,16 +89,13 @@ export interface SourceRow {
     TranslatePipe,
     BoxTitleDirective,
     OiHelpComponent,
-    NgbTooltip,
-    OIBusSouthTypeEnumPipe,
-    NorthSouthTransformersComponent
+    OIBusSouthTypeEnumPipe
   ],
   templateUrl: './north-transformers.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styleUrl: './routing-rows.scss'
+  styleUrls: ['./north-transformers.component.scss', './routing-rows.scss']
 })
 export class NorthTransformersComponent {
-  private readonly confirmationService = inject(ConfirmationService);
   private readonly notificationService = inject(NotificationService);
   private readonly modalService = inject(ModalService);
   private readonly northConnectorService = inject(NorthConnectorService);
@@ -106,7 +103,6 @@ export class NorthTransformersComponent {
   private readonly engineService = inject(EngineService);
   private readonly translateService = inject(TranslateService);
   private readonly docsUrlService = inject(DocsUrlService);
-  private readonly fb = inject(NonNullableFormBuilder);
 
   readonly helpUrl = this.docsUrlService.resolve('guide/north-connectors/common-settings#transformers');
 
@@ -140,25 +136,12 @@ export class NorthTransformersComponent {
   });
 
   readonly search = signal('');
-  // The filters, as in the south list: no selected value keeps every source
-  readonly activeStatuses = signal<Array<SourceStatus>>([]);
-  readonly activeEnabledStates = signal<Array<boolean>>([]);
-  readonly activeTypes = signal<Array<OIBusSouthType>>([]);
-  readonly STATUSES: Array<{ status: SourceStatus; class: string }> = [
-    { status: 'sent', class: 'routing-chip routing-sent' },
-    { status: 'partial', class: 'routing-chip routing-partial' },
-    { status: 'dropped', class: 'routing-chip routing-dropped' }
-  ];
-  // Each status pairs a distinct icon shape with its color, as in the south list
-  readonly LEGEND: Array<{ label: string; enabled: boolean; class: string }> = [
-    { label: 'south.disabled', enabled: false, class: 'fa-solid fa-minus-circle status-grey' },
-    { label: 'south.enabled', enabled: true, class: 'fa-solid fa-check-circle status-green' }
-  ];
-  /** The types of the souths, to filter them */
-  readonly types = computed(() => Array.from(new Set(this.southConnectors().map(south => south.type))).sort((a, b) => a.localeCompare(b)));
-  readonly expandedSouths = signal<Set<string>>(new Set());
-  readonly unusedTransformerIds = computed(() => unusedTransformerIds(this.transformersWithOptions()));
-  /** The souths loaded with their groups and items: the expanded ones, and the ones whose items are not all sent the same way */
+  readonly filter = signal<SourceFilter>('all');
+  /** Whether no source sends data to the North yet */
+  readonly nothingSent = computed(() => !this.sources().some(isSent));
+  /** Whether the sources not sent to the North show: at first only when none is sent */
+  readonly notSentOpen = linkedSignal(() => this.nothingSent());
+  /** The souths loaded with their groups and items: the ones whose items are not all sent the same way */
   readonly loadedSouths = signal<Map<string, SouthConnectorDTO>>(new Map());
   private readonly requestedSouthIds = new Set<string>();
 
@@ -178,9 +161,12 @@ export class NorthTransformersComponent {
     const transformers = this.transformersWithOptions();
     const rows: Array<SourceRow> = this.southConnectors().map(south => {
       const southLevel = southLevelTransformers(transformers, south.id);
-      const others = southTransformers(transformers, south.id).filter(transformer => !southLevel.includes(transformer));
-      const row = this.buildRow(south.id, 'south', south, getAssociatedInputType(south.type), southLevel, others);
-      return { ...row, status: this.southStatus(south.id, row.status) };
+      const all = southTransformers(transformers, south.id);
+      const others = all.filter(transformer => !southLevel.includes(transformer));
+      const excluded = all.reduce((count, transformer) => count + (transformer.source.excludedItems ?? []).length, 0);
+      const row = this.buildRow(south.id, 'south', south, getAssociatedInputType(south.type), southLevel, others, excluded);
+      const coverage = this.southCoverage(south.id);
+      return { ...row, coverage, status: coverage ? coverageStatus(coverage) : row.status };
     });
     if (this.oibusApiAvailable()) {
       const apiTransformers = transformers.filter(transformer => transformer.source.type === 'oibus-api');
@@ -191,7 +177,8 @@ export class NorthTransformersComponent {
           null,
           'file',
           apiTransformers.filter(transformer => transformer.source.type === 'oibus-api' && !transformer.source.dataSourceId),
-          apiTransformers.filter(transformer => transformer.source.type === 'oibus-api' && !!transformer.source.dataSourceId)
+          apiTransformers.filter(transformer => transformer.source.type === 'oibus-api' && !!transformer.source.dataSourceId),
+          0
         )
       );
     }
@@ -203,41 +190,29 @@ export class NorthTransformersComponent {
           null,
           'record-list',
           transformers.filter(transformer => transformer.source.type === 'oianalytics-setpoint'),
-          []
+          [],
+          0
         )
       );
     }
     return rows;
   });
 
-  readonly counts = computed<Record<SourceStatus, number>>(() => {
-    const sources = this.sources();
-    return {
-      sent: sources.filter(source => source.status === 'sent').length,
-      partial: sources.filter(source => source.status === 'partial').length,
-      dropped: sources.filter(source => source.status === 'dropped').length
-    };
+  private readonly matchingSources = computed(() => {
+    const search = this.search().toLowerCase();
+    return this.sources().filter(source => this.sourceName(source).toLowerCase().includes(search));
   });
 
-  readonly filteredSources = computed(() => {
-    const search = this.search().toLowerCase();
-    const activeStatuses = this.activeStatuses();
-    const activeEnabledStates = this.activeEnabledStates();
-    const activeTypes = this.activeTypes();
-    return this.sources().filter(
-      source =>
-        (activeStatuses.length === 0 || activeStatuses.includes(source.status)) &&
-        // the OIBus API and the OIAnalytics setpoints have no status nor type
-        (activeEnabledStates.length === 0 || (!!source.south && activeEnabledStates.includes(source.south.enabled))) &&
-        (activeTypes.length === 0 || (!!source.south && activeTypes.includes(source.south.type))) &&
-        this.sourceName(source).toLowerCase().includes(search)
+  /** The sources sending data to the North, as filtered */
+  readonly sentSources = computed(() => {
+    const filter = this.filter();
+    return this.matchingSources().filter(
+      source => isSent(source) && (filter === 'all' || (filter === 'sent' ? source.status === 'sent' : source.status !== 'sent'))
     );
   });
 
-  /** Adds a value to the values a filter keeps, or removes it */
-  toggleFilter<T>(filter: WritableSignal<Array<T>>, value: T) {
-    filter.update(values => (values.includes(value) ? values.filter(element => element !== value) : [...values, value]));
-  }
+  /** The sources without any transformer, as searched */
+  readonly notSentSources = computed(() => this.matchingSources().filter(source => !isSent(source)));
 
   sourceName(source: SourceRow): string {
     return source.south ? source.south.name : this.translateService.instant(`enums.oibus-data-source-type.${source.dataSourceType}`);
@@ -247,187 +222,91 @@ export class NorthTransformersComponent {
     return transformerName('transformer' in transformer ? transformer.transformer : transformer, this.translateService);
   }
 
-  /** The options of a transformer shown beside its name (e.g. the time precision of the OIAnalytics payloads) */
-  options(transformer: TransformerDTOWithOptions): string {
-    return transformerOptionsSummary(transformer, this.translateService);
+  /** How much of the data of a source is sent */
+  statusLabel(source: SourceRow): string {
+    switch (source.status) {
+      case 'sent':
+        return this.translateService.instant(source.south ? 'north.transformers.list.all-items' : 'north.transformers.list.all-data');
+      case 'partial':
+        if (source.coverage) return this.translateService.instant('north.transformers.list.some-items-count', source.coverage);
+        return this.translateService.instant(source.south ? 'north.transformers.list.some-items' : 'north.transformers.list.some-data');
+      default:
+        return this.translateService.instant('north.transformers.list.no-item-sent');
+    }
   }
 
-  /** What a transformer applies to, on the line of its source */
-  scope(transformer: TransformerDTOWithOptions): string {
-    if (transformer.source.type === 'oibus-api') {
-      return transformer.source.dataSourceId
-        ? transformer.source.dataSourceId
-        : this.translateService.instant('configuration.oibus.manifest.transformers.all-data-sources');
-    }
-    if (transformer.source.type === 'south') {
-      const excluded = transformer.source.excludedItems?.length ?? 0;
-      return excluded
-        ? this.translateService.instant('north.transformers.list.all-items-except', { count: excluded })
-        : this.translateService.instant('configuration.oibus.manifest.transformers.all-items');
-    }
-    return '';
-  }
-
-  toggleSouth(source: SourceRow) {
-    const expandedSouths = new Set(this.expandedSouths());
-    if (expandedSouths.has(source.key)) {
-      expandedSouths.delete(source.key);
-    } else {
-      expandedSouths.add(source.key);
-      this.loadSouth(source.key);
-    }
-    this.expandedSouths.set(expandedSouths);
-  }
-
-  /** Opens the transformer modal, for the given source when there is one */
-  addTransformer(preset: TransformerSourcePreset | null = null) {
-    const modalRef = this.modalService.open(EditNorthTransformerModalComponent, {
+  /** Opens a source sending data to the North, to change its transformers */
+  openSource(source: SourceRow) {
+    const modalRef: Modal<EditNorthSourceModalComponent> = this.modalService.open(EditNorthSourceModalComponent, {
       size: 'xl',
-      beforeDismiss: () => {
-        const component: EditNorthTransformerModalComponent = modalRef.componentInstance;
-        const result = component.canDismiss();
-        return typeof result === 'boolean' ? result : firstValueFrom(result);
-      }
+      beforeDismiss: () => dismissal(modalRef.componentInstance.canDismiss())
     });
-    const component: EditNorthTransformerModalComponent = modalRef.componentInstance;
+    modalRef.componentInstance.prepare({
+      northName: this.northConnector()?.name || this.translateService.instant('north.transformers.source-modal.this-north'),
+      source: { dataSourceType: source.dataSourceType, south: source.south },
+      transformers: this.transformersWithOptions(),
+      southConnectors: this.southConnectors(),
+      scanModes: this.scanModes(),
+      certificates: this.certificates(),
+      catalog: this.transformers(),
+      northTypes: this.northManifest().types,
+      directSave: this.saveChangesDirectly()
+    });
+    modalRef.result.subscribe((changes: NorthSourceChanges) => this.applyChanges(changes, 'north.transformers.source-saved'));
+  }
+
+  /** Sends all the data of a source not sent yet, through the transformer chosen (the suggested one first) */
+  send(source: SourceRow) {
+    const modalRef: Modal<EditNorthTransformerModalComponent> = this.modalService.open(EditNorthTransformerModalComponent, {
+      size: 'xl',
+      beforeDismiss: () => dismissal(modalRef.componentInstance.canDismiss())
+    });
+    const component = modalRef.componentInstance;
     component.directSave.set(this.saveChangesDirectly());
     component.existingTransformers.set(this.transformersWithOptions());
-    component.oibusApiAvailable.set(this.oibusApiAvailable());
-    component.setpointsAvailable.set(this.setpointsAvailable());
     component.prepareForCreation(
       this.southConnectors(),
       this.scanModes(),
       this.certificates(),
       this.transformers(),
       this.northManifest().types,
-      preset
+      { dataSourceType: source.dataSourceType, south: source.south ?? undefined }
     );
-    modalRef.result.subscribe((transformer: TransformerDTOWithOptions) => this.addOrMerge(transformer));
-  }
-
-  /** Adds the obvious transformer of a source with its default options, or lets the user configure it when they are not valid */
-  quickAdd(source: SourceRow) {
-    const transformer = source.quickTransformer!;
-    const sourceDTO: TransformerSourceDTO =
-      source.dataSourceType === 'south'
-        ? { type: 'south', south: source.south!, items: [], excludedItems: [] }
-        : source.dataSourceType === 'oibus-api'
-          ? { type: 'oibus-api' }
-          : { type: 'oianalytics-setpoint' };
-    this.save({ id: `temp_${Date.now()}`, transformer, options: this.defaultOptions(transformer) ?? {}, source: sourceDTO }, 'added');
-  }
-
-  editTransformer(transformer: TransformerDTOWithOptions) {
-    const modalRef = this.modalService.open(EditNorthTransformerModalComponent, {
-      size: 'xl',
-      beforeDismiss: () => {
-        const component: EditNorthTransformerModalComponent = modalRef.componentInstance;
-        const result = component.canDismiss();
-        return typeof result === 'boolean' ? result : firstValueFrom(result);
-      }
-    });
-    const component: EditNorthTransformerModalComponent = modalRef.componentInstance;
-    component.directSave.set(this.saveChangesDirectly());
-    component.existingTransformers.set(this.transformersWithOptions());
-    component.prepareForEdition(
-      this.southConnectors(),
-      this.scanModes(),
-      this.certificates(),
-      this.transformers(),
-      this.northManifest().types,
-      transformer
-    );
-    modalRef.result.subscribe((editedTransformer: TransformerDTOWithOptions) => this.save(editedTransformer, 'edited'));
-  }
-
-  deleteTransformer(transformer: TransformerDTOWithOptions) {
-    this.confirmationService.confirm({ messageKey: `north.transformers.confirm-deletion`, danger: true }).subscribe(() => {
-      this.transformersWithOptions.update(transformersWithOptions =>
-        transformersWithOptions.filter(element => element.id !== transformer.id)
-      );
-      if (this.saveChangesDirectly()) {
-        this.northConnectorService.removeTransformer(this.northConnector()!.id, transformer.id).subscribe(() => {
-          this.notificationService.success('north.transformers.removed');
-          this.inMemoryTransformersWithOptions.emit(this.transformersWithOptions());
-        });
-      } else {
-        this.inMemoryTransformersWithOptions.emit(this.transformersWithOptions());
-      }
-    });
-  }
-
-  /** Leaves an item out of the transformer of its group or of its south */
-  excludeItem({ transformer, item }: ItemAction) {
-    if (transformer.source.type !== 'south') return;
-    this.save(
-      { ...transformer, source: { ...transformer.source, excludedItems: [...(transformer.source.excludedItems ?? []), item] } },
-      'edited'
+    modalRef.result.subscribe((transformer: TransformerDTOWithOptions) =>
+      this.applyChanges({ saved: [transformer], removed: [] }, 'north.transformers.added')
     );
   }
 
-  /** Removes an item from the list of a transformer, deleting the transformer when it was the last one */
-  removeItem({ transformer, item }: ItemAction) {
-    if (transformer.source.type !== 'south') return;
-    const items = transformer.source.items.filter(element => element.id !== item.id);
-    if (items.length === 0) {
-      // A transformer without item would apply to all the items of the south
-      this.deleteTransformer(transformer);
-      return;
-    }
-    this.save({ ...transformer, source: { ...transformer.source, items } }, 'edited');
-  }
-
-  /**
-   * Open a modal to view the audit history of a transformer of the north connector
-   */
-  showAudit(transformer: TransformerDTOWithOptions) {
-    const modalRef = this.modalService.open(AuditHistoryModalComponent, { size: 'xl' });
-    modalRef.componentInstance.prepare('north_transformer', transformer.id);
-  }
-
-  /**
-   * Adds a transformer, or, when it applies to items already sent through the same transformer with the same options,
-   * adds them to the list of that transformer, so that overriding items one by one does not multiply the transformers
-   */
-  private addOrMerge(transformer: TransformerDTOWithOptions) {
-    const source = transformer.source;
-    if (source.type === 'south' && source.items.length > 0 && !source.group) {
-      const sameTransformer = southTransformers(this.transformersWithOptions(), source.south.id).find(
-        candidate =>
-          candidate.source.items.length > 0 &&
-          !candidate.source.group &&
-          candidate.transformer.id === transformer.transformer.id &&
-          JSON.stringify(candidate.options) === JSON.stringify(transformer.options)
-      );
-      if (sameTransformer) {
-        const newItems = source.items.filter(item => !sameTransformer.source.items.some(element => element.id === item.id));
-        this.save(
-          { ...sameTransformer, source: { ...sameTransformer.source, items: [...sameTransformer.source.items, ...newItems] } },
-          'edited'
-        );
-        return;
-      }
-    }
-    this.save(transformer, 'added');
-  }
-
-  /** Saves a transformer, through the API on the detail pages, in memory on the edit pages (kept at its place in the list) */
-  private save(transformer: TransformerDTOWithOptions, change: 'added' | 'edited') {
+  /** Saves the transformers changed, through the API on the detail pages, in memory on the edit pages */
+  private applyChanges(changes: NorthSourceChanges, successKey: string) {
+    if (!changes.saved.length && !changes.removed.length) return;
     const northConnector = this.northConnector();
     if (northConnector && this.saveChangesDirectly()) {
-      // remove temp_ id when creating directly
-      const transformerToSave = change === 'added' ? { ...transformer, id: '' } : transformer;
-      this.northConnectorService.addOrEditTransformer(northConnector.id, transformerToSave).subscribe(() => {
-        this.notificationService.success(`north.transformers.${change}`);
-        this.inMemoryTransformersWithOptions.emit(this.transformersWithOptions());
-      });
+      const requests: Array<Observable<unknown>> = [
+        ...changes.removed.map(transformer => this.northConnectorService.removeTransformer(northConnector.id, transformer.id)),
+        // the new transformers get their id when saved
+        ...changes.saved.map(transformer =>
+          this.northConnectorService.addOrEditTransformer(northConnector.id, isNew(transformer) ? { ...transformer, id: '' } : transformer)
+        )
+      ];
+      concat(...requests)
+        .pipe(last())
+        .subscribe(() => {
+          this.notificationService.success(successKey);
+          this.inMemoryTransformersWithOptions.emit(this.transformersWithOptions());
+        });
       return;
     }
-    this.transformersWithOptions.update(transformersWithOptions =>
-      change === 'added'
-        ? [...transformersWithOptions, transformer]
-        : transformersWithOptions.map(element => (element.id === transformer.id ? transformer : element))
-    );
+    const removedIds = new Set(changes.removed.map(transformer => transformer.id));
+    const saved = new Map(changes.saved.map(transformer => [transformer.id, transformer]));
+    this.transformersWithOptions.update(transformers => {
+      // an edited transformer keeps its place in the list, a new one comes last
+      const kept = transformers
+        .filter(transformer => !removedIds.has(transformer.id))
+        .map(transformer => saved.get(transformer.id) ?? transformer);
+      const added = changes.saved.filter(transformer => !transformers.some(element => element.id === transformer.id));
+      return [...kept, ...added];
+    });
     this.inMemoryTransformersWithOptions.emit(this.transformersWithOptions());
   }
 
@@ -437,16 +316,15 @@ export class NorthTransformersComponent {
     south: SouthConnectorLightDTO | null,
     dataType: InputType,
     transformers: Array<TransformerDTOWithOptions>,
-    otherTransformers: Array<TransformerDTOWithOptions>
+    otherTransformers: Array<TransformerDTOWithOptions>,
+    excludedItems: number
   ): SourceRow {
-    const northTypes = this.northManifest().types;
     let status: SourceStatus = 'dropped';
     if (transformers.length) {
       status = 'sent';
     } else if (otherTransformers.length) {
       status = 'partial';
     }
-    const defaultTransformer = findDefaultTransformer(this.transformers(), dataType, northTypes);
     return {
       key,
       dataSourceType,
@@ -454,7 +332,9 @@ export class NorthTransformersComponent {
       transformers,
       otherTransformers,
       status,
-      quickTransformer: defaultTransformer && this.defaultOptions(defaultTransformer) ? defaultTransformer : null
+      exceptionCount: otherTransformers.length + excludedItems,
+      coverage: null,
+      suggested: findDefaultTransformer(this.transformers(), dataType, this.northManifest().types)
     };
   }
 
@@ -467,30 +347,34 @@ export class NorthTransformersComponent {
   }
 
   /**
-   * Whether the items of a south are sent: all of them, some of them or none. Until its items are loaded, a south is sent
-   * when a transformer applies to all its items, partly dropped otherwise.
+   * How many items of a south are sent, when they are not all sent the same way: `null` when a transformer applies to all
+   * of them, and until its items are loaded
    */
-  private southStatus(southId: string, statusWithoutItems: SourceStatus): SourceStatus {
+  private southCoverage(southId: string): { sent: number; total: number } | null {
     const southConnector = this.loadedSouths().get(southId);
     const transformers = this.transformersWithOptions();
-    if (!southConnector || !dependsOnItems(southTransformers(transformers, southId))) return statusWithoutItems;
-    const sentItems = southConnector.items.filter(item =>
+    if (!southConnector || !dependsOnItems(southTransformers(transformers, southId))) return null;
+    const sent = southConnector.items.filter(item =>
       resolveItemRouting(transformers, southId, { id: item.id, groupId: item.group?.id ?? null })
     ).length;
-    if (sentItems === 0) return 'dropped';
-    return sentItems === southConnector.items.length ? 'sent' : 'partial';
-  }
-
-  /** The default options of a transformer, `null` when they are not valid (some must be set by the user) */
-  private defaultOptions(transformer: TransformerDTO): Record<string, unknown> | null {
-    const form = new FormGroup({});
-    for (const attribute of transformer.manifest.attributes) {
-      addAttributeToForm(this.fb, form, attribute);
-    }
-    addEnablingConditions(form, transformer.manifest.enablingConditions);
-    return form.valid ? form.value : null;
+    return { sent, total: southConnector.items.length };
   }
 }
+
+/** Whether some data of a source is sent to the North: it has transformers */
+const isSent = (source: SourceRow) => source.transformers.length > 0 || source.otherTransformers.length > 0;
+
+/** Whether a transformer is not saved yet */
+const isNew = (transformer: TransformerDTOWithOptions) => transformer.id.startsWith('temp_');
+
+const coverageStatus = ({ sent, total }: { sent: number; total: number }): SourceStatus => {
+  if (sent === 0) return 'dropped';
+  return sent === total ? 'sent' : 'partial';
+};
+
+/** Whether a modal can be dismissed, as `beforeDismiss` expects it */
+const dismissal = (result: Observable<boolean> | boolean): boolean | Promise<boolean> =>
+  typeof result === 'boolean' ? result : firstValueFrom(result);
 
 /**
  * Whether the items of a south are not all sent the same way: it has transformers, but none applying to all its items

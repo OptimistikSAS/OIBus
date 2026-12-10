@@ -3550,6 +3550,9 @@
     },
     "transformers": {
       "title": "转换负载",
+      "sources-title": "数据源",
+      "sources-description": "到达此 North 的数据及其经过的转换器。没有转换器的数据不会被发送。",
+      "source-saved": "已保存该数据源的转换器",
       "source": "来源",
       "output": "输出",
       "add": "添加转换器",
@@ -3558,9 +3561,6 @@
         "title": "选择如何处理负载"
       },
       "added": "转换器已添加",
-      "edited": "转换器选项已编辑",
-      "confirm-deletion": "您确定要从此 North 连接器中删除此转换器吗？",
-      "removed": "转换器已移除",
       "test": {
         "title": "测试转换器",
         "run": "运行测试",
@@ -3578,9 +3578,9 @@
       },
       "list": {
         "filters": {
+          "all": "所有数据源",
           "sent": "已发送",
-          "partial": "部分发送",
-          "dropped": "已丢弃"
+          "partial": "部分发送"
         },
         "search": "搜索数据源",
         "transformer": "转换器",
@@ -3588,13 +3588,9 @@
         "collapse": "隐藏分组和数据项",
         "paused": "已暂停",
         "unused": "从未使用：列表中排在前面的转换器优先生效",
-        "partly-sent": "部分发送",
         "dropped": "已丢弃",
-        "on-groups-or-items": "{{ count }} 个用于分组或数据项的转换器",
-        "add-data-source": "为数据源添加",
-        "other": "其他…",
         "no-source": "没有匹配的数据源",
-        "all-items-except": "所有数据项，排除 {{ count }} 个",
+        "nothing-sent": "还没有数据源向此 North 发送数据。",
         "no-group": "无分组",
         "dropped-items": "{{ count }} 个被丢弃",
         "except": "排除 {{ count }} 个数据项",
@@ -3607,10 +3603,27 @@
         "exclude": "排除",
         "remove-item": "从转换器中移除此数据项",
         "no-item": "没有数据项",
-        "sent": "已发送"
+        "sent": "已发送",
+        "show": "显示",
+        "exceptions": "例外",
+        "actions": "操作",
+        "all-items": "所有数据项",
+        "all-data": "所有数据",
+        "some-items": "部分数据项",
+        "some-data": "部分数据来源",
+        "some-items-count": "{{ total }} 个数据项中的 {{ sent }} 个",
+        "no-item-sent": "未发送任何数据项",
+        "exception-count": "{{ count }} 个例外",
+        "edit-source": "编辑 {{ name }}",
+        "not-sent": "未发送到此 North",
+        "source-count": "{{ count }} 个数据源",
+        "suggested": "建议：{{ transformer }}",
+        "send": "发送",
+        "send-label": "将 {{ name }} 发送到此 North"
       },
       "modal": {
         "items-required": "请至少选择一个数据项",
+        "group-required": "请选择一个组",
         "impact": {
           "sent": "{{ count }} 个数据项通过此转换器发送",
           "newly-sent": "{{ count }} 个当前被丢弃",
@@ -3618,17 +3631,48 @@
           "kept": "所选数据项中有 {{ count }} 个保留优先生效的转换器",
           "none": "没有数据项会经过此转换器：优先生效的转换器会发送所有所选数据项"
         },
-        "steps": "转换器步骤",
-        "step": {
-          "source": "数据源和转换器",
-          "options": "选项",
-          "review": "检查并保存"
+        "add-title": "添加转换器",
+        "edit-title": "编辑转换器",
+        "options": "选项",
+        "choose-to-test": "选择一个转换器，以便用该数据源的数据进行测试。",
+        "change-count": "自转换器保存以来有 {{ count }} 处更改"
+      },
+      "source-modal": {
+        "meta": "{{ north }} 的数据源",
+        "this-north": "此 North",
+        "all-items": "此数据源的所有数据项",
+        "all-data": "此数据源的所有数据",
+        "never-used": "从未使用",
+        "change": "更改",
+        "change-label": "更改所有数据的转换器",
+        "stop": "停止发送",
+        "stop-label": "停止通过此转换器发送所有数据",
+        "not-sent": "未发送",
+        "only-exceptions": "只有下面的例外会到达此 North。",
+        "choose-description": "选择此数据源的数据所经过的转换器。",
+        "choose": "选择转换器",
+        "exceptions": "例外",
+        "exceptions-description": "以不同方式处理的组或数据项",
+        "api-exceptions-description": "以不同方式处理的数据来源",
+        "applies-to": "适用于",
+        "handled-as": "处理方式",
+        "actions": "操作",
+        "kind": {
+          "group": "组",
+          "items": "数据项",
+          "data-source": "数据来源",
+          "left-out": "数据项"
         },
-        "no-options": "此转换器没有选项。",
-        "no-transformer": "请在第一步中选择转换器。",
-        "review-errors": "保存前请修正以下步骤：",
-        "review-changes": "自上次保存以来修改的设置：{{count}}",
-        "review-no-changes": "自上次保存以来没有修改"
+        "left-out-of": "已从 {{ transformer }} 中排除",
+        "edit-exception": "编辑 {{ target }} 的例外",
+        "remove-exception": "删除 {{ target }} 的例外",
+        "no-exception": "没有例外：所有数据都经过上面的转换器。",
+        "add-exception": "添加例外",
+        "see-items": "查看每个数据项",
+        "hide-items": "隐藏数据项",
+        "coverage": "已发送 {{ total }} 个数据项中的 {{ sent }} 个",
+        "change-count": "{{ count }} 处更改",
+        "more-items": "+{{ count }}"
       }
     },
     "monitoring": {

@@ -29,6 +29,7 @@ import { FormServerTrustService } from '../../shared/server-trust/form-server-tr
 import { ServerTrustModalComponent } from '../../shared/server-trust/server-trust-modal/server-trust-modal.component';
 import { TestConnectionResultModalComponent } from '../../shared/test-connection-result-modal/test-connection-result-modal.component';
 import { UnsavedChangesConfirmationService } from '../../shared/unsaved-changes-confirmation.service';
+import { EditNorthSourceModalComponent } from '../north-transformers/edit-north-source-modal/edit-north-source-modal.component';
 import { EditNorthComponent, NORTH_EDITION, NorthConnectorStep, NorthEdition } from './edit-north.component';
 
 const manifest: NorthConnectorManifest = {
@@ -85,8 +86,8 @@ class EditNorthComponentTester {
   readonly numberOfElements = this.root.getByLabelText('Number of elements');
   readonly maxQueuedContents = this.root.getByLabelText('Maximum contents waiting to be cached');
   readonly maxQueuedContentSize = this.root.getByLabelText('Maximum memory of the contents waiting to be cached');
-  // the transformers of the sources: without south, only the one of the OIBus API data source
-  readonly deleteTransformerButtons = this.root.getByCss('oi-north-transformers').getByRole('button', { name: 'Delete transformer' });
+  // the sources sending data to the North: without south, only the OIBus API
+  readonly dataSources = this.root.getByCss('oi-north-transformers tr.data-source');
   readonly saveButton = this.root.getByRole('button', { name: 'Save' });
   readonly testButton = this.root.getByRole('button', { name: 'Test settings' });
   readonly nextButton = this.root.getByRole('button', { name: 'Next' });
@@ -97,6 +98,15 @@ class EditNorthComponentTester {
   readonly reviewChanges = this.root.getByCss('#review-changes');
   readonly transformerChanges = this.root.getByCss('#transformer-changes');
   readonly cachingSummary = this.root.getByCss('#caching-summary');
+
+  /** Stops sending the data of the OIBus API, from its source modal */
+  async stopSendingTheApi() {
+    const apiTransformers = this.fixture.componentInstance
+      .northConnector()!
+      .transformers.filter(transformer => transformer.source.type === 'oibus-api');
+    TestBed.inject(MockModalService).mockClosedModal(createMock(EditNorthSourceModalComponent), { saved: [], removed: apiTransformers });
+    await this.dataSources.nth(0).click();
+  }
 
   step(step: NorthConnectorStep) {
     return this.root.getByCss(`#north-step-${step}`);
@@ -202,7 +212,7 @@ describe('EditNorthComponent', () => {
       await expect.element(tester.name).toHaveValue('');
       await tester.goTo('caching');
       await expect.element(tester.numberOfElements).toHaveValue(1000);
-      await expect.element(tester.deleteTransformerButtons).toHaveLength(0);
+      await expect.element(tester.dataSources).toHaveLength(0);
     });
 
     test('should go through the steps of a new connector, the next one opening once the current one is valid', async () => {
@@ -229,7 +239,7 @@ describe('EditNorthComponent', () => {
 
       await chooseSelectOrCreateEntry(tester.scanMode, 'scanMode1');
       await tester.nextButton.click();
-      await expect.element(tester.root.getByRole('button', { name: 'Add a transformer' })).toBeVisible();
+      await expect.element(tester.root.getByRole('heading', { name: 'Data sources' })).toBeVisible();
       await tester.backButton.click();
       await expect.element(tester.step('caching')).toHaveAttribute('aria-current', 'step');
       await tester.nextButton.click();
@@ -414,7 +424,7 @@ describe('EditNorthComponent', () => {
       await expect.element(tester.scanMode).toHaveTextContent('scanMode1');
       await expect.element(tester.numberOfElements).toHaveValue(250);
       await tester.goTo('transformers');
-      await expect.element(tester.deleteTransformerButtons).toHaveLength(1);
+      await expect.element(tester.dataSources).toHaveLength(1);
       expect(northConnector).toEqual(testData.north.list[0]);
     });
 
@@ -442,7 +452,7 @@ describe('EditNorthComponent', () => {
       await tester.goTo('caching');
       await tester.numberOfElements.fill('300');
       await tester.goTo('transformers');
-      await tester.deleteTransformerButtons.nth(0).click();
+      await tester.stopSendingTheApi();
       await tester.goTo('review');
 
       await expect.element(tester.reviewChanges).toHaveTextContent('Changes since the connector was saved: 3');
@@ -466,8 +476,8 @@ describe('EditNorthComponent', () => {
       await expect.element(tester.name).toHaveValue('North 1');
 
       await tester.goTo('transformers');
-      await expect.element(tester.deleteTransformerButtons).toHaveLength(1);
-      await tester.deleteTransformerButtons.nth(0).click();
+      await expect.element(tester.dataSources).toHaveLength(1);
+      await tester.stopSendingTheApi();
       await tester.goTo('general');
       await tester.description.fill('updated');
       await tester.saveButton.click();
@@ -613,7 +623,7 @@ describe('EditNorthComponent', () => {
       await tester.goTo('general');
       await expect.element(tester.name).toHaveValue('');
       await tester.goTo('transformers');
-      await expect.element(tester.deleteTransformerButtons).toHaveLength(0);
+      await expect.element(tester.dataSources).toHaveLength(0);
     });
 
     test('should not open the next step when a type is chosen again after going back to the connector step', async () => {

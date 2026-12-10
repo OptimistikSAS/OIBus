@@ -3550,6 +3550,9 @@
     },
     "transformers": {
       "title": "Transformer les charges utiles",
+      "sources-title": "Sources de données",
+      "sources-description": "Ce qui parvient à ce North, et le transformateur par lequel cela passe. Les données sans transformateur ne sont pas envoyées.",
+      "source-saved": "Transformateurs de la source enregistrés",
       "source": "Source",
       "output": "Sortie",
       "add": "Ajouter un transformateur",
@@ -3558,9 +3561,6 @@
         "title": "Choisissez comment traiter les charges utiles"
       },
       "added": "Transformateur ajouté",
-      "edited": "Options du transformateur modifiées",
-      "confirm-deletion": "Êtes-vous sûr de vouloir supprimer ce transformateur de ce connecteur North ?",
-      "removed": "Transformateur supprimé",
       "test": {
         "title": "Test du transformateur",
         "run": "Lancer le test",
@@ -3578,9 +3578,9 @@
       },
       "list": {
         "filters": {
+          "all": "Toutes les sources",
           "sent": "Envoyées",
-          "partial": "Partiellement envoyées",
-          "dropped": "Ignorées"
+          "partial": "Partiellement envoyées"
         },
         "search": "Rechercher des sources",
         "transformer": "Transformateur",
@@ -3588,13 +3588,9 @@
         "collapse": "Masquer les groupes et les items",
         "paused": "en pause",
         "unused": "Jamais utilisé : un transformateur placé avant s'applique d'abord",
-        "partly-sent": "Partiellement envoyée",
         "dropped": "Ignorée",
-        "on-groups-or-items": "{{ count }} transformateur(s) pour des groupes ou des items",
-        "add-data-source": "Ajouter pour une source de données",
-        "other": "Autre…",
         "no-source": "Aucune source ne correspond",
-        "all-items-except": "Tous les items, sauf {{ count }}",
+        "nothing-sent": "Aucune source n'envoie encore de données à ce North.",
         "no-group": "Sans groupe",
         "dropped-items": "{{ count }} ignorés",
         "except": "sauf {{ count }} items",
@@ -3607,10 +3603,27 @@
         "exclude": "Exclure",
         "remove-item": "Retirer cet item du transformateur",
         "no-item": "Aucun item",
-        "sent": "Envoyée"
+        "sent": "Envoyée",
+        "show": "Afficher",
+        "exceptions": "Exceptions",
+        "actions": "Actions",
+        "all-items": "Tous les items",
+        "all-data": "Toutes les données",
+        "some-items": "Certains items",
+        "some-data": "Certaines sources de données",
+        "some-items-count": "{{ sent }} items sur {{ total }}",
+        "no-item-sent": "Aucun item envoyé",
+        "exception-count": "{{ count }} exception(s)",
+        "edit-source": "Modifier {{ name }}",
+        "not-sent": "Non envoyées à ce North",
+        "source-count": "{{ count }} source(s)",
+        "suggested": "Suggéré : {{ transformer }}",
+        "send": "Envoyer",
+        "send-label": "Envoyer {{ name }} à ce North"
       },
       "modal": {
         "items-required": "Sélectionnez au moins un item",
+        "group-required": "Sélectionnez un groupe",
         "impact": {
           "sent": "{{ count }} item(s) envoyé(s) par ce transformateur",
           "newly-sent": "{{ count }} actuellement ignoré(s)",
@@ -3618,17 +3631,48 @@
           "kept": "{{ count }} des items sélectionnés gardent un transformateur qui s'applique d'abord",
           "none": "Aucun item ne passerait par ce transformateur : des transformateurs qui s'appliquent d'abord envoient tous les items sélectionnés"
         },
-        "steps": "Étapes du transformateur",
-        "step": {
-          "source": "Source et transformateur",
-          "options": "Options",
-          "review": "Vérification et enregistrement"
+        "add-title": "Ajouter un transformateur",
+        "edit-title": "Modifier le transformateur",
+        "options": "Options",
+        "choose-to-test": "Choisissez un transformateur pour le tester sur les données de la source.",
+        "change-count": "{{ count }} modification(s) depuis l'enregistrement du transformateur"
+      },
+      "source-modal": {
+        "meta": "Source de données de {{ north }}",
+        "this-north": "ce North",
+        "all-items": "Tous les items de cette source",
+        "all-data": "Toutes les données de cette source",
+        "never-used": "Jamais utilisé",
+        "change": "Changer",
+        "change-label": "Changer le transformateur de toutes les données",
+        "stop": "Ne plus envoyer",
+        "stop-label": "Ne plus envoyer toutes les données par ce transformateur",
+        "not-sent": "Non envoyé",
+        "only-exceptions": "Seules les exceptions ci-dessous parviennent à ce North.",
+        "choose-description": "Choisissez le transformateur par lequel passent les données de cette source.",
+        "choose": "Choisir un transformateur",
+        "exceptions": "Exceptions",
+        "exceptions-description": "Groupes ou items traités autrement",
+        "api-exceptions-description": "Sources de données traitées autrement",
+        "applies-to": "S'applique à",
+        "handled-as": "Traité par",
+        "actions": "Actions",
+        "kind": {
+          "group": "Groupe",
+          "items": "Items",
+          "data-source": "Source de données",
+          "left-out": "Item"
         },
-        "no-options": "Ce transformateur n'a pas d'option.",
-        "no-transformer": "Choisissez un transformateur à la première étape.",
-        "review-errors": "Corrigez ces étapes avant d'enregistrer :",
-        "review-changes": "Paramètres modifiés depuis l'enregistrement du transformateur : {{count}}",
-        "review-no-changes": "Aucune modification depuis l'enregistrement du transformateur"
+        "left-out-of": "Exclu de {{ transformer }}",
+        "edit-exception": "Modifier l'exception pour {{ target }}",
+        "remove-exception": "Supprimer l'exception pour {{ target }}",
+        "no-exception": "Aucune exception : toutes les données passent par le transformateur ci-dessus.",
+        "add-exception": "Ajouter une exception",
+        "see-items": "Voir chaque item",
+        "hide-items": "Masquer les items",
+        "coverage": "{{ sent }} items envoyés sur {{ total }}",
+        "change-count": "{{ count }} modification(s)",
+        "more-items": "+{{ count }}"
       }
     },
     "monitoring": {

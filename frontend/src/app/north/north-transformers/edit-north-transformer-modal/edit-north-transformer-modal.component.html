@@ -1,19 +1,15 @@
 <div class="modal-header">
-  <h4 class="modal-title" translate="north.transformers.choose-transformer-modal.title"></h4>
+  <h4
+    class="modal-title"
+    [translate]="mode() === 'edit' ? 'north.transformers.modal.edit-title' : 'north.transformers.modal.add-title'"
+  ></h4>
   <button type="button" class="btn-close" [attr.aria-label]="'common.close' | translate" (click)="cancel()"></button>
 </div>
-<oi-modal-steps
-  [steps]="steps.steps"
-  [(current)]="steps.current"
-  [invalidSteps]="steps.invalid()"
-  labelPrefix="north.transformers.modal.step."
-  ariaLabel="north.transformers.modal.steps"
-/>
+<!-- One page: where the data comes from and the transformer, its options, and the test beside them -->
 <div class="modal-body">
-  @if (form) {
-    <form [formGroup]="form" (ngSubmit)="submit()" (keydown.enter)="onEnter($event)" id="choose-transformer-form">
-      <!-- 1. Source & transformer: where the data comes from, the items of a south it applies to, and the transformer -->
-      <div [hidden]="steps.current() !== 'source'" id="step-source">
+  <div class="row g-4">
+    <form class="col-lg-7" [formGroup]="form" (ngSubmit)="save()" (keydown.enter)="onEnter($event)" id="choose-transformer-form">
+      <div id="transformer-source-section">
         <!-- 1. Where the data comes from: shown when the transformer is configured from its line (or edited), chosen otherwise -->
         <div class="row">
           @if (presetSource()) {
@@ -130,7 +126,8 @@
                 class="form-select form-select-sm w-auto ms-1"
                 id="group"
                 [attr.aria-label]="'configuration.oibus.manifest.transformers.select-group' | translate"
-                [(ngModel)]="selectedGroup"
+                [ngModel]="selectedGroup()"
+                (ngModelChange)="selectGroup($event)"
                 [ngModelOptions]="{ standalone: true }"
                 [compareWith]="compareGroups"
               >
@@ -172,7 +169,13 @@
             />
           }
           @if (itemsRequired()) {
-            <div class="text-danger small mt-1" id="items-required" translate="north.transformers.modal.items-required"></div>
+            <div
+              class="text-danger small mt-1"
+              id="items-required"
+              [translate]="
+                selectionType() === 'group' ? 'north.transformers.modal.group-required' : 'north.transformers.modal.items-required'
+              "
+            ></div>
           }
           @if (impact(); as impact) {
             <div class="transformer-impact mt-2 d-flex flex-wrap align-items-center gap-2" id="transformer-impact">
@@ -312,11 +315,11 @@
         }
       </div>
 
-      <!-- 2. Options: those of the chosen transformer -->
-      <div [hidden]="steps.current() !== 'options'" id="step-options">
-        @if (manifest(); as manifest) {
-          @if (manifest.attributes.length) {
-            <h5 class="oi-section-title" translate="north.transformers.modal.step.options"></h5>
+      <!-- 4. Options: those of the chosen transformer -->
+      @if (manifest(); as manifest) {
+        @if (manifest.attributes.length) {
+          <section id="transformer-options">
+            <h5 class="oi-section-title" translate="north.transformers.modal.options"></h5>
             <ng-container formGroupName="options">
               <oi-oibus-object-form-control
                 [scanModes]="scanModes()"
@@ -326,89 +329,43 @@
                 layout="sections"
               />
             </ng-container>
-          } @else {
-            <p class="text-muted mt-3" id="no-options" translate="north.transformers.modal.no-options"></p>
-          }
-        } @else {
-          <p class="text-muted mt-3" translate="north.transformers.modal.no-transformer"></p>
+          </section>
         }
-      </div>
+      }
     </form>
 
-    <!-- 2. Options, tried out right away: the test panel has its own form, so it sits outside the transformer one -->
-    <div [hidden]="steps.current() !== 'options'" class="mt-4" id="step-options-test">
-      @if (form.controls.transformer.value) {
-        <oi-north-transformer-test
-          [transformer]="form.controls.transformer.value"
-          [options]="form.controls.options.value"
-          [itemSource]="transformerTestSource()"
-          [scopeItemIds]="scopeItemIds()"
-        />
-      }
-    </div>
-
-    <!-- 3. Review & save: the transformer as it will be saved, what changed since it was saved, and what to fix before -->
-    <div [hidden]="steps.current() !== 'review'" id="step-review">
-      @let summary = reviewSummary();
-      @let saved = savedSummary();
-      @if (steps.withErrors().length > 0) {
-        <div class="alert alert-danger d-flex flex-wrap align-items-center gap-2 py-2" id="review-errors" role="alert">
-          <span class="fa-solid fa-circle-exclamation" aria-hidden="true"></span>
-          <span translate="north.transformers.modal.review-errors"></span>
-          @for (step of steps.withErrors(); track $index) {
-            <button
-              type="button"
-              class="btn btn-sm btn-outline-danger"
-              (click)="steps.current.set(step)"
-              [translate]="'north.transformers.modal.step.' + step"
-            ></button>
-          }
-        </div>
-      } @else if (changeCount(); as changeCount) {
-        <div class="alert alert-warning py-2" id="review-changes" role="status">
-          {{ 'north.transformers.modal.review-changes' | translate: { count: changeCount } }}
-        </div>
-      } @else if (saved) {
-        <div
-          class="alert alert-secondary py-2"
-          id="review-changes"
-          role="status"
-          translate="north.transformers.modal.review-no-changes"
-        ></div>
-      }
-      <h5 class="oi-section-title" translate="north.transformers.modal.step.source"></h5>
-      <oi-oibus-settings-summary id="source-summary" [settings]="summary.source" [previous]="saved?.source ?? null" />
-      @if (summary.options.length) {
-        <h5 class="oi-section-title" translate="north.transformers.modal.step.options"></h5>
-        <oi-oibus-settings-summary id="options-summary" [settings]="summary.options" [previous]="saved?.options ?? null" />
-      }
-    </div>
-  }
+    <!-- The options, tried out right away: the test panel has its own form, so it sits outside the transformer one -->
+    <aside class="col-lg-5" id="transformer-test" [attr.aria-label]="'north.transformers.test.title' | translate">
+      <div class="oi-transformer-test-panel">
+        @if (form.controls.transformer.value) {
+          <oi-north-transformer-test
+            [transformer]="form.controls.transformer.value"
+            [options]="form.controls.options.value"
+            [itemSource]="transformerTestSource()"
+            [scopeItemIds]="scopeItemIds()"
+          />
+        } @else {
+          <h5 class="oi-section-title" translate="north.transformers.test.title"></h5>
+          <p class="text-body-secondary small mb-0" id="no-test" translate="north.transformers.modal.choose-to-test"></p>
+        }
+      </div>
+    </aside>
+  </div>
 </div>
 <div class="modal-footer">
-  <!-- Moving between the steps, apart from saving: the main action is Save once it shows, Next before -->
-  <div class="d-flex gap-2 me-auto">
-    @if (!steps.isFirst()) {
-      <button type="button" class="btn btn-subtle" id="previous-step" (click)="steps.back()">
-        <i class="fa-solid fa-chevron-left me-1" aria-hidden="true"></i><span translate="common.back"></span>
-      </button>
-    }
-    @if (!steps.isLast()) {
-      <button type="button" class="btn" [class.btn-primary]="!canSave()" [class.btn-subtle]="canSave()" id="next-step" (click)="nextStep()">
-        <span translate="common.next"></span><i class="fa-solid fa-chevron-right ms-1" aria-hidden="true"></i>
-      </button>
-    }
-  </div>
+  @if (changeCount(); as changeCount) {
+    <span class="me-auto small text-body-secondary" id="change-count" role="status">{{
+      'north.transformers.modal.change-count' | translate: { count: changeCount }
+    }}</span>
+  }
   <div class="btn-group">
     <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-button"></button>
-    @if (canSave()) {
-      <button
-        type="submit"
-        [oi-save-button]="state"
-        form="choose-transformer-form"
-        [translationKey]="directSave() ? 'common.save' : 'common.ok'"
-        [iconClass]="directSave() ? 'fa-floppy-disk' : 'fa-check'"
-      ></button>
-    }
+    <button
+      type="submit"
+      [oi-save-button]="state"
+      form="choose-transformer-form"
+      [translationKey]="directSave() ? 'common.save' : 'common.ok'"
+      [iconClass]="directSave() ? 'fa-floppy-disk' : 'fa-check'"
+    ></button>
   </div>
 </div>

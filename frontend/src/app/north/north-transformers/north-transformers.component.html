@@ -1,8 +1,7 @@
 <!-- On the edit pages, a section of the page under a section title; elsewhere (e.g. the detail pages), a box -->
 @if (layout() === 'section') {
   <div class="oi-section-title">
-    <h5 translate="north.transformers.title" id="title"></h5>
-    <button type="button" class="btn btn-primary btn-sm" (click)="addTransformer()" translate="north.transformers.add"></button>
+    <h5 translate="north.transformers.sources-title" id="title"></h5>
     <oi-help [url]="helpUrl" />
   </div>
   <ng-container [ngTemplateOutlet]="list" />
@@ -10,18 +9,8 @@
   <oi-box>
     <ng-template oiBoxTitle>
       <div class="d-flex justify-content-between align-items-center">
-        <div>
-          <span translate="north.transformers.title" id="title"></span>
-        </div>
-        <div>
-          <button
-            type="button"
-            class="btn btn-primary btn-sm oi-box-btn"
-            (click)="addTransformer()"
-            translate="north.transformers.add"
-          ></button>
-          <oi-help [url]="helpUrl" />
-        </div>
+        <span translate="north.transformers.sources-title" id="title"></span>
+        <oi-help [url]="helpUrl" />
       </div>
     </ng-template>
     <ng-container [ngTemplateOutlet]="list" />
@@ -29,255 +18,155 @@
 }
 
 <ng-template #list>
-  <!-- Filters, as in the south list: the search and the status of the souths, their type, then what reaches the North -->
-  <div class="px-2 mb-2" id="source-filters">
-    <div class="d-flex align-items-center gap-1 flex-wrap py-1">
-      <div class="input-group oi-list-search source-search me-3">
-        <span class="input-group-text"><i class="fa-solid fa-search" aria-hidden="true"></i></span>
-        <input
-          class="form-control"
-          id="source-search"
-          [attr.aria-label]="'north.transformers.list.search' | translate"
-          [placeholder]="'north.transformers.list.search' | translate"
-          [ngModel]="search()"
-          [ngModelOptions]="{ standalone: true }"
-          (ngModelChange)="search.set($event)"
-        />
-      </div>
-      <span class="filter-label text-muted" translate="south.status"></span>
-      @for (entry of LEGEND; track entry.enabled) {
-        <button
-          type="button"
-          class="filter-chip d-flex align-items-center gap-1 px-2 py-1 enabled-filter"
-          [class.active]="activeEnabledStates().includes(entry.enabled)"
-          [class.inactive]="activeEnabledStates().length > 0 && !activeEnabledStates().includes(entry.enabled)"
-          (click)="toggleFilter(activeEnabledStates, entry.enabled)"
-        >
-          <span [class]="entry.class" aria-hidden="true"></span>
-          <span class="filter-chip-label" [translate]="entry.label"></span>
-        </button>
-      }
-      @if (activeEnabledStates().length > 0) {
-        <button type="button" class="btn btn-sm btn-link text-secondary" (click)="activeEnabledStates.set([])">
-          <span class="fa-solid fa-times me-1" aria-hidden="true"></span>
-          <span translate="common.clear"></span>
-        </button>
-      }
+  <p class="text-body-secondary small mb-2" translate="north.transformers.sources-description"></p>
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-2" id="source-filters">
+    <div class="input-group input-group-sm oi-list-search source-search">
+      <span class="input-group-text"><i class="fa-solid fa-search" aria-hidden="true"></i></span>
+      <input
+        class="form-control"
+        id="source-search"
+        [attr.aria-label]="'north.transformers.list.search' | translate"
+        [placeholder]="'north.transformers.list.search' | translate"
+        [ngModel]="search()"
+        [ngModelOptions]="{ standalone: true }"
+        (ngModelChange)="search.set($event)"
+      />
     </div>
-    <div class="d-flex align-items-center gap-1 flex-wrap py-1">
-      <span class="filter-label text-muted" translate="south.type"></span>
-      @for (type of types(); track type) {
-        <button
-          type="button"
-          class="filter-chip d-flex align-items-center px-2 py-1 type-filter"
-          [class.active]="activeTypes().includes(type)"
-          [class.inactive]="activeTypes().length > 0 && !activeTypes().includes(type)"
-          (click)="toggleFilter(activeTypes, type)"
-        >
-          <span class="filter-chip-label">{{ type | oIBusSouthTypeEnum }}</span>
-        </button>
-      }
-      @if (activeTypes().length > 0) {
-        <button type="button" class="btn btn-sm btn-link text-secondary" (click)="activeTypes.set([])">
-          <span class="fa-solid fa-times me-1" aria-hidden="true"></span>
-          <span translate="common.clear"></span>
-        </button>
-      }
-    </div>
-    <div class="d-flex align-items-center gap-1 flex-wrap py-1">
-      <span class="filter-label text-muted" translate="north.transformers.list.transformer"></span>
-      @for (entry of STATUSES; track entry.status) {
-        <button
-          type="button"
-          class="filter-chip d-flex align-items-center gap-1 px-2 py-1 status-filter"
-          [class.active]="activeStatuses().includes(entry.status)"
-          [class.inactive]="activeStatuses().length > 0 && !activeStatuses().includes(entry.status)"
-          (click)="toggleFilter(activeStatuses, entry.status)"
-        >
-          <span [class]="entry.class">{{ 'north.transformers.list.filters.' + entry.status | translate }}</span>
-          <span class="filter-chip-label">{{ counts()[entry.status] }}</span>
-        </button>
-      }
-      @if (activeStatuses().length > 0) {
-        <button type="button" class="btn btn-sm btn-link text-secondary" (click)="activeStatuses.set([])">
-          <span class="fa-solid fa-times me-1" aria-hidden="true"></span>
-          <span translate="common.clear"></span>
-        </button>
-      }
-    </div>
+    <select
+      class="form-select form-select-sm w-auto"
+      id="source-filter"
+      [attr.aria-label]="'north.transformers.list.show' | translate"
+      [ngModel]="filter()"
+      [ngModelOptions]="{ standalone: true }"
+      (ngModelChange)="filter.set($event)"
+    >
+      <option value="all" translate="north.transformers.list.filters.all"></option>
+      <option value="sent" translate="north.transformers.list.filters.sent"></option>
+      <option value="partial" translate="north.transformers.list.filters.partial"></option>
+    </select>
   </div>
-  <div class="mb-3 px-2" id="north-sources">
-    <div class="routing-row routing-header">
-      <div translate="north.transformers.source"></div>
-      <div translate="north.transformers.list.transformer"></div>
-      <div></div>
-    </div>
-    @for (source of filteredSources(); track source.key) {
-      <div class="routing-row source-row">
-        <div>
-          @if (source.south) {
-            <button
-              type="button"
-              class="btn btn-sm routing-toggle"
-              [attr.aria-label]="
-                (expandedSouths().has(source.key) ? 'north.transformers.list.collapse' : 'north.transformers.list.expand') | translate
-              "
-              [attr.aria-expanded]="expandedSouths().has(source.key)"
-              (click)="toggleSouth(source)"
-            >
-              <span
-                [class]="expandedSouths().has(source.key) ? 'fa-solid fa-chevron-down' : 'fa-solid fa-chevron-right'"
-                aria-hidden="true"
-              ></span>
-            </button>
-          } @else {
-            <span class="d-inline-block routing-toggle-placeholder"></span>
-          }
-          @if (source.south) {
-            @if (source.south.enabled) {
-              <span [ngbTooltip]="'south.enabled' | translate" class="fa-solid fa-check-circle status-green me-2"></span>
-            } @else {
-              <span [ngbTooltip]="'south.disabled' | translate" class="fa-solid fa-minus-circle status-grey me-2"></span>
-            }
-            <span class="source-name">{{ source.south.name }}</span>
-            <small class="text-body-secondary ms-1"
-              >{{ source.south.type | oIBusSouthTypeEnum
-              }}{{ source.south.enabled ? '' : ' — ' + ('north.transformers.list.paused' | translate) }}</small
-            >
-          } @else {
-            <span
-              [class]="source.dataSourceType === 'oibus-api' ? 'fa-solid fa-plug me-2' : 'fa-solid fa-bolt me-2'"
-              aria-hidden="true"
-            ></span>
-            <span class="source-name">{{ sourceName(source) }}</span>
-          }
-        </div>
-        <div class="routing-transformer">
-          @for (transformer of source.transformers; track transformer.id) {
-            <span>
-              <span
-                class="routing-chip"
-                [class.routing-sent]="source.status === 'sent'"
-                [class.routing-partial]="source.status === 'partial'"
-                [class.routing-unused]="unusedTransformerIds().has(transformer.id)"
-                [ngbTooltip]="unusedTransformerIds().has(transformer.id) ? ('north.transformers.list.unused' | translate) : null"
-                >{{ name(transformer) }}</span
-              >
-              <small class="text-body-secondary ms-1">{{ scope(transformer) }}</small>
-              @if (options(transformer); as options) {
-                <small class="text-body-secondary transformer-options"> · {{ options }}</small>
-              }
-            </span>
-          }
-          <!-- Without transformer for all its data, the status of the source: sent through its groups and items, partly or not -->
-          @empty {
-            @switch (source.status) {
-              @case ('partial') {
-                <span class="routing-chip routing-partial source-status" translate="north.transformers.list.partly-sent"></span>
-              }
-              @case ('dropped') {
-                <span class="routing-chip routing-dropped source-status" translate="north.transformers.list.dropped"></span>
-              }
-              @default {
-                <span class="routing-chip routing-sent source-status" translate="north.transformers.list.sent"></span>
-              }
-            }
-          }
-          @if (source.south && source.otherTransformers.length) {
-            <small
-              class="text-body-secondary"
-              translate="north.transformers.list.on-groups-or-items"
-              [translateParams]="{ count: source.otherTransformers.length }"
-            ></small>
-          }
-        </div>
-        <div class="routing-actions">
-          @for (transformer of source.transformers; track transformer.id) {
-            <ng-container [ngTemplateOutlet]="transformerActions" [ngTemplateOutletContext]="{ $implicit: transformer }" />
-          }
-          @if (!source.transformers.length && source.quickTransformer; as quickTransformer) {
-            <button type="button" class="btn btn-sm btn-outline-primary quick-add" (click)="quickAdd(source)">
-              <span class="fa-solid fa-plus me-1" aria-hidden="true"></span>{{ name(quickTransformer) }}
-            </button>
-          }
-          @if (!source.transformers.length || source.dataSourceType === 'oibus-api') {
-            <button
-              type="button"
-              class="btn btn-sm btn-outline-secondary add-for-source"
-              (click)="addTransformer({ dataSourceType: source.dataSourceType, south: source.south ?? undefined })"
-              [translate]="source.transformers.length ? 'north.transformers.list.add-data-source' : 'north.transformers.list.other'"
-            ></button>
-          }
-        </div>
-      </div>
-      @if (source.south && expandedSouths().has(source.key)) {
-        <oi-north-south-transformers
-          [south]="source.south"
-          [southConnector]="loadedSouths().get(source.key) ?? null"
-          [transformers]="transformersWithOptions()"
-          [unusedTransformerIds]="unusedTransformerIds()"
-          [canAudit]="saveChangesDirectly()"
-          (add)="addTransformer($event)"
-          (edit)="editTransformer($event)"
-          (remove)="deleteTransformer($event)"
-          (audit)="showAudit($event)"
-          (exclude)="excludeItem($event)"
-          (removeItem)="removeItem($event)"
-        />
-      }
-      @if (source.dataSourceType === 'oibus-api') {
-        @for (transformer of source.otherTransformers; track transformer.id) {
-          <div class="routing-row routing-indent-1 data-source-row">
-            <div><span class="fa-solid fa-tag me-2" aria-hidden="true"></span>{{ scope(transformer) }}</div>
-            <div class="routing-transformer">
-              <span class="routing-chip routing-sent" [class.routing-unused]="unusedTransformerIds().has(transformer.id)">{{
-                name(transformer)
-              }}</span>
-              @if (options(transformer); as options) {
-                <small class="text-body-secondary transformer-options">{{ options }}</small>
-              }
-            </div>
-            <div class="routing-actions">
-              <ng-container [ngTemplateOutlet]="transformerActions" [ngTemplateOutletContext]="{ $implicit: transformer }" />
-            </div>
-          </div>
-        }
-      }
-    } @empty {
-      <p class="text-muted mt-2" id="no-source" translate="north.transformers.list.no-source"></p>
-    }
-  </div>
-</ng-template>
 
-<ng-template #transformerActions let-transformer>
-  <button
-    type="button"
-    class="btn btn-sm btn-outline-secondary edit-transformer"
-    [ngbTooltip]="'north.transformers.tooltips.edit' | translate"
-    [attr.aria-label]="'north.transformers.tooltips.edit' | translate"
-    (click)="editTransformer(transformer)"
-  >
-    <span class="fa-solid fa-pencil" aria-hidden="true"></span>
-  </button>
-  <button
-    type="button"
-    class="btn btn-sm btn-outline-secondary delete-transformer"
-    [ngbTooltip]="'north.transformers.tooltips.delete' | translate"
-    [attr.aria-label]="'north.transformers.tooltips.delete' | translate"
-    (click)="deleteTransformer(transformer)"
-  >
-    <span class="fa-solid fa-trash-can" aria-hidden="true"></span>
-  </button>
-  <!-- Audit history button: only for saved transformers (the edit page works on unsaved ones) -->
-  @if (saveChangesDirectly()) {
+  <!-- The sources sending data to the North: a row opens the source -->
+  <table class="table table-sm table-hover oi-table mb-2" id="data-sources">
+    <thead class="light">
+      <tr>
+        <th translate="north.transformers.source"></th>
+        <th class="sent-column" translate="north.transformers.list.sent"></th>
+        <th translate="north.transformers.list.transformer"></th>
+        <th class="exceptions-column" translate="north.transformers.list.exceptions"></th>
+        <th class="oi-actions-column-1"><span class="visually-hidden" translate="north.transformers.list.actions"></span></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (source of sentSources(); track source.key) {
+        <tr class="data-source oi-clickable-row" (click)="openSource(source)">
+          <td>
+            <div class="fw-medium">
+              {{ sourceName(source) }}
+              @if (source.south && !source.south.enabled) {
+                <span class="badge text-bg-secondary ms-1" translate="south.disabled"></span>
+              }
+            </div>
+            @if (source.south) {
+              <small class="text-body-secondary">{{ source.south.type | oIBusSouthTypeEnum }}</small>
+            }
+          </td>
+          <td>
+            <span
+              class="routing-chip source-status"
+              [class.routing-sent]="source.status === 'sent'"
+              [class.routing-partial]="source.status === 'partial'"
+              [class.routing-dropped]="source.status === 'dropped'"
+              >{{ statusLabel(source) }}</span
+            >
+          </td>
+          <td>
+            @for (transformer of source.transformers; track transformer.id) {
+              <div>{{ name(transformer) }}</div>
+            } @empty {
+              <span class="text-body-secondary">—</span>
+            }
+          </td>
+          <td class="text-body-secondary">
+            @if (source.exceptionCount) {
+              {{ 'north.transformers.list.exception-count' | translate: { count: source.exceptionCount } }}
+            } @else {
+              —
+            }
+          </td>
+          <td class="oi-actions" (click)="$event.stopPropagation()">
+            <button
+              type="button"
+              class="btn btn-link edit-source"
+              [attr.aria-label]="'north.transformers.list.edit-source' | translate: { name: sourceName(source) }"
+              (click)="openSource(source)"
+            >
+              <span class="fa-solid fa-pencil" aria-hidden="true"></span>
+            </button>
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td
+            colspan="5"
+            class="text-body-secondary text-start"
+            id="no-source"
+            [translate]="nothingSent() ? 'north.transformers.list.nothing-sent' : 'north.transformers.list.no-source'"
+          ></td>
+        </tr>
+      }
+    </tbody>
+  </table>
+
+  <!-- The sources not sent yet, folded: each sends all its data through the transformer chosen, the suggested one first -->
+  @if (notSentSources().length) {
     <button
       type="button"
-      class="btn btn-sm btn-outline-secondary show-audit-transformer"
-      [ngbTooltip]="'north.transformers.tooltips.audit' | translate"
-      [attr.aria-label]="'north.transformers.tooltips.audit' | translate"
-      (click)="showAudit(transformer)"
+      class="oi-disclosure-toggle mt-3"
+      id="not-sent-toggle"
+      aria-controls="not-sent"
+      [attr.aria-expanded]="notSentOpen()"
+      (click)="notSentOpen.set(!notSentOpen())"
     >
-      <span class="fa-solid fa-history" aria-hidden="true"></span>
+      <span [class]="notSentOpen() ? 'fa-solid fa-chevron-down' : 'fa-solid fa-chevron-right'" aria-hidden="true"></span>
+      <span translate="north.transformers.list.not-sent"></span>
+      <span class="oi-disclosure-summary">{{
+        'north.transformers.list.source-count' | translate: { count: notSentSources().length }
+      }}</span>
     </button>
+    <ul
+      class="list-unstyled mb-0"
+      id="not-sent"
+      [hidden]="!notSentOpen()"
+      [attr.aria-label]="'north.transformers.list.not-sent' | translate"
+    >
+      @for (source of notSentSources(); track source.key) {
+        <li class="not-sent-source">
+          <div class="not-sent-name">
+            <div class="fw-medium">
+              {{ sourceName(source) }}
+              @if (source.south && !source.south.enabled) {
+                <span class="badge text-bg-secondary ms-1" translate="south.disabled"></span>
+              }
+            </div>
+            @if (source.south) {
+              <small class="text-body-secondary">{{ source.south.type | oIBusSouthTypeEnum }}</small>
+            }
+          </div>
+          @if (source.suggested; as suggested) {
+            <small class="text-body-secondary">{{
+              'north.transformers.list.suggested' | translate: { transformer: name(suggested) }
+            }}</small>
+          }
+          <button
+            type="button"
+            class="btn btn-sm btn-outline-primary send-source"
+            [attr.aria-label]="'north.transformers.list.send-label' | translate: { name: sourceName(source) }"
+            (click)="send(source)"
+            translate="north.transformers.list.send"
+          ></button>
+        </li>
+      }
+    </ul>
   }
 </ng-template>
