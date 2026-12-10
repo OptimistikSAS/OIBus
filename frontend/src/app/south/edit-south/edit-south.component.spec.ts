@@ -157,9 +157,9 @@ class EditSouthComponentTester {
   readonly groupFilter = this.items.getByRole('combobox', { name: 'Group' });
   readonly scanModeFilter = this.items.getByRole('combobox', { name: 'Schedule' });
   readonly statusFilter = this.items.getByRole('combobox', { name: 'Status' });
-  readonly selectAllButton = this.items.getByRole('button', { name: 'Select all' });
-  readonly massActionsButton = this.items.getByCss('#mass-actions-dropdown');
-  readonly massActions = this.items.getByCss('.dropdown-menu');
+  readonly selectAllCheckbox = this.items.getByRole('checkbox', { name: 'Select all the items shown' });
+  /** The bar of the actions on the selected items, shown once some are selected */
+  readonly bulkActions = this.items.getByRole('toolbar', { name: 'Actions on the selected items' });
   readonly rows = this.items.getByCss('tr.south-item');
   readonly itemNames = this.items.getByCss('tr.south-item td:nth-child(3)');
   readonly noItems = this.items.getByText('No items has been defined on this connector yet');
@@ -170,8 +170,15 @@ class EditSouthComponentTester {
     return this.rows.nth(index);
   }
 
-  itemAction(index: number, action: 'Edit item' | 'Copy item' | 'Delete item') {
-    return this.row(index).getByRole('button', { name: action });
+  /** Edits an item with the button of its row, or runs one of the actions of its menu */
+  async itemAction(index: number, action: 'Edit' | 'Duplicate' | 'Delete…') {
+    if (action === 'Edit') {
+      await this.row(index).getByCss('.edit-item').click();
+      return;
+    }
+    await this.row(index).getByCss('.item-menu').click();
+    // the menu is rendered in the body, out of the table
+    await page.getByCss('.dropdown-menu.show').getByRole('button', { name: action }).click();
   }
 
   sortBy(column: 'Status' | 'Name' | 'Group (Schedule)') {
@@ -179,14 +186,13 @@ class EditSouthComponentTester {
   }
 
   massAction(action: 'Enable' | 'Disable' | 'Move to group' | 'Delete') {
-    return this.massActions.getByRole('button', { name: action, exact: true });
+    return this.bulkActions.getByRole('button', { name: action, exact: true });
   }
 
   async selectItems(...names: Array<string>) {
     for (const name of names) {
       await this.items.getByRole('checkbox', { name, exact: true }).click();
     }
-    await this.massActionsButton.click();
   }
 
   async expectItems(...names: Array<string>) {
@@ -336,7 +342,7 @@ describe('EditSouthComponent', () => {
       await tester.goTo('general');
       await tester.description.fill('changed description');
       await tester.goTo('items');
-      await tester.itemAction(1, 'Delete item').click();
+      await tester.itemAction(1, 'Delete…');
       await tester.goTo('review');
 
       await expect.element(tester.reviewChanges).toHaveTextContent('Changes since the connector was saved: 2');
@@ -849,7 +855,7 @@ describe('EditSouthComponent', () => {
       const editModal = mockModal(createMock(EditSouthItemModalComponent), editedItem);
       const open = vi.spyOn(modalService, 'open');
 
-      await tester.itemAction(1, 'Edit item').click();
+      await tester.itemAction(1, 'Edit');
 
       expect(editModal.prepareForEdition).toHaveBeenCalledWith(
         itemCommands,
@@ -878,7 +884,7 @@ describe('EditSouthComponent', () => {
       }
       const editModal = mockModal(createMock(EditSouthItemModalComponent), { ...itemCommands[0], id: '', name: 'unsaved-2-edited' });
 
-      await tester.itemAction(4, 'Edit item').click();
+      await tester.itemAction(4, 'Edit');
 
       expect(editModal.prepareForEdition.mock.lastCall![5]).toEqual({ ...itemCommands[0], id: '', name: 'unsaved-2' });
       expect(editModal.prepareForEdition.mock.lastCall![8]).toBe(4);
@@ -891,7 +897,7 @@ describe('EditSouthComponent', () => {
       const editModal = mockModal(createMock(EditSouthItemModalComponent), copy);
       const open = vi.spyOn(modalService, 'open');
 
-      await tester.itemAction(1, 'Copy item').click();
+      await tester.itemAction(1, 'Duplicate');
 
       expect(open).toHaveBeenCalledWith(EditSouthItemModalComponent, { size: 'xl', backdrop: 'static' });
       expect(editModal.prepareForCopy).toHaveBeenCalledWith(
@@ -910,7 +916,7 @@ describe('EditSouthComponent', () => {
     test('should delete an item', async () => {
       const tester = await createTester('edit', 'items');
 
-      await tester.itemAction(1, 'Delete item').click();
+      await tester.itemAction(1, 'Delete…');
 
       expect(confirmationService.confirm).toHaveBeenCalledWith({ messageKey: 'south.items.confirm-deletion', danger: true });
       await tester.expectItems('item b', 'item c');
@@ -1009,7 +1015,7 @@ describe('EditSouthComponent', () => {
       await tester.expectItems('item b');
 
       mockModal(createMock(EditSouthItemModalComponent), { ...itemCommands[0], name: 'item b edited' });
-      await tester.itemAction(0, 'Edit item').click();
+      await tester.itemAction(0, 'Edit');
       await tester.expectItems('item b edited');
 
       const newItem: SouthConnectorItemCommandDTO = { ...testData.south.itemCommand, name: 'item d', enabled: true, groupId: null };
@@ -1082,7 +1088,7 @@ describe('EditSouthComponent', () => {
 
       await tester.massAction(action).click();
 
-      await expect.element(tester.massActionsButton).not.toBeInTheDocument();
+      await expect.element(tester.bulkActions).not.toBeInTheDocument();
       const items = (await lastSavedCommand(tester)).items;
       expect(items.map(item => item.enabled)).toEqual([true, enabled, enabled]);
     });
@@ -1104,8 +1110,7 @@ describe('EditSouthComponent', () => {
     test('should move the selected items to a group', async () => {
       const tester = await createTester('edit', 'items');
       const selectGroupModal = mockModal(createMock(SelectGroupModalComponent), 'groupA');
-      await tester.selectAllButton.click();
-      await tester.massActionsButton.click();
+      await tester.selectAllCheckbox.click();
 
       await tester.massAction('Move to group').click();
 

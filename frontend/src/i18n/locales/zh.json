@@ -1809,8 +1809,7 @@
       "enable-selected": "启用所选项",
       "disable-selected": "禁用所选项",
       "delete-selected": "删除所选项",
-      "select-all": "全选",
-      "unselect-all": "取消全选",
+      "select-all": "选择显示的所有项目",
       "selected-items": "已选择 {{count}} 项",
       "selected-count": "已选择 {{count}} 项",
       "delete-multiple-message": "您确定要删除所选的 {{count}} 项吗？",
@@ -1826,7 +1825,6 @@
       "created-at": "创建时间",
       "updated-at": "更新时间",
       "create-new-group": "创建新组……",
-      "mass-actions": "批量操作（{{count}} 项）",
       "move-to-group": "移动到组",
       "move-to-group-title": "将项移动到组",
       "select-group": "选择组",
@@ -1933,6 +1931,15 @@
         "test-description": "直接测试该项，或通过 north 发送其数据所用的转换器进行测试。",
         "raw": "原始",
         "raw-description": "该项获取到的数据，不经转换器"
+      },
+      "edit-item": "编辑 {{name}}",
+      "item-actions": "操作 — {{name}}",
+      "bulk-actions": "对所选项目的操作",
+      "menu": {
+        "view": "查看和测试",
+        "duplicate": "复制",
+        "audit": "审计历史",
+        "delete": "删除…"
       }
     },
     "groups": {
@@ -3223,8 +3230,7 @@
       "enable-selected": "启用所选项",
       "disable-selected": "禁用所选项",
       "delete-selected": "删除所选项",
-      "select-all": "全选",
-      "unselect-all": "取消全选",
+      "select-all": "选择显示的所有项目",
       "selected-items": "已选择 {{count}} 项",
       "selected-count": "已选择 {{count}} 项",
       "delete-multiple-message": "确定要删除所选的 {{count}} 个项目吗？",
@@ -3234,7 +3240,6 @@
       "all-statuses": "所有状态",
       "created-at": "创建时间",
       "updated-at": "更新时间",
-      "mass-actions": "批量操作（{{count}} 个项目）",
       "enable": "启用",
       "disable": "禁用",
       "delete": "删除",
@@ -3251,6 +3256,14 @@
         "settings": "设置",
         "general": "名称",
         "review": "检查并保存"
+      },
+      "edit-item": "编辑 {{name}}",
+      "item-actions": "操作 — {{name}}",
+      "bulk-actions": "对所选项目的操作",
+      "menu": {
+        "duplicate": "复制",
+        "audit": "审计历史",
+        "delete": "删除…"
       }
     },
     "monitoring": {

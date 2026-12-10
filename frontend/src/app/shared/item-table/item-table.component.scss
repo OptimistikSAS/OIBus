@@ -17,3 +17,26 @@
   height: 16px;
   cursor: pointer;
 }
+
+// The actions on the selected items: a tinted bar above the table, shown once some items are selected
+.oi-bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.5rem 0.25rem 0.75rem;
+  border-radius: var(--oib-radius-md);
+  background-color: var(--oib-color-accent-tint);
+}
+
+.oi-bulk-count {
+  margin-right: 0.5rem;
+  font-family: var(--oib-font-mono);
+  font-size: var(--oib-text-xs);
+  color: var(--oib-color-accent-ink);
+}
+
+// A row opens its item when clicked
+.oi-clickable-row {
+  cursor: pointer;
+}

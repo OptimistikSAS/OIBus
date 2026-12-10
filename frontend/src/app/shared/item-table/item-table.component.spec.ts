@@ -49,6 +49,7 @@ const buildItem = (name: string, enabled: boolean, group: string, createdAt = '2
       (disableSelected)="disableSelected()"
       (deleteSelected)="deleteSelected()"
       (itemHover)="hovered.set($event)"
+      (open)="edit($event)"
     >
       <ng-template oiItemTableFilters>
         <button type="button" id="only-group-a" (click)="onlyGroupA()">Only group A</button>
@@ -65,10 +66,10 @@ const buildItem = (name: string, enabled: boolean, group: string, createdAt = '2
         <td class="group-cell">{{ item.group }}</td>
       </ng-template>
       <ng-template oiItemTableMassActions>
-        <button type="button" ngbDropdownItem (click)="moveSelected()">Move</button>
+        <button type="button" (click)="moveSelected()">Move</button>
       </ng-template>
-      <ng-template [oiItemTableActions]="items()" let-item>
-        <button type="button" [attr.aria-label]="'Edit ' + item.name" (click)="edit(item)">Edit</button>
+      <ng-template [oiItemTableMenu]="items()" let-item>
+        <button type="button" ngbDropdownItem (click)="duplicate(item)">Duplicate</button>
       </ng-template>
     </oi-item-table>
   `,
@@ -94,6 +95,7 @@ class HostComponent {
   readonly deleteSelected = vi.fn();
   readonly moveSelected = vi.fn();
   readonly edit = vi.fn();
+  readonly duplicate = vi.fn();
 
   onlyGroupA() {
     this.groupFilter.set(item => item.group === 'A');
@@ -107,11 +109,11 @@ class ItemTableTester {
   readonly search = this.root.getByRole('textbox', { name: 'Search' });
   readonly status = this.root.getByRole('combobox', { name: 'Status' });
   readonly rows = this.root.getByCss('tbody tr');
-  readonly selectAll = this.root.getByRole('button', { name: 'Select all' });
-  readonly unselectAll = this.root.getByRole('button', { name: 'Unselect all' });
-  readonly massActions = this.root.getByCss('#mass-actions-dropdown');
+  readonly selectAll = this.root.getByRole('checkbox', { name: 'Select all the items shown' });
+  readonly bulkActions = this.root.getByRole('toolbar', { name: 'Actions on the selected items' });
   readonly headers = this.root.getByCss('thead th');
-  readonly menu = this.root.getByCss('.dropdown-menu');
+  // the menu of a row is in the body, out of the table
+  readonly menu = page.getByCss('.dropdown-menu.show');
   readonly filterCount = this.root.getByCss('.filter-count');
   readonly resetFilters = this.root.getByRole('button', { name: 'Reset filters' });
 
@@ -137,15 +139,32 @@ describe('ItemTableComponent', () => {
     tester = new ItemTableTester();
   });
 
-  test('should display the items with the columns of the page and the actions', async () => {
+  test('should display the items with the columns of the page', async () => {
     await tester.expectItems('item b', 'item a', 'item c');
     await expect.element(tester.row('item a')).toMatchTextContent(/Disabled\s*item a\s*A/);
     await expect.element(tester.row('item a').getByCss('oi-audit-info')).toBeVisible();
     expect(tester.headers.elements().map(header => header.textContent!.trim())).toEqual(['', 'Status', 'Name', 'Group', 'Updated', '']);
+  });
 
+  test('should open an item from its row or its edit button', async () => {
     await tester.row('item c').getByRole('button', { name: 'Edit item c' }).click();
+    expect(tester.host.edit).toHaveBeenCalledExactlyOnceWith(tester.host.items()[2]);
 
-    expect(tester.host.edit).toHaveBeenCalledWith(tester.host.items()[2]);
+    await tester.row('item b').getByText('item b', { exact: true }).click();
+    expect(tester.host.edit).toHaveBeenLastCalledWith(tester.host.items()[0]);
+
+    // selecting an item does not open it
+    await tester.row('item a').getByRole('checkbox').click();
+    expect(tester.host.edit).toHaveBeenCalledTimes(2);
+  });
+
+  test('should list the other actions of an item in its menu', async () => {
+    await tester.row('item a').getByRole('button', { name: 'Actions — item a' }).click();
+    await tester.menu.getByRole('button', { name: 'Duplicate' }).click();
+
+    expect(tester.host.duplicate).toHaveBeenCalledExactlyOnceWith(tester.host.items()[1]);
+    // the menu is not the row: the item is not opened
+    expect(tester.host.edit).not.toHaveBeenCalled();
   });
 
   test('should display the full name and the description of an item in a tooltip', async () => {
@@ -249,27 +268,42 @@ describe('ItemTableComponent', () => {
   });
 
   test('should select items and run the actions on the selection', async () => {
+    await expect.element(tester.bulkActions).not.toBeInTheDocument();
+
     await tester.row('item a').getByRole('checkbox').click();
-    await expect.element(tester.massActions).toHaveTextContent('Mass actions (1 items)');
+    await expect.element(tester.bulkActions).toMatchTextContent(/^\s*1 selected/);
+    await expect.element(tester.selectAll).toHaveProperty('indeterminate', true);
     expect([...tester.host.selection().keys()]).toEqual(['item a']);
 
     await tester.selectAll.click();
     expect([...tester.host.selection().keys()]).toEqual(['item a', 'item b', 'item c']);
-    await expect.element(tester.selectAll).toBeDisabled();
+    await expect.element(tester.selectAll).toBeChecked();
+    await expect.element(tester.selectAll).toHaveProperty('indeterminate', false);
 
-    await tester.massActions.click();
-    await tester.menu.getByRole('button', { name: 'Enable' }).click();
-    await tester.menu.getByRole('button', { name: 'Disable' }).click();
-    await tester.menu.getByRole('button', { name: 'Move' }).click();
-    await tester.menu.getByRole('button', { name: 'Delete' }).click();
+    await tester.bulkActions.getByRole('button', { name: 'Enable' }).click();
+    await tester.bulkActions.getByRole('button', { name: 'Disable' }).click();
+    await tester.bulkActions.getByRole('button', { name: 'Move' }).click();
+    await tester.bulkActions.getByRole('button', { name: 'Delete' }).click();
     expect(tester.host.enableSelected).toHaveBeenCalledOnce();
     expect(tester.host.disableSelected).toHaveBeenCalledOnce();
     expect(tester.host.moveSelected).toHaveBeenCalledOnce();
     expect(tester.host.deleteSelected).toHaveBeenCalledOnce();
 
-    await tester.unselectAll.click();
+    // all the items shown are selected: the header check box unselects them
+    await tester.selectAll.click();
     expect(tester.host.selection().size).toBe(0);
-    await expect.element(tester.massActions).not.toBeInTheDocument();
+    await expect.element(tester.bulkActions).not.toBeInTheDocument();
+  });
+
+  test('should select the items the filters show, and clear the selection', async () => {
+    await tester.root.getByRole('button', { name: 'Only group A' }).click();
+    await tester.selectAll.click();
+    expect([...tester.host.selection().keys()]).toEqual(['item a', 'item c']);
+
+    await tester.bulkActions.getByRole('button', { name: 'Clear' }).click();
+
+    expect(tester.host.selection().size).toBe(0);
+    await expect.element(tester.selectAll).not.toBeChecked();
   });
 
   test('should reflect a selection cleared by the page', async () => {

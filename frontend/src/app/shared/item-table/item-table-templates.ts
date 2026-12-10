@@ -42,19 +42,23 @@ export class ItemTableCellsDirective<T> {
 }
 
 /**
- * The action buttons of an item (edit, duplicate, delete...), rendered in the last column.
- * The items given to the directive type the template variable: `<ng-template [oiItemTableActions]="items" let-item>`.
+ * The actions of an item besides editing it (duplicate, audit, delete...): `ngbDropdownItem` buttons, listed in the menu
+ * of the row. The row and its edit button emit `open`, so editing is not one of them.
+ * The items given to the directive type the template variable: `<ng-template [oiItemTableMenu]="items" let-item>`.
  */
-@Directive({ selector: 'ng-template[oiItemTableActions]' })
-export class ItemTableActionsDirective<T> {
-  readonly oiItemTableActions = input.required<ReadonlyArray<T>>();
+@Directive({ selector: 'ng-template[oiItemTableMenu]' })
+export class ItemTableMenuDirective<T> {
+  readonly oiItemTableMenu = input.required<ReadonlyArray<T>>();
 
-  static ngTemplateContextGuard<T>(_directive: ItemTableActionsDirective<T>, _context: unknown): _context is ItemTableRowContext<T> {
+  static ngTemplateContextGuard<T>(_directive: ItemTableMenuDirective<T>, _context: unknown): _context is ItemTableRowContext<T> {
     return true;
   }
 }
 
-/** Additional actions on the selected items (`ngbDropdownItem` buttons), rendered after enable/disable. */
+/**
+ * Additional actions on the selected items, rendered in the bar of the selection after enable/disable: small outline
+ * buttons (`btn btn-sm btn-outline-secondary`).
+ */
 @Directive({ selector: 'ng-template[oiItemTableMassActions]' })
 export class ItemTableMassActionsDirective {}
 
@@ -62,6 +66,6 @@ export const ITEM_TABLE_TEMPLATES = [
   ItemTableFiltersDirective,
   ItemTableHeadersDirective,
   ItemTableCellsDirective,
-  ItemTableActionsDirective,
+  ItemTableMenuDirective,
   ItemTableMassActionsDirective
 ] as const;
