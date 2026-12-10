@@ -13,13 +13,15 @@ import { SouthItemLastValue } from '@oibus/shared/domain/south-connector.model';
 import { AuditInfoComponent } from '../../../shared/audit-info/audit-info.component';
 import { DatetimePipe } from '../../../shared/datetime.pipe';
 import { OIBusSettingsSummaryComponent } from '../../../shared/form/oibus-settings-summary/oibus-settings-summary.component';
-import { SouthItemNorthsComponent } from '../south-item-norths/south-item-norths.component';
 import { RoutedSouthItem } from '../south-item-routes';
+import { SouthItemSentToComponent } from '../south-item-sent-to/south-item-sent-to.component';
 import { getItemSettingsAttribute, summarizeSouthItem, toSouthItemSummaryValues } from '../south-item-summary';
+import SouthItemTestComponent from '../south-item-test/south-item-test.component';
 
 /**
- * Displays a south item like the connector page displays its connector: what its cache holds, then its settings, and lets the
- * user test it, raw or through the transformer of a North its data is sent to. Closes when the user chooses to edit the item, so that the opener opens the edit modal.
+ * Displays a south item laid out as its edit modal: what its cache holds, its settings and where its data goes, with the test
+ * beside them, raw or through the transformer of a North its data is sent to (highlighted in where its data goes). Closes when
+ * the user chooses to edit the item, so that the opener opens the edit modal.
  */
 @Component({
   selector: 'oi-view-south-item-modal',
@@ -32,7 +34,8 @@ import { getItemSettingsAttribute, summarizeSouthItem, toSouthItemSummaryValues 
     DatetimePipe,
     JsonPipe,
     OIBusSettingsSummaryComponent,
-    SouthItemNorthsComponent
+    SouthItemSentToComponent,
+    SouthItemTestComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -51,6 +54,8 @@ export class ViewSouthItemModalComponent {
   readonly groupLastValue = signal<SouthItemLastValue | null>(null);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
+  /** The North whose transformer the item is tested through, highlighted in where its data goes */
+  readonly testedNorthId = signal<string | null>(null);
 
   /** The item as its test routes it to the Norths */
   readonly routedItem = computed<RoutedSouthItem | null>(() => {

@@ -114,10 +114,9 @@ describe('ViewSouthItemModalComponent', () => {
     await expect.element(tester.setting('Schedule')).toHaveTextContent('scanMode1');
     await expect.element(tester.setting('Start time offset')).toHaveTextContent('0 ms');
     await expect.element(tester.root.getByCss('#settings-summary')).toBeInTheDocument();
-    // a single test, raw at first
+    // the test beside the item, raw at first
     await expect.element(tester.test.getByText('Testing item')).toBeVisible();
-    await expect.element(tester.test.getByCss('#north-raw')).toHaveAttribute('aria-current', 'true');
-    await expect.element(tester.test.getByCss('#raw-test #test-item')).toBeVisible();
+    await expect.element(tester.test.getByLabelText('Transformer', { exact: true })).toHaveDisplayValue('Raw (no transformer)');
   });
 
   test('should display the description of the item above its audit information', async () => {
@@ -269,16 +268,18 @@ describe('ViewSouthItemModalComponent', () => {
     await expect.element(tester.setting('Name')).toHaveTextContent('item1');
   });
 
-  test('should test the item through the transformer of a north it is sent to, without attaching transformers', async () => {
+  test('should show where the data of the item goes without changing it, and test it through the transformer of a north', async () => {
     const tester = new ViewSouthItemModalComponentTester();
+    const sentTo = tester.root.getByRole('list', { name: 'North connectors' });
 
-    await expect.element(tester.test.getByRole('listitem')).toHaveLength(3);
-    await tester.test.getByRole('listitem').filter({ hasText: 'North 1' }).click();
-    await expect.element(tester.test.getByCss('#route-routing')).toMatchTextContent(/my transformer 1/);
-    await expect.element(tester.test.getByCss('#north-test #test-item')).toBeVisible();
-    await tester.test.getByRole('listitem').filter({ hasText: 'North 2' }).click();
-    await expect.element(tester.test.getByCss('#route-not-sent')).toBeVisible();
-    await expect.element(tester.test.getByRole('button', { name: 'Attach a transformer' })).not.toBeInTheDocument();
+    await expect.element(sentTo.getByRole('listitem')).toHaveLength(2);
+    await expect.element(sentTo.getByRole('button')).not.toBeInTheDocument();
+
+    await tester.test
+      .getByLabelText('Transformer', { exact: true })
+      .selectOptions(tester.test.getByRole('option', { name: 'North 1 · my transformer 1' }));
+
+    await expect.element(sentTo.getByRole('listitem').filter({ hasText: 'North 1' })).toHaveClass('oi-sent-to-tested');
   });
 
   test('should close the modal to edit the item', async () => {

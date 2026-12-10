@@ -5,139 +5,157 @@
   </div>
 
   <div class="modal-body">
-    @if (item.description) {
-      <p class="oi-multiline-text mb-2" id="item-description">{{ item.description }}</p>
-    }
-    <div class="text-body-secondary mb-3" id="item-audit-info">
-      <i class="fa-solid fa-clock-rotate-left me-1" aria-hidden="true"></i>
-      <oi-audit-info
-        [createdAt]="item.createdAt"
-        [createdBy]="item.createdBy.friendlyName"
-        [updatedAt]="item.updatedAt"
-        [updatedBy]="item.updatedBy.friendlyName"
-      />
-    </div>
-
-    <!-- Cache: what the item last retrieved, in place of the metrics of the connector page -->
-    <section id="item-cache">
-      <h5 class="oi-section-title" translate="south.items.view-item-modal.cache"></h5>
-      @if (loading()) {
-        <div class="text-center py-4">
-          <div class="spinner-border" role="status"></div>
+    <div class="row gx-4">
+      <!-- The item: what it is, what its cache holds, its settings, and where its data goes, as in its edit modal -->
+      <div class="col-lg-7">
+        @if (item.description) {
+          <p class="oi-multiline-text mb-2" id="item-description">{{ item.description }}</p>
+        }
+        <div class="text-body-secondary mb-3" id="item-audit-info">
+          <i class="fa-solid fa-clock-rotate-left me-1" aria-hidden="true"></i>
+          <oi-audit-info
+            [createdAt]="item.createdAt"
+            [createdBy]="item.createdBy.friendlyName"
+            [updatedAt]="item.updatedAt"
+            [updatedBy]="item.updatedBy.friendlyName"
+          />
         </div>
-      } @else if (error(); as errorMessage) {
-        <div class="alert alert-danger" role="alert">
-          <strong translate="south.items.view-item-modal.error-title"></strong>
-          <hr />
-          <div class="error-message">{{ errorMessage }}</div>
-        </div>
-      } @else {
-        @let lastValue = itemLastValue();
-        <dl class="oi-summary">
-          <div class="oi-summary-entry">
-            <dt translate="south.items.view-item-modal.query-time"></dt>
-            <dd>
-              @if (lastValue?.queryTime; as queryTime) {
-                {{ queryTime | datetime: 'mediumWithSeconds' }}
-              } @else {
-                <span class="oi-summary-empty" translate="south.items.view-item-modal.no-value"></span>
-              }
-            </dd>
-          </div>
-          <div class="oi-summary-entry">
-            <dt translate="south.items.view-item-modal.tracked-instant"></dt>
-            <dd>
-              @if (lastValue?.trackedInstant; as trackedInstant) {
-                {{ trackedInstant | datetime: 'mediumWithSeconds' }}
-              } @else {
-                <span class="oi-summary-empty">–</span>
-              }
-            </dd>
-          </div>
-          <div class="oi-summary-entry oi-summary-wide">
-            <dt translate="south.items.view-item-modal.value"></dt>
-            <dd>
-              @if (!hasValue()) {
-                <span class="oi-summary-empty" translate="south.items.view-item-modal.no-value"></span>
-              } @else if (isFileArray()) {
-                <div class="table-responsive">
-                  <table class="table table-sm mb-0">
-                    <thead>
-                      <tr>
-                        <th translate="south.items.view-item-modal.filename"></th>
-                        <th translate="south.items.view-item-modal.modified-time"></th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (file of fileArray(); track file) {
-                        <tr>
-                          <td>{{ file.filename }}</td>
-                          <td>{{ file.modifiedTime | datetime: 'mediumWithSeconds' }}</td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
-                <div class="oi-summary-note">
-                  {{ 'south.items.view-item-modal.files-tracked' | translate: { count: fileArray().length } }}
-                </div>
-              } @else {
-                <pre class="oi-summary-code">{{ lastValue!.value | json }}</pre>
-              }
-            </dd>
-          </div>
 
-          @if (groupLastValue(); as groupLastValue) {
-            <div class="oi-summary-group" id="group-cache">
-              <div class="oi-summary-group-title" translate="south.items.view-item-modal.group-section-title"></div>
-              <dl class="oi-summary">
-                <div class="oi-summary-entry">
-                  <dt translate="south.items.view-item-modal.tracked-instant"></dt>
-                  <dd>
-                    @if (groupLastValue.trackedInstant; as trackedInstant) {
-                      {{ trackedInstant | datetime: 'mediumWithSeconds' }}
-                    } @else {
-                      <span class="oi-summary-empty">–</span>
-                    }
-                  </dd>
-                </div>
-                <div class="oi-summary-entry oi-summary-wide">
-                  <dt translate="south.items.view-item-modal.value"></dt>
-                  <dd>
-                    @if (groupHasValue()) {
-                      <pre class="oi-summary-code">{{ groupLastValue.value | json }}</pre>
-                    } @else {
-                      <span class="oi-summary-empty" translate="south.items.view-item-modal.no-value"></span>
-                    }
-                  </dd>
-                </div>
-              </dl>
+        <!-- Cache: what the item last retrieved, in place of the metrics of the connector page -->
+        <section id="item-cache">
+          <h5 class="oi-section-title" translate="south.items.view-item-modal.cache"></h5>
+          @if (loading()) {
+            <div class="text-center py-4">
+              <div class="spinner-border" role="status"></div>
             </div>
+          } @else if (error(); as errorMessage) {
+            <div class="alert alert-danger" role="alert">
+              <strong translate="south.items.view-item-modal.error-title"></strong>
+              <hr />
+              <div class="error-message">{{ errorMessage }}</div>
+            </div>
+          } @else {
+            @let lastValue = itemLastValue();
+            <dl class="oi-summary">
+              <div class="oi-summary-entry">
+                <dt translate="south.items.view-item-modal.query-time"></dt>
+                <dd>
+                  @if (lastValue?.queryTime; as queryTime) {
+                    {{ queryTime | datetime: 'mediumWithSeconds' }}
+                  } @else {
+                    <span class="oi-summary-empty" translate="south.items.view-item-modal.no-value"></span>
+                  }
+                </dd>
+              </div>
+              <div class="oi-summary-entry">
+                <dt translate="south.items.view-item-modal.tracked-instant"></dt>
+                <dd>
+                  @if (lastValue?.trackedInstant; as trackedInstant) {
+                    {{ trackedInstant | datetime: 'mediumWithSeconds' }}
+                  } @else {
+                    <span class="oi-summary-empty">–</span>
+                  }
+                </dd>
+              </div>
+              <div class="oi-summary-entry oi-summary-wide">
+                <dt translate="south.items.view-item-modal.value"></dt>
+                <dd>
+                  @if (!hasValue()) {
+                    <span class="oi-summary-empty" translate="south.items.view-item-modal.no-value"></span>
+                  } @else if (isFileArray()) {
+                    <div class="table-responsive">
+                      <table class="table table-sm mb-0">
+                        <thead>
+                          <tr>
+                            <th translate="south.items.view-item-modal.filename"></th>
+                            <th translate="south.items.view-item-modal.modified-time"></th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          @for (file of fileArray(); track file) {
+                            <tr>
+                              <td>{{ file.filename }}</td>
+                              <td>{{ file.modifiedTime | datetime: 'mediumWithSeconds' }}</td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                    <div class="oi-summary-note">
+                      {{ 'south.items.view-item-modal.files-tracked' | translate: { count: fileArray().length } }}
+                    </div>
+                  } @else {
+                    <pre class="oi-summary-code">{{ lastValue!.value | json }}</pre>
+                  }
+                </dd>
+              </div>
+
+              @if (groupLastValue(); as groupLastValue) {
+                <div class="oi-summary-group" id="group-cache">
+                  <div class="oi-summary-group-title" translate="south.items.view-item-modal.group-section-title"></div>
+                  <dl class="oi-summary">
+                    <div class="oi-summary-entry">
+                      <dt translate="south.items.view-item-modal.tracked-instant"></dt>
+                      <dd>
+                        @if (groupLastValue.trackedInstant; as trackedInstant) {
+                          {{ trackedInstant | datetime: 'mediumWithSeconds' }}
+                        } @else {
+                          <span class="oi-summary-empty">–</span>
+                        }
+                      </dd>
+                    </div>
+                    <div class="oi-summary-entry oi-summary-wide">
+                      <dt translate="south.items.view-item-modal.value"></dt>
+                      <dd>
+                        @if (groupHasValue()) {
+                          <pre class="oi-summary-code">{{ groupLastValue.value | json }}</pre>
+                        } @else {
+                          <span class="oi-summary-empty" translate="south.items.view-item-modal.no-value"></span>
+                        }
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+              }
+            </dl>
           }
-        </dl>
-      }
-    </section>
+        </section>
 
-    <!-- Settings: as summed up in the Review step of the edit modal -->
-    @if (summary(); as summary) {
-      <h5 class="oi-section-title" translate="south.edit-item-modal.step.general"></h5>
-      <oi-oibus-settings-summary id="item-summary" [settings]="summary.general" />
-      <h5 class="oi-section-title" [translate]="itemSettingsAttribute()!.translationKey"></h5>
-      <oi-oibus-settings-summary id="settings-summary" [settings]="summary.settings" />
-    }
+        <!-- Settings: as summed up in the Review step of the edit modal -->
+        @if (summary(); as summary) {
+          <h5 class="oi-section-title" translate="south.edit-item-modal.step.general"></h5>
+          <oi-oibus-settings-summary id="item-summary" [settings]="summary.general" />
+          <h5 class="oi-section-title" [translate]="itemSettingsAttribute()!.translationKey"></h5>
+          <oi-oibus-settings-summary id="settings-summary" [settings]="summary.settings" />
+        }
 
-    <!-- Test: the item as saved, raw or through the transformer of a North it is sent to -->
-    @if (southConnector(); as southConnector) {
-      <section class="mt-4" id="item-test">
-        <h5 class="oi-section-title" translate="south.test-item.title"></h5>
-        <oi-south-item-norths
-          [southId]="southConnector.id"
+        <!-- Where the data of the item goes, the North it is tested through highlighted -->
+        <oi-south-item-sent-to
+          #sentTo
+          class="d-block mt-3"
+          [southId]="southConnector()!.id"
           [item]="routedItem()!"
-          [connectorCommand]="southConnector"
           [manifest]="manifest()!"
+          [readonly]="true"
+          [testedNorthId]="testedNorthId()"
         />
-      </section>
-    }
+      </div>
+
+      <!-- The item as saved, tested raw or through the transformer of a North it is sent to -->
+      <aside class="col-lg-5 mt-4 mt-lg-0" id="item-test" [attr.aria-label]="'south.test-item.title' | translate">
+        <div class="oi-item-test-panel">
+          <oi-south-item-test
+            type="south"
+            [entityId]="southConnector()!.id"
+            [item]="routedItem()!"
+            [connectorCommand]="southConnector()!"
+            [manifest]="manifest()!"
+            [transformers]="sentTo.testTransformers()"
+            (transformerChosen)="testedNorthId.set($event)"
+          />
+        </div>
+      </aside>
+    </div>
   </div>
 
   <div class="modal-footer">

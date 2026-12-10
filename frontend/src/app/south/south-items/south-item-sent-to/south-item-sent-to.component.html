@@ -46,7 +46,9 @@
             } @else {
               <span class="oi-sent-to-status oi-sent-to-not-sent" translate="south.items.norths.not-sent"></span>
             }
-            @if (route.attachment) {
+            @if (readonly()) {
+              <!-- viewed: nothing to change -->
+            } @else if (route.attachment) {
               <button
                 type="button"
                 class="btn btn-sm btn-outline-secondary"

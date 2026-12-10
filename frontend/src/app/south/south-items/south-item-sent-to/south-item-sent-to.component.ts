@@ -80,6 +80,8 @@ export class SouthItemSentToComponent {
   readonly attachments = model<Array<SouthItemNorthTransformerCommandDTO>>([]);
   /** The North whose transformer the item is tested through, highlighted */
   readonly testedNorthId = input<string | null>(null);
+  /** Only where the data of the item goes, without changing it (an item viewed) */
+  readonly readonly = input(false);
 
   private readonly northsResource = rxResource({ stream: () => loadNorthsWithTypes(this.northConnectorService) });
   private readonly transformersResource = rxResource({
