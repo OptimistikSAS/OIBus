@@ -1,0 +1,169 @@
+<section aria-labelledby="sent-to-title">
+  <h5 class="oi-section-title" id="sent-to-title" translate="south.items.sent-to.title"></h5>
+  @if (loading()) {
+    <div class="small text-body-secondary" id="norths-loading">
+      <span class="fa-solid fa-spinner fa-spin me-1" aria-hidden="true"></span><span translate="south.items.norths.loading"></span>
+    </div>
+  } @else if (routes().length === 0) {
+    <div class="small text-body-secondary" id="no-north" translate="south.items.sent-to.no-north"></div>
+  } @else {
+    <ul class="list-unstyled mb-0" [attr.aria-label]="'south.items.norths.list' | translate">
+      @for (route of routes(); track route.north.id) {
+        <li class="oi-sent-to-row">
+          <div class="d-flex align-items-center gap-2">
+            <div class="oi-sent-to-north">
+              <div class="d-flex align-items-center gap-2">
+                <span class="fw-medium text-truncate">{{ route.north.name }}</span>
+                @if (!route.north.enabled) {
+                  <span class="badge text-bg-secondary" translate="south.items.norths.disabled"></span>
+                }
+              </div>
+              <div class="small text-body-secondary">
+                @if (route.attachment; as attachment) {
+                  {{
+                    'south.items.sent-to.through'
+                      | translate: { transformer: attachedTransformerName(attachment.transformerId), scope: scopeLabel(attachment.scope) }
+                  }}
+                } @else if (route.routing; as routing) {
+                  {{
+                    'south.items.sent-to.through'
+                      | translate: { transformer: transformerName(routing.transformer.transformer), scope: scopeLabel(routing.level) }
+                  }}
+                } @else {
+                  <span translate="south.items.sent-to.not-sent-description"></span>
+                }
+              </div>
+            </div>
+            @if (route.attachment) {
+              <span class="oi-sent-to-status oi-sent-to-added" translate="south.items.sent-to.added"></span>
+            } @else if (route.routing) {
+              <span class="oi-sent-to-status oi-sent-to-sent" translate="south.items.sent-to.sent"></span>
+            } @else {
+              <span class="oi-sent-to-status oi-sent-to-not-sent" translate="south.items.norths.not-sent"></span>
+            }
+            @if (draftNorthId() !== route.north.id) {
+              @if (route.attachment) {
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline-secondary"
+                  [attr.aria-label]="'south.items.sent-to.edit-label' | translate: { north: route.north.name }"
+                  (click)="startAttachment(route)"
+                  translate="common.edit"
+                ></button>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-subtle"
+                  [attr.aria-label]="'south.items.sent-to.remove-label' | translate: { north: route.north.name }"
+                  (click)="removeAttachment(route)"
+                  translate="south.items.sent-to.remove"
+                ></button>
+              } @else if (route.scopes.length > 0) {
+                <button
+                  type="button"
+                  class="btn btn-sm"
+                  [class.btn-outline-primary]="!route.routing"
+                  [class.btn-subtle]="!!route.routing"
+                  [attr.aria-label]="
+                    (route.routing ? 'south.items.sent-to.change-label' : 'south.items.sent-to.send-label')
+                      | translate: { north: route.north.name }
+                  "
+                  (click)="startAttachment(route)"
+                  [translate]="route.routing ? 'south.items.sent-to.change' : 'south.items.sent-to.send'"
+                ></button>
+              }
+            }
+          </div>
+
+          @if (draftNorthId() === route.north.id) {
+            <!-- A transformer to send the item through: the suggested one first, what it applies to, and its options -->
+            <form [formGroup]="draftForm" class="oi-sent-to-picker" id="attachment-form" (ngSubmit)="addAttachment()">
+              @if (route.transformers.length === 0) {
+                <div class="small text-body-secondary mb-2" id="no-transformer" translate="south.items.norths.no-transformer"></div>
+              } @else {
+                <div class="row g-2">
+                  <div class="col-md-6 form-group">
+                    <label class="form-label" for="sent-to-transformer" translate="south.items.norths.transformer"></label>
+                    <select class="form-select" id="sent-to-transformer" formControlName="transformer">
+                      <option [ngValue]="null" disabled translate="south.items.norths.transformer-required"></option>
+                      @for (transformer of route.transformers; track transformer.id) {
+                        <option [ngValue]="transformer">{{ transformerOption(transformer) }}</option>
+                      }
+                    </select>
+                    @if (draftForm.controls.transformer.touched && draftForm.controls.transformer.invalid) {
+                      <div class="text-danger small" id="transformer-required" translate="south.items.norths.transformer-required"></div>
+                    }
+                  </div>
+                  <div class="col-md-6 form-group">
+                    <div class="form-label" id="scope-label" translate="south.items.sent-to.for"></div>
+                    <div role="radiogroup" aria-labelledby="scope-label">
+                      @for (scope of route.scopes; track scope) {
+                        <div class="form-check form-check-inline">
+                          <input
+                            class="form-check-input"
+                            type="radio"
+                            formControlName="scope"
+                            [value]="scope"
+                            [id]="'sent-to-scope-' + scope"
+                          />
+                          <label class="form-check-label" [for]="'sent-to-scope-' + scope">{{
+                            'south.items.norths.scope-option.' + scope | translate: { group: item().groupName }
+                          }}</label>
+                        </div>
+                      }
+                    </div>
+                  </div>
+                </div>
+                @if (draftTransformer(); as transformer) {
+                  <div class="small text-body-secondary mb-2" id="transformer-description">
+                    @if (transformer.type === 'standard') {
+                      {{ 'configuration.oibus.manifest.transformers.standard-description.' + transformer.functionName | translate }}
+                    } @else if (transformer.description) {
+                      {{ transformer.description }}
+                    }
+                  </div>
+                }
+                @if (draftImpact(); as impact) {
+                  <div class="small text-body-secondary mb-2" id="attachment-impact">
+                    {{ 'south.items.norths.impact' | translate: { count: impact } }}
+                  </div>
+                }
+                @if (route.routing) {
+                  <div class="small text-body-secondary mb-2" id="attachment-takes-over" translate="south.items.norths.takes-over"></div>
+                }
+                @if (draftTransformer(); as transformer) {
+                  @if (transformer.manifest.attributes.length > 0) {
+                    <div formGroupName="options">
+                      <oi-oibus-object-form-control
+                        [scanModes]="[]"
+                        [certificates]="[]"
+                        [group]="draftForm.controls.options"
+                        [objectAttribute]="transformer.manifest"
+                      />
+                    </div>
+                  }
+                }
+              }
+              <div class="d-flex gap-2">
+                @if (route.transformers.length > 0) {
+                  <button
+                    type="submit"
+                    class="btn btn-sm btn-primary"
+                    id="add-attachment"
+                    [translate]="route.attachment ? 'south.items.norths.update' : 'south.items.sent-to.add'"
+                  ></button>
+                }
+                <button
+                  type="button"
+                  class="btn btn-sm btn-cancel"
+                  id="cancel-attachment"
+                  (click)="cancelAttachment()"
+                  translate="common.cancel"
+                ></button>
+              </div>
+            </form>
+          }
+        </li>
+      }
+    </ul>
+  }
+</section>

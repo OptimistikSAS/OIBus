@@ -2,392 +2,351 @@
   <h4 class="modal-title" [translate]="'south.edit-item-modal.' + mode() + '-title'"></h4>
   <button type="button" class="btn-close" [attr.aria-label]="'common.close' | translate" (click)="cancel()"></button>
 </div>
-<oi-modal-steps
-  [steps]="steps.steps"
-  [(current)]="steps.current"
-  [invalidSteps]="steps.invalid()"
-  labelPrefix="south.edit-item-modal.step."
-  ariaLabel="south.edit-item-modal.steps"
-/>
 @if (manifest(); as manifest) {
   <div class="modal-body">
-    <form [formGroup]="form" (ngSubmit)="submit()" (keydown.enter)="onEnter($event)" id="form">
-      <!-- 1. Settings: those of the connector type -->
-      <div [hidden]="steps.current() !== 'settings'" id="step-settings">
-        <h5 class="oi-section-title" [translate]="itemSettingsAttribute()!.translationKey"></h5>
-        <!-- The query of a SQL item is written from what the database holds -->
-        @if (canBrowseTables()) {
-          <button type="button" class="btn btn-secondary btn-sm mb-2" id="browse-tables" (click)="browseTables()">
-            <span class="fa-solid fa-database me-1" aria-hidden="true"></span>
-            <span translate="south.explore.browse-tables"></span>
-          </button>
-        }
-        <ng-container formGroupName="settings">
-          <oi-oibus-object-form-control
-            [scanModes]="scanModes()"
-            [certificates]="certificates()"
-            [group]="form.controls.settings"
-            [objectAttribute]="itemSettingsAttribute()!"
-            layout="sections"
-          />
-        </ng-container>
-      </div>
-
-      <!-- 2. Name & schedule: what every item has, whatever its connector, set once its settings are tested -->
-      <div [hidden]="steps.current() !== 'general'" id="step-general">
-        <h5 class="oi-section-title" translate="south.edit-item-modal.step.general"></h5>
-        <div class="row">
-          <!-- Name -->
-          <div class="col-md-8">
-            <div class="form-group">
-              <label class="form-label" for="name" translate="south.items.name"></label>
-              <input formControlName="name" id="name" class="form-control" />
-              <val-errors controlName="name" />
-            </div>
-          </div>
-          <!-- Status -->
-          <div class="col-md-4">
-            <div class="form-group">
-              <div class="form-label" id="item-status" translate="south.items.status"></div>
-              <oi-enabled-selector formControlName="enabled" inputId="item-enabled" labelledBy="item-status" />
-            </div>
-          </div>
-        </div>
-        <!-- Description -->
-        <div class="form-group">
-          <label class="form-label" for="description" translate="south.items.description"></label>
-          <textarea formControlName="description" id="description" class="form-control" rows="2"></textarea>
-        </div>
-        <div class="row">
-          <!-- Group -->
-          <div class="col-md-6">
-            <div class="form-group">
-              <label for="group" class="form-label" translate="south.items.group"></label>
-              <div ngbDropdown class="d-inline-block w-100">
-                <button
-                  type="button"
-                  class="form-select w-100 d-flex justify-content-between align-items-center text-start"
-                  id="group"
-                  ngbDropdownToggle
-                >
-                  <span class="text-truncate">{{ selectedGroupName() ?? ('south.items.group-none' | translate) }}</span>
-                </button>
-                <div ngbDropdownMenu aria-labelledby="group" class="w-100">
-                  <button type="button" ngbDropdownItem (click)="onSelectGroup(null)" translate="south.items.group-none"></button>
-                  <!-- the groups are edited and deleted from the groups of the items, beside them -->
-                  @for (group of groups(); track group.id) {
-                    <button type="button" ngbDropdownItem (click)="onSelectGroup(group.id)">{{ group.standardSettings.name }}</button>
-                  }
-                  <div class="dropdown-divider"></div>
-                  <button type="button" ngbDropdownItem (click)="onAddGroup()" translate="south.items.create-new-group"></button>
-                </div>
+    <div class="row g-4">
+      <!-- The item: what it is, the settings of its connector, and where its data goes -->
+      <div class="col-lg-7">
+        <form [formGroup]="form" (ngSubmit)="save()" (keydown.enter)="onEnter($event)" id="form">
+          <div class="row">
+            <!-- Name -->
+            <div class="col-md">
+              <div class="form-group">
+                <label class="form-label" for="name" translate="south.items.name"></label>
+                <input formControlName="name" id="name" class="form-control" />
+                <val-errors controlName="name" />
               </div>
-              <input type="hidden" formControlName="groupId" />
-              <val-errors controlName="groupId" />
+            </div>
+            <!-- Status -->
+            <div class="col-md-auto">
+              <div class="form-group">
+                <div class="form-label" id="item-status" translate="south.items.status"></div>
+                <oi-enabled-selector formControlName="enabled" inputId="item-enabled" labelledBy="item-status" />
+              </div>
             </div>
           </div>
-          @if (scanModeEnabled()) {
+          <div class="row">
+            <!-- Group -->
             <div class="col-md-6">
-              @if (groupId() === null) {
-                <!-- Scan mode: the item's own, while it has no group -->
-                <div class="form-group">
-                  <label for="scan-mode" class="form-label" translate="configuration.oibus.manifest.south.items.scan-mode"></label>
-                  <oi-select-or-create
-                    formControlName="scanModeId"
-                    inputId="scan-mode"
-                    [options]="scanModes()"
-                    placeholder="south.items.select-scan-mode"
-                    [creator]="scanModeCreator()"
-                  />
-                  <val-errors controlName="scanModeId" />
-                </div>
-              } @else {
-                <!-- Scan mode: the group's -->
-                <div class="form-group" id="group-scan-mode">
-                  <div class="form-label" translate="configuration.oibus.manifest.south.items.scan-mode"></div>
-                  <div class="form-control-plaintext">
-                    {{ 'south.edit-item-modal.group-scan-mode' | translate: { scanMode: scanModeName() } }}
-                  </div>
-                </div>
-              }
-            </div>
-          }
-        </div>
-
-        <!-- Historian fields (for historian connectors) -->
-        @if (hasHistorianCapabilities()) {
-          <h5 class="oi-section-title" translate="south.edit-item-modal.history-settings"></h5>
-          <!-- Sync with group toggle (only when item is in a group) -->
-          @if (groupId() !== null) {
-            <div class="form-group">
-              <div class="form-check form-switch">
-                <input
-                  formControlName="syncWithGroup"
-                  id="sync-with-group"
-                  type="checkbox"
-                  class="form-check-input"
-                  (change)="onSyncWithGroupChange()"
-                />
-                <label class="form-check-label" for="sync-with-group" translate="south.items.sync-with-group"></label>
-              </div>
-            </div>
-          }
-          <div class="row">
-            <!-- Max Read Interval -->
-            <div class="col-md-4">
               <div class="form-group">
-                <label class="form-label" for="max-read-interval" translate="south.items.max-read-interval"></label>
-                <div class="input-group">
-                  <input formControlName="maxReadInterval" id="max-read-interval" type="number" class="form-control" min="0" />
-                  <span class="input-group-text" translate="common.unit.s"></span>
-                </div>
-                <val-errors controlName="maxReadInterval" />
-              </div>
-            </div>
-            <!-- Read Delay -->
-            <div class="col-md-4">
-              <div class="form-group">
-                <label class="form-label" for="read-delay" translate="south.items.read-delay"></label>
-                <div class="input-group">
-                  <input formControlName="readDelay" id="read-delay" type="number" class="form-control" min="0" />
-                  <span class="input-group-text" translate="common.unit.ms"></span>
-                </div>
-                <val-errors controlName="readDelay" />
-              </div>
-            </div>
-            <!-- Recovery Strategy -->
-            <div class="col-md-4">
-              <div class="form-group">
-                <label class="form-label" for="recovery-strategy" translate="south.items.recovery-strategy"></label>
-                <select class="form-select" id="recovery-strategy" formControlName="recoveryStrategy">
-                  @for (strategy of recoveryStrategies; track strategy.value) {
-                    <option [value]="strategy.value" [translate]="strategy.labelKey"></option>
-                  }
-                </select>
-              </div>
-            </div>
-            <!-- Empty Interval Strategy -->
-            <div class="col-md-4">
-              <div class="form-group">
-                <label class="form-label" for="empty-interval-strategy" translate="south.items.empty-interval-strategy"></label>
-                <select class="form-select" id="empty-interval-strategy" formControlName="emptyIntervalStrategy">
-                  @for (strategy of emptyIntervalStrategies; track strategy.value) {
-                    <option [value]="strategy.value" [translate]="strategy.labelKey"></option>
-                  }
-                </select>
-              </div>
-            </div>
-            <!-- Start Time Offset -->
-            <div class="col-md-4">
-              <div class="form-group">
-                <label class="form-label" for="start-time-offset" translate="south.items.start-time-offset"></label>
-                <div class="input-group">
-                  <input
-                    formControlName="startTimeOffset"
-                    id="start-time-offset"
-                    type="number"
-                    class="form-control"
-                    min="-2147483648"
-                    max="2147483647"
-                  />
-                  <span class="input-group-text" translate="common.unit.ms"></span>
-                </div>
-                <val-errors controlName="startTimeOffset" />
-              </div>
-            </div>
-            <!-- End Time Offset -->
-            <div class="col-md-4">
-              <div class="form-group">
-                <label class="form-label" for="end-time-offset" translate="south.items.end-time-offset"></label>
-                <div class="input-group">
-                  <input
-                    formControlName="endTimeOffset"
-                    id="end-time-offset"
-                    type="number"
-                    class="form-control"
-                    min="-2147483648"
-                    max="2147483647"
-                  />
-                  <span class="input-group-text" translate="common.unit.ms"></span>
-                </div>
-                <val-errors controlName="endTimeOffset" />
-              </div>
-            </div>
-          </div>
-        }
-
-        <!-- Caching strategy fields (for IoT-family connectors: OPC UA, Modbus, ADS, OPC classic, S7, MQTT) -->
-        @if (isIotFamilySouthType()) {
-          <h5 class="oi-section-title" translate="south.edit-item-modal.caching"></h5>
-          <div class="row">
-            <!-- Caching Strategy -->
-            <div class="col-md-4">
-              <div class="form-group">
-                <label class="form-label" for="caching-strategy" translate="south.items.caching-strategy"></label>
-                <select class="form-select" id="caching-strategy" formControlName="cachingStrategy">
-                  @for (strategy of cachingStrategies; track strategy.value) {
-                    @if (strategy.value !== 'threshold' || isThresholdAvailable()) {
-                      <option [value]="strategy.value" [translate]="strategy.labelKey"></option>
+                <label for="group" class="form-label" translate="south.items.group"></label>
+                <div ngbDropdown class="d-inline-block w-100">
+                  <button
+                    type="button"
+                    class="form-select w-100 d-flex justify-content-between align-items-center text-start"
+                    id="group"
+                    ngbDropdownToggle
+                  >
+                    <span class="text-truncate">{{ selectedGroupName() ?? ('south.items.group-none' | translate) }}</span>
+                  </button>
+                  <div ngbDropdownMenu aria-labelledby="group" class="w-100">
+                    <button type="button" ngbDropdownItem (click)="onSelectGroup(null)" translate="south.items.group-none"></button>
+                    <!-- the groups are edited and deleted from the groups of the items, beside them -->
+                    @for (group of groups(); track group.id) {
+                      <button type="button" ngbDropdownItem (click)="onSelectGroup(group.id)">{{ group.standardSettings.name }}</button>
                     }
-                  }
-                </select>
-                <val-errors controlName="cachingStrategy" />
+                    <div class="dropdown-divider"></div>
+                    <button type="button" ngbDropdownItem (click)="onAddGroup()" translate="south.items.create-new-group"></button>
+                  </div>
+                </div>
+                <input type="hidden" formControlName="groupId" />
+                <val-errors controlName="groupId" />
               </div>
             </div>
-
-            @if (cachingStrategy() !== 'allValues') {
-              <!-- Max Caching Interval -->
-              <div class="col-md-4">
-                <div class="form-group">
-                  <label class="form-label" for="max-caching-interval" translate="south.items.max-caching-interval"></label>
-                  <div class="input-group">
-                    <input formControlName="maxCachingInterval" id="max-caching-interval" type="number" class="form-control" min="0" />
-                    <span class="input-group-text" translate="common.unit.ms"></span>
+            @if (scanModeEnabled()) {
+              <div class="col-md-6">
+                @if (groupId() === null) {
+                  <!-- Scan mode: the item's own, while it has no group -->
+                  <div class="form-group">
+                    <label for="scan-mode" class="form-label" translate="configuration.oibus.manifest.south.items.scan-mode"></label>
+                    <oi-select-or-create
+                      formControlName="scanModeId"
+                      inputId="scan-mode"
+                      [options]="scanModes()"
+                      placeholder="south.items.select-scan-mode"
+                      [creator]="scanModeCreator()"
+                    />
+                    <val-errors controlName="scanModeId" />
                   </div>
-                  <val-errors controlName="maxCachingInterval" />
-                </div>
+                } @else {
+                  <!-- Scan mode: the group's -->
+                  <div class="form-group" id="group-scan-mode">
+                    <div class="form-label" translate="configuration.oibus.manifest.south.items.scan-mode"></div>
+                    <div class="form-control-plaintext">
+                      {{ 'south.edit-item-modal.group-scan-mode' | translate: { scanMode: scanModeName() } }}
+                    </div>
+                  </div>
+                }
               </div>
             }
           </div>
+          <!-- Description -->
+          <div class="form-group">
+            <label class="form-label" for="description" translate="south.items.description"></label>
+            <textarea formControlName="description" id="description" class="form-control" rows="1"></textarea>
+          </div>
 
-          @if (cachingStrategy() === 'threshold') {
-            <div class="row">
-              <!-- Threshold Type -->
-              <div class="col-md-3">
-                <div class="form-group">
-                  <label class="form-label" for="threshold-type" translate="south.items.threshold-type"></label>
-                  <select class="form-select" id="threshold-type" formControlName="thresholdType">
-                    @for (type of thresholdTypes; track type.value) {
-                      <option [value]="type.value" [translate]="type.labelKey"></option>
-                    }
-                  </select>
-                  <val-errors controlName="thresholdType" />
-                </div>
-              </div>
-              <!-- Threshold -->
-              <div class="col-md-3">
-                <div class="form-group">
-                  <label class="form-label" for="threshold" translate="south.items.threshold"></label>
-                  <input formControlName="threshold" id="threshold" type="number" class="form-control" />
-                  <val-errors controlName="threshold" />
-                </div>
-              </div>
-              @if (thresholdType() === 'percentage') {
-                <!-- Range Low -->
-                <div class="col-md-3">
-                  <div class="form-group">
-                    <label class="form-label" for="range-low" translate="south.items.range-low"></label>
-                    <input formControlName="rangeLow" id="range-low" type="number" class="form-control" />
-                    <val-errors controlName="rangeLow" />
-                  </div>
-                </div>
-                <!-- Range High -->
-                <div class="col-md-3">
-                  <div class="form-group">
-                    <label class="form-label" for="range-high" translate="south.items.range-high"></label>
-                    <input formControlName="rangeHigh" id="range-high" type="number" class="form-control" />
-                    <val-errors controlName="rangeHigh" />
-                  </div>
-                </div>
-              }
-            </div>
-          }
-        }
-      </div>
-    </form>
+          <!-- The settings of the connector type -->
+          <section id="item-settings">
+            <h5 class="oi-section-title" [translate]="itemSettingsAttribute()!.translationKey"></h5>
+            <!-- The query of a SQL item is written from what the database holds -->
+            @if (canBrowseTables()) {
+              <button type="button" class="btn btn-secondary btn-sm mb-2" id="browse-tables" (click)="browseTables()">
+                <span class="fa-solid fa-database me-1" aria-hidden="true"></span>
+                <span translate="south.explore.browse-tables"></span>
+              </button>
+            }
+            <ng-container formGroupName="settings">
+              <oi-oibus-object-form-control
+                [scanModes]="scanModes()"
+                [certificates]="certificates()"
+                [group]="form.controls.settings"
+                [objectAttribute]="itemSettingsAttribute()!"
+                layout="sections"
+              />
+            </ng-container>
+          </section>
 
-    <!-- 1. Settings, tried out right away: the test panel has its own form, so it sits outside the item one -->
-    <div [hidden]="steps.current() !== 'settings'" class="mt-4" id="step-settings-test">
-      <oi-south-item-test
-        type="south"
-        [entityId]="southId()"
-        [item]="formItem()"
-        [connectorCommand]="southConnectorCommand()!"
-        [manifest]="manifest"
-      />
-    </div>
-
-    <!-- 3. North: where the data of the item is sent, tested through each North, and the transformers to attach with it -->
-    <div [hidden]="steps.current() !== 'north'" id="step-north">
-      <h5 class="oi-section-title" translate="south.edit-item-modal.step.north"></h5>
-      <oi-south-item-norths
-        [southId]="southId()"
-        [item]="formItem()"
-        [connectorCommand]="southConnectorCommand()!"
-        [manifest]="manifest"
-        [items]="southItems()"
-        [(attachments)]="northTransformers"
-      />
-    </div>
-
-    <!-- 4. Review & save: the item as it will be saved, what changed since it was saved, and what to fix before -->
-    <div [hidden]="steps.current() !== 'review'" id="step-review">
-      @let summary = reviewSummary();
-      @let saved = savedSummary();
-      @if (steps.withErrors().length > 0) {
-        <div class="alert alert-danger d-flex flex-wrap align-items-center gap-2 py-2" id="review-errors" role="alert">
-          <span class="fa-solid fa-circle-exclamation" aria-hidden="true"></span>
-          <span translate="south.edit-item-modal.review-errors"></span>
-          @for (step of steps.withErrors(); track $index) {
+          <!-- How the item reads its history and caches its values: rarely changed, the group's ones while it has one -->
+          @if (advancedTitleKey(); as advancedTitleKey) {
             <button
               type="button"
-              class="btn btn-sm btn-outline-danger"
-              (click)="steps.current.set(step)"
-              [translate]="'south.edit-item-modal.step.' + step"
-            ></button>
+              class="oi-disclosure-toggle"
+              id="advanced-toggle"
+              aria-controls="advanced-settings"
+              [attr.aria-expanded]="advancedOpen()"
+              (click)="advancedOpen.set(!advancedOpen())"
+            >
+              <span [class]="advancedOpen() ? 'fa-solid fa-chevron-down' : 'fa-solid fa-chevron-right'" aria-hidden="true"></span>
+              <span [translate]="advancedTitleKey"></span>
+              @if (!advancedOpen()) {
+                <span class="oi-disclosure-summary">{{ advancedSummary() }}</span>
+              }
+            </button>
+            <div id="advanced-settings" [hidden]="!advancedOpen()">
+              <!-- The settings of the group, until the item takes its own ones -->
+              @if (groupId() !== null) {
+                <div class="form-group">
+                  <div class="form-check">
+                    <input
+                      formControlName="syncWithGroup"
+                      id="sync-with-group"
+                      type="checkbox"
+                      class="form-check-input"
+                      (change)="onSyncWithGroupChange()"
+                    />
+                    <label class="form-check-label" for="sync-with-group">{{
+                      'south.edit-item-modal.use-group-settings' | translate: { group: selectedGroupName() }
+                    }}</label>
+                  </div>
+                </div>
+              }
+              @if (hasHistorianCapabilities()) {
+                <div class="row">
+                  <!-- Max Read Interval -->
+                  <div class="col-md-4">
+                    <div class="form-group">
+                      <label class="form-label" for="max-read-interval" translate="south.items.max-read-interval"></label>
+                      <div class="input-group">
+                        <input formControlName="maxReadInterval" id="max-read-interval" type="number" class="form-control" min="0" />
+                        <span class="input-group-text" translate="common.unit.s"></span>
+                      </div>
+                      <val-errors controlName="maxReadInterval" />
+                    </div>
+                  </div>
+                  <!-- Read Delay -->
+                  <div class="col-md-4">
+                    <div class="form-group">
+                      <label class="form-label" for="read-delay" translate="south.items.read-delay"></label>
+                      <div class="input-group">
+                        <input formControlName="readDelay" id="read-delay" type="number" class="form-control" min="0" />
+                        <span class="input-group-text" translate="common.unit.ms"></span>
+                      </div>
+                      <val-errors controlName="readDelay" />
+                    </div>
+                  </div>
+                  <!-- Recovery Strategy -->
+                  <div class="col-md-4">
+                    <div class="form-group">
+                      <label class="form-label" for="recovery-strategy" translate="south.items.recovery-strategy"></label>
+                      <select class="form-select" id="recovery-strategy" formControlName="recoveryStrategy">
+                        @for (strategy of recoveryStrategies; track strategy.value) {
+                          <option [value]="strategy.value" [translate]="strategy.labelKey"></option>
+                        }
+                      </select>
+                    </div>
+                  </div>
+                  <!-- Empty Interval Strategy -->
+                  <div class="col-md-4">
+                    <div class="form-group">
+                      <label class="form-label" for="empty-interval-strategy" translate="south.items.empty-interval-strategy"></label>
+                      <select class="form-select" id="empty-interval-strategy" formControlName="emptyIntervalStrategy">
+                        @for (strategy of emptyIntervalStrategies; track strategy.value) {
+                          <option [value]="strategy.value" [translate]="strategy.labelKey"></option>
+                        }
+                      </select>
+                    </div>
+                  </div>
+                  <!-- Start Time Offset -->
+                  <div class="col-md-4">
+                    <div class="form-group">
+                      <label class="form-label" for="start-time-offset" translate="south.items.start-time-offset"></label>
+                      <div class="input-group">
+                        <input
+                          formControlName="startTimeOffset"
+                          id="start-time-offset"
+                          type="number"
+                          class="form-control"
+                          min="-2147483648"
+                          max="2147483647"
+                        />
+                        <span class="input-group-text" translate="common.unit.ms"></span>
+                      </div>
+                      <val-errors controlName="startTimeOffset" />
+                    </div>
+                  </div>
+                  <!-- End Time Offset -->
+                  <div class="col-md-4">
+                    <div class="form-group">
+                      <label class="form-label" for="end-time-offset" translate="south.items.end-time-offset"></label>
+                      <div class="input-group">
+                        <input
+                          formControlName="endTimeOffset"
+                          id="end-time-offset"
+                          type="number"
+                          class="form-control"
+                          min="-2147483648"
+                          max="2147483647"
+                        />
+                        <span class="input-group-text" translate="common.unit.ms"></span>
+                      </div>
+                      <val-errors controlName="endTimeOffset" />
+                    </div>
+                  </div>
+                </div>
+              }
+              <!-- Caching strategy fields (for IoT-family connectors: OPC UA, Modbus, ADS, OPC classic, S7, MQTT) -->
+              @if (isIotFamilySouthType()) {
+                <div class="row">
+                  <!-- Caching Strategy -->
+                  <div class="col-md-4">
+                    <div class="form-group">
+                      <label class="form-label" for="caching-strategy" translate="south.items.caching-strategy"></label>
+                      <select class="form-select" id="caching-strategy" formControlName="cachingStrategy">
+                        @for (strategy of cachingStrategies; track strategy.value) {
+                          @if (strategy.value !== 'threshold' || isThresholdAvailable()) {
+                            <option [value]="strategy.value" [translate]="strategy.labelKey"></option>
+                          }
+                        }
+                      </select>
+                      <val-errors controlName="cachingStrategy" />
+                    </div>
+                  </div>
+
+                  @if (cachingStrategy() !== 'allValues') {
+                    <!-- Max Caching Interval -->
+                    <div class="col-md-4">
+                      <div class="form-group">
+                        <label class="form-label" for="max-caching-interval" translate="south.items.max-caching-interval"></label>
+                        <div class="input-group">
+                          <input
+                            formControlName="maxCachingInterval"
+                            id="max-caching-interval"
+                            type="number"
+                            class="form-control"
+                            min="0"
+                          />
+                          <span class="input-group-text" translate="common.unit.ms"></span>
+                        </div>
+                        <val-errors controlName="maxCachingInterval" />
+                      </div>
+                    </div>
+                  }
+                </div>
+
+                @if (cachingStrategy() === 'threshold') {
+                  <div class="row">
+                    <!-- Threshold Type -->
+                    <div class="col-md-3">
+                      <div class="form-group">
+                        <label class="form-label" for="threshold-type" translate="south.items.threshold-type"></label>
+                        <select class="form-select" id="threshold-type" formControlName="thresholdType">
+                          @for (type of thresholdTypes; track type.value) {
+                            <option [value]="type.value" [translate]="type.labelKey"></option>
+                          }
+                        </select>
+                        <val-errors controlName="thresholdType" />
+                      </div>
+                    </div>
+                    <!-- Threshold -->
+                    <div class="col-md-3">
+                      <div class="form-group">
+                        <label class="form-label" for="threshold" translate="south.items.threshold"></label>
+                        <input formControlName="threshold" id="threshold" type="number" class="form-control" />
+                        <val-errors controlName="threshold" />
+                      </div>
+                    </div>
+                    @if (thresholdType() === 'percentage') {
+                      <!-- Range Low -->
+                      <div class="col-md-3">
+                        <div class="form-group">
+                          <label class="form-label" for="range-low" translate="south.items.range-low"></label>
+                          <input formControlName="rangeLow" id="range-low" type="number" class="form-control" />
+                          <val-errors controlName="rangeLow" />
+                        </div>
+                      </div>
+                      <!-- Range High -->
+                      <div class="col-md-3">
+                        <div class="form-group">
+                          <label class="form-label" for="range-high" translate="south.items.range-high"></label>
+                          <input formControlName="rangeHigh" id="range-high" type="number" class="form-control" />
+                          <val-errors controlName="rangeHigh" />
+                        </div>
+                      </div>
+                    }
+                  </div>
+                }
+              }
+            </div>
           }
+        </form>
+
+        <!-- Where the data of the item goes: outside the item form, the transformer to send it through having its own -->
+        <oi-south-item-sent-to
+          class="d-block mt-3"
+          [southId]="southId()"
+          [item]="formItem()"
+          [manifest]="manifest"
+          [items]="southItems()"
+          [(attachments)]="northTransformers"
+        />
+      </div>
+
+      <!-- The item tried out with the settings above, before it is saved: the test panel has its own form -->
+      <aside class="col-lg-5" id="item-test" [attr.aria-label]="'south.test-item.title' | translate">
+        <div class="oi-item-test-panel">
+          <oi-south-item-test
+            type="south"
+            [entityId]="southId()"
+            [item]="formItem()"
+            [connectorCommand]="southConnectorCommand()!"
+            [manifest]="manifest"
+          />
         </div>
-      } @else if (changeCount(); as changeCount) {
-        <div class="alert alert-warning py-2" id="review-changes" role="status">
-          {{ 'south.edit-item-modal.review-changes' | translate: { count: changeCount } }}
-        </div>
-      } @else if (saved) {
-        <div class="alert alert-secondary py-2" id="review-changes" role="status" translate="south.edit-item-modal.review-no-changes"></div>
-      }
-      <h5 class="oi-section-title" translate="south.edit-item-modal.step.general"></h5>
-      <oi-oibus-settings-summary id="item-summary" [settings]="summary.general" [previous]="saved?.general ?? null" />
-      <h5 class="oi-section-title" [translate]="itemSettingsAttribute()!.translationKey"></h5>
-      <oi-oibus-settings-summary id="settings-summary" [settings]="summary.settings" [previous]="saved?.settings ?? null" />
-      @if (norths()?.attachmentSummaries(); as attachments) {
-        @if (attachments.length > 0) {
-          <h5 class="oi-section-title" translate="south.edit-item-modal.north-transformers"></h5>
-          <dl class="oi-summary" id="north-transformers-summary">
-            @for (attachment of attachments; track attachment.northId) {
-              <div class="oi-summary-entry">
-                <dt>{{ attachment.northName }}</dt>
-                <dd>{{ attachment.transformerName }} · {{ attachment.scope }}</dd>
-              </div>
-            }
-          </dl>
-        }
-      }
+      </aside>
     </div>
   </div>
 }
 <div class="modal-footer">
-  <!-- Moving between the steps, apart from saving: the main action is Save once it shows, Next before -->
-  <div class="d-flex gap-2 me-auto">
-    @if (!steps.isFirst()) {
-      <button type="button" class="btn btn-subtle" id="previous-step" (click)="steps.back()">
-        <i class="fa-solid fa-chevron-left me-1" aria-hidden="true"></i><span translate="common.back"></span>
-      </button>
-    }
-    @if (!steps.isLast()) {
-      <button
-        type="button"
-        class="btn"
-        [class.btn-primary]="!canSave()"
-        [class.btn-subtle]="canSave()"
-        id="next-step"
-        (click)="steps.next()"
-      >
-        <span translate="common.next"></span><i class="fa-solid fa-chevron-right ms-1" aria-hidden="true"></i>
-      </button>
-    }
-  </div>
-  <div class="d-flex gap-2">
+  <!-- What changed since the item was saved -->
+  @if (changeCount(); as changeCount) {
+    <span class="me-auto small text-body-secondary" id="change-count" role="status">{{
+      'south.edit-item-modal.change-count' | translate: { count: changeCount }
+    }}</span>
+  }
+  <div class="d-flex gap-2 ms-auto">
     <!-- Adding many items in a row: the next one starts with the settings they share -->
-    @if (mode() === 'create' && canSave()) {
+    @if (mode() === 'create') {
       <button type="button" class="btn btn-subtle" id="save-and-add-another" (click)="save(true)">
         <i class="fa-solid fa-plus me-1" aria-hidden="true"></i>
         <span [translate]="directSave ? 'south.edit-item-modal.save-and-add-another' : 'south.edit-item-modal.ok-and-add-another'"></span>
@@ -395,15 +354,13 @@
     }
     <div class="btn-group">
       <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-button"></button>
-      @if (canSave()) {
-        <button
-          type="submit"
-          [oi-save-button]="state"
-          form="form"
-          [translationKey]="directSave ? 'common.save' : 'common.ok'"
-          [iconClass]="directSave ? 'fa-floppy-disk' : 'fa-check'"
-        ></button>
-      }
+      <button
+        type="submit"
+        [oi-save-button]="state"
+        form="form"
+        [translationKey]="directSave ? 'common.save' : 'common.ok'"
+        [iconClass]="directSave ? 'fa-floppy-disk' : 'fa-check'"
+      ></button>
     </div>
   </div>
 </div>
