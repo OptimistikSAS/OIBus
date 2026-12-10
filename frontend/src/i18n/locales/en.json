@@ -3674,6 +3674,8 @@
     "specific-settings": "{{ type }} settings",
     "caching": {
       "title": "Cache settings",
+      "show-more": "Show more",
+      "show-less": "Show less",
       "trigger": {
         "title": "Trigger conditions",
         "schedule": "Schedule",

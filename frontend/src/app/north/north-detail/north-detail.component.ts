@@ -33,14 +33,15 @@ import { toDisplayedServerTrust } from '../../shared/server-trust/server-trust';
 import { askServerTrust, reviewServerIdentity } from '../../shared/server-trust/server-trust-modal/server-trust-modal.component';
 import { ServerTrustPanelComponent } from '../../shared/server-trust/server-trust-panel/server-trust-panel.component';
 import { TestConnectionResultModalComponent } from '../../shared/test-connection-result-modal/test-connection-result-modal.component';
+import { CachingSummaryComponent } from '../caching-summary/caching-summary.component';
 import { NorthEditorService } from '../north-editor.service';
 import { NorthMetricsComponent } from '../north-metrics/north-metrics.component';
-import { summarizeCaching } from '../north-summary';
 import { NorthTransformersComponent } from '../north-transformers/north-transformers.component';
 
 @Component({
   selector: 'oi-north-detail',
   imports: [
+    CachingSummaryComponent,
     TranslateDirective,
     RouterLink,
     NorthMetricsComponent,
@@ -107,12 +108,6 @@ export class NorthDetailComponent {
       certificates: this.certificates(),
       applyEnablingConditions: true
     });
-  });
-
-  /** When and how fast the connector sends its cache (its trigger conditions and throttling): the rest shows when editing it */
-  readonly cachingSummary = computed<Array<SettingSummary>>(() => {
-    const northConnector = this.northConnector();
-    return northConnector ? summarizeCaching(northConnector.caching, this.translateService, () => false, 'sending') : [];
   });
 
   // the metrics are polled once the connector and its manifest are loaded

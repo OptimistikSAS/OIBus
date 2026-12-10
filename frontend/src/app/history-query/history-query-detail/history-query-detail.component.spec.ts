@@ -185,9 +185,11 @@ describe('HistoryQueryDetailComponent', () => {
     await expect.element(tester.items).toHaveLength(2);
     await expect.element(tester.itemName(0)).toHaveTextContent('item1');
     await expect.element(tester.itemName(1)).toHaveTextContent('item2');
-    // only the trigger conditions and the throttling of the cache: the errors and the archive show when editing the history query
+    // the trigger conditions and the throttling of the cache first: the errors and the archive show on demand
     await expect.element(tester.root.getByCss('#history-query-caching')).toMatchTextContent(/Trigger conditions.*Throttling/);
     await expect.element(tester.root.getByCss('#history-query-caching')).not.toMatchTextContent(/Errors|Archive/);
+    await tester.root.getByCss('#history-query-caching').getByRole('button', { name: 'Show more' }).click();
+    await expect.element(tester.root.getByCss('#history-query-caching')).toMatchTextContent(/Errors.*Archive/);
   });
 
   test('should edit the history query in the editor, displaying it again once saved', async () => {
