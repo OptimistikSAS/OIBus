@@ -10,7 +10,8 @@ import {
   SouthConnectorItemCommandDTO,
   SouthConnectorItemDTO,
   SouthItemGroupDTO,
-  SouthItemNorthTransformerCommandDTO
+  SouthItemNorthTransformerCommandDTO,
+  SouthItemTransformerScope
 } from '@oibus/shared/api/south-connector.model';
 import { OIBusScanModeAttribute } from '@oibus/shared/connector/form.model';
 import { OIBusNorthType } from '@oibus/shared/connector/north-manifest.model';
@@ -29,6 +30,7 @@ import { MockModalService, provideModalTesting } from '../../../shared/mock-moda
 import { UnsavedChangesConfirmationService } from '../../../shared/unsaved-changes-confirmation.service';
 import EditWorkflowModalComponent from '../../south-workflows/edit-workflow-modal/edit-workflow-modal.component';
 import { EditSouthItemGroupModalComponent } from '../edit-south-item-group-modal/edit-south-item-group-modal.component';
+import { SentToTransformerModalComponent } from '../sent-to-transformer-modal/sent-to-transformer-modal.component';
 import { FakeSouthItemGroups, fakeSouthItemGroups } from '../south-item-groups.testing';
 import EditSouthItemModalComponent from './edit-south-item-modal.component';
 
@@ -101,14 +103,16 @@ class EditSouthItemModalComponentTester {
     return this.root.getByRole('listitem').filter({ hasText: northName });
   }
 
-  /** Sends the item to a North through "my transformer 2", from the Sent to section */
-  async attachTransformer(northName: string, scope = 'This item') {
+  /** Sends the item to a North through "my transformer 2", chosen in the modal opened from the Sent to section */
+  async attachTransformer(northName: string, scope: SouthItemTransformerScope = 'item') {
+    const northId = testData.north.list.find(north => north.name === northName)!.id;
+    TestBed.inject(MockModalService).mockClosedModal(createMock(SentToTransformerModalComponent), {
+      northId,
+      scope,
+      transformerId: 'transformerId2',
+      options: {}
+    });
     await this.root.getByRole('button', { name: `Send the item to ${northName}` }).click();
-    await this.root.getByRole('radio', { name: scope }).click();
-    await this.root
-      .getByLabelText('Transformer', { exact: true })
-      .selectOptions(this.root.getByRole('option', { name: /^my transformer 2/ }));
-    await this.root.getByRole('button', { name: 'Add', exact: true }).click();
   }
 
   async save() {
@@ -1019,7 +1023,7 @@ describe('EditSouthItemModalComponent', () => {
       const tester = await open('create');
       await tester.name.fill('new item');
       await tester.selectGroup('GroupA');
-      await tester.attachTransformer('North 2', 'Its group (GroupA)');
+      await tester.attachTransformer('North 2', 'group');
 
       await tester.selectGroup('None');
       await tester.save();
