@@ -18,7 +18,7 @@ import { NorthMetricsComponent } from './north-metrics.component';
 class NorthMetricsComponentTester {
   readonly fixture = TestBed.createComponent(NorthMetricsComponent);
   readonly root = page.elementLocator(this.fixture.nativeElement);
-  readonly title = this.root.getByCss('#title');
+  readonly since = this.root.getByCss('#metrics-since');
   readonly entries = this.root.getByCss('.oi-summary-entry');
   readonly resetButton = this.root.getByRole('button', { name: 'Reset metrics' });
 
@@ -52,7 +52,7 @@ describe('NorthMetricsComponent', () => {
   test('should display the metrics with the given manifest', async () => {
     const tester = new NorthMetricsComponentTester({ manifest: testData.north.manifest });
 
-    await expect.element(tester.title).toHaveTextContent('Metrics');
+    await expect.element(tester.since).toMatchTextContent(/^since /);
     // no last connection, last content sent nor last run in the fixture
     await expect.element(tester.entries).toHaveLength(3);
     await expect.element(tester.entries.nth(0)).toHaveTextContent('Cache size 10 B Total cached: 22 B / Total sent: 11 B');
@@ -86,11 +86,11 @@ describe('NorthMetricsComponent', () => {
     const tester = new NorthMetricsComponentTester();
 
     await vi.waitFor(() => expect(northConnectorService.getNorthManifest).toHaveBeenCalledWith('file-writer'));
-    await expect.element(tester.title).not.toBeInTheDocument();
+    await expect.element(tester.since).not.toBeInTheDocument();
 
     manifest$.next(testData.north.manifest);
 
-    await expect.element(tester.title).toHaveTextContent('Metrics');
+    await expect.element(tester.since).toMatchTextContent(/^since /);
   });
 
   test('should reset the metrics', async () => {
