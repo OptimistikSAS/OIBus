@@ -251,8 +251,8 @@ importers:
         specifier: 1.0.0
         version: 1.0.0
       '@oibus/pi':
-        specifier: 1.0.0-beta.0
-        version: 1.0.0-beta.0
+        specifier: 1.0.0
+        version: 1.0.0
       odbc:
         specifier: 2.6.0
         version: 2.6.0(supports-color@7.2.0)
@@ -934,8 +934,8 @@ packages:
     engines: {node: '>=26'}
     os: [win32]
 
-  '@oibus/pi@1.0.0-beta.0':
-    resolution: {integrity: sha512-16mrB0aEMZ0zR9jiqzGUGKmOl16AYdYyqjelz0JYnr+N0tUf3dyj/NMomTLX5SzF55qpnqGFGNM0di93orSPaQ==}
+  '@oibus/pi@1.0.0':
+    resolution: {integrity: sha512-GOitFP4L8tyeXb1oAj7ZbGeel5foVScznKLOJ6q8KtKvlnpt/q5FDxiLnx3c8ruLPyLBY6WyWeK+kpfktJAiQA==}
     engines: {node: '>=26'}
     os: [win32]
 
@@ -4886,7 +4886,7 @@ snapshots:
   '@oibus/opc-classic@1.0.0':
     optional: true
 
-  '@oibus/pi@1.0.0-beta.0':
+  '@oibus/pi@1.0.0':
     optional: true
 
   '@peculiar/asn1-asym-key@2.11.1':
