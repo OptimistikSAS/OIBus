@@ -36,3 +36,18 @@
   color: var(--oib-color-neutral-ink);
   background-color: var(--oib-color-neutral-tint);
 }
+
+// The North whose transformer the item is tested through, in the test beside
+.oi-sent-to-tested {
+  margin-inline: -0.5rem;
+  padding-inline: 0.5rem;
+  background-color: var(--oib-color-accent-tint);
+  box-shadow: inset 3px 0 0 var(--oib-color-accent-ink);
+}
+
+.oi-sent-to-tested-badge {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--oib-color-accent-ink);
+}
