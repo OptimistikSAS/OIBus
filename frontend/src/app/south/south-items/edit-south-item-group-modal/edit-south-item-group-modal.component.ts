@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
   FormControl,
@@ -20,6 +20,7 @@ import { SouthItemGroupCommandDTO, SouthItemGroupDTO } from '@oibus/shared/api/s
 import { IOT_FAMILY_SOUTH_TYPES, SouthConnectorManifest } from '@oibus/shared/connector/south-manifest.model';
 import {
   SouthCachingStrategy,
+  SouthCachingThresholdType,
   SouthHistoryEmptyIntervalStrategy,
   SouthHistoryRecoveryStrategy
 } from '@oibus/shared/domain/south-connector.model';
@@ -29,7 +30,7 @@ import { OI_FORM_VALIDATION_DIRECTIVES } from '../../../shared/form/form-validat
 import { SelectOrCreateComponent } from '../../../shared/form/select-or-create/select-or-create.component';
 import { ObservableState, SaveButtonComponent } from '../../../shared/save-button/save-button.component';
 import { UnsavedChangesConfirmationService } from '../../../shared/unsaved-changes-confirmation.service';
-import { getScanModeAttribute } from '../south-item-summary';
+import { getScanModeAttribute, THRESHOLD_TYPES } from '../south-item-summary';
 
 /** The settings of a historian connector hidden behind their summary in the modal */
 const READING_CONTROLS = ['maxReadInterval', 'readDelay', 'startTimeOffset', 'endTimeOffset'] as const;
@@ -95,6 +96,7 @@ export class EditSouthItemGroupModalComponent {
     { value: 'onChange', labelKey: 'south.groups.caching-strategy-on-change' },
     { value: 'threshold', labelKey: 'south.groups.caching-strategy-threshold' }
   ];
+  readonly thresholdTypes = THRESHOLD_TYPES;
 
   readonly form: FormGroup<{
     name: FormControl<string>;
@@ -106,6 +108,11 @@ export class EditSouthItemGroupModalComponent {
     recoveryStrategy: FormControl<SouthHistoryRecoveryStrategy>;
     emptyIntervalStrategy: FormControl<SouthHistoryEmptyIntervalStrategy>;
     cachingStrategy: FormControl<SouthCachingStrategy>;
+    thresholdType: FormControl<SouthCachingThresholdType>;
+    threshold: FormControl<number | null>;
+    rangeLow: FormControl<number | null>;
+    rangeHigh: FormControl<number | null>;
+    maxCachingInterval: FormControl<number | null>;
   }> = this.fb.group({
     name: ['', [Validators.required, this.checkUniqueness()]],
     scanModeId: this.fb.control<string | null>(null, [Validators.required]),
@@ -115,7 +122,18 @@ export class EditSouthItemGroupModalComponent {
     readDelay: [200, [Validators.required, Validators.min(0)]],
     recoveryStrategy: this.fb.control<SouthHistoryRecoveryStrategy>('oldest'),
     emptyIntervalStrategy: this.fb.control<SouthHistoryEmptyIntervalStrategy>('keep'),
-    cachingStrategy: this.fb.control<SouthCachingStrategy>('allValues')
+    cachingStrategy: this.fb.control<SouthCachingStrategy>('allValues'),
+    thresholdType: this.fb.control<SouthCachingThresholdType>('absolute'),
+    threshold: this.fb.control<number | null>(null),
+    rangeLow: this.fb.control<number | null>(null),
+    rangeHigh: this.fb.control<number | null>(null),
+    maxCachingInterval: this.fb.control<number | null>(null, [Validators.min(0)])
+  });
+  readonly cachingStrategy = toSignal(this.form.controls.cachingStrategy.valueChanges, {
+    initialValue: 'allValues' as SouthCachingStrategy
+  });
+  readonly thresholdType = toSignal(this.form.controls.thresholdType.valueChanges, {
+    initialValue: 'absolute' as SouthCachingThresholdType
   });
 
   readonly hasHistorianCapabilities = computed(() => this.manifest()?.modes.history ?? false);
@@ -145,6 +163,36 @@ export class EditSouthItemGroupModalComponent {
    * cachingStrategy applies to every item of the group, so MQTT groups must not offer it either.
    */
   readonly isThresholdAvailable = computed(() => this.isIotFamilySouthType() && this.manifest()?.id !== 'mqtt');
+
+  constructor() {
+    // the threshold is required by the threshold caching strategy, and the range by a percentage threshold
+    this.form.controls.cachingStrategy.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.updateThresholdValidators());
+    this.form.controls.thresholdType.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.updateThresholdValidators());
+    // the range high is checked against the range low
+    this.form.controls.rangeLow.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.form.controls.rangeHigh.updateValueAndValidity({ emitEvent: false }));
+  }
+
+  private updateThresholdValidators() {
+    const { threshold, rangeLow, rangeHigh } = this.form.controls;
+    const thresholdStrategy = this.form.controls.cachingStrategy.value === 'threshold';
+    const percentage = thresholdStrategy && this.form.controls.thresholdType.value === 'percentage';
+    threshold.setValidators(thresholdStrategy ? [Validators.required] : []);
+    rangeLow.setValidators(percentage ? [Validators.required] : []);
+    rangeHigh.setValidators(
+      percentage
+        ? [
+            Validators.required,
+            control =>
+              rangeLow.value !== null && control.value !== null && control.value <= rangeLow.value
+                ? { rangeHighNotAboveRangeLow: true }
+                : null
+          ]
+        : []
+    );
+    [threshold, rangeLow, rangeHigh].forEach(control => control.updateValueAndValidity({ emitEvent: false }));
+  }
 
   prepareForCreation(
     scanModes: Array<ScanModeDTO>,
@@ -209,7 +257,12 @@ export class EditSouthItemGroupModalComponent {
         readDelay: this.group.historySettings.readDelay ?? 200,
         recoveryStrategy: this.group.historySettings.recoveryStrategy ?? 'oldest',
         emptyIntervalStrategy: this.group.historySettings.emptyIntervalStrategy ?? 'keep',
-        cachingStrategy: this.group.historySettings.cachingStrategy ?? 'allValues'
+        cachingStrategy: this.group.historySettings.cachingStrategy ?? 'allValues',
+        thresholdType: this.group.historySettings.thresholdType ?? 'absolute',
+        threshold: this.group.historySettings.threshold ?? null,
+        rangeLow: this.group.historySettings.rangeLow ?? null,
+        rangeHigh: this.group.historySettings.rangeHigh ?? null,
+        maxCachingInterval: this.group.historySettings.maxCachingInterval ?? null
       });
     }
   }
@@ -228,6 +281,26 @@ export class EditSouthItemGroupModalComponent {
   /** Deletes the group once confirmed: the modal closes without command */
   delete() {
     this.deleteGroup!().subscribe(() => this.modal.close(null));
+  }
+
+  /** The caching settings of the group, those its caching strategy uses: the others are not kept */
+  private cachingSettings(
+    formValue: ReturnType<typeof this.form.getRawValue>
+  ): Pick<
+    SouthItemGroupCommandDTO['historySettings'],
+    'cachingStrategy' | 'thresholdType' | 'threshold' | 'rangeLow' | 'rangeHigh' | 'maxCachingInterval'
+  > {
+    const strategy = formValue.cachingStrategy;
+    const threshold = strategy === 'threshold';
+    const percentage = threshold && formValue.thresholdType === 'percentage';
+    return {
+      cachingStrategy: strategy,
+      thresholdType: threshold ? formValue.thresholdType : null,
+      threshold: threshold ? formValue.threshold : null,
+      rangeLow: percentage ? formValue.rangeLow : null,
+      rangeHigh: percentage ? formValue.rangeHigh : null,
+      maxCachingInterval: strategy !== 'allValues' ? formValue.maxCachingInterval : null
+    };
   }
 
   save() {
@@ -251,7 +324,7 @@ export class EditSouthItemGroupModalComponent {
         readDelay: formValue.readDelay! ?? null,
         recoveryStrategy: formValue.recoveryStrategy! ?? null,
         emptyIntervalStrategy: formValue.emptyIntervalStrategy! ?? null,
-        cachingStrategy: formValue.cachingStrategy! ?? null
+        ...this.cachingSettings(formValue)
       }
     };
     this.modal.close({ mode: this.mode(), group: command });

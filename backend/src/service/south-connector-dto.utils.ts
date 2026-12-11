@@ -26,7 +26,12 @@ export const toSouthItemGroupDTO = (entity: SouthItemGroupEntityLight, getUserIn
       readDelay: entity.readDelay,
       recoveryStrategy: entity.recoveryStrategy,
       emptyIntervalStrategy: entity.emptyIntervalStrategy,
-      cachingStrategy: entity.cachingStrategy
+      cachingStrategy: entity.cachingStrategy,
+      thresholdType: entity.thresholdType,
+      threshold: entity.threshold,
+      rangeLow: entity.rangeLow,
+      rangeHigh: entity.rangeHigh,
+      maxCachingInterval: entity.maxCachingInterval
     }
   };
 };

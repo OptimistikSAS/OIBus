@@ -30,7 +30,12 @@ export function buildSouthItemGroup(
       readDelay: 200,
       recoveryStrategy: 'oldest',
       emptyIntervalStrategy: 'keep',
-      cachingStrategy: null
+      cachingStrategy: null,
+      thresholdType: null,
+      threshold: null,
+      rangeLow: null,
+      rangeHigh: null,
+      maxCachingInterval: null
     },
     ...overrides
   };
@@ -52,7 +57,12 @@ export function buildSouthItemGroupCommand(
       readDelay: 200,
       recoveryStrategy: 'oldest',
       emptyIntervalStrategy: 'keep',
-      cachingStrategy: null
+      cachingStrategy: null,
+      thresholdType: null,
+      threshold: null,
+      rangeLow: null,
+      rangeHigh: null,
+      maxCachingInterval: null
     },
     ...overrides
   };

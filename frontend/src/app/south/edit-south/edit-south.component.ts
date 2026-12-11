@@ -25,6 +25,7 @@ import {
   SouthConnectorCommandDTO,
   SouthConnectorDTO,
   SouthConnectorItemCommandDTO,
+  SouthConnectorItemDTO,
   SouthConnectorLightDTO,
   SouthItemGroupCommandDTO
 } from '@oibus/shared/api/south-connector.model';
@@ -415,7 +416,12 @@ export class EditSouthComponent implements DismissibleEditor {
                   readDelay: group.historySettings.readDelay,
                   recoveryStrategy: group.historySettings.recoveryStrategy,
                   emptyIntervalStrategy: group.historySettings.emptyIntervalStrategy,
-                  cachingStrategy: group.historySettings.cachingStrategy
+                  cachingStrategy: group.historySettings.cachingStrategy,
+                  thresholdType: group.historySettings.thresholdType,
+                  threshold: group.historySettings.threshold,
+                  rangeLow: group.historySettings.rangeLow,
+                  rangeHigh: group.historySettings.rangeHigh,
+                  maxCachingInterval: group.historySettings.maxCachingInterval
                 }
               }))
             );
@@ -829,10 +835,8 @@ export class EditSouthComponent implements DismissibleEditor {
                   emptyIntervalStrategy: item.emptyIntervalStrategy,
                   cachingStrategy: item.cachingStrategy,
                   thresholdType: item.thresholdType,
-                  threshold: item.threshold,
-                  rangeLow: item.rangeLow,
-                  rangeHigh: item.rangeHigh,
-                  maxCachingInterval: item.maxCachingInterval
+                  maxCachingInterval: item.maxCachingInterval,
+                  ...this.cachingOverrides(item)
                 }) as SouthConnectorItemCommandDTO
             ),
             errors: result.errors
@@ -860,6 +864,22 @@ export class EditSouthComponent implements DismissibleEditor {
       this.inMemoryItems.update(items => [...(response.eraseExisting ? [] : items), ...response.items]);
       this.itemTable()?.goToFirstPage();
     });
+  }
+
+  /**
+   * The threshold and range of an imported item. The file gives an item of a group the caching settings of the group: the
+   * item only overrides the ones it differs in.
+   */
+  private cachingOverrides(item: SouthConnectorItemDTO): Pick<SouthConnectorItemCommandDTO, 'threshold' | 'rangeLow' | 'rangeHigh'> {
+    // the checked file names the group of an item (its id is empty)
+    const group = item.group
+      ? this.inMemoryGroups().find(element =>
+          item.group!.id ? element.id === item.group!.id : element.standardSettings.name === item.group!.standardSettings.name
+        )
+      : undefined;
+    const override = (key: 'threshold' | 'rangeLow' | 'rangeHigh') =>
+      group && item[key] === group.historySettings[key] ? null : item[key];
+    return { threshold: override('threshold'), rangeLow: override('rangeLow'), rangeHigh: override('rangeHigh') };
   }
 
   /** Saves the group in memory: a created group gets a temporary id, replaced by a real one when the connector is saved */
@@ -915,7 +935,12 @@ export class EditSouthComponent implements DismissibleEditor {
                 emptyIntervalStrategy: applyHistorySettings
                   ? (item.emptyIntervalStrategy ?? group.historySettings.emptyIntervalStrategy)
                   : item.emptyIntervalStrategy,
-                cachingStrategy: item.cachingStrategy ?? group.historySettings.cachingStrategy
+                cachingStrategy: item.cachingStrategy ?? group.historySettings.cachingStrategy,
+                thresholdType: item.thresholdType ?? group.historySettings.thresholdType,
+                threshold: item.threshold ?? group.historySettings.threshold,
+                rangeLow: item.rangeLow ?? group.historySettings.rangeLow,
+                rangeHigh: item.rangeHigh ?? group.historySettings.rangeHigh,
+                maxCachingInterval: item.maxCachingInterval ?? group.historySettings.maxCachingInterval
               };
             })
           );

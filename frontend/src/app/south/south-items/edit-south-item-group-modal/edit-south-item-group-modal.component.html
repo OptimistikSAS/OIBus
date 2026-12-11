@@ -42,6 +42,58 @@
         </select>
         <val-errors controlName="cachingStrategy" />
       </div>
+      @if (cachingStrategy() !== 'allValues') {
+        <div class="row">
+          <div class="col-md-6">
+            <div class="form-group">
+              <label class="form-label" for="group-max-caching-interval" translate="south.items.max-caching-interval"></label>
+              <div class="input-group">
+                <input formControlName="maxCachingInterval" id="group-max-caching-interval" type="number" class="form-control" min="0" />
+                <span class="input-group-text" translate="common.unit.ms"></span>
+              </div>
+              <val-errors controlName="maxCachingInterval" />
+            </div>
+          </div>
+        </div>
+      }
+      @if (cachingStrategy() === 'threshold') {
+        <div class="row">
+          <div class="col-md-3">
+            <div class="form-group">
+              <label class="form-label" for="group-threshold-type" translate="south.items.threshold-type"></label>
+              <select class="form-select" id="group-threshold-type" formControlName="thresholdType">
+                @for (type of thresholdTypes; track type.value) {
+                  <option [value]="type.value" [translate]="type.labelKey"></option>
+                }
+              </select>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="form-group">
+              <label class="form-label" for="group-threshold" translate="south.items.threshold"></label>
+              <input formControlName="threshold" id="group-threshold" type="number" class="form-control" />
+              <val-errors controlName="threshold" />
+            </div>
+          </div>
+          @if (thresholdType() === 'percentage') {
+            <div class="col-md-3">
+              <div class="form-group">
+                <label class="form-label" for="group-range-low" translate="south.items.range-low"></label>
+                <input formControlName="rangeLow" id="group-range-low" type="number" class="form-control" />
+                <val-errors controlName="rangeLow" />
+              </div>
+            </div>
+            <div class="col-md-3">
+              <div class="form-group">
+                <label class="form-label" for="group-range-high" translate="south.items.range-high"></label>
+                <input formControlName="rangeHigh" id="group-range-high" type="number" class="form-control" />
+                <val-errors controlName="rangeHigh" />
+              </div>
+            </div>
+          }
+        </div>
+        <p class="form-text" id="group-caching-override-info" translate="south.groups.caching-override-info"></p>
+      }
     }
 
     <!-- The reading settings of historian connectors, behind their summary until asked for -->

@@ -26,6 +26,11 @@ const groupUpdate = (name: string, overrides: Partial<GroupUpdate> = {}): GroupU
   recoveryStrategy: null,
   emptyIntervalStrategy: null,
   cachingStrategy: null,
+  thresholdType: null,
+  threshold: null,
+  rangeLow: null,
+  rangeHigh: null,
+  maxCachingInterval: null,
   ...overrides
 });
 
@@ -141,7 +146,7 @@ describe('South Item Group Repository', () => {
       );
     });
 
-    it('should persist and update a non-null cachingStrategy on a group', () => {
+    it('should persist and update the caching settings of a group', () => {
       const created = repository.create(groupCommand('Group With Caching Strategy', { cachingStrategy: 'onChange' }), 'userTest');
       assert.strictEqual(created.cachingStrategy, 'onChange');
 
@@ -159,13 +164,30 @@ describe('South Item Group Repository', () => {
           readDelay: created.readDelay,
           recoveryStrategy: created.recoveryStrategy,
           emptyIntervalStrategy: created.emptyIntervalStrategy,
-          cachingStrategy: 'threshold'
+          cachingStrategy: 'threshold',
+          thresholdType: 'percentage',
+          threshold: 5,
+          rangeLow: -10,
+          rangeHigh: 90.5,
+          maxCachingInterval: 60000
         },
         'userTest'
       );
 
-      const updated = repository.findById(created.id);
-      assert.strictEqual(updated!.cachingStrategy, 'threshold');
+      const updated = repository.findById(created.id)!;
+      assert.deepStrictEqual(
+        [
+          updated.cachingStrategy,
+          updated.thresholdType,
+          updated.threshold,
+          updated.rangeLow,
+          updated.rangeHigh,
+          updated.maxCachingInterval
+        ],
+        ['threshold', 'percentage', 5, -10, 90.5, 60000]
+      );
+      const listed = repository.findBySouthId(created.southId).find(group => group.id === created.id)!;
+      assert.deepStrictEqual([listed.thresholdType, listed.threshold, listed.maxCachingInterval], ['percentage', 5, 60000]);
     });
 
     it('should create a group with custom id', () => {

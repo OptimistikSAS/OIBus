@@ -1019,6 +1019,27 @@ describe('EditSouthComponent', () => {
       expect(checked.items).toEqual([toItemCommand(itemC)]);
     });
 
+    test('should only keep the threshold and range in which an imported item of a group differs from it', async () => {
+      const tester = await createTester('edit', 'items');
+      tester.fixture.componentInstance.inMemoryGroups.update(groups =>
+        groups.map(group => ({
+          ...group,
+          historySettings: { ...group.historySettings, cachingStrategy: 'threshold', threshold: 5, rangeLow: 0, rangeHigh: 100 }
+        }))
+      );
+      const importModal = mockModal(createMock(ImportSouthItemsModalComponent));
+      // the checked file names the group of an item, without its id
+      const imported = { ...itemC, group: { ...groupA, id: '' }, threshold: 5, rangeLow: 10, rangeHigh: 100 };
+      southConnectorService.checkImportItems.mockReturnValue(of({ items: [imported], errors: [] }));
+
+      await tester.itemsMenu.click();
+      await tester.importButton.click();
+
+      const checkFn = importModal.prepare.mock.lastCall![6];
+      const checked = await firstValueFrom(checkFn(new File([''], 'items.csv'), ',', false));
+      expect(checked.items[0]).toEqual(expect.objectContaining({ groupName: 'Group A', threshold: null, rangeLow: 10, rangeHigh: null }));
+    });
+
     test('should give the existing topics to the import modal of an MQTT connector', async () => {
       southConnectorService.getSouthManifest.mockReturnValue(of({ ...manifest, id: 'mqtt' }));
       const tester = await createTester('create', 'items');

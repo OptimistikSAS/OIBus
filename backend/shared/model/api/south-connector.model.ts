@@ -201,7 +201,7 @@ export interface SouthConnectorItemTypedDTO<IS> extends BaseEntity {
 
   /**
    * The group this item belongs to, if any. The item then reads its data with the scan mode, history settings and caching
-   * strategy of the group: its own are null.
+   * settings of the group: its own are null, except its threshold, range low and range high, which override the group's.
    */
   group: SouthItemGroupDTO | null;
 
@@ -274,7 +274,7 @@ export interface SouthConnectorItemTypedDTO<IS> extends BaseEntity {
   /**
    * The kind of threshold used by the 'threshold' caching strategy. Only applicable when cachingStrategy is
    * 'threshold'.
-   * Always item-local, never inherited from a group.
+   * Null when the item is in a group, whose setting applies.
    *
    * @example "absolute"
    */
@@ -283,7 +283,7 @@ export interface SouthConnectorItemTypedDTO<IS> extends BaseEntity {
   /**
    * Threshold value used by the 'threshold' caching strategy. Interpreted as an absolute difference or a
    * percentage of the configured range depending on thresholdType.
-   * Always item-local, never inherited from a group.
+   * In a group, overrides the threshold of the group, which applies when null.
    *
    * @example 1
    */
@@ -291,7 +291,7 @@ export interface SouthConnectorItemTypedDTO<IS> extends BaseEntity {
 
   /**
    * Lower bound of the value's expected range, used to compute percentage thresholds.
-   * Always item-local, never inherited from a group.
+   * In a group, overrides the range low of the group, which applies when null.
    *
    * @example 0
    */
@@ -299,7 +299,7 @@ export interface SouthConnectorItemTypedDTO<IS> extends BaseEntity {
 
   /**
    * Upper bound of the value's expected range, used to compute percentage thresholds.
-   * Always item-local, never inherited from a group.
+   * In a group, overrides the range high of the group, which applies when null.
    *
    * @example 100
    */
@@ -308,7 +308,7 @@ export interface SouthConnectorItemTypedDTO<IS> extends BaseEntity {
   /**
    * Maximum interval in milliseconds between two cached values, regardless of the caching strategy, so a
    * stable point still produces periodic proof-of-life data.
-   * Always item-local, never inherited from a group.
+   * Null when the item is in a group, whose setting applies.
    *
    * @example 3600000
    */
@@ -416,12 +416,50 @@ export interface SouthItemGroupDTO extends BaseEntity {
     emptyIntervalStrategy: SouthHistoryEmptyIntervalStrategy | null;
 
     /**
-     * Per-item caching strategy inherited by items in this group when they sync with it. Only applicable for
-     * IoT-family connectors (OPC UA, Modbus, ADS, OPC Classic, S7, MQTT).
+     * Caching strategy of the items of the group. Only applicable for IoT-family connectors (OPC UA, Modbus, ADS,
+     * OPC Classic, S7, MQTT).
      *
      * @example "onChange"
      */
     cachingStrategy: SouthCachingStrategy | null;
+
+    /**
+     * The kind of threshold used by the 'threshold' caching strategy of the items of the group.
+     *
+     * @example "absolute"
+     */
+    thresholdType: SouthCachingThresholdType | null;
+
+    /**
+     * Threshold of the 'threshold' caching strategy, for the items of the group that have none of their own.
+     *
+     * @example 1
+     */
+    threshold: number | null;
+
+    /**
+     * Lower bound of the expected range of the values, for the percentage thresholds of the items of the group that
+     * have none of their own.
+     *
+     * @example 0
+     */
+    rangeLow: number | null;
+
+    /**
+     * Upper bound of the expected range of the values, for the percentage thresholds of the items of the group that
+     * have none of their own.
+     *
+     * @example 100
+     */
+    rangeHigh: number | null;
+
+    /**
+     * Maximum interval in milliseconds between two cached values of an item of the group, regardless of the caching
+     * strategy.
+     *
+     * @example 3600000
+     */
+    maxCachingInterval: number | null;
   };
 }
 
@@ -501,12 +539,50 @@ export interface SouthItemGroupCommandDTO {
     emptyIntervalStrategy: SouthHistoryEmptyIntervalStrategy | null;
 
     /**
-     * Per-item caching strategy inherited by items in this group when they sync with it. Only applicable for
-     * IoT-family connectors (OPC UA, Modbus, ADS, OPC Classic, S7, MQTT).
+     * Caching strategy of the items of the group. Only applicable for IoT-family connectors (OPC UA, Modbus, ADS,
+     * OPC Classic, S7, MQTT).
      *
      * @example "onChange"
      */
     cachingStrategy: SouthCachingStrategy | null;
+
+    /**
+     * The kind of threshold used by the 'threshold' caching strategy of the items of the group.
+     *
+     * @example "absolute"
+     */
+    thresholdType: SouthCachingThresholdType | null;
+
+    /**
+     * Threshold of the 'threshold' caching strategy, for the items of the group that have none of their own.
+     *
+     * @example 1
+     */
+    threshold: number | null;
+
+    /**
+     * Lower bound of the expected range of the values, for the percentage thresholds of the items of the group that
+     * have none of their own.
+     *
+     * @example 0
+     */
+    rangeLow: number | null;
+
+    /**
+     * Upper bound of the expected range of the values, for the percentage thresholds of the items of the group that
+     * have none of their own.
+     *
+     * @example 100
+     */
+    rangeHigh: number | null;
+
+    /**
+     * Maximum interval in milliseconds between two cached values of an item of the group, regardless of the caching
+     * strategy.
+     *
+     * @example 3600000
+     */
+    maxCachingInterval: number | null;
   };
 }
 
@@ -842,7 +918,7 @@ export interface SouthConnectorItemCommandTypedDTO<IS> {
   /**
    * The kind of threshold used by the 'threshold' caching strategy. Only applicable when cachingStrategy is
    * 'threshold'.
-   * Always item-local, never inherited from a group.
+   * Null when the item is in a group, whose setting applies.
    *
    * @example "absolute"
    */
@@ -851,7 +927,7 @@ export interface SouthConnectorItemCommandTypedDTO<IS> {
   /**
    * Threshold value used by the 'threshold' caching strategy. Interpreted as an absolute difference or a
    * percentage of the configured range depending on thresholdType.
-   * Always item-local, never inherited from a group.
+   * In a group, overrides the threshold of the group, which applies when null.
    *
    * @example 1
    */
@@ -859,7 +935,7 @@ export interface SouthConnectorItemCommandTypedDTO<IS> {
 
   /**
    * Lower bound of the value's expected range, used to compute percentage thresholds.
-   * Always item-local, never inherited from a group.
+   * In a group, overrides the range low of the group, which applies when null.
    *
    * @example 0
    */
@@ -867,7 +943,7 @@ export interface SouthConnectorItemCommandTypedDTO<IS> {
 
   /**
    * Upper bound of the value's expected range, used to compute percentage thresholds.
-   * Always item-local, never inherited from a group.
+   * In a group, overrides the range high of the group, which applies when null.
    *
    * @example 100
    */
@@ -876,7 +952,7 @@ export interface SouthConnectorItemCommandTypedDTO<IS> {
   /**
    * Maximum interval in milliseconds between two cached values, regardless of the caching strategy, so a
    * stable point still produces periodic proof-of-life data.
-   * Always item-local, never inherited from a group.
+   * Null when the item is in a group, whose setting applies.
    *
    * @example 3600000
    */
