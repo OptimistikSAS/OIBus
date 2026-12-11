@@ -73,6 +73,11 @@ const southSource = (group?: SouthItemGroupEntity, items: SourceOriginSouth['ite
       recoveryStrategy: null,
       emptyIntervalStrategy: null,
       cachingStrategy: null,
+      thresholdType: null,
+      threshold: null,
+      rangeLow: null,
+      rangeHigh: null,
+      maxCachingInterval: null,
       items: [],
       createdBy: '',
       updatedBy: '',
@@ -133,6 +138,11 @@ describe('NorthConnectorRepository', () => {
         recoveryStrategy: null,
         emptyIntervalStrategy: null,
         cachingStrategy: null,
+        thresholdType: null,
+        threshold: null,
+        rangeLow: null,
+        rangeHigh: null,
+        maxCachingInterval: null,
         ...settings
       },
       'userTest'
@@ -293,7 +303,12 @@ describe('NorthConnectorRepository', () => {
     const group = createGroup('Transformer Group With Settings', {
       recoveryStrategy: 'newest',
       emptyIntervalStrategy: 'advance',
-      cachingStrategy: 'onChange'
+      cachingStrategy: 'onChange',
+      thresholdType: null,
+      threshold: null,
+      rangeLow: null,
+      rangeHigh: null,
+      maxCachingInterval: null
     });
     const newNorthConnector = saveNewNorth('north with transformer on a full group', transformerLink(southSource(group)));
 

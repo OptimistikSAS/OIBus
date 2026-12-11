@@ -38,6 +38,11 @@ export interface SouthItemGroupEntityLight extends BaseEntity {
   recoveryStrategy: SouthHistoryRecoveryStrategy | null;
   emptyIntervalStrategy: SouthHistoryEmptyIntervalStrategy | null;
   cachingStrategy: SouthCachingStrategy | null;
+  thresholdType: SouthCachingThresholdType | null;
+  threshold: number | null;
+  rangeLow: number | null;
+  rangeHigh: number | null;
+  maxCachingInterval: number | null;
 }
 
 export interface SouthItemGroupEntity extends BaseEntity {
@@ -51,6 +56,11 @@ export interface SouthItemGroupEntity extends BaseEntity {
   recoveryStrategy: SouthHistoryRecoveryStrategy | null;
   emptyIntervalStrategy: SouthHistoryEmptyIntervalStrategy | null;
   cachingStrategy: SouthCachingStrategy | null;
+  thresholdType: SouthCachingThresholdType | null;
+  threshold: number | null;
+  rangeLow: number | null;
+  rangeHigh: number | null;
+  maxCachingInterval: number | null;
   items: Array<SouthConnectorItemEntityLight>;
 }
 
@@ -65,6 +75,11 @@ export interface SouthItemGroupCommand {
   recoveryStrategy: SouthHistoryRecoveryStrategy | null;
   emptyIntervalStrategy: SouthHistoryEmptyIntervalStrategy | null;
   cachingStrategy: SouthCachingStrategy | null;
+  thresholdType: SouthCachingThresholdType | null;
+  threshold: number | null;
+  rangeLow: number | null;
+  rangeHigh: number | null;
+  maxCachingInterval: number | null;
 }
 
 export interface SouthConnectorEntity<S extends SouthSettings, I extends SouthItemSettings> extends BaseEntity {
@@ -85,7 +100,8 @@ export interface SouthConnectorItemEntity<I extends SouthItemSettings> extends B
   settings: I;
   /**
    * The group the item is read with, if any: the item then reads its data with the scan mode, history settings and
-   * caching strategy of the group, its own being null
+   * caching settings of the group, its own being null, except its threshold, range low and range high, which override
+   * the group's ones when set
    */
   group: SouthItemGroupEntityLight | null;
   maxReadInterval: number | null;
@@ -96,6 +112,7 @@ export interface SouthConnectorItemEntity<I extends SouthItemSettings> extends B
   emptyIntervalStrategy: SouthHistoryEmptyIntervalStrategy | null;
   cachingStrategy: SouthCachingStrategy | null;
   thresholdType: SouthCachingThresholdType | null;
+  /** In a group, the item's own threshold, range low and range high override the group's ones, which apply when null */
   threshold: number | null;
   rangeLow: number | null;
   rangeHigh: number | null;

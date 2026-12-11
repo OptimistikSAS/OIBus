@@ -86,16 +86,47 @@ describe('Entity migration v4.0.0_1', () => {
         'end_time_offset',
         'recovery_strategy',
         'empty_interval_strategy',
-        'caching_strategy'
+        'caching_strategy',
+        'threshold_type',
+        'max_caching_interval'
       ]) {
         assert.equal(item[column], null, `${id}.${column}`);
       }
-      // the caching params stay the item's own
-      assert.equal(item.threshold_type, 'absolute');
-      assert.equal(item.threshold, 2);
+      // the same threshold as the group's: no longer overridden
+      assert.equal(item.threshold, null);
       assert.equal('sync_with_group' in item, false);
     }
     assert.equal((await db('group_items').count({ count: '*' }).first())!.count, 2);
+  });
+
+  it('gives a group the caching settings most of its items have, its items overriding the threshold and range they differ in', async () => {
+    await db('south_items').where('id', 'synced').update({ threshold: 5, range_low: 0, range_high: 100, max_caching_interval: 1000 });
+    await db('south_items').insert({
+      ...(await findItem('not-synced')),
+      id: 'third',
+      name: 'third',
+      threshold_type: 'percentage',
+      range_low: 0,
+      max_caching_interval: 1000
+    });
+    await db('group_items').insert({ group_id: 'group1', item_id: 'third' });
+
+    await up(db);
+
+    const group = await db('south_item_groups').where('id', 'group1').first();
+    assert.deepEqual(
+      [group.caching_strategy, group.threshold_type, group.threshold, group.range_low, group.range_high, group.max_caching_interval],
+      ['onChange', 'absolute', 2, 0, 100, 1000]
+    );
+    const overrides = async (id: string) => {
+      const item = await findItem(id);
+      return [item.threshold, item.range_low, item.range_high];
+    };
+    assert.deepEqual(await overrides('synced'), [5, null, null]);
+    assert.deepEqual(await overrides('not-synced'), [null, null, null]);
+    assert.deepEqual(await overrides('third'), [null, null, null]);
+    const noGroup = await findItem('no-group');
+    assert.deepEqual([noGroup.threshold_type, noGroup.threshold], ['absolute', 2]);
   });
 
   it('keeps the settings of an item without group', async () => {
@@ -143,5 +174,6 @@ describe('Entity migration v4.0.0_1', () => {
     assert.equal((await findItem('synced')).sync_with_group, 1);
     assert.equal((await findItem('not-synced')).sync_with_group, 1);
     assert.equal((await findItem('no-group')).sync_with_group, 0);
+    assert.equal('threshold_type' in (await db('south_item_groups').where('id', 'group1').first()), false);
   });
 });

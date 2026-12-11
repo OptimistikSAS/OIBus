@@ -147,7 +147,12 @@ describe('EditSouthItemModalComponent', () => {
         readDelay: 10,
         recoveryStrategy: 'newest',
         emptyIntervalStrategy: 'advance',
-        cachingStrategy: null
+        cachingStrategy: null,
+        thresholdType: null,
+        threshold: null,
+        rangeLow: null,
+        rangeHigh: null,
+        maxCachingInterval: null
       }
     });
     groupB = buildSouthItemGroup('group2', 'GroupB', scanModes[1]);
@@ -518,7 +523,12 @@ describe('EditSouthItemModalComponent', () => {
         readDelay: null,
         recoveryStrategy: null,
         emptyIntervalStrategy: null,
-        cachingStrategy: null
+        cachingStrategy: null,
+        thresholdType: null,
+        threshold: null,
+        rangeLow: null,
+        rangeHigh: null,
+        maxCachingInterval: null
       };
       const tester = await open('create');
 
@@ -640,6 +650,12 @@ describe('EditSouthItemModalComponent', () => {
       await tester.threshold.fill('5');
 
       await tester.rangeLow.fill('10');
+      await tester.rangeHigh.fill('20');
+      // the range high is checked again when the range low changes
+      await tester.rangeLow.fill('20');
+      await tester.save();
+      expect(activeModal.close).not.toHaveBeenCalled();
+      await tester.rangeLow.fill('10');
       await tester.rangeHigh.fill('10');
       await tester.save();
       expect(activeModal.close).not.toHaveBeenCalled();
@@ -647,6 +663,110 @@ describe('EditSouthItemModalComponent', () => {
       await tester.rangeHigh.fill('20');
       await tester.save();
       expect(savedCommand()).toEqual(expect.objectContaining({ thresholdType: 'percentage', rangeLow: 10, rangeHigh: 20 }));
+    });
+
+    describe('in a group', () => {
+      beforeEach(() => {
+        groupA.historySettings = {
+          ...groupA.historySettings,
+          cachingStrategy: 'threshold',
+          thresholdType: 'percentage',
+          threshold: 5,
+          rangeLow: 0,
+          rangeHigh: 100,
+          maxCachingInterval: 1000
+        };
+      });
+
+      test('should use the caching settings of the group, the item overriding the threshold and range it sets', async () => {
+        const tester = await open('create', { itemManifest: opcuaManifest });
+        await tester.name.fill('new item');
+        await tester.selectGroup('GroupA');
+
+        await expect.element(tester.cachingStrategy).toBeDisabled();
+        await expect.element(tester.cachingStrategy).toHaveDisplayValue('Threshold');
+        await expect.element(tester.thresholdType).toBeDisabled();
+        await expect.element(tester.thresholdType).toHaveDisplayValue('Percentage');
+        await expect.element(tester.maxCachingInterval).toBeDisabled();
+        await expect.element(tester.maxCachingInterval).toHaveValue(1000);
+        // the group's values show until overridden
+        await expect.element(tester.threshold).toBeEnabled();
+        await expect.element(tester.threshold).toHaveValue(null);
+        await expect.element(tester.threshold).toHaveAttribute('placeholder', '5');
+        await expect.element(tester.rangeHigh).toHaveAttribute('placeholder', '100');
+
+        await tester.threshold.fill('2');
+        await tester.save();
+        expect(savedCommand()).toEqual(
+          expect.objectContaining({
+            groupId: 'group1',
+            cachingStrategy: null,
+            thresholdType: null,
+            maxCachingInterval: null,
+            threshold: 2,
+            rangeLow: null,
+            rangeHigh: null
+          })
+        );
+      });
+
+      test('should give the item leaving its group the caching settings of the group, but the threshold and range it overrode', async () => {
+        const tester = await open('create', { itemManifest: opcuaManifest });
+        await tester.name.fill('new item');
+        await tester.selectGroup('GroupA');
+        await tester.rangeHigh.fill('50');
+
+        await tester.selectGroup('None');
+
+        await expect.element(tester.cachingStrategy).toBeEnabled();
+        await tester.save();
+        expect(savedCommand()).toEqual(
+          expect.objectContaining({
+            groupId: null,
+            cachingStrategy: 'threshold',
+            thresholdType: 'percentage',
+            threshold: 5,
+            rangeLow: 0,
+            rangeHigh: 50,
+            maxCachingInterval: 1000
+          })
+        );
+      });
+
+      test('should require the range the item is cached with to be ordered, the group giving the ends it does not override', async () => {
+        const tester = await open('create', { itemManifest: opcuaManifest });
+        await tester.name.fill('new item');
+        await tester.selectGroup('GroupA');
+
+        // the range high of the item is below the range low of the group
+        await tester.rangeHigh.fill('0');
+        await tester.save();
+        expect(activeModal.close).not.toHaveBeenCalled();
+
+        // the range low of the item is above the range high it now has
+        await tester.rangeHigh.fill('');
+        await tester.rangeLow.fill('100');
+        await tester.save();
+        expect(activeModal.close).not.toHaveBeenCalled();
+
+        await tester.rangeLow.fill('20');
+        await tester.save();
+        expect(savedCommand()).toEqual(expect.objectContaining({ groupId: 'group1', rangeLow: 20, rangeHigh: null }));
+      });
+
+      test('should not keep the threshold and range of an item joining a group', async () => {
+        const tester = await open('create', { itemManifest: opcuaManifest });
+        await tester.name.fill('new item');
+        await chooseSelectOrCreateEntry(tester.scanMode, scanModes[0].name);
+        await tester.cachingStrategy.selectOptions('Threshold');
+        await tester.threshold.fill('3');
+
+        await tester.selectGroup('GroupA');
+
+        await expect.element(tester.threshold).toHaveValue(null);
+        await tester.save();
+        expect(savedCommand()).toEqual(expect.objectContaining({ groupId: 'group1', threshold: null }));
+      });
     });
 
     test('should hide the threshold fields for the other strategies', async () => {

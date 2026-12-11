@@ -2,6 +2,7 @@ import type { Database } from 'better-sqlite3';
 
 import type {
   SouthCachingStrategy,
+  SouthCachingThresholdType,
   SouthHistoryEmptyIntervalStrategy,
   SouthHistoryRecoveryStrategy
 } from '../../../shared/model/domain/south-connector.model';
@@ -32,7 +33,7 @@ export default class SouthItemGroupRepository {
   findById(id: string): SouthItemGroupEntity | null {
     const query =
       `SELECT g.id, g.created_at, g.updated_at, g.created_by, g.updated_by, g.name, g.south_id, ` +
-      `g.scan_mode_id, g.start_time_offset, g.end_time_offset, g.max_read_interval, g.read_delay, g.recovery_strategy, g.empty_interval_strategy, g.caching_strategy, ` +
+      `g.scan_mode_id, g.start_time_offset, g.end_time_offset, g.max_read_interval, g.read_delay, g.recovery_strategy, g.empty_interval_strategy, g.caching_strategy, g.threshold_type, g.threshold, g.range_low, g.range_high, g.max_caching_interval, ` +
       `${scanModeAliasedColumns('s', 'sm_')} ` +
       `FROM ${SOUTH_ITEM_GROUPS_TABLE} g JOIN ${SCAN_MODE_TABLE} s ON g.scan_mode_id = s.id WHERE g.id = ?;`;
     const result = this.database.prepare<[string], Record<string, string | number> | undefined>(query).get(id);
@@ -42,7 +43,7 @@ export default class SouthItemGroupRepository {
   findBySouthId(southId: string): Array<SouthItemGroupEntity> {
     const query =
       `SELECT g.id, g.created_at, g.updated_at, g.created_by, g.updated_by, g.name, g.south_id, ` +
-      `g.scan_mode_id, g.start_time_offset, g.end_time_offset, g.max_read_interval, g.read_delay, g.recovery_strategy, g.empty_interval_strategy, g.caching_strategy, ` +
+      `g.scan_mode_id, g.start_time_offset, g.end_time_offset, g.max_read_interval, g.read_delay, g.recovery_strategy, g.empty_interval_strategy, g.caching_strategy, g.threshold_type, g.threshold, g.range_low, g.range_high, g.max_caching_interval, ` +
       `${scanModeAliasedColumns('s', 'sm_')} ` +
       `FROM ${SOUTH_ITEM_GROUPS_TABLE} g JOIN scan_modes s ON g.scan_mode_id = s.id WHERE g.south_id = ? ORDER BY g.name;`;
     return this.database
@@ -54,7 +55,7 @@ export default class SouthItemGroupRepository {
   findByNameAndSouthId(name: string, southId: string): SouthItemGroupEntity | null {
     const query =
       `SELECT g.id, g.created_at, g.updated_at, g.created_by, g.updated_by, g.name, g.south_id, ` +
-      `g.scan_mode_id, g.start_time_offset, g.end_time_offset, g.max_read_interval, g.read_delay, g.recovery_strategy, g.empty_interval_strategy, g.caching_strategy, ` +
+      `g.scan_mode_id, g.start_time_offset, g.end_time_offset, g.max_read_interval, g.read_delay, g.recovery_strategy, g.empty_interval_strategy, g.caching_strategy, g.threshold_type, g.threshold, g.range_low, g.range_high, g.max_caching_interval, ` +
       `${scanModeAliasedColumns('s', 'sm_')} ` +
       `FROM ${SOUTH_ITEM_GROUPS_TABLE} g JOIN ${SCAN_MODE_TABLE} s ON g.scan_mode_id = s.id WHERE g.name = ? AND g.south_id = ?;`;
     const result = this.database.prepare(query).get(name, southId) as Record<string, string | number> | undefined;
@@ -62,7 +63,7 @@ export default class SouthItemGroupRepository {
   }
 
   create(command: SouthItemGroupCommand, createdBy: string, id = generateRandomId(6)): SouthItemGroupEntity {
-    const insertQuery = `INSERT INTO ${SOUTH_ITEM_GROUPS_TABLE} (id, name, south_id, scan_mode_id, start_time_offset, end_time_offset, max_read_interval, read_delay, recovery_strategy, empty_interval_strategy, caching_strategy, created_by, updated_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
+    const insertQuery = `INSERT INTO ${SOUTH_ITEM_GROUPS_TABLE} (id, name, south_id, scan_mode_id, start_time_offset, end_time_offset, max_read_interval, read_delay, recovery_strategy, empty_interval_strategy, caching_strategy, threshold_type, threshold, range_low, range_high, max_caching_interval, created_by, updated_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
     this.database
       .prepare(insertQuery)
       .run(
@@ -77,6 +78,11 @@ export default class SouthItemGroupRepository {
         command.recoveryStrategy ?? null,
         command.emptyIntervalStrategy ?? null,
         command.cachingStrategy ?? null,
+        command.thresholdType ?? null,
+        command.threshold ?? null,
+        command.rangeLow ?? null,
+        command.rangeHigh ?? null,
+        command.maxCachingInterval ?? null,
         createdBy,
         createdBy
       );
@@ -91,7 +97,7 @@ export default class SouthItemGroupRepository {
   update(id: string, command: Omit<SouthItemGroupCommand, 'southId'>, updatedBy: string): void {
     const before = this.findById(id);
     const query = `UPDATE ${SOUTH_ITEM_GROUPS_TABLE}
-      SET name = ?, scan_mode_id = ?, start_time_offset = ?, end_time_offset = ?, max_read_interval = ?, read_delay = ?, recovery_strategy = ?, empty_interval_strategy = ?, caching_strategy = ?, updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+      SET name = ?, scan_mode_id = ?, start_time_offset = ?, end_time_offset = ?, max_read_interval = ?, read_delay = ?, recovery_strategy = ?, empty_interval_strategy = ?, caching_strategy = ?, threshold_type = ?, threshold = ?, range_low = ?, range_high = ?, max_caching_interval = ?, updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
       WHERE id = ?;`;
     // Also update scan_mode_id on the member items themselves: it is unused for scheduling (south-connector.ts uses
     // item.group.scanMode), but it stays in the DB as a real FK to scan_modes, so it must be kept in sync or it silently
@@ -112,6 +118,11 @@ export default class SouthItemGroupRepository {
           command.recoveryStrategy ?? null,
           command.emptyIntervalStrategy ?? null,
           command.cachingStrategy ?? null,
+          command.thresholdType ?? null,
+          command.threshold ?? null,
+          command.rangeLow ?? null,
+          command.rangeHigh ?? null,
+          command.maxCachingInterval ?? null,
           updatedBy,
           id
         );
@@ -163,6 +174,11 @@ export const toSouthItemGroup = (
     recoveryStrategy: (result.recovery_strategy as SouthHistoryRecoveryStrategy) || null,
     emptyIntervalStrategy: (result.empty_interval_strategy as SouthHistoryEmptyIntervalStrategy) || null,
     cachingStrategy: (result.caching_strategy as SouthCachingStrategy) || null,
+    thresholdType: (result.threshold_type as SouthCachingThresholdType) || null,
+    threshold: nullableNumber(result.threshold),
+    rangeLow: nullableNumber(result.range_low),
+    rangeHigh: nullableNumber(result.range_high),
+    maxCachingInterval: nullableNumber(result.max_caching_interval),
     createdBy: result.created_by as string,
     updatedBy: result.updated_by as string,
     createdAt: result.created_at as string,
@@ -178,3 +194,6 @@ export const toSouthItemGroup = (
     }))
   };
 };
+
+const nullableNumber = (value: string | number | null | undefined): number | null =>
+  value !== null && value !== undefined ? Number(value) : null;

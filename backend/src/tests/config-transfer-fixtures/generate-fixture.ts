@@ -40,7 +40,12 @@ function seedMissingEntities(database: Database): void {
       readDelay: 200,
       recoveryStrategy: 'oldest',
       emptyIntervalStrategy: 'keep',
-      cachingStrategy: 'allValues'
+      cachingStrategy: 'threshold',
+      thresholdType: 'absolute',
+      threshold: 1,
+      rangeLow: null,
+      rangeHigh: null,
+      maxCachingInterval: 60000
     },
     'fixture',
     'fixtureGroup'

@@ -79,6 +79,11 @@ const newGroup = (id: string, name: string, overrides: Partial<SouthItemGroupEnt
   recoveryStrategy: null,
   emptyIntervalStrategy: null,
   cachingStrategy: null,
+  thresholdType: null,
+  threshold: null,
+  rangeLow: null,
+  rangeHigh: null,
+  maxCachingInterval: null,
   createdBy: '',
   updatedBy: '',
   createdAt: '',
@@ -150,6 +155,11 @@ describe('SouthConnectorRepository', () => {
         recoveryStrategy: null,
         emptyIntervalStrategy: null,
         cachingStrategy: null,
+        thresholdType: null,
+        threshold: null,
+        rangeLow: null,
+        rangeHigh: null,
+        maxCachingInterval: null,
         ...overrides
       },
       'userTest'
@@ -905,7 +915,8 @@ describe('SouthConnectorRepository', () => {
       emptyIntervalStrategy: 'advance',
       cachingStrategy: 'threshold',
       thresholdType: 'absolute',
-      threshold: 1
+      threshold: 1,
+      maxCachingInterval: 1000
     });
     repository.saveItem(southId, item);
 
@@ -917,8 +928,9 @@ describe('SouthConnectorRepository', () => {
     assert.strictEqual(savedItem.recoveryStrategy, null);
     assert.strictEqual(savedItem.emptyIntervalStrategy, null);
     assert.strictEqual(savedItem.cachingStrategy, null);
-    // the caching params are the item's own
-    assert.strictEqual(savedItem.thresholdType, 'absolute');
+    assert.strictEqual(savedItem.thresholdType, null);
+    assert.strictEqual(savedItem.maxCachingInterval, null);
+    // the threshold is the item's own, overriding the group's
     assert.strictEqual(savedItem.threshold, 1);
     // the scan mode the item is scheduled with is the one of its group
     assert.strictEqual(savedItem.scanMode!.id, testData.scanMode.list[1].id);
@@ -1100,6 +1112,11 @@ describe('SouthConnectorRepository', () => {
       recoveryStrategy: null,
       emptyIntervalStrategy: null,
       cachingStrategy: null,
+      thresholdType: null,
+      threshold: null,
+      rangeLow: null,
+      rangeHigh: null,
+      maxCachingInterval: null,
       maxReadInterval: 3600,
       readDelay: 200
     };
@@ -1153,10 +1170,18 @@ describe('SouthConnectorRepository', () => {
     ]);
   });
 
-  it('should delete a group, its items taking its scan mode, history settings and caching strategy', () => {
-    const group = createGroup('Group To Delete With Fallback', { ...HISTORY_GROUP_SETTINGS, cachingStrategy: 'onChange' });
+  it('should delete a group, its items taking its scan mode, history settings and caching settings', () => {
+    const group = createGroup('Group To Delete With Fallback', {
+      ...HISTORY_GROUP_SETTINGS,
+      cachingStrategy: 'threshold',
+      thresholdType: 'percentage',
+      threshold: 5,
+      rangeLow: 0,
+      rangeHigh: 100,
+      maxCachingInterval: 1000
+    });
 
-    const itemWithEmptyFields = newItem('item-inheriting-from-group', { scanMode: null, group });
+    const itemWithEmptyFields = newItem('item-inheriting-from-group', { scanMode: null, group, threshold: 2 });
     repository.saveItem(testData.south.list[0].id, itemWithEmptyFields);
 
     repository.deleteGroupAndUpdateItems(testData.south.list[0].id, group, true, 'deleteUser');
@@ -1171,7 +1196,13 @@ describe('SouthConnectorRepository', () => {
     assert.strictEqual(savedItem.readDelay, 200);
     assert.strictEqual(savedItem.recoveryStrategy, 'oldest');
     assert.strictEqual(savedItem.emptyIntervalStrategy, 'advance');
-    assert.strictEqual(savedItem.cachingStrategy, 'onChange');
+    assert.strictEqual(savedItem.cachingStrategy, 'threshold');
+    assert.strictEqual(savedItem.thresholdType, 'percentage');
+    // the threshold the item overrode stays, the range it did not is the group's
+    assert.strictEqual(savedItem.threshold, 2);
+    assert.strictEqual(savedItem.rangeLow, 0);
+    assert.strictEqual(savedItem.rangeHigh, 100);
+    assert.strictEqual(savedItem.maxCachingInterval, 1000);
   });
 
   it('should not fill history fields when the connector does not support history, but take the caching strategy', () => {

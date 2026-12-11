@@ -53,8 +53,9 @@ the caches, and a configuration exported from OIBus 3.9 can be imported. A few c
   transformers, the largest content given to a custom transformer in its settings, and the contents waiting to be cached
   by a North connector in its [throttling settings](./north-connectors/common-settings.md#throttling).
 - A per-item [**caching strategy**](./south-connectors/common-settings.md#caching-strategy) (all values, on change or
-  threshold, with a maximum caching interval) for the IoT South connectors (OPC UA, OPC Classic, Modbus, ADS, S7,
-  EtherNet/IP, MQTT, BACnet), and the last value of each item.
+  threshold, with a maximum caching interval, set on the item or on its group, whose threshold and range an item can
+  override) for the IoT South connectors (OPC UA, OPC Classic, Modbus, ADS, S7, EtherNet/IP, MQTT, BACnet), and the
+  last value of each item.
 - History items can advance their tracked instant over the intervals without new data (**empty interval
   strategy**).
 - The database South connectors run their queries **in parallel** over a connection pool.
@@ -204,7 +205,7 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   the same, and an expression no operation can reproduce (e.g. `value.split('/').pop()`) is removed with a warning in
   the logs.
 - **Check the items of your South groups**: the **Sync with group** toggle is gone, and the items of a group always use
-  its schedule, history settings and caching strategy. On upgrade, the items that were in a group without being synced
+  its schedule, history settings and caching settings. On upgrade, the items that were in a group without being synced
   with it stay in the group and take its settings (and, for the connectors reading the items of a group in one query,
   share its tracked instant). To read an item with other settings, put it in another group or in none. The
   `syncWithGroup` field and column are removed from the REST API, the item CSV files and the configuration exports.

@@ -38,20 +38,21 @@ Utilisez le bouton **Tester les paramètres** pour vérifier votre configuration
 
 Un groupe regroupe des éléments qui partagent la même planification de collecte. Chaque groupe possède :
 
-| Paramètre                      | Description                                                                                                                                                             | Exemple de valeur |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| **Nom**                        | Libellé unique pour le groupe au sein de ce connecteur.                                                                                                                 | `Group A`         |
-| **Mode de scan**               | Planification utilisée pour collecter les données de tous les éléments du groupe.                                                                                       | `Every 1 min`     |
-| **Limitation**                 | _(connecteurs compatibles historique uniquement)_ Paramètres de limitation utilisés par tous les éléments du groupe.                                                    | `3600, 200, 0`    |
-| **Stratégie de mise en cache** | _(connecteurs de la famille IoT uniquement)_ Stratégie de mise en cache utilisée par tous les éléments du groupe. Voir [Stratégie de mise en cache](#caching-strategy). | `On change`       |
+| Paramètre         | Description                                                                                                                                                              | Exemple de valeur |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------- |
+| **Nom**           | Libellé unique pour le groupe au sein de ce connecteur.                                                                                                                  | `Group A`         |
+| **Mode de scan**  | Planification utilisée pour collecter les données de tous les éléments du groupe.                                                                                        | `Every 1 min`     |
+| **Limitation**    | _(connecteurs compatibles historique uniquement)_ Paramètres de limitation utilisés par tous les éléments du groupe.                                                     | `3600, 200, 0`    |
+| **Mise en cache** | _(connecteurs de la famille IoT uniquement)_ Paramètres de mise en cache utilisés par tous les éléments du groupe. Voir [Stratégie de mise en cache](#caching-strategy). | `On change`       |
 
 Les éléments assignés à un groupe sont toujours lus avec son mode de scan, avec ses paramètres de limitation pour les
 connecteurs compatibles historique (intervalle de lecture maximum, délai de lecture, décalage de l'heure de début,
-décalage de l'heure de fin, stratégie de récupération, si aucune donnée n'est trouvée) et avec sa stratégie de mise en
-cache pour les connecteurs de la famille IoT : pour les changer, modifiez le groupe. Pour lire un élément avec d'autres
-paramètres, placez-le dans un autre groupe ou dans aucun. Un élément qui quitte son groupe pour aucun (ou dont le
-groupe est supprimé) garde comme siens le mode de scan, les paramètres de limitation et la stratégie de mise en cache
-du groupe.
+décalage de l'heure de fin, stratégie de récupération, si aucune donnée n'est trouvée) et avec ses paramètres de mise en
+cache pour les connecteurs de la famille IoT : pour les changer, modifiez le groupe. Un élément peut tout de même
+surcharger le seuil, la plage basse et la plage haute de son groupe (voir [Stratégie de mise en cache](#caching-strategy)).
+Pour lire un élément avec d'autres paramètres, placez-le dans un autre groupe ou dans aucun. Un élément qui quitte son
+groupe pour aucun (ou dont le groupe est supprimé) garde comme siens le mode de scan, les paramètres de limitation et
+les paramètres de mise en cache du groupe, hormis le seuil et la plage qu'il surchargeait.
 
 Les éléments qui ne sont **assignés à aucun groupe** définissent leur propre mode de scan directement sur l'élément.
 
@@ -70,8 +71,8 @@ chaque élément exécute sa propre requête indépendante.
 
 Les groupes peuvent être créés, modifiés et supprimés directement depuis le formulaire d'édition d'élément ou depuis
 le menu déroulant des groupes dans la liste des éléments. La suppression d'un groupe ne supprime pas ses éléments —
-ils deviennent non assignés, et gardent comme siens le mode de scan, les paramètres de limitation et la stratégie de
-mise en cache du groupe.
+ils deviennent non assignés, et gardent comme siens le mode de scan, les paramètres de limitation et les paramètres de
+mise en cache du groupe (hormis le seuil et la plage qu'ils surchargeaient).
 
 ### Import/Export des groupes {#importexport-groups}
 
@@ -80,15 +81,16 @@ une ligne par groupe :
 
 - **Exporter** : téléchargez tous les groupes au format CSV. Les colonnes sont `name`, `scanMode` (le nom du mode de
   scan), puis `startTimeOffset`, `endTimeOffset`, `maxReadInterval`, `readDelay`, `recoveryStrategy`,
-  `emptyIntervalStrategy` (connecteurs compatibles avec l'historique uniquement), puis `cachingStrategy` (connecteurs de
-  la famille IoT uniquement).
+  `emptyIntervalStrategy` (connecteurs compatibles avec l'historique uniquement), puis `caching` (connecteurs de la
+  famille IoT uniquement) : les paramètres de mise en cache, sous forme d'objet JSON (voir
+  [Import/Export des éléments](#importexport-items)).
 - **Importer** : chargez un CSV pour créer des groupes en masse. Chaque ligne crée un groupe : elle doit avoir un nom
   qu'aucun groupe n'a encore (sans tenir compte de la casse) et le nom d'un mode de scan existant. Une cellule vide prend
   la valeur par défaut (intervalle de lecture maximal de 3600 s, délai de lecture de 200 ms, stratégie de récupération
   `oldest`, `keep` quand aucune donnée n'est trouvée, aucune stratégie de mise en cache, les éléments mettant alors en
-  cache toutes leurs valeurs), et une valeur qui n'est pas un nombre dans une colonne de nombres rejette la ligne. Une
-  stratégie de mise en cache inconnue, ou que le connecteur ne prend pas en charge (`threshold` pour MQTT), est laissée
-  vide. Les colonnes des paramètres que le connecteur n'a pas sont ignorées. Les lignes qui ne peuvent pas être
+  cache toutes leurs valeurs), et une valeur qui n'est pas un nombre dans une colonne de nombres rejette la ligne, de
+  même que des paramètres de mise en cache invalides ou une stratégie de mise en cache que le connecteur ne prend pas
+  en charge (`threshold` pour MQTT). Les colonnes des paramètres que le connecteur n'a pas sont ignorées. Les lignes qui ne peuvent pas être
   importées sont listées avec leur raison ; les autres sont créées. Les groupes existants ne sont jamais modifiés.
 
 ---
@@ -164,11 +166,12 @@ points) sont conservés dans la page et enregistrés avec le connecteur, d'où l
 | **Stratégie de mise en cache**     | Nom et planification | _(connecteurs de la famille IoT uniquement)_ Filtre les valeurs collectées qui sont effectivement mises en cache et transmises. Voir [Stratégie de mise en cache](#caching-strategy).                                                                            | `On change`                                      |
 | **Paramètres spécifiques**         | Paramètres           | Varie selon le type de connecteur — voir la documentation de chaque connecteur.                                                                                                                                                                                  | —                                                |
 
-Une fois un groupe sélectionné, l'élément est lu avec la planification, les paramètres d'historique et la stratégie de
-mise en cache du groupe : la planification du groupe est affichée, et les paramètres d'historique et la stratégie de
-mise en cache affichent les valeurs du groupe, désactivées, avec la note « Les paramètres du groupe _groupe_
-s'appliquent à ses items : modifiez-les dans le groupe ». Pour les changer, modifiez le groupe. Les paramètres de mise
-en cache (type de seuil, seuil, plage, intervalle de mise en cache maximum) restent définis sur chaque élément.
+Une fois un groupe sélectionné, l'élément est lu avec la planification, les paramètres d'historique et les paramètres de
+mise en cache du groupe : la planification du groupe est affichée, et les paramètres d'historique et de mise en cache
+affichent les valeurs du groupe, désactivées, avec la note « Les paramètres du groupe _groupe_ s'appliquent à ses
+items : modifiez-les dans le groupe ». Pour les changer, modifiez le groupe. Le seuil, la plage basse et la plage haute
+restent modifiables, vides, avec les valeurs du groupe en indication : renseignez-les pour surcharger celles du groupe
+pour cet élément. Un élément qui rejoint un groupe démarre sans surcharge.
 
 > Pour des conseils sur le dimensionnement de **l'intervalle de lecture maximal**, du **délai de lecture**, du
 > **décalage de l'heure de début** et du **décalage de l'heure de fin** — avec des exemples concrets pour de gros
@@ -236,15 +239,20 @@ création/modification du connecteur, ils sont enregistrés avec le connecteur.
 
 - **Exporter** : téléchargez tous les éléments au format CSV. Les colonnes sont `name`, `description`, `enabled`,
   `scanMode`, `group`, puis `maxReadInterval`, `readDelay`, `startTimeOffset`, `endTimeOffset`, `recoveryStrategy`,
-  `emptyIntervalStrategy` (connecteurs compatibles historique uniquement), puis `cachingStrategy`, `thresholdType`,
-  `threshold`, `rangeLow`, `rangeHigh`, `maxCachingInterval` (connecteurs de la famille IoT uniquement), et les
-  colonnes `settings_*` spécifiques au connecteur. Les éléments d'un groupe sont exportés avec le mode de scan, les
-  paramètres d'historique et la stratégie de mise en cache du groupe.
+  `emptyIntervalStrategy` (connecteurs compatibles historique uniquement), puis `caching` (connecteurs de la famille IoT
+  uniquement), et les colonnes `settings_*` spécifiques au connecteur. La colonne `caching` contient les paramètres de
+  mise en cache sous forme d'objet JSON : la stratégie de mise en cache (`strategy`) et les paramètres qu'elle utilise,
+  par exemple `{"strategy":"threshold","thresholdType":"percentage","threshold":5,"rangeLow":0,"rangeHigh":100,"maxCachingInterval":60000}`
+  ou `{"strategy":"onChange"}` ; vide sans stratégie de mise en cache. Les éléments d'un groupe sont exportés avec le
+  mode de scan, les paramètres d'historique et les paramètres de mise en cache du groupe, avec le seuil et la plage que
+  l'élément surcharge.
 - **Importer** : téléversez un CSV pour créer ou mettre à jour des éléments en masse. Exportez une liste existante
   pour obtenir un modèle valide avec les noms de colonnes corrects. Une cellule vide laisse le paramètre non défini.
   Un groupe nommé dans le fichier qui n'existe pas encore est créé à partir de la première de ses lignes qui a un mode
-  de scan, avec les paramètres d'historique et la stratégie de mise en cache de cette ligne ; l'import échoue si
-  aucune de ses lignes n'a de mode de scan.
+  de scan, avec les paramètres d'historique et les paramètres de mise en cache de cette ligne ; l'import échoue si
+  aucune de ses lignes n'a de mode de scan. Un élément d'un groupe garde comme surcharges le seuil, la plage basse et la
+  plage haute de sa cellule `caching` qui diffèrent de ceux du groupe. Une cellule `caching` qui n'est pas un objet
+  JSON, qui a une clé inconnue ou une valeur du mauvais type fait échouer l'import.
   > **Remarque** : le système vérifie les doublons et le bon formatage avant d'appliquer l'import.
 
 ---
@@ -378,15 +386,11 @@ points stables ou qui évoluent lentement.
 
 | Paramètre                               | Description                                                                                                                                                                                                                                                                                                                                                                                                                     | Exemple de valeur |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| **Stratégie de mise en cache**          | `All values` (par défaut) : met en cache chaque valeur. `On change` : ne met en cache que lorsque la valeur diffère de la dernière valeur mise en cache. `Threshold` : ne met en cache que lorsque la valeur varie de plus d'un montant configuré. Un élément d'un groupe utilise la stratégie de mise en cache du groupe.                                                                                                      | `On change`       |
+| **Stratégie de mise en cache**          | `All values` (par défaut) : met en cache chaque valeur. `On change` : ne met en cache que lorsque la valeur diffère de la dernière valeur mise en cache. `Threshold` : ne met en cache que lorsque la valeur varie de plus d'un montant configuré.                                                                                                                                                                              | `On change`       |
 | **Type de seuil**                       | _(stratégie Threshold uniquement)_ `Absolute` : compare la différence numérique brute. `Percentage` : compare la différence sous forme de pourcentage d'une plage configurée.                                                                                                                                                                                                                                                   | `Percentage`      |
 | **Seuil**                               | _(stratégie Threshold uniquement)_ Le changement minimal requis pour mettre en cache une nouvelle valeur — interprété comme une différence absolue ou un pourcentage de la plage, selon le **Type de seuil**.                                                                                                                                                                                                                   | `5`               |
 | **Plage basse** / **Plage haute**       | _(stratégie Threshold, type pourcentage uniquement)_ La borne inférieure/supérieure attendue de la valeur, utilisée pour calculer l'étendue en pourcentage par rapport à laquelle le seuil est mesuré.                                                                                                                                                                                                                          | `0` / `100`       |
 | **Intervalle de mise en cache maximum** | _(non affiché pour « All values »)_ Signal de vie (heartbeat) optionnel, en millisecondes. Même si une valeur ne remplit pas les conditions de **On change** ou **Threshold**, elle est tout de même mise en cache une fois ce délai écoulé depuis la dernière valeur mise en cache — de sorte qu'un point stable produit tout de même des données périodiques prouvant qu'il est toujours actif. Laisser vide pour désactiver. | `3600000`         |
-
-Contrairement aux paramètres de planification, le **Type de seuil**, le **Seuil**, la **Plage basse**/**Plage
-haute**, et l'**Intervalle de mise en cache maximum** sont toujours configurés sur l'élément lui-même — ils ne sont
-jamais repris d'un groupe, même si la **Stratégie de mise en cache** de l'élément l'est.
 
 :::note Non disponible pour tous les connecteurs
 La stratégie **Threshold** n'est pas proposée pour les éléments MQTT, car les payloads MQTT ne sont pas garantis
@@ -401,11 +405,10 @@ n'y a encore rien avec quoi la comparer. Cet état de comparaison est persisté,
 d'OIBus au lieu d'être réinitialisé à chaque reconnexion.
 :::
 
-Les groupes peuvent également se voir attribuer une **Stratégie de mise en cache**, que tous les éléments du groupe
-utilisent. Les champs spécifiques au seuil, en revanche, ne sont jamais repris du groupe : si la
-stratégie de mise en cache d'un groupe est **Threshold**, chaque élément du groupe doit tout de même configurer
-son propre **Type de seuil**/**Seuil**/**Plage** — les laisser non définis revient à un seuil absolu de `0` (c'est-à-dire
-que tout changement est mis en cache).
+Les groupes ont les mêmes paramètres de mise en cache, que tous les éléments du groupe utilisent. Un élément d'un groupe
+peut surcharger le **Seuil**, la **Plage basse** et la **Plage haute** de son groupe, par exemple pour donner à chaque
+élément d'un groupe à seuil en pourcentage sa propre plage : ceux qu'il laisse vides sont ceux du groupe. Sa stratégie
+de mise en cache, son type de seuil et son intervalle de mise en cache maximum sont toujours ceux du groupe.
 
 ---
 

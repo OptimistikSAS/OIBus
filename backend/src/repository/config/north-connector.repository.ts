@@ -473,6 +473,7 @@ export default class NorthConnectorRepository {
     const query =
       `SELECT g.id, g.created_at, g.updated_at, g.created_by, g.updated_by, g.name, g.south_id, ` +
       `g.scan_mode_id, g.start_time_offset, g.end_time_offset, g.max_read_interval, g.read_delay, g.recovery_strategy, g.empty_interval_strategy, g.caching_strategy, ` +
+      `g.threshold_type, g.threshold, g.range_low, g.range_high, g.max_caching_interval, ` +
       `${scanModeAliasedColumns('s', 'sm_')} ` +
       `FROM ${SOUTH_ITEM_GROUPS_TABLE} g JOIN ${SCAN_MODE_TABLE} s ON g.scan_mode_id = s.id WHERE g.id = ?;`;
     const result = this.database.prepare<[string], Record<string, string | number>>(query).get(groupId)!;

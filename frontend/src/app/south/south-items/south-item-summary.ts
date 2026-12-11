@@ -32,7 +32,10 @@ export const THRESHOLD_TYPES: Array<{ value: SouthCachingThresholdType; labelKey
   { value: 'percentage', labelKey: 'south.items.threshold-type-percentage' }
 ];
 
-/** A south item as summed up: its history settings and caching strategy are its group's while it is in one */
+/**
+ * A south item as summed up: its history and caching settings are its group's while it is in one, but the threshold and
+ * range it overrides
+ */
 export interface SouthItemSummaryValues {
   name: string;
   /** Null when the item has no description */
@@ -71,7 +74,7 @@ export function getSouthItemCsvHeaders(manifest: SouthConnectorManifest): { expe
     optional.push('maxReadInterval', 'readDelay', 'startTimeOffset', 'endTimeOffset', 'recoveryStrategy', 'emptyIntervalStrategy');
   }
   if (IOT_FAMILY_SOUTH_TYPES.includes(manifest.id)) {
-    optional.push('cachingStrategy', 'thresholdType', 'threshold', 'rangeLow', 'rangeHigh', 'maxCachingInterval');
+    optional.push('caching');
   }
   const settingsAttribute = getItemSettingsAttribute(manifest);
   for (const setting of settingsAttribute.attributes) {
@@ -89,8 +92,8 @@ export function getScanModeAttribute(manifest: SouthConnectorManifest): OIBusSca
 }
 
 /**
- * A saved item, to be summed up. The history settings and caching strategy of an item in a group are left empty in it:
- * the group's apply.
+ * A saved item, to be summed up. The history and caching settings of an item in a group are left empty in it: the group's
+ * apply, but the threshold and range it overrides.
  */
 export function toSouthItemSummaryValues(item: SouthConnectorItemDTO): SouthItemSummaryValues {
   const history = item.group ? item.group.historySettings : item;
@@ -107,11 +110,11 @@ export function toSouthItemSummaryValues(item: SouthConnectorItemDTO): SouthItem
     startTimeOffset: history.startTimeOffset,
     endTimeOffset: history.endTimeOffset,
     cachingStrategy: history.cachingStrategy,
-    thresholdType: item.thresholdType,
-    threshold: item.threshold,
-    rangeLow: item.rangeLow,
-    rangeHigh: item.rangeHigh,
-    maxCachingInterval: item.maxCachingInterval,
+    thresholdType: history.thresholdType,
+    threshold: item.threshold ?? history.threshold,
+    rangeLow: item.rangeLow ?? history.rangeLow,
+    rangeHigh: item.rangeHigh ?? history.rangeHigh,
+    maxCachingInterval: history.maxCachingInterval,
     settings: item.settings
   };
 }

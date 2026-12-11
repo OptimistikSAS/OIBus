@@ -1732,6 +1732,7 @@
       "reading": "读取设置",
       "reading-and-caching": "读取与缓存",
       "group-settings-info": "组 {{group}} 的设置适用于其所有项：请在组中修改。",
+      "group-caching-override-info": "项会以您设置的阈值和范围覆盖其组的阈值和范围：留空则使用组的设置。",
       "group-settings": "组 {{group}} 的设置",
       "change-count": "自保存以来有 {{count}} 处更改",
       "group-scan-mode": "{{scanMode}}(来自组)",
@@ -1955,6 +1956,7 @@
       "caching-strategy-all-values": "所有值",
       "caching-strategy-on-change": "变化时",
       "caching-strategy-threshold": "阈值",
+      "caching-override-info": "组中的项可以用自己的阈值和范围覆盖组的阈值和范围。",
       "confirm-deletion": "您确定要删除组“{{name}}”吗？该组中的项将被移回“无”。",
       "created": "组已创建",
       "updated": "组已更新",
@@ -1972,6 +1974,7 @@
           "missing-name": "组名称为必填项",
           "duplicate-name": "名为“{{name}}”的组已存在",
           "unknown-scan-mode": "未找到计划“{{scanMode}}”",
+          "invalid-caching": "caching 列中的“{{value}}”不是有效的缓存设置",
           "invalid-number": "列 {{column}} 中的“{{value}}”不是数字"
         }
       }

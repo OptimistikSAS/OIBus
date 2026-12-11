@@ -19,15 +19,46 @@ export interface CachingStrategyDecisionInput {
   newQueryTime: Instant;
 }
 
-/**
- * The caching strategy an item caches its values with: the one of its group when it has one, its own otherwise, all its
- * values when none is set.
- */
-export function getItemCachingStrategy(item: {
-  group: { cachingStrategy: SouthCachingStrategy | null } | null;
+/** The settings an item caches its values with */
+export type CachingSettings = Pick<
+  CachingStrategyDecisionInput,
+  'cachingStrategy' | 'thresholdType' | 'threshold' | 'rangeLow' | 'rangeHigh' | 'maxCachingInterval'
+>;
+
+interface CachingSettingsSource {
   cachingStrategy: SouthCachingStrategy | null;
-}): SouthCachingStrategy {
-  return (item.group ? item.group.cachingStrategy : item.cachingStrategy) ?? 'allValues';
+  thresholdType: SouthCachingThresholdType | null;
+  threshold: number | null;
+  rangeLow: number | null;
+  rangeHigh: number | null;
+  maxCachingInterval: number | null;
+}
+
+/**
+ * The settings an item caches its values with. An item of a group caches them with the settings of the group, its own
+ * threshold, range low and range high overriding the group's ones when set. An item without group has its own. Without
+ * caching strategy, all the values are cached.
+ */
+export function getItemCachingSettings(item: CachingSettingsSource & { group: CachingSettingsSource | null }): CachingSettings {
+  const group = item.group;
+  if (!group) {
+    return {
+      cachingStrategy: item.cachingStrategy ?? 'allValues',
+      thresholdType: item.thresholdType,
+      threshold: item.threshold,
+      rangeLow: item.rangeLow,
+      rangeHigh: item.rangeHigh,
+      maxCachingInterval: item.maxCachingInterval
+    };
+  }
+  return {
+    cachingStrategy: group.cachingStrategy ?? 'allValues',
+    thresholdType: group.thresholdType,
+    threshold: item.threshold ?? group.threshold,
+    rangeLow: item.rangeLow ?? group.rangeLow,
+    rangeHigh: item.rangeHigh ?? group.rangeHigh,
+    maxCachingInterval: group.maxCachingInterval
+  };
 }
 
 /**

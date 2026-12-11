@@ -57,7 +57,8 @@ changements demandent tout de même votre attention : voir [Avant la mise à niv
   à un transformateur personnalisé dans ses paramètres, et les contenus en attente de mise en cache d'un connecteur North
   dans ses [paramètres de limitation](./north-connectors/common-settings.md#throttling).
 - Une [**stratégie de mise en cache**](./south-connectors/common-settings.md#caching-strategy) par élément (toutes les
-  valeurs, au changement ou par seuil, avec un intervalle maximal de mise en cache) pour les connecteurs South IoT
+  valeurs, au changement ou par seuil, avec un intervalle maximal de mise en cache, définie sur l'élément ou sur son
+  groupe, dont un élément peut surcharger le seuil et la plage) pour les connecteurs South IoT
   (OPC UA, OPC Classic, Modbus, ADS, S7, EtherNet/IP, MQTT, BACnet), et la dernière valeur de chaque élément.
 - Les éléments d'historique peuvent faire avancer leur instant suivi sur les intervalles sans nouvelle donnée
   (**stratégie d'intervalle vide**).
@@ -196,7 +197,7 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   opérations équivalentes, et une expression qu'aucune opération ne peut reproduire (par exemple
   `value.split('/').pop()`) est supprimée avec un avertissement dans les logs.
 - **Vérifiez les éléments de vos groupes South** : le bouton **Synchroniser avec le groupe** disparaît, et les
-  éléments d'un groupe utilisent toujours sa planification, ses paramètres d'historique et sa stratégie de mise en
+  éléments d'un groupe utilisent toujours sa planification, ses paramètres d'historique et ses paramètres de mise en
   cache. Lors de la mise à niveau, les éléments qui étaient dans un groupe sans être synchronisés avec lui restent dans
   le groupe et prennent ses paramètres (et, pour les connecteurs qui lisent les éléments d'un groupe en une seule
   requête, partagent son instant suivi). Pour lire un élément avec d'autres paramètres, placez-le dans un autre groupe

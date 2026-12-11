@@ -17,6 +17,8 @@ const iotManifest: SouthConnectorManifest = {
 };
 const mqttManifest: SouthConnectorManifest = { ...iotManifest, id: 'mqtt' };
 const header = 'name,scanMode,startTimeOffset,endTimeOffset,maxReadInterval,readDelay,recoveryStrategy,emptyIntervalStrategy';
+/** A cell of a CSV file holding the given JSON */
+const jsonCell = (json: string) => `"${json.replace(/"/g, '""')}"`;
 
 describe('parseGroupsCsv', () => {
   test('should keep a 0, and take the default values of empty cells', () => {
@@ -33,7 +35,12 @@ describe('parseGroupsCsv', () => {
         readDelay: 0,
         recoveryStrategy: 'newest',
         emptyIntervalStrategy: 'advance',
-        cachingStrategy: null
+        cachingStrategy: null,
+        thresholdType: null,
+        threshold: null,
+        rangeLow: null,
+        rangeHigh: null,
+        maxCachingInterval: null
       },
       {
         startTimeOffset: null,
@@ -42,7 +49,12 @@ describe('parseGroupsCsv', () => {
         readDelay: 200,
         recoveryStrategy: 'oldest',
         emptyIntervalStrategy: 'keep',
-        cachingStrategy: null
+        cachingStrategy: null,
+        thresholdType: null,
+        threshold: null,
+        rangeLow: null,
+        rangeHigh: null,
+        maxCachingInterval: null
       }
     ]);
   });
@@ -62,25 +74,49 @@ describe('parseGroupsCsv', () => {
     expect(commands.map(command => command.standardSettings.name)).toEqual(['Line B']);
   });
 
-  test('should read the caching strategy of the groups, an empty, unknown or unsupported one being none', () => {
-    const content = `name,scanMode,cachingStrategy\nA,${scanModes[0].name},onChange\nB,${scanModes[0].name},\nC,${scanModes[0].name},sometimes\nD,${scanModes[0].name},threshold`;
+  test('should read the caching settings of the groups, an empty cell being none', () => {
+    const threshold =
+      '{"strategy":"threshold","thresholdType":"percentage","threshold":5,"rangeLow":0,"rangeHigh":100,"maxCachingInterval":1000}';
+    const content = `name,scanMode,caching\nA,${scanModes[0].name},${jsonCell('{"strategy":"onChange"}')}\nB,${scanModes[0].name},\nC,${scanModes[0].name},${jsonCell(threshold)}`;
 
-    expect(parseGroupsCsv(content, [], scanModes, iotManifest).commands.map(command => command.historySettings.cachingStrategy)).toEqual([
-      'onChange',
-      null,
-      null,
-      'threshold'
+    const { commands, errors } = parseGroupsCsv(content, [], scanModes, iotManifest);
+
+    expect(errors).toEqual([]);
+    expect(
+      commands.map(({ historySettings: settings }) => [
+        settings.cachingStrategy,
+        settings.thresholdType,
+        settings.threshold,
+        settings.rangeLow,
+        settings.rangeHigh,
+        settings.maxCachingInterval
+      ])
+    ).toEqual([
+      ['onChange', null, null, null, null, null],
+      [null, null, null, null, null, null],
+      ['threshold', 'percentage', 5, 0, 100, 1000]
     ]);
-    expect(parseGroupsCsv(content, [], scanModes, mqttManifest).commands.map(command => command.historySettings.cachingStrategy)).toEqual([
-      'onChange',
-      null,
-      null,
-      null
+  });
+
+  test('should not import a row with invalid caching settings, or a threshold caching strategy for MQTT', () => {
+    const content = `name,scanMode,caching\nA,${scanModes[0].name},sometimes\nB,${scanModes[0].name},${jsonCell('{"strategy":"threshold"}')}\nC,${scanModes[0].name},${jsonCell('{"strategy":"onChange","threshold":"x"}')}`;
+
+    const { commands, errors } = parseGroupsCsv(content, [], scanModes, mqttManifest);
+
+    expect(commands).toEqual([]);
+    expect(errors).toEqual([
+      { row: 1, messageKey: 'south.groups.import.errors.invalid-caching', messageParams: { value: 'sometimes' } },
+      { row: 2, messageKey: 'south.groups.import.errors.invalid-caching', messageParams: { value: '{"strategy":"threshold"}' } },
+      {
+        row: 3,
+        messageKey: 'south.groups.import.errors.invalid-caching',
+        messageParams: { value: '{"strategy":"onChange","threshold":"x"}' }
+      }
     ]);
   });
 
   test('should ignore the columns of the settings the connector has not', () => {
-    const content = `${header},cachingStrategy\nA,${scanModes[0].name},10,20,60,0,newest,advance,onChange`;
+    const content = `${header},caching\nA,${scanModes[0].name},10,20,60,0,newest,advance,${jsonCell('{"strategy":"onChange"}')}`;
 
     expect(parseGroupsCsv(content, [], scanModes, historyManifest).commands[0].historySettings.cachingStrategy).toBeNull();
     expect(parseGroupsCsv(content, [], scanModes, iotManifest).commands[0].historySettings).toEqual({
@@ -90,7 +126,12 @@ describe('parseGroupsCsv', () => {
       readDelay: 200,
       recoveryStrategy: 'oldest',
       emptyIntervalStrategy: 'keep',
-      cachingStrategy: 'onChange'
+      cachingStrategy: 'onChange',
+      thresholdType: null,
+      threshold: null,
+      rangeLow: null,
+      rangeHigh: null,
+      maxCachingInterval: null
     });
   });
 });
@@ -106,7 +147,12 @@ describe('groupsToCsv', () => {
       readDelay: 200,
       recoveryStrategy: 'oldest',
       emptyIntervalStrategy: 'keep',
-      cachingStrategy: 'onChange'
+      cachingStrategy: 'onChange',
+      thresholdType: null,
+      threshold: null,
+      rangeLow: null,
+      rangeHigh: null,
+      maxCachingInterval: null
     }
   };
 
@@ -117,10 +163,23 @@ describe('groupsToCsv', () => {
     ]);
   });
 
-  test('should export the caching strategy of the groups of a connector caching its values', () => {
-    expect(groupsToCsv([group], scanModes, iotManifest).split('\r\n')).toEqual([
-      'name,scanMode,cachingStrategy',
-      `A,${scanModes[0].name},onChange`
+  test('should export the caching settings of the groups of a connector caching its values, as a JSON object', () => {
+    const thresholdGroup: SouthItemGroupCommandDTO = {
+      ...group,
+      standardSettings: { ...group.standardSettings, name: 'B' },
+      historySettings: {
+        ...group.historySettings,
+        cachingStrategy: 'threshold',
+        thresholdType: 'absolute',
+        threshold: 2,
+        maxCachingInterval: 1000
+      }
+    };
+
+    expect(groupsToCsv([group, thresholdGroup], scanModes, iotManifest).split('\r\n')).toEqual([
+      'name,scanMode,caching',
+      `A,${scanModes[0].name},${jsonCell('{"strategy":"onChange"}')}`,
+      `B,${scanModes[0].name},${jsonCell('{"strategy":"threshold","thresholdType":"absolute","threshold":2,"maxCachingInterval":1000}')}`
     ]);
   });
 });

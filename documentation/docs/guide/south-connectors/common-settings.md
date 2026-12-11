@@ -37,18 +37,20 @@ Use the **Test settings** button to verify your connection configuration.
 
 A group bundles items that share the same collection schedule. Each group has:
 
-| Setting              | Description                                                                                                                | Example Value  |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| **Name**             | Unique label for the group within this connector.                                                                          | `Group A`      |
-| **Scan mode**        | Schedule used to collect data for all items in the group.                                                                  | `Every 1 min`  |
-| **Throttling**       | _(History-capable connectors only)_ Throttling settings used by all items in the group.                                    | `3600, 200, 0` |
-| **Caching strategy** | _(IoT-family connectors only)_ Caching strategy used by all items in the group. See [Caching Strategy](#caching-strategy). | `On change`    |
+| Setting        | Description                                                                                                                | Example Value  |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| **Name**       | Unique label for the group within this connector.                                                                          | `Group A`      |
+| **Scan mode**  | Schedule used to collect data for all items in the group.                                                                  | `Every 1 min`  |
+| **Throttling** | _(History-capable connectors only)_ Throttling settings used by all items in the group.                                    | `3600, 200, 0` |
+| **Caching**    | _(IoT-family connectors only)_ Caching settings used by all items in the group. See [Caching Strategy](#caching-strategy). | `On change`    |
 
 Items assigned to a group are always read with its scan mode, with its throttling settings for history-capable
 connectors (Max read interval, Read delay, Start time offset, End time offset, Recovery strategy, When no data is found)
-and with its caching strategy for IoT-family connectors: to change them, edit the group. To read an item with other
-settings, put it in another group or in none. An item leaving its group for none (or whose group is deleted) starts
-with the group's scan mode, throttling settings and caching strategy as its own.
+and with its caching settings for IoT-family connectors: to change them, edit the group. An item can still override
+the threshold, range low and range high of its group (see [Caching Strategy](#caching-strategy)). To read an item with
+other settings, put it in another group or in none. An item leaving its group for none (or whose group is deleted) starts
+with the group's scan mode, throttling settings and caching settings as its own, but the threshold and range it
+overrode.
 
 Items that are **not assigned to any group** define their own scan mode directly on the item.
 
@@ -66,7 +68,7 @@ runs its own independent query.
 
 Groups can be created, edited, and deleted directly from the item edit form or from the group dropdown
 in the item list. Deleting a group does not delete its items — they become unassigned, and keep the group's scan mode,
-throttling settings and caching strategy as their own.
+throttling settings and caching settings as their own (but the threshold and range they overrode).
 
 ### Import/Export Groups {#importexport-groups}
 
@@ -75,12 +77,13 @@ group:
 
 - **Export**: Download all groups as a CSV. Columns are `name`, `scanMode` (the name of the scan mode), then
   `startTimeOffset`, `endTimeOffset`, `maxReadInterval`, `readDelay`, `recoveryStrategy`, `emptyIntervalStrategy`
-  (history-capable connectors only), then `cachingStrategy` (IoT-family connectors only).
+  (history-capable connectors only), then `caching` (IoT-family connectors only): the caching settings, as a JSON
+  object (see [Import/Export Items](#importexport-items)).
 - **Import**: Upload a CSV to create groups in bulk. Each row creates a group: it needs a name no group has yet (case
   ignored) and the name of an existing scan mode. An empty cell takes the default value (max read interval 3600 s,
   read delay 200 ms, recovery strategy `oldest`, when no data is found `keep`, no caching strategy, so that the items
-  cache all their values), and a value that is not a number in a number column rejects the row. An unknown caching
-  strategy, or one the connector doesn't support (`threshold` on MQTT), is left empty. The columns of settings the
+  cache all their values), and a value that is not a number in a number column rejects the row, as do caching settings
+  that are not valid or a caching strategy the connector doesn't support (`threshold` on MQTT). The columns of settings the
   connector doesn't have are ignored. The rows that can't be imported are listed with their reason; the others are
   created. Existing groups are never updated.
 
@@ -152,10 +155,11 @@ together with the connector, hence the **OK** button instead of **Save**.
 | **Caching strategy**      | Name & schedule | _(IoT-family connectors only)_ Filters which collected values are actually cached and forwarded. See [Caching Strategy](#caching-strategy).                                                                                              | `On change`                             |
 | **Specific settings**     | Settings        | Varies by connector type — see each connector's documentation.                                                                                                                                                                           | —                                       |
 
-Once a group is selected, the item is read with the group's schedule, history settings and caching strategy: the
-schedule of the group is shown, and the history settings and caching strategy show the values of the group, disabled,
-with the note "The settings of the group _group_ apply to its items: change them in the group". To change them, edit
-the group. The caching parameters (threshold type, threshold, range, max caching interval) stay set on each item.
+Once a group is selected, the item is read with the group's schedule, history settings and caching settings: the
+schedule of the group is shown, and the history and caching settings show the values of the group, disabled, with the
+note "The settings of the group _group_ apply to its items: change them in the group". To change them, edit the group.
+The threshold, range low and range high stay editable, empty, with the values of the group as placeholders: set them to
+override the ones of the group for this item. An item joining a group starts without overrides.
 
 > For guidance on sizing **Max read interval**, **Read delay**, **Start time offset**, and **End time offset**
 > — with worked examples for large backlogs and sources that don't commit all items at once — see
@@ -212,13 +216,17 @@ item can't be saved, none of them is attached. On the connector's create/edit pa
 
 - **Export**: Download all items as a CSV. Columns are `name`, `description`, `enabled`, `scanMode`, `group`, then
   `maxReadInterval`, `readDelay`, `startTimeOffset`, `endTimeOffset`, `recoveryStrategy`, `emptyIntervalStrategy`
-  (history-capable connectors only), then `cachingStrategy`, `thresholdType`, `threshold`, `rangeLow`, `rangeHigh`,
-  `maxCachingInterval` (IoT-family connectors only), and connector-specific `settings_*` columns. The items of a group
-  are exported with the group's scan mode, history settings and caching strategy.
+  (history-capable connectors only), then `caching` (IoT-family connectors only), and connector-specific `settings_*`
+  columns. The `caching` column holds the caching settings as a JSON object: the caching strategy (`strategy`) and the
+  settings it uses, e.g. `{"strategy":"threshold","thresholdType":"percentage","threshold":5,"rangeLow":0,"rangeHigh":100,"maxCachingInterval":60000}`
+  or `{"strategy":"onChange"}`; empty without caching strategy. The items of a group are exported with the group's scan
+  mode, history settings and caching settings, with the threshold and range the item overrides.
 - **Import**: Upload a CSV to create or update items in bulk. Export an existing list to get a valid
   template with the correct column names. An empty cell leaves the setting unset. A group named in the file that does
   not exist yet is created from the first of its rows that has a scan mode, with the history settings and caching
-  strategy of that row; the import fails if none of its rows has a scan mode.
+  settings of that row; the import fails if none of its rows has a scan mode. An item of a group keeps the threshold,
+  range low and range high of its `caching` cell that differ from the group's, as overrides. A `caching` cell that is not
+  a JSON object, has an unknown key or a value of the wrong type rejects the import.
   > **Note**: The system validates for duplicates and correct formatting before applying the import.
 
 ---
@@ -336,15 +344,11 @@ read or received. This reduces cache size and North connector load for stable or
 
 | Setting                        | Description                                                                                                                                                                                                                                                                                                      | Example Value |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| **Caching strategy**           | `All values` (default): cache every value. `On change`: cache only when the value differs from the last cached one. `Threshold`: cache only when the value moves by more than a configured amount. An item in a group uses the group's caching strategy.                                                         | `On change`   |
+| **Caching strategy**           | `All values` (default): cache every value. `On change`: cache only when the value differs from the last cached one. `Threshold`: cache only when the value moves by more than a configured amount.                                                                                                               | `On change`   |
 | **Threshold type**             | _(Threshold strategy only)_ `Absolute`: compare the raw numeric difference. `Percentage`: compare the difference as a percentage of a configured range.                                                                                                                                                          | `Percentage`  |
 | **Threshold**                  | _(Threshold strategy only)_ The minimum change required to cache a new value — interpreted as an absolute difference or a percentage of the range, depending on **Threshold type**.                                                                                                                              | `5`           |
 | **Range low** / **Range high** | _(Threshold strategy, percentage type only)_ The expected lower/upper bound of the value, used to compute the percentage span the threshold is measured against.                                                                                                                                                 | `0` / `100`   |
 | **Max caching interval**       | _(Not shown for "All values")_ Optional heartbeat, in milliseconds. Even if a value doesn't qualify under **On change** or **Threshold**, it is still cached once this much time has elapsed since the last cached value — so a stable point still produces periodic proof-of-life data. Leave empty to disable. | `3600000`     |
-
-Unlike scheduling settings, **Threshold type**, **Threshold**, **Range low**/**Range high**, and **Max
-caching interval** are always configured on the item itself — they are never taken from a group, even
-though the item's **Caching strategy** is.
 
 :::note Not available for every connector
 The **Threshold** strategy isn't offered for MQTT items, since MQTT payloads aren't guaranteed to be
@@ -358,10 +362,10 @@ to compare it against. This comparison state is persisted, so it survives OIBus 
 resetting on every reconnect.
 :::
 
-Groups can also be assigned a **Caching strategy**, which all the items of the group use. The
-threshold-specific fields, however, are never taken from the group: if a group's caching strategy is **Threshold**,
-each item of the group must still configure its own **Threshold type**/**Threshold**/**Range** — leaving them
-unset falls back to an absolute threshold of `0` (i.e. any change is cached).
+Groups have the same caching settings, which all the items of the group use. An item of a group can override the
+**Threshold**, **Range low** and **Range high** of its group, e.g. to give each item of a group with a percentage
+threshold its own range: the ones it leaves empty are the group's. Its caching strategy, threshold type and max caching
+interval are always the group's.
 
 ---
 

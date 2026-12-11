@@ -144,7 +144,12 @@ describe('ViewSouthItemModalComponent', () => {
         readDelay: 10,
         recoveryStrategy: 'newest',
         emptyIntervalStrategy: 'advance',
-        cachingStrategy: null
+        cachingStrategy: null,
+        thresholdType: null,
+        threshold: null,
+        rangeLow: null,
+        rangeHigh: null,
+        maxCachingInterval: null
       }
     });
     const tester = new ViewSouthItemModalComponentTester({ ...savedItem, group });

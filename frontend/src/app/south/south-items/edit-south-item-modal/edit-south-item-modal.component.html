@@ -250,7 +250,13 @@
                     <div class="col-md-3">
                       <div class="form-group">
                         <label class="form-label" for="threshold" translate="south.items.threshold"></label>
-                        <input formControlName="threshold" id="threshold" type="number" class="form-control" />
+                        <input
+                          formControlName="threshold"
+                          id="threshold"
+                          type="number"
+                          class="form-control"
+                          [placeholder]="groupCaching()?.threshold ?? ''"
+                        />
                         <val-errors controlName="threshold" />
                       </div>
                     </div>
@@ -259,7 +265,13 @@
                       <div class="col-md-3">
                         <div class="form-group">
                           <label class="form-label" for="range-low" translate="south.items.range-low"></label>
-                          <input formControlName="rangeLow" id="range-low" type="number" class="form-control" />
+                          <input
+                            formControlName="rangeLow"
+                            id="range-low"
+                            type="number"
+                            class="form-control"
+                            [placeholder]="groupCaching()?.rangeLow ?? ''"
+                          />
                           <val-errors controlName="rangeLow" />
                         </div>
                       </div>
@@ -267,12 +279,21 @@
                       <div class="col-md-3">
                         <div class="form-group">
                           <label class="form-label" for="range-high" translate="south.items.range-high"></label>
-                          <input formControlName="rangeHigh" id="range-high" type="number" class="form-control" />
+                          <input
+                            formControlName="rangeHigh"
+                            id="range-high"
+                            type="number"
+                            class="form-control"
+                            [placeholder]="groupCaching()?.rangeHigh ?? ''"
+                          />
                           <val-errors controlName="rangeHigh" />
                         </div>
                       </div>
                     }
                   </div>
+                  @if (groupCaching()) {
+                    <p class="form-text" id="group-caching-override-info" translate="south.edit-item-modal.group-caching-override-info"></p>
+                  }
                 }
               }
             </div>

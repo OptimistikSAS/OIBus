@@ -1220,6 +1220,11 @@ describe('SouthConnectorController', () => {
         recoveryStrategy: null,
         emptyIntervalStrategy: null,
         cachingStrategy: null,
+        thresholdType: null,
+        threshold: null,
+        rangeLow: null,
+        rangeHigh: null,
+        maxCachingInterval: null,
         items: []
       }
     ];
@@ -1251,6 +1256,11 @@ describe('SouthConnectorController', () => {
       recoveryStrategy: null,
       emptyIntervalStrategy: null,
       cachingStrategy: null,
+      thresholdType: null,
+      threshold: null,
+      rangeLow: null,
+      rangeHigh: null,
+      maxCachingInterval: null,
       items: []
     };
     southService.getGroup.mock.mockImplementation(() => mockGroup);
@@ -1277,7 +1287,12 @@ describe('SouthConnectorController', () => {
         readDelay: 0,
         recoveryStrategy: null,
         emptyIntervalStrategy: null,
-        cachingStrategy: null
+        cachingStrategy: null,
+        thresholdType: null,
+        threshold: null,
+        rangeLow: null,
+        rangeHigh: null,
+        maxCachingInterval: null
       }
     };
     const mockCreatedGroup: SouthItemGroupEntity = {
@@ -1296,6 +1311,11 @@ describe('SouthConnectorController', () => {
       recoveryStrategy: null,
       emptyIntervalStrategy: null,
       cachingStrategy: null,
+      thresholdType: null,
+      threshold: null,
+      rangeLow: null,
+      rangeHigh: null,
+      maxCachingInterval: null,
       items: []
     };
     southService.createGroup.mock.mockImplementation(() => mockCreatedGroup);
@@ -1323,7 +1343,12 @@ describe('SouthConnectorController', () => {
         readDelay: 0,
         recoveryStrategy: null,
         emptyIntervalStrategy: null,
-        cachingStrategy: null
+        cachingStrategy: null,
+        thresholdType: null,
+        threshold: null,
+        rangeLow: null,
+        rangeHigh: null,
+        maxCachingInterval: null
       }
     };
     southService.updateGroup.mock.mockImplementation(async () => ({}) as SouthItemGroupEntity);

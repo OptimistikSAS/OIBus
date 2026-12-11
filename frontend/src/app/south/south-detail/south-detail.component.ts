@@ -995,7 +995,12 @@ export class SouthDetailComponent {
           endTimeOffset: group.historySettings.endTimeOffset,
           recoveryStrategy: group.historySettings.recoveryStrategy,
           emptyIntervalStrategy: group.historySettings.emptyIntervalStrategy,
-          cachingStrategy: group.historySettings.cachingStrategy
+          cachingStrategy: group.historySettings.cachingStrategy,
+          thresholdType: group.historySettings.thresholdType,
+          threshold: group.historySettings.threshold,
+          rangeLow: group.historySettings.rangeLow,
+          rangeHigh: group.historySettings.rangeHigh,
+          maxCachingInterval: group.historySettings.maxCachingInterval
         }
       })),
       // Only ever used to test items against the connector's settings - never sent as an update of the

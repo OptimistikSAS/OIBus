@@ -1,7 +1,7 @@
 /**
  * The CSV file the groups of a south connector are exported to and imported from: one row per group, with the name of
- * its scan mode, its history settings (connectors reading history) and its caching strategy (connectors caching the
- * values they read), which apply to the items in it.
+ * its scan mode, its history settings (connectors reading history) and its caching settings (connectors caching the
+ * values they read, a JSON object in the `caching` column), which apply to the items in it.
  */
 
 import csv from 'papaparse';
@@ -9,14 +9,10 @@ import csv from 'papaparse';
 import { ScanModeDTO } from '@oibus/shared/api/scan-mode.model';
 import { SouthItemGroupCommandDTO } from '@oibus/shared/api/south-connector.model';
 import { IOT_FAMILY_SOUTH_TYPES, SouthConnectorManifest } from '@oibus/shared/connector/south-manifest.model';
-import {
-  SouthCachingStrategy,
-  SouthHistoryEmptyIntervalStrategy,
-  SouthHistoryRecoveryStrategy
-} from '@oibus/shared/domain/south-connector.model';
+import { parseCachingCsvCell, SouthCachingSettings, toCachingCsvCell } from '@oibus/shared/domain/south-caching.model';
+import { SouthHistoryEmptyIntervalStrategy, SouthHistoryRecoveryStrategy } from '@oibus/shared/domain/south-connector.model';
 
 import { groupScanModeId, SouthItemGroup } from './south-item-groups';
-import { CACHING_STRATEGIES } from './south-item-summary';
 
 /** A row of an imported file that could not be imported: the translation key of the reason, and its parameters */
 export interface GroupImportError {
@@ -29,14 +25,20 @@ export interface GroupImportError {
 /** The columns holding a number of the history settings */
 const NUMBER_COLUMNS = ['startTimeOffset', 'endTimeOffset', 'maxReadInterval', 'readDelay'] as const;
 
-/** Which settings the groups of a connector have in the file: the history ones, the caching strategy */
+/** Which settings the groups of a connector have in the file: the history ones, the caching ones */
 function groupCsvColumns(manifest: SouthConnectorManifest): { history: boolean; caching: boolean } {
   return { history: manifest.modes.history, caching: IOT_FAMILY_SOUTH_TYPES.includes(manifest.id) };
 }
 
-/** The caching strategies the groups of a connector can have: MQTT values may not be numbers to compare */
-function cachingStrategiesOf(manifest: SouthConnectorManifest): Array<SouthCachingStrategy> {
-  return CACHING_STRATEGIES.map(strategy => strategy.value).filter(strategy => manifest.id !== 'mqtt' || strategy !== 'threshold');
+/**
+ * The caching settings of a `caching` cell, null when it is not valid or its strategy is not one the connector supports
+ * (MQTT values may not be numbers to compare)
+ */
+function parseGroupCaching(cell: string | undefined, manifest: SouthConnectorManifest): SouthCachingSettings | null {
+  const result = parseCachingCsvCell(cell);
+  if ('error' in result) return null;
+  if (manifest.id === 'mqtt' && result.settings.cachingStrategy === 'threshold') return null;
+  return result.settings;
 }
 
 export function groupsToCsv(
@@ -56,7 +58,7 @@ export function groupsToCsv(
       recoveryStrategy: group.historySettings.recoveryStrategy,
       emptyIntervalStrategy: group.historySettings.emptyIntervalStrategy
     }),
-    ...(columns.caching && { cachingStrategy: group.historySettings.cachingStrategy })
+    ...(columns.caching && { caching: toCachingCsvCell(group.historySettings) })
   }));
   return csv.unparse(rows, { header: true, delimiter: ',' });
 }
@@ -73,7 +75,6 @@ export function parseGroupsCsv(
   manifest: SouthConnectorManifest
 ): { commands: Array<SouthItemGroupCommandDTO>; errors: Array<GroupImportError> } {
   const columns = groupCsvColumns(manifest);
-  const cachingStrategies = cachingStrategiesOf(manifest);
   const parsed = csv.parse<Record<string, string>>(content, { header: true, skipEmptyLines: true });
   const takenNames = new Set(existingGroups.map(group => group.standardSettings.name.toLowerCase()));
   const commands: Array<SouthItemGroupCommandDTO> = [];
@@ -120,13 +121,20 @@ export function parseGroupsCsv(
       return;
     }
 
+    const caching = parseGroupCaching(columns.caching ? row['caching'] : undefined, manifest);
+    if (!caching) {
+      errors.push({
+        row: rowNumber,
+        messageKey: 'south.groups.import.errors.invalid-caching',
+        messageParams: { value: (row['caching'] ?? '').trim() }
+      });
+      return;
+    }
+
     takenNames.add(name.toLowerCase());
     const recoveryStrategy: SouthHistoryRecoveryStrategy = historyCell('recoveryStrategy') === 'newest' ? 'newest' : 'oldest';
     const emptyIntervalStrategy: SouthHistoryEmptyIntervalStrategy =
       historyCell('emptyIntervalStrategy') === 'advance' ? 'advance' : 'keep';
-    // an empty, unknown or unsupported cell leaves the group without caching strategy: its items cache all their values
-    const cachingCell = columns.caching ? (row['cachingStrategy'] ?? '').trim() : '';
-    const cachingStrategy: SouthCachingStrategy | null = cachingStrategies.find(strategy => strategy === cachingCell) ?? null;
     commands.push({
       id: null,
       standardSettings: { name, scanModeId: scanMode.id },
@@ -137,7 +145,8 @@ export function parseGroupsCsv(
         readDelay: numbers.readDelay ?? 200,
         recoveryStrategy,
         emptyIntervalStrategy,
-        cachingStrategy
+        // an empty cell leaves the group without caching strategy: its items cache all their values
+        ...caching
       }
     });
   });

@@ -445,7 +445,12 @@ export default class ConfigTransferBuilderService {
               readDelay: group.readDelay,
               recoveryStrategy: group.recoveryStrategy,
               emptyIntervalStrategy: group.emptyIntervalStrategy,
-              cachingStrategy: group.cachingStrategy
+              cachingStrategy: group.cachingStrategy,
+              thresholdType: group.thresholdType,
+              threshold: group.threshold,
+              rangeLow: group.rangeLow,
+              rangeHigh: group.rangeHigh,
+              maxCachingInterval: group.maxCachingInterval
             }
           })),
           configurationWorkflows: (workflowsBySouth.get(south.id) ?? []).map(workflow => this.buildConfigurationWorkflowCommand(workflow))

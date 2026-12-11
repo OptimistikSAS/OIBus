@@ -1732,6 +1732,7 @@
       "reading": "Paramètres de lecture",
       "reading-and-caching": "Lecture et cache",
       "group-settings-info": "Les paramètres du groupe {{group}} s'appliquent à ses items : modifiez-les dans le groupe.",
+      "group-caching-override-info": "L'item remplace le seuil et la plage de son groupe par ceux que vous renseignez : laissez-les vides pour utiliser ceux du groupe.",
       "group-settings": "Paramètres du groupe {{group}}",
       "change-count": "{{count}} modification(s) depuis l’enregistrement de l’item",
       "group-scan-mode": "{{scanMode}} (du groupe)",
@@ -1955,6 +1956,7 @@
       "caching-strategy-all-values": "Toutes les valeurs",
       "caching-strategy-on-change": "Sur changement",
       "caching-strategy-threshold": "Seuil",
+      "caching-override-info": "Les items du groupe peuvent remplacer son seuil et sa plage par les leurs.",
       "confirm-deletion": "Êtes-vous sûr de vouloir supprimer le groupe \"{{name}}\" ? Les éléments de ce groupe seront replacés dans \"Aucun\".",
       "created": "Groupe créé",
       "updated": "Groupe mis à jour",
@@ -1972,6 +1974,7 @@
           "missing-name": "Le nom du groupe est requis",
           "duplicate-name": "Un groupe nommé \"{{name}}\" existe déjà",
           "unknown-scan-mode": "La planification \"{{scanMode}}\" n'a pas été trouvée",
+          "invalid-caching": "« {{value}} » ne sont pas des paramètres de cache valides dans la colonne caching",
           "invalid-number": "« {{value}} » n'est pas un nombre dans la colonne {{column}}"
         }
       }

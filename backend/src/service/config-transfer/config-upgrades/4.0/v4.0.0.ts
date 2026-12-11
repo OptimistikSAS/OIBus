@@ -2219,26 +2219,62 @@ export const GROUP_ITEM_SETTINGS = [
   'endTimeOffset',
   'recoveryStrategy',
   'emptyIntervalStrategy',
-  'cachingStrategy'
+  'cachingStrategy',
+  'thresholdType',
+  'maxCachingInterval'
 ];
 
+/** The caching settings a group takes from its items (see `readItemsWithTheirGroup`) */
+const GROUP_CACHING_SETTINGS = ['thresholdType', 'threshold', 'rangeLow', 'rangeHigh', 'maxCachingInterval'];
+
+/** The caching settings in which an item of a group overrides its group, when they differ */
+const ITEM_CACHING_OVERRIDES = ['threshold', 'rangeLow', 'rangeHigh'];
+
 /**
- * The items of a group are read with its scan mode, history settings and caching strategy, whether they synced with it or
- * not: the flag is removed, and the settings of their own are emptied. Can be applied again to a configuration it has
- * upgraded (exported by a 4.0.0 pre-release).
+ * The items of a group are read with its scan mode, history settings and caching settings, whether they synced with it or
+ * not: the flag is removed, and the settings of their own are emptied. A group without the caching settings of the
+ * threshold caching strategy and the max caching interval takes, for each one, the value most of its items have; its
+ * items keep their threshold, range low and range high where they differ from the group's, overriding them. Can be
+ * applied again to a configuration it has upgraded (exported by a 4.0.0 pre-release).
  */
 export function readItemsWithTheirGroup(southSettings: JsonObject): void {
-  const groupScanModes = new Map(
-    asObjects(southSettings.groups).map(group => [group.id, (group.standardSettings as JsonObject | undefined)?.scanModeId])
-  );
-  for (const item of asObjects(southSettings.items)) {
+  const groups = new Map(asObjects(southSettings.groups).map(group => [group.id, group]));
+  const items = asObjects(southSettings.items);
+  for (const [groupId, group] of groups) {
+    const historySettings = group.historySettings as JsonObject | undefined;
+    if (!historySettings || 'thresholdType' in historySettings) continue;
+    const groupItems = items.filter(item => item.groupId === groupId);
+    for (const key of GROUP_CACHING_SETTINGS) {
+      historySettings[key] = mostCommonValue(groupItems.map(item => item[key]));
+    }
+    for (const item of groupItems) {
+      for (const key of ITEM_CACHING_OVERRIDES) {
+        if (item[key] === historySettings[key]) item[key] = null;
+      }
+    }
+  }
+  for (const item of items) {
     delete item.syncWithGroup;
-    if (!item.groupId || !groupScanModes.has(item.groupId)) continue;
-    item.scanModeId = groupScanModes.get(item.groupId as string) ?? item.scanModeId;
+    if (!item.groupId || !groups.has(item.groupId)) continue;
+    const group = groups.get(item.groupId)!;
+    item.scanModeId = (group.standardSettings as JsonObject | undefined)?.scanModeId ?? item.scanModeId;
     for (const key of GROUP_ITEM_SETTINGS) {
       item[key] = null;
     }
   }
+}
+
+/** The value most of the given ones are, the first of them on a tie; null when none is set */
+function mostCommonValue(values: Array<unknown>): unknown {
+  const counts = new Map<unknown, number>();
+  for (const value of values) {
+    if (value !== null && value !== undefined) counts.set(value, (counts.get(value) ?? 0) + 1);
+  }
+  let result: unknown = null;
+  for (const [value, count] of counts) {
+    if (result === null || count > counts.get(result)!) result = value;
+  }
+  return result;
 }
 
 export const upgrade: ConfigUpgrade = {

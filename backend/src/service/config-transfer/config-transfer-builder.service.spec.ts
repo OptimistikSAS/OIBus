@@ -326,6 +326,11 @@ describe('Config Transfer Builder Service', () => {
       recoveryStrategy: 'oldest',
       emptyIntervalStrategy: 'keep',
       cachingStrategy: 'onChange',
+      thresholdType: null,
+      threshold: null,
+      rangeLow: null,
+      rangeHigh: null,
+      maxCachingInterval: null,
       items: [],
       createdBy: '',
       updatedBy: '',
@@ -369,7 +374,12 @@ describe('Config Transfer Builder Service', () => {
         readDelay: 4,
         recoveryStrategy: 'oldest',
         emptyIntervalStrategy: 'keep',
-        cachingStrategy: 'onChange'
+        cachingStrategy: 'onChange',
+        thresholdType: null,
+        threshold: null,
+        rangeLow: null,
+        rangeHigh: null,
+        maxCachingInterval: null
       }
     });
 

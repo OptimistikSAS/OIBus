@@ -2390,7 +2390,9 @@ describe('Config upgrade v4.0.0: certificate purposes', () => {
       endTimeOffset: null,
       recoveryStrategy: null,
       emptyIntervalStrategy: null,
-      cachingStrategy: null
+      cachingStrategy: null,
+      thresholdType: null,
+      maxCachingInterval: null
     };
 
     it('reads every item of a group with its scan mode and settings, and removes the flag', () => {
@@ -2398,10 +2400,44 @@ describe('Config upgrade v4.0.0: certificate purposes', () => {
       readItemsWithTheirGroup(settings);
 
       assert.deepStrictEqual(settings.items, [
-        { name: 'synced', groupId: 'group1', scanModeId: 'sm-group', threshold: 2, ...emptied },
+        // the same threshold as the one the group takes: no longer overridden
+        { name: 'synced', groupId: 'group1', scanModeId: 'sm-group', threshold: null, ...emptied },
         { name: 'not synced', groupId: 'group1', scanModeId: 'sm-group', ...emptied },
         { name: 'no group', groupId: null, scanModeId: 'sm-item', maxReadInterval: 60 }
       ]);
+    });
+
+    it('gives a group the caching settings most of its items have, its items overriding the threshold and range they differ in', () => {
+      const item = (name: string, caching: JsonObject) => ({ name, groupId: 'group1', scanModeId: 'sm-item', ...caching });
+      const settings: JsonObject = {
+        groups: [
+          { id: 'group1', standardSettings: { name: 'Group', scanModeId: 'sm-group' }, historySettings: { cachingStrategy: 'threshold' } }
+        ],
+        items: [
+          item('a', { thresholdType: 'percentage', threshold: 5, rangeLow: 0, rangeHigh: 100, maxCachingInterval: null }),
+          item('b', { thresholdType: 'absolute', threshold: 2, rangeLow: 0, rangeHigh: 50, maxCachingInterval: 1000 }),
+          item('c', { thresholdType: 'absolute', threshold: 2, rangeLow: null, rangeHigh: 100, maxCachingInterval: 1000 })
+        ]
+      };
+
+      readItemsWithTheirGroup(settings);
+
+      assert.deepStrictEqual((settings.groups as Array<JsonObject>)[0].historySettings, {
+        cachingStrategy: 'threshold',
+        thresholdType: 'absolute',
+        threshold: 2,
+        rangeLow: 0,
+        rangeHigh: 100,
+        maxCachingInterval: 1000
+      });
+      assert.deepStrictEqual(
+        (settings.items as Array<JsonObject>).map(element => [element.threshold, element.rangeLow, element.rangeHigh]),
+        [
+          [5, null, null],
+          [null, null, 50],
+          [null, null, null]
+        ]
+      );
     });
 
     it('can be applied again to a configuration it has upgraded', () => {
