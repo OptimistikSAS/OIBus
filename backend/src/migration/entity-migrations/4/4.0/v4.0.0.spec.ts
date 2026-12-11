@@ -20,9 +20,7 @@ import {
 } from '../../../../tests/utils/migration-test-utils';
 import {
   addCertificatePurposesAndRevocation,
-  addContentEndpointLimits,
   addContentEndpointSetting,
-  addCustomTransformerMaxInputSize,
   addDatabaseConnectionSettings,
   addEmptyIntervalStrategies,
   addEngineDescription,
@@ -30,16 +28,12 @@ import {
   addHttpsSettings,
   addItemAndWorkflowDescriptions,
   addMetricsRetention,
-  addMissingTransformerTimeouts,
-  addNorthCacheQueueLimits,
   addOIAnalyticsReferenceProcess,
   addOPCUATimeoutsAndSubscriptionSettings,
   addRegistrationProxyTrust,
   addRegistrationTokenRefresh,
-  addTransformationLimits,
   addTrustedCertificates,
   addTrustedServerEntries,
-  addUserTheme,
   convertFieldProcessesToOperations,
   convertFileWriterLinks,
   convertOIAnalyticsSouths,
@@ -5644,242 +5638,6 @@ describe('Entity migration v4.0.0: flagDefaultPasswords', () => {
   });
 });
 
-describe('Entity migration v4.0.0: addUserTheme', () => {
-  const harness = createMigrationSchemaHarness({
-    buildSchema: db => buildSchemaBeforeStep(addUserTheme, db)
-  });
-  let db: Knex;
-
-  before(() => harness.before());
-  after(() => harness.after());
-
-  beforeEach(async () => {
-    await harness.beforeEach();
-    db = harness.getDb();
-    await db('users').insert([{ id: 'admin-id', login: 'admin', password: 'hash' }]);
-  });
-  afterEach(() => harness.afterEach());
-
-  it('should give the light theme to the existing users', async () => {
-    await addUserTheme(db);
-
-    assert.deepStrictEqual(await db('users').select('id', 'theme'), [{ id: 'admin-id', theme: 'light' }]);
-  });
-
-  it('should drop the column on down', async () => {
-    await runStepsFrom(addUserTheme, db);
-    await down(db);
-
-    assert.ok(!(await columnNames(db, 'users')).includes('theme'));
-    assert.strictEqual((await db('users').select('id')).length, 1);
-  });
-});
-
-describe('Entity migration v4.0.0: addMissingTransformerTimeouts', () => {
-  const harness = createMigrationSchemaHarness({
-    buildSchema: db => buildSchemaBeforeStep(addMissingTransformerTimeouts, db)
-  });
-  let db: Knex;
-
-  before(() => harness.before());
-  after(() => harness.after());
-
-  beforeEach(async () => {
-    await harness.beforeEach();
-    db = harness.getDb();
-    await db('transformers').insert([
-      { id: 'without-timeout', type: 'custom', input_type: 'any', output_type: 'any', name: 'a', custom_code: '', language: 'javascript' },
-      {
-        id: 'with-timeout',
-        type: 'custom',
-        input_type: 'any',
-        output_type: 'any',
-        name: 'b',
-        custom_code: '',
-        language: 'javascript',
-        timeout: 5000
-      }
-    ]);
-  });
-  afterEach(() => harness.afterEach());
-
-  it('should give the default timeout to the custom transformers without one', async () => {
-    await addMissingTransformerTimeouts(db);
-
-    assert.deepStrictEqual(
-      await db('transformers').whereIn('id', ['with-timeout', 'without-timeout']).select('id', 'timeout').orderBy('id'),
-      [
-        { id: 'with-timeout', timeout: 5000 },
-        { id: 'without-timeout', timeout: 2000 }
-      ]
-    );
-  });
-});
-
-describe('Entity migration v4.0.0: addContentEndpointLimits', () => {
-  const harness = createMigrationSchemaHarness({
-    buildSchema: db => buildSchemaBeforeStep(addContentEndpointLimits, db)
-  });
-  let db: Knex;
-
-  before(() => harness.before());
-  after(() => harness.after());
-
-  beforeEach(async () => {
-    await harness.beforeEach();
-    db = harness.getDb();
-    await db('engines').insert({
-      id: 'test-engine-id',
-      name: 'Test Engine',
-      port: 2223,
-      auth_token_duration: '7d',
-      log_console_level: 'silent',
-      log_file_level: 'silent',
-      log_file_max_file_size: 50,
-      log_file_number_of_files: 5,
-      log_database_level: 'silent',
-      log_loki_level: 'silent',
-      log_loki_interval: 60,
-      log_oia_level: 'silent',
-      log_oia_interval: 10,
-      proxy_enabled: 0,
-      proxy_port: 9000,
-      oibus_version: '3.9.0',
-      created_at: '2026-01-01T00:00:00Z',
-      updated_at: '2026-01-01T00:00:00Z'
-    });
-  });
-  afterEach(() => harness.afterEach());
-
-  it('should give the content endpoints the limits they had: 1 GiB for a file, 20 MiB for a JSON body', async () => {
-    await addContentEndpointLimits(db);
-
-    assert.deepStrictEqual(
-      await db('engines').where('id', 'test-engine-id').first('content_endpoint_max_file_size', 'content_endpoint_max_content_size'),
-      { content_endpoint_max_file_size: 1024, content_endpoint_max_content_size: 20 }
-    );
-  });
-
-  it('should drop the columns on down', async () => {
-    await runStepsFrom(addContentEndpointLimits, db);
-    await down(db);
-
-    const columns = await columnNames(db, 'engines');
-    assert.ok(!columns.includes('content_endpoint_max_file_size'));
-    assert.ok(!columns.includes('content_endpoint_max_content_size'));
-  });
-});
-
-describe('Entity migration v4.0.0: addTransformationLimits', () => {
-  const harness = createMigrationSchemaHarness({
-    buildSchema: db => buildSchemaBeforeStep(addTransformationLimits, db)
-  });
-  let db: Knex;
-
-  before(() => harness.before());
-  after(() => harness.after());
-
-  beforeEach(async () => {
-    await harness.beforeEach();
-    db = harness.getDb();
-    await db('engines').insert({
-      id: 'test-engine-id',
-      name: 'Test Engine',
-      port: 2223,
-      auth_token_duration: '7d',
-      log_console_level: 'silent',
-      log_file_level: 'silent',
-      log_file_max_file_size: 50,
-      log_file_number_of_files: 5,
-      log_database_level: 'silent',
-      log_loki_level: 'silent',
-      log_loki_interval: 60,
-      log_oia_level: 'silent',
-      log_oia_interval: 10,
-      proxy_enabled: 0,
-      proxy_port: 9000,
-      oibus_version: '3.9.0',
-      created_at: '2026-01-01T00:00:00Z',
-      updated_at: '2026-01-01T00:00:00Z'
-    });
-  });
-  afterEach(() => harness.afterEach());
-
-  it('should give the transformations the limits they had', async () => {
-    await addTransformationLimits(db);
-
-    assert.deepStrictEqual(
-      await db('engines')
-        .where('id', 'test-engine-id')
-        .first(
-          'transformation_large_file_size',
-          'transformation_max_concurrent_large_files',
-          'transformation_max_concurrent_custom_transformers',
-          'transformation_custom_transformer_memory'
-        ),
-      {
-        transformation_large_file_size: 16,
-        transformation_max_concurrent_large_files: 2,
-        transformation_max_concurrent_custom_transformers: 3,
-        transformation_custom_transformer_memory: 256
-      }
-    );
-  });
-
-  it('should drop the columns on down', async () => {
-    await runStepsFrom(addTransformationLimits, db);
-    await down(db);
-
-    const columns = await columnNames(db, 'engines');
-    assert.ok(!columns.some(column => column.startsWith('transformation_')));
-  });
-});
-
-describe('Entity migration v4.0.0: addCustomTransformerMaxInputSize', () => {
-  const harness = createMigrationSchemaHarness({
-    buildSchema: db => buildSchemaBeforeStep(addCustomTransformerMaxInputSize, db)
-  });
-  let db: Knex;
-
-  before(() => harness.before());
-  after(() => harness.after());
-
-  beforeEach(async () => {
-    await harness.beforeEach();
-    db = harness.getDb();
-    await db('transformers').insert([
-      {
-        id: 'custom',
-        type: 'custom',
-        input_type: 'any',
-        output_type: 'any',
-        name: 'a',
-        custom_code: '',
-        language: 'javascript',
-        timeout: 2000
-      },
-      { id: 'standard', type: 'standard', input_type: 'any', output_type: 'any', function_name: 'any-to-any' }
-    ]);
-  });
-  afterEach(() => harness.afterEach());
-
-  it('should give the custom transformers the largest content they accepted: 64 MiB', async () => {
-    await addCustomTransformerMaxInputSize(db);
-
-    assert.deepStrictEqual(await db('transformers').whereIn('id', ['custom', 'standard']).select('id', 'max_input_size').orderBy('id'), [
-      { id: 'custom', max_input_size: 64 },
-      { id: 'standard', max_input_size: null }
-    ]);
-  });
-
-  it('should drop the column on down', async () => {
-    await runStepsFrom(addCustomTransformerMaxInputSize, db);
-    await down(db);
-
-    assert.ok(!(await columnNames(db, 'transformers')).includes('max_input_size'));
-  });
-});
-
 describe('Entity migration v4.0.0: moveOPCUACertificateToStore', () => {
   const harness = createMigrationSchemaHarness({
     buildSchema: db => buildSchemaBeforeStep(moveOPCUACertificateToStore, db),
@@ -6824,40 +6582,5 @@ describe('Entity migration v4.0.0: replaceMaxNumberOfLogsByLogRetention', () => 
     assert.ok(columns.includes('log_database_max_number_of_logs'));
     assert.ok(!columns.includes('log_database_error_retention'));
     assert.strictEqual((await db('engines').first('log_database_max_number_of_logs')).log_database_max_number_of_logs, 100000);
-  });
-});
-
-describe('Entity migration v4.0.0: addNorthCacheQueueLimits', () => {
-  const harness = createMigrationSchemaHarness({
-    buildSchema: db => buildSchemaBeforeStep(addNorthCacheQueueLimits, db)
-  });
-  let db: Knex;
-
-  before(() => harness.before());
-  after(() => harness.after());
-
-  beforeEach(async () => {
-    await harness.beforeEach();
-    db = harness.getDb();
-  });
-  afterEach(() => harness.afterEach());
-
-  it('should give the queues of the norths the limits they had: 100 contents, 64 MiB', async () => {
-    await addNorthCacheQueueLimits(db);
-
-    const columns = await db('north_connectors').columnInfo();
-    assert.strictEqual(columns.caching_throttling_max_queued_contents.defaultValue, "'100'");
-    assert.strictEqual(columns.caching_throttling_max_queued_contents.nullable, false);
-    assert.strictEqual(columns.caching_throttling_max_queued_content_size.defaultValue, "'64'");
-    assert.strictEqual(columns.caching_throttling_max_queued_content_size.nullable, false);
-  });
-
-  it('should drop the columns on down', async () => {
-    await runStepsFrom(addNorthCacheQueueLimits, db);
-    await down(db);
-
-    const columns = await columnNames(db, 'north_connectors');
-    assert.ok(!columns.includes('caching_throttling_max_queued_contents'));
-    assert.ok(!columns.includes('caching_throttling_max_queued_content_size'));
   });
 });

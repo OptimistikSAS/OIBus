@@ -161,13 +161,7 @@ export const STEPS: Array<(knex: Knex) => Promise<void>> = [
   groupProxySettings,
   addRegistrationProxyTrust,
   addMetricsRetention,
-  replaceMaxNumberOfLogsByLogRetention,
-  addUserTheme,
-  addMissingTransformerTimeouts,
-  addContentEndpointLimits,
-  addTransformationLimits,
-  addCustomTransformerMaxInputSize,
-  addNorthCacheQueueLimits
+  replaceMaxNumberOfLogsByLogRetention
 ];
 
 export async function up(knex: Knex): Promise<void> {
@@ -188,22 +182,12 @@ export async function up(knex: Knex): Promise<void> {
  * is enabled.
  */
 export async function down(knex: Knex): Promise<void> {
-  await dropColumns(knex, NORTH_CONNECTORS_TABLE, ['caching_throttling_max_queued_contents', 'caching_throttling_max_queued_content_size']);
-  await dropColumns(knex, TRANSFORMERS_TABLE, ['max_input_size']);
-  await dropColumns(knex, ENGINES_TABLE, [
-    'transformation_large_file_size',
-    'transformation_max_concurrent_large_files',
-    'transformation_max_concurrent_custom_transformers',
-    'transformation_custom_transformer_memory'
-  ]);
-  await dropColumns(knex, ENGINES_TABLE, ['content_endpoint_max_file_size', 'content_endpoint_max_content_size']);
   await knex.schema.alterTable(REGISTRATIONS_TABLE, table => {
     table.boolean('accept_unauthorized').defaultTo(false);
   });
   await knex(REGISTRATIONS_TABLE).where('certificate_validation', 'trusted').update({ accept_unauthorized: 1 });
   await dropColumns(knex, REGISTRATIONS_TABLE, ['proxy_certificate_validation', 'proxy_trusted_certificate_id']);
   await dropColumns(knex, REGISTRATIONS_TABLE, ['certificate_validation', 'trusted_certificate_id']);
-  await dropColumns(knex, USERS_TABLE, ['theme']);
   await dropColumns(knex, USERS_TABLE, ['must_change_password']);
   await dropColumns(knex, REGISTRATIONS_TABLE, [
     'refresh_token',
@@ -2493,70 +2477,6 @@ export async function flagDefaultPasswords(knex: Knex): Promise<void> {
       await knex(USERS_TABLE).where('id', user.id).update({ must_change_password: true });
     }
   }
-}
-
-/**
- * Each user chooses the color theme of the interface: the existing users keep the light one they had.
- */
-export async function addUserTheme(knex: Knex): Promise<void> {
-  await knex.schema.alterTable(USERS_TABLE, table => {
-    table.enum('theme', ['light', 'dark', 'system']).notNullable().defaultTo('light');
-  });
-}
-
-/**
- * The custom transformers created before 3.8 have no timeout (3.8 added the column without filling it): they get the
- * default of the transformer form, so that the sandbox stops each of their runs, like those of the other transformers.
- */
-export async function addMissingTransformerTimeouts(knex: Knex): Promise<void> {
-  await knex(TRANSFORMERS_TABLE).where('type', 'custom').whereNull('timeout').update({ timeout: 2000 });
-}
-
-/**
- * The size limits of the content endpoints become settings, in MiB, starting with the values they had: 1 GiB for an
- * uploaded file, 20 MiB for a JSON body.
- */
-export async function addContentEndpointLimits(knex: Knex): Promise<void> {
-  await knex.schema.alterTable(ENGINES_TABLE, t => {
-    t.integer('content_endpoint_max_file_size').notNullable().defaultTo(1024);
-    t.integer('content_endpoint_max_content_size').notNullable().defaultTo(20);
-  });
-}
-
-/**
- * The memory and concurrency limits of the transformations, shared by every North and history query, become settings of
- * the engine, starting with the values they had: a file on disk of 16 MiB or more is a large file, 2 large files are
- * transformed at once, 3 custom transformers run at once, each in a sandbox of 256 MiB.
- */
-export async function addTransformationLimits(knex: Knex): Promise<void> {
-  await knex.schema.alterTable(ENGINES_TABLE, t => {
-    t.integer('transformation_large_file_size').notNullable().defaultTo(16);
-    t.integer('transformation_max_concurrent_large_files').notNullable().defaultTo(2);
-    t.integer('transformation_max_concurrent_custom_transformers').notNullable().defaultTo(3);
-    t.integer('transformation_custom_transformer_memory').notNullable().defaultTo(256);
-  });
-}
-
-/**
- * The largest content given to a custom transformer becomes a setting of each custom transformer, in MiB, starting with
- * the value it had: 64 MiB. The standard transformers have none.
- */
-export async function addCustomTransformerMaxInputSize(knex: Knex): Promise<void> {
-  await knex.schema.alterTable(TRANSFORMERS_TABLE, t => {
-    t.integer('max_input_size');
-  });
-  await knex(TRANSFORMERS_TABLE).where('type', 'custom').update({ max_input_size: 64 });
-}
-
-/**
- * The limits of the queue of the contents waiting to be cached by a north become settings of its caching throttling,
- * starting with the values they had: 100 contents, holding 64 MiB of memory.
- */
-export async function addNorthCacheQueueLimits(knex: Knex): Promise<void> {
-  await knex.schema.alterTable(NORTH_CONNECTORS_TABLE, t => {
-    t.integer('caching_throttling_max_queued_contents').notNullable().defaultTo(100);
-    t.integer('caching_throttling_max_queued_content_size').notNullable().defaultTo(64);
-  });
 }
 
 /** Name of the certificate imported in the store for the OPC UA connectors */
