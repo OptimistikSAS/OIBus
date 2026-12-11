@@ -38,17 +38,20 @@ Utilisez le bouton **Tester les paramètres** pour vérifier votre configuration
 
 Un groupe regroupe des éléments qui partagent la même planification de collecte. Chaque groupe possède :
 
-| Paramètre                      | Description                                                                                                                                                                                    | Exemple de valeur |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| **Nom**                        | Libellé unique pour le groupe au sein de ce connecteur.                                                                                                                                        | `Group A`         |
-| **Mode de scan**               | Planification utilisée pour collecter les données de tous les éléments du groupe.                                                                                                              | `Every 1 min`     |
-| **Limitation**                 | _(connecteurs compatibles historique uniquement)_ Paramètres de limitation par défaut hérités par les éléments du groupe.                                                                      | `3600, 200, 0`    |
-| **Stratégie de mise en cache** | _(connecteurs de la famille IoT uniquement)_ Stratégie de mise en cache par défaut héritée par les éléments synchronisés avec le groupe. Voir [Stratégie de mise en cache](#caching-strategy). | `On change`       |
+| Paramètre                      | Description                                                                                                                                                             | Exemple de valeur |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| **Nom**                        | Libellé unique pour le groupe au sein de ce connecteur.                                                                                                                 | `Group A`         |
+| **Mode de scan**               | Planification utilisée pour collecter les données de tous les éléments du groupe.                                                                                       | `Every 1 min`     |
+| **Limitation**                 | _(connecteurs compatibles historique uniquement)_ Paramètres de limitation utilisés par tous les éléments du groupe.                                                    | `3600, 200, 0`    |
+| **Stratégie de mise en cache** | _(connecteurs de la famille IoT uniquement)_ Stratégie de mise en cache utilisée par tous les éléments du groupe. Voir [Stratégie de mise en cache](#caching-strategy). | `On change`       |
 
-Les éléments assignés à un groupe héritent de son mode de scan. Pour les connecteurs compatibles historique, les
-éléments héritent également par défaut des paramètres de limitation du groupe (intervalle de lecture maximum, délai
-de lecture, décalage de l'heure de début, décalage de l'heure de fin, stratégie de récupération, si aucune donnée
-n'est trouvée), mais chaque élément peut les surcharger individuellement en désactivant **Synchroniser avec le groupe**.
+Les éléments assignés à un groupe sont toujours lus avec son mode de scan, avec ses paramètres de limitation pour les
+connecteurs compatibles historique (intervalle de lecture maximum, délai de lecture, décalage de l'heure de début,
+décalage de l'heure de fin, stratégie de récupération, si aucune donnée n'est trouvée) et avec sa stratégie de mise en
+cache pour les connecteurs de la famille IoT : pour les changer, modifiez le groupe. Pour lire un élément avec d'autres
+paramètres, placez-le dans un autre groupe ou dans aucun. Un élément qui quitte son groupe pour aucun (ou dont le
+groupe est supprimé) garde comme siens le mode de scan, les paramètres de limitation et la stratégie de mise en cache
+du groupe.
 
 Les éléments qui ne sont **assignés à aucun groupe** définissent leur propre mode de scan directement sur l'élément.
 
@@ -59,15 +62,34 @@ historique ou non.
 
 :::note Modèle d'exécution pour les connecteurs SQL et REST
 Pour les connecteurs basés sur SQL et REST, les éléments au sein d'un même groupe sont tout de même récupérés **un à
-un** de manière séquentielle. Le groupe fournit une planification partagée et des paramètres de limitation par
-défaut, mais chaque élément exécute sa propre requête indépendante.
+un** de manière séquentielle. Le groupe fournit une planification et des paramètres de limitation partagés, mais
+chaque élément exécute sa propre requête indépendante.
 :::
 
 ### Actions sur les groupes {#group-actions}
 
 Les groupes peuvent être créés, modifiés et supprimés directement depuis le formulaire d'édition d'élément ou depuis
 le menu déroulant des groupes dans la liste des éléments. La suppression d'un groupe ne supprime pas ses éléments —
-ils deviennent non assignés.
+ils deviennent non assignés, et gardent comme siens le mode de scan, les paramètres de limitation et la stratégie de
+mise en cache du groupe.
+
+### Import/Export des groupes {#importexport-groups}
+
+Le menu de la liste des groupes (**Autres actions sur les groupes**) importe et exporte les groupes dans un fichier CSV,
+une ligne par groupe :
+
+- **Exporter** : téléchargez tous les groupes au format CSV. Les colonnes sont `name`, `scanMode` (le nom du mode de
+  scan), puis `startTimeOffset`, `endTimeOffset`, `maxReadInterval`, `readDelay`, `recoveryStrategy`,
+  `emptyIntervalStrategy` (connecteurs compatibles avec l'historique uniquement), puis `cachingStrategy` (connecteurs de
+  la famille IoT uniquement).
+- **Importer** : chargez un CSV pour créer des groupes en masse. Chaque ligne crée un groupe : elle doit avoir un nom
+  qu'aucun groupe n'a encore (sans tenir compte de la casse) et le nom d'un mode de scan existant. Une cellule vide prend
+  la valeur par défaut (intervalle de lecture maximal de 3600 s, délai de lecture de 200 ms, stratégie de récupération
+  `oldest`, `keep` quand aucune donnée n'est trouvée, aucune stratégie de mise en cache, les éléments mettant alors en
+  cache toutes leurs valeurs), et une valeur qui n'est pas un nombre dans une colonne de nombres rejette la ligne. Une
+  stratégie de mise en cache inconnue, ou que le connecteur ne prend pas en charge (`threshold` pour MQTT), est laissée
+  vide. Les colonnes des paramètres que le connecteur n'a pas sont ignorées. Les lignes qui ne peuvent pas être
+  importées sont listées avec leur raison ; les autres sont créées. Les groupes existants ne sont jamais modifiés.
 
 ---
 
@@ -133,7 +155,6 @@ points) sont conservés dans la page et enregistrés avec le connecteur, d'où l
 | **Groupe**                         | Nom et planification | Le groupe auquel cet élément appartient. Laissez sur **Aucun** pour un élément autonome avec sa propre planification.                                                                                                                                            | `Group A`                                        |
 | **Planification**                  | Nom et planification | Mode de scan qui détermine quand OIBus collecte les données. Affiché uniquement lorsque l'élément n'a pas de groupe (la planification du groupe est affichée sinon).                                                                                             | `Every 1 min`                                    |
 | **Statut**                         | Nom et planification | Indique si l'élément est actif.                                                                                                                                                                                                                                  | Activé/Désactivé                                 |
-| **Synchroniser avec le groupe**    | Nom et planification | _(connecteurs compatibles historique, éléments groupés)_ Lorsque activé, les paramètres d'historique ci-dessous sont hérités du groupe.                                                                                                                          | Activé/Désactivé                                 |
 | **Intervalle de lecture maximal**  | Nom et planification | _(connecteurs compatibles historique)_ Durée maximale d'une sous-requête en secondes.                                                                                                                                                                            | `3600`                                           |
 | **Délai de lecture**               | Nom et planification | _(connecteurs compatibles historique)_ Pause en millisecondes entre les sous-requêtes consécutives.                                                                                                                                                              | `200`                                            |
 | **Décalage de l'heure de début**   | Nom et planification | _(connecteurs compatibles historique)_ Millisecondes ajoutées à `@StartTime`. Des valeurs négatives l'avancent pour capturer les données arrivées en retard.                                                                                                     | `-60000`                                         |
@@ -142,6 +163,12 @@ points) sont conservés dans la page et enregistrés avec le connecteur, d'où l
 | **Si aucune donnée n'est trouvée** | Nom et planification | _(connecteurs compatibles historique)_ Indique si une période sans données est réinterrogée par la prochaine exécution (par défaut) ou ignorée. Voir [Si aucune donnée n'est trouvée](../advanced/history-query-timing.md#when-no-data-is-found-sparse-sources). | `Réinterroger la même période la prochaine fois` |
 | **Stratégie de mise en cache**     | Nom et planification | _(connecteurs de la famille IoT uniquement)_ Filtre les valeurs collectées qui sont effectivement mises en cache et transmises. Voir [Stratégie de mise en cache](#caching-strategy).                                                                            | `On change`                                      |
 | **Paramètres spécifiques**         | Paramètres           | Varie selon le type de connecteur — voir la documentation de chaque connecteur.                                                                                                                                                                                  | —                                                |
+
+Une fois un groupe sélectionné, l'élément est lu avec la planification, les paramètres d'historique et la stratégie de
+mise en cache du groupe : la planification du groupe est affichée, et les paramètres d'historique et la stratégie de
+mise en cache affichent les valeurs du groupe, désactivées, avec la note « Les paramètres du groupe _groupe_
+s'appliquent à ses items : modifiez-les dans le groupe ». Pour les changer, modifiez le groupe. Les paramètres de mise
+en cache (type de seuil, seuil, plage, intervalle de mise en cache maximum) restent définis sur chaque élément.
 
 > Pour des conseils sur le dimensionnement de **l'intervalle de lecture maximal**, du **délai de lecture**, du
 > **décalage de l'heure de début** et du **décalage de l'heure de fin** — avec des exemples concrets pour de gros
@@ -207,11 +234,17 @@ création/modification du connecteur, ils sont enregistrés avec le connecteur.
 
 ### Import/Export des éléments {#importexport-items}
 
-- **Exporter** : téléchargez tous les éléments au format CSV. Les colonnes incluent `name`, `description`, `enabled`,
-  `scanMode`, `group`, `syncWithGroup`, `maxReadInterval`, `readDelay`, `startTimeOffset`, `endTimeOffset`,
-  `recoveryStrategy`, `emptyIntervalStrategy`, et les colonnes `settings_*` spécifiques au connecteur.
+- **Exporter** : téléchargez tous les éléments au format CSV. Les colonnes sont `name`, `description`, `enabled`,
+  `scanMode`, `group`, puis `maxReadInterval`, `readDelay`, `startTimeOffset`, `endTimeOffset`, `recoveryStrategy`,
+  `emptyIntervalStrategy` (connecteurs compatibles historique uniquement), puis `cachingStrategy`, `thresholdType`,
+  `threshold`, `rangeLow`, `rangeHigh`, `maxCachingInterval` (connecteurs de la famille IoT uniquement), et les
+  colonnes `settings_*` spécifiques au connecteur. Les éléments d'un groupe sont exportés avec le mode de scan, les
+  paramètres d'historique et la stratégie de mise en cache du groupe.
 - **Importer** : téléversez un CSV pour créer ou mettre à jour des éléments en masse. Exportez une liste existante
-  pour obtenir un modèle valide avec les noms de colonnes corrects.
+  pour obtenir un modèle valide avec les noms de colonnes corrects. Une cellule vide laisse le paramètre non défini.
+  Un groupe nommé dans le fichier qui n'existe pas encore est créé à partir de la première de ses lignes qui a un mode
+  de scan, avec les paramètres d'historique et la stratégie de mise en cache de cette ligne ; l'import échoue si
+  aucune de ses lignes n'a de mode de scan.
   > **Remarque** : le système vérifie les doublons et le bon formatage avant d'appliquer l'import.
 
 ---
@@ -270,9 +303,9 @@ colonne SQL) vaut pour lui-même, tout autre nœud (un dossier, un appareil, une
 [synchronisation des points](#items-synchronisation), remplie à partir des
 [valeurs par défaut de découverte](#discovery-defaults) du connecteur, dans les sections de la fenêtre de l'élément :
 **Nom et planification** (nom, description, activé, groupe, planification et, lorsque le connecteur prend en charge
-l'historique, les paramètres d'historique) et les paramètres du connecteur. Comme dans la fenêtre de l'élément, choisir
-un groupe remplace la planification par celle du groupe et affiche **Synchroniser avec le groupe** (activé par défaut),
-et les paramètres d'historique sont masqués tant que l'élément est synchronisé avec son groupe. Les éléments sont
+l'historique, les paramètres d'historique) et les paramètres du connecteur. Choisir un groupe
+masque la planification et les paramètres d'historique : les éléments sont lus avec ceux du groupe, comme dans la
+fenêtre de l'élément. Les éléments sont
 activés, et les paramètres d'historique démarrent avec les valeurs de la fenêtre de l'élément (intervalle de lecture
 maximal 3600 s, délai de lecture 200 ms, stratégie de récupération du plus ancien, instant suivi conservé si aucune
 donnée n'est trouvée, décalages à 0). Chaque champ est une constante ou une expression de l'enregistrement découvert :
@@ -345,7 +378,7 @@ points stables ou qui évoluent lentement.
 
 | Paramètre                               | Description                                                                                                                                                                                                                                                                                                                                                                                                                     | Exemple de valeur |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| **Stratégie de mise en cache**          | `All values` (par défaut) : met en cache chaque valeur. `On change` : ne met en cache que lorsque la valeur diffère de la dernière valeur mise en cache. `Threshold` : ne met en cache que lorsque la valeur varie de plus d'un montant configuré. Lorsqu'elle n'est pas définie sur un élément synchronisé avec un groupe, l'élément hérite de la stratégie de mise en cache du groupe.                                        | `On change`       |
+| **Stratégie de mise en cache**          | `All values` (par défaut) : met en cache chaque valeur. `On change` : ne met en cache que lorsque la valeur diffère de la dernière valeur mise en cache. `Threshold` : ne met en cache que lorsque la valeur varie de plus d'un montant configuré. Un élément d'un groupe utilise la stratégie de mise en cache du groupe.                                                                                                      | `On change`       |
 | **Type de seuil**                       | _(stratégie Threshold uniquement)_ `Absolute` : compare la différence numérique brute. `Percentage` : compare la différence sous forme de pourcentage d'une plage configurée.                                                                                                                                                                                                                                                   | `Percentage`      |
 | **Seuil**                               | _(stratégie Threshold uniquement)_ Le changement minimal requis pour mettre en cache une nouvelle valeur — interprété comme une différence absolue ou un pourcentage de la plage, selon le **Type de seuil**.                                                                                                                                                                                                                   | `5`               |
 | **Plage basse** / **Plage haute**       | _(stratégie Threshold, type pourcentage uniquement)_ La borne inférieure/supérieure attendue de la valeur, utilisée pour calculer l'étendue en pourcentage par rapport à laquelle le seuil est mesuré.                                                                                                                                                                                                                          | `0` / `100`       |
@@ -353,7 +386,7 @@ points stables ou qui évoluent lentement.
 
 Contrairement aux paramètres de planification, le **Type de seuil**, le **Seuil**, la **Plage basse**/**Plage
 haute**, et l'**Intervalle de mise en cache maximum** sont toujours configurés sur l'élément lui-même — ils ne sont
-jamais hérités d'un groupe, même lorsque la **Stratégie de mise en cache** de l'élément l'est.
+jamais repris d'un groupe, même si la **Stratégie de mise en cache** de l'élément l'est.
 
 :::note Non disponible pour tous les connecteurs
 La stratégie **Threshold** n'est pas proposée pour les éléments MQTT, car les payloads MQTT ne sont pas garantis
@@ -368,9 +401,9 @@ n'y a encore rien avec quoi la comparer. Cet état de comparaison est persisté,
 d'OIBus au lieu d'être réinitialisé à chaque reconnexion.
 :::
 
-Les groupes peuvent également se voir attribuer une **Stratégie de mise en cache**, que les éléments synchronisés
-avec le groupe utilisent par défaut. Les champs spécifiques au seuil, en revanche, ne sont jamais hérités : si la
-stratégie de mise en cache d'un groupe est **Threshold**, chaque élément synchronisé doit tout de même configurer
+Les groupes peuvent également se voir attribuer une **Stratégie de mise en cache**, que tous les éléments du groupe
+utilisent. Les champs spécifiques au seuil, en revanche, ne sont jamais repris du groupe : si la
+stratégie de mise en cache d'un groupe est **Threshold**, chaque élément du groupe doit tout de même configurer
 son propre **Type de seuil**/**Seuil**/**Plage** — les laisser non définis revient à un seuil absolu de `0` (c'est-à-dire
 que tout changement est mis en cache).
 
@@ -384,33 +417,32 @@ sur **Ignorer cette période la prochaine fois**, un intervalle interrogé sans 
 intervalle. Le fait que cet instant soit suivi par
 élément ou partagé au sein d'un groupe dépend de la façon dont le groupe est réellement interrogé :
 
-- Si le connecteur peut regrouper les éléments d'un groupe en une seule requête (c'est-à-dire qu'il ne s'agit _pas_
-  de l'un des connecteurs de type SQL/REST décrits ci-dessus, qui interrogent toujours un élément à la fois) **et**
-  que l'élément a **Synchroniser avec le groupe** activé, l'ensemble du groupe partage **un seul** instant suivi —
-  puisque le groupe est interrogé comme une seule unité, il n'y a pas de valeur par élément significative à suivre
-  séparément.
-- Sinon (pas de groupe, synchronisation désactivée, ou connecteur de type SQL/REST), chaque élément suit son propre
+- Si le connecteur regroupe les éléments d'un groupe en une seule requête (c'est-à-dire qu'il ne s'agit _pas_ de
+  l'un des connecteurs qui interrogent toujours un élément à la fois : Folder Scanner, FTP, SFTP, InfluxDB,
+  OIAnalytics, REST et les connecteurs SQL), tous les éléments d'un groupe sont lus ensemble et l'ensemble du groupe
+  partage **un seul** instant suivi — puisque le groupe est interrogé comme une seule unité, il n'y a pas de valeur
+  par élément significative à suivre séparément.
+- Sinon (pas de groupe, ou connecteur interrogeant un élément à la fois), chaque élément suit son propre
   instant indépendamment, même s'il appartient à un groupe.
 
 :::tip Quitter un groupe partagé conserve l'instant suivi, pas la valeur en cache
-Lorsqu'un élément cesse d'être adossé à un instant de groupe partagé — son groupe est réglé sur aucun,
-**Synchroniser avec le groupe** est désactivé, ou le groupe lui-même est supprimé — il reprend l'_instant suivi_ du
-groupe pour son propre suivi désormais indépendant, et reprend donc à partir de là au lieu de réinterroger toute une
-fenêtre de rattrapage. La dernière _valeur_ en cache du groupe n'est **pas** reprise ; la propre valeur de l'élément
-est simplement repeuplée lors de sa prochaine requête autonome. Passer directement d'un groupe synchronisé à un
-autre ne déclenche pas ce comportement : l'élément continue de consulter un instant partagé tout du long, mais sous
-le nouveau groupe.
+Lorsqu'un élément cesse d'être adossé à un instant de groupe partagé — son groupe est réglé sur aucun, ou le groupe
+lui-même est supprimé — il reprend l'_instant suivi_ du groupe pour son propre suivi désormais indépendant, et reprend
+donc à partir de là au lieu de réinterroger toute une fenêtre de rattrapage. La dernière _valeur_ en cache du groupe
+n'est **pas** reprise ; la propre valeur de l'élément est simplement repeuplée lors de sa prochaine requête autonome.
+Un élément qui rejoint un groupe reprend à partir de l'instant suivi du groupe ; un groupe qui n'en a encore suivi
+aucun démarre au plus ancien instant suivi des éléments qui le rejoignent, afin qu'aucun d'eux ne manque de données.
 :::
 
 ### Comportement lors des changements de configuration {#behaviour-when-configuration-changes}
 
-| Action                            | Effet sur l'instant maximum                                                                                                                                                                                                                                                            |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Changer le groupe de l'élément    | Un élément déjà indépendant conserve son propre instant suivi. Un élément quittant un groupe partagé reprend l'instant suivi de ce groupe pour son propre suivi (voir l'astuce ci-dessus). Passer entre deux groupes synchronisés continue d'utiliser un instant partagé tout du long. |
-| Changer le mode de scan du groupe | Le(s) instant(s) suivi(s) — par élément ou partagé — sont conservés sous le nouveau mode de scan.                                                                                                                                                                                      |
-| Supprimer un groupe               | Les éléments deviennent non assignés. Un élément qui était indépendant conserve son propre instant suivi ; un élément synchronisé avec le groupe reprend l'instant suivi partagé pour son propre suivi.                                                                                |
-| Supprimer un élément              | Son propre instant suivi est supprimé ; un instant de groupe partagé n'est pas affecté tant que d'autres éléments restent dans le groupe.                                                                                                                                              |
-| Supprimer le connecteur           | Tous les éléments, groupes et instants suivis sont supprimés.                                                                                                                                                                                                                          |
+| Action                            | Effet sur l'instant maximum                                                                                                                                                                                                   |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Changer le groupe de l'élément    | Un élément quittant un groupe partagé pour aucun reprend l'instant suivi de ce groupe pour son propre suivi. Un élément rejoignant un groupe partagé reprend à partir de l'instant suivi du groupe (voir l'astuce ci-dessus). |
+| Changer le mode de scan du groupe | Le(s) instant(s) suivi(s) — par élément ou partagé — sont conservés sous le nouveau mode de scan.                                                                                                                             |
+| Supprimer un groupe               | Les éléments deviennent non assignés. Un élément qui suivait son propre instant le conserve ; un élément qui partageait l'instant suivi du groupe le reprend pour son propre suivi.                                           |
+| Supprimer un élément              | Son propre instant suivi est supprimé ; un instant de groupe partagé n'est pas affecté tant que d'autres éléments restent dans le groupe.                                                                                     |
+| Supprimer le connecteur           | Tous les éléments, groupes et instants suivis sont supprimés.                                                                                                                                                                 |
 
 :::warning Écarts et doublons de données lors du changement des paramètres de limitation
 Si vous modifiez l'intervalle de lecture maximum, le décalage de l'heure de début ou le décalage de l'heure de fin
@@ -671,9 +703,8 @@ saisissez. En dessous, **Exemples de noms de points** montre les noms que donner
 correspondants.
 
 Comme dans la fenêtre de l'élément, la liste déroulante **Groupe** vaut **Aucun** par défaut et permet de créer,
-modifier ou supprimer des groupes. Choisir un groupe remplace la planification par celle du groupe et affiche
-**Synchroniser avec le groupe** (activé par défaut) ; les paramètres d'historique sont masqués tant que l'élément est
-synchronisé avec son groupe. Une nouvelle correspondance démarre avec les éléments activés et les paramètres
+modifier ou supprimer des groupes. Choisir un groupe masque la planification et les paramètres d'historique : les
+éléments sont lus avec ceux du groupe. Une nouvelle correspondance démarre avec les éléments activés et les paramètres
 d'historique de la fenêtre de l'élément (intervalle de lecture maximal 3600 s, délai de lecture 200 ms, stratégie de
 récupération du plus ancien, instant suivi conservé si aucune donnée n'est trouvée, décalages à 0) et avec les
 [valeurs par défaut de découverte](#discovery-defaults) du connecteur, lorsqu'il en a.
@@ -687,7 +718,7 @@ Un badge **Requis** guide la correspondance :
   qu'elle met à jour, alors qu'un **Activé** non associé les laisse tels quels.
 
 Le groupe, la planification et chaque paramètre d'historique (intervalle de lecture maximal, délai de lecture, décalages
-horaires, stratégie de récupération, si aucune donnée n'est trouvée, synchronisation avec le groupe) ne prennent qu'une
+horaires, stratégie de récupération, si aucune donnée n'est trouvée) ne prennent qu'une
 constante, puisqu'ils ne peuvent pas varier d'un enregistrement à l'autre : les autres champs acceptent aussi une
 expression `{{field}}`.
 

@@ -135,7 +135,7 @@ describe('ViewSouthItemModalComponent', () => {
     await expect.element(tester.description).not.toBeInTheDocument();
   });
 
-  test('should display the history settings of the group the item is synced with', async () => {
+  test('should display the history settings of the group of the item', async () => {
     const group = buildSouthItemGroup('group1', 'GroupA', scanModes[1], {
       historySettings: {
         startTimeOffset: 500,
@@ -147,11 +147,10 @@ describe('ViewSouthItemModalComponent', () => {
         cachingStrategy: null
       }
     });
-    const tester = new ViewSouthItemModalComponentTester({ ...savedItem, group, syncWithGroup: true });
+    const tester = new ViewSouthItemModalComponentTester({ ...savedItem, group });
 
     await expect.element(tester.setting('Group')).toHaveTextContent('GroupA');
     await expect.element(tester.setting('Schedule')).toHaveTextContent('scanMode2');
-    await expect.element(tester.setting('Sync with group')).toHaveTextContent('Yes');
     await expect.element(tester.setting('Max read interval')).toHaveTextContent('60 s');
     await expect.element(tester.setting('Recovery strategy')).toHaveTextContent('From newest to oldest');
   });

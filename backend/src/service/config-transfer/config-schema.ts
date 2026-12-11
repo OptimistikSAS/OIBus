@@ -120,7 +120,8 @@ const southItemEntry = Joi.object({
   scanModeName: Joi.string().allow(null),
   groupId: Joi.string().allow(null).required(),
   groupName: Joi.string().allow(null),
-  syncWithGroup: Joi.boolean().required(),
+  // Exported until 4.0.0-beta-0 (the item of a group is now always read with its settings): ignored
+  syncWithGroup: Joi.boolean(),
   maxReadInterval: nullableNumber,
   readDelay: nullableNumber,
   startTimeOffset: nullableNumber,

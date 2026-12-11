@@ -213,14 +213,14 @@ describe('South Item Group Repository', () => {
       ]);
     });
 
-    it('should cascade a group scan mode change to its synced member items', () => {
+    it('should cascade a group scan mode change to its member items', () => {
       const southConnectorRepository = new SouthConnectorRepository(database, auditService);
 
       const group = repository.create(groupCommand('Cascade Group'), 'userTest');
 
       const existingItems = southConnectorRepository.findAllItemsForSouth(testData.south.list[0].id);
       const itemToSync = existingItems[0];
-      southConnectorRepository.moveItemsToGroup([itemToSync.id], group.id);
+      southConnectorRepository.moveItemsToGroup(testData.south.list[0].id, [itemToSync.id], group, true, 'userTest');
 
       const syncedItemBefore = southConnectorRepository.findItemById(testData.south.list[0].id, itemToSync.id);
       assert.ok(syncedItemBefore);

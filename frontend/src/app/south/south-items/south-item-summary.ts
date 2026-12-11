@@ -32,7 +32,7 @@ export const THRESHOLD_TYPES: Array<{ value: SouthCachingThresholdType; labelKey
   { value: 'percentage', labelKey: 'south.items.threshold-type-percentage' }
 ];
 
-/** A south item as summed up: its history settings and caching strategy are its group's while it is synced with it */
+/** A south item as summed up: its history settings and caching strategy are its group's while it is in one */
 export interface SouthItemSummaryValues {
   name: string;
   /** Null when the item has no description */
@@ -41,7 +41,6 @@ export interface SouthItemSummaryValues {
   /** Null when the item has no group */
   groupName: string | null;
   scanModeName: string | null;
-  syncWithGroup: boolean;
   maxReadInterval: number | null;
   readDelay: number | null;
   recoveryStrategy: SouthHistoryRecoveryStrategy | null;
@@ -61,24 +60,46 @@ export function getItemSettingsAttribute(manifest: SouthConnectorManifest): OIBu
   return manifest.items.rootAttribute.attributes.find(element => element.key === 'settings')! as OIBusObjectAttribute;
 }
 
+/**
+ * The columns of the CSV file of the items of a connector, as exported by OIBus: the history columns only for a connector which reads
+ * history, the caching ones only for a connector which caches the values it reads.
+ */
+export function getSouthItemCsvHeaders(manifest: SouthConnectorManifest): { expected: Array<string>; optional: Array<string> } {
+  const expected = ['name', 'enabled', 'scanMode'];
+  const optional = ['description', 'group'];
+  if (manifest.modes.history) {
+    optional.push('maxReadInterval', 'readDelay', 'startTimeOffset', 'endTimeOffset', 'recoveryStrategy', 'emptyIntervalStrategy');
+  }
+  if (IOT_FAMILY_SOUTH_TYPES.includes(manifest.id)) {
+    optional.push('cachingStrategy', 'thresholdType', 'threshold', 'rangeLow', 'rangeHigh', 'maxCachingInterval');
+  }
+  const settingsAttribute = getItemSettingsAttribute(manifest);
+  for (const setting of settingsAttribute.attributes) {
+    if (settingsAttribute.enablingConditions.some(condition => condition.targetPathFromRoot === setting.key)) {
+      optional.push(`settings_${setting.key}`);
+    } else {
+      expected.push(`settings_${setting.key}`);
+    }
+  }
+  return { expected, optional };
+}
+
 export function getScanModeAttribute(manifest: SouthConnectorManifest): OIBusScanModeAttribute {
   return manifest.items.rootAttribute.attributes.find(element => element.key === 'scanMode')! as OIBusScanModeAttribute;
 }
 
 /**
- * A saved item, to be summed up. The history settings and caching strategy of an item synced with its group are left empty in it:
+ * A saved item, to be summed up. The history settings and caching strategy of an item in a group are left empty in it:
  * the group's apply.
  */
 export function toSouthItemSummaryValues(item: SouthConnectorItemDTO): SouthItemSummaryValues {
-  const synced = item.group !== null && item.syncWithGroup;
-  const history = synced ? item.group!.historySettings : item;
+  const history = item.group ? item.group.historySettings : item;
   return {
     name: item.name,
     description: item.description,
     enabled: item.enabled,
     groupName: item.group?.standardSettings.name ?? null,
     scanModeName: (item.group ? item.group.standardSettings.scanMode : item.scanMode)?.name ?? null,
-    syncWithGroup: synced,
     maxReadInterval: history.maxReadInterval,
     readDelay: history.readDelay,
     recoveryStrategy: history.recoveryStrategy,
@@ -128,9 +149,6 @@ export function summarizeSouthItem(
   }
   if (manifest.modes.history) {
     const history: Array<SettingSummary> = [];
-    if (item.groupName !== null) {
-      history.push({ kind: 'boolean', labelKey: 'south.items.sync-with-group', value: item.syncWithGroup });
-    }
     history.push(
       text('south.items.max-read-interval', item.maxReadInterval, 'maxReadInterval', 'common.unit.s'),
       text('south.items.read-delay', item.readDelay, 'readDelay', 'common.unit.ms'),

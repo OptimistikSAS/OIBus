@@ -173,54 +173,33 @@
                     <div class="text-start schedule-tooltip-content">
                       @if (tooltipItem.group) {
                         <div><strong translate="south.items.group"></strong>: {{ tooltipItem.group.standardSettings.name }}</div>
-                        @if (tooltipItem.syncWithGroup) {
-                          <div>
-                            <strong translate="south.items.scan-mode"></strong>: {{ tooltipItem.group.standardSettings.scanMode.name }}
-                          </div>
-                          @if (manifest!.modes.history) {
-                            @if (tooltipItem.group.historySettings.maxReadInterval !== null) {
-                              <div>
-                                <strong translate="south.items.max-read-interval"></strong>:
-                                {{ tooltipItem.group.historySettings.maxReadInterval }}s
-                              </div>
-                            }
-                            @if (tooltipItem.group.historySettings.readDelay !== null) {
-                              <div>
-                                <strong translate="south.items.read-delay"></strong>: {{ tooltipItem.group.historySettings.readDelay }}ms
-                              </div>
-                            }
-                            @if (tooltipItem.group.historySettings.startTimeOffset !== null) {
-                              <div>
-                                <strong translate="south.items.start-time-offset"></strong>:
-                                {{ tooltipItem.group.historySettings.startTimeOffset }}ms
-                              </div>
-                            }
-                            @if (tooltipItem.group.historySettings.endTimeOffset !== null) {
-                              <div>
-                                <strong translate="south.items.end-time-offset"></strong>:
-                                {{ tooltipItem.group.historySettings.endTimeOffset }}ms
-                              </div>
-                            }
+                        <div>
+                          <strong translate="south.items.scan-mode"></strong>: {{ tooltipItem.group.standardSettings.scanMode.name }}
+                        </div>
+                        @if (manifest!.modes.history) {
+                          @if (tooltipItem.group.historySettings.maxReadInterval !== null) {
+                            <div>
+                              <strong translate="south.items.max-read-interval"></strong>:
+                              {{ tooltipItem.group.historySettings.maxReadInterval }}s
+                            </div>
                           }
-                        } @else {
-                          <div>
-                            <strong translate="south.items.scan-mode"></strong>: {{ tooltipItem.group!.standardSettings.scanMode.name }}
-                          </div>
-                          @if (manifest!.modes.history) {
-                            @if (tooltipItem.maxReadInterval !== null) {
-                              <div><strong translate="south.items.max-read-interval"></strong>: {{ tooltipItem.maxReadInterval }}s</div>
-                            }
-                            @if (tooltipItem.readDelay !== null) {
-                              <div><strong translate="south.items.read-delay"></strong>: {{ tooltipItem.readDelay }}ms</div>
-                            }
-                            @if (tooltipItem.startTimeOffset !== null) {
-                              <div><strong translate="south.items.start-time-offset"></strong>: {{ tooltipItem.startTimeOffset }}ms</div>
-                            }
-                            @if (tooltipItem.endTimeOffset !== null) {
-                              <div><strong translate="south.items.end-time-offset"></strong>: {{ tooltipItem.endTimeOffset }}ms</div>
-                            }
+                          @if (tooltipItem.group.historySettings.readDelay !== null) {
+                            <div>
+                              <strong translate="south.items.read-delay"></strong>: {{ tooltipItem.group.historySettings.readDelay }}ms
+                            </div>
                           }
-                          <div class="text-warning mt-1">⚠ {{ 'south.items.not-synced-notice' | translate }}</div>
+                          @if (tooltipItem.group.historySettings.startTimeOffset !== null) {
+                            <div>
+                              <strong translate="south.items.start-time-offset"></strong>:
+                              {{ tooltipItem.group.historySettings.startTimeOffset }}ms
+                            </div>
+                          }
+                          @if (tooltipItem.group.historySettings.endTimeOffset !== null) {
+                            <div>
+                              <strong translate="south.items.end-time-offset"></strong>:
+                              {{ tooltipItem.group.historySettings.endTimeOffset }}ms
+                            </div>
+                          }
                         }
                       } @else {
                         <div>
@@ -320,9 +299,6 @@
                             {{ item.group.standardSettings.name }}
                             <span class="text-muted">({{ item.group.standardSettings.scanMode.name }})</span>
                           </span>
-                          @if (!item.syncWithGroup) {
-                            <i class="fa-solid fa-triangle-exclamation text-warning ms-1 flex-shrink-0" aria-hidden="true"></i>
-                          }
                           @if (isWindowExpired(item.group.standardSettings.scanMode)) {
                             <i
                               class="fa-solid fa-triangle-exclamation text-warning ms-1 flex-shrink-0 scan-mode-window-expired"

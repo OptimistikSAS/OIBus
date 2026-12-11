@@ -29,7 +29,6 @@ const buildItem = (
   settings,
   scanMode: testData.scanMode.list[0],
   group: null,
-  syncWithGroup: false,
   maxReadInterval: 3600,
   readDelay: 0,
   startTimeOffset: 0,

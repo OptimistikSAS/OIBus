@@ -4,7 +4,7 @@ import type { SouthItemLastValue } from '../../../shared/model/domain/south-conn
 
 /**
  * Internal cache-row shape. Distinct from the public {@link SouthItemLastValue} API type (whose
- * `itemId` is always the requested item's id, filled in by the caller) because a row for a synced
+ * `itemId` is always the requested item's id, filled in by the caller) because a row for a
  * group on a batching connector is keyed by `groupId` alone — `itemId` is `null` for that row,
  * there being no single item it belongs to.
  */
@@ -14,8 +14,8 @@ export type SouthCacheEntry = Omit<SouthItemLastValue, 'itemName' | 'groupName' 
  * Repository for South connector cache (per-item / per-group history tracking).
  *
  * All connectors share a single `south_item_cache` table (PRIMARY KEY: south_id, item_id).
- * A row either tracks one item (`item_id` set, `group_id` null or set to the item's own group when
- * the item isn't synced with it) or tracks a synced group shared by a batching connector
+ * A row either tracks one item (`item_id` set, `group_id` null or set to the item's own group on a
+ * single-item connector) or tracks a group shared by a batching connector
  * (`group_id` set, `item_id` NULL — see `saveGroupLastValue`). Prepared statements are created once
  * at construction time since the table name is fixed.
  */
@@ -102,7 +102,7 @@ export default class SouthCacheRepository {
   }
 
   /**
-   * Save the single shared cache row for a synced group on a batching connector (`item_id = NULL`).
+   * Save the single shared cache row for a group on a batching connector (`item_id = NULL`).
    * Explicit update-then-insert instead of `INSERT OR REPLACE` — see the constructor comment above
    * `updateGroupStmt` for why the PRIMARY KEY can't do this automatically when `item_id` is NULL.
    */
@@ -125,7 +125,7 @@ export default class SouthCacheRepository {
   /**
    * Batched upsert of the caching-strategy feature's own last-*cached*-value/instant, one row per
    * item (`group_id` always NULL — see the class doc: this is always keyed by `item_id`, never
-   * falls back to the group-shared row, even when the item is synced with its group). Written to
+   * falls back to the group-shared row, even when the item is in a group). Written to
    * the dedicated `cached_value`/`cached_instant` columns (see `upsertCachedValueStmt`), never
    * `value`/`tracked_instant` — those belong to the windowed-history cursor and the legacy
    * direct-query "last value" write, and must not be touched here or the two mechanisms clobber

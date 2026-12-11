@@ -142,7 +142,7 @@ export class EditSouthItemGroupModalComponent {
   /**
    * True for IoT-family types minus MQTT, which does not support the 'threshold' caching strategy (MQTT
    * payloads aren't guaranteed numeric). Mirrors the item modal's `isThresholdAvailable` — a group's
-   * cachingStrategy is inherited by every synced item, so MQTT groups must not offer it either.
+   * cachingStrategy applies to every item of the group, so MQTT groups must not offer it either.
    */
   readonly isThresholdAvailable = computed(() => this.isIotFamilySouthType() && this.manifest()?.id !== 'mqtt');
 

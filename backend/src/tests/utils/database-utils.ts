@@ -531,7 +531,6 @@ const createSouthConnectorItem = async (
       description: item.description,
       enabled: item.enabled,
       settings: JSON.stringify(item.settings),
-      sync_with_group: item.syncWithGroup,
       max_read_interval: item.maxReadInterval,
       read_delay: item.readDelay,
       start_time_offset: item.startTimeOffset,

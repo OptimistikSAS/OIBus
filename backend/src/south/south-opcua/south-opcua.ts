@@ -41,7 +41,7 @@ import HistoryQueryStoppedError from '../../engine/history-query-stopped-error';
 import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import type CertificateService from '../../service/certificate.service';
-import { shouldCacheValue } from '../../service/south-caching-strategy.service';
+import { getItemCachingStrategy, shouldCacheValue } from '../../service/south-caching-strategy.service';
 import { getErrorMessage, workUnitLogCtx } from '../../service/utils';
 import {
   createOPCUASession,
@@ -517,23 +517,13 @@ export default class SouthOPCUA
   override filterHistoryItems(
     items: Array<SouthConnectorItemEntity<SouthOPCUAItemSettings>>
   ): Array<SouthConnectorItemEntity<SouthOPCUAItemSettings>> {
-    return items.filter(
-      item =>
-        item.settings.mode === 'ha' &&
-        ((item.syncWithGroup && item.group && item.group.scanMode.id !== 'subscription') ||
-          (!(item.syncWithGroup && item.group) && item.scanMode!.id !== 'subscription'))
-    );
+    return items.filter(item => item.settings.mode === 'ha' && (item.group ? item.group.scanMode : item.scanMode!).id !== 'subscription');
   }
 
   override filterDirectItems(
     items: Array<SouthConnectorItemEntity<SouthOPCUAItemSettings>>
   ): Array<SouthConnectorItemEntity<SouthOPCUAItemSettings>> {
-    return items.filter(
-      item =>
-        item.settings.mode === 'da' &&
-        ((item.syncWithGroup && item.group && item.group.scanMode.id !== 'subscription') ||
-          (!(item.syncWithGroup && item.group) && item.scanMode!.id !== 'subscription'))
-    );
+    return items.filter(item => item.settings.mode === 'da' && (item.group ? item.group.scanMode : item.scanMode!).id !== 'subscription');
   }
 
   async createSession(): Promise<ClientSession> {
@@ -1028,7 +1018,7 @@ export default class SouthOPCUA
     session: ClientSession,
     testingItem = false
   ): Promise<{ trackedInstant: Instant | null; value: OIBusPointRecord | null }> {
-    // One work-unit (single item, or a synced group) can still fan out into several
+    // One work-unit (single item, or a group) can still fan out into several
     // aggregate/resampling sub-batches below — logCtx identifies the work-unit as a whole and is
     // reused across all of them rather than recomputed per sub-batch.
     const logCtx = workUnitLogCtx(items);
@@ -1185,7 +1175,7 @@ export default class SouthOPCUA
                     };
                     const previous = lastValues.get(associatedItem.id) ?? null;
                     const shouldCache = shouldCacheValue({
-                      cachingStrategy: associatedItem.cachingStrategy ?? 'allValues',
+                      cachingStrategy: getItemCachingStrategy(associatedItem),
                       thresholdType: associatedItem.thresholdType,
                       threshold: associatedItem.threshold,
                       rangeLow: associatedItem.rangeLow,
@@ -1502,7 +1492,7 @@ export default class SouthOPCUA
           const timestamp = DateTime.now().toUTC().toISO();
           const previous = this.lastCachedValuesByItem.get(item.id) ?? null;
           const shouldCache = shouldCacheValue({
-            cachingStrategy: item.cachingStrategy ?? 'allValues',
+            cachingStrategy: getItemCachingStrategy(item),
             thresholdType: item.thresholdType,
             threshold: item.threshold,
             rangeLow: item.rangeLow,

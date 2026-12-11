@@ -3169,7 +3169,7 @@
       "caching": "Caching",
       "reading": "Reading settings",
       "reading-and-caching": "Reading and caching",
-      "use-group-settings": "Use the settings of the group {{group}}",
+      "group-settings-info": "The settings of the group {{group}} apply to its items: change them in the group.",
       "group-settings": "Settings of the group {{group}}",
       "change-count": "{{count}} change(s) since the item was saved",
       "group-scan-mode": "{{scanMode}} (from the group)",
@@ -3298,8 +3298,6 @@
       "range-high": "Range high",
       "max-caching-interval": "Max caching interval",
       "scan-mode-change-warning": "Changing scan mode when max instant per item is disabled might lead to data duplication or loss.",
-      "sync-with-group": "Sync with group",
-      "not-synced-notice": "Item uses its own historian settings (not synchronized with group)",
       "tooltips": {
         "audit": "View item audit history"
       },

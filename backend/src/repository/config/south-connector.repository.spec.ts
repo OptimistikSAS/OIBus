@@ -48,7 +48,6 @@ const newItem = (name: string, overrides: Partial<SouthItem> = {}): SouthItem =>
   scanMode: testData.scanMode.list[0],
   settings: {} as SouthItemSettings,
   group: null,
-  syncWithGroup: false,
   maxReadInterval: null,
   readDelay: null,
   startTimeOffset: null,
@@ -314,8 +313,7 @@ describe('SouthConnectorRepository', () => {
       items: [
         newItem('preserved item', {
           id: 'preserved-item-id',
-          group: { id: 'preserved-group-id' } as SouthItemGroupEntityLight,
-          syncWithGroup: true
+          group: { id: 'preserved-group-id' } as SouthItemGroupEntityLight
         })
       ]
     };
@@ -892,32 +890,38 @@ describe('SouthConnectorRepository', () => {
     assert.strictEqual(updatedItem.maxCachingInterval, null);
   });
 
-  it('should fall back to the group cachingStrategy when the item is synced with its group', () => {
+  it('should not keep the own history settings and caching strategy of an item of a group, whose settings apply', () => {
     const southId = testData.south.list[0].id;
-    const group = createGroup('Group With Caching Strategy', { cachingStrategy: 'onChange' });
+    const group = createGroup('Group With Caching Strategy', { cachingStrategy: 'onChange', scanMode: testData.scanMode.list[1] });
 
-    const syncedItem = newItem('item-synced-with-group-caching-strategy', { group, syncWithGroup: true });
-    repository.saveItem(southId, syncedItem);
-
-    // The item's own column is null, so it falls back to the group's cachingStrategy
-    assert.strictEqual(repository.findItemById(southId, syncedItem.id)!.cachingStrategy, 'onChange');
-
-    // An item with its own cachingStrategy set keeps it even when synced with a group
-    const itemWithOwnStrategy: SouthItem = {
-      ...syncedItem,
-      id: '',
-      name: 'item-synced-but-with-own-caching-strategy',
+    const item = newItem('item-of-a-group', {
+      group,
+      scanMode: testData.scanMode.list[0],
+      maxReadInterval: 60,
+      readDelay: 50,
+      startTimeOffset: 10,
+      endTimeOffset: 20,
+      recoveryStrategy: 'newest',
+      emptyIntervalStrategy: 'advance',
       cachingStrategy: 'threshold',
       thresholdType: 'absolute',
       threshold: 1
-    };
-    repository.saveItem(southId, itemWithOwnStrategy);
-    assert.strictEqual(repository.findItemById(southId, itemWithOwnStrategy.id)!.cachingStrategy, 'threshold');
+    });
+    repository.saveItem(southId, item);
 
-    // An item not synced with the group never falls back, even if its own value is null
-    const unsyncedItem: SouthItem = { ...syncedItem, id: '', name: 'item-not-synced-with-group', syncWithGroup: false };
-    repository.saveItem(southId, unsyncedItem);
-    assert.strictEqual(repository.findItemById(southId, unsyncedItem.id)!.cachingStrategy, null);
+    const savedItem = repository.findItemById(southId, item.id)!;
+    assert.strictEqual(savedItem.maxReadInterval, null);
+    assert.strictEqual(savedItem.readDelay, null);
+    assert.strictEqual(savedItem.startTimeOffset, null);
+    assert.strictEqual(savedItem.endTimeOffset, null);
+    assert.strictEqual(savedItem.recoveryStrategy, null);
+    assert.strictEqual(savedItem.emptyIntervalStrategy, null);
+    assert.strictEqual(savedItem.cachingStrategy, null);
+    // the caching params are the item's own
+    assert.strictEqual(savedItem.thresholdType, 'absolute');
+    assert.strictEqual(savedItem.threshold, 1);
+    // the scan mode the item is scheduled with is the one of its group
+    assert.strictEqual(savedItem.scanMode!.id, testData.scanMode.list[1].id);
   });
 
   it('should save item with empty groups array', () => {
@@ -938,7 +942,7 @@ describe('SouthConnectorRepository', () => {
     assert.ok(existingItems.length > 0);
 
     const itemIds = existingItems.slice(0, 2).map(item => item.id);
-    repository.moveItemsToGroup(itemIds, group.id);
+    repository.moveItemsToGroup(testData.south.list[0].id, itemIds, group, true, 'moveUser');
 
     const itemsAfterMove = repository.findAllItemsForSouth(testData.south.list[0].id);
     const movedItems = itemsAfterMove.filter(item => itemIds.includes(item.id));
@@ -959,36 +963,92 @@ describe('SouthConnectorRepository', () => {
     assert.ok(item);
     assert.notStrictEqual(item.scanMode!.id, group.scanMode.id);
 
-    repository.moveItemsToGroup([item.id], group.id);
+    repository.moveItemsToGroup(testData.south.list[0].id, [item.id], group, true, 'moveUser');
 
     const movedItem = repository.findItemById(testData.south.list[0].id, item.id);
     assert.ok(movedItem);
     assert.strictEqual(movedItem.scanMode!.id, group.scanMode.id);
   });
 
-  it('should remove items from groups when groupId is null', () => {
-    const group = createGroup('Remove Group');
+  it('should remove items from groups when groupId is null, the items taking the settings of their group', () => {
+    const group = createGroup('Remove Group', { ...HISTORY_GROUP_SETTINGS, cachingStrategy: 'onChange' });
 
     const existingItems = repository.findAllItemsForSouth(testData.south.list[0].id);
     assert.ok(existingItems.length > 0);
 
     const itemIds = existingItems.slice(0, 1).map(item => item.id);
     const findMovedItem = () => repository.findAllItemsForSouth(testData.south.list[0].id).find(item => itemIds.includes(item.id))!;
-    repository.moveItemsToGroup(itemIds, group.id);
+    repository.moveItemsToGroup(testData.south.list[0].id, itemIds, group, true, 'moveUser');
     assert.notStrictEqual(findMovedItem().group, null);
 
-    repository.moveItemsToGroup(itemIds, null);
-    assert.strictEqual(findMovedItem().group, null);
+    repository.moveItemsToGroup(testData.south.list[0].id, itemIds, null, true, 'moveUser');
+    const movedItem = findMovedItem();
+    assert.strictEqual(movedItem.group, null);
+    assert.strictEqual(movedItem.scanMode!.id, group.scanMode.id);
+    assert.strictEqual(movedItem.maxReadInterval, 3600);
+    assert.strictEqual(movedItem.readDelay, 200);
+    assert.strictEqual(movedItem.startTimeOffset, 100);
+    assert.strictEqual(movedItem.cachingStrategy, 'onChange');
+    assert.strictEqual(movedItem.updatedBy, 'moveUser');
   });
 
   it('should handle empty itemIds array in moveItemsToGroup', () => {
-    assert.doesNotThrow(() => repository.moveItemsToGroup([], 'someGroupId'));
-    assert.doesNotThrow(() => repository.moveItemsToGroup([], null));
+    assert.doesNotThrow(() =>
+      repository.moveItemsToGroup(testData.south.list[0].id, [], createGroup('Empty Move Group'), true, 'moveUser')
+    );
+    assert.doesNotThrow(() => repository.moveItemsToGroup(testData.south.list[0].id, [], null, true, 'moveUser'));
+  });
+
+  it('should leave as they are the items moved into the group they are in', () => {
+    const group = createGroup('Same Group');
+    const itemIds = repository
+      .findAllItemsForSouth(testData.south.list[0].id)
+      .slice(0, 2)
+      .map(item => item.id);
+    repository.moveItemsToGroup(testData.south.list[0].id, itemIds, group, true, 'moveUser');
+
+    const calls = auditsDuring(() => repository.moveItemsToGroup(testData.south.list[0].id, itemIds, group, true, 'otherUser'));
+
+    assert.deepStrictEqual(calls, []);
+    for (const itemId of itemIds) {
+      assert.strictEqual(repository.findItemById(testData.south.list[0].id, itemId)!.updatedBy, 'moveUser');
+    }
+  });
+
+  it('should audit an item saved with its south connector once it is in its group, with the scan mode of the group', () => {
+    const group = createGroup('Audited Group', { scanMode: testData.scanMode.list[1] });
+    const otherGroup = createGroup('Other Audited Group', { scanMode: testData.scanMode.list[1] });
+    const item = newItem('grouped item', { scanMode: testData.scanMode.list[0], group });
+    const south: South = { ...clone(testData.south.list[0]), items: [item], groups: [group, otherGroup] };
+
+    const createCalls = auditsDuring(() => repository.saveSouth(south, false));
+
+    const createdItem = repository.findItemById(south.id, item.id)!;
+    assert.strictEqual(createdItem.group!.id, group.id);
+    assert.strictEqual(createdItem.scanMode!.id, testData.scanMode.list[1].id);
+    assert.deepStrictEqual(createCalls.find(isAudit('south_item', 'CREATE', item.id))![4], createdItem);
+
+    // only its group changes: same scan mode, no settings of its own
+    const moved = { ...clone(south), items: [{ ...clone(south.items[0]), group: otherGroup }] };
+    const updateCalls = auditsDuring(() => repository.saveSouth(moved, false));
+
+    const movedItem = repository.findItemById(south.id, item.id)!;
+    assert.strictEqual(movedItem.group!.id, otherGroup.id);
+    const updated = updateCalls.find(isAudit('south_item', 'UPDATE', item.id))!;
+    assert.deepStrictEqual(updated[3], createdItem);
+    assert.deepStrictEqual(updated[4], movedItem);
+  });
+
+  it('should not move an unknown item', () => {
+    assert.throws(
+      () => repository.moveItemsToGroup(testData.south.list[0].id, ['unknown'], null, true, 'moveUser'),
+      /South item "unknown" not found/
+    );
   });
 
   it('should save south connector and replace temp group IDs with real IDs', () => {
     const tempGroup = newGroup('temp_newgroup', 'Temp Created Group');
-    const itemWithTempGroup = newItem('item-with-temp-group', { group: { ...tempGroup }, syncWithGroup: true });
+    const itemWithTempGroup = newItem('item-with-temp-group', { group: { ...tempGroup } });
     const south: South = { ...clone(testData.south.list[0]), groups: [tempGroup], items: [itemWithTempGroup] };
 
     repository.saveSouth(south, false);
@@ -1093,10 +1153,10 @@ describe('SouthConnectorRepository', () => {
     ]);
   });
 
-  it('should delete a group and fill empty scan mode and history fields on its items', () => {
+  it('should delete a group, its items taking its scan mode, history settings and caching strategy', () => {
     const group = createGroup('Group To Delete With Fallback', { ...HISTORY_GROUP_SETTINGS, cachingStrategy: 'onChange' });
 
-    const itemWithEmptyFields = newItem('item-inheriting-from-group', { scanMode: null, group, syncWithGroup: true });
+    const itemWithEmptyFields = newItem('item-inheriting-from-group', { scanMode: null, group });
     repository.saveItem(testData.south.list[0].id, itemWithEmptyFields);
 
     repository.deleteGroupAndUpdateItems(testData.south.list[0].id, group, true, 'deleteUser');
@@ -1104,7 +1164,6 @@ describe('SouthConnectorRepository', () => {
     assert.strictEqual(groupRepository.findById(group.id), null);
     const savedItem = repository.findItemById(testData.south.list[0].id, itemWithEmptyFields.id)!;
     assert.strictEqual(savedItem.group, null);
-    assert.strictEqual(savedItem.syncWithGroup, false);
     assert.strictEqual(savedItem.scanMode!.id, group.scanMode.id);
     assert.strictEqual(savedItem.startTimeOffset, 100);
     assert.strictEqual(savedItem.endTimeOffset, 50);
@@ -1115,42 +1174,10 @@ describe('SouthConnectorRepository', () => {
     assert.strictEqual(savedItem.cachingStrategy, 'onChange');
   });
 
-  it('should not overwrite an item own scan mode and history fields when deleting its group', () => {
-    const group = createGroup('Group To Delete Without Fallback', { ...HISTORY_GROUP_SETTINGS, cachingStrategy: 'onChange' });
+  it('should not fill history fields when the connector does not support history, but take the caching strategy', () => {
+    const group = createGroup('Group To Delete No History', { ...HISTORY_GROUP_SETTINGS, cachingStrategy: 'onChange' });
 
-    const itemWithOwnFields = newItem('item-with-own-fields', {
-      scanMode: testData.scanMode.list[1],
-      group,
-      maxReadInterval: 60,
-      readDelay: 50,
-      startTimeOffset: 10,
-      endTimeOffset: 20,
-      recoveryStrategy: 'newest',
-      emptyIntervalStrategy: 'advance',
-      cachingStrategy: 'threshold',
-      thresholdType: 'absolute',
-      threshold: 5
-    });
-    repository.saveItem(testData.south.list[0].id, itemWithOwnFields);
-
-    repository.deleteGroupAndUpdateItems(testData.south.list[0].id, group, true, 'deleteUser');
-
-    const savedItem = repository.findItemById(testData.south.list[0].id, itemWithOwnFields.id)!;
-    assert.strictEqual(savedItem.group, null);
-    assert.strictEqual(savedItem.scanMode!.id, testData.scanMode.list[1].id);
-    assert.strictEqual(savedItem.maxReadInterval, 60);
-    assert.strictEqual(savedItem.readDelay, 50);
-    assert.strictEqual(savedItem.startTimeOffset, 10);
-    assert.strictEqual(savedItem.endTimeOffset, 20);
-    assert.strictEqual(savedItem.recoveryStrategy, 'newest');
-    assert.strictEqual(savedItem.emptyIntervalStrategy, 'advance');
-    assert.strictEqual(savedItem.cachingStrategy, 'threshold');
-  });
-
-  it('should not fill history fields when the connector does not support history', () => {
-    const group = createGroup('Group To Delete No History', HISTORY_GROUP_SETTINGS);
-
-    const itemWithEmptyFields = newItem('item-no-history-connector', { scanMode: null, group, syncWithGroup: true });
+    const itemWithEmptyFields = newItem('item-no-history-connector', { scanMode: null, group });
     repository.saveItem(testData.south.list[0].id, itemWithEmptyFields);
 
     repository.deleteGroupAndUpdateItems(testData.south.list[0].id, group, false, 'deleteUser');
@@ -1162,6 +1189,7 @@ describe('SouthConnectorRepository', () => {
     assert.strictEqual(savedItem.startTimeOffset, null);
     assert.strictEqual(savedItem.endTimeOffset, null);
     assert.strictEqual(savedItem.recoveryStrategy, null);
+    assert.strictEqual(savedItem.cachingStrategy, 'onChange');
   });
 
   /** Saves a new connector with one item, then backdates the item's updated_at. */
@@ -1266,7 +1294,6 @@ describe('toItemEntityFromJoinedRow / toSouthItemGroupLight helpers', () => {
     enabled: 1,
     scan_mode_id: null,
     settings: '{}',
-    sync_with_group: 0,
     max_read_interval: null,
     read_delay: null,
     start_time_offset: null,

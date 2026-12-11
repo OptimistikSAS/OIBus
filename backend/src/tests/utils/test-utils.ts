@@ -236,7 +236,6 @@ export const buildSouthEntity = <T extends SouthSettings, I extends SouthItemSet
       settings: element,
       scanMode: testData.scanMode.list[0],
       group: null,
-      syncWithGroup: false,
       maxReadInterval: 3600,
       readDelay: 200,
       startTimeOffset: 0,

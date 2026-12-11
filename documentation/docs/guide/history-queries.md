@@ -165,7 +165,7 @@ query's status icon, without opening its display page.
 
 ## Automatic Recovery {#automatic-recovery}
 
-Each item (or synced group) tracks its own last-retrieved timestamp independently, so the query can resume
+Each item tracks its own last-retrieved timestamp independently, so the query can resume
 after a failure or restart without re-fetching already-retrieved data. Progress is preserved across OIBus
 restarts.
 

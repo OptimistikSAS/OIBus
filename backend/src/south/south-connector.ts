@@ -99,7 +99,7 @@ import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../model/so
 import type SouthCacheRepository from '../repository/cache/south-cache.repository';
 import type { SouthCacheEntry } from '../repository/cache/south-cache.repository';
 import { loggerService } from '../service/logger/logger.service';
-import { shouldCacheValue } from '../service/south-caching-strategy.service';
+import { getItemCachingStrategy, shouldCacheValue } from '../service/south-caching-strategy.service';
 
 /**
  * Base class for every South connector.
@@ -182,7 +182,7 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
   // awaits all of them
   private historyRuns = new Map<Promise<void>, HistoryRunState>();
   // Enabled items grouped via `groupItemsByGroup`, bucketed by their effective scan mode id (own
-  // scan mode, or the group's when synced). Rebuilt once whenever `connector.items` changes (see
+  // scan mode, or the group's when it has one). Rebuilt once whenever `connector.items` changes (see
   // the constructor and the `connectorConfiguration` setter) so `trigger()` — called on every scan
   // mode tick for every south connector, most of which are no-ops — doesn't redo this filter/group
   // work on every single tick.
@@ -320,15 +320,11 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
    * Stable key identifying a work-unit for backpressure dedup/warning purposes.
    *
    * Derived from the ACTUAL shape of `items` (as produced by `groupItemsByGroup`) rather than
-   * re-inferring from the lead item's own `group`/`syncWithGroup` flags: `groupItemsByGroup` only
-   * merges items into a multi-item array when every one of them has `syncWithGroup: true` and
-   * shares the same group — e.g. a configured group whose first item has `syncWithGroup: false`
-   * but whose other items have it `true` produces `[[first], [rest...]]`, not one array. Keying
-   * off `items.length` matches that reality directly: a length-1 array is never actually behaving
-   * as a merged group in this scheduling context, whether because the item isn't synced, its
-   * connector type doesn't support grouping (`SOUTH_SINGLE_ITEMS`), or it's simply the only
-   * currently-eligible item in its group — checking the lead item's own flags instead would wrongly
-   * collide two independent singleton items that happen to share a group id.
+   * re-inferring from the lead item's own `group`: a length-1 array is never actually behaving
+   * as a merged group in this scheduling context, whether because its connector type doesn't
+   * support grouping (`SOUTH_SINGLE_ITEMS`), or it's simply the only currently-eligible item in
+   * its group — checking the lead item's group instead would wrongly collide two independent
+   * singleton items of a single-item connector that happen to share a group id.
    */
   private getUnitKey(items: Array<SouthConnectorItemEntity<I>>): string {
     const lead = items[0];
@@ -388,7 +384,7 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
       return;
     }
     // itemGroupsByScanModeId already buckets enabled items by this same effective scan mode
-    // (own, or the group's when synced) — 'subscription' is just another bucket key in it.
+    // (own, or the group's when it has one) — 'subscription' is just another bucket key in it.
     const subscriptionItems = (this.itemGroupsByScanModeId.get('subscription') ?? []).flat();
     const subscribedIds = new Set(this.subscribedItems.map(item => item.id));
     const subscriptionIds = new Set(subscriptionItems.map(item => item.id));
@@ -628,11 +624,9 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
       try {
         // By default, retrieve the last hour. If the scan mode has already run and retrieves data, the max instant will
         // be retrieved from the South cache inside the history query handler.
-        // Group settings apply only when the lead item is synced with its group, matching the
-        // `settingsSource` rule in runHistoryQueryForLead — an item that merely belongs to a group
-        // without being synced to it must use its own maxReadInterval, not the group's.
+        // The settings of the group apply to its items, matching the `settingsSource` rule in runHistoryQueryForLead
         const lead = items[0];
-        const maxReadInterval = lead.group && lead.syncWithGroup ? lead.group.maxReadInterval : lead.maxReadInterval!;
+        const maxReadInterval = lead.group ? lead.group.maxReadInterval : lead.maxReadInterval;
         // Capture a single `now` so that endTime - startTime == maxReadInterval exactly.
         // Two separate DateTime.now() calls can differ by 1 ms, making the interval
         // fractionally larger than maxReadInterval and causing generateIntervals to
@@ -688,8 +682,8 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
     }
 
     const lead = items[0];
-    if (lead.group && lead.syncWithGroup && !SOUTH_SINGLE_ITEMS.includes(this.connector.type)) {
-      // Batched, synced group: one shared row keyed by the group, not by whichever item happens to
+    if (lead.group && !SOUTH_SINGLE_ITEMS.includes(this.connector.type)) {
+      // Batched group: one shared row keyed by the group, not by whichever item happens to
       // be the lead this time — see saveGroupLastValue for why it can't just be item_id = lead.id.
       this.southCacheRepository.saveGroupLastValue(this.connector.id, lead.group.id, {
         queryTime: startTime,
@@ -782,7 +776,7 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
         }
       } else {
         const lead = itemsToRead[0];
-        const groupId = lead.group && lead.syncWithGroup ? lead.group.id : null;
+        const groupId = lead.group ? lead.group.id : null;
         await this.runHistoryQueryForLead(lead, itemsToRead, groupId, startTime, endTime, state, null);
       }
     } finally {
@@ -808,7 +802,7 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
     state: HistoryRunState,
     itemContext: { itemName: string; currentItemNumber: number; numberOfItems: number } | null
   ): Promise<void> {
-    // A non-null groupId means this is a batched, synced group (the only caller that passes one —
+    // A non-null groupId means this is a batched group (the only caller that passes one —
     // see historyQueryHandler): the cache is shared by the whole group, keyed by group_id alone, so
     // it's looked up/created without ever tying it back to whichever item happens to be `lead`.
     let southCache = groupId
@@ -827,9 +821,9 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
       southCache.trackedInstant = startTime;
     }
 
-    // Group settings apply only when the lead item is synced with its group; otherwise the lead's
-    // own settings apply. Groups and items share the same field names/types for all of these.
-    const settingsSource = lead.group && lead.syncWithGroup ? lead.group : lead;
+    // The settings of the group apply to its items, an item without group has its own. Groups and items share the same
+    // field names/types for all of these.
+    const settingsSource = lead.group ?? lead;
     const maxReadInterval = settingsSource.maxReadInterval ?? 0;
     const readDelay = settingsSource.readDelay ?? 0;
     const startTimeOffset = settingsSource.startTimeOffset ?? 0;
@@ -1270,9 +1264,9 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
 
   /**
    * Snapshot the persisted history-query cache state for `items`, for progress-monitoring UIs.
-   * Mirrors the lookup `south.service.ts#getItemLastValue` uses: when an item is synced with its
-   * group, the cache entry is shared across the whole group (saved once under the group's lead
-   * item), so it's looked up by group id; otherwise it's looked up by the item's own id.
+   * Mirrors the lookup `south.service.ts#getItemLastValue` uses: when an item is read with its
+   * group (a connector reading the items of a group together), the cache entry is shared across
+   * the whole group, so it's looked up by group id; otherwise it's looked up by the item's own id.
    */
   getHistoryQuerySnapshot(items: Array<SouthConnectorItemEntity<I>>): {
     items: Array<{ itemId: string; itemName: string; trackedInstant: Instant | null; queryTime: Instant | null; value: unknown | null }>;
@@ -1280,7 +1274,7 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
     return {
       items: items.map(item => {
         const cacheEntry =
-          item.syncWithGroup && item.group
+          item.group && !SOUTH_SINGLE_ITEMS.includes(this.connector.type)
             ? this.southCacheRepository.getGroupLastValue(this.connector.id, item.group.id)
             : this.southCacheRepository.getItemLastValue(this.connector.id, item.id);
         return {
@@ -1302,7 +1296,7 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
    * once per poll/flush cycle with every value read that's a caching-strategy candidate:
    *
    *  1. Batch-reads every involved item's last-*cached*-value/instant in one call.
-   *  2. Applies `shouldCacheValue` per entry, gated by each item's own `cachingStrategy`/params —
+   *  2. Applies `shouldCacheValue` per entry, gated by each item's caching strategy (its group's when it has one) and own params —
    *     updating an in-call shadow as entries are accepted, so multiple entries for the *same* item
    *     within one `entries` array (a resampled OPC batch, several buffered MQTT messages for one
    *     item, …) compare against each other correctly instead of a stale pre-call snapshot.
@@ -1328,7 +1322,7 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
       const { item, value, timestamp } = extract(entry);
       const previous = lastValues.get(item.id) ?? null;
       const shouldCache = shouldCacheValue({
-        cachingStrategy: item.cachingStrategy ?? 'allValues',
+        cachingStrategy: getItemCachingStrategy(item),
         thresholdType: item.thresholdType,
         threshold: item.threshold,
         rangeLow: item.rangeLow,

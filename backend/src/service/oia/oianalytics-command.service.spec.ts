@@ -2123,7 +2123,6 @@ describe('OIAnalytics Command Service', () => {
           scanModeName: null,
           groupId: null,
           groupName: null,
-          syncWithGroup: itemWithoutScanMode.syncWithGroup,
           maxReadInterval: itemWithoutScanMode.maxReadInterval,
           readDelay: itemWithoutScanMode.readDelay,
           startTimeOffset: itemWithoutScanMode.startTimeOffset,
@@ -2152,8 +2151,7 @@ describe('OIAnalytics Command Service', () => {
           {
             ...itemInGroup,
             scanMode: null,
-            group: { id: '', standardSettings: { name: 'group1' } } as SouthItemGroupDTO,
-            syncWithGroup: true
+            group: { id: '', standardSettings: { name: 'group1' } } as SouthItemGroupDTO
           }
         ] as Array<SouthConnectorItemDTO>,
         errors: []
@@ -2174,7 +2172,6 @@ describe('OIAnalytics Command Service', () => {
             scanModeName: null,
             groupId: null,
             groupName: null,
-            syncWithGroup: false,
             maxReadInterval: 3600,
             readDelay: 200,
             startTimeOffset: 10,
@@ -2192,7 +2189,6 @@ describe('OIAnalytics Command Service', () => {
             scanModeName: null,
             groupId: null,
             groupName: 'group1',
-            syncWithGroup: true,
             maxReadInterval: itemInGroup.maxReadInterval,
             readDelay: itemInGroup.readDelay,
             startTimeOffset: itemInGroup.startTimeOffset,

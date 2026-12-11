@@ -20,6 +20,17 @@ export interface CachingStrategyDecisionInput {
 }
 
 /**
+ * The caching strategy an item caches its values with: the one of its group when it has one, its own otherwise, all its
+ * values when none is set.
+ */
+export function getItemCachingStrategy(item: {
+  group: { cachingStrategy: SouthCachingStrategy | null } | null;
+  cachingStrategy: SouthCachingStrategy | null;
+}): SouthCachingStrategy {
+  return (item.group ? item.group.cachingStrategy : item.cachingStrategy) ?? 'allValues';
+}
+
+/**
  * Decides whether a newly read/received value should be cached, based on the item's per-item
  * caching strategy (`allValues`, `onChange`, `threshold`) and the optional `maxCachingInterval`
  * heartbeat. Pure function, usable without instantiation.

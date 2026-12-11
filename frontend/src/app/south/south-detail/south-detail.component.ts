@@ -17,7 +17,6 @@ import {
   SouthConnectorItemDTO,
   SouthItemGroupDTO
 } from '@oibus/shared/api/south-connector.model';
-import { OIBusObjectAttribute } from '@oibus/shared/connector/form.model';
 import { AuditEntityType } from '@oibus/shared/domain/audit.model';
 
 import { LogsComponent } from '../../logs/logs.component';
@@ -78,6 +77,7 @@ import { askServerTrust, reviewServerIdentity } from '../../shared/server-trust/
 import { ServerTrustPanelComponent } from '../../shared/server-trust/server-trust-panel/server-trust-panel.component';
 import { ITEM_LINK_PARAM, optionalParam, paramValue, QueryParam, UrlState } from '../../shared/url-state';
 import { SouthEditorService } from '../south-editor.service';
+import { getSouthItemCsvHeaders } from '../south-items/south-item-summary';
 
 /** Prefix of the query params of the items table, distinct from the ones of the logs of the connector, on the same page */
 const ITEM_PARAMS_PREFIX = 'items';
@@ -371,7 +371,6 @@ export class SouthDetailComponent {
             scanModeName: command.scanModeName,
             groupId: command.groupId,
             groupName: command.groupName,
-            syncWithGroup: command.syncWithGroup,
             maxReadInterval: command.maxReadInterval,
             readDelay: command.readDelay,
             startTimeOffset: command.startTimeOffset,
@@ -427,7 +426,6 @@ export class SouthDetailComponent {
             scanModeName: command.scanModeName,
             groupId: command.groupId,
             groupName: command.groupName,
-            syncWithGroup: command.syncWithGroup,
             maxReadInterval: command.maxReadInterval,
             readDelay: command.readDelay,
             startTimeOffset: command.startTimeOffset,
@@ -489,7 +487,6 @@ export class SouthDetailComponent {
             scanModeName: command.scanModeName,
             groupId: command.groupId,
             groupName: command.groupName,
-            syncWithGroup: command.syncWithGroup,
             maxReadInterval: command.maxReadInterval,
             readDelay: command.readDelay,
             startTimeOffset: command.startTimeOffset,
@@ -569,32 +566,18 @@ export class SouthDetailComponent {
 
   importItems() {
     const modal = this.modalService.open(ImportSouthItemsModalComponent, { size: 'xl', backdrop: 'static' });
-    const expectedHeaders = ['name', 'enabled', 'scanMode'];
-    const optionalHeaders: Array<string> = [
-      'description',
-      'group',
-      'maxReadInterval',
-      'readDelay',
-      'startTimeOffset',
-      'endTimeOffset',
-      'recoveryStrategy',
-      'emptyIntervalStrategy',
-      'syncWithGroup'
-    ];
-    const settingsAttribute = this.manifest()!.items.rootAttribute.attributes.find(
-      attribute => attribute.key === 'settings'
-    )! as OIBusObjectAttribute;
-    settingsAttribute.attributes.forEach(setting => {
-      if (settingsAttribute.enablingConditions.find(element => element.targetPathFromRoot === setting.key)) {
-        optionalHeaders.push(`settings_${setting.key}`);
-      } else {
-        expectedHeaders.push(`settings_${setting.key}`);
-      }
-    });
+    const { expected: expectedHeaders, optional: optionalHeaders } = getSouthItemCsvHeaders(this.manifest()!);
 
     const checkFn = (file: File, delimiter: string, deleteItemsNotPresent: boolean) =>
       this.southConnectorService
-        .checkImportItems(this.manifest()!.id, this.southConnector()!.items, file, delimiter, deleteItemsNotPresent)
+        .checkImportItems(
+          this.manifest()!.id,
+          this.southConnector()!.items,
+          this.southConnector()!.groups.map(group => group.standardSettings.name),
+          file,
+          delimiter,
+          deleteItemsNotPresent
+        )
         .pipe(
           map(result => ({
             items: result.items.map(
@@ -609,7 +592,6 @@ export class SouthDetailComponent {
                   scanModeName: item.scanMode?.name || null,
                   groupId: item.group?.id || null,
                   groupName: item.group?.standardSettings.name ?? null,
-                  syncWithGroup: item.syncWithGroup,
                   maxReadInterval: item.maxReadInterval,
                   readDelay: item.readDelay,
                   startTimeOffset: item.startTimeOffset,
@@ -987,7 +969,6 @@ export class SouthDetailComponent {
         scanModeName: null,
         groupId: item.group?.id || null,
         groupName: null,
-        syncWithGroup: item.syncWithGroup,
         maxReadInterval: item.maxReadInterval,
         readDelay: item.readDelay,
         startTimeOffset: item.startTimeOffset,

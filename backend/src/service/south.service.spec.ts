@@ -114,7 +114,7 @@ const buildGroupCommand = (
   }
 });
 
-/** Last value of a synced group, shared by all its items */
+/** Last value of a group, shared by all its items */
 const buildGroupCache = (groupId: string) => ({
   itemId: null,
   groupId,
@@ -126,8 +126,7 @@ const buildGroupCache = (groupId: string) => ({
 const leaveGroupCommand: SouthConnectorItemCommandDTO = {
   ...testData.south.itemCommand,
   groupId: null,
-  groupName: null,
-  syncWithGroup: false
+  groupName: null
 };
 
 const buildItemEntity = (overrides: Partial<SouthConnectorItemEntity<SouthItemSettings>>): SouthConnectorItemEntity<SouthItemSettings> => ({
@@ -138,7 +137,6 @@ const buildItemEntity = (overrides: Partial<SouthConnectorItemEntity<SouthItemSe
   scanMode: testData.scanMode.list[0],
   settings: {} as SouthItemSettings,
   group: null,
-  syncWithGroup: false,
   maxReadInterval: null,
   recoveryStrategy: null,
   emptyIntervalStrategy: null,
@@ -179,13 +177,18 @@ const buildImportedItem = (name: string, settings: Record<string, unknown>, over
   scanMode: toScanModeDTO(testData.scanMode.list[0], getUserInfo),
   settings,
   group: null,
-  maxReadInterval: 0,
-  startTimeOffset: 0,
-  endTimeOffset: 0,
-  readDelay: 0,
-  recoveryStrategy: 'oldest',
-  emptyIntervalStrategy: 'keep',
-  syncWithGroup: false,
+  maxReadInterval: null,
+  readDelay: null,
+  startTimeOffset: null,
+  endTimeOffset: null,
+  recoveryStrategy: null,
+  emptyIntervalStrategy: null,
+  cachingStrategy: null,
+  thresholdType: null,
+  threshold: null,
+  rangeLow: null,
+  rangeHigh: null,
+  maxCachingInterval: null,
   ...overrides
 });
 
@@ -1701,7 +1704,6 @@ describe('South Service', () => {
     const groupId = 'group-123';
     const groupedItem = {
       ...southConnector.items[0],
-      syncWithGroup: true,
       group: {
         id: groupId,
         name: 'My Group',
@@ -2032,12 +2034,12 @@ describe('South Service', () => {
     });
   });
 
-  describe('when an opcua item synced with a group is updated', () => {
-    // opcua (testData.south.list[2]) is NOT in SOUTH_SINGLE_ITEMS: a synced group there shares one
+  describe('when an opcua item of a group is updated', () => {
+    // opcua (testData.south.list[2]) is NOT in SOUTH_SINGLE_ITEMS: a group there shares one
     // cache row, so leaving it must seed the item's own row from that shared row.
     const southConnector = testData.south.list[2];
     const group = buildGroup({ southId: southConnector.id, readDelay: null });
-    const existingItem = { ...southConnector.items[0], group, syncWithGroup: true };
+    const existingItem = { ...southConnector.items[0], group };
 
     beforeEach(() => {
       southConnectorRepository.findSouthById.mock.mockImplementation(() => southConnector);
@@ -2064,22 +2066,35 @@ describe('South Service', () => {
       ]);
     });
 
-    it('should not touch the cache when an item moves from one synced group straight to another', async () => {
-      // Still consults a group cache afterward (just a different one) — nothing to carry over.
+    it('should give a group which has not tracked any instant the one of the former group of an item moving to it', async () => {
       const newGroup = buildGroup({ id: 'group2', name: 'Group 2', southId: southConnector.id, readDelay: null });
       southItemGroupRepository.findById.mock.mockImplementation(() => newGroup);
       // copySouthItemCommandToSouthItemEntity resolves command.groupId to an entity via the (mocked)
       // checkGroups() util — without this, southItemEntity.group would stay undefined.
       utilsExports.checkGroups.mock.mockImplementation(() => newGroup);
-
-      await service.updateItem(
-        southConnector.id,
-        existingItem.id,
-        { ...testData.south.itemCommand, groupId: newGroup.id, syncWithGroup: true },
-        'userTest'
+      const groupCache = buildGroupCache(group.id);
+      southCacheRepository.getGroupLastValue.mock.mockImplementation((_southId: string, groupId: string) =>
+        groupId === group.id ? groupCache : null
       );
 
-      assert.strictEqual(southCacheRepository.getGroupLastValue.mock.calls.length, 0);
+      await service.updateItem(southConnector.id, existingItem.id, { ...testData.south.itemCommand, groupId: newGroup.id }, 'userTest');
+
+      assert.strictEqual(southCacheRepository.saveItemLastValue.mock.calls.length, 0);
+      assert.deepStrictEqual(southCacheRepository.saveGroupLastValue.mock.calls[0].arguments, [
+        southConnector.id,
+        newGroup.id,
+        { queryTime: groupCache.queryTime, value: null, trackedInstant: groupCache.trackedInstant }
+      ]);
+    });
+
+    it('should keep the tracked instant of a group an item moves to', async () => {
+      const newGroup = buildGroup({ id: 'group2', name: 'Group 2', southId: southConnector.id, readDelay: null });
+      utilsExports.checkGroups.mock.mockImplementation(() => newGroup);
+      southCacheRepository.getGroupLastValue.mock.mockImplementation((_southId: string, groupId: string) => buildGroupCache(groupId));
+
+      await service.updateItem(southConnector.id, existingItem.id, { ...testData.south.itemCommand, groupId: newGroup.id }, 'userTest');
+
+      assert.strictEqual(southCacheRepository.saveGroupLastValue.mock.calls.length, 0);
       assert.strictEqual(southCacheRepository.saveItemLastValue.mock.calls.length, 0);
     });
 
@@ -2107,10 +2122,10 @@ describe('South Service', () => {
     });
   });
 
-  it('should not touch the cache when the connector cannot batch, even if the item leaves a synced group', async () => {
+  it('should not touch the cache when the connector cannot batch, even if the item leaves a group', async () => {
     // folder-scanner (testData.south.list[0], the default findSouthById() mock) is a
     // SOUTH_SINGLE_ITEMS connector: it never shared a group cache, so there is nothing to carry over.
-    const existingItem = { ...testData.south.list[0].items[0], group: buildGroup(), syncWithGroup: true };
+    const existingItem = { ...testData.south.list[0].items[0], group: buildGroup() };
     southConnectorRepository.findItemById.mock.mockImplementation(() => existingItem);
 
     await service.updateItem(testData.south.list[0].id, existingItem.id, { ...testData.south.itemCommand, groupId: null }, 'userTest');
@@ -2310,15 +2325,69 @@ describe('South Service', () => {
     });
   });
 
-  it('should use the recoveryStrategy provided in the CSV instead of the default', async () => {
+  it('should ignore the history and caching columns of a connector having none', async () => {
     utilsExports.parseCsvImport.mock.mockImplementation(() => [
-      folderScannerRow('itemWithRecoveryStrategy', { recoveryStrategy: 'newest' })
+      folderScannerRow('itemWithRecoveryStrategy', { recoveryStrategy: 'newest', maxReadInterval: '60', cachingStrategy: 'onChange' })
     ]);
 
     const result = await service.checkImportItems(testData.south.list[0].type, 'file content', ',', existingItemsOf(0));
 
     assert.strictEqual(result.errors.length, 0);
-    assert.strictEqual(result.items[0].recoveryStrategy, 'newest');
+    assert.strictEqual(result.items[0].recoveryStrategy, null);
+    assert.strictEqual(result.items[0].maxReadInterval, null);
+    assert.strictEqual(result.items[0].cachingStrategy, null);
+  });
+
+  it('should read the history and caching columns of a connector having them, an empty cell being null', async () => {
+    utilsExports.parseCsvImport.mock.mockImplementation(() => [
+      {
+        name: 'opcua item',
+        enabled: 'true',
+        scanMode: testData.scanMode.list[0].name,
+        recoveryStrategy: 'newest',
+        emptyIntervalStrategy: '',
+        maxReadInterval: '60',
+        readDelay: '',
+        startTimeOffset: '-1000',
+        cachingStrategy: 'threshold',
+        thresholdType: 'absolute',
+        threshold: '0.5',
+        maxCachingInterval: ''
+      }
+    ]);
+
+    const result = await service.checkImportItems('opcua', 'file content', ',', []);
+
+    assert.strictEqual(result.errors.length, 0);
+    const [item] = result.items;
+    assert.strictEqual(item.recoveryStrategy, 'newest');
+    assert.strictEqual(item.emptyIntervalStrategy, null);
+    assert.strictEqual(item.maxReadInterval, 60);
+    assert.strictEqual(item.readDelay, null);
+    assert.strictEqual(item.startTimeOffset, -1000);
+    assert.strictEqual(item.endTimeOffset, null);
+    assert.strictEqual(item.cachingStrategy, 'threshold');
+    assert.strictEqual(item.thresholdType, 'absolute');
+    assert.strictEqual(item.threshold, 0.5);
+    assert.strictEqual(item.maxCachingInterval, null);
+  });
+
+  it('should reject a row having a number column which is not a number, or a caching strategy its connector does not support', async () => {
+    utilsExports.parseCsvImport.mock.mockImplementation(() => [
+      { name: 'bad number', enabled: 'true', scanMode: testData.scanMode.list[0].name, maxCachingInterval: 'abc' },
+      { name: 'bad strategy', enabled: 'true', scanMode: testData.scanMode.list[0].name, cachingStrategy: 'threshold' }
+    ]);
+
+    const result = await service.checkImportItems('mqtt', 'file content', ',', []);
+
+    assert.strictEqual(result.items.length, 0);
+    assert.deepStrictEqual(
+      result.errors.map(error => error.error),
+      [
+        'Column "maxCachingInterval" of item "bad number" is not a number: "abc"',
+        'Caching strategy "threshold" is not supported by MQTT south items or groups'
+      ]
+    );
   });
 
   it('should properly check items with group name and no scan mode from CSV', async () => {
@@ -2337,6 +2406,48 @@ describe('South Service', () => {
       ],
       errors: []
     });
+  });
+
+  it('should reject a row of a group the import cannot create, without scan mode, when the groups of the connector are given', async () => {
+    utilsExports.parseCsvImport.mock.mockImplementation(() => [
+      folderScannerRow('inExistingGroup', { scanMode: '', group: 'Existing' }),
+      folderScannerRow('creatingNewGroup', { group: 'New' }),
+      folderScannerRow('inNewGroup', { scanMode: '', group: 'New' }),
+      folderScannerRow('inUnknownGroup', { scanMode: '', group: ' Unknown ' })
+    ]);
+
+    const result = await service.checkImportItems(testData.south.list[0].type, 'file content', ',', existingItemsOf(0), ['Existing']);
+
+    assert.deepStrictEqual(
+      result.items.map(item => item.name),
+      ['inExistingGroup', 'creatingNewGroup', 'inNewGroup']
+    );
+    assert.deepStrictEqual(
+      result.errors.map(error => error.error),
+      ['Group "Unknown" does not exist: give a scan mode to one of its items to create it']
+    );
+  });
+
+  it('should reject a row having a strategy column which is not one of its values', async () => {
+    utilsExports.parseCsvImport.mock.mockImplementation(() => [
+      { name: 'bad caching', enabled: 'true', scanMode: testData.scanMode.list[0].name, cachingStrategy: 'onchange' },
+      { name: 'bad threshold', enabled: 'true', scanMode: testData.scanMode.list[0].name, thresholdType: 'Absolute' },
+      { name: 'bad recovery', enabled: 'true', scanMode: testData.scanMode.list[0].name, recoveryStrategy: 'latest' },
+      { name: 'bad empty interval', enabled: 'true', scanMode: testData.scanMode.list[0].name, emptyIntervalStrategy: 'skip' }
+    ]);
+
+    const result = await service.checkImportItems('opcua', 'file content', ',', []);
+
+    assert.strictEqual(result.items.length, 0);
+    assert.deepStrictEqual(
+      result.errors.map(error => error.error),
+      [
+        'Column "cachingStrategy" of item "bad caching" must be one of allValues, onChange, threshold: "onchange"',
+        'Column "thresholdType" of item "bad threshold" must be one of absolute, percentage: "Absolute"',
+        'Column "recoveryStrategy" of item "bad recovery" must be one of oldest, newest: "latest"',
+        'Column "emptyIntervalStrategy" of item "bad empty interval" must be one of keep, advance: "skip"'
+      ]
+    );
   });
 
   it('should reject items with no scan mode and no group from CSV', async () => {
@@ -2372,7 +2483,6 @@ describe('South Service', () => {
 
   it('should import items with groupName and create group when it does not exist', async () => {
     const newGroup = buildGroup({ id: 'newGroupId', name: 'New Import Group' });
-    southItemGroupRepository.findByNameAndSouthId.mock.mockImplementation(() => null);
     utilsExports.checkGroups.mock.mockImplementation(() => newGroup);
     southItemGroupRepository.create.mock.mockImplementation(() => newGroup);
 
@@ -2382,10 +2492,6 @@ describe('South Service', () => {
       'userTest'
     );
 
-    assert.deepStrictEqual(southItemGroupRepository.findByNameAndSouthId.mock.calls[0].arguments, [
-      'New Import Group',
-      testData.south.list[0].id
-    ]);
     assert.strictEqual(southItemGroupRepository.create.mock.calls.length, 1);
     assert.strictEqual(southConnectorRepository.saveAllItems.mock.calls.length, 1);
     assert.deepStrictEqual(southConnectorRepository.saveAllItems.mock.calls[0].arguments[1][0].group, newGroup);
@@ -2407,7 +2513,6 @@ describe('South Service', () => {
       recoveryStrategy: 'oldest',
       emptyIntervalStrategy: 'keep'
     });
-    southItemGroupRepository.findByNameAndSouthId.mock.mockImplementation(() => null);
     southItemGroupRepository.create.mock.mockImplementation(() => newGroup);
 
     // Two items reference the same new group: only the first one's historian settings must be used
@@ -2455,8 +2560,7 @@ describe('South Service', () => {
   });
 
   it('should trim a group name with surrounding whitespace before creating and resolving the group', async () => {
-    const newGroup = buildGroup({ id: 'newGroupId' });
-    southItemGroupRepository.findByNameAndSouthId.mock.mockImplementation(() => null);
+    const newGroup = buildGroup({ id: 'newGroupId', name: 'Group1' });
     utilsExports.checkGroups.mock.mockImplementation(() => newGroup);
     southItemGroupRepository.create.mock.mockImplementation(() => newGroup);
 
@@ -2468,7 +2572,6 @@ describe('South Service', () => {
     );
 
     // The group must be looked up / created with the trimmed name
-    assert.strictEqual(southItemGroupRepository.findByNameAndSouthId.mock.calls[0].arguments[0], 'Group1');
     assert.strictEqual(southItemGroupRepository.create.mock.calls.length, 1);
     assert.strictEqual(southItemGroupRepository.create.mock.calls[0].arguments[0].name, 'Group1');
 
@@ -2483,7 +2586,6 @@ describe('South Service', () => {
   it('should import items with groupName and use existing group when it exists', async () => {
     const existingGroup = buildGroup({ id: 'existingGroupId', name: 'Existing Import Group' });
     southItemGroupRepository.findBySouthId.mock.mockImplementation(() => [existingGroup]);
-    southItemGroupRepository.findByNameAndSouthId.mock.mockImplementation(() => existingGroup);
 
     await service.importItems(
       testData.south.list[0].id,
@@ -2491,13 +2593,37 @@ describe('South Service', () => {
       'userTest'
     );
 
-    assert.deepStrictEqual(southItemGroupRepository.findByNameAndSouthId.mock.calls[0].arguments, [
-      'Existing Import Group',
-      testData.south.list[0].id
-    ]);
     assert.strictEqual(southItemGroupRepository.create.mock.calls.length, 0);
     assert.strictEqual(southConnectorRepository.saveAllItems.mock.calls.length, 1);
     assert.strictEqual(southConnectorRepository.saveAllItems.mock.calls[0].arguments[1][0].group, existingGroup);
+  });
+
+  it('should not create a group none of whose items has a scan mode', async () => {
+    await assert.rejects(
+      service.importItems(
+        testData.south.list[0].id,
+        [{ ...testData.south.itemCommand, groupName: 'New Import Group', groupId: null, scanModeId: null, scanModeName: null }],
+        'userTest'
+      ),
+      new OIBusValidationError('Group "New Import Group" does not exist: give a scan mode to one of its items to create it')
+    );
+    assert.strictEqual(southItemGroupRepository.create.mock.calls.length, 0);
+    assert.strictEqual(southConnectorRepository.saveAllItems.mock.calls.length, 0);
+  });
+
+  it('should not create a group when an item of the file is invalid', async () => {
+    await assert.rejects(
+      service.importItems(
+        testData.south.list[0].id,
+        [
+          { ...testData.south.itemCommand, groupName: 'New Import Group', groupId: null },
+          { ...testData.south.itemCommand, name: 'orphan', scanModeId: null, scanModeName: null, groupId: null, groupName: null }
+        ],
+        'userTest'
+      ),
+      new OIBusValidationError('Item "orphan" must have a scan mode or belong to a group')
+    );
+    assert.strictEqual(southItemGroupRepository.create.mock.calls.length, 0);
   });
 
   it('should retrieve secrets from south', () => {
@@ -2835,14 +2961,14 @@ describe('South Service', () => {
     });
 
     it("should carry over the group's tracked instant, but not its value, to every item that was synced with a deleted group", async () => {
-      // opcua (testData.south.list[2]) is NOT in SOUTH_SINGLE_ITEMS: a synced group there shares one
+      // opcua (testData.south.list[2]) is NOT in SOUTH_SINGLE_ITEMS: a group there shares one
       // cache row, so deleting it must seed each formerly-synced item's own row from that shared row.
       const southConnector = testData.south.list[2];
       southConnectorRepository.findSouthById.mock.mockImplementation(() => southConnector);
 
       const groupToDelete = buildGroup({ id: 'groupToDelete', name: 'Group To Delete', southId: southConnector.id });
-      const syncedItem = { ...southConnector.items[0], group: groupToDelete, syncWithGroup: true };
-      const unrelatedItem = { ...southConnector.items[1], group: null, syncWithGroup: false };
+      const syncedItem = { ...southConnector.items[0], group: groupToDelete };
+      const unrelatedItem = { ...southConnector.items[1], group: null };
       southItemGroupRepository.findById.mock.mockImplementation(() => groupToDelete);
       southConnectorRepository.findAllItemsForSouth.mock.mockImplementation(() => [syncedItem, unrelatedItem]);
       const groupCache = buildGroupCache(groupToDelete.id);
@@ -2888,10 +3014,17 @@ describe('South Service', () => {
       southItemGroupRepository.findById.mock.mockImplementation(() => buildGroup({ id: 'targetGroup', name: 'Target Group' }));
 
       const itemIds = [testData.south.list[0].items[0].id];
-      await service.moveItemsToGroup(testData.south.list[0].id, itemIds, 'targetGroup');
+      await service.moveItemsToGroup(testData.south.list[0].id, itemIds, 'targetGroup', 'userTest');
 
       assert.deepStrictEqual(southItemGroupRepository.findById.mock.calls[0].arguments, ['targetGroup']);
-      assert.deepStrictEqual(southConnectorRepository.moveItemsToGroup.mock.calls[0].arguments, [itemIds, 'targetGroup']);
+      const { items: _items, southId: _southId, ...targetGroup } = buildGroup({ id: 'targetGroup', name: 'Target Group' });
+      assert.deepStrictEqual(southConnectorRepository.moveItemsToGroup.mock.calls[0].arguments, [
+        testData.south.list[0].id,
+        itemIds,
+        targetGroup,
+        false,
+        'userTest'
+      ]);
       assert.strictEqual(oIAnalyticsMessageService.createFullConfigMessageIfNotPending.mock.calls.length, 1);
       assert.deepStrictEqual(engine.reloadSouthItems.mock.calls[0].arguments, [testData.south.list[0]]);
     });
@@ -2902,31 +3035,38 @@ describe('South Service', () => {
       );
 
       await assert.rejects(
-        async () => service.moveItemsToGroup(testData.south.list[0].id, [testData.south.list[0].items[0].id], 'groupFromOtherSouth'),
+        async () =>
+          service.moveItemsToGroup(testData.south.list[0].id, [testData.south.list[0].items[0].id], 'groupFromOtherSouth', 'userTest'),
         new NotFoundError(`South item group "groupFromOtherSouth" does not belong to south connector "${testData.south.list[0].id}"`)
       );
     });
 
     it('should remove items from groups when groupId is null', async () => {
       const itemIds = [testData.south.list[0].items[0].id];
-      await service.moveItemsToGroup(testData.south.list[0].id, itemIds, null);
+      await service.moveItemsToGroup(testData.south.list[0].id, itemIds, null, 'userTest');
 
-      assert.deepStrictEqual(southConnectorRepository.moveItemsToGroup.mock.calls[0].arguments, [itemIds, null]);
+      assert.deepStrictEqual(southConnectorRepository.moveItemsToGroup.mock.calls[0].arguments, [
+        testData.south.list[0].id,
+        itemIds,
+        null,
+        false,
+        'userTest'
+      ]);
       assert.deepStrictEqual(engine.reloadSouthItems.mock.calls[0].arguments, [testData.south.list[0]]);
     });
 
-    it("should carry over the group's tracked instant, but not its value, when items are moved out of a synced group to no group", async () => {
-      // opcua (testData.south.list[2]) is NOT in SOUTH_SINGLE_ITEMS: a synced group there shares one
+    it("should carry over the group's tracked instant, but not its value, when items are moved out of a group to no group", async () => {
+      // opcua (testData.south.list[2]) is NOT in SOUTH_SINGLE_ITEMS: a group there shares one
       // cache row, so moving items out of it must seed each item's own row from that shared row.
       const southConnector = testData.south.list[2];
       southConnectorRepository.findSouthById.mock.mockImplementation(() => southConnector);
       const group = buildGroup({ southId: southConnector.id });
-      const item = { ...southConnector.items[0], group, syncWithGroup: true };
+      const item = { ...southConnector.items[0], group };
       southConnectorRepository.findItemById.mock.mockImplementation(() => item);
       const groupCache = buildGroupCache(group.id);
       southCacheRepository.getGroupLastValue.mock.mockImplementation(() => groupCache);
 
-      await service.moveItemsToGroup(southConnector.id, [item.id], null);
+      await service.moveItemsToGroup(southConnector.id, [item.id], null, 'userTest');
 
       assert.deepStrictEqual(southCacheRepository.getGroupLastValue.mock.calls[0].arguments, [southConnector.id, group.id]);
       assert.deepStrictEqual(southCacheRepository.saveItemLastValue.mock.calls[0].arguments, [
@@ -2939,7 +3079,8 @@ describe('South Service', () => {
       southItemGroupRepository.findById.mock.mockImplementation(() => null);
 
       await assert.rejects(
-        async () => service.moveItemsToGroup(testData.south.list[0].id, [testData.south.list[0].items[0].id], 'nonExistentGroup'),
+        async () =>
+          service.moveItemsToGroup(testData.south.list[0].id, [testData.south.list[0].items[0].id], 'nonExistentGroup', 'userTest'),
         new NotFoundError('South item group "nonExistentGroup" not found')
       );
     });
@@ -2948,7 +3089,7 @@ describe('South Service', () => {
       southConnectorRepository.findItemById.mock.mockImplementation(() => null);
 
       await assert.rejects(
-        async () => service.moveItemsToGroup(testData.south.list[0].id, ['nonExistentItem'], null),
+        async () => service.moveItemsToGroup(testData.south.list[0].id, ['nonExistentItem'], null, 'userTest'),
         new NotFoundError('South item "nonExistentItem" not found')
       );
     });
@@ -3022,16 +3163,14 @@ describe('South Service', () => {
           assert.strictEqual(southItemEntity.enabled, testData.south.itemCommand.enabled);
         });
 
-        it('should set historian fields and syncWithGroup from command when provided', async () => {
+        it('should set historian fields from command when provided', async () => {
           const southItemEntity = await copyCommand({
-            syncWithGroup: true,
             maxReadInterval: 3600,
             readDelay: 200,
             startTimeOffset: 100,
             endTimeOffset: null
           });
 
-          assert.strictEqual(southItemEntity.syncWithGroup, true);
           assert.strictEqual(southItemEntity.maxReadInterval, 3600);
           assert.strictEqual(southItemEntity.readDelay, 200);
           assert.strictEqual(southItemEntity.startTimeOffset, 100);
@@ -3083,12 +3222,6 @@ describe('South Service', () => {
           await assert.rejects(() => copyCommand({ cachingStrategy: 'threshold' }, 'mqtt'), OIBusValidationError);
         });
 
-        it('should set syncWithGroup to false when command.syncWithGroup is explicitly false', async () => {
-          const southItemEntity = await copyCommand({ syncWithGroup: false });
-
-          assert.strictEqual(southItemEntity.syncWithGroup, false);
-        });
-
         it('should reject an enabled item with neither a scan mode nor a group', async () => {
           await assert.rejects(
             () => copyCommand({ name: 'Orphan Item', scanModeId: null, scanModeName: null, groupId: null, groupName: null }),
@@ -3114,12 +3247,6 @@ describe('South Service', () => {
 
           assert.strictEqual(southItemEntity.scanMode, null);
           assert.strictEqual(southItemEntity.startTimeOffset, null);
-        });
-
-        it('should default syncWithGroup to false when command.syncWithGroup is undefined', async () => {
-          const southItemEntity = await copyCommand({ syncWithGroup: undefined });
-
-          assert.strictEqual(southItemEntity.syncWithGroup, false);
         });
       });
     });

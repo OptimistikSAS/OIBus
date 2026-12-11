@@ -52,7 +52,6 @@ export const toSouthConnectorItemDTO = (
     createdAt: entity.createdAt,
     updatedAt: entity.updatedAt,
     group: entity.group ? toSouthItemGroupDTO(entity.group, getUserInfo) : null,
-    syncWithGroup: entity.syncWithGroup,
     maxReadInterval: entity.maxReadInterval,
     readDelay: entity.readDelay,
     startTimeOffset: entity.startTimeOffset,

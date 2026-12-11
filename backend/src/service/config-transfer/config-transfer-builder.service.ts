@@ -415,7 +415,6 @@ export default class ConfigTransferBuilderService {
             groupId: item.group?.id || null,
             groupName: null,
             settings: encryptionService.filterSecrets(item.settings, itemSettingsManifest),
-            syncWithGroup: item.syncWithGroup,
             maxReadInterval: item.maxReadInterval,
             readDelay: item.readDelay,
             startTimeOffset: item.startTimeOffset,
