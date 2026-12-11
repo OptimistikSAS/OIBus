@@ -47,7 +47,7 @@ const PAGE_SIZE = 50;
  * Using LEFT JOINs to resolve scan modes and groups in one round-trip.
  */
 const ITEM_JOIN_SELECT =
-  `SELECT si.id, si.name, si.description, si.enabled, si.scan_mode_id, si.settings, si.sync_with_group, ` +
+  `SELECT si.id, si.name, si.description, si.enabled, si.scan_mode_id, si.settings, ` +
   `si.max_read_interval, si.read_delay, si.start_time_offset, si.end_time_offset, si.recovery_strategy, si.empty_interval_strategy, ` +
   `si.caching_strategy, si.threshold_type, si.threshold, si.range_low, si.range_high, si.max_caching_interval, ` +
   `si.created_by_workflow_id, si.disabled_reason, ` +
@@ -65,6 +65,63 @@ const ITEM_JOIN_FROM =
   `LEFT JOIN ${GROUP_ITEMS_TABLE} gi ON si.id = gi.item_id ` +
   `LEFT JOIN ${SOUTH_ITEM_GROUPS_TABLE} g ON gi.group_id = g.id ` +
   `LEFT JOIN ${SCAN_MODE_TABLE} gsm ON g.scan_mode_id = gsm.id`;
+
+/** The columns of an item written when it is created or updated, in the order of `toItemColumnValues` */
+const ITEM_COLUMNS = [
+  'name',
+  'description',
+  'enabled',
+  'scan_mode_id',
+  'settings',
+  'max_read_interval',
+  'read_delay',
+  'start_time_offset',
+  'end_time_offset',
+  'recovery_strategy',
+  'empty_interval_strategy',
+  'caching_strategy',
+  'threshold_type',
+  'threshold',
+  'range_low',
+  'range_high',
+  'max_caching_interval'
+] as const;
+
+const INSERT_ITEM_QUERY =
+  `INSERT INTO ${SOUTH_ITEMS_TABLE} (id, connector_id, ${ITEM_COLUMNS.join(', ')}, created_by, updated_by, created_at, updated_at) ` +
+  `VALUES (?, ?, ${ITEM_COLUMNS.map(() => '?').join(', ')}, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
+
+const UPDATE_ITEM_QUERY =
+  `UPDATE ${SOUTH_ITEMS_TABLE} SET ${ITEM_COLUMNS.map(column => `${column} = ?`).join(', ')}, ` +
+  `updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?;`;
+
+/**
+ * The values of the columns of an item, in the order of `ITEM_COLUMNS`. An item of a group reads its data with the settings
+ * of the group (its history settings and its caching strategy): its own are not kept, and its scan mode is the one of the
+ * group (see `alignGroupItemScanModes`).
+ */
+function toItemColumnValues(item: SouthConnectorItemEntity<SouthItemSettings>): Array<string | number | null> {
+  const ownSetting = <T>(value: T | null | undefined): T | null => (item.group ? null : (value ?? null));
+  return [
+    item.name,
+    item.description ?? null,
+    +item.enabled,
+    item.scanMode?.id ?? null,
+    JSON.stringify(item.settings),
+    ownSetting(item.maxReadInterval),
+    ownSetting(item.readDelay),
+    ownSetting(item.startTimeOffset),
+    ownSetting(item.endTimeOffset),
+    ownSetting(item.recoveryStrategy),
+    ownSetting(item.emptyIntervalStrategy),
+    ownSetting(item.cachingStrategy),
+    item.thresholdType ?? null,
+    item.threshold ?? null,
+    item.rangeLow ?? null,
+    item.rangeHigh ?? null,
+    item.maxCachingInterval ?? null
+  ];
+}
 
 export default class SouthConnectorRepository {
   private groupRepository: SouthItemGroupRepository;
@@ -285,143 +342,53 @@ export default class SouthConnectorRepository {
           }
         }
 
-        const insert = this.database.prepare(
-          `INSERT INTO ${SOUTH_ITEMS_TABLE} (id, name, description, enabled, connector_id, scan_mode_id, settings, sync_with_group, max_read_interval, read_delay, start_time_offset, end_time_offset, recovery_strategy, empty_interval_strategy, caching_strategy, threshold_type, threshold, range_low, range_high, max_caching_interval, created_by, updated_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`
-        );
-        const update = this.database.prepare(
-          `UPDATE ${SOUTH_ITEMS_TABLE} SET name = ?, description = ?, enabled = ?, scan_mode_id = ?, settings = ?, sync_with_group = ?, max_read_interval = ?, read_delay = ?, start_time_offset = ?, end_time_offset = ?, recovery_strategy = ?, empty_interval_strategy = ?, caching_strategy = ?, threshold_type = ?, threshold = ?, range_low = ?, range_high = ?, max_caching_interval = ?, updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?;`
-        );
+        const insert = this.database.prepare(INSERT_ITEM_QUERY);
+        const update = this.database.prepare(UPDATE_ITEM_QUERY);
         const insertGroup = this.database.prepare(`INSERT INTO ${GROUP_ITEMS_TABLE} (group_id, item_id) VALUES (?, ?);`);
         const deleteGroups = this.database.prepare(`DELETE FROM ${GROUP_ITEMS_TABLE} WHERE item_id = ?;`);
         const existingItemsById = new Map(
           this.database
-            .prepare<
-              [string],
-              {
-                id: string;
-                name: string;
-                description: string | null;
-                enabled: number;
-                scan_mode_id: string | null;
-                settings: string;
-                sync_with_group: number;
-                max_read_interval: number | null;
-                read_delay: number | null;
-                start_time_offset: number | null;
-                end_time_offset: number | null;
-                recovery_strategy: string | null;
-                empty_interval_strategy: string | null;
-                caching_strategy: string | null;
-                threshold_type: string | null;
-                threshold: number | null;
-                range_low: number | null;
-                range_high: number | null;
-                max_caching_interval: number | null;
-              }
-            >(
-              `SELECT id, name, description, enabled, scan_mode_id, settings, sync_with_group, max_read_interval, read_delay, start_time_offset, end_time_offset, recovery_strategy, empty_interval_strategy, caching_strategy, threshold_type, threshold, range_low, range_high, max_caching_interval FROM ${SOUTH_ITEMS_TABLE} WHERE connector_id = ?;`
+            .prepare<[string], Record<string, string | number | null>>(
+              `SELECT id, ${ITEM_COLUMNS.join(', ')} FROM ${SOUTH_ITEMS_TABLE} WHERE connector_id = ?;`
             )
             .all(south.id)
-            .map(row => [row.id, row])
+            .map(row => [row.id as string, row])
         );
 
         for (const item of south.items) {
-          if (!item.id || !existingItemsById.has(item.id)) {
-            if (!item.id) {
-              item.id = generateRandomId(6);
-            }
-            insert.run(
-              item.id,
-              item.name,
-              item.description ?? null,
-              +item.enabled,
-              south.id,
-              item.scanMode?.id ?? null,
-              JSON.stringify(item.settings),
-              +item.syncWithGroup,
-              item.maxReadInterval ?? null,
-              item.readDelay ?? null,
-              item.startTimeOffset ?? null,
-              item.endTimeOffset ?? null,
-              item.recoveryStrategy ?? null,
-              item.emptyIntervalStrategy ?? null,
-              item.cachingStrategy ?? null,
-              item.thresholdType ?? null,
-              item.threshold ?? null,
-              item.rangeLow ?? null,
-              item.rangeHigh ?? null,
-              item.maxCachingInterval ?? null,
-              item.createdBy,
-              item.updatedBy
-            );
-            const created = this.findItemById(south.id, item.id);
-            this.auditService.record(
-              'south_item',
-              item.id,
-              'CREATE',
-              ...redactAuditSnapshots(null, created, entity => this.redactItem(entity, south.type)),
-              item.updatedBy
-            );
+          const isNew = !item.id || !existingItemsById.has(item.id);
+          if (!item.id) {
+            item.id = generateRandomId(6);
+          }
+          const values = toItemColumnValues(item);
+          let hasChanged = true;
+          if (isNew) {
+            insert.run(item.id, south.id, ...values, item.createdBy, item.updatedBy);
           } else {
-            const existing = existingItemsById.get(item.id);
-            const hasChanged =
-              !existing ||
-              existing.name !== item.name ||
-              existing.description !== (item.description ?? null) ||
-              existing.enabled !== +item.enabled ||
-              existing.scan_mode_id !== (item.scanMode?.id ?? null) ||
-              existing.settings !== JSON.stringify(item.settings) ||
-              existing.sync_with_group !== +item.syncWithGroup ||
-              existing.max_read_interval !== (item.maxReadInterval ?? null) ||
-              existing.read_delay !== (item.readDelay ?? null) ||
-              existing.start_time_offset !== (item.startTimeOffset ?? null) ||
-              existing.end_time_offset !== (item.endTimeOffset ?? null) ||
-              existing.recovery_strategy !== (item.recoveryStrategy ?? null) ||
-              existing.empty_interval_strategy !== (item.emptyIntervalStrategy ?? null) ||
-              existing.caching_strategy !== (item.cachingStrategy ?? null) ||
-              existing.threshold_type !== (item.thresholdType ?? null) ||
-              existing.threshold !== (item.threshold ?? null) ||
-              existing.range_low !== (item.rangeLow ?? null) ||
-              existing.range_high !== (item.rangeHigh ?? null) ||
-              existing.max_caching_interval !== (item.maxCachingInterval ?? null);
+            const existing = existingItemsById.get(item.id)!;
+            const groupChanged = (beforeItemsById.get(item.id)?.group?.id ?? null) !== (item.group?.id ?? null);
+            hasChanged = groupChanged || ITEM_COLUMNS.some((column, index) => existing[column] !== values[index]);
             if (hasChanged) {
-              update.run(
-                item.name,
-                item.description ?? null,
-                +item.enabled,
-                item.scanMode?.id ?? null,
-                JSON.stringify(item.settings),
-                +item.syncWithGroup,
-                item.maxReadInterval ?? null,
-                item.readDelay ?? null,
-                item.startTimeOffset ?? null,
-                item.endTimeOffset ?? null,
-                item.recoveryStrategy ?? null,
-                item.emptyIntervalStrategy ?? null,
-                item.cachingStrategy ?? null,
-                item.thresholdType ?? null,
-                item.threshold ?? null,
-                item.rangeLow ?? null,
-                item.rangeHigh ?? null,
-                item.maxCachingInterval ?? null,
-                item.updatedBy,
-                item.id
-              );
-              const after = this.findItemById(south.id, item.id);
-              this.auditService.record(
-                'south_item',
-                item.id,
-                'UPDATE',
-                ...redactAuditSnapshots(beforeItemsById.get(item.id) ?? null, after, entity => this.redactItem(entity, south.type)),
-                item.updatedBy
-              );
+              update.run(...values, item.updatedBy, item.id);
             }
           }
-          // Update groups
           deleteGroups.run(item.id);
           if (item.group) {
             insertGroup.run(item.group.id, item.id);
           }
+          if (!hasChanged) continue;
+
+          // recorded once the item is in its group, with the scan mode of the group
+          this.alignGroupItemScanModes(south.id, item.id);
+          this.auditService.record(
+            'south_item',
+            item.id,
+            isNew ? 'CREATE' : 'UPDATE',
+            ...redactAuditSnapshots(isNew ? null : (beforeItemsById.get(item.id) ?? null), this.findItemById(south.id, item.id), entity =>
+              this.redactItem(entity, south.type)
+            ),
+            item.updatedBy
+          );
         }
       } else {
         this.database
@@ -525,47 +492,88 @@ export default class SouthConnectorRepository {
   }
 
   /**
-   * Deletes a south item group. Items that belonged to it keep working afterwards: any of their own
-   * scan mode / history settings (overlap, max read interval, read delay) left empty is filled in with
-   * the value the item was inheriting from the group.
+   * Deletes a south item group. Its items keep reading their data as they did: they take the scan mode, history settings
+   * (when the connector has a history) and caching strategy of the group as their own.
    */
   deleteGroupAndUpdateItems(southId: string, group: SouthItemGroupEntity, applyHistorySettings: boolean, deletedBy: string): void {
     const items = this.findAllItemsForSouth(southId).filter(item => item.group?.id === group.id);
     const transaction = this.database.transaction(() => {
       for (const item of items) {
-        if (!item.scanMode) {
-          item.scanMode = group.scanMode;
-        }
-        if (applyHistorySettings) {
-          if (item.startTimeOffset == null) {
-            item.startTimeOffset = group.startTimeOffset;
-          }
-          if (item.endTimeOffset == null) {
-            item.endTimeOffset = group.endTimeOffset;
-          }
-          if (item.maxReadInterval == null) {
-            item.maxReadInterval = group.maxReadInterval;
-          }
-          if (item.readDelay == null) {
-            item.readDelay = group.readDelay;
-          }
-          if (item.recoveryStrategy == null) {
-            item.recoveryStrategy = group.recoveryStrategy;
-          }
-          if (item.emptyIntervalStrategy == null) {
-            item.emptyIntervalStrategy = group.emptyIntervalStrategy;
-          }
-          if (item.cachingStrategy == null) {
-            item.cachingStrategy = group.cachingStrategy;
-          }
-        }
-        item.syncWithGroup = false;
-        item.group = null;
-        this.saveItem(southId, item);
+        this.leaveGroup(southId, item, applyHistorySettings);
       }
       this.groupRepository.delete(group.id, deletedBy);
     });
     transaction();
+  }
+
+  /**
+   * Moves items into a group, where they read their data with its settings, or out of their group (`group` null), taking
+   * its settings as their own so that they keep reading their data as they did.
+   */
+  moveItemsToGroup(
+    southId: string,
+    itemIds: Array<string>,
+    group: SouthItemGroupEntityLight | null,
+    applyHistorySettings: boolean,
+    updatedBy: string
+  ): void {
+    const transaction = this.database.transaction(() => {
+      for (const itemId of itemIds) {
+        const item = this.findItemById(southId, itemId);
+        if (!item) {
+          throw new NotFoundError(`South item "${itemId}" not found`);
+        }
+        item.updatedBy = updatedBy;
+        if (group) {
+          // an item already in the group is left as it is
+          if (item.group?.id === group.id) continue;
+          item.group = group;
+          item.scanMode = group.scanMode;
+          this.saveItem(southId, item);
+        } else if (item.group) {
+          this.leaveGroup(southId, item, applyHistorySettings);
+        }
+      }
+    });
+    transaction();
+  }
+
+  /** Takes an item out of its group, the item taking the scan mode and settings of the group as its own */
+  private leaveGroup(southId: string, item: SouthConnectorItemEntity<SouthItemSettings>, applyHistorySettings: boolean): void {
+    const group = item.group!;
+    item.scanMode = group.scanMode;
+    if (applyHistorySettings) {
+      item.startTimeOffset = group.startTimeOffset;
+      item.endTimeOffset = group.endTimeOffset;
+      item.maxReadInterval = group.maxReadInterval;
+      item.readDelay = group.readDelay;
+      item.recoveryStrategy = group.recoveryStrategy;
+      item.emptyIntervalStrategy = group.emptyIntervalStrategy;
+    }
+    item.cachingStrategy = group.cachingStrategy;
+    item.group = null;
+    this.saveItem(southId, item);
+  }
+
+  /**
+   * Gives the items of a group the scan mode of their group. It is not the one they are scheduled with (the one of the group
+   * is), but it stays a real foreign key to `scan_modes`: a stale one would block deleting a scan mode nothing uses.
+   */
+  private alignGroupItemScanModes(southId: string, itemId?: string): void {
+    const groupScanMode = `(SELECT g.scan_mode_id FROM ${GROUP_ITEMS_TABLE} gi JOIN ${SOUTH_ITEM_GROUPS_TABLE} g ON g.id = gi.group_id WHERE gi.item_id = ${SOUTH_ITEMS_TABLE}.id)`;
+    const query =
+      `UPDATE ${SOUTH_ITEMS_TABLE} SET scan_mode_id = ${groupScanMode} ` +
+      `WHERE connector_id = ?${itemId ? ' AND id = ?' : ''} AND id IN (SELECT item_id FROM ${GROUP_ITEMS_TABLE}) ` +
+      `AND scan_mode_id IS NOT ${groupScanMode};`;
+    const params = itemId ? [southId, itemId] : [southId];
+    this.database.prepare(query).run(...params);
+  }
+
+  private findSouthType(southId: string): OIBusSouthType | undefined {
+    const result = this.database
+      .prepare<[string], { type: OIBusSouthType }>(`SELECT type FROM ${SOUTH_CONNECTORS_TABLE} WHERE id = ?;`)
+      .get(southId);
+    return result?.type;
   }
 
   listItems(
@@ -656,64 +664,14 @@ export default class SouthConnectorRepository {
   saveItem(southConnectorId: string, southItem: SouthConnectorItemEntity<SouthItemSettings>): void {
     const wasNew = !southItem.id;
     const before = wasNew ? null : this.findItemById(southConnectorId, southItem.id);
-    const southType = this.findSouthById(southConnectorId)?.type;
+    const southType = this.findSouthType(southConnectorId);
     if (!southItem.id) {
       southItem.id = generateRandomId(6);
-      const insertQuery =
-        `INSERT INTO ${SOUTH_ITEMS_TABLE} (id, name, description, enabled, connector_id, scan_mode_id, settings, sync_with_group, max_read_interval, read_delay, start_time_offset, end_time_offset, recovery_strategy, empty_interval_strategy, caching_strategy, threshold_type, threshold, range_low, range_high, max_caching_interval, created_by, updated_by, created_at, updated_at) ` +
-        `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
       this.database
-        .prepare(insertQuery)
-        .run(
-          southItem.id,
-          southItem.name,
-          southItem.description ?? null,
-          +southItem.enabled,
-          southConnectorId,
-          southItem.scanMode?.id ?? null,
-          JSON.stringify(southItem.settings),
-          +southItem.syncWithGroup,
-          southItem.maxReadInterval ?? null,
-          southItem.readDelay ?? null,
-          southItem.startTimeOffset ?? null,
-          southItem.endTimeOffset ?? null,
-          southItem.recoveryStrategy ?? null,
-          southItem.emptyIntervalStrategy ?? null,
-          southItem.cachingStrategy ?? null,
-          southItem.thresholdType ?? null,
-          southItem.threshold ?? null,
-          southItem.rangeLow ?? null,
-          southItem.rangeHigh ?? null,
-          southItem.maxCachingInterval ?? null,
-          southItem.createdBy,
-          southItem.updatedBy
-        );
+        .prepare(INSERT_ITEM_QUERY)
+        .run(southItem.id, southConnectorId, ...toItemColumnValues(southItem), southItem.createdBy, southItem.updatedBy);
     } else {
-      const query = `UPDATE ${SOUTH_ITEMS_TABLE} SET name = ?, description = ?, enabled = ?, scan_mode_id = ?, settings = ?, sync_with_group = ?, max_read_interval = ?, read_delay = ?, start_time_offset = ?, end_time_offset = ?, recovery_strategy = ?, empty_interval_strategy = ?, caching_strategy = ?, threshold_type = ?, threshold = ?, range_low = ?, range_high = ?, max_caching_interval = ?, updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?;`;
-      this.database
-        .prepare(query)
-        .run(
-          southItem.name,
-          southItem.description ?? null,
-          +southItem.enabled,
-          southItem.scanMode?.id ?? null,
-          JSON.stringify(southItem.settings),
-          +southItem.syncWithGroup,
-          southItem.maxReadInterval ?? null,
-          southItem.readDelay ?? null,
-          southItem.startTimeOffset ?? null,
-          southItem.endTimeOffset ?? null,
-          southItem.recoveryStrategy ?? null,
-          southItem.emptyIntervalStrategy ?? null,
-          southItem.cachingStrategy ?? null,
-          southItem.thresholdType ?? null,
-          southItem.threshold ?? null,
-          southItem.rangeLow ?? null,
-          southItem.rangeHigh ?? null,
-          southItem.maxCachingInterval ?? null,
-          southItem.updatedBy,
-          southItem.id
-        );
+      this.database.prepare(UPDATE_ITEM_QUERY).run(...toItemColumnValues(southItem), southItem.updatedBy, southItem.id);
     }
 
     this.database.prepare(`DELETE FROM ${GROUP_ITEMS_TABLE} WHERE item_id = ?;`).run(southItem.id);
@@ -721,6 +679,7 @@ export default class SouthConnectorRepository {
       const insertGroup = this.database.prepare(`INSERT INTO ${GROUP_ITEMS_TABLE} (group_id, item_id) VALUES (?, ?);`);
       insertGroup.run(southItem.group.id, southItem.id);
     }
+    this.alignGroupItemScanModes(southConnectorId, southItem.id);
 
     const after = this.findItemById(southConnectorId, southItem.id);
     this.auditService.record(
@@ -873,36 +832,6 @@ export default class SouthConnectorRepository {
     );
   }
 
-  moveItemsToGroup(itemIds: Array<string>, groupId: string | null): void {
-    const placeholders = itemIds.map(() => '?').join(', ');
-    const transaction = this.database.transaction(() => {
-      // Remove items from all groups (enforcing single-group behavior for "Move to")
-      this.database.prepare(`DELETE FROM ${GROUP_ITEMS_TABLE} WHERE item_id IN (${placeholders});`).run(...itemIds);
-
-      if (groupId && itemIds.length > 0) {
-        // Also align the items' own scan_mode_id with the target group's: it stops driving scheduling
-        // once sync_with_group is set (south-connector.ts prefers item.group.scanMode), but it remains
-        // a real FK to scan_modes, so leaving it stale would silently block deleting the old scan mode.
-        const group = this.groupRepository.findById(groupId);
-        if (!group) {
-          throw new Error(`South item group "${groupId}" not found`);
-        }
-        const insertGroup = this.database.prepare(`INSERT INTO ${GROUP_ITEMS_TABLE} (group_id, item_id) VALUES (?, ?);`);
-        const setSyncWithGroup = this.database.prepare(
-          `UPDATE ${SOUTH_ITEMS_TABLE} SET sync_with_group = 1, scan_mode_id = ? WHERE id = ?;`
-        );
-        for (const itemId of itemIds) {
-          insertGroup.run(groupId, itemId);
-          setSyncWithGroup.run(group.scanMode.id, itemId);
-        }
-      } else {
-        // When removing from group, reset sync_with_group to false
-        this.database.prepare(`UPDATE ${SOUTH_ITEMS_TABLE} SET sync_with_group = 0 WHERE id IN (${placeholders});`).run(...itemIds);
-      }
-    });
-    transaction();
-  }
-
   findScanModeForSouth(scanModeId: string): ScanMode {
     const query = `SELECT ${scanModeColumns()} FROM ${SCAN_MODE_TABLE} WHERE id = ?;`;
     const result = this.database.prepare(query).get(scanModeId) as Record<string, string>;
@@ -1007,21 +936,13 @@ export function toItemEntityFromJoinedRow(row: Record<string, string | number | 
     scanMode,
     settings: JSON.parse(row.settings as string) as SouthItemSettings,
     group,
-    syncWithGroup: Boolean(row.sync_with_group),
     maxReadInterval: row.max_read_interval !== null && row.max_read_interval !== undefined ? Number(row.max_read_interval) : null,
     readDelay: row.read_delay !== null && row.read_delay !== undefined ? Number(row.read_delay) : null,
     startTimeOffset: row.start_time_offset !== null && row.start_time_offset !== undefined ? Number(row.start_time_offset) : null,
     endTimeOffset: row.end_time_offset !== null && row.end_time_offset !== undefined ? Number(row.end_time_offset) : null,
     recoveryStrategy: (row.recovery_strategy as SouthHistoryRecoveryStrategy) || null,
     emptyIntervalStrategy: (row.empty_interval_strategy as SouthHistoryEmptyIntervalStrategy) || null,
-    // cachingStrategy falls back to the group's value when the item is synced with its group, mirroring
-    // the recovery_strategy / g_recovery_strategy group-prefixed column convention. The five params below
-    // (thresholdType, threshold, rangeLow, rangeHigh, maxCachingInterval) are item-only and have no
-    // group-prefixed counterpart, so they are mapped directly from the item's own row.
-    cachingStrategy:
-      row.sync_with_group && group
-        ? (row.caching_strategy as SouthCachingStrategy) || group.cachingStrategy
-        : (row.caching_strategy as SouthCachingStrategy) || null,
+    cachingStrategy: (row.caching_strategy as SouthCachingStrategy) || null,
     thresholdType: (row.threshold_type as SouthCachingThresholdType) || null,
     threshold: row.threshold !== null && row.threshold !== undefined ? Number(row.threshold) : null,
     rangeLow: row.range_low !== null && row.range_low !== undefined ? Number(row.range_low) : null,

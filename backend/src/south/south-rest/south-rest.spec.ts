@@ -65,7 +65,6 @@ const createItem = (overrides?: Partial<SouthRestItemSettings>): SouthConnectorI
   enabled: true,
   scanMode: testData.scanMode.list[0],
   group: null,
-  syncWithGroup: false,
   maxReadInterval: 900,
   readDelay: 5,
   startTimeOffset: 10,

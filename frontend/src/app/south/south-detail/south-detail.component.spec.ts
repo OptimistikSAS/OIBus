@@ -73,7 +73,7 @@ function buildItem(id: string, name: string, overrides: Partial<FolderScannerIte
 // "item b" is first, to check the sort
 const itemB = buildItem('itemB', 'item b', { createdAt: '2024-01-02T00:00:00.000Z' });
 const itemA = buildItem('itemA', 'item a', { enabled: false, scanMode: scanModes[1], createdAt: '2024-01-03T00:00:00.000Z' });
-const itemC = buildItem('itemC', 'item c', { group: groupA, syncWithGroup: true, createdAt: '2024-01-01T00:00:00.000Z' });
+const itemC = buildItem('itemC', 'item c', { group: groupA, createdAt: '2024-01-01T00:00:00.000Z' });
 
 const southConnector: SouthConnectorFolderScannerDTO = { ...baseSouth, groups: [groupA], items: [itemB, itemA, itemC] };
 
@@ -839,7 +839,7 @@ describe('SouthDetailComponent', () => {
       expect(importModal.prepare).toHaveBeenCalledWith(
         manifest,
         expect.arrayContaining(['name', 'enabled', 'scanMode']),
-        expect.arrayContaining(['group', 'recoveryStrategy', 'syncWithGroup']),
+        expect.arrayContaining(['description', 'group', 'recoveryStrategy']),
         [],
         false,
         true,
@@ -852,7 +852,14 @@ describe('SouthDetailComponent', () => {
       const checkFn = importModal.prepare.mock.lastCall![6];
       const file = new File([''], 'items.csv');
       const checked = await firstValueFrom(checkFn(file, ';', false));
-      expect(southConnectorService.checkImportItems).toHaveBeenCalledWith('folder-scanner', southConnector.items, file, ';', false);
+      expect(southConnectorService.checkImportItems).toHaveBeenCalledWith(
+        'folder-scanner',
+        southConnector.items,
+        [groupA.standardSettings.name],
+        file,
+        ';',
+        false
+      );
       expect(checked.items[0]).toEqual(
         expect.objectContaining({ id: 'itemC', scanModeId: itemC.scanMode!.id, groupId: 'groupA', groupName: 'Group A' })
       );

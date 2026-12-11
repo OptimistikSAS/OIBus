@@ -83,8 +83,11 @@ export interface SouthConnectorItemEntity<I extends SouthItemSettings> extends B
   enabled: boolean;
   scanMode: ScanMode | null;
   settings: I;
+  /**
+   * The group the item is read with, if any: the item then reads its data with the scan mode, history settings and
+   * caching strategy of the group, its own being null
+   */
   group: SouthItemGroupEntityLight | null;
-  syncWithGroup: boolean;
   maxReadInterval: number | null;
   readDelay: number | null;
   startTimeOffset: number | null;

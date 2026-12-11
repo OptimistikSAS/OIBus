@@ -112,7 +112,7 @@ the PI Data Archive is lost, the read in progress fails and the next read connec
 
 ## Group Settings {#group-settings}
 
-Items are organised into **groups**. Each group has its own schedule and the default throttling parameters for
+Items are organised into **groups**. Each group has its own schedule and the throttling parameters for
 reading historical data.
 
 | Setting       | Description                                             | Example Value |
@@ -122,8 +122,9 @@ reading historical data.
 
 <ThrottlingSettings />
 
-:::tip Overriding throttling per item
-To override the group throttling defaults for one item, turn off the **Sync with group** toggle in the item edit form.
+:::tip Reading an item with other throttling settings
+The items of a group always use its throttling settings. To read an item with other settings, put it in another group
+or in none.
 :::
 
 ## Item Settings {#item-configuration}

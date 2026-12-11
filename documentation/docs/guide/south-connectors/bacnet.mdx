@@ -25,7 +25,7 @@ over UDP, using the [@bacnet-js/client](https://github.com/bacnet-js/client) lib
 | **Router address**     | _(Shown with **Router (unicast)**)_ IP address (and optional port) of the BACnet router. | `192.168.1.20` |
 | **Broadcast address**  | _(Shown with **Broadcast Who-Is**)_ Broadcast address of the `Who-Is` sent to discover devices. Ignored when BBMD is enabled: the `Who-Is` then goes through the BBMD. | `255.255.255.255`  |
 | **Local interface**    | Optional. IP address of the local network card to bind the BACnet/IP socket to. Leave empty to use every network card (see [When to set the local interface](#when-to-set-the-local-interface)). | `192.168.1.50`     |
-| **Max parallel queries** | Maximum number of items (or synchronized groups) OIBus reads at the same time, up to `16`. Requests to a single device are still sent one at a time, so a higher value only speeds up items spread over several devices. | `1` |
+| **Max parallel queries** | Maximum number of items (or groups) OIBus reads at the same time, up to `16`. Requests to a single device are still sent one at a time, so a higher value only speeds up items spread over several devices. | `1` |
 
 :::tip Target device instead of broadcast
 

@@ -53,7 +53,7 @@ const createSouthServiceModuleMocks = () => ({
 });
 // Same objects for the whole file (the controller keeps them): their functions are replaced in beforeEach
 const southServiceModule = createSouthServiceModuleMocks();
-const utilsModule = { itemToFlattenedCSV: mock.fn(() => 'csv content') };
+const utilsModule = { ...nodeRequire('../../service/utils'), itemToFlattenedCSV: mock.fn(() => 'csv content') };
 let SouthConnectorController: typeof SouthConnectorControllerShape;
 
 before(() => {
@@ -1068,7 +1068,8 @@ describe('SouthConnectorController', () => {
       'false',
       itemsToImportFile,
       currentItemsFile,
-      mockRequest as CustomExpressRequest
+      mockRequest as CustomExpressRequest,
+      '["Group 1"]'
     );
 
     assert.strictEqual(readFileMock.mock.calls.length, 2);
@@ -1081,7 +1082,8 @@ describe('SouthConnectorController', () => {
       southType,
       csvContent,
       delimiter,
-      JSON.parse(jsonContent)
+      JSON.parse(jsonContent),
+      ['Group 1']
     ]);
     assert.deepStrictEqual(result, mockResult);
     assert.strictEqual(unlinkMock.mock.calls.length, 2);
@@ -1131,7 +1133,7 @@ describe('SouthConnectorController', () => {
 
     assert.strictEqual(readFileMock.mock.calls.length, 1);
     assert.strictEqual(southService.checkImportItems.mock.calls.length, 1);
-    assert.deepStrictEqual(southService.checkImportItems.mock.calls[0].arguments, [southType, csvContent, delimiter, []]);
+    assert.deepStrictEqual(southService.checkImportItems.mock.calls[0].arguments, [southType, csvContent, delimiter, [], null]);
     assert.deepStrictEqual(result, mockResult);
     assert.strictEqual(unlinkMock.mock.calls.length, 2);
   });
@@ -1354,7 +1356,7 @@ describe('SouthConnectorController', () => {
     await controller.moveItemsToGroup(southId, body, mockRequest as CustomExpressRequest);
 
     assert.strictEqual(southService.moveItemsToGroup.mock.calls.length, 1);
-    assert.deepStrictEqual(southService.moveItemsToGroup.mock.calls[0].arguments, [southId, body.itemIds, body.groupId]);
+    assert.deepStrictEqual(southService.moveItemsToGroup.mock.calls[0].arguments, [southId, body.itemIds, body.groupId, 'test']);
   });
 
   it('should remove items from groups when groupId is null', async () => {
@@ -1368,6 +1370,6 @@ describe('SouthConnectorController', () => {
     await controller.moveItemsToGroup(southId, body, mockRequest as CustomExpressRequest);
 
     assert.strictEqual(southService.moveItemsToGroup.mock.calls.length, 1);
-    assert.deepStrictEqual(southService.moveItemsToGroup.mock.calls[0].arguments, [southId, body.itemIds, null]);
+    assert.deepStrictEqual(southService.moveItemsToGroup.mock.calls[0].arguments, [southId, body.itemIds, null, 'test']);
   });
 });

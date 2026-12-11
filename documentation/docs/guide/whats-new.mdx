@@ -203,6 +203,11 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
 - **Check the field processing of your transformers**: the JavaScript expressions are converted to the operations doing
   the same, and an expression no operation can reproduce (e.g. `value.split('/').pop()`) is removed with a warning in
   the logs.
+- **Check the items of your South groups**: the **Sync with group** toggle is gone, and the items of a group always use
+  its schedule, history settings and caching strategy. On upgrade, the items that were in a group without being synced
+  with it stay in the group and take its settings (and, for the connectors reading the items of a group in one query,
+  share its tracked instant). To read an item with other settings, put it in another group or in none. The
+  `syncWithGroup` field and column are removed from the REST API, the item CSV files and the configuration exports.
 - **Install the drivers on the OIBus machine** for the OPC Classic, ODBC, OLE DB and PI South connectors, which no
   longer use the OIBus Agent (the agent settings are removed on upgrade).
 - **Select the user certificate of your OPC UA connectors**: the OPC UA connectors and history queries authenticating

@@ -72,7 +72,7 @@ class EditSouthItemModalComponentTester {
   readonly enabled = this.root.getByLabelText('Enabled');
   /** The Disabled choice of the status, by its label: its radio button is hidden behind it */
   readonly disable = this.root.getByCss('label[for="item-enabled-disabled"]');
-  readonly syncWithGroup = this.root.getByLabelText(/^Use the settings of the group/);
+  readonly groupSettingsInfo = this.root.getByCss('#group-settings-info');
   readonly maxReadInterval = this.root.getByLabelText('Max read interval');
   readonly readDelay = this.root.getByLabelText('Read delay');
   readonly startTimeOffset = this.root.getByLabelText('Start time offset');
@@ -233,7 +233,7 @@ describe('EditSouthItemModalComponent', () => {
     await expect.element(tester.scanMode).toHaveTextContent(scanModes[0].name);
     await expect.element(tester.enabled).toBeChecked();
     await expect.element(tester.groupToggle).toHaveTextContent('None');
-    await expect.element(tester.syncWithGroup).not.toBeInTheDocument();
+    await expect.element(tester.groupSettingsInfo).not.toBeInTheDocument();
   });
 
   test.each([
@@ -284,7 +284,6 @@ describe('EditSouthItemModalComponent', () => {
         scanModeName: scanModes[1].name,
         groupId: null,
         groupName: null,
-        syncWithGroup: false,
         maxReadInterval: 60,
         readDelay: 200,
         startTimeOffset: 0,
@@ -407,7 +406,7 @@ describe('EditSouthItemModalComponent', () => {
     });
 
     test('should sum up the settings of the group the item uses', async () => {
-      const item: SouthConnectorItemDTO = { ...savedItem1, group: groupA, syncWithGroup: true };
+      const item: SouthConnectorItemDTO = { ...savedItem1, group: groupA };
       const tester = await open('edit', { item, unfold: false });
 
       await expect.element(tester.advancedToggle).toHaveTextContent('Reading settingsSettings of the group GroupA');
@@ -472,7 +471,7 @@ describe('EditSouthItemModalComponent', () => {
   });
 
   describe('groups', () => {
-    test('should apply the selected group and sync the item with it', async () => {
+    test('should apply the selected group, whose settings apply to the item', async () => {
       const tester = await open('create');
       await tester.name.fill('new item');
 
@@ -481,7 +480,9 @@ describe('EditSouthItemModalComponent', () => {
       await expect.element(tester.groupToggle).toHaveTextContent('GroupA');
       await expect.element(tester.scanMode).not.toBeInTheDocument();
       await expect.element(tester.groupScanMode).toHaveTextContent(`Schedule ${scanModes[0].name} (from the group)`);
-      await expect.element(tester.syncWithGroup).toBeChecked();
+      await expect
+        .element(tester.groupSettingsInfo)
+        .toHaveTextContent('The settings of the group GroupA apply to its items: change them in the group.');
       await expect.element(tester.maxReadInterval).toBeDisabled();
       await expect.element(tester.maxReadInterval).toHaveValue(60);
       await expect.element(tester.readDelay).toHaveValue(10);
@@ -492,12 +493,11 @@ describe('EditSouthItemModalComponent', () => {
       await expect.element(tester.emptyIntervalStrategy).toHaveDisplayValue('Skip this period next time');
 
       await tester.save();
-      // synced with the group: the historian fields are inherited from it
+      // the historian fields are the group's
       expect(savedCommand()).toEqual(
         expect.objectContaining({
           groupId: 'group1',
           groupName: 'GroupA',
-          syncWithGroup: true,
           scanModeId: scanModes[0].id,
           maxReadInterval: null,
           readDelay: null,
@@ -532,69 +532,42 @@ describe('EditSouthItemModalComponent', () => {
       await expect.element(tester.emptyIntervalStrategy).toHaveDisplayValue('Query the same period again next time');
     });
 
-    test('should keep the item own historian values when it is not synced with its group', async () => {
+    test('should apply the settings and schedule of the group an item switches to', async () => {
       const tester = await open('create');
       await tester.name.fill('new item');
       await tester.selectGroup('GroupA');
 
-      await tester.syncWithGroup.click();
-      await expect.element(tester.maxReadInterval).toBeEnabled();
-      await tester.maxReadInterval.fill('120');
-      await tester.emptyIntervalStrategy.selectOptions('Query the same period again next time');
-      await tester.save();
-
-      expect(savedCommand()).toEqual(
-        expect.objectContaining({
-          groupId: 'group1',
-          syncWithGroup: false,
-          maxReadInterval: 120,
-          readDelay: 10,
-          emptyIntervalStrategy: 'keep'
-        })
-      );
-    });
-
-    test('should keep sync-with-group on when switching from one group to another', async () => {
-      const tester = await open('create');
-      await tester.selectGroup('GroupA');
-
       await tester.selectGroup('GroupB');
 
-      await expect.element(tester.syncWithGroup).toBeChecked();
+      await expect.element(tester.maxReadInterval).toBeDisabled();
       await expect.element(tester.maxReadInterval).toHaveValue(3600);
+      await tester.save();
+      expect(savedCommand()).toEqual(expect.objectContaining({ groupId: 'group2', scanModeId: scanModes[1].id, maxReadInterval: null }));
     });
 
-    test('should keep sync-with-group off when switching from one group to another, but apply its schedule', async () => {
+    test('should give the item the settings of its group as its own when the group is deselected', async () => {
       const tester = await open('create');
       await tester.name.fill('new item');
-      await tester.selectGroup('GroupA');
-      await tester.syncWithGroup.click();
-
-      await tester.selectGroup('GroupB');
-
-      await expect.element(tester.syncWithGroup).not.toBeChecked();
-      await tester.save();
-      expect(savedCommand()).toEqual(expect.objectContaining({ groupId: 'group2', syncWithGroup: false, scanModeId: scanModes[1].id }));
-    });
-
-    test('should turn sync-with-group off and restore the item own fields when the group is deselected', async () => {
-      const tester = await open('create');
       await tester.selectGroup('GroupA');
 
       await tester.selectGroup('None');
 
       await expect.element(tester.groupToggle).toHaveTextContent('None');
-      await expect.element(tester.syncWithGroup).not.toBeInTheDocument();
+      await expect.element(tester.groupSettingsInfo).not.toBeInTheDocument();
       await expect.element(tester.scanMode).toBeInTheDocument();
       await expect.element(tester.maxReadInterval).toBeEnabled();
+      await tester.save();
+      expect(savedCommand()).toEqual(
+        expect.objectContaining({ groupId: null, maxReadInterval: 60, readDelay: 10, recoveryStrategy: 'newest' })
+      );
     });
 
     test('should apply the group of an edited item', async () => {
-      const item: SouthConnectorItemDTO = { ...savedItem1, group: groupA, syncWithGroup: true };
+      const item: SouthConnectorItemDTO = { ...savedItem1, group: groupA };
       const tester = await open('edit', { item });
 
       await expect.element(tester.groupToggle).toHaveTextContent('GroupA');
-      await expect.element(tester.syncWithGroup).toBeChecked();
+      await expect.element(tester.groupSettingsInfo).toBeInTheDocument();
       await expect.element(tester.maxReadInterval).toBeDisabled();
       await expect.element(tester.maxReadInterval).toHaveValue(60);
     });
@@ -617,7 +590,7 @@ describe('EditSouthItemModalComponent', () => {
       );
       expect(groups.save).toHaveBeenCalledWith({ mode: 'create', group: command });
       await expect.element(tester.groupToggle).toHaveTextContent('GroupC');
-      await expect.element(tester.syncWithGroup).toBeChecked();
+      await expect.element(tester.groupSettingsInfo).toBeInTheDocument();
       await expect.element(tester.okButton).toBeInTheDocument();
     });
 
@@ -973,7 +946,6 @@ describe('EditSouthItemModalComponent', () => {
         ...testData.south.itemCommand,
         groupId: groupA.id,
         groupName: groupA.standardSettings.name,
-        syncWithGroup: true,
         scanModeId: scanModes[0].id,
         maxReadInterval: null,
         readDelay: null,
@@ -984,15 +956,13 @@ describe('EditSouthItemModalComponent', () => {
 
       await expect.element(tester.groupToggle).toHaveTextContent('GroupA');
       await expect.element(tester.groupScanMode).toHaveTextContent(`Schedule ${scanModes[0].name} (from the group)`);
-      await expect.element(tester.syncWithGroup).toBeChecked();
+      await expect.element(tester.groupSettingsInfo).toBeInTheDocument();
       await expect.element(tester.maxReadInterval).toBeDisabled();
       await expect.element(tester.maxReadInterval).toHaveValue(60);
 
       await tester.name.fill('next item');
       await tester.save();
-      expect(savedCommand()).toEqual(
-        expect.objectContaining({ groupId: 'group1', syncWithGroup: true, scanModeId: scanModes[0].id, maxReadInterval: null })
-      );
+      expect(savedCommand()).toEqual(expect.objectContaining({ groupId: 'group1', scanModeId: scanModes[0].id, maxReadInterval: null }));
     });
   });
 

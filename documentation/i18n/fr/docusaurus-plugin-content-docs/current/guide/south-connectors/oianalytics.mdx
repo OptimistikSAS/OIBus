@@ -55,22 +55,21 @@ lui-même en TLS et valide son certificat : voir [Proxy HTTPS](../advanced/oibus
 
 ## Paramètres de groupe {#group-settings}
 
-Les éléments peuvent être organisés en groupes. Chaque groupe définit un mode de scan de collecte partagé et des
-paramètres de limitation par défaut. Les éléments d'un même groupe sont toujours récupérés **un à la fois** en
-séquence — le groupe fournit simplement des valeurs par défaut communes que les éléments individuels peuvent
-surcharger.
+Les éléments peuvent être organisés en groupes. Chaque groupe définit un mode de scan de collecte et des
+paramètres de limitation partagés. Les éléments d'un même groupe sont toujours récupérés **un à la fois** en
+séquence — le groupe fournit simplement des paramètres communs à ses éléments.
 
-| Paramètre        | Description                                                                                                                                                                                                                                  | Exemple de valeur               |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| **Nom**          | Libellé unique du groupe au sein de ce connecteur.                                                                                                                                                                                           | `Group A`                       |
-| **Mode de scan** | Mode de scan utilisé pour collecter tous les éléments du groupe.                                                                                                                                                                             | `Every 1 min`                   |
-| **Limitation**   | Valeurs de limitation par défaut (Intervalle de lecture maximal, Délai de lecture, Décalage de l'heure de début, Décalage de l'heure de fin, Stratégie de récupération, Si aucune donnée n'est trouvée) héritées par les éléments du groupe. | `3600, 200, 0, 0, oldest, keep` |
+| Paramètre        | Description                                                                                                                                                                                                                             | Exemple de valeur               |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| **Nom**          | Libellé unique du groupe au sein de ce connecteur.                                                                                                                                                                                      | `Group A`                       |
+| **Mode de scan** | Mode de scan utilisé pour collecter tous les éléments du groupe.                                                                                                                                                                        | `Every 1 min`                   |
+| **Limitation**   | Valeurs de limitation (Intervalle de lecture maximal, Délai de lecture, Décalage de l'heure de début, Décalage de l'heure de fin, Stratégie de récupération, Si aucune donnée n'est trouvée) utilisées par tous les éléments du groupe. | `3600, 200, 0, 0, oldest, keep` |
 
 ## Paramètres d'élément {#item-settings}
 
-Chaque élément peut être configuré individuellement. Les éléments héritent de leur mode de scan et de leurs valeurs
-de limitation par défaut du groupe, mais chaque paramètre peut être remplacé au niveau de l'élément en désactivant
-**Synchroniser avec le groupe**.
+Chaque élément peut être configuré individuellement. Les éléments d'un groupe utilisent son mode de scan et ses
+paramètres de limitation : pour lire un élément avec d'autres paramètres, placez-le dans un autre groupe ou dans
+aucun.
 
 <ThrottlingSettings />
 

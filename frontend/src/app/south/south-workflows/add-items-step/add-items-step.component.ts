@@ -137,14 +137,12 @@ export class AddItemsStepComponent {
       this.groupStore()
         ?.list()
         .find(candidate => candidate.id === command.groupId) ?? null;
-    const syncWithGroup = !!group && command.syncWithGroup;
     const scanMode = group ? null : (this.scanModes().find(candidate => candidate.id === command.scanModeId) ?? null);
     return {
       ...command,
       description: command.description ?? null,
       groupId: group?.id ?? null,
       groupName: group?.standardSettings.name ?? null,
-      syncWithGroup,
       scanModeId: scanMode?.id ?? null,
       scanModeName: scanMode?.name ?? null
     };

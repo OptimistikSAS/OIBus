@@ -2211,6 +2211,36 @@ export function addFolderMaxSizes(caching: JsonObject | undefined): void {
   }
 }
 
+/** The settings of an item of a group which are the ones of the group (see `readItemsWithTheirGroup`) */
+export const GROUP_ITEM_SETTINGS = [
+  'maxReadInterval',
+  'readDelay',
+  'startTimeOffset',
+  'endTimeOffset',
+  'recoveryStrategy',
+  'emptyIntervalStrategy',
+  'cachingStrategy'
+];
+
+/**
+ * The items of a group are read with its scan mode, history settings and caching strategy, whether they synced with it or
+ * not: the flag is removed, and the settings of their own are emptied. Can be applied again to a configuration it has
+ * upgraded (exported by a 4.0.0 pre-release).
+ */
+export function readItemsWithTheirGroup(southSettings: JsonObject): void {
+  const groupScanModes = new Map(
+    asObjects(southSettings.groups).map(group => [group.id, (group.standardSettings as JsonObject | undefined)?.scanModeId])
+  );
+  for (const item of asObjects(southSettings.items)) {
+    delete item.syncWithGroup;
+    if (!item.groupId || !groupScanModes.has(item.groupId)) continue;
+    item.scanModeId = groupScanModes.get(item.groupId as string) ?? item.scanModeId;
+    for (const key of GROUP_ITEM_SETTINGS) {
+      item[key] = null;
+    }
+  }
+}
+
 export const upgrade: ConfigUpgrade = {
   version: '4.0.0',
   description:
@@ -2247,7 +2277,8 @@ export const upgrade: ConfigUpgrade = {
     'validate the certificate of the server of the REST, OIAnalytics, MQTT and PostgreSQL connectors with the standard ' +
     'validation, or against a certificate of the store, to select, for the ones which accepted any certificate; ' +
     'group the proxy settings of the REST, OIAnalytics, Amazon S3, Azure Blob and Azure Data Explorer connectors, validating ' +
-    'the certificate of an https:// proxy with the standard validation',
+    'the certificate of an https:// proxy with the standard validation; ' +
+    'read the items of a group with its scan mode, history settings and caching strategy, whether they synced with it or not',
   apply: config => {
     const catalog = transformerCatalog(config);
 
@@ -2344,6 +2375,8 @@ export const upgrade: ConfigUpgrade = {
         setMissing(group.historySettings as JsonObject, 'emptyIntervalStrategy', defaultEmptyIntervalStrategy);
       }
     });
+    // mirrors `v4.0.0_1` in the entity migrations
+    forEachSouth(config, null, south => readItemsWithTheirGroup(south.settings as JsonObject));
     forEachHistoryQueryItem(config, null, item => setMissing(item, 'description', null));
 
     for (const southType of RAW_RESAMPLING_SOUTH_TYPES) {

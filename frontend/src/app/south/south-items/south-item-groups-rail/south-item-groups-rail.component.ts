@@ -105,7 +105,7 @@ export class SouthItemGroupsRailComponent {
   }
 
   protected exportGroups() {
-    const blob = new Blob([groupsToCsv(this.groups().list(), this.allScanModes())], { type: 'text/csv' });
+    const blob = new Blob([groupsToCsv(this.groups().list(), this.allScanModes(), this.manifest())], { type: 'text/csv' });
     this.downloadService.downloadFile({ blob, name: `groups_${DateTime.now().toUTC().toFormat('yyyy_MM_dd_HH_mm_ss_SSS')}.csv` });
   }
 
@@ -117,7 +117,7 @@ export class SouthItemGroupsRailComponent {
     if (!file) {
       return;
     }
-    const { commands, errors } = parseGroupsCsv(await file.text(), this.groups().list(), this.allScanModes());
+    const { commands, errors } = parseGroupsCsv(await file.text(), this.groups().list(), this.allScanModes(), this.manifest());
     this.importErrors.set(errors);
     if (commands.length === 0) {
       return;

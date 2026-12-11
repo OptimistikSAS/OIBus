@@ -55,7 +55,6 @@ const buildItem = (
   settings: { query, trackingInstant: itemTrackingInstant },
   scanMode,
   group: null,
-  syncWithGroup: false,
   maxReadInterval: 3600,
   readDelay: 0,
   startTimeOffset: 0,

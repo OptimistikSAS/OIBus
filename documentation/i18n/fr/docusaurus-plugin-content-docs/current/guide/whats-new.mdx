@@ -195,6 +195,13 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
 - **Vérifiez le traitement des champs de vos transformateurs** : les expressions JavaScript sont converties en
   opérations équivalentes, et une expression qu'aucune opération ne peut reproduire (par exemple
   `value.split('/').pop()`) est supprimée avec un avertissement dans les logs.
+- **Vérifiez les éléments de vos groupes South** : le bouton **Synchroniser avec le groupe** disparaît, et les
+  éléments d'un groupe utilisent toujours sa planification, ses paramètres d'historique et sa stratégie de mise en
+  cache. Lors de la mise à niveau, les éléments qui étaient dans un groupe sans être synchronisés avec lui restent dans
+  le groupe et prennent ses paramètres (et, pour les connecteurs qui lisent les éléments d'un groupe en une seule
+  requête, partagent son instant suivi). Pour lire un élément avec d'autres paramètres, placez-le dans un autre groupe
+  ou dans aucun. Le champ et la colonne `syncWithGroup` sont retirés de l'API REST, des fichiers CSV des éléments et
+  des exports de configuration.
 - **Installez les pilotes sur la machine d'OIBus** pour les connecteurs South OPC Classic, ODBC, OLE DB et PI, qui
   n'utilisent plus l'agent OIBus (les paramètres de l'agent sont supprimés lors de la mise à niveau).
 - **Sélectionnez le certificat utilisateur de vos connecteurs OPC UA** : les connecteurs et requêtes d'historique OPC UA

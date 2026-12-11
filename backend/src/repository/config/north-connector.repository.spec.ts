@@ -120,7 +120,7 @@ describe('NorthConnectorRepository', () => {
   };
 
   /** Creates a group of the first south connector. */
-  const createGroup = (name: string) =>
+  const createGroup = (name: string, settings: Partial<Omit<SouthItemGroupEntity, 'id' | 'items'>> = {}) =>
     new SouthItemGroupRepository(database, createAuditServiceMock()).create(
       {
         name,
@@ -132,7 +132,8 @@ describe('NorthConnectorRepository', () => {
         readDelay: 0,
         recoveryStrategy: null,
         emptyIntervalStrategy: null,
-        cachingStrategy: null
+        cachingStrategy: null,
+        ...settings
       },
       'userTest'
     );
@@ -286,6 +287,21 @@ describe('NorthConnectorRepository', () => {
     assert.strictEqual(source.group?.id, group.id);
     assert.strictEqual(source.group?.name, group.name);
     assert.deepStrictEqual(source.items, []);
+  });
+
+  it('should read the whole group of a transformer on a group', () => {
+    const group = createGroup('Transformer Group With Settings', {
+      recoveryStrategy: 'newest',
+      emptyIntervalStrategy: 'advance',
+      cachingStrategy: 'onChange'
+    });
+    const newNorthConnector = saveNewNorth('north with transformer on a full group', transformerLink(southSource(group)));
+
+    const source = repository.findNorthById(newNorthConnector.id)!.transformers[0].source as SourceOriginSouth;
+
+    assert.strictEqual(source.group?.recoveryStrategy, 'newest');
+    assert.strictEqual(source.group?.emptyIntervalStrategy, 'advance');
+    assert.strictEqual(source.group?.cachingStrategy, 'onChange');
   });
 
   it('should remove all transformers for a north connector by transformer id', () => {

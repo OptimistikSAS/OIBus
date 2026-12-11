@@ -1336,11 +1336,11 @@ describe('EditWorkflowModalComponent', () => {
       expect(savedCommand().itemFieldMapping).toEqual({ 'settings.mode': '{{mode}}', 'settings.haMode.aggregate': 'average' });
     });
 
-    test('should never offer {{ }} for the schedule, recoveryStrategy and syncWithGroup fields', async () => {
+    test('should never offer {{ }} for the schedule and recoveryStrategy fields', async () => {
       const tester = create();
       await tester.selectGroup('Group 1');
 
-      for (const path of ['scanModeId', 'recoveryStrategy', 'syncWithGroup']) {
+      for (const path of ['scanModeId', 'recoveryStrategy']) {
         await expect
           .element(tester.mappingField(path).getByRole('option', { name: 'Use a {{ field }} expression...' }))
           .not.toBeInTheDocument();
@@ -1886,15 +1886,14 @@ describe('EditWorkflowModalComponent', () => {
       // the schedule is the one of the group: scanModeId is no longer mandatory, nor shown
       await expect.element(tester.mappingField('scanModeId')).not.toBeInTheDocument();
       await tester.save();
-      // as in the item modal, an item that gets a group follows it
-      expect(savedCommand().itemFieldMapping).toEqual({ name: '{{name}}', enabled: 'true', groupId: 'group1', syncWithGroup: 'true' });
+      expect(savedCommand().itemFieldMapping).toEqual({ name: '{{name}}', enabled: 'true', groupId: 'group1' });
 
       await tester.goToStep('items');
       await tester.selectGroup('None');
       await expect.element(tester.groupToggle).toHaveTextContent('None');
     });
 
-    test('should show the item-owned historian fields and hide syncWithGroup while the item is not mapped into a group', async () => {
+    test('should show the item-owned historian fields while the item is not mapped into a group', async () => {
       const tester = create();
 
       for (const path of [
@@ -1907,15 +1906,13 @@ describe('EditWorkflowModalComponent', () => {
       ]) {
         await expect.element(tester.mappingField(path)).toBeInTheDocument();
       }
-      await expect.element(tester.mappingField('syncWithGroup')).not.toBeInTheDocument();
     });
 
-    test('should follow the group by default, hiding the item-owned historian fields and the schedule', async () => {
+    test('should hide the item-owned historian fields and the schedule of an item mapped into a group, whose ones apply', async () => {
       const tester = create();
 
       await tester.selectGroup('Group 1');
 
-      await expect.element(tester.mappingField('syncWithGroup')).toHaveDisplayValue('Yes');
       for (const path of [
         'maxReadInterval',
         'readDelay',
@@ -1928,29 +1925,6 @@ describe('EditWorkflowModalComponent', () => {
         await expect.element(tester.mappingField(path)).not.toBeInTheDocument();
       }
       await expect.element(tester.root.getByCss('#group-scan-mode')).toMatchTextContent('(from the group)');
-    });
-
-    test('should show the item-owned historian fields once the item is not synced with its group', async () => {
-      const tester = create();
-      await tester.selectGroup('Group 1');
-
-      await tester.mappingField('syncWithGroup').selectOptions('No');
-
-      for (const path of [
-        'maxReadInterval',
-        'readDelay',
-        'startTimeOffset',
-        'endTimeOffset',
-        'recoveryStrategy',
-        'emptyIntervalStrategy'
-      ]) {
-        await expect.element(tester.mappingField(path)).toBeInTheDocument();
-      }
-      // the schedule is still the one of the group
-      await expect.element(tester.mappingField('scanModeId')).not.toBeInTheDocument();
-
-      await tester.mappingField('syncWithGroup').selectOptions('Yes');
-      await expect.element(tester.mappingField('maxReadInterval')).not.toBeInTheDocument();
     });
 
     test('should create a group through the groups of the page and map it', async () => {
@@ -2722,24 +2696,16 @@ describe('EditWorkflowModalComponent', () => {
         southConnectorService.discoverItems.mockReturnValue(of([]));
         const tester = explore();
         await addAsItems(tester);
-        await expect.element(tester.mappingField('syncWithGroup')).not.toBeInTheDocument();
         await expect.element(tester.mappingField('scanModeId')).toBeInTheDocument();
 
         await tester.selectGroup('Group 1');
 
         await expect.element(tester.mappingField('scanModeId')).not.toBeInTheDocument();
         await expect.element(tester.root.getByCss('#group-scan-mode')).toMatchTextContent('(from the group)');
-        await expect.element(tester.mappingField('syncWithGroup')).toHaveDisplayValue('Yes');
         await expect.element(tester.mappingField('maxReadInterval')).not.toBeInTheDocument();
         await expect.element(tester.mappingField('readDelay')).not.toBeInTheDocument();
 
-        // the item can have its own history settings in its group
-        await tester.mappingField('syncWithGroup').selectOptions('No');
-        await expect.element(tester.mappingField('maxReadInterval')).toBeInTheDocument();
-        await expect.element(tester.mappingField('scanModeId')).not.toBeInTheDocument();
-
         await tester.selectGroup('None');
-        await expect.element(tester.mappingField('syncWithGroup')).not.toBeInTheDocument();
         await expect.element(tester.mappingField('scanModeId')).toBeInTheDocument();
         await expect.element(tester.mappingField('maxReadInterval')).toBeInTheDocument();
       });
@@ -2941,7 +2907,6 @@ describe('EditWorkflowModalComponent', () => {
               ...scheduled('Reactor/b2', 'b.csv'),
               groupId: null,
               groupName: null,
-              syncWithGroup: false,
               scanModeId: scanModes[0].id,
               scanModeName: scanModes[0].name
             }
@@ -2978,9 +2943,7 @@ describe('EditWorkflowModalComponent', () => {
       });
 
       test('should have the items of a group follow its schedule', async () => {
-        southConnectorService.discoverItems.mockReturnValue(
-          of([{ ...discovered('Reactor/a', 'a.csv'), groupId: 'group1', syncWithGroup: true }])
-        );
+        southConnectorService.discoverItems.mockReturnValue(of([{ ...discovered('Reactor/a', 'a.csv'), groupId: 'group1' }]));
         const tester = explore();
         await addAsItems(tester);
         await tester.selectGroup('Group 1');
@@ -2993,31 +2956,11 @@ describe('EditWorkflowModalComponent', () => {
           exploreManifest.id,
           southSettings,
           expect.anything(),
-          { name: '{{name}}', enabled: 'true', groupId: 'group1', syncWithGroup: 'true' }
+          { name: '{{name}}', enabled: 'true', groupId: 'group1' }
         );
         expect(closedWith()).toEqual({
           kind: 'items',
-          commands: [
-            expect.objectContaining({ groupId: 'group1', groupName: 'Group 1', syncWithGroup: true, scanModeId: null, scanModeName: null })
-          ]
-        });
-      });
-
-      test('should give an item of a group its group schedule, even when it has its own history settings', async () => {
-        southConnectorService.discoverItems.mockReturnValue(
-          of([{ ...discovered('Reactor/a', 'a.csv'), groupId: 'group1', scanModeId: scanModes[0].id, syncWithGroup: false }])
-        );
-        const tester = explore();
-        await addAsItems(tester);
-        await tester.selectGroup('Group 1');
-        await tester.mappingField('syncWithGroup').selectOptions('No');
-        await expect.element(tester.discoveredItemNames).toHaveLength(1);
-
-        await tester.addItemsButton.click();
-
-        expect(closedWith()).toEqual({
-          kind: 'items',
-          commands: [expect.objectContaining({ groupId: 'group1', syncWithGroup: false, scanModeId: null, scanModeName: null })]
+          commands: [expect.objectContaining({ groupId: 'group1', groupName: 'Group 1', scanModeId: null, scanModeName: null })]
         });
       });
 

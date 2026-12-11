@@ -718,7 +718,7 @@ export class HistoryQueryController extends Controller {
 
       const southService = request.services.southService as SouthService;
       const itemSettingsSchema = southService.getManifest(southType).items.rootAttribute;
-      const csv = itemToFlattenedCSV(items, delimiter, itemSettingsSchema, true);
+      const csv = itemToFlattenedCSV(items, delimiter, itemSettingsSchema);
       request.res!.attachment('items.csv');
       request.res!.contentType('text/csv; charset=utf-8');
       request.res!.status(200).send(csv);
@@ -749,8 +749,7 @@ export class HistoryQueryController extends Controller {
           toHistoryQueryItemDTO(item, historyQuery.southType, id => request.services.userService.getUserInfo(id)) as HistoryQueryItemDTO
       ),
       command.delimiter,
-      itemSettingsSchema,
-      true
+      itemSettingsSchema
     );
     request.res!.attachment('items.csv');
     request.res!.contentType('text/csv; charset=utf-8');

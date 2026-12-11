@@ -81,7 +81,7 @@ les plateformes et avec une sécurité intégrée. Voir le [connecteur OPC UA](.
 ## Paramètres du groupe {#group-settings}
 
 Les éléments sont organisés en **groupes**. Chaque groupe définit un mode de scan partagé et, pour le mode HDA, les
-paramètres de limitation par défaut pour tous les éléments qu'il contient.
+paramètres de limitation pour tous les éléments qu'il contient.
 
 | Paramètre        | Description                                                   | Exemple de valeur |
 | ---------------- | ------------------------------------------------------------- | ----------------- |
@@ -90,9 +90,9 @@ paramètres de limitation par défaut pour tous les éléments qu'il contient.
 
 <ThrottlingSettings />
 
-:::tip Surcharger la limitation par élément
-Chaque élément peut surcharger les paramètres de limitation par défaut du groupe en désactivant le bouton **Synchroniser avec le groupe** dans le
-formulaire d'édition de l'élément.
+:::tip Lire un élément avec d'autres paramètres de limitation
+Les éléments d'un groupe utilisent toujours ses paramètres de limitation. Pour lire un élément avec d'autres
+paramètres, placez-le dans un autre groupe ou dans aucun.
 :::
 
 ## Paramètres des éléments {#item-settings}

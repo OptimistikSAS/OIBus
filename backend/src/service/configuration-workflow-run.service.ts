@@ -64,7 +64,6 @@ type ItemFieldKind = 'boolean' | 'number' | 'other';
 // here to match. groupId/recoveryStrategy/emptyIntervalStrategy are left out on purpose: they are already
 // string-shaped (an id, and enum values), so 'other' (the default) is correct for them.
 const HISTORIAN_ITEM_FIELD_KINDS: Record<string, ItemFieldKind> = {
-  syncWithGroup: 'boolean',
   maxReadInterval: 'number',
   readDelay: 'number',
   startTimeOffset: 'number',
@@ -514,13 +513,19 @@ function buildItemCommandBase(existingItem: SouthConnectorItemEntity<SouthItemSe
       scanModeName: null,
       groupId: existingItem.group?.id ?? null,
       groupName: null,
-      syncWithGroup: existingItem.syncWithGroup,
       maxReadInterval: existingItem.maxReadInterval,
       readDelay: existingItem.readDelay,
       startTimeOffset: existingItem.startTimeOffset,
       endTimeOffset: existingItem.endTimeOffset,
       recoveryStrategy: existingItem.recoveryStrategy,
-      emptyIntervalStrategy: existingItem.emptyIntervalStrategy
+      emptyIntervalStrategy: existingItem.emptyIntervalStrategy,
+      // kept as they are: a workflow does not map them
+      cachingStrategy: existingItem.cachingStrategy,
+      thresholdType: existingItem.thresholdType,
+      threshold: existingItem.threshold,
+      rangeLow: existingItem.rangeLow,
+      rangeHigh: existingItem.rangeHigh,
+      maxCachingInterval: existingItem.maxCachingInterval
     };
   }
   return {
@@ -533,7 +538,6 @@ function buildItemCommandBase(existingItem: SouthConnectorItemEntity<SouthItemSe
     scanModeName: null,
     groupId: null,
     groupName: null,
-    syncWithGroup: false,
     maxReadInterval: null,
     readDelay: null,
     startTimeOffset: null,

@@ -261,14 +261,7 @@ export class ItemFieldMappingFormComponent {
   }
 
   onSelectGroup(groupId: string | null) {
-    const grouped = !!this.values()['groupId'];
     this.setMappingValue('groupId', groupId ?? '');
-    // As in the item modal, an item that gets a group follows it, until the mapping says otherwise
-    if (!grouped && groupId) {
-      this.setMappingValue('syncWithGroup', 'true');
-    } else if (!groupId) {
-      this.setMappingValue('syncWithGroup', '');
-    }
   }
 
   /** Mirrors EditSouthItemModalComponent's own onAddGroup - creates the group through the groups of the page, then maps

@@ -58,7 +58,6 @@ const runningItem: SouthConnectorItemEntity<never> = {
   scanMode: null,
   settings: { nodeId: 'ns=1;s=Temperature' } as never,
   group: null,
-  syncWithGroup: false,
   maxReadInterval: null,
   readDelay: null,
   startTimeOffset: null,

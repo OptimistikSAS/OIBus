@@ -45,7 +45,7 @@ function seedMissingEntities(database: Database): void {
     'fixture',
     'fixtureGroup'
   );
-  southRepository.moveItemsToGroup([firstSouth.items[1].id], group.id);
+  southRepository.moveItemsToGroup(firstSouth.id, [firstSouth.items[1].id], group, true, 'fixture');
 
   const local = workflowRepository.create(
     {

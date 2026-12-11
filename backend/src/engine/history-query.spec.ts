@@ -34,7 +34,6 @@ const expectedSouthItems = configuration.items.map(item => ({
     updatedAt: ''
   },
   group: null,
-  syncWithGroup: false,
   maxReadInterval: 3600,
   readDelay: 200,
   startTimeOffset: null,

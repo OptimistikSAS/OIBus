@@ -434,10 +434,9 @@ export default class NorthConnectorRepository {
     const query =
       `SELECT t.id, t.type, t.input_type, t.output_type, t.function_name, t.name, t.description, t.custom_manifest, ` +
       `t.custom_code, t.language, t.timeout, t.max_input_size, t.created_by, t.updated_by, t.created_at, t.updated_at, nt.options, nt.source_type, ` +
-      `nt.source_api_data_source_id, nt.source_south_south_id, nt.source_south_group_id, sig.name as group_name, nt.id as ntId ` +
+      `nt.source_api_data_source_id, nt.source_south_south_id, nt.source_south_group_id, nt.id as ntId ` +
       `FROM ${NORTH_TRANSFORMERS_TABLE} nt ` +
       `JOIN ${TRANSFORMERS_TABLE} t ON nt.transformer_id = t.id ` +
-      `LEFT JOIN ${SOUTH_ITEM_GROUPS_TABLE} sig ON nt.source_south_group_id = sig.south_id ` +
       `WHERE nt.north_id = ?;`;
     const result = this.database.prepare(query).all(northId) as Array<Record<string, string>>;
     return result.map(element => ({
@@ -473,7 +472,7 @@ export default class NorthConnectorRepository {
   private findGroup(groupId: string): SouthItemGroupEntity {
     const query =
       `SELECT g.id, g.created_at, g.updated_at, g.created_by, g.updated_by, g.name, g.south_id, ` +
-      `g.scan_mode_id, g.start_time_offset, g.end_time_offset, g.max_read_interval, g.read_delay, ` +
+      `g.scan_mode_id, g.start_time_offset, g.end_time_offset, g.max_read_interval, g.read_delay, g.recovery_strategy, g.empty_interval_strategy, g.caching_strategy, ` +
       `${scanModeAliasedColumns('s', 'sm_')} ` +
       `FROM ${SOUTH_ITEM_GROUPS_TABLE} g JOIN ${SCAN_MODE_TABLE} s ON g.scan_mode_id = s.id WHERE g.id = ?;`;
     const result = this.database.prepare<[string], Record<string, string | number>>(query).get(groupId)!;
@@ -481,7 +480,7 @@ export default class NorthConnectorRepository {
   }
 
   findAllItemsForGroup(groupId: string): Array<Record<string, string>> {
-    const query = `SELECT si.id, si.name, si.created_by, si.updated_by, si.created_at, si.updated_at FROM ${GROUP_ITEMS_TABLE} gi JOIN ${SOUTH_ITEMS_TABLE} si ON si.id = gi.item_id  WHERE gi.group_id = ?;`;
+    const query = `SELECT si.id, si.name, si.enabled, si.created_by, si.updated_by, si.created_at, si.updated_at FROM ${GROUP_ITEMS_TABLE} gi JOIN ${SOUTH_ITEMS_TABLE} si ON si.id = gi.item_id  WHERE gi.group_id = ?;`;
     return this.database.prepare<[string], Record<string, string>>(query).all(groupId);
   }
 

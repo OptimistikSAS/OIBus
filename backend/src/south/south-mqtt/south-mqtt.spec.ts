@@ -53,7 +53,6 @@ const buildItem = (
   createdAt: '',
   updatedAt: '',
   group: null,
-  syncWithGroup: false,
   maxReadInterval: null,
   readDelay: null,
   startTimeOffset: null,

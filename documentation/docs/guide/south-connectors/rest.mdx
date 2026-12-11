@@ -63,21 +63,21 @@ The test body is only sent when the method is `POST` or `PUT`.
 
 ## Group Settings {#group-settings}
 
-Items can be organised into groups. Each group defines a shared collection schedule and default throttling
+Items can be organised into groups. Each group defines a shared collection schedule and throttling
 settings. Items in the same group are still fetched **one at a time** in sequence — the group simply
-provides common defaults that individual items can override.
+provides common settings to its items.
 
-| Setting        | Description                                                                                                                                                              | Example Value                   |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------- |
-| **Name**       | Unique label for the group within this connector.                                                                                                                        | `Group A`                       |
-| **Scan mode**  | Schedule used to collect all items in the group.                                                                                                                         | `Every 1 min`                   |
-| **Throttling** | Default throttling values (Max read interval, Read delay, Start time offset, End time offset, Recovery strategy, When no data is found) inherited by items in the group. | `3600, 200, 0, 0, oldest, keep` |
+| Setting        | Description                                                                                                                                                     | Example Value                   |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| **Name**       | Unique label for the group within this connector.                                                                                                               | `Group A`                       |
+| **Scan mode**  | Schedule used to collect all items in the group.                                                                                                                | `Every 1 min`                   |
+| **Throttling** | Throttling values (Max read interval, Read delay, Start time offset, End time offset, Recovery strategy, When no data is found) used by all items in the group. | `3600, 200, 0, 0, oldest, keep` |
 
 ## Item Settings {#item-settings}
 
-Each item targets a specific API endpoint and defines how to request and interpret the response. Items
-inherit their scan mode and throttling defaults from their group, but each setting can be overridden per
-item by disabling **Sync with group**.
+Each item targets a specific API endpoint and defines how to request and interpret the response. Items in a
+group use its scan mode and throttling settings: to read an item with other settings, put it in another group or
+in none.
 
 <ThrottlingSettings />
 

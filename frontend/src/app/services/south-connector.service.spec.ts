@@ -490,7 +490,7 @@ describe('SouthConnectorService', () => {
     const file = new File(['name;enabled'], 'items.csv');
     const response = { items: [item], errors: [{ item: { name: 'bad item' }, error: 'Invalid scan mode' }] };
 
-    const result = firstValueFrom(service.checkImportItems('folder-scanner', [item], file, ',', deleteItemsNotPresent));
+    const result = firstValueFrom(service.checkImportItems('folder-scanner', [item], ['Group 1'], file, ',', deleteItemsNotPresent));
 
     const request = http.expectOne({ method: 'POST', url: '/api/south/folder-scanner/items/import/check' });
     const body = formDataOf(request);
@@ -498,6 +498,7 @@ describe('SouthConnectorService', () => {
     await expect(jsonFileOf(body, 'currentItems')).resolves.toEqual({ name: 'currentItems.json', content: [item] });
     expect(body.get('delimiter')).toBe(',');
     expect(body.get('deleteItemsNotPresent')).toBe(expected);
+    expect(body.get('groupNames')).toBe('["Group 1"]');
     request.flush(response);
 
     await expect(result).resolves.toEqual(response);

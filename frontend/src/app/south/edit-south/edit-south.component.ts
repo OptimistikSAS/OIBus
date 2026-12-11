@@ -28,7 +28,6 @@ import {
   SouthConnectorLightDTO,
   SouthItemGroupCommandDTO
 } from '@oibus/shared/api/south-connector.model';
-import { OIBusObjectAttribute } from '@oibus/shared/connector/form.model';
 import { OIBusSouthType, SouthConnectorManifest, SouthType } from '@oibus/shared/connector/south-manifest.model';
 
 import { CertificateService } from '../../services/certificate.service';
@@ -79,6 +78,7 @@ import {
   SouthItemGroupSelection,
   SouthItemGroupsRailComponent
 } from '../south-items/south-item-groups-rail/south-item-groups-rail.component';
+import { getSouthItemCsvHeaders } from '../south-items/south-item-summary';
 import { openExploreWizard } from '../south-workflows/edit-workflow-modal/edit-workflow-modal.component';
 import ManageWorkflowsModalComponent, {
   ExploreAndSyncResult
@@ -386,7 +386,6 @@ export class EditSouthComponent implements DismissibleEditor {
                     scanModeName: item.scanMode?.name || null,
                     groupId: item.group ? (groupIdMap.get(item.group.id) ?? item.group.id) : null,
                     groupName: item.group?.standardSettings.name || null,
-                    syncWithGroup: item.syncWithGroup,
                     maxReadInterval: item.maxReadInterval,
                     readDelay: item.readDelay,
                     startTimeOffset: item.startTimeOffset,
@@ -796,62 +795,49 @@ export class EditSouthComponent implements DismissibleEditor {
 
   importItems() {
     const modal = this.modalService.open(ImportSouthItemsModalComponent, { size: 'xl', backdrop: 'static' });
-    const expectedHeaders = ['name', 'enabled', 'scanMode'];
-    const optionalHeaders: Array<string> = [
-      'description',
-      'group',
-      'maxReadInterval',
-      'readDelay',
-      'startTimeOffset',
-      'endTimeOffset',
-      'recoveryStrategy',
-      'emptyIntervalStrategy',
-      'syncWithGroup'
-    ];
-    const settingsAttribute = this.manifest()!.items.rootAttribute.attributes.find(
-      attribute => attribute.key === 'settings'
-    )! as OIBusObjectAttribute;
-    settingsAttribute.attributes.forEach(setting => {
-      if (settingsAttribute.enablingConditions.find(element => element.targetPathFromRoot === setting.key)) {
-        optionalHeaders.push(`settings_${setting.key}`);
-      } else {
-        expectedHeaders.push(`settings_${setting.key}`);
-      }
-    });
+    const { expected: expectedHeaders, optional: optionalHeaders } = getSouthItemCsvHeaders(this.manifest()!);
 
     const checkFn = (file: File, delimiter: string, deleteItemsNotPresent: boolean) =>
-      this.southConnectorService.checkImportItems(this.manifest()!.id, this.inMemoryItems(), file, delimiter, deleteItemsNotPresent).pipe(
-        map(result => ({
-          items: result.items.map(
-            item =>
-              ({
-                id: item.id,
-                name: item.name,
-                description: item.description,
-                enabled: item.enabled,
-                settings: item.settings,
-                scanModeId: item.scanMode?.id || null,
-                scanModeName: item.scanMode?.name || null,
-                groupId: item.group?.id || null,
-                groupName: item.group?.standardSettings.name ?? null,
-                syncWithGroup: item.syncWithGroup,
-                maxReadInterval: item.maxReadInterval,
-                readDelay: item.readDelay,
-                startTimeOffset: item.startTimeOffset,
-                endTimeOffset: item.endTimeOffset,
-                recoveryStrategy: item.recoveryStrategy,
-                emptyIntervalStrategy: item.emptyIntervalStrategy,
-                cachingStrategy: item.cachingStrategy,
-                thresholdType: item.thresholdType,
-                threshold: item.threshold,
-                rangeLow: item.rangeLow,
-                rangeHigh: item.rangeHigh,
-                maxCachingInterval: item.maxCachingInterval
-              }) as SouthConnectorItemCommandDTO
-          ),
-          errors: result.errors
-        }))
-      );
+      this.southConnectorService
+        .checkImportItems(
+          this.manifest()!.id,
+          this.inMemoryItems(),
+          this.inMemoryGroups().map(group => group.standardSettings.name),
+          file,
+          delimiter,
+          deleteItemsNotPresent
+        )
+        .pipe(
+          map(result => ({
+            items: result.items.map(
+              item =>
+                ({
+                  id: item.id,
+                  name: item.name,
+                  description: item.description,
+                  enabled: item.enabled,
+                  settings: item.settings,
+                  scanModeId: item.scanMode?.id || null,
+                  scanModeName: item.scanMode?.name || null,
+                  groupId: item.group?.id || null,
+                  groupName: item.group?.standardSettings.name ?? null,
+                  maxReadInterval: item.maxReadInterval,
+                  readDelay: item.readDelay,
+                  startTimeOffset: item.startTimeOffset,
+                  endTimeOffset: item.endTimeOffset,
+                  recoveryStrategy: item.recoveryStrategy,
+                  emptyIntervalStrategy: item.emptyIntervalStrategy,
+                  cachingStrategy: item.cachingStrategy,
+                  thresholdType: item.thresholdType,
+                  threshold: item.threshold,
+                  rangeLow: item.rangeLow,
+                  rangeHigh: item.rangeHigh,
+                  maxCachingInterval: item.maxCachingInterval
+                }) as SouthConnectorItemCommandDTO
+            ),
+            errors: result.errors
+          }))
+        );
 
     if (this.manifest()!.id === 'mqtt') {
       modal.componentInstance.prepare(
@@ -910,7 +896,6 @@ export class EditSouthComponent implements DismissibleEditor {
                 ...item,
                 groupId: null,
                 groupName: null,
-                syncWithGroup: false,
                 scanModeId: item.scanModeId ?? groupScanModeId ?? null,
                 // the name is displayed in the item list
                 scanModeName: item.scanModeId
@@ -929,7 +914,8 @@ export class EditSouthComponent implements DismissibleEditor {
                   : item.recoveryStrategy,
                 emptyIntervalStrategy: applyHistorySettings
                   ? (item.emptyIntervalStrategy ?? group.historySettings.emptyIntervalStrategy)
-                  : item.emptyIntervalStrategy
+                  : item.emptyIntervalStrategy,
+                cachingStrategy: item.cachingStrategy ?? group.historySettings.cachingStrategy
               };
             })
           );
@@ -941,7 +927,7 @@ export class EditSouthComponent implements DismissibleEditor {
               if (workflow.itemFieldMapping?.['groupId'] !== group.id) {
                 return workflow;
               }
-              const { groupId: _groupId, syncWithGroup: _syncWithGroup, ...itemFieldMapping } = workflow.itemFieldMapping;
+              const { groupId: _groupId, ...itemFieldMapping } = workflow.itemFieldMapping;
               return { ...workflow, itemFieldMapping };
             })
           );
@@ -1192,7 +1178,7 @@ export class EditSouthComponent implements DismissibleEditor {
 
   /**
    * Returns the scan mode name that is effectively active for the item.
-   * - Item in a group and synced → group's scan mode.
+   * - Item in a group → group's scan mode.
    * - Otherwise (no group) → item's own scan mode.
    */
   getEffectiveScanModeName(item: SouthConnectorItemCommandDTO): string {

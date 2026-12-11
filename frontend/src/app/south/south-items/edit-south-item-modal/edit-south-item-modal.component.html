@@ -103,22 +103,11 @@
               }
             </button>
             <div id="advanced-settings" [hidden]="!advancedOpen()">
-              <!-- The settings of the group, until the item takes its own ones -->
-              @if (groupId() !== null) {
-                <div class="form-group">
-                  <div class="form-check">
-                    <input
-                      formControlName="syncWithGroup"
-                      id="sync-with-group"
-                      type="checkbox"
-                      class="form-check-input"
-                      (change)="onSyncWithGroupChange()"
-                    />
-                    <label class="form-check-label" for="sync-with-group">{{
-                      'south.edit-item-modal.use-group-settings' | translate: { group: selectedGroupName() }
-                    }}</label>
-                  </div>
-                </div>
+              <!-- The settings of the group apply to the items in it -->
+              @if (selectedGroupName(); as groupName) {
+                <p class="form-text" id="group-settings-info">
+                  {{ 'south.edit-item-modal.group-settings-info' | translate: { group: groupName } }}
+                </p>
               }
               @if (hasHistorianCapabilities()) {
                 <div class="row">

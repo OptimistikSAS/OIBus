@@ -69,7 +69,7 @@ function buildItem(id: string, name: string, overrides: Partial<FolderScannerIte
 // "item b" is first, to check the sort
 const itemB = buildItem('itemB', 'item b');
 const itemA = buildItem('itemA', 'item a', { enabled: false, scanMode: scanModes[1] });
-const itemC = buildItem('itemC', 'item c', { group: groupA, syncWithGroup: true, scanMode: null, maxReadInterval: null });
+const itemC = buildItem('itemC', 'item c', { group: groupA, scanMode: null, maxReadInterval: null });
 const southConnector: SouthConnectorFolderScannerDTO = { ...baseSouth, groups: [groupA], items: [itemB, itemA, itemC] };
 
 /** The command of an item, as edited in memory. */
@@ -84,7 +84,6 @@ function toItemCommand(item: FolderScannerItem, groupId: string | null = item.gr
     scanModeName: item.scanMode?.name || null,
     groupId,
     groupName: item.group?.standardSettings.name || null,
-    syncWithGroup: item.syncWithGroup,
     maxReadInterval: item.maxReadInterval,
     readDelay: item.readDelay,
     startTimeOffset: item.startTimeOffset,
@@ -998,7 +997,7 @@ describe('EditSouthComponent', () => {
       expect(importModal.prepare).toHaveBeenCalledWith(
         manifest,
         expect.arrayContaining(['name', 'enabled', 'scanMode']),
-        expect.arrayContaining(['group', 'recoveryStrategy', 'syncWithGroup']),
+        expect.arrayContaining(['description', 'group', 'recoveryStrategy']),
         [],
         false,
         true,
@@ -1009,7 +1008,14 @@ describe('EditSouthComponent', () => {
       const checkFn = importModal.prepare.mock.lastCall![6];
       const file = new File([''], 'items.csv');
       const checked = await firstValueFrom(checkFn(file, ';', true));
-      expect(southConnectorService.checkImportItems).toHaveBeenCalledWith('folder-scanner', expect.any(Array), file, ';', true);
+      expect(southConnectorService.checkImportItems).toHaveBeenCalledWith(
+        'folder-scanner',
+        expect.any(Array),
+        expect.any(Array),
+        file,
+        ';',
+        true
+      );
       expect(checked.items).toEqual([toItemCommand(itemC)]);
     });
 
@@ -1192,7 +1198,7 @@ describe('EditSouthComponent', () => {
     test('should delete a group, unassigning its items and unmapping it from the workflows', async () => {
       configurationWorkflowService.list.mockReturnValue(
         of([
-          buildWorkflow('workflow1', 'Alpha', { itemFieldMapping: { name: '{{name}}', groupId: 'groupA', syncWithGroup: 'true' } }),
+          buildWorkflow('workflow1', 'Alpha', { itemFieldMapping: { name: '{{name}}', groupId: 'groupA' } }),
           buildWorkflow('workflow2', 'Beta', { itemFieldMapping: { name: '{{name}}', groupId: 'otherGroup' } })
         ])
       );
@@ -1221,7 +1227,6 @@ describe('EditSouthComponent', () => {
         ...itemCommands[2],
         groupId: null,
         groupName: null,
-        syncWithGroup: false,
         // inherited from the deleted group
         scanModeId: scanModes[1].id,
         scanModeName: scanModes[1].name,
@@ -1231,28 +1236,6 @@ describe('EditSouthComponent', () => {
         emptyIntervalStrategy: 'keep'
       });
       expect(command.configurationWorkflows[0].itemFieldMapping).toEqual({ name: '{{name}}' });
-    });
-
-    test('should keep the own scan mode and history settings of the items of a deleted group', async () => {
-      const ownItem = buildItem('itemC', 'item c', {
-        group: groupA,
-        syncWithGroup: false,
-        scanMode: scanModes[0],
-        maxReadInterval: 60,
-        readDelay: 50,
-        startTimeOffset: 10,
-        endTimeOffset: 20,
-        recoveryStrategy: 'newest',
-        emptyIntervalStrategy: 'advance'
-      });
-      southConnectorService.findById.mockReturnValue(of({ ...southConnector, items: [ownItem] }));
-      const tester = await createTester('edit', 'items');
-      const groupModal = await openGroupModal(tester, null, 'Group A');
-
-      await firstValueFrom(groupModal.deleteGroup!());
-
-      const [item] = (await lastSavedCommand(tester)).items;
-      expect(item).toEqual({ ...toItemCommand(ownItem), groupId: null, groupName: null, syncWithGroup: false });
     });
 
     test('should manage the workflows in memory, against the unsaved settings', async () => {

@@ -31,7 +31,6 @@ const buildItem = (
   settings: { tagName },
   scanMode: testData.scanMode.list[0],
   group: null,
-  syncWithGroup: false,
   maxReadInterval: null,
   readDelay: null,
   startTimeOffset: null,

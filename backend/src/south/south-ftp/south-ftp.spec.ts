@@ -38,7 +38,6 @@ const buildItem = (id: string, settings: Partial<SouthFTPItemSettings>): SouthCo
   },
   scanMode: testData.scanMode.list[0],
   group: null,
-  syncWithGroup: false,
   maxReadInterval: null,
   readDelay: null,
   startTimeOffset: null,

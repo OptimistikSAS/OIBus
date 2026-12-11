@@ -13,6 +13,7 @@ import {
   FILE_AS_IS_OPTIONS,
   getCertificationAuthorityFile,
   keepsResolvedTransformer,
+  readItemsWithTheirGroup,
   toAllowedAddresses,
   toCertificatePurposes,
   toCertificateValidation,
@@ -69,10 +70,15 @@ const jsonFileOptions = {
 };
 
 describe('4.0.0 config upgrade', () => {
-  it('leaves a configuration already in the 4.0.0 shape untouched, as exported by a 4.0.0 pre-release', () => {
+  it('leaves a configuration already in the 4.0.0 shape untouched, as exported by a 4.0.0 pre-release, but the items of its groups', () => {
     const config = fixtureConfig('4.0.0');
+    // 4.0.0-beta-0 exported whether the items of a group synced with it
+    const expected = structuredClone(config);
+    for (const south of expected.southConnectors as Array<JsonObject>) {
+      readItemsWithTheirGroup(south.settings as JsonObject);
+    }
 
-    assert.deepStrictEqual(upgrade.apply(structuredClone(config)), config);
+    assert.deepStrictEqual(upgrade.apply(structuredClone(config)), expected);
   });
 
   it('is safe to run twice', () => {
@@ -2358,5 +2364,53 @@ describe('Config upgrade v4.0.0: certificate purposes', () => {
       entry => entry.oIBusInternalId === certificate.oIBusInternalId
     )!;
     assert.deepStrictEqual((upgradedCertificate.settings as JsonObject).purposes, ['server-authentication', 'client-authentication']);
+  });
+
+  describe('readItemsWithTheirGroup', () => {
+    const southSettings = (): JsonObject => ({
+      groups: [{ id: 'group1', standardSettings: { name: 'Group', scanModeId: 'sm-group' }, historySettings: {} }],
+      items: [
+        {
+          name: 'synced',
+          groupId: 'group1',
+          scanModeId: 'sm-item',
+          syncWithGroup: true,
+          maxReadInterval: 60,
+          cachingStrategy: 'allValues',
+          threshold: 2
+        },
+        { name: 'not synced', groupId: 'group1', scanModeId: 'sm-item', syncWithGroup: false, readDelay: 10, recoveryStrategy: 'newest' },
+        { name: 'no group', groupId: null, scanModeId: 'sm-item', syncWithGroup: false, maxReadInterval: 60 }
+      ]
+    });
+    const emptied = {
+      maxReadInterval: null,
+      readDelay: null,
+      startTimeOffset: null,
+      endTimeOffset: null,
+      recoveryStrategy: null,
+      emptyIntervalStrategy: null,
+      cachingStrategy: null
+    };
+
+    it('reads every item of a group with its scan mode and settings, and removes the flag', () => {
+      const settings = southSettings();
+      readItemsWithTheirGroup(settings);
+
+      assert.deepStrictEqual(settings.items, [
+        { name: 'synced', groupId: 'group1', scanModeId: 'sm-group', threshold: 2, ...emptied },
+        { name: 'not synced', groupId: 'group1', scanModeId: 'sm-group', ...emptied },
+        { name: 'no group', groupId: null, scanModeId: 'sm-item', maxReadInterval: 60 }
+      ]);
+    });
+
+    it('can be applied again to a configuration it has upgraded', () => {
+      const settings = southSettings();
+      readItemsWithTheirGroup(settings);
+      const once = structuredClone(settings);
+      readItemsWithTheirGroup(settings);
+
+      assert.deepStrictEqual(settings, once);
+    });
   });
 });

@@ -940,7 +940,6 @@ export default class ConfigImportService {
       scanMode: item.scanModeId ? ({ id: item.scanModeId } as ScanMode) : null,
       settings: item.settings,
       group: item.groupId ? ({ id: item.groupId } as SouthItemGroupEntityLight) : null,
-      syncWithGroup: item.syncWithGroup ?? false,
       maxReadInterval: item.maxReadInterval,
       readDelay: item.readDelay,
       startTimeOffset: item.startTimeOffset,

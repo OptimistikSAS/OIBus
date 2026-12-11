@@ -171,7 +171,7 @@ La page de liste des requêtes d'historique affiche également un indicateur de 
 
 ## Récupération automatique {#automatic-recovery}
 
-Chaque élément (ou groupe synchronisé) suit son propre dernier horodatage récupéré de manière indépendante, de sorte que la requête peut reprendre
+Chaque élément suit son propre dernier horodatage récupéré de manière indépendante, de sorte que la requête peut reprendre
 après un échec ou un redémarrage sans re-récupérer des données déjà récupérées. La progression est préservée entre les redémarrages
 d'OIBus.
 

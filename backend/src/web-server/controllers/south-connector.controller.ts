@@ -46,7 +46,7 @@ import { OIBusTestingError, OIBusValidationError } from '../../model/types';
 import { toServerTrustStateDTO } from '../../service/server-trust.utils';
 import type SouthService from '../../service/south.service';
 import { toSouthConnectorDTO, toSouthConnectorItemDTO, toSouthConnectorListDTO, toSouthItemGroupDTO } from '../../service/south.service';
-import { itemToFlattenedCSV } from '../../service/utils';
+import { itemToFlattenedCSV, toItemCsvColumns } from '../../service/utils';
 import type { CustomExpressRequest } from '../express';
 
 /**
@@ -742,8 +742,8 @@ export class SouthConnectorController extends Controller {
         return item;
       });
       const southService = request.services.southService as SouthService;
-      const itemSettingsSchema = southService.getManifest(southType).items.rootAttribute;
-      const csv = itemToFlattenedCSV(items, delimiter, itemSettingsSchema);
+      const manifest = southService.getManifest(southType);
+      const csv = itemToFlattenedCSV(items, delimiter, manifest.items.rootAttribute, toItemCsvColumns(manifest));
       request.res!.attachment('items.csv');
       request.res!.contentType('text/csv; charset=utf-8');
       request.res!.status(200).send(csv);
@@ -766,14 +766,15 @@ export class SouthConnectorController extends Controller {
   exportItems(@Path() southId: string, @Body() command: SouthCsvDelimiterRequest, @Request() request: CustomExpressRequest): void {
     const southService = request.services.southService as SouthService;
     const southConnector = southService.findById(southId);
-    const itemSettingsSchema = southService.getManifest(southConnector.type).items.rootAttribute;
+    const manifest = southService.getManifest(southConnector.type);
     const csv = itemToFlattenedCSV(
       southConnector.items.map(
         item =>
           toSouthConnectorItemDTO(item, southConnector.type, id => request.services.userService.getUserInfo(id)) as SouthConnectorItemDTO
       ),
       command.delimiter,
-      itemSettingsSchema
+      manifest.items.rootAttribute,
+      toItemCsvColumns(manifest)
     );
     request.res!.attachment('items.csv');
     request.res!.contentType('text/csv; charset=utf-8');
@@ -783,6 +784,8 @@ export class SouthConnectorController extends Controller {
   /**
    * Validates a CSV file before import and checks for conflicts with existing items
    * @summary Check CSV import
+   * @param groupNames The names of the groups of the connector, as a JSON array: a row of a group missing from it, without
+   * scan mode, is rejected when no row gives that group a scan mode to create it with. Not checked when absent
    * @returns {Promise<SouthCsvImportResponse>} Import validation results
    */
   @Post('/{southType}/items/import/check')
@@ -792,7 +795,8 @@ export class SouthConnectorController extends Controller {
     @FormField() deleteItemsNotPresent: string,
     @UploadedFile('itemsToImport') itemsToImportFile: Express.Multer.File,
     @UploadedFile('currentItems') currentItemsFile: Express.Multer.File,
-    @Request() request: CustomExpressRequest
+    @Request() request: CustomExpressRequest,
+    @FormField() groupNames?: string
   ): Promise<SouthCsvImportResponse> {
     const southService = request.services.southService as SouthService;
 
@@ -806,7 +810,9 @@ export class SouthConnectorController extends Controller {
         deleteItemsNotPresent === 'true'
           ? []
           : (JSON.parse(await fs.readFile(currentItemsFile.path, 'utf8')) as Array<SouthConnectorItemDTO>);
-      return await southService.checkImportItems(southType, itemsToImportContent, delimiter, existingItems);
+      // the names of the groups of the connector (a JSON array), to tell the rows of a group the import cannot create
+      const existingGroupNames = groupNames ? (JSON.parse(groupNames) as Array<string>) : null;
+      return await southService.checkImportItems(southType, itemsToImportContent, delimiter, existingItems, existingGroupNames);
     } finally {
       try {
         await fs.unlink(itemsToImportFile.path);
@@ -929,6 +935,6 @@ export class SouthConnectorController extends Controller {
     @Request() request: CustomExpressRequest
   ): Promise<void> {
     const southService = request.services.southService as SouthService;
-    await southService.moveItemsToGroup(southId, body.itemIds, body.groupId);
+    await southService.moveItemsToGroup(southId, body.itemIds, body.groupId, request.user.id);
   }
 }

@@ -200,22 +200,15 @@ export interface SouthConnectorItemTypedDTO<IS> extends BaseEntity {
   scanMode: ScanModeDTO | null;
 
   /**
-   * The group this item belongs to, if any.
+   * The group this item belongs to, if any. The item then reads its data with the scan mode, history settings and caching
+   * strategy of the group: its own are null.
    */
   group: SouthItemGroupDTO | null;
 
   /**
-   * Whether this item syncs its historian settings with its group.
-   * When true, historian fields (maxReadInterval, readDelay, startTimeOffset, endTimeOffset) are inherited from the group.
-   *
-   * @example true
-   */
-  syncWithGroup: boolean;
-
-  /**
    * Maximum read interval in seconds for historical queries.
    * Only applicable for connectors with historian capabilities.
-   * When null and item is in a group, inherits from group settings.
+   * Null when the item is in a group, whose setting applies.
    *
    * @example 3600
    */
@@ -224,7 +217,7 @@ export interface SouthConnectorItemTypedDTO<IS> extends BaseEntity {
   /**
    * Read delay in milliseconds before querying historical data.
    * Only applicable for connectors with historian capabilities.
-   * When null and item is in a group, inherits from group settings.
+   * Null when the item is in a group, whose setting applies.
    *
    * @example 200
    */
@@ -233,7 +226,7 @@ export interface SouthConnectorItemTypedDTO<IS> extends BaseEntity {
   /**
    * Offset in milliseconds applied to the start of the history query interval.
    * Only applicable for connectors with historian capabilities.
-   * When null and item is in a group, inherits from group settings.
+   * Null when the item is in a group, whose setting applies.
    * Negative values extend the window backwards (equivalent to the old overlap behaviour).
    *
    * @example -1000
@@ -243,7 +236,7 @@ export interface SouthConnectorItemTypedDTO<IS> extends BaseEntity {
   /**
    * Offset in milliseconds applied to the end of the history query interval.
    * Only applicable for connectors with historian capabilities.
-   * When null and item is in a group, inherits from group settings.
+   * Null when the item is in a group, whose setting applies.
    * If the resulting end time is not after the effective start time, the query is skipped.
    *
    * @example 0
@@ -272,7 +265,7 @@ export interface SouthConnectorItemTypedDTO<IS> extends BaseEntity {
   /**
    * Per-item caching strategy. Only applicable for IoT-family connectors (OPC UA, Modbus, ADS, OPC Classic,
    * S7, MQTT).
-   * When null and item is in a group, inherits from group settings.
+   * Null when the item is in a group, whose setting applies.
    *
    * @example "onChange"
    */
@@ -781,17 +774,9 @@ export interface SouthConnectorItemCommandTypedDTO<IS> {
   groupName: string | null;
 
   /**
-   * Whether this item syncs its historian settings with its group.
-   * When true, historian fields are inherited from the group.
-   *
-   * @example true
-   */
-  syncWithGroup: boolean;
-
-  /**
    * Maximum read interval in seconds for historical queries.
    * Only applicable for connectors with historian capabilities.
-   * When null and item is in a group, inherits from group settings.
+   * Null when the item is in a group, whose setting applies.
    *
    * @example 3600
    */
@@ -800,7 +785,7 @@ export interface SouthConnectorItemCommandTypedDTO<IS> {
   /**
    * Read delay in milliseconds before querying historical data.
    * Only applicable for connectors with historian capabilities.
-   * When null and item is in a group, inherits from group settings.
+   * Null when the item is in a group, whose setting applies.
    *
    * @example 200
    */
@@ -809,7 +794,7 @@ export interface SouthConnectorItemCommandTypedDTO<IS> {
   /**
    * Offset in milliseconds applied to the start of the history query interval.
    * Only applicable for connectors with historian capabilities.
-   * When null and item is in a group, inherits from group settings.
+   * Null when the item is in a group, whose setting applies.
    * Negative values extend the window backwards (equivalent to the old overlap behaviour).
    *
    * @example -1000
@@ -819,7 +804,7 @@ export interface SouthConnectorItemCommandTypedDTO<IS> {
   /**
    * Offset in milliseconds applied to the end of the history query interval.
    * Only applicable for connectors with historian capabilities.
-   * When null and item is in a group, inherits from group settings.
+   * Null when the item is in a group, whose setting applies.
    * If the resulting end time is not after the effective start time, the query is skipped.
    *
    * @example 0
@@ -848,7 +833,7 @@ export interface SouthConnectorItemCommandTypedDTO<IS> {
   /**
    * Per-item caching strategy. Only applicable for IoT-family connectors (OPC UA, Modbus, ADS, OPC Classic,
    * S7, MQTT).
-   * When null and item is in a group, inherits from group settings.
+   * Null when the item is in a group, whose setting applies.
    *
    * @example "onChange"
    */
