@@ -1219,7 +1219,7 @@ describe('South Service', () => {
           endTimeOffset: 0,
           readDelay: 0,
           recoveryStrategy: 'oldest',
-          syncWithGroup: true
+          syncWithGroup: false
         }
       ],
       errors: [
@@ -1363,7 +1363,7 @@ describe('South Service', () => {
           endTimeOffset: 0,
           readDelay: 0,
           recoveryStrategy: 'oldest',
-          syncWithGroup: true
+          syncWithGroup: false
         }
       ],
       errors: []
@@ -1418,6 +1418,29 @@ describe('South Service', () => {
       ],
       errors: []
     });
+  });
+
+  it('should keep the syncWithGroup of an item of a group from CSV when given', async () => {
+    const csvData = [
+      {
+        name: 'unsyncedItem',
+        enabled: 'true',
+        settings_regex: '*',
+        settings_preserveFiles: 'true',
+        settings_ignoreModifiedDate: 'false',
+        settings_minAge: 100,
+        scanMode: testData.scanMode.list[0].name,
+        group: 'Test Group',
+        syncWithGroup: 'false'
+      }
+    ];
+    mockUtils.parseCsvImport.mock.mockImplementation(() => csvData);
+    mockUtils.stringToBoolean.mock.mockImplementation((value: string) => value !== 'false');
+
+    const result = await service.checkImportItems(testData.south.list[0].type, 'file content', ',', []);
+
+    assert.deepStrictEqual(result.errors, []);
+    assert.strictEqual(result.items[0].syncWithGroup, false);
   });
 
   it('should properly check items with group name and no scan mode from CSV', async () => {
@@ -2778,15 +2801,7 @@ describe('South Service', () => {
             endTimeOffset: null
           };
 
-          await copySouthItemCommandToSouthItemEntity(
-            southItemEntity,
-            command,
-            null,
-            testData.south.list[0].type,
-            testData.scanMode.list,
-            [],
-            false
-          );
+          await copySouthItemCommandToSouthItemEntity(southItemEntity, command, null, 'mssql', testData.scanMode.list, [], false);
 
           assert.strictEqual(southItemEntity.syncWithGroup, true);
           assert.strictEqual(southItemEntity.maxReadInterval, 3600);
@@ -2802,15 +2817,7 @@ describe('South Service', () => {
             syncWithGroup: false
           };
 
-          await copySouthItemCommandToSouthItemEntity(
-            southItemEntity,
-            command,
-            null,
-            testData.south.list[0].type,
-            testData.scanMode.list,
-            [],
-            false
-          );
+          await copySouthItemCommandToSouthItemEntity(southItemEntity, command, null, 'mssql', testData.scanMode.list, [], false);
 
           assert.strictEqual(southItemEntity.syncWithGroup, false);
         });
@@ -2885,6 +2892,38 @@ describe('South Service', () => {
             [],
             false
           );
+
+          assert.strictEqual(southItemEntity.syncWithGroup, false);
+        });
+
+        it('should synchronize an item of a group with it for a connector without history', async () => {
+          const group = { id: 'group1' } as SouthItemGroupEntity;
+          mockUtils.checkGroups.mock.mockImplementationOnce(() => group);
+          const southItemEntity = {} as SouthConnectorItemEntity<SouthItemSettings>;
+          const command: SouthConnectorItemCommandDTO = {
+            ...testData.south.itemCommand,
+            id: 'testItemId',
+            groupId: 'group1',
+            syncWithGroup: false
+          };
+
+          await copySouthItemCommandToSouthItemEntity(southItemEntity, command, null, 'ads', testData.scanMode.list, [group], false);
+
+          assert.strictEqual(southItemEntity.group, group);
+          assert.strictEqual(southItemEntity.syncWithGroup, true);
+        });
+
+        it('should not synchronize an item without group for a connector without history', async () => {
+          const southItemEntity = {} as SouthConnectorItemEntity<SouthItemSettings>;
+          const command: SouthConnectorItemCommandDTO = {
+            ...testData.south.itemCommand,
+            id: 'testItemId',
+            groupId: null,
+            groupName: null,
+            syncWithGroup: true
+          };
+
+          await copySouthItemCommandToSouthItemEntity(southItemEntity, command, null, 'ads', testData.scanMode.list, [], false);
 
           assert.strictEqual(southItemEntity.syncWithGroup, false);
         });

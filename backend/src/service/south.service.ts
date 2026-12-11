@@ -622,7 +622,8 @@ export default class SouthService {
         scanMode,
         settings: {} as SouthItemSettings,
         group: data.group ? ({ id: '', standardSettings: { name: data.group } } as SouthItemGroupDTO) : null,
-        syncWithGroup: stringToBoolean(data.syncWithGroup),
+        // Like an item put in a group from the interface, an item of a group without syncWithGroup is synchronized with it
+        syncWithGroup: data.syncWithGroup ? stringToBoolean(data.syncWithGroup) : !!data.group,
         maxReadInterval: Number(data.maxReadInterval || '0'),
         readDelay: Number(data.readDelay || '0'),
         startTimeOffset: Number(data.startTimeOffset || '0'),
@@ -995,7 +996,6 @@ export const copySouthItemCommandToSouthItemEntity = async (
     currentSettings?.settings || null,
     itemSettingsManifest
   );
-  southItemEntity.syncWithGroup = command.syncWithGroup ?? false;
   southItemEntity.maxReadInterval = command.maxReadInterval != null ? command.maxReadInterval : null;
   southItemEntity.readDelay = command.readDelay != null ? command.readDelay : null;
   southItemEntity.startTimeOffset = command.startTimeOffset != null ? command.startTimeOffset : null;
@@ -1004,6 +1004,10 @@ export const copySouthItemCommandToSouthItemEntity = async (
   southItemEntity.scanMode =
     command.scanModeId || command.scanModeName ? checkScanMode(scanModes, command.scanModeId, command.scanModeName) : null;
   southItemEntity.group = command.groupId || command.groupName ? checkGroups(groups, command.groupId, command.groupName) : null;
+  // An item can be unsynchronized from its group only to read with its own history settings: the connectors without
+  // history have none, and offer no way to unsynchronize their items. Their items of a group are always synchronized
+  // with it, otherwise they are read one by one instead of with their group (e.g. a command missing syncWithGroup).
+  southItemEntity.syncWithGroup = manifest.modes.history ? (command.syncWithGroup ?? false) : southItemEntity.group !== null;
   // An enabled item with neither its own scan mode nor a group has nothing to schedule it: it would
   // otherwise sail through here as valid and only blow up later, as a null-dereference crash, when the
   // engine (re)builds the connector's scan-mode groups (south-connector.ts's rebuildItemGroupsByScanMode:
