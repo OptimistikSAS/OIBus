@@ -392,6 +392,7 @@ export class SouthConnectorService {
   checkImportItems(
     southType: string,
     currentItems: Array<SouthConnectorItemDTO> | Array<SouthConnectorItemCommandDTO>,
+    groupNames: Array<string>,
     file: File,
     delimiter: string,
     deleteItemsNotPresent = false
@@ -408,6 +409,8 @@ export class SouthConnectorService {
     formData.set('currentItems', new Blob([JSON.stringify(currentItems)], { type: 'application/json' }), 'currentItems.json');
     formData.set('delimiter', delimiter);
     formData.set('deleteItemsNotPresent', String(deleteItemsNotPresent));
+    // the rows of a group missing from them can only be imported if a row gives the group a scan mode to create it with
+    formData.set('groupNames', JSON.stringify(groupNames));
     return this.http.post<{
       items: Array<SouthConnectorItemDTO>;
       errors: Array<{ item: Record<string, string>; error: string }>;

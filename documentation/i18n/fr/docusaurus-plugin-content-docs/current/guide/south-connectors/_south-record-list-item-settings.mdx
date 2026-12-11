@@ -2,23 +2,23 @@ import ThrottlingSettings from './_throttling-settings.mdx';
 
 ## Paramètres de groupe {#group-settings}
 
-Les éléments peuvent être organisés en groupes. Chaque groupe définit une planification de collecte partagée et des
-paramètres de limitation par défaut. Les éléments d'un même groupe sont toujours récupérés **un à la fois** en
+Les éléments peuvent être organisés en groupes. Chaque groupe définit une planification de collecte et des
+paramètres de limitation partagés. Les éléments d'un même groupe sont toujours récupérés **un à la fois** en
 séquence — sauf si **Requêtes parallèles max** est supérieur à 1 (MSSQL, MySQL, PostgreSQL, Oracle, ODBC) — le groupe
-fournit simplement des valeurs par défaut communes que chaque élément peut redéfinir.
+fournit simplement des paramètres communs à ses éléments.
 
-| Paramètre        | Description                                                                                                                                                                                                                                  | Exemple de valeur               |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| **Nom**          | Libellé unique pour le groupe au sein de ce connecteur.                                                                                                                                                                                      | `Group A`                       |
-| **Mode de scan** | Mode de scan utilisé pour collecter tous les éléments du groupe.                                                                                                                                                                             | `Every 1 min`                   |
-| **Limitation**   | Valeurs de limitation par défaut (intervalle de lecture maximal, délai de lecture, décalage de l'heure de début, décalage de l'heure de fin, stratégie de récupération, si aucune donnée n'est trouvée) héritées par les éléments du groupe. | `3600, 200, 0, 0, oldest, keep` |
+| Paramètre        | Description                                                                                                                                                                                                                             | Exemple de valeur               |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| **Nom**          | Libellé unique pour le groupe au sein de ce connecteur.                                                                                                                                                                                 | `Group A`                       |
+| **Mode de scan** | Mode de scan utilisé pour collecter tous les éléments du groupe.                                                                                                                                                                        | `Every 1 min`                   |
+| **Limitation**   | Valeurs de limitation (intervalle de lecture maximal, délai de lecture, décalage de l'heure de début, décalage de l'heure de fin, stratégie de récupération, si aucune donnée n'est trouvée) utilisées par tous les éléments du groupe. | `3600, 200, 0, 0, oldest, keep` |
 
 ## Paramètres des éléments {#item-settings}
 
 Chaque élément peut être configuré individuellement avec ses propres paramètres de requête et, éventuellement, un
-instant de suivi utilisé pour lire la source de manière incrémentale. Les éléments héritent de leur mode de
-scan et de leurs valeurs de limitation par défaut depuis leur groupe, mais chaque paramètre peut être
-redéfini par élément en désactivant **Synchroniser avec le groupe**.
+instant de suivi utilisé pour lire la source de manière incrémentale. Les éléments d'un groupe utilisent son mode de
+scan et ses paramètres de limitation : pour lire un élément avec d'autres paramètres, placez-le dans un autre groupe
+ou dans aucun.
 
 <ThrottlingSettings />
 ### Configuration de la requête {#query-configuration}

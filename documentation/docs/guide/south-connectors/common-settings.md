@@ -37,16 +37,18 @@ Use the **Test settings** button to verify your connection configuration.
 
 A group bundles items that share the same collection schedule. Each group has:
 
-| Setting              | Description                                                                                                                                  | Example Value  |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| **Name**             | Unique label for the group within this connector.                                                                                            | `Group A`      |
-| **Scan mode**        | Schedule used to collect data for all items in the group.                                                                                    | `Every 1 min`  |
-| **Throttling**       | _(History-capable connectors only)_ Default throttling settings inherited by items in the group.                                             | `3600, 200, 0` |
-| **Caching strategy** | _(IoT-family connectors only)_ Default caching strategy inherited by items synced with the group. See [Caching Strategy](#caching-strategy). | `On change`    |
+| Setting              | Description                                                                                                                | Example Value  |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| **Name**             | Unique label for the group within this connector.                                                                          | `Group A`      |
+| **Scan mode**        | Schedule used to collect data for all items in the group.                                                                  | `Every 1 min`  |
+| **Throttling**       | _(History-capable connectors only)_ Throttling settings used by all items in the group.                                    | `3600, 200, 0` |
+| **Caching strategy** | _(IoT-family connectors only)_ Caching strategy used by all items in the group. See [Caching Strategy](#caching-strategy). | `On change`    |
 
-Items assigned to a group inherit its scan mode. For history-capable connectors, items also inherit
-the group's throttling settings by default (Max read interval, Read delay, Start time offset, End time offset,
-Recovery strategy, When no data is found), but each item can override them individually by disabling **Sync with group**.
+Items assigned to a group are always read with its scan mode, with its throttling settings for history-capable
+connectors (Max read interval, Read delay, Start time offset, End time offset, Recovery strategy, When no data is found)
+and with its caching strategy for IoT-family connectors: to change them, edit the group. To read an item with other
+settings, put it in another group or in none. An item leaving its group for none (or whose group is deleted) starts
+with the group's scan mode, throttling settings and caching strategy as its own.
 
 Items that are **not assigned to any group** define their own scan mode directly on the item.
 
@@ -56,14 +58,31 @@ individually. This applies regardless of whether the South connector is history-
 
 :::note Execution model for SQL and REST connectors
 For SQL-based and REST connectors, items within the same group are still fetched **one at a time**
-sequentially. The group provides a shared schedule and default throttling settings, but each item
+sequentially. The group provides a shared schedule and throttling settings, but each item
 runs its own independent query.
 :::
 
 ### Group Actions {#group-actions}
 
 Groups can be created, edited, and deleted directly from the item edit form or from the group dropdown
-in the item list. Deleting a group does not delete its items — they become unassigned.
+in the item list. Deleting a group does not delete its items — they become unassigned, and keep the group's scan mode,
+throttling settings and caching strategy as their own.
+
+### Import/Export Groups {#importexport-groups}
+
+The menu of the group list (**More actions on the groups**) imports and exports the groups as a CSV file, one row per
+group:
+
+- **Export**: Download all groups as a CSV. Columns are `name`, `scanMode` (the name of the scan mode), then
+  `startTimeOffset`, `endTimeOffset`, `maxReadInterval`, `readDelay`, `recoveryStrategy`, `emptyIntervalStrategy`
+  (history-capable connectors only), then `cachingStrategy` (IoT-family connectors only).
+- **Import**: Upload a CSV to create groups in bulk. Each row creates a group: it needs a name no group has yet (case
+  ignored) and the name of an existing scan mode. An empty cell takes the default value (max read interval 3600 s,
+  read delay 200 ms, recovery strategy `oldest`, when no data is found `keep`, no caching strategy, so that the items
+  cache all their values), and a value that is not a number in a number column rejects the row. An unknown caching
+  strategy, or one the connector doesn't support (`threshold` on MQTT), is left empty. The columns of settings the
+  connector doesn't have are ignored. The rows that can't be imported are listed with their reason; the others are
+  created. Existing groups are never updated.
 
 ---
 
@@ -124,7 +143,6 @@ together with the connector, hence the **OK** button instead of **Save**.
 | **Group**                 | Name & schedule | The group this item belongs to. Leave on **None** for a standalone item with its own schedule.                                                                                                                                           | `Group A`                               |
 | **Schedule**              | Name & schedule | Scan mode that determines when OIBus collects data. Only shown when the item has no group (the group's schedule is shown otherwise).                                                                                                     | `Every 1 min`                           |
 | **Status**                | Name & schedule | Whether the item is active.                                                                                                                                                                                                              | Enabled/Disabled                        |
-| **Sync with group**       | Name & schedule | _(History-capable connectors, grouped items)_ When enabled, the history settings below are inherited from the group.                                                                                                                     | Enabled/Disabled                        |
 | **Max read interval**     | Name & schedule | _(History-capable connectors)_ Maximum sub-query duration in seconds.                                                                                                                                                                    | `3600`                                  |
 | **Read delay**            | Name & schedule | _(History-capable connectors)_ Pause in milliseconds between consecutive sub-queries.                                                                                                                                                    | `200`                                   |
 | **Start time offset**     | Name & schedule | _(History-capable connectors)_ Milliseconds added to `@StartTime`. Negative values move it earlier to capture late-arriving data.                                                                                                        | `-60000`                                |
@@ -133,6 +151,11 @@ together with the connector, hence the **OK** button instead of **Save**.
 | **When no data is found** | Name & schedule | _(History-capable connectors)_ Whether a period in which no data was found is queried again by the next run (default) or skipped. See [When no data is found](../advanced/history-query-timing.md#when-no-data-is-found-sparse-sources). | `Query the same period again next time` |
 | **Caching strategy**      | Name & schedule | _(IoT-family connectors only)_ Filters which collected values are actually cached and forwarded. See [Caching Strategy](#caching-strategy).                                                                                              | `On change`                             |
 | **Specific settings**     | Settings        | Varies by connector type — see each connector's documentation.                                                                                                                                                                           | —                                       |
+
+Once a group is selected, the item is read with the group's schedule, history settings and caching strategy: the
+schedule of the group is shown, and the history settings and caching strategy show the values of the group, disabled,
+with the note "The settings of the group _group_ apply to its items: change them in the group". To change them, edit
+the group. The caching parameters (threshold type, threshold, range, max caching interval) stay set on each item.
 
 > For guidance on sizing **Max read interval**, **Read delay**, **Start time offset**, and **End time offset**
 > — with worked examples for large backlogs and sources that don't commit all items at once — see
@@ -187,11 +210,15 @@ item can't be saved, none of them is attached. On the connector's create/edit pa
 
 ### Import/Export Items {#importexport-items}
 
-- **Export**: Download all items as a CSV. Columns include `name`, `description`, `enabled`, `scanMode`, `group`,
-  `syncWithGroup`, `maxReadInterval`, `readDelay`, `startTimeOffset`, `endTimeOffset`, `recoveryStrategy`, `emptyIntervalStrategy`, and
-  connector-specific `settings_*` columns.
+- **Export**: Download all items as a CSV. Columns are `name`, `description`, `enabled`, `scanMode`, `group`, then
+  `maxReadInterval`, `readDelay`, `startTimeOffset`, `endTimeOffset`, `recoveryStrategy`, `emptyIntervalStrategy`
+  (history-capable connectors only), then `cachingStrategy`, `thresholdType`, `threshold`, `rangeLow`, `rangeHigh`,
+  `maxCachingInterval` (IoT-family connectors only), and connector-specific `settings_*` columns. The items of a group
+  are exported with the group's scan mode, history settings and caching strategy.
 - **Import**: Upload a CSV to create or update items in bulk. Export an existing list to get a valid
-  template with the correct column names.
+  template with the correct column names. An empty cell leaves the setting unset. A group named in the file that does
+  not exist yet is created from the first of its rows that has a scan mode, with the history settings and caching
+  strategy of that row; the import fails if none of its rows has a scan mode.
   > **Note**: The system validates for duplicates and correct formatting before applying the import.
 
 ---
@@ -245,8 +272,8 @@ stands for itself, any other node (a folder, a device, a table) for everything u
 created. It has the **Item field mapping** of an [items synchronisation](#items-synchronisation), filled in from the
 connector's [discovery defaults](#discovery-defaults), in the sections of the item modal: **Name & schedule** (name,
 description, enabled, group, schedule and, when the connector supports history, the history settings) and the settings of the
-connector. As in the item modal, picking a group replaces the schedule with the one of the group and shows
-**Sync with group** (on by default), and the history settings are hidden while the item is synced with its group. The
+connector. Picking a group hides the schedule and the history settings: the items are read with the ones of the
+group, as in the item modal. The
 items are enabled, and the history settings start with the values of the item modal (max read interval 3600 s, read delay 200 ms, oldest
 recovery strategy, tracked instant kept when no data is found, offsets 0). Each field is a constant or an expression of the discovered record: the fields of the records of the connector are listed
 above the mapping (the same list is in the Items step of a synchronisation), and clicking one puts `{{field}}` where you
@@ -309,15 +336,15 @@ read or received. This reduces cache size and North connector load for stable or
 
 | Setting                        | Description                                                                                                                                                                                                                                                                                                      | Example Value |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| **Caching strategy**           | `All values` (default): cache every value. `On change`: cache only when the value differs from the last cached one. `Threshold`: cache only when the value moves by more than a configured amount. When left unset on an item synced with a group, the item inherits the group's caching strategy.               | `On change`   |
+| **Caching strategy**           | `All values` (default): cache every value. `On change`: cache only when the value differs from the last cached one. `Threshold`: cache only when the value moves by more than a configured amount. An item in a group uses the group's caching strategy.                                                         | `On change`   |
 | **Threshold type**             | _(Threshold strategy only)_ `Absolute`: compare the raw numeric difference. `Percentage`: compare the difference as a percentage of a configured range.                                                                                                                                                          | `Percentage`  |
 | **Threshold**                  | _(Threshold strategy only)_ The minimum change required to cache a new value — interpreted as an absolute difference or a percentage of the range, depending on **Threshold type**.                                                                                                                              | `5`           |
 | **Range low** / **Range high** | _(Threshold strategy, percentage type only)_ The expected lower/upper bound of the value, used to compute the percentage span the threshold is measured against.                                                                                                                                                 | `0` / `100`   |
 | **Max caching interval**       | _(Not shown for "All values")_ Optional heartbeat, in milliseconds. Even if a value doesn't qualify under **On change** or **Threshold**, it is still cached once this much time has elapsed since the last cached value — so a stable point still produces periodic proof-of-life data. Leave empty to disable. | `3600000`     |
 
 Unlike scheduling settings, **Threshold type**, **Threshold**, **Range low**/**Range high**, and **Max
-caching interval** are always configured on the item itself — they are never inherited from a group, even
-when the item's **Caching strategy** is.
+caching interval** are always configured on the item itself — they are never taken from a group, even
+though the item's **Caching strategy** is.
 
 :::note Not available for every connector
 The **Threshold** strategy isn't offered for MQTT items, since MQTT payloads aren't guaranteed to be
@@ -331,9 +358,9 @@ to compare it against. This comparison state is persisted, so it survives OIBus 
 resetting on every reconnect.
 :::
 
-Groups can also be assigned a **Caching strategy**, which items synced with the group use by default. The
-threshold-specific fields, however, are never inherited: if a group's caching strategy is **Threshold**,
-each synced item must still configure its own **Threshold type**/**Threshold**/**Range** — leaving them
+Groups can also be assigned a **Caching strategy**, which all the items of the group use. The
+threshold-specific fields, however, are never taken from the group: if a group's caching strategy is **Threshold**,
+each item of the group must still configure its own **Threshold type**/**Threshold**/**Range** — leaving them
 unset falls back to an absolute threshold of `0` (i.e. any change is cached).
 
 ---
@@ -345,31 +372,31 @@ that each run only fetches new data. With **When no data is found** set to **Ski
 interval without new data also moves it, to the end of that interval. Whether that instant is tracked per item or shared across a group
 depends on how the group is actually queried:
 
-- If the connector can batch grouped items into a single query (i.e. it is _not_ one of the SQL/REST-style
-  connectors described above, which always query one item at a time) **and** the item has **Sync with
-  group** enabled, the whole group shares **one** tracked instant — since the group is queried as a
-  single unit, there is no meaningful per-item value to track separately.
-- Otherwise (no group, sync disabled, or a SQL/REST-style connector) each item tracks its own instant
+- If the connector batches grouped items into a single query (i.e. it is _not_ one of the connectors that always
+  query one item at a time: Folder Scanner, FTP, SFTP, InfluxDB, OIAnalytics, REST and the SQL connectors), all the
+  items of a group are read together and the whole group shares **one** tracked instant — since the group is queried
+  as a single unit, there is no meaningful per-item value to track separately.
+- Otherwise (no group, or a connector querying one item at a time) each item tracks its own instant
   independently, even when it belongs to a group.
 
 :::tip Leaving a shared group keeps the tracked instant, not the cached value
-When an item stops being backed by a shared group instant — its group is set to none, **Sync with
-group** is turned off, or the group itself is deleted — it carries the group's _tracked instant_ over
-to its own, now-independent tracking, so it resumes from there instead of re-querying a full lookback
-window. The group's last cached _value_ is **not** carried over; the item's own value is simply
-re-populated on its next standalone query. Moving directly from one synced group to another does not
-trigger this: the item keeps consulting a shared instant throughout, just under the new group.
+When an item stops being backed by a shared group instant — its group is set to none, or the group
+itself is deleted — it carries the group's _tracked instant_ over to its own, now-independent tracking,
+so it resumes from there instead of re-querying a full lookback window. The group's last cached _value_
+is **not** carried over; the item's own value is simply re-populated on its next standalone query. An
+item joining a group resumes from the group's tracked instant; a group that has not tracked any yet
+starts from the oldest tracked instant of the items joining it, so that none of them misses data.
 :::
 
 ### Behaviour when configuration changes {#behaviour-when-configuration-changes}
 
-| Action                   | Effect on max instant                                                                                                                                                                                                                              |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Change item's group      | An already-independent item keeps its own tracked instant. An item leaving a shared group carries that group's tracked instant over to its own tracking (see tip above). Moving between two synced groups keeps using a shared instant throughout. |
-| Change group's scan mode | Tracked instant(s) — per-item or shared — are preserved under the new scan mode.                                                                                                                                                                   |
-| Delete a group           | Items become unassigned. An item that was independent keeps its own tracked instant; an item that was synced with the group carries its shared tracked instant over to its own tracking.                                                           |
-| Delete an item           | Its own tracked instant is removed; a shared group instant is unaffected as long as other items remain in the group.                                                                                                                               |
-| Delete the connector     | All items, groups, and tracked instants are removed.                                                                                                                                                                                               |
+| Action                   | Effect on max instant                                                                                                                                                                           |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Change item's group      | An item leaving a shared group for none carries that group's tracked instant over to its own tracking. An item joining a shared group resumes from the group's tracked instant (see tip above). |
+| Change group's scan mode | Tracked instant(s) — per-item or shared — are preserved under the new scan mode.                                                                                                                |
+| Delete a group           | Items become unassigned. An item that tracked its own instant keeps it; an item that shared the group's tracked instant carries it over to its own tracking.                                    |
+| Delete an item           | Its own tracked instant is removed; a shared group instant is unaffected as long as other items remain in the group.                                                                            |
+| Delete the connector     | All items, groups, and tracked instants are removed.                                                                                                                                            |
 
 :::warning Data gaps and duplicates when changing throttling settings
 If you change the Max read interval, Start time offset, or End time offset on a group or item, the next query
@@ -609,8 +636,7 @@ fields of the discovered records are listed: click one to put `{{field}}` where 
 item names** shows the names the first matching records would give.
 
 As in the item modal, the **Group** dropdown defaults to **None** and lets you create, edit or delete groups. Picking a
-group replaces the schedule with the one of the group and shows **Sync with group** (on by default); the history
-settings are hidden while the item is synced with its group. A new mapping starts with the items enabled and the history settings of the item
+group hides the schedule and the history settings: the items are read with the ones of the group. A new mapping starts with the items enabled and the history settings of the item
 modal (max read interval 3600 s, read delay 200 ms, oldest recovery strategy, tracked instant kept when no data is found,
 offsets 0) and with the connector's
 [discovery defaults](#discovery-defaults), when it has some.
@@ -623,7 +649,7 @@ A **Required** badge guides the mapping:
   **Enabled** is applied to the items it updates too, whereas an unmapped one leaves them as they are.
 
 The group, the schedule and every history setting (max read interval, read delay, time offsets, recovery strategy, when no data is
-found, sync with group) take a constant only, since they can't vary from one record to the next: the other fields also take a `{{field}}`
+found) take a constant only, since they can't vary from one record to the next: the other fields also take a `{{field}}`
 expression.
 
 ##### Identity Key Fields {#identity-key-fields}

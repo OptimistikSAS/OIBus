@@ -1731,7 +1731,7 @@
       "caching": "缓存",
       "reading": "读取设置",
       "reading-and-caching": "读取与缓存",
-      "use-group-settings": "使用组 {{group}} 的设置",
+      "group-settings-info": "组 {{group}} 的设置适用于其所有项：请在组中修改。",
       "group-settings": "组 {{group}} 的设置",
       "change-count": "自保存以来有 {{count}} 处更改",
       "group-scan-mode": "{{scanMode}}(来自组)",
@@ -1860,8 +1860,6 @@
       "range-high": "范围上限",
       "max-caching-interval": "最大缓存间隔",
       "scan-mode-change-warning": "在禁用每项最大即时值的情况下更改计划，可能会导致数据重复或丢失。",
-      "sync-with-group": "与组同步",
-      "not-synced-notice": "此项使用其自身的历史查询设置（未与组同步）",
       "tooltips": {
         "audit": "查看项目审计历史"
       },

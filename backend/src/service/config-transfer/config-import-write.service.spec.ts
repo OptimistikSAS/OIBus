@@ -719,7 +719,6 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
       scanModeName: null,
       groupId: null,
       groupName: null,
-      syncWithGroup: false,
       maxReadInterval: null,
       readDelay: null,
       startTimeOffset: null,

@@ -1,15 +1,22 @@
 /**
  * The CSV file the groups of a south connector are exported to and imported from: one row per group, with the name of
- * its scan mode and its history settings.
+ * its scan mode, its history settings (connectors reading history) and its caching strategy (connectors caching the
+ * values they read), which apply to the items in it.
  */
 
 import csv from 'papaparse';
 
 import { ScanModeDTO } from '@oibus/shared/api/scan-mode.model';
 import { SouthItemGroupCommandDTO } from '@oibus/shared/api/south-connector.model';
-import { SouthHistoryEmptyIntervalStrategy, SouthHistoryRecoveryStrategy } from '@oibus/shared/domain/south-connector.model';
+import { IOT_FAMILY_SOUTH_TYPES, SouthConnectorManifest } from '@oibus/shared/connector/south-manifest.model';
+import {
+  SouthCachingStrategy,
+  SouthHistoryEmptyIntervalStrategy,
+  SouthHistoryRecoveryStrategy
+} from '@oibus/shared/domain/south-connector.model';
 
 import { groupScanModeId, SouthItemGroup } from './south-item-groups';
+import { CACHING_STRATEGIES } from './south-item-summary';
 
 /** A row of an imported file that could not be imported: the translation key of the reason, and its parameters */
 export interface GroupImportError {
@@ -22,29 +29,51 @@ export interface GroupImportError {
 /** The columns holding a number of the history settings */
 const NUMBER_COLUMNS = ['startTimeOffset', 'endTimeOffset', 'maxReadInterval', 'readDelay'] as const;
 
-export function groupsToCsv(groups: ReadonlyArray<SouthItemGroup>, scanModes: ReadonlyArray<ScanModeDTO>): string {
+/** Which settings the groups of a connector have in the file: the history ones, the caching strategy */
+function groupCsvColumns(manifest: SouthConnectorManifest): { history: boolean; caching: boolean } {
+  return { history: manifest.modes.history, caching: IOT_FAMILY_SOUTH_TYPES.includes(manifest.id) };
+}
+
+/** The caching strategies the groups of a connector can have: MQTT values may not be numbers to compare */
+function cachingStrategiesOf(manifest: SouthConnectorManifest): Array<SouthCachingStrategy> {
+  return CACHING_STRATEGIES.map(strategy => strategy.value).filter(strategy => manifest.id !== 'mqtt' || strategy !== 'threshold');
+}
+
+export function groupsToCsv(
+  groups: ReadonlyArray<SouthItemGroup>,
+  scanModes: ReadonlyArray<ScanModeDTO>,
+  manifest: SouthConnectorManifest
+): string {
+  const columns = groupCsvColumns(manifest);
   const rows = groups.map(group => ({
     name: group.standardSettings.name,
     scanMode: scanModes.find(scanMode => scanMode.id === groupScanModeId(group))?.name ?? '',
-    startTimeOffset: group.historySettings.startTimeOffset,
-    endTimeOffset: group.historySettings.endTimeOffset,
-    maxReadInterval: group.historySettings.maxReadInterval,
-    readDelay: group.historySettings.readDelay,
-    recoveryStrategy: group.historySettings.recoveryStrategy,
-    emptyIntervalStrategy: group.historySettings.emptyIntervalStrategy
+    ...(columns.history && {
+      startTimeOffset: group.historySettings.startTimeOffset,
+      endTimeOffset: group.historySettings.endTimeOffset,
+      maxReadInterval: group.historySettings.maxReadInterval,
+      readDelay: group.historySettings.readDelay,
+      recoveryStrategy: group.historySettings.recoveryStrategy,
+      emptyIntervalStrategy: group.historySettings.emptyIntervalStrategy
+    }),
+    ...(columns.caching && { cachingStrategy: group.historySettings.cachingStrategy })
   }));
   return csv.unparse(rows, { header: true, delimiter: ',' });
 }
 
 /**
  * The groups to create from the rows of an imported file, and the rows that can't be: a row needs a name that no group
- * has yet (case ignored) and the name of an existing scan mode.
+ * has yet (case ignored) and the name of an existing scan mode. The columns of the settings the connector has not are
+ * ignored.
  */
 export function parseGroupsCsv(
   content: string,
   existingGroups: ReadonlyArray<SouthItemGroup>,
-  scanModes: ReadonlyArray<ScanModeDTO>
+  scanModes: ReadonlyArray<ScanModeDTO>,
+  manifest: SouthConnectorManifest
 ): { commands: Array<SouthItemGroupCommandDTO>; errors: Array<GroupImportError> } {
+  const columns = groupCsvColumns(manifest);
+  const cachingStrategies = cachingStrategiesOf(manifest);
   const parsed = csv.parse<Record<string, string>>(content, { header: true, skipEmptyLines: true });
   const takenNames = new Set(existingGroups.map(group => group.standardSettings.name.toLowerCase()));
   const commands: Array<SouthItemGroupCommandDTO> = [];
@@ -52,6 +81,7 @@ export function parseGroupsCsv(
 
   parsed.data.forEach((row, index) => {
     const rowNumber = index + 1;
+    const historyCell = (column: string): string => (columns.history ? (row[column] ?? '').trim() : '');
     const name = (row['name'] || '').trim();
     const scanModeName = (row['scanMode'] || '').trim();
 
@@ -76,7 +106,7 @@ export function parseGroupsCsv(
     // an empty cell takes the default value, a 0 is kept, anything else than a number fails the row
     const numbers: Partial<Record<(typeof NUMBER_COLUMNS)[number], number>> = {};
     const invalidColumn = NUMBER_COLUMNS.find(column => {
-      const value = (row[column] ?? '').trim();
+      const value = historyCell(column);
       if (value === '') return false;
       numbers[column] = Number(value);
       return !Number.isFinite(numbers[column]);
@@ -91,9 +121,12 @@ export function parseGroupsCsv(
     }
 
     takenNames.add(name.toLowerCase());
-    const recoveryStrategy: SouthHistoryRecoveryStrategy = (row['recoveryStrategy'] || '').trim() === 'newest' ? 'newest' : 'oldest';
+    const recoveryStrategy: SouthHistoryRecoveryStrategy = historyCell('recoveryStrategy') === 'newest' ? 'newest' : 'oldest';
     const emptyIntervalStrategy: SouthHistoryEmptyIntervalStrategy =
-      (row['emptyIntervalStrategy'] || '').trim() === 'advance' ? 'advance' : 'keep';
+      historyCell('emptyIntervalStrategy') === 'advance' ? 'advance' : 'keep';
+    // an empty, unknown or unsupported cell leaves the group without caching strategy: its items cache all their values
+    const cachingCell = columns.caching ? (row['cachingStrategy'] ?? '').trim() : '';
+    const cachingStrategy: SouthCachingStrategy | null = cachingStrategies.find(strategy => strategy === cachingCell) ?? null;
     commands.push({
       id: null,
       standardSettings: { name, scanModeId: scanMode.id },
@@ -104,7 +137,7 @@ export function parseGroupsCsv(
         readDelay: numbers.readDelay ?? 200,
         recoveryStrategy,
         emptyIntervalStrategy,
-        cachingStrategy: null
+        cachingStrategy
       }
     });
   });

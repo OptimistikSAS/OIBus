@@ -303,7 +303,6 @@ export default class HistoryQuery {
       .map(item => ({
         ...item,
         group: null,
-        syncWithGroup: false,
         scanMode: {
           id: 'history',
           name: 'history',

@@ -60,7 +60,6 @@ const buildOpcuaItem = (
   settings: { mode: 'da' } as SouthOPCUAItemSettings,
   scanMode: testData.scanMode.list[0],
   group: null,
-  syncWithGroup: false,
   maxReadInterval: null,
   readDelay: null,
   startTimeOffset: null,
@@ -454,7 +453,7 @@ describe('SouthConnector', () => {
 
     it('should build a history query snapshot from persisted cache entries', () => {
       const items = testData.south.list[0].items as Array<SouthConnectorItemEntity<SouthFolderScannerItemSettings>>;
-      const groupedItem = { ...items[1], syncWithGroup: true, group: buildGroup() };
+      const groupedItem = { ...items[1], group: buildGroup() };
 
       southCacheRepository.getItemLastValue.mock.mockImplementationOnce(() => ({
         itemId: items[0].id,
@@ -463,8 +462,8 @@ describe('SouthConnector', () => {
         queryTime: '2020-02-02T03:02:02.222Z',
         value: { foo: 'bar' }
       }));
-      southCacheRepository.getGroupLastValue.mock.mockImplementationOnce(() => null);
 
+      // the items of a group of a single-item connector (folder-scanner) have their own cache row
       const snapshot = south.getHistoryQuerySnapshot([items[0], groupedItem]);
 
       assert.deepStrictEqual(snapshot, {
@@ -487,9 +486,11 @@ describe('SouthConnector', () => {
       });
 
       const getItemCalls = southCacheRepository.getItemLastValue.mock.calls;
-      assert.strictEqual(getItemCalls[getItemCalls.length - 1].arguments[1], items[0].id);
-      const getGroupCalls = southCacheRepository.getGroupLastValue.mock.calls;
-      assert.strictEqual(getGroupCalls[getGroupCalls.length - 1].arguments[1], 'groupId1');
+      assert.deepStrictEqual(
+        getItemCalls.slice(-2).map(call => call.arguments[1]),
+        [items[0].id, groupedItem.id]
+      );
+      assert.strictEqual(southCacheRepository.getGroupLastValue.mock.calls.length, 0);
     });
 
     it('should properly connect and disconnect without touching any cron state', async () => {
@@ -596,12 +597,12 @@ describe('SouthConnector', () => {
 
     it('should key two unrelated singleton work-units by item id, not by a shared group id', () => {
       // SouthMSSQL is a SOUTH_SINGLE_ITEMS connector: groupItemsByGroup() always hands it singleton
-      // arrays, even for two items that both declare the same group with syncWithGroup: true. The
+      // arrays, even for two items that both declare the same group. The
       // unit key must distinguish them (by item id) rather than colliding on the group id, since
       // they are functionally independent work-units here.
       const group = buildGroup({ id: 'sharedGroupId', name: 'shared group' });
-      const itemA = { ...mssqlItems[0], group, syncWithGroup: true };
-      const itemB = { ...mssqlItems[1], group, syncWithGroup: true };
+      const itemA = { ...mssqlItems[0], group };
+      const itemB = { ...mssqlItems[1], group };
 
       const keyA = south['getUnitKey']([itemA]);
       const keyB = south['getUnitKey']([itemB]);
@@ -613,8 +614,8 @@ describe('SouthConnector', () => {
 
     it('should key a real multi-item group by its group id', () => {
       const group = buildGroup({ id: 'sharedGroupId', name: 'shared group' });
-      const itemB = { ...mssqlItems[0], group, syncWithGroup: true };
-      const itemC = { ...mssqlItems[1], group, syncWithGroup: true };
+      const itemB = { ...mssqlItems[0], group };
+      const itemC = { ...mssqlItems[1], group };
 
       const key = south['getUnitKey']([itemB, itemC]);
 
@@ -820,7 +821,6 @@ describe('SouthConnector', () => {
           {
             ...testData.south.list[1].items[0],
             group: null,
-            syncWithGroup: false,
             startTimeOffset: 0,
             endTimeOffset: 0,
             recoveryStrategy: 'oldest'
@@ -1390,7 +1390,7 @@ describe('SouthConnector', () => {
       south.directQuery = mock.fn(async (): Promise<null> => null);
 
       const baseItem = opcuaItems[0];
-      const items = [{ ...baseItem, group: null, syncWithGroup: false, maxReadInterval: null }];
+      const items = [{ ...baseItem, group: null, maxReadInterval: null }];
 
       await south['runTask']({ kind: 'items', scanModeId: testData.scanMode.list[0].id, items });
 
@@ -1417,8 +1417,8 @@ describe('SouthConnector', () => {
       const group = buildGroup({ maxReadInterval: 3600 });
       const baseItem = opcuaItems[0];
       const items = [
-        { ...baseItem, id: 'groupedItem1', group, syncWithGroup: true, settings: { ...baseItem.settings, mode: 'da' as const } },
-        { ...baseItem, id: 'groupedItem2', group, syncWithGroup: true, settings: { ...baseItem.settings, mode: 'da' as const } }
+        { ...baseItem, id: 'groupedItem1', group, settings: { ...baseItem.settings, mode: 'da' as const } },
+        { ...baseItem, id: 'groupedItem2', group, settings: { ...baseItem.settings, mode: 'da' as const } }
       ];
 
       await south['runTask']({ kind: 'items', scanModeId: testData.scanMode.list[0].id, items });
@@ -1885,13 +1885,12 @@ describe('SouthConnector', () => {
       assert.deepStrictEqual(addContentCallback.mock.calls[0].arguments.slice(-2), [null, null]);
     });
 
-    it('should use group historian settings when syncWithGroup is true', async () => {
+    it('should use the history settings of the group of an item', async () => {
       const group = buildGroup({ id: 'group1', name: 'Group 1', maxReadInterval: 1800, readDelay: 100, startTimeOffset: 50 });
       const itemsWithGroup = [
         {
           ...opcuaItems[0],
-          group,
-          syncWithGroup: true
+          group
         }
       ];
 
@@ -1907,41 +1906,15 @@ describe('SouthConnector', () => {
       assert.strictEqual(utilsExports.generateIntervals.mock.calls[0].arguments[3], 'oldest');
     });
 
-    it("should size the initial lookback window from the item's own maxReadInterval, not the group's, when the item is not synced with its group", async () => {
-      const historyQueryHandlerMock = mock.fn(async (_items: unknown, _startTime?: Instant, _endTime?: Instant) => undefined);
-      south.historyQueryHandler = historyQueryHandlerMock;
-      south.directQuery = mock.fn(async (): Promise<null> => null);
-
-      const group = buildGroup({ id: 'group1', name: 'Group 1', maxReadInterval: 999999, readDelay: 0 });
-      const items = [
-        {
-          ...opcuaItems[0],
-          group,
-          syncWithGroup: false,
-          maxReadInterval: 3600
-        }
-      ];
-
-      await south['runTask']({ kind: 'items', scanModeId: testData.scanMode.list[0].id, items });
-
-      assert.strictEqual(historyQueryHandlerMock.mock.calls.length, 1);
-      const [, startTime, endTime] = historyQueryHandlerMock.mock.calls[0].arguments as [unknown, string, string];
-      // Lookback must come from the item's own maxReadInterval (3600s), not the group's (999999s),
-      // since the item isn't synced with it.
-      assert.strictEqual(DateTime.fromISO(endTime).diff(DateTime.fromISO(startTime)).as('seconds'), 3600);
-    });
-
     it('should look up and save the shared group cache row (not a per-item row) for a synced group on a batching connector', async () => {
       const group = buildGroup({ id: 'group1', name: 'Group 1', maxReadInterval: 1800, readDelay: 0 });
       const itemA = {
         ...opcuaItems[0],
-        group,
-        syncWithGroup: true
+        group
       };
       const itemB = {
         ...opcuaItems[1],
-        group,
-        syncWithGroup: true
+        group
       };
       const interval = { start: '2020-02-02T02:02:02.222Z', end: '2021-02-02T02:02:02.222Z' };
       utilsExports.generateIntervals = mock.fn(() => [interval]);
@@ -1969,13 +1942,11 @@ describe('SouthConnector', () => {
       const group = buildGroup({ id: 'group2', name: 'Group 2' });
       const itemA = {
         ...opcuaItems[0],
-        group,
-        syncWithGroup: true
+        group
       };
       const itemB = {
         ...opcuaItems[1],
-        group,
-        syncWithGroup: true
+        group
       };
       south.directQuery = mock.fn(async () => ({ pointId: 'p', timestamp: '2024-01-01T00:00:00.000Z', value: '1' }));
 
@@ -2058,8 +2029,7 @@ describe('SouthConnector', () => {
             name: 'grouped item with subscription group',
             // The item's own scan mode is NOT subscription: the group must be what decides.
             scanMode: testData.scanMode.list[0],
-            group: buildGroup({ id: 'group1', name: 'Group 1', scanMode: testData.scanMode.list[2] }), // 'subscription'
-            syncWithGroup: true
+            group: buildGroup({ id: 'group1', name: 'Group 1', scanMode: testData.scanMode.list[2] }) // 'subscription'
           })
         ]);
 
@@ -2079,8 +2049,7 @@ describe('SouthConnector', () => {
             name: 'grouped item with non-subscription group',
             // The item's own scan mode IS subscription, but the group must win.
             scanMode: testData.scanMode.list[2],
-            group: buildGroup({ id: 'group1', name: 'Group 1', scanMode: testData.scanMode.list[0] }), // not 'subscription'
-            syncWithGroup: true
+            group: buildGroup({ id: 'group1', name: 'Group 1', scanMode: testData.scanMode.list[0] }) // not 'subscription'
           })
         ]);
 
@@ -2096,8 +2065,7 @@ describe('SouthConnector', () => {
             name: 'disabled grouped item with subscription group',
             enabled: false,
             scanMode: testData.scanMode.list[0],
-            group: buildGroup({ id: 'group1', name: 'Group 1', scanMode: testData.scanMode.list[2] }), // 'subscription'
-            syncWithGroup: true
+            group: buildGroup({ id: 'group1', name: 'Group 1', scanMode: testData.scanMode.list[2] }) // 'subscription'
           })
         ]);
 
@@ -2112,8 +2080,7 @@ describe('SouthConnector', () => {
           name: 'grouped item no longer subscription',
           scanMode: testData.scanMode.list[0],
           // group scan mode changed away from subscription
-          group: buildGroup({ id: 'group1', name: 'Group 1', scanMode: testData.scanMode.list[0] }),
-          syncWithGroup: true
+          group: buildGroup({ id: 'group1', name: 'Group 1', scanMode: testData.scanMode.list[0] })
         });
         south['subscribedItems'] = [alreadySubscribedItem];
         setItems([alreadySubscribedItem]);

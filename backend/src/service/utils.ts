@@ -20,8 +20,8 @@ import type { ValidatedCronExpression } from '../../shared/model/api/scan-mode.m
 import type { SouthConnectorItemDTO } from '../../shared/model/api/south-connector.model';
 import type { CsvCharacter, DateTimeType, Instant, Interval, Timezone } from '../../shared/model/common/types';
 import type { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
-import type { OIBusSouthType } from '../../shared/model/connector/south-manifest.model';
-import { SOUTH_SINGLE_ITEMS } from '../../shared/model/connector/south-manifest.model';
+import type { OIBusSouthType, SouthConnectorManifest } from '../../shared/model/connector/south-manifest.model';
+import { IOT_FAMILY_SOUTH_TYPES, SOUTH_SINGLE_ITEMS } from '../../shared/model/connector/south-manifest.model';
 import type { SouthFolderScannerItemSettings, SouthItemSettings } from '../../shared/model/connector/south-settings.model';
 import { getAllowedAddressFamily } from '../../shared/model/domain/engine.model';
 import type { SouthHistoryRecoveryStrategy } from '../../shared/model/domain/south-connector.model';
@@ -860,23 +860,45 @@ export const checkGroups = (
   return group;
 };
 
+/** The columns of the history settings of the items of a south connector reading a history, in its CSV file */
+export const ITEM_HISTORY_CSV_COLUMNS = [
+  'maxReadInterval',
+  'readDelay',
+  'startTimeOffset',
+  'endTimeOffset',
+  'recoveryStrategy',
+  'emptyIntervalStrategy'
+] as const;
+
+/** The columns of the caching settings of the items of an IoT-family south connector, in its CSV file */
+export const ITEM_CACHING_CSV_COLUMNS = [
+  'cachingStrategy',
+  'thresholdType',
+  'threshold',
+  'rangeLow',
+  'rangeHigh',
+  'maxCachingInterval'
+] as const;
+
+/**
+ * The CSV file of items. The items of a south connector have their scan mode and group, then their history settings when
+ * the connector reads a history (`southColumns.history`) and their caching settings when it caches values
+ * (`southColumns.caching`). An item of a group is read with the scan mode, history settings and caching strategy of the
+ * group: they are the ones written, so that importing the file creates the group with them. The items of a history query
+ * (`southColumns` null) have none of these columns.
+ */
 export const itemToFlattenedCSV = (
   items: Array<SouthConnectorItemDTO | HistoryQueryItemDTO>,
   delimiter: string,
   itemSettingsSchema: OIBusObjectAttribute,
-  isHistoryQuery = false
+  southColumns: { history: boolean; caching: boolean } | null = null
 ): string => {
   const columns: Set<string> = new Set<string>(['name', 'description', 'enabled']);
-  if (!isHistoryQuery) {
+  if (southColumns) {
     columns.add('scanMode');
     columns.add('group');
-    columns.add('maxReadInterval');
-    columns.add('readDelay');
-    columns.add('startTimeOffset');
-    columns.add('endTimeOffset');
-    columns.add('recoveryStrategy');
-    columns.add('emptyIntervalStrategy');
-    columns.add('syncWithGroup');
+    if (southColumns.history) ITEM_HISTORY_CSV_COLUMNS.forEach(column => columns.add(column));
+    if (southColumns.caching) ITEM_CACHING_CSV_COLUMNS.forEach(column => columns.add(column));
   }
 
   // Pre-populate settings columns from the schema so that optional fields
@@ -890,29 +912,24 @@ export const itemToFlattenedCSV = (
 
   return csv.unparse(
     items.map(item => {
-      let flattenedItem: Record<string, string | number | object | boolean | null>;
-      if (isHistoryQuery) {
-        flattenedItem = { ...(item as HistoryQueryItemDTO) };
-      } else {
-        const southItem = item as SouthConnectorItemDTO;
-        const { group, ...itemWithoutGroup } = southItem;
-        flattenedItem = { ...itemWithoutGroup };
+      const flattenedItem: Record<string, string | number | object | boolean | null> = {
+        name: item.name,
+        description: item.description,
+        enabled: item.enabled
+      };
+      if (southColumns) {
+        // An item of a south being created is not saved yet: its group is only named
+        const southItem = item as SouthConnectorItemDTO & { groupName?: string | null };
+        const group = southItem.group;
         flattenedItem.scanMode = group ? group.standardSettings.scanMode.name : southItem.scanMode?.name || '';
-        flattenedItem.group = group?.standardSettings.name || '';
-        if (group && southItem.syncWithGroup) {
-          flattenedItem.maxReadInterval = group.historySettings.maxReadInterval;
-          flattenedItem.readDelay = group.historySettings.readDelay;
-          flattenedItem.startTimeOffset = group.historySettings.startTimeOffset;
-          flattenedItem.endTimeOffset = group.historySettings.endTimeOffset;
-          flattenedItem.recoveryStrategy = group.historySettings.recoveryStrategy;
-          flattenedItem.emptyIntervalStrategy = group.historySettings.emptyIntervalStrategy;
-        } else {
-          flattenedItem.maxReadInterval = southItem.maxReadInterval;
-          flattenedItem.readDelay = southItem.readDelay;
-          flattenedItem.startTimeOffset = southItem.startTimeOffset;
-          flattenedItem.endTimeOffset = southItem.endTimeOffset;
-          flattenedItem.recoveryStrategy = southItem.recoveryStrategy;
-          flattenedItem.emptyIntervalStrategy = southItem.emptyIntervalStrategy;
+        flattenedItem.group = group?.standardSettings.name || southItem.groupName || '';
+        const groupSettings = group?.historySettings;
+        for (const column of ITEM_HISTORY_CSV_COLUMNS) {
+          flattenedItem[column] = groupSettings ? groupSettings[column] : southItem[column];
+        }
+        flattenedItem.cachingStrategy = groupSettings ? groupSettings.cachingStrategy : southItem.cachingStrategy;
+        for (const column of ITEM_CACHING_CSV_COLUMNS.filter(element => element !== 'cachingStrategy')) {
+          flattenedItem[column] = southItem[column];
         }
       }
       for (const [itemSettingsKey, itemSettingsValue] of Object.entries(item.settings)) {
@@ -924,15 +941,17 @@ export const itemToFlattenedCSV = (
           }
         }
       }
-      delete flattenedItem.id;
-      delete flattenedItem.scanModeId;
-      delete flattenedItem.settings;
-      delete flattenedItem.connectorId;
       return flattenedItem;
     }),
     { columns: Array.from(columns), delimiter }
   );
 };
+
+/** The columns of the history and caching settings of the items of a south connector in its CSV file */
+export const toItemCsvColumns = (manifest: SouthConnectorManifest): { history: boolean; caching: boolean } => ({
+  history: manifest.modes.history,
+  caching: IOT_FAMILY_SOUTH_TYPES.includes(manifest.id)
+});
 
 export const stringToBoolean = (value: string): boolean => {
   if (['true', 'True', 'TRUE', '1'].includes(value)) return true;
@@ -1175,7 +1194,7 @@ export const groupItemsByGroup = <I extends SouthItemSettings>(
   const groupArraysById = new Map<string, Array<SouthConnectorItemEntity<I>>>();
 
   for (const item of items) {
-    if (!item.group || !item.syncWithGroup || !supportsGrouping) {
+    if (!item.group || !supportsGrouping) {
       groupedItemsList.push([item]);
       continue;
     }
@@ -1192,11 +1211,11 @@ export const groupItemsByGroup = <I extends SouthItemSettings>(
 };
 
 /**
- * Structured logger context identifying a work-unit (single item, or a synced group's items
+ * Structured logger context identifying a work-unit (single item, or a group's items
  * queried/handled together): `{ itemId, itemName }` for a single item, `{ groupId, groupName }`
- * when several items share a synced group, or `{}` when neither applies (empty array, or several
+ * when several items share a group, or `{}` when neither applies (empty array, or several
  * items that don't share a group). Kept as ids/names on the log object rather than inlined into
- * every message — a synced group can hold thousands of items, so previewing item names in the
+ * every message — a group can hold thousands of items, so previewing item names in the
  * message text doesn't scale the way it does for a handful of items.
  */
 export function workUnitLogCtx<I extends SouthItemSettings>(items: Array<SouthConnectorItemEntity<I>>): Record<string, string> {

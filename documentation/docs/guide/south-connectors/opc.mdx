@@ -80,7 +80,7 @@ platforms and with security built in. See the [OPC UA connector](./opcua.mdx) fo
 
 ## Group Settings {#group-settings}
 
-Items are organised into **groups**. Each group defines a shared schedule and, for HDA mode, the default
+Items are organised into **groups**. Each group defines a shared schedule and, for HDA mode, the
 throttling parameters for all items it contains.
 
 | Setting       | Description                                             | Example Value |
@@ -90,9 +90,9 @@ throttling parameters for all items it contains.
 
 <ThrottlingSettings />
 
-:::tip Overriding throttling per item
-Each item can override the group throttling defaults by disabling the **Sync with group** toggle in the item
-edit form.
+:::tip Reading an item with other throttling settings
+The items of a group always use its throttling settings. To read an item with other settings, put it in another group
+or in none.
 :::
 
 ## Item Settings {#item-settings}

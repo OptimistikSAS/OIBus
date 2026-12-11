@@ -22,6 +22,7 @@ import type { OIBusSouthType, SouthConnectorManifest } from '../../shared/model/
 import { IOT_FAMILY_SOUTH_TYPES, SOUTH_SINGLE_ITEMS } from '../../shared/model/connector/south-manifest.model';
 import type {
   SouthCachingStrategy,
+  SouthCachingThresholdType,
   SouthConnectorItemQueryResult,
   SouthConnectorItemSearchParam,
   SouthConnectorItemTestingSettings,
@@ -35,7 +36,7 @@ import { southManifestList } from './south-manifests';
 export { southManifestList } from './south-manifests';
 
 import type { OIBusContent, OIBusRecord } from '../../shared/model/common/content.model';
-import type { GetUserInfo, Page } from '../../shared/model/common/types';
+import type { GetUserInfo, Instant, Page } from '../../shared/model/common/types';
 import type { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
 import type { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
 import type { OIBusConnectionTestResult, SouthConnectorMetrics } from '../../shared/model/domain/engine.model';
@@ -95,7 +96,8 @@ import {
 import { toSouthConnectorItemDTO } from './south-connector-dto.utils';
 import SouthExploreSessionManager from './south-explore-session-manager';
 import type TransformerService from './transformer.service';
-import { checkGroups, checkScanMode, parseCsvImport, stringToBoolean } from './utils';
+import type { ITEM_CACHING_CSV_COLUMNS, ITEM_HISTORY_CSV_COLUMNS } from './utils';
+import { checkGroups, checkScanMode, parseCsvImport, stringToBoolean, toItemCsvColumns } from './utils';
 import type { TrustedStoreEntry } from './utils-server-identity';
 import { sameFingerprint } from './utils-server-identity';
 
@@ -709,7 +711,6 @@ export default class SouthService {
       name: itemName,
       description: null,
       group: null,
-      syncWithGroup: false,
       scanMode: {
         id: '',
         name: '',
@@ -865,13 +866,13 @@ export default class SouthService {
         : null;
     }
 
-    // When the item is actually synced with its group, also surface the group's own last tracked
-    // instant (group-keyed row, shared across the whole group) alongside the item's own value.
-    // An item merely belonging to a group without being synced to it (syncWithGroup: false) never
-    // reads or writes through that group's shared cache row, so showing it here would attribute an
-    // unrelated group value to this item.
+    // When the item is read with its group (a connector reading the items of a group together), also surface the group's
+    // own last tracked instant (group-keyed row, shared across the whole group) alongside the item's own value. The items of
+    // a group of a single-item connector are read one by one, each with its own row.
     const groupLastValueEntry =
-      item.group && item.syncWithGroup ? this.southCacheRepository.getGroupLastValue(southId, item.group.id) : null;
+      item.group && !SOUTH_SINGLE_ITEMS.includes(southConnector.type)
+        ? this.southCacheRepository.getGroupLastValue(southId, item.group.id)
+        : null;
     const groupLastValue: SouthItemLastValue | null = groupLastValueEntry
       ? {
           groupId: item.group!.id,
@@ -948,9 +949,7 @@ export default class SouthService {
       this.southConnectorRepository.saveItem(southId, southItemEntity);
       return southId;
     });
-    this.carryOverGroupTrackedInstant(southConnector, [
-      { before: existingItem, afterGroupId: southItemEntity.group?.id ?? null, afterSyncWithGroup: southItemEntity.syncWithGroup }
-    ]);
+    this.carryOverTrackedInstant(southConnector, [{ before: existingItem, afterGroupId: southItemEntity.group?.id ?? null }]);
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
     await this.engine.reloadSouthItems(southConnector);
     this.updateNorths(northIds);
@@ -1044,49 +1043,61 @@ export default class SouthService {
   }
 
   /**
-   * When one or more items stop being backed by a batching connector's shared group cache — group
-   * set to none, "Sync with group" turned off, or moved out of the group some other way — seed each
-   * item's own per-item cache row with the group's tracked instant, so it resumes history queries
-   * from where the group left off instead of re-querying a full lookback window. The cached *value*
-   * is intentionally NOT carried over: it belonged to the group's last combined query, not to any
-   * one item, and is safe to just re-populate on the item's next standalone query.
+   * Keeps the history of items changing the cache row their history queries resume from, on a connector reading the items of
+   * a group together (sharing one row, keyed by the group), when they change group:
+   * - an item leaving its group gets the tracked instant of the group in its own row, so it resumes history queries from
+   *   where the group left off instead of re-querying a full lookback window;
+   * - a group gaining items which has not tracked any instant yet gets the oldest tracked instant of these items (from their
+   *   own row, or the one of their former group), so that none of them misses data. A group which has one keeps it: its
+   *   new items resume from it.
+   * The cached *value* is intentionally NOT carried over: it belonged to the last query of the former row.
    *
-   * No-op for `SOUTH_SINGLE_ITEMS` connectors, which never share a group cache to begin with (see
-   * `SouthConnector.directQueryHandler`/`runHistoryQueryForLead`), and for items moving from one
-   * synced group straight to another, which will keep consulting a *group* cache (just a different
-   * one) rather than falling back to their own per-item row.
+   * No-op for `SOUTH_SINGLE_ITEMS` connectors, whose items always have their own row.
    */
-  private carryOverGroupTrackedInstant(
+  private carryOverTrackedInstant(
     southConnector: SouthConnectorEntity<SouthSettings, SouthItemSettings>,
-    items: Array<{
-      before: SouthConnectorItemEntity<SouthItemSettings>;
-      afterGroupId: string | null;
-      afterSyncWithGroup: boolean;
-    }>
+    items: Array<{ before: SouthConnectorItemEntity<SouthItemSettings>; afterGroupId: string | null }>
   ): void {
     if (SOUTH_SINGLE_ITEMS.includes(southConnector.type)) return;
 
-    // Many affected items can share the same group (e.g. deleting a group with hundreds of synced
-    // items) — cache each group's row per call instead of re-reading it once per item.
+    // Many affected items can share the same group (e.g. deleting a group with hundreds of items) — cache each group's row
+    // per call instead of re-reading it once per item.
     const groupCacheById = new Map<string, ReturnType<SouthCacheRepository['getGroupLastValue']>>();
-    for (const { before, afterGroupId, afterSyncWithGroup } of items) {
-      const wasUsingSharedGroupCache = !!(before.group && before.syncWithGroup);
-      const willUseOwnCacheGoingForward = !afterSyncWithGroup || afterGroupId === null;
-      if (!wasUsingSharedGroupCache || !willUseOwnCacheGoingForward) continue;
-
-      const groupId = before.group!.id;
+    const getGroupCache = (groupId: string) => {
       if (!groupCacheById.has(groupId)) {
         groupCacheById.set(groupId, this.southCacheRepository.getGroupLastValue(southConnector.id, groupId));
       }
-      const groupCache = groupCacheById.get(groupId);
-      if (!groupCache?.trackedInstant) continue;
+      return groupCacheById.get(groupId) ?? null;
+    };
+    const oldestInstantByGroupId = new Map<string, { trackedInstant: Instant; queryTime: Instant | null }>();
+    for (const { before, afterGroupId } of items) {
+      const beforeGroupId = before.group?.id ?? null;
+      if (beforeGroupId === afterGroupId) continue;
+      const source = beforeGroupId
+        ? getGroupCache(beforeGroupId)
+        : this.southCacheRepository.getItemLastValue(southConnector.id, before.id);
+      if (!source?.trackedInstant) continue;
 
-      this.southCacheRepository.saveItemLastValue(southConnector.id, {
-        itemId: before.id,
-        groupId: null,
-        queryTime: groupCache.queryTime,
-        value: null,
-        trackedInstant: groupCache.trackedInstant
+      if (!afterGroupId) {
+        this.southCacheRepository.saveItemLastValue(southConnector.id, {
+          itemId: before.id,
+          groupId: null,
+          queryTime: source.queryTime,
+          value: null,
+          trackedInstant: source.trackedInstant
+        });
+      } else if (!getGroupCache(afterGroupId)?.trackedInstant) {
+        const oldest = oldestInstantByGroupId.get(afterGroupId);
+        if (!oldest || source.trackedInstant < oldest.trackedInstant) {
+          oldestInstantByGroupId.set(afterGroupId, { trackedInstant: source.trackedInstant, queryTime: source.queryTime });
+        }
+      }
+    }
+    for (const [groupId, oldest] of oldestInstantByGroupId) {
+      this.southCacheRepository.saveGroupLastValue(southConnector.id, groupId, {
+        queryTime: oldest.queryTime,
+        value: getGroupCache(groupId)?.value ?? null,
+        trackedInstant: oldest.trackedInstant
       });
     }
   }
@@ -1158,14 +1169,18 @@ export default class SouthService {
     southType: string,
     fileContent: string,
     delimiter: string,
-    existingItems: Array<{ name: string }>
+    existingItems: Array<{ name: string }>,
+    groupNames: Array<string> | null = null
   ): Promise<{
     items: Array<SouthConnectorItemDTO>;
     errors: Array<{ item: Record<string, string>; error: string }>;
   }> {
     const manifest = this.getManifest(southType);
+    const csvColumns = toItemCsvColumns(manifest);
     const csvData = parseCsvImport(fileContent, delimiter);
     const scanModes = this.scanModeRepository.findAll();
+    // A group that does not exist is created by the import with the scan mode of one of its items (see `importItems`)
+    const groupsGivenAScanMode = new Set(csvData.filter(data => data.group?.trim() && data.scanMode).map(data => data.group.trim()));
 
     const validItems: Array<SouthConnectorItemDTO> = [];
     const errors: Array<{ item: Record<string, string>; error: string }> = [];
@@ -1187,24 +1202,32 @@ export default class SouthService {
           error: `Scan mode not specified for item "${data.name}"`
         });
         continue;
+      } else if (groupNames && !groupNames.includes(data.group.trim()) && !groupsGivenAScanMode.has(data.group.trim())) {
+        errors.push({
+          item: data,
+          error: `Group "${data.group.trim()}" does not exist: give a scan mode to one of its items to create it`
+        });
+        continue;
       }
 
-      const item: SouthConnectorItemDTO = {
-        id: '',
-        name: data.name,
-        description: data.description || null,
-        enabled: stringToBoolean(data.enabled),
-        scanMode,
-        settings: {} as SouthItemSettings,
-        group: data.group ? ({ id: '', standardSettings: { name: data.group } } as SouthItemGroupDTO) : null,
-        syncWithGroup: stringToBoolean(data.syncWithGroup),
-        maxReadInterval: Number(data.maxReadInterval || '0'),
-        readDelay: Number(data.readDelay || '0'),
-        startTimeOffset: Number(data.startTimeOffset || '0'),
-        endTimeOffset: Number(data.endTimeOffset || '0'),
-        recoveryStrategy: (data.recoveryStrategy ? data.recoveryStrategy : 'oldest') as SouthHistoryRecoveryStrategy,
-        emptyIntervalStrategy: (data.emptyIntervalStrategy ? data.emptyIntervalStrategy : 'keep') as SouthHistoryEmptyIntervalStrategy
-      } as SouthConnectorItemDTO;
+      // The history and caching settings of an item of a group are the ones of the group, used to create it when it does not exist
+      let item: SouthConnectorItemDTO;
+      try {
+        item = {
+          id: '',
+          name: data.name,
+          description: data.description || null,
+          enabled: stringToBoolean(data.enabled),
+          scanMode,
+          settings: {} as SouthItemSettings,
+          group: data.group ? ({ id: '', standardSettings: { name: data.group } } as SouthItemGroupDTO) : null,
+          ...toCsvItemOptionalSettings(data, csvColumns)
+        } as SouthConnectorItemDTO;
+        assertCachingStrategyValidForType(southType, item.cachingStrategy);
+      } catch (error: unknown) {
+        errors.push({ item: data, error: (error as Error).message });
+        continue;
+      }
 
       if (existingItems.find(existingItem => existingItem.name === item.name)) {
         errors.push({
@@ -1258,7 +1281,6 @@ export default class SouthService {
   async importItems(southId: string, items: Array<SouthConnectorItemCommandDTO>, user: string, deleteItemsNotPresent = false) {
     const southConnector = this.findById(southId);
     const manifest = this.getManifest(southConnector.type);
-    const itemsToAdd: Array<SouthConnectorItemEntity<SouthItemSettings>> = [];
     const scanModes = this.scanModeRepository.findAll();
     const itemSettingsManifest = manifest.items.rootAttribute.attributes.find(
       attribute => attribute.key === 'settings'
@@ -1269,60 +1291,49 @@ export default class SouthService {
       itemCommand.groupName ? { ...itemCommand, groupName: itemCommand.groupName.trim() } : itemCommand
     );
 
-    // Collect unique group names and create/find groups
-    const groupNameToIdMap = new Map<string, string>();
-    const uniqueGroupNames = new Set<string>();
-
+    // Everything is checked before a group is created, so that an invalid file creates nothing
     for (const itemCommand of normalizedItems) {
-      if (itemCommand.groupName) {
-        uniqueGroupNames.add(itemCommand.groupName);
-      }
-    }
-
-    const groups = this.southItemGroupRepository.findBySouthId(southId);
-    // Create or find groups for each unique group name
-    for (const groupName of uniqueGroupNames) {
-      let group = this.southItemGroupRepository.findByNameAndSouthId(groupName, southId);
-      if (!group) {
-        // Use the first item where this group is noticed to seed the scan mode and historian settings
-        const itemWithGroup = normalizedItems.find(item => item.groupName === groupName);
-        if (!itemWithGroup) continue;
-
-        const scanMode = checkScanMode(scanModes, itemWithGroup.scanModeId, itemWithGroup.scanModeName);
-        const groupEntity: SouthItemGroupCommand = {
-          name: groupName,
-          southId: southConnector.id,
-          scanMode,
-          startTimeOffset: itemWithGroup.startTimeOffset,
-          endTimeOffset: itemWithGroup.endTimeOffset,
-          maxReadInterval: itemWithGroup.maxReadInterval,
-          readDelay: itemWithGroup.readDelay,
-          recoveryStrategy: itemWithGroup.recoveryStrategy,
-          emptyIntervalStrategy: itemWithGroup.emptyIntervalStrategy,
-          cachingStrategy: itemWithGroup.cachingStrategy
-        };
-        group = this.southItemGroupRepository.create(groupEntity, user);
-        // Newly created groups aren't in the `groups` snapshot taken above; without this, checkGroups()
-        // below would fail to resolve them and throw "Group not found" for every item in a brand-new group.
-        groups.push(group);
-      }
-      groupNameToIdMap.set(groupName, group.id);
-    }
-
-    // Update item commands to use groupId instead of groupName
-    const updatedItems = normalizedItems.map(itemCommand => {
-      if (itemCommand.groupName && groupNameToIdMap.has(itemCommand.groupName)) {
-        return {
-          ...itemCommand,
-          groupId: groupNameToIdMap.get(itemCommand.groupName)!,
-          groupName: null
-        };
-      }
-      return itemCommand;
-    });
-
-    for (const itemCommand of updatedItems) {
       await this.validator.validateSettings(itemSettingsManifest, itemCommand.settings);
+      assertCachingStrategyValidForType(southConnector.type, itemCommand.cachingStrategy ?? null);
+      if (itemCommand.scanModeId || itemCommand.scanModeName) {
+        checkScanMode(scanModes, itemCommand.scanModeId, itemCommand.scanModeName);
+      } else if (itemCommand.enabled && !itemCommand.groupId && !itemCommand.groupName) {
+        throw new OIBusValidationError(`Item "${itemCommand.name}" must have a scan mode or belong to a group`);
+      }
+    }
+
+    // A group that does not exist yet is created with the scan mode and settings of its first item having a scan mode
+    const groups = this.southItemGroupRepository.findBySouthId(southId);
+    const groupsToCreate: Array<SouthItemGroupCommand> = [];
+    for (const groupName of new Set(normalizedItems.map(itemCommand => itemCommand.groupName).filter(name => !!name) as Array<string>)) {
+      if (groups.some(group => group.name === groupName)) continue;
+      const itemWithGroup = normalizedItems.find(item => item.groupName === groupName && (item.scanModeId || item.scanModeName));
+      if (!itemWithGroup) {
+        throw new OIBusValidationError(`Group "${groupName}" does not exist: give a scan mode to one of its items to create it`);
+      }
+      groupsToCreate.push({
+        name: groupName,
+        southId: southConnector.id,
+        scanMode: checkScanMode(scanModes, itemWithGroup.scanModeId, itemWithGroup.scanModeName),
+        startTimeOffset: itemWithGroup.startTimeOffset,
+        endTimeOffset: itemWithGroup.endTimeOffset,
+        maxReadInterval: itemWithGroup.maxReadInterval,
+        readDelay: itemWithGroup.readDelay,
+        recoveryStrategy: itemWithGroup.recoveryStrategy,
+        emptyIntervalStrategy: itemWithGroup.emptyIntervalStrategy,
+        cachingStrategy: itemWithGroup.cachingStrategy
+      });
+    }
+    for (const groupCommand of groupsToCreate) {
+      groups.push(this.southItemGroupRepository.create(groupCommand, user));
+    }
+
+    const groupIdsByName = new Map(groups.map(group => [group.name, group.id]));
+    const itemsToAdd: Array<SouthConnectorItemEntity<SouthItemSettings>> = [];
+    for (const normalizedItem of normalizedItems) {
+      const itemCommand = normalizedItem.groupName
+        ? { ...normalizedItem, groupId: groupIdsByName.get(normalizedItem.groupName)!, groupName: null }
+        : normalizedItem;
       const southItemEntity = {} as SouthConnectorItemEntity<SouthItemSettings>;
       copySouthItemCommandToSouthItemEntity(southItemEntity, itemCommand, null, southConnector.type, scanModes, groups, false);
       southItemEntity.createdBy = user;
@@ -1440,23 +1451,24 @@ export default class SouthService {
       throw new NotFoundError(`South item group "${groupId}" does not belong to south connector "${southId}"`);
     }
     const manifest = this.getManifest(southConnector.type);
-    // Fetched before deleteGroupAndUpdateItems() clears item.group / item.syncWithGroup, so we still
-    // know which items were synced with this group when seeding their per-item cache below.
+    // Fetched before deleteGroupAndUpdateItems() clears item.group, so we still know which items were in this group when
+    // seeding their per-item cache below.
     const affectedItems = this.southConnectorRepository.findAllItemsForSouth(southId).filter(item => item.group?.id === groupId);
     this.southConnectorRepository.deleteGroupAndUpdateItems(southId, group, manifest.modes.history, userId);
-    this.carryOverGroupTrackedInstant(
+    this.carryOverTrackedInstant(
       southConnector,
-      affectedItems.map(item => ({ before: item, afterGroupId: null, afterSyncWithGroup: false }))
+      affectedItems.map(item => ({ before: item, afterGroupId: null }))
     );
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
     await this.engine.reloadSouthItems(southConnector);
   }
 
-  async moveItemsToGroup(southId: string, itemIds: Array<string>, groupId: string | null): Promise<void> {
+  async moveItemsToGroup(southId: string, itemIds: Array<string>, groupId: string | null, userId: string): Promise<void> {
     const southConnector = this.findById(southId);
 
+    let group: SouthItemGroupEntity | null = null;
     if (groupId !== null) {
-      const group = this.southItemGroupRepository.findById(groupId);
+      group = this.southItemGroupRepository.findById(groupId);
       if (!group) {
         throw new NotFoundError(`South item group "${groupId}" not found`);
       }
@@ -1465,8 +1477,7 @@ export default class SouthService {
       }
     }
 
-    // Verify all items belong to this south connector, keeping their pre-move state (group,
-    // syncWithGroup) for the cache carry-over below.
+    // Verify all items belong to this south connector, keeping their pre-move group for the cache carry-over below.
     const items: Array<SouthConnectorItemEntity<SouthItemSettings>> = [];
     for (const itemId of itemIds) {
       const item = this.southConnectorRepository.findItemById(southId, itemId);
@@ -1476,13 +1487,12 @@ export default class SouthService {
       items.push(item);
     }
 
-    this.southConnectorRepository.moveItemsToGroup(itemIds, groupId);
-    // moveItemsToGroup() (repository) always sets syncWithGroup to true when moving into a group,
-    // and to false when moving out of one (see its implementation) — mirrored here so items leaving
-    // a synced group carry its tracked instant over to their own cache row.
-    this.carryOverGroupTrackedInstant(
+    const manifest = this.getManifest(southConnector.type);
+    const { items: _items, southId: _southId, ...groupLight } = group ?? ({} as SouthItemGroupEntity);
+    this.southConnectorRepository.moveItemsToGroup(southId, itemIds, group ? groupLight : null, manifest.modes.history, userId);
+    this.carryOverTrackedInstant(
       southConnector,
-      items.map(item => ({ before: item, afterGroupId: groupId, afterSyncWithGroup: groupId !== null }))
+      items.map(item => ({ before: item, afterGroupId: groupId }))
     );
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
     await this.engine.reloadSouthItems(southConnector);
@@ -1553,6 +1563,50 @@ const assertCachingStrategyValidForType = (southType: string, cachingStrategy: S
   }
 };
 
+/**
+ * The history and caching settings of an item read from a row of its CSV file, those of the columns of its connector (see
+ * `toItemCsvColumns`), the others being null. An empty cell is null.
+ */
+const toCsvItemOptionalSettings = (
+  data: Record<string, string>,
+  csvColumns: { history: boolean; caching: boolean }
+): Pick<SouthConnectorItemDTO, (typeof ITEM_HISTORY_CSV_COLUMNS)[number] | (typeof ITEM_CACHING_CSV_COLUMNS)[number]> => {
+  const text = (column: string): string | null => (data[column] ? data[column].trim() || null : null);
+  const number = (column: string): number | null => {
+    const value = text(column);
+    if (value === null) return null;
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed)) {
+      throw new OIBusValidationError(`Column "${column}" of item "${data.name}" is not a number: "${value}"`);
+    }
+    return parsed;
+  };
+  const oneOf = <T extends string>(column: string, values: ReadonlyArray<T>): T | null => {
+    const value = text(column);
+    if (value === null) return null;
+    if (!values.includes(value as T)) {
+      throw new OIBusValidationError(`Column "${column}" of item "${data.name}" must be one of ${values.join(', ')}: "${value}"`);
+    }
+    return value as T;
+  };
+  const history = csvColumns.history;
+  const caching = csvColumns.caching;
+  return {
+    maxReadInterval: history ? number('maxReadInterval') : null,
+    readDelay: history ? number('readDelay') : null,
+    startTimeOffset: history ? number('startTimeOffset') : null,
+    endTimeOffset: history ? number('endTimeOffset') : null,
+    recoveryStrategy: history ? oneOf<SouthHistoryRecoveryStrategy>('recoveryStrategy', ['oldest', 'newest']) : null,
+    emptyIntervalStrategy: history ? oneOf<SouthHistoryEmptyIntervalStrategy>('emptyIntervalStrategy', ['keep', 'advance']) : null,
+    cachingStrategy: caching ? oneOf<SouthCachingStrategy>('cachingStrategy', ['allValues', 'onChange', 'threshold']) : null,
+    thresholdType: caching ? oneOf<SouthCachingThresholdType>('thresholdType', ['absolute', 'percentage']) : null,
+    threshold: caching ? number('threshold') : null,
+    rangeLow: caching ? number('rangeLow') : null,
+    rangeHigh: caching ? number('rangeHigh') : null,
+    maxCachingInterval: caching ? number('maxCachingInterval') : null
+  };
+};
+
 const copyGroupCommandToGroupEntity = (
   groupEntity: SouthItemGroupEntityLight,
   command: SouthItemGroupCommandDTO,
@@ -1593,7 +1647,6 @@ export const copySouthItemCommandToSouthItemEntity = (
     currentSettings?.settings || null,
     itemSettingsManifest
   );
-  southItemEntity.syncWithGroup = command.syncWithGroup ?? false;
   southItemEntity.maxReadInterval = command.maxReadInterval != null ? command.maxReadInterval : null;
   southItemEntity.readDelay = command.readDelay != null ? command.readDelay : null;
   southItemEntity.startTimeOffset = command.startTimeOffset != null ? command.startTimeOffset : null;
@@ -1610,10 +1663,11 @@ export const copySouthItemCommandToSouthItemEntity = (
     command.scanModeId || command.scanModeName ? checkScanMode(scanModes, command.scanModeId, command.scanModeName) : null;
   southItemEntity.group = command.groupId || command.groupName ? checkGroups(groups, command.groupId, command.groupName) : null;
   // An enabled item with neither its own scan mode nor a group has nothing to schedule it: it would
-  // otherwise sail through here as valid and only blow up later, as a null-dereference crash, when the
-  // engine (re)builds the connector's scan-mode groups (south-connector.ts's rebuildItemGroupsByScanMode:
-  // `item.group ? item.group.scanMode.id : item.scanMode!.id`). Reject it here instead, before any of it
-  // reaches the database — a disabled item is exempt since rebuildItemGroupsByScanMode skips it outright.
+  // otherwise sail through here as valid and only be skipped later, when the engine (re)builds the
+  // connector's scan-mode groups (south-connector.ts's rebuildItemGroupsByScanMode). Reject it here
+  // instead, before any of it reaches the database — a disabled item is exempt since
+  // rebuildItemGroupsByScanMode skips it outright. The settings an item of a group has of its own (history
+  // settings, caching strategy) are not kept: the repository saves them empty, the group's apply.
   if (southItemEntity.enabled && !southItemEntity.scanMode && !southItemEntity.group) {
     throw new OIBusValidationError(`Item "${southItemEntity.name}" must have a scan mode or belong to a group`);
   }

@@ -177,7 +177,6 @@ class EditSouthItemModalComponent {
     groupId: FormControl<string | null>;
     scanModeId: FormControl<string | null>;
     enabled: FormControl<boolean>;
-    syncWithGroup: FormControl<boolean>;
     maxReadInterval: FormControl<number | null>;
     readDelay: FormControl<number | null>;
     startTimeOffset: FormControl<number | null>;
@@ -197,7 +196,6 @@ class EditSouthItemModalComponent {
     groupId: [null as string | null],
     enabled: [true, Validators.required],
     scanModeId: [null as string | null, Validators.required],
-    syncWithGroup: [false], // Default to false; will be set to true when group is selected
     maxReadInterval: [3600 as number | null, [Validators.min(0)]],
     readDelay: [200 as number | null, [Validators.min(0)]],
     startTimeOffset: [0 as number | null, [Validators.min(-2147483648), Validators.max(2147483647)]],
@@ -249,7 +247,7 @@ class EditSouthItemModalComponent {
 
   /**
    * The item as currently edited, summed up to tell what changed. Its history and caching settings are read from the
-   * controls, which hold the group's values while the item is synced with it.
+   * controls, which hold the group's values while the item is in one.
    */
   readonly currentSummary = computed(() => {
     this.formEvents();
@@ -298,7 +296,7 @@ class EditSouthItemModalComponent {
     this.formEvents();
     const controls = this.form.controls;
     const groupName = this.selectedGroupName();
-    if (groupName && controls.syncWithGroup.value) {
+    if (groupName) {
       return this.translateService.instant('south.edit-item-modal.group-settings', { group: groupName });
     }
     const parts: Array<string> = [];
@@ -488,16 +486,15 @@ class EditSouthItemModalComponent {
       startTimeOffset: this.form.controls.startTimeOffset.value,
       endTimeOffset: this.form.controls.endTimeOffset.value,
       recoveryStrategy: this.form.controls.recoveryStrategy.value,
-      emptyIntervalStrategy: this.form.controls.emptyIntervalStrategy.value,
-      syncWithGroup: this.form.controls.syncWithGroup.value
+      emptyIntervalStrategy: this.form.controls.emptyIntervalStrategy.value
     };
     // Caching strategy params (thresholdType/threshold/rangeLow/rangeHigh/maxCachingInterval) are always
-    // item-local, so their raw values are read separately below and never nulled/disabled by group sync.
+    // item-local, so their raw values are read separately below and never nulled/disabled by a group.
 
     const scanModeAttribute = getScanModeAttribute(this.manifest()!);
 
-    // When synced with group, use null values to inherit from group
-    const syncWithGroup = rawHistorianValues.syncWithGroup && formValue.groupId !== null;
+    // The settings of its group apply to an item in one: its own are not kept
+    const inGroup = !!formValue.groupId;
 
     return {
       id: this.item?.id || '',
@@ -512,18 +509,17 @@ class EditSouthItemModalComponent {
       settings: extractFormValue(formValue.settings)!,
       groupId: formValue.groupId!,
       groupName: formValue.groupId! ? this.groups().find(group => group.id === formValue.groupId!)!.standardSettings.name : null,
-      syncWithGroup,
-      maxReadInterval: syncWithGroup ? null : (rawHistorianValues.maxReadInterval ?? null),
-      readDelay: syncWithGroup ? null : (rawHistorianValues.readDelay ?? null),
-      startTimeOffset: syncWithGroup ? null : (rawHistorianValues.startTimeOffset ?? null),
-      endTimeOffset: syncWithGroup ? null : (rawHistorianValues.endTimeOffset ?? null),
-      recoveryStrategy: syncWithGroup ? null : (rawHistorianValues.recoveryStrategy ?? null),
-      emptyIntervalStrategy: syncWithGroup ? null : (rawHistorianValues.emptyIntervalStrategy ?? null),
-      // cachingStrategy follows the same inherit-from-group-when-synced rule as the other historian fields.
-      cachingStrategy: syncWithGroup ? null : (this.form.controls.cachingStrategy.value ?? null),
+      maxReadInterval: inGroup ? null : (rawHistorianValues.maxReadInterval ?? null),
+      readDelay: inGroup ? null : (rawHistorianValues.readDelay ?? null),
+      startTimeOffset: inGroup ? null : (rawHistorianValues.startTimeOffset ?? null),
+      endTimeOffset: inGroup ? null : (rawHistorianValues.endTimeOffset ?? null),
+      recoveryStrategy: inGroup ? null : (rawHistorianValues.recoveryStrategy ?? null),
+      emptyIntervalStrategy: inGroup ? null : (rawHistorianValues.emptyIntervalStrategy ?? null),
+      // cachingStrategy follows the same rule as the history fields: the group's one applies.
+      cachingStrategy: inGroup ? null : (this.form.controls.cachingStrategy.value ?? null),
       // Deliberate deviation: unlike the historian fields above, the caching-strategy params are never
       // group-shareable (there is no group source for them), so they are always sent from the form's own
-      // current value regardless of syncWithGroup, and are never nulled out or disabled by group sync.
+      // current value, and are never nulled out or disabled by a group.
       thresholdType: this.form.controls.thresholdType.value,
       threshold: this.form.controls.threshold.value,
       rangeLow: this.form.controls.rangeLow.value,
@@ -632,7 +628,6 @@ class EditSouthItemModalComponent {
         groupId: this.previousGroupId,
         scanModeId: this.getScanModeId(source),
         enabled: source.enabled,
-        syncWithGroup: source.syncWithGroup ?? false,
         maxReadInterval: source.maxReadInterval ?? 3600,
         readDelay: source.readDelay ?? 200,
         startTimeOffset: source.startTimeOffset ?? 0,
@@ -648,9 +643,9 @@ class EditSouthItemModalComponent {
         settings: this.item?.settings ?? this.form.controls.settings.getRawValue()
       });
 
-      // Apply sync behavior to update field states
+      // the settings of its group apply to an item in one
       if (this.previousGroupId) {
-        this.onSyncWithGroupChange();
+        this.applyGroupSettings();
       }
     } else {
       this.form.setValue(this.form.getRawValue());
@@ -660,7 +655,7 @@ class EditSouthItemModalComponent {
 
   /** The item as currently edited, summed up: see `currentSummary` */
   private summarizeItem(): ItemSummary {
-    // the history and caching settings are read from the controls, which hold the group's values while the item is synced with it
+    // the history and caching settings are read from the controls, which hold the group's values while the item is in one
     const controls = this.form.controls;
     const item = this.formItem();
     return summarizeSouthItem(
@@ -670,7 +665,6 @@ class EditSouthItemModalComponent {
         enabled: item.enabled,
         groupName: item.groupName,
         scanModeName: this.scanModeName(),
-        syncWithGroup: controls.syncWithGroup.value,
         maxReadInterval: controls.maxReadInterval.value,
         readDelay: controls.readDelay.value,
         recoveryStrategy: controls.recoveryStrategy.value,
@@ -704,24 +698,15 @@ class EditSouthItemModalComponent {
   }
 
   onSelectGroup(groupId: string | null) {
-    const wasUnassigned = this.previousGroupId === null;
     this.form.controls.groupId.setValue(groupId);
     this.previousGroupId = groupId;
 
     if (groupId === null) {
       this.dropGroupTransformers();
-      // When deselecting group, enable historian fields and set sync to false
-      this.form.controls.syncWithGroup.setValue(false);
-      this.form.controls.maxReadInterval.enable();
-      this.form.controls.readDelay.enable();
-      this.form.controls.startTimeOffset.enable();
-      this.form.controls.endTimeOffset.enable();
-      this.form.controls.recoveryStrategy.enable();
-      this.form.controls.emptyIntervalStrategy.enable();
-      this.form.controls.cachingStrategy.enable();
+      // the item leaving its group starts from the settings of the group, now its own
+      this.applyGroupSettings();
     } else {
-      const selectedGroup = this.groups().find(g => g.id === groupId)!;
-      this.applySyncLogicWhenSelectingGroup(selectedGroup, wasUnassigned);
+      this.applyGroup(this.groups().find(g => g.id === groupId)!);
     }
   }
 
@@ -743,10 +728,9 @@ class EditSouthItemModalComponent {
 
   onAddGroup() {
     this.openGroupModal().subscribe(groupResult => {
-      const wasUnassigned = this.previousGroupId === null;
       this.form.controls.groupId.setValue(groupResult.id);
       this.previousGroupId = groupResult.id;
-      this.applySyncLogicWhenSelectingGroup(groupResult, wasUnassigned);
+      this.applyGroup(groupResult);
     });
   }
 
@@ -759,12 +743,10 @@ class EditSouthItemModalComponent {
   }
 
   /**
-   * Applies the group's scan mode to the form (the scan mode field is hidden and always mirrors
-   * the group's schedule while a group is assigned). Sync-with-group is only forced on when the
-   * item previously had no group at all; switching from one group to another keeps whatever
-   * sync-with-group setting the item already had.
+   * Applies the group's scan mode (the scan mode field is hidden and always mirrors the group's schedule while a group
+   * is assigned) and its history and caching settings to the form.
    */
-  private applySyncLogicWhenSelectingGroup(group: SouthItemGroupDTO | SouthItemGroupCommandDTO, wasUnassigned: boolean) {
+  private applyGroup(group: SouthItemGroupDTO | SouthItemGroupCommandDTO) {
     const groupScanMode = this.scanModes().find(
       s =>
         s.id ===
@@ -773,66 +755,30 @@ class EditSouthItemModalComponent {
     if (groupScanMode) {
       this.form.controls.scanModeId.setValue(groupScanMode.id);
     }
-
-    if (wasUnassigned) {
-      this.form.controls.syncWithGroup.setValue(true);
-    }
-    this.onSyncWithGroupChange();
+    this.applyGroupSettings();
   }
 
-  onSyncWithGroupChange() {
-    const syncWithGroup = this.form.controls.syncWithGroup.value;
-    const groupId = this.form.controls.groupId.value;
-
-    if (!groupId) {
-      // No group selected, enable all fields
-      this.form.controls.maxReadInterval.enable();
-      this.form.controls.readDelay.enable();
-      this.form.controls.startTimeOffset.enable();
-      this.form.controls.endTimeOffset.enable();
-      this.form.controls.recoveryStrategy.enable();
-      this.form.controls.emptyIntervalStrategy.enable();
-      this.form.controls.cachingStrategy.enable();
+  /**
+   * The history settings and caching strategy of the group apply to the items in it: the controls show them, disabled.
+   * Out of a group, they are the item's own. The caching-strategy params (thresholdType/threshold/rangeLow/rangeHigh/
+   * maxCachingInterval) have no group-shared counterpart: they stay enabled and the item's own.
+   */
+  private applyGroupSettings() {
+    const groupControls = [
+      this.form.controls.maxReadInterval,
+      this.form.controls.readDelay,
+      this.form.controls.startTimeOffset,
+      this.form.controls.endTimeOffset,
+      this.form.controls.recoveryStrategy,
+      this.form.controls.emptyIntervalStrategy,
+      this.form.controls.cachingStrategy
+    ];
+    if (!this.form.controls.groupId.value) {
+      groupControls.forEach(control => control.enable());
       return;
     }
-
-    if (syncWithGroup) {
-      // Sync enabled: disable fields and show group values.
-      // Note: only cachingStrategy is disabled/patched from the group here. The five caching-strategy
-      // params (thresholdType/threshold/rangeLow/rangeHigh/maxCachingInterval) have no group-shared
-      // counterpart, so they are deliberately left enabled and user-editable at all times, even while
-      // cachingStrategy itself is synced with the group.
-      const groupValues = this.getSelectedGroupValues();
-      this.form.controls.maxReadInterval.disable();
-      this.form.controls.readDelay.disable();
-      this.form.controls.startTimeOffset.disable();
-      this.form.controls.endTimeOffset.disable();
-      this.form.controls.recoveryStrategy.disable();
-      this.form.controls.emptyIntervalStrategy.disable();
-      this.form.controls.cachingStrategy.disable();
-      this.form.patchValue(
-        {
-          maxReadInterval: groupValues.maxReadInterval,
-          readDelay: groupValues.readDelay,
-          startTimeOffset: groupValues.startTimeOffset,
-          endTimeOffset: groupValues.endTimeOffset,
-          recoveryStrategy: groupValues.recoveryStrategy,
-          emptyIntervalStrategy: groupValues.emptyIntervalStrategy,
-          cachingStrategy: groupValues.cachingStrategy
-        },
-        { emitEvent: false }
-      );
-    } else {
-      // Sync disabled: enable fields for manual override
-      this.form.controls.maxReadInterval.enable();
-      this.form.controls.readDelay.enable();
-      this.form.controls.startTimeOffset.enable();
-      this.form.controls.endTimeOffset.enable();
-      this.form.controls.recoveryStrategy.enable();
-      this.form.controls.emptyIntervalStrategy.enable();
-      this.form.controls.cachingStrategy.enable();
-      // Don't patch values here - keep user's values
-    }
+    groupControls.forEach(control => control.disable());
+    this.form.patchValue(this.getSelectedGroupValues(), { emitEvent: false });
   }
 
   private getSelectedGroupValues(): {

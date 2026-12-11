@@ -185,6 +185,7 @@ describe('SouthItemGroupsRailComponent', () => {
     expect(downloadService.downloadFile).toHaveBeenCalledWith({ blob: expect.any(Blob), name: expect.stringMatching(/^groups_.*\.csv$/) });
     const content = await downloadService.downloadFile.mock.lastCall![0].blob.text();
     expect(content.split('\r\n')).toEqual([
+      // a folder scanner reads history but caches no values
       'name,scanMode,startTimeOffset,endTimeOffset,maxReadInterval,readDelay,recoveryStrategy,emptyIntervalStrategy',
       `Alpha,${scanModes[1].name},0,0,3600,200,oldest,keep`,
       `Beta,${scanModes[0].name},0,0,3600,200,oldest,keep`

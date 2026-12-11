@@ -1359,12 +1359,21 @@ describe('Service utils', () => {
   });
 
   describe('itemToFlattenedCSV', () => {
+    const SOUTH_COLUMNS = { history: true, caching: true };
     // Partial DTOs: only the fields read by itemToFlattenedCSV are given
     const scanMode = { id: 'sm1', name: 'Every 10s', cron: '*/10 * * * * *', createdBy: '', updatedBy: '', createdAt: '', updatedAt: '' };
     const historianGroup = (scanModeDTO: object) => ({
       id: 'group1',
       standardSettings: { name: 'My Group', scanMode: scanModeDTO },
-      historySettings: { maxReadInterval: 3600, readDelay: 200, startTimeOffset: 5, endTimeOffset: 6, recoveryStrategy: 'oldest' },
+      historySettings: {
+        maxReadInterval: 3600,
+        readDelay: 200,
+        startTimeOffset: 5,
+        endTimeOffset: 6,
+        recoveryStrategy: 'oldest',
+        emptyIntervalStrategy: 'keep',
+        cachingStrategy: 'onChange'
+      },
       createdBy: { id: '', friendlyName: '' },
       updatedBy: { id: '', friendlyName: '' },
       createdAt: '',
@@ -1378,7 +1387,6 @@ describe('Service utils', () => {
       scanModeId: 'sm1',
       scanMode,
       group: null,
-      syncWithGroup: false,
       maxReadInterval: 3600,
       readDelay: 200,
       startTimeOffset: 0,
@@ -1397,13 +1405,14 @@ describe('Service utils', () => {
             }
           ] as unknown as Array<SouthConnectorItemDTO | HistoryQueryItemDTO>,
           ',',
-          emptySchema
+          emptySchema,
+          { history: true, caching: true }
         ),
         'csv content'
       );
     });
 
-    it('should use the group scan mode and historian settings when the item is synced with its group', () => {
+    it('should use the group scan mode, history settings and caching strategy for an item of a group', () => {
       const scanModeEntry = testData.scanMode.list[0];
       const group = historianGroup({
         ...scanModeEntry,
@@ -1413,9 +1422,8 @@ describe('Service utils', () => {
       const item = {
         ...testData.south.list[2].items[0],
         group,
-        syncWithGroup: true,
         // The item's own scan mode and historian settings differ from the group's on purpose:
-        // the group's values must win since the item is synced with it.
+        // the group's values must win since the item is read with it.
         scanMode: testData.scanMode.list[1],
         maxReadInterval: 1,
         readDelay: 1,
@@ -1425,7 +1433,7 @@ describe('Service utils', () => {
         emptyIntervalStrategy: 'advance'
       } as unknown as SouthConnectorItemDTO;
 
-      utils.itemToFlattenedCSV([item], ',', emptySchema);
+      utils.itemToFlattenedCSV([item], ',', emptySchema, SOUTH_COLUMNS);
 
       assert.strictEqual(csvExports.unparse.mock.calls.length, 1);
       const capturedData = unparsedData();
@@ -1438,33 +1446,8 @@ describe('Service utils', () => {
       assert.strictEqual(capturedData[0].recoveryStrategy, group.historySettings.recoveryStrategy);
     });
 
-    it('should use the group scan mode but keep the item historian settings when the item is not synced with its group', () => {
-      const item = {
-        ...testData.south.list[2].items[0],
-        group: historianGroup({ ...scanMode, id: 'groupScanModeId', name: 'Group Scan Mode', cron: '' }),
-        syncWithGroup: false,
-        scanMode: testData.scanMode.list[1],
-        maxReadInterval: 42,
-        readDelay: 43,
-        startTimeOffset: 44,
-        endTimeOffset: 45,
-        recoveryStrategy: 'newest',
-        emptyIntervalStrategy: 'advance'
-      } as unknown as SouthConnectorItemDTO;
-
-      utils.itemToFlattenedCSV([item], ',', emptySchema);
-
-      const capturedData = unparsedData();
-      assert.strictEqual(capturedData[0].scanMode, 'Group Scan Mode');
-      assert.strictEqual(capturedData[0].maxReadInterval, 42);
-      assert.strictEqual(capturedData[0].readDelay, 43);
-      assert.strictEqual(capturedData[0].startTimeOffset, 44);
-      assert.strictEqual(capturedData[0].endTimeOffset, 45);
-      assert.strictEqual(capturedData[0].recoveryStrategy, 'newest');
-    });
-
     it('should flatten items with scanModes', () => {
-      assert.strictEqual(utils.itemToFlattenedCSV([baseItem], ',', emptySchema), 'csv content');
+      assert.strictEqual(utils.itemToFlattenedCSV([baseItem], ',', emptySchema, SOUTH_COLUMNS), 'csv content');
       assert.strictEqual(csvExports.unparse.mock.calls.length, 1);
       assert.strictEqual(unparsedData()[0].scanMode, scanMode.name);
       assert.strictEqual(unparsedData()[0].group, '');
@@ -1473,13 +1456,13 @@ describe('Service utils', () => {
     it('should flatten items without scanModes', () => {
       const itemWithoutScanMode: SouthConnectorItemDTO = { ...baseItem, scanMode: null };
 
-      assert.strictEqual(utils.itemToFlattenedCSV([itemWithoutScanMode], ',', emptySchema), 'csv content');
+      assert.strictEqual(utils.itemToFlattenedCSV([itemWithoutScanMode], ',', emptySchema, SOUTH_COLUMNS), 'csv content');
       assert.strictEqual(csvExports.unparse.mock.calls.length, 1);
       assert.strictEqual(unparsedData()[0].scanMode, '');
       assert.strictEqual(unparsedData()[0].group, '');
     });
 
-    it('should flatten history query items with isHistoryQuery=true', () => {
+    it('should flatten history query items without the scan mode, group, history and caching columns', () => {
       const historyItem = {
         id: 'hItem1',
         connectorId: 'conn1',
@@ -1487,44 +1470,12 @@ describe('Service utils', () => {
         enabled: true,
         settings: { address: '40001' }
       } as unknown as HistoryQueryItemDTO;
-      assert.strictEqual(utils.itemToFlattenedCSV([historyItem], ',', emptySchema, true), 'csv content');
+      assert.strictEqual(utils.itemToFlattenedCSV([historyItem], ',', emptySchema), 'csv content');
       assert.strictEqual(csvExports.unparse.mock.calls.length, 1);
-    });
-
-    it('should not use group historian settings when the item is not synced with its group, even if its own fields are null', () => {
-      const itemWithNulls = {
-        ...baseItem,
-        maxReadInterval: null,
-        readDelay: null,
-        recoveryStrategy: null,
-        emptyIntervalStrategy: null,
-        group: {
-          id: 'g1',
-          standardSettings: { name: 'Group A', scanMode: { id: 'sm2', name: 'Group Scan Mode', cron: '' } },
-          historySettings: {
-            maxReadInterval: 9999,
-            readDelay: 500,
-            startTimeOffset: 10,
-            endTimeOffset: null,
-            recoveryStrategy: 'oldest',
-            emptyIntervalStrategy: 'keep'
-          }
-        }
-      } as unknown as SouthConnectorItemDTO;
-      utils.itemToFlattenedCSV([itemWithNulls], ',', emptySchema);
-
-      assert.strictEqual(csvExports.unparse.mock.calls.length, 1);
-      const capturedData = unparsedData();
-      assert.strictEqual(capturedData[0].scanMode, 'Group Scan Mode');
-      assert.strictEqual(capturedData[0].maxReadInterval, null);
-      assert.strictEqual(capturedData[0].readDelay, null);
-      assert.strictEqual(capturedData[0].startTimeOffset, 0);
-      assert.strictEqual(capturedData[0].endTimeOffset, null);
-      assert.strictEqual(capturedData[0].recoveryStrategy, null);
     });
 
     it('should default scanMode to an empty string when the item has no group and no scan mode', () => {
-      utils.itemToFlattenedCSV([{ ...baseItem, scanMode: null }], ',', emptySchema);
+      utils.itemToFlattenedCSV([{ ...baseItem, scanMode: null }], ',', emptySchema, SOUTH_COLUMNS);
 
       const capturedData = unparsedData();
       assert.strictEqual(capturedData[0].scanMode, '');
@@ -1556,7 +1507,7 @@ describe('Service utils', () => {
         ]
       } as unknown as OIBusObjectAttribute;
 
-      utils.itemToFlattenedCSV([historyItem], ',', schema, true);
+      utils.itemToFlattenedCSV([historyItem], ',', schema);
 
       assert.strictEqual(csvExports.unparse.mock.calls.length, 1);
       const capturedData = unparsedData();
@@ -1567,8 +1518,62 @@ describe('Service utils', () => {
       assert.ok(capturedColumns.includes('settings_objectSetting'));
     });
 
+    it('should export the caching strategy of the group and the caching params of the item', () => {
+      const item = {
+        ...baseItem,
+        group: historianGroup(scanMode),
+        cachingStrategy: null,
+        thresholdType: 'absolute',
+        threshold: 2,
+        rangeLow: 0,
+        rangeHigh: 100,
+        maxCachingInterval: 60000
+      } as unknown as SouthConnectorItemDTO;
+
+      utils.itemToFlattenedCSV([item], ',', emptySchema, SOUTH_COLUMNS);
+
+      const capturedData = unparsedData();
+      assert.strictEqual(capturedData[0].cachingStrategy, 'onChange');
+      assert.strictEqual(capturedData[0].thresholdType, 'absolute');
+      assert.strictEqual(capturedData[0].threshold, 2);
+      assert.strictEqual(capturedData[0].maxCachingInterval, 60000);
+    });
+
+    it('should export the group named by an item of a south being created', () => {
+      utils.itemToFlattenedCSV(
+        [{ ...baseItem, groupName: 'New group' } as unknown as SouthConnectorItemDTO],
+        ',',
+        emptySchema,
+        SOUTH_COLUMNS
+      );
+
+      assert.strictEqual(unparsedData()[0].group, 'New group');
+    });
+
+    it('should only export the history and caching columns the connector has', () => {
+      utils.itemToFlattenedCSV([baseItem], ',', emptySchema, { history: false, caching: false });
+
+      const capturedColumns = (csvExports.unparse.mock.calls[0].arguments[1] as { columns: Array<string> }).columns;
+      assert.deepStrictEqual(capturedColumns, ['name', 'description', 'enabled', 'scanMode', 'group']);
+    });
+
+    it('should export the history and caching columns of a connector having them', () => {
+      utils.itemToFlattenedCSV([baseItem], ',', emptySchema, SOUTH_COLUMNS);
+
+      const capturedColumns = (csvExports.unparse.mock.calls[0].arguments[1] as { columns: Array<string> }).columns;
+      assert.deepStrictEqual(capturedColumns, [
+        'name',
+        'description',
+        'enabled',
+        'scanMode',
+        'group',
+        ...utils.ITEM_HISTORY_CSV_COLUMNS,
+        ...utils.ITEM_CACHING_CSV_COLUMNS
+      ]);
+    });
+
     it('should export the description of the items, after their name', () => {
-      utils.itemToFlattenedCSV([{ ...baseItem, description: 'Temperature of the reactor inlet' }], ',', emptySchema);
+      utils.itemToFlattenedCSV([{ ...baseItem, description: 'Temperature of the reactor inlet' }], ',', emptySchema, SOUTH_COLUMNS);
 
       assert.strictEqual(unparsedData()[0].description, 'Temperature of the reactor inlet');
       const capturedColumns = (csvExports.unparse.mock.calls[0].arguments[1] as { columns: Array<string> }).columns;
@@ -2006,26 +2011,26 @@ describe('Service utils', () => {
   describe('groupItemsByGroup', () => {
     const baseItem = testData.south.list[2].items[0];
 
-    it('should put each item in its own group when syncWithGroup is false', () => {
-      const item1 = { ...baseItem, id: 'item1', group: null, syncWithGroup: false };
-      const item2 = { ...baseItem, id: 'item2', group: null, syncWithGroup: false };
+    it('should put each item without group in its own work-unit', () => {
+      const item1 = { ...baseItem, id: 'item1', group: null };
+      const item2 = { ...baseItem, id: 'item2', group: null };
       const result = utils.groupItemsByGroup('mssql', [item1, item2]);
       assert.deepStrictEqual(result, [[item1], [item2]]);
     });
 
-    it('should group items with the same group.id when syncWithGroup is true and southType supports grouping', () => {
+    it('should group items with the same group.id when southType supports grouping', () => {
       const group = { ...baseGroup, id: 'g1' };
-      const item1 = { ...baseItem, id: 'item1', group, syncWithGroup: true };
-      const item2 = { ...baseItem, id: 'item2', group, syncWithGroup: true };
+      const item1 = { ...baseItem, id: 'item1', group };
+      const item2 = { ...baseItem, id: 'item2', group };
       // opcua is NOT in SOUTH_SINGLE_ITEMS, so grouping is enabled
       const result = utils.groupItemsByGroup('opcua', [item1, item2]);
       assert.deepStrictEqual(result, [[item1, item2]]);
     });
 
-    it('should treat every item as a singleton when southType is in SOUTH_SINGLE_ITEMS, even if syncWithGroup is true', () => {
+    it('should treat every item as a singleton when southType is in SOUTH_SINGLE_ITEMS, even in a group', () => {
       const group = { ...baseGroup, id: 'g1' };
-      const item1 = { ...baseItem, id: 'item1', group, syncWithGroup: true };
-      const item2 = { ...baseItem, id: 'item2', group, syncWithGroup: true };
+      const item1 = { ...baseItem, id: 'item1', group };
+      const item2 = { ...baseItem, id: 'item2', group };
       // mssql IS in SOUTH_SINGLE_ITEMS — grouping must be ignored
       const result = utils.groupItemsByGroup('mssql', [item1, item2]);
       assert.deepStrictEqual(result, [[item1], [item2]]);
@@ -2034,8 +2039,8 @@ describe('Service utils', () => {
     it('should create separate sub-arrays for items with different group.ids', () => {
       const group1 = { ...baseGroup, id: 'g1' };
       const group2 = { ...baseGroup, id: 'g2' };
-      const item1 = { ...baseItem, id: 'item1', group: group1, syncWithGroup: true };
-      const item2 = { ...baseItem, id: 'item2', group: group2, syncWithGroup: true };
+      const item1 = { ...baseItem, id: 'item1', group: group1 };
+      const item2 = { ...baseItem, id: 'item2', group: group2 };
       // opcua is NOT in SOUTH_SINGLE_ITEMS, so items with different group.ids stay separate
       const result = utils.groupItemsByGroup('opcua', [item1, item2]);
       assert.deepStrictEqual(result, [[item1], [item2]]);
@@ -2043,9 +2048,9 @@ describe('Service utils', () => {
 
     it('should handle mixed items — grouped and ungrouped in the same list', () => {
       const group = { ...baseGroup, id: 'g1' };
-      const grouped1 = { ...baseItem, id: 'item1', group, syncWithGroup: true };
-      const grouped2 = { ...baseItem, id: 'item2', group, syncWithGroup: true };
-      const ungrouped = { ...baseItem, id: 'item3', group: null, syncWithGroup: false };
+      const grouped1 = { ...baseItem, id: 'item1', group };
+      const grouped2 = { ...baseItem, id: 'item2', group };
+      const ungrouped = { ...baseItem, id: 'item3', group: null };
       const result = utils.groupItemsByGroup('opcua', [grouped1, ungrouped, grouped2]);
       // grouped1 and grouped2 share group g1; ungrouped is always a singleton
       assert.deepStrictEqual(result, [[grouped1, grouped2], [ungrouped]]);
@@ -2066,14 +2071,14 @@ describe('Service utils', () => {
 
     it('should return { groupId, groupName } for several items sharing a synced group', () => {
       const group = { ...baseGroup, id: 'g1', name: 'Group 1' };
-      const item1 = { ...baseItem, id: 'item1', group, syncWithGroup: true };
-      const item2 = { ...baseItem, id: 'item2', group, syncWithGroup: true };
+      const item1 = { ...baseItem, id: 'item1', group };
+      const item2 = { ...baseItem, id: 'item2', group };
       assert.deepStrictEqual(utils.workUnitLogCtx([item1, item2]), { groupId: 'g1', groupName: 'Group 1' });
     });
 
     it('should return an empty object for several items that do not share a group', () => {
-      const item1 = { ...baseItem, id: 'item1', group: null, syncWithGroup: false };
-      const item2 = { ...baseItem, id: 'item2', group: null, syncWithGroup: false };
+      const item1 = { ...baseItem, id: 'item1', group: null };
+      const item2 = { ...baseItem, id: 'item2', group: null };
       assert.deepStrictEqual(utils.workUnitLogCtx([item1, item2]), {});
     });
   });

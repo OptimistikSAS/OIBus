@@ -76,7 +76,6 @@ const buildItem = (
   settings,
   scanMode,
   group: null,
-  syncWithGroup: false,
   maxReadInterval: 3600,
   readDelay: 0,
   startTimeOffset: 0,
@@ -1109,34 +1108,30 @@ describe('SouthOPCUA', () => {
   describe('filter items', () => {
     const subscription = { id: 'subscription' };
     const polled = testData.scanMode.list[0];
+    // the scan mode of the group of an item applies to it
     const filterItem = (
       id: string,
       mode: 'ha' | 'da',
       scanMode: object,
-      groupScanMode: object | null,
-      syncWithGroup = false
+      groupScanMode: object | null
     ): SouthConnectorItemEntity<SouthOPCUAItemSettings> =>
       ({
         id,
         enabled: true,
         settings: { mode },
         scanMode,
-        group: groupScanMode ? { scanMode: groupScanMode } : null,
-        syncWithGroup
+        group: groupScanMode ? { scanMode: groupScanMode } : null
       }) as unknown as SouthConnectorItemEntity<SouthOPCUAItemSettings>;
 
     const items = [
       filterItem('id1', 'ha', polled, null), // history: kept
       filterItem('id2', 'ha', subscription, null),
-      filterItem('id3', 'ha', polled, polled, true), // history: kept
-      filterItem('id4', 'ha', polled, subscription, true),
-      filterItem('id5', 'ha', polled, subscription), // history: kept
-      filterItem('id6', 'ha', subscription, polled),
-      filterItem('id7', 'da', subscription, polled),
-      filterItem('id8', 'da', polled, subscription, true),
-      filterItem('id9', 'da', polled, subscription), // direct: kept
-      filterItem('id10', 'da', subscription, polled),
-      filterItem('id11', 'da', polled, polled, true) // direct: kept
+      filterItem('id3', 'ha', polled, polled), // history: kept
+      filterItem('id4', 'ha', polled, subscription),
+      filterItem('id5', 'ha', subscription, polled), // history: kept
+      filterItem('id6', 'da', subscription, polled), // direct: kept
+      filterItem('id7', 'da', polled, subscription),
+      filterItem('id8', 'da', polled, null) // direct: kept
     ];
 
     it('should filter HA items', () => {
@@ -1144,7 +1139,7 @@ describe('SouthOPCUA', () => {
     });
 
     it('should filter direct items (DA mode only, non-subscription scanMode)', () => {
-      assert.deepStrictEqual(south.filterDirectItems(items), [items[8], items[10]]);
+      assert.deepStrictEqual(south.filterDirectItems(items), [items[5], items[7]]);
     });
   });
 
@@ -1660,8 +1655,7 @@ describe('SouthOPCUA', () => {
       ...configuration.items[0],
       id: `id${i}`,
       name: `item${i}`,
-      group,
-      syncWithGroup: true
+      group
     }));
     south['session'] = createMock<ClientSession>();
     mock.method(south, 'getHAValues', () => {

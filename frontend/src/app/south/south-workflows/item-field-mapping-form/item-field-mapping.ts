@@ -65,7 +65,6 @@ export const SCHEDULE_ITEM_PATH_ORDER = [
   'enabled',
   'groupId',
   'scanModeId',
-  'syncWithGroup',
   'maxReadInterval',
   'readDelay',
   'recoveryStrategy',
@@ -94,7 +93,6 @@ export const HISTORY_ITEM_DEFAULTS: Record<string, string> = {
 export const SCHEDULE_ITEM_PATHS = new Set([
   'scanModeId',
   'groupId',
-  'syncWithGroup',
   'maxReadInterval',
   'readDelay',
   'startTimeOffset',
@@ -106,23 +104,15 @@ export const SCHEDULE_ITEM_PATHS = new Set([
 /** `{{field}}` expressions of a mapping template. */
 const TEMPLATE_PLACEHOLDER = /\{\{\s*([^}\s]+)\s*\}\}/g;
 
-// maxReadInterval/readDelay/the offsets/the strategies only apply to an item that owns its own
-// schedule/history settings - once synced with a group, those come from the group instead, so mapping
-// them here would be pointless. An item can be *in* a group without being *synced* to it, though (its
-// own settings still apply then) - so this hinges on syncWithGroup itself, not merely on groupId being
-// mapped, and is expressed as a regular enablingRule since 'true'/'false' is a fixed, known value set.
-const HIDDEN_WHILE_SYNCED_WITH_GROUP: FieldEnablingRule = { referralPath: 'syncWithGroup', values: ['true'], operator: 'NOT_EQUAL' };
-
 // None of these vary meaningfully per discovered record - each is a fixed setting of the item's own
-// schedule, or a plain on/off toggle - so, like the schedule/group fields, they're constant-only.
+// schedule - so, like the schedule/group fields, they're constant-only.
 const CONSTANT_ONLY_ITEM_PATHS = new Set([
   'maxReadInterval',
   'readDelay',
   'startTimeOffset',
   'endTimeOffset',
   'recoveryStrategy',
-  'emptyIntervalStrategy',
-  'syncWithGroup'
+  'emptyIntervalStrategy'
 ]);
 
 // The description of an item is not part of the manifest's item attribute tree either (the item edit form
@@ -130,48 +120,47 @@ const CONSTANT_ONLY_ITEM_PATHS = new Set([
 const DESCRIPTION_ITEM_FIELD: MappableField = { path: 'description', translationKey: 'south.items.description', attributeType: 'string' };
 
 // Item fields that exist on every south item but aren't part of the manifest's item attribute tree
-// (the real item edit form adds them by hand too, gated on the same manifest.modes.history flag).
+// (the real item edit form adds them by hand too, gated on the same manifest.modes.history flag). The history
+// settings are hidden once the item is mapped into a group, whose settings apply to it.
 const HISTORIAN_ITEM_FIELDS: Array<MappableField> = [
   { path: 'groupId', translationKey: 'south.items.group', attributeType: 'group-select' },
-  // syncWithGroup is only meaningful once there's a group to sync with at all.
-  { path: 'syncWithGroup', translationKey: 'south.items.sync-with-group', attributeType: 'boolean', visibleWhenGrouped: true },
   {
     path: 'maxReadInterval',
     translationKey: 'south.items.max-read-interval',
     attributeType: 'number',
-    enablingRules: [HIDDEN_WHILE_SYNCED_WITH_GROUP]
+    visibleWhenGrouped: false
   },
   {
     path: 'readDelay',
     translationKey: 'south.items.read-delay',
     attributeType: 'number',
-    enablingRules: [HIDDEN_WHILE_SYNCED_WITH_GROUP]
+    visibleWhenGrouped: false
   },
   {
     path: 'startTimeOffset',
     translationKey: 'south.items.start-time-offset',
     attributeType: 'number',
-    enablingRules: [HIDDEN_WHILE_SYNCED_WITH_GROUP]
+    visibleWhenGrouped: false
   },
   {
     path: 'endTimeOffset',
     translationKey: 'south.items.end-time-offset',
     attributeType: 'number',
-    enablingRules: [HIDDEN_WHILE_SYNCED_WITH_GROUP]
+    visibleWhenGrouped: false
   },
   {
     path: 'recoveryStrategy',
     translationKey: 'south.items.recovery-strategy',
     attributeType: 'string-select',
     selectableValues: ['oldest', 'newest'],
-    enablingRules: [HIDDEN_WHILE_SYNCED_WITH_GROUP]
+    visibleWhenGrouped: false
   },
   {
     path: 'emptyIntervalStrategy',
     translationKey: 'south.items.empty-interval-strategy',
     attributeType: 'string-select',
     selectableValues: ['keep', 'advance'],
-    enablingRules: [HIDDEN_WHILE_SYNCED_WITH_GROUP]
+    visibleWhenGrouped: false
   }
 ];
 
@@ -305,8 +294,8 @@ function nonEmptyEntries(values: Record<string, string>): Record<string, string>
 /** Whether this field can be mapped to a {{ }} expression at all. False for the schedule/group fields - a
  *  workflow-created item's scan mode and group must always reference something real, never a per-record
  *  expression - and the historian fields, which are either a fixed setting of the item's own schedule (max
- *  read interval, read delay, the offsets, recovery strategy) or a plain toggle (syncWithGroup), neither ever
- *  meaningfully varying per discovered record. A field controlling other fields' visibility can vary per record
+ *  read interval, read delay, the offsets, recovery strategy), never meaningfully varying per discovered
+ *  record. A field controlling other fields' visibility can vary per record
  *  (e.g. a BACnet object type): the fields it controls are then shown (see evaluatesTrue), since they may apply
  *  to some of the records. */
 export function allowsVariable(field: MappableField): boolean {
