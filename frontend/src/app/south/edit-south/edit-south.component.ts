@@ -808,7 +808,8 @@ export class EditSouthComponent implements CanComponentDeactivate {
       const group = this.inMemoryGroups.find(element => element.id === groupId);
       this.inMemoryItems = this.inMemoryItems.map(item => {
         if (this.selectedItems.has(item.name)) {
-          return { ...item, groupId: group?.id || null, groupName: group?.standardSettings.name || null };
+          // Like moving items to a group from the south page, an item moved to a group is synchronized with it
+          return { ...item, groupId: group?.id || null, groupName: group?.standardSettings.name || null, syncWithGroup: !!group };
         }
         return item;
       });

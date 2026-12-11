@@ -220,6 +220,29 @@ describe('EditSouthComponent', () => {
     expect(unassignedItem.recoveryStrategy).toBe('newest');
   });
 
+  test('moveSelectedItemsToGroup should move the selected items to the group, synchronized with it', () => {
+    const groupA = buildGroup('group1', 'GroupA', scanModes[0]);
+    const itemWithoutGroup = { ...southConnector.items[0], group: null, syncWithGroup: false };
+    const southConnectorWithGroup = { ...southConnector, groups: [groupA], items: [itemWithoutGroup, southConnector.items[1]] };
+    southConnectorService.findById.mockReturnValue(of(southConnectorWithGroup as any));
+    TestBed.overrideProvider(ActivatedRoute, { useValue: editRouteStub });
+    modalService.open.mockReturnValue({ componentInstance: { prepare: vi.fn() }, result: of('group1') } as any);
+
+    const fixture = TestBed.createComponent(EditSouthComponent);
+    fixture.detectChanges();
+
+    const inMemoryItem = fixture.componentInstance.inMemoryItems.find(item => item.id === itemWithoutGroup.id)!;
+    fixture.componentInstance.selectedItems.set(inMemoryItem.name, inMemoryItem);
+    fixture.componentInstance.moveSelectedItemsToGroup();
+
+    const movedItem = fixture.componentInstance.inMemoryItems.find(item => item.id === itemWithoutGroup.id)!;
+    expect(movedItem.groupId).toBe('group1');
+    expect(movedItem.groupName).toBe('GroupA');
+    expect(movedItem.syncWithGroup).toBe(true);
+    const otherItem = fixture.componentInstance.inMemoryItems.find(item => item.id === southConnector.items[1].id)!;
+    expect(otherItem.groupId).toBeNull();
+  });
+
   test('manageGroups should open the manage groups modal with in-memory groups and items', () => {
     const groupA = buildGroup('group1', 'GroupA', scanModes[0]);
     const itemWithGroup = { ...southConnector.items[0], group: groupA };
