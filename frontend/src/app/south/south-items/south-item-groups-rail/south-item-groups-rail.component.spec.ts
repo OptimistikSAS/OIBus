@@ -221,7 +221,12 @@ describe('SouthItemGroupsRailComponent', () => {
           readDelay: 200,
           recoveryStrategy: 'newest',
           emptyIntervalStrategy: 'advance',
-          cachingStrategy: null
+          cachingStrategy: null,
+          thresholdType: null,
+          threshold: null,
+          rangeLow: null,
+          rangeHigh: null,
+          maxCachingInterval: null
         }
       }
     });
@@ -257,7 +262,12 @@ describe('SouthItemGroupsRailComponent', () => {
           readDelay: 200,
           recoveryStrategy: 'oldest',
           emptyIntervalStrategy: 'keep',
-          cachingStrategy: null
+          cachingStrategy: null,
+          thresholdType: null,
+          threshold: null,
+          rangeLow: null,
+          rangeHigh: null,
+          maxCachingInterval: null
         }
       })
     });

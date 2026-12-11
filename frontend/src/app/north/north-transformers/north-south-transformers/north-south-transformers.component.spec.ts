@@ -26,7 +26,12 @@ const group: SouthItemGroupDTO = {
     readDelay: null,
     recoveryStrategy: null,
     emptyIntervalStrategy: null,
-    cachingStrategy: null
+    cachingStrategy: null,
+    thresholdType: null,
+    threshold: null,
+    rangeLow: null,
+    rangeHigh: null,
+    maxCachingInterval: null
   },
   createdBy: { id: '', friendlyName: '' },
   updatedBy: { id: '', friendlyName: '' },

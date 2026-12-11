@@ -43,7 +43,7 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
 - 转换数据所用的内存受到限制：同时运行的自定义转换器数、它们同时转换的大文件数以及每次执行的内存，均在自定义转换器的
   [**运行限制**](./engine/transformers.mdx#run-limits)中配置，交给自定义转换器的最大内容在其设置中配置，North 连接器等待缓存的内容在其[限流设置](./north-connectors/common-settings.md#throttling)中配置。
 - 为 IoT 类 South 连接器（OPC UA、OPC Classic、Modbus、ADS、S7、EtherNet/IP、MQTT、BACnet）提供按项设置的
-  [**缓存策略**](./south-connectors/common-settings.md#caching-strategy)（全部值、变化时或阈值，可设置最大缓存间隔），
+  [**缓存策略**](./south-connectors/common-settings.md#caching-strategy)（全部值、变化时或阈值，可设置最大缓存间隔，可在项目或其分组上设置，项目可覆盖分组的阈值和范围），
   并可查看每个项的最新值。
 - 历史项可以在没有新数据的时间区间上推进其跟踪的时刻（**空区间策略**）。
 - 数据库类 South 连接器通过连接池**并行**执行查询。
@@ -125,7 +125,7 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
   （`{ timestamps, values, references }`），而不是值数组。OIAnalytics North 连接器缓存中待发送的值会在升级时转换。
 - **检查转换器的字段处理**：JavaScript 表达式会被转换为效果相同的操作，无法由任何操作重现的表达式（例如
   `value.split('/').pop()`）会被移除，并在日志中给出警告。
-- **检查 South 分组中的项目**：**与组同步**开关已移除，分组中的项目始终使用分组的计划、历史设置和缓存策略。升级时，
+- **检查 South 分组中的项目**：**与组同步**开关已移除，分组中的项目始终使用分组的计划、历史设置和缓存设置。升级时，
   原本属于某个分组但未与其同步的项目仍留在该分组中并采用其设置（对于在一次查询中读取分组所有项目的连接器，还会共享
   该分组的跟踪瞬时值）。要以其他设置读取某个项目，请将其放入另一个分组或不放入任何分组。`syncWithGroup` 字段和列已从
   REST API、项目 CSV 文件和配置导出中移除。

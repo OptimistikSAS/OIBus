@@ -20,9 +20,10 @@ import type {
 // South imports
 import type { OIBusSouthType, SouthConnectorManifest } from '../../shared/model/connector/south-manifest.model';
 import { IOT_FAMILY_SOUTH_TYPES, SOUTH_SINGLE_ITEMS } from '../../shared/model/connector/south-manifest.model';
+import type { CachingCsvError, SouthCachingSettings } from '../../shared/model/domain/south-caching.model';
+import { parseCachingCsvCell } from '../../shared/model/domain/south-caching.model';
 import type {
   SouthCachingStrategy,
-  SouthCachingThresholdType,
   SouthConnectorItemQueryResult,
   SouthConnectorItemSearchParam,
   SouthConnectorItemTestingSettings,
@@ -96,8 +97,8 @@ import {
 import { toSouthConnectorItemDTO } from './south-connector-dto.utils';
 import SouthExploreSessionManager from './south-explore-session-manager';
 import type TransformerService from './transformer.service';
-import type { ITEM_CACHING_CSV_COLUMNS, ITEM_HISTORY_CSV_COLUMNS } from './utils';
-import { checkGroups, checkScanMode, parseCsvImport, stringToBoolean, toItemCsvColumns } from './utils';
+import type { ITEM_HISTORY_CSV_COLUMNS } from './utils';
+import { checkGroups, checkScanMode, ITEM_CACHING_CSV_COLUMN, parseCsvImport, stringToBoolean, toItemCsvColumns } from './utils';
 import type { TrustedStoreEntry } from './utils-server-identity';
 import { sameFingerprint } from './utils-server-identity';
 
@@ -1321,7 +1322,12 @@ export default class SouthService {
         readDelay: itemWithGroup.readDelay,
         recoveryStrategy: itemWithGroup.recoveryStrategy,
         emptyIntervalStrategy: itemWithGroup.emptyIntervalStrategy,
-        cachingStrategy: itemWithGroup.cachingStrategy
+        cachingStrategy: itemWithGroup.cachingStrategy,
+        thresholdType: itemWithGroup.thresholdType ?? null,
+        threshold: itemWithGroup.threshold ?? null,
+        rangeLow: itemWithGroup.rangeLow ?? null,
+        rangeHigh: itemWithGroup.rangeHigh ?? null,
+        maxCachingInterval: itemWithGroup.maxCachingInterval ?? null
       });
     }
     for (const groupCommand of groupsToCreate) {
@@ -1336,6 +1342,12 @@ export default class SouthService {
         : normalizedItem;
       const southItemEntity = {} as SouthConnectorItemEntity<SouthItemSettings>;
       copySouthItemCommandToSouthItemEntity(southItemEntity, itemCommand, null, southConnector.type, scanModes, groups, false);
+      // The file gives an item of a group the caching settings of the group: the item only overrides the ones it differs in
+      if (southItemEntity.group) {
+        for (const key of ['threshold', 'rangeLow', 'rangeHigh'] as const) {
+          if (southItemEntity[key] === southItemEntity.group[key]) southItemEntity[key] = null;
+        }
+      }
       southItemEntity.createdBy = user;
       southItemEntity.updatedBy = user;
       itemsToAdd.push(southItemEntity);
@@ -1388,7 +1400,8 @@ export default class SouthService {
       readDelay: command.historySettings.readDelay,
       recoveryStrategy: command.historySettings.recoveryStrategy ?? null,
       emptyIntervalStrategy: command.historySettings.emptyIntervalStrategy ?? null,
-      cachingStrategy: command.historySettings.cachingStrategy ?? null
+      cachingStrategy: command.historySettings.cachingStrategy ?? null,
+      ...toGroupCachingSettings(command.historySettings)
     };
     return this.southItemGroupRepository.create(groupEntity, user);
   }
@@ -1429,7 +1442,8 @@ export default class SouthService {
       readDelay,
       recoveryStrategy,
       emptyIntervalStrategy,
-      cachingStrategy
+      cachingStrategy,
+      ...toGroupCachingSettings(command.historySettings)
     };
     this.southItemGroupRepository.update(groupId, groupEntity, user);
     const updated = this.southItemGroupRepository.findById(groupId);
@@ -1570,7 +1584,7 @@ const assertCachingStrategyValidForType = (southType: string, cachingStrategy: S
 const toCsvItemOptionalSettings = (
   data: Record<string, string>,
   csvColumns: { history: boolean; caching: boolean }
-): Pick<SouthConnectorItemDTO, (typeof ITEM_HISTORY_CSV_COLUMNS)[number] | (typeof ITEM_CACHING_CSV_COLUMNS)[number]> => {
+): Pick<SouthConnectorItemDTO, (typeof ITEM_HISTORY_CSV_COLUMNS)[number] | keyof SouthCachingSettings> => {
   const text = (column: string): string | null => (data[column] ? data[column].trim() || null : null);
   const number = (column: string): number | null => {
     const value = text(column);
@@ -1590,7 +1604,10 @@ const toCsvItemOptionalSettings = (
     return value as T;
   };
   const history = csvColumns.history;
-  const caching = csvColumns.caching;
+  const caching = csvColumns.caching ? parseCachingCsvCell(data[ITEM_CACHING_CSV_COLUMN]) : null;
+  if (caching && 'error' in caching) {
+    throw new OIBusValidationError(`Column "${ITEM_CACHING_CSV_COLUMN}" of item "${data.name}" ${cachingCsvErrorMessage(caching.error)}`);
+  }
   return {
     maxReadInterval: history ? number('maxReadInterval') : null,
     readDelay: history ? number('readDelay') : null,
@@ -1598,14 +1615,41 @@ const toCsvItemOptionalSettings = (
     endTimeOffset: history ? number('endTimeOffset') : null,
     recoveryStrategy: history ? oneOf<SouthHistoryRecoveryStrategy>('recoveryStrategy', ['oldest', 'newest']) : null,
     emptyIntervalStrategy: history ? oneOf<SouthHistoryEmptyIntervalStrategy>('emptyIntervalStrategy', ['keep', 'advance']) : null,
-    cachingStrategy: caching ? oneOf<SouthCachingStrategy>('cachingStrategy', ['allValues', 'onChange', 'threshold']) : null,
-    thresholdType: caching ? oneOf<SouthCachingThresholdType>('thresholdType', ['absolute', 'percentage']) : null,
-    threshold: caching ? number('threshold') : null,
-    rangeLow: caching ? number('rangeLow') : null,
-    rangeHigh: caching ? number('rangeHigh') : null,
-    maxCachingInterval: caching ? number('maxCachingInterval') : null
+    ...(caching?.settings ?? {
+      cachingStrategy: null,
+      thresholdType: null,
+      threshold: null,
+      rangeLow: null,
+      rangeHigh: null,
+      maxCachingInterval: null
+    })
   };
 };
+
+/** Why a `caching` cell could not be read, in English */
+const cachingCsvErrorMessage = (error: CachingCsvError): string => {
+  switch (error.reason) {
+    case 'not-an-object':
+      return `is not a JSON object: "${error.value}"`;
+    case 'unknown-key':
+      return `has an unknown key "${error.key}"`;
+    case 'invalid-value':
+      return `has a "${error.key}" which must be one of ${error.values.join(', ')}: "${error.value}"`;
+    case 'not-a-number':
+      return `has a "${error.key}" which is not a number: ${error.value}`;
+  }
+};
+
+/** The caching settings of a group but its caching strategy, from its command */
+const toGroupCachingSettings = (
+  historySettings: SouthItemGroupCommandDTO['historySettings']
+): Pick<SouthItemGroupCommand, 'thresholdType' | 'threshold' | 'rangeLow' | 'rangeHigh' | 'maxCachingInterval'> => ({
+  thresholdType: historySettings.thresholdType ?? null,
+  threshold: historySettings.threshold ?? null,
+  rangeLow: historySettings.rangeLow ?? null,
+  rangeHigh: historySettings.rangeHigh ?? null,
+  maxCachingInterval: historySettings.maxCachingInterval ?? null
+});
 
 const copyGroupCommandToGroupEntity = (
   groupEntity: SouthItemGroupEntityLight,
@@ -1621,6 +1665,7 @@ const copyGroupCommandToGroupEntity = (
   groupEntity.recoveryStrategy = command.historySettings.recoveryStrategy ?? null;
   groupEntity.emptyIntervalStrategy = command.historySettings.emptyIntervalStrategy ?? null;
   groupEntity.cachingStrategy = command.historySettings.cachingStrategy ?? null;
+  Object.assign(groupEntity, toGroupCachingSettings(command.historySettings));
   groupEntity.scanMode = checkScanMode(scanModes, command.standardSettings.scanModeId, null)!;
 };
 
@@ -1729,7 +1774,12 @@ export const toSouthConnectorDTO = (
         readDelay: group.readDelay,
         recoveryStrategy: group.recoveryStrategy,
         emptyIntervalStrategy: group.emptyIntervalStrategy,
-        cachingStrategy: group.cachingStrategy
+        cachingStrategy: group.cachingStrategy,
+        thresholdType: group.thresholdType,
+        threshold: group.threshold,
+        rangeLow: group.rangeLow,
+        rangeHigh: group.rangeHigh,
+        maxCachingInterval: group.maxCachingInterval
       }
     })),
     createdBy: getUserInfo(southEntity.createdBy),

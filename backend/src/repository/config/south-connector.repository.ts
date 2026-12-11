@@ -55,6 +55,7 @@ const ITEM_JOIN_SELECT =
   `${scanModeAliasedColumns('sm', 'sm_')}, ` +
   `g.id AS g_id, g.name AS g_name, g.start_time_offset AS g_start_time_offset, g.end_time_offset AS g_end_time_offset, g.max_read_interval AS g_max_read_interval, ` +
   `g.read_delay AS g_read_delay, g.recovery_strategy AS g_recovery_strategy, g.empty_interval_strategy AS g_empty_interval_strategy, g.caching_strategy AS g_caching_strategy, ` +
+  `g.threshold_type AS g_threshold_type, g.threshold AS g_threshold, g.range_low AS g_range_low, g.range_high AS g_range_high, g.max_caching_interval AS g_max_caching_interval, ` +
   `g.created_by AS g_created_by, g.updated_by AS g_updated_by, ` +
   `g.created_at AS g_created_at, g.updated_at AS g_updated_at, ` +
   `${scanModeAliasedColumns('gsm', 'gsm_')}`;
@@ -115,11 +116,11 @@ function toItemColumnValues(item: SouthConnectorItemEntity<SouthItemSettings>): 
     ownSetting(item.recoveryStrategy),
     ownSetting(item.emptyIntervalStrategy),
     ownSetting(item.cachingStrategy),
-    item.thresholdType ?? null,
+    ownSetting(item.thresholdType),
     item.threshold ?? null,
     item.rangeLow ?? null,
     item.rangeHigh ?? null,
-    item.maxCachingInterval ?? null
+    ownSetting(item.maxCachingInterval)
   ];
 }
 
@@ -262,7 +263,12 @@ export default class SouthConnectorRepository {
             readDelay: groupToCreate.readDelay,
             recoveryStrategy: groupToCreate.recoveryStrategy,
             emptyIntervalStrategy: groupToCreate.emptyIntervalStrategy,
-            cachingStrategy: groupToCreate.cachingStrategy
+            cachingStrategy: groupToCreate.cachingStrategy,
+            thresholdType: groupToCreate.thresholdType,
+            threshold: groupToCreate.threshold,
+            rangeLow: groupToCreate.rangeLow,
+            rangeHigh: groupToCreate.rangeHigh,
+            maxCachingInterval: groupToCreate.maxCachingInterval
           },
           south.updatedBy,
           preservedId
@@ -294,7 +300,12 @@ export default class SouthConnectorRepository {
             readDelay: group.readDelay,
             recoveryStrategy: group.recoveryStrategy,
             emptyIntervalStrategy: group.emptyIntervalStrategy,
-            cachingStrategy: group.cachingStrategy
+            cachingStrategy: group.cachingStrategy,
+            thresholdType: group.thresholdType,
+            threshold: group.threshold,
+            rangeLow: group.rangeLow,
+            rangeHigh: group.rangeHigh,
+            maxCachingInterval: group.maxCachingInterval
           },
           south.updatedBy
         );
@@ -493,7 +504,7 @@ export default class SouthConnectorRepository {
 
   /**
    * Deletes a south item group. Its items keep reading their data as they did: they take the scan mode, history settings
-   * (when the connector has a history) and caching strategy of the group as their own.
+   * (when the connector has a history) and caching settings of the group as their own.
    */
   deleteGroupAndUpdateItems(southId: string, group: SouthItemGroupEntity, applyHistorySettings: boolean, deletedBy: string): void {
     const items = this.findAllItemsForSouth(southId).filter(item => item.group?.id === group.id);
@@ -551,6 +562,11 @@ export default class SouthConnectorRepository {
       item.emptyIntervalStrategy = group.emptyIntervalStrategy;
     }
     item.cachingStrategy = group.cachingStrategy;
+    item.thresholdType = group.thresholdType;
+    item.threshold = item.threshold ?? group.threshold;
+    item.rangeLow = item.rangeLow ?? group.rangeLow;
+    item.rangeHigh = item.rangeHigh ?? group.rangeHigh;
+    item.maxCachingInterval = group.maxCachingInterval;
     item.group = null;
     this.saveItem(southId, item);
   }
@@ -842,6 +858,7 @@ export default class SouthConnectorRepository {
     const query =
       `SELECT g.id, g.created_at, g.updated_at, g.created_by, g.updated_by, g.name, ` +
       `g.scan_mode_id, g.start_time_offset, g.end_time_offset, g.max_read_interval, g.read_delay, g.recovery_strategy, g.empty_interval_strategy, g.caching_strategy, ` +
+      `g.threshold_type, g.threshold, g.range_low, g.range_high, g.max_caching_interval, ` +
       `${scanModeAliasedColumns('s', 'sm_')} ` +
       `FROM ${SOUTH_ITEM_GROUPS_TABLE} g JOIN ${SCAN_MODE_TABLE} s ON g.scan_mode_id = s.id WHERE g.south_id = ? ORDER BY g.name;`;
     return this.database
@@ -921,6 +938,11 @@ export function toItemEntityFromJoinedRow(row: Record<string, string | number | 
         recoveryStrategy: (row.g_recovery_strategy as SouthHistoryRecoveryStrategy) || null,
         emptyIntervalStrategy: (row.g_empty_interval_strategy as SouthHistoryEmptyIntervalStrategy) || null,
         cachingStrategy: (row.g_caching_strategy as SouthCachingStrategy) || null,
+        thresholdType: (row.g_threshold_type as SouthCachingThresholdType) || null,
+        threshold: nullableNumber(row.g_threshold),
+        rangeLow: nullableNumber(row.g_range_low),
+        rangeHigh: nullableNumber(row.g_range_high),
+        maxCachingInterval: nullableNumber(row.g_max_caching_interval),
         createdBy: row.g_created_by as string,
         updatedBy: row.g_updated_by as string,
         createdAt: row.g_created_at as string,
@@ -987,9 +1009,17 @@ export const toSouthItemGroupLight = (result: Record<string, string | number>): 
     recoveryStrategy: (result.recovery_strategy as SouthHistoryRecoveryStrategy) || null,
     emptyIntervalStrategy: (result.empty_interval_strategy as SouthHistoryEmptyIntervalStrategy) || null,
     cachingStrategy: (result.caching_strategy as SouthCachingStrategy) || null,
+    thresholdType: (result.threshold_type as SouthCachingThresholdType) || null,
+    threshold: nullableNumber(result.threshold),
+    rangeLow: nullableNumber(result.range_low),
+    rangeHigh: nullableNumber(result.range_high),
+    maxCachingInterval: nullableNumber(result.max_caching_interval),
     createdBy: result.created_by as string,
     updatedBy: result.updated_by as string,
     createdAt: result.created_at as string,
     updatedAt: result.updated_at as string
   };
 };
+
+const nullableNumber = (value: string | number | null | undefined): number | null =>
+  value !== null && value !== undefined ? Number(value) : null;

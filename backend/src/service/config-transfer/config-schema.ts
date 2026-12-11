@@ -149,7 +149,12 @@ const southGroupEntry = Joi.object({
     readDelay: nullableNumber,
     recoveryStrategy: Joi.string().valid('oldest', 'newest').allow(null).required(),
     emptyIntervalStrategy: Joi.string().valid('keep', 'advance').allow(null).required(),
-    cachingStrategy: Joi.string().valid('allValues', 'onChange', 'threshold').allow(null).required()
+    cachingStrategy: Joi.string().valid('allValues', 'onChange', 'threshold').allow(null).required(),
+    thresholdType: Joi.string().valid('absolute', 'percentage').allow(null).required(),
+    threshold: nullableNumber,
+    rangeLow: nullableNumber,
+    rangeHigh: nullableNumber,
+    maxCachingInterval: nullableNumber
   }).required()
 });
 

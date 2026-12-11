@@ -72,6 +72,11 @@ const baseGroup: SouthItemGroupEntity = {
   recoveryStrategy: null,
   emptyIntervalStrategy: null,
   cachingStrategy: null,
+  thresholdType: null,
+  threshold: null,
+  rangeLow: null,
+  rangeHigh: null,
+  maxCachingInterval: null,
   items: [],
   createdBy: '',
   updatedBy: '',
@@ -1372,7 +1377,12 @@ describe('Service utils', () => {
         endTimeOffset: 6,
         recoveryStrategy: 'oldest',
         emptyIntervalStrategy: 'keep',
-        cachingStrategy: 'onChange'
+        cachingStrategy: 'onChange',
+        thresholdType: null,
+        threshold: null,
+        rangeLow: null,
+        rangeHigh: null,
+        maxCachingInterval: null
       },
       createdBy: { id: '', friendlyName: '' },
       updatedBy: { id: '', friendlyName: '' },
@@ -1518,13 +1528,12 @@ describe('Service utils', () => {
       assert.ok(capturedColumns.includes('settings_objectSetting'));
     });
 
-    it('should export the caching strategy of the group and the caching params of the item', () => {
+    it('should export the caching settings of an item as a JSON object', () => {
       const item = {
         ...baseItem,
-        group: historianGroup(scanMode),
-        cachingStrategy: null,
-        thresholdType: 'absolute',
-        threshold: 2,
+        cachingStrategy: 'threshold',
+        thresholdType: 'percentage',
+        threshold: 5,
         rangeLow: 0,
         rangeHigh: 100,
         maxCachingInterval: 60000
@@ -1532,11 +1541,50 @@ describe('Service utils', () => {
 
       utils.itemToFlattenedCSV([item], ',', emptySchema, SOUTH_COLUMNS);
 
-      const capturedData = unparsedData();
-      assert.strictEqual(capturedData[0].cachingStrategy, 'onChange');
-      assert.strictEqual(capturedData[0].thresholdType, 'absolute');
-      assert.strictEqual(capturedData[0].threshold, 2);
-      assert.strictEqual(capturedData[0].maxCachingInterval, 60000);
+      assert.strictEqual(
+        unparsedData()[0].caching,
+        '{"strategy":"threshold","thresholdType":"percentage","threshold":5,"rangeLow":0,"rangeHigh":100,"maxCachingInterval":60000}'
+      );
+    });
+
+    it('should export the caching settings of the group of an item, with the threshold and range the item overrides', () => {
+      const group = historianGroup(scanMode);
+      group.historySettings = {
+        ...group.historySettings,
+        cachingStrategy: 'threshold',
+        thresholdType: 'absolute',
+        threshold: 1,
+        rangeLow: 0,
+        rangeHigh: 10,
+        maxCachingInterval: 30000
+      } as unknown as typeof group.historySettings;
+      const item = {
+        ...baseItem,
+        group,
+        cachingStrategy: null,
+        thresholdType: null,
+        threshold: 2,
+        rangeLow: null,
+        rangeHigh: 50,
+        maxCachingInterval: null
+      } as unknown as SouthConnectorItemDTO;
+
+      utils.itemToFlattenedCSV([item], ',', emptySchema, SOUTH_COLUMNS);
+
+      assert.strictEqual(
+        unparsedData()[0].caching,
+        '{"strategy":"threshold","thresholdType":"absolute","threshold":2,"rangeLow":0,"rangeHigh":50,"maxCachingInterval":30000}'
+      );
+    });
+
+    it('should export only the caching settings the strategy uses, and nothing without strategy', () => {
+      const onChange = { ...baseItem, cachingStrategy: 'onChange', thresholdType: 'absolute', threshold: 2, maxCachingInterval: 1000 };
+      const none = { ...baseItem, cachingStrategy: null, threshold: 2 };
+
+      utils.itemToFlattenedCSV([onChange, none] as unknown as Array<SouthConnectorItemDTO>, ',', emptySchema, SOUTH_COLUMNS);
+
+      assert.strictEqual(unparsedData()[0].caching, '{"strategy":"onChange","maxCachingInterval":1000}');
+      assert.strictEqual(unparsedData()[1].caching, '');
     });
 
     it('should export the group named by an item of a south being created', () => {
@@ -1568,7 +1616,7 @@ describe('Service utils', () => {
         'scanMode',
         'group',
         ...utils.ITEM_HISTORY_CSV_COLUMNS,
-        ...utils.ITEM_CACHING_CSV_COLUMNS
+        utils.ITEM_CACHING_CSV_COLUMN
       ]);
     });
 

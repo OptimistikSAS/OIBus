@@ -24,6 +24,7 @@ import type { OIBusSouthType, SouthConnectorManifest } from '../../shared/model/
 import { IOT_FAMILY_SOUTH_TYPES, SOUTH_SINGLE_ITEMS } from '../../shared/model/connector/south-manifest.model';
 import type { SouthFolderScannerItemSettings, SouthItemSettings } from '../../shared/model/connector/south-settings.model';
 import { getAllowedAddressFamily } from '../../shared/model/domain/engine.model';
+import { toCachingCsvCell } from '../../shared/model/domain/south-caching.model';
 import type { SouthHistoryRecoveryStrategy } from '../../shared/model/domain/south-connector.model';
 
 import type { CacheMetadataSource } from '../model/engine.model';
@@ -870,22 +871,19 @@ export const ITEM_HISTORY_CSV_COLUMNS = [
   'emptyIntervalStrategy'
 ] as const;
 
-/** The columns of the caching settings of the items of an IoT-family south connector, in its CSV file */
-export const ITEM_CACHING_CSV_COLUMNS = [
-  'cachingStrategy',
-  'thresholdType',
-  'threshold',
-  'rangeLow',
-  'rangeHigh',
-  'maxCachingInterval'
-] as const;
+/**
+ * The column of the caching settings of the items of an IoT-family south connector, in its CSV file: a JSON object (see
+ * `toCachingCsvCell`)
+ */
+export const ITEM_CACHING_CSV_COLUMN = 'caching';
 
 /**
  * The CSV file of items. The items of a south connector have their scan mode and group, then their history settings when
  * the connector reads a history (`southColumns.history`) and their caching settings when it caches values
- * (`southColumns.caching`). An item of a group is read with the scan mode, history settings and caching strategy of the
- * group: they are the ones written, so that importing the file creates the group with them. The items of a history query
- * (`southColumns` null) have none of these columns.
+ * (`southColumns.caching`). An item of a group is read with the scan mode, history settings and caching settings of the
+ * group: they are the ones written, so that importing the file creates the group with them, with the threshold, range low
+ * and range high of the item where it overrides the group's. The items of a history query (`southColumns` null) have none
+ * of these columns.
  */
 export const itemToFlattenedCSV = (
   items: Array<SouthConnectorItemDTO | HistoryQueryItemDTO>,
@@ -898,7 +896,7 @@ export const itemToFlattenedCSV = (
     columns.add('scanMode');
     columns.add('group');
     if (southColumns.history) ITEM_HISTORY_CSV_COLUMNS.forEach(column => columns.add(column));
-    if (southColumns.caching) ITEM_CACHING_CSV_COLUMNS.forEach(column => columns.add(column));
+    if (southColumns.caching) columns.add(ITEM_CACHING_CSV_COLUMN);
   }
 
   // Pre-populate settings columns from the schema so that optional fields
@@ -927,10 +925,18 @@ export const itemToFlattenedCSV = (
         for (const column of ITEM_HISTORY_CSV_COLUMNS) {
           flattenedItem[column] = groupSettings ? groupSettings[column] : southItem[column];
         }
-        flattenedItem.cachingStrategy = groupSettings ? groupSettings.cachingStrategy : southItem.cachingStrategy;
-        for (const column of ITEM_CACHING_CSV_COLUMNS.filter(element => element !== 'cachingStrategy')) {
-          flattenedItem[column] = southItem[column];
-        }
+        flattenedItem[ITEM_CACHING_CSV_COLUMN] = toCachingCsvCell(
+          groupSettings
+            ? {
+                cachingStrategy: groupSettings.cachingStrategy,
+                thresholdType: groupSettings.thresholdType,
+                threshold: southItem.threshold ?? groupSettings.threshold,
+                rangeLow: southItem.rangeLow ?? groupSettings.rangeLow,
+                rangeHigh: southItem.rangeHigh ?? groupSettings.rangeHigh,
+                maxCachingInterval: groupSettings.maxCachingInterval
+              }
+            : southItem
+        );
       }
       for (const [itemSettingsKey, itemSettingsValue] of Object.entries(item.settings)) {
         if (columns.has(`settings_${itemSettingsKey}`)) {

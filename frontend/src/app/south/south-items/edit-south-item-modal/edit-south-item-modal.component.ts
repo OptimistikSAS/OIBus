@@ -232,6 +232,11 @@ class EditSouthItemModalComponent {
     this.formEvents();
     return this.form.controls.thresholdType.value;
   });
+  /** The caching settings of the selected group, which the threshold and range of the item override; null out of a group */
+  readonly groupCaching = computed(() => {
+    const groupId = this.groupId();
+    return groupId ? (this.groups().find(group => group.id === groupId)?.historySettings ?? null) : null;
+  });
   /** Name of the selected group, null when the item has no group. */
   readonly selectedGroupName = computed(() => {
     const groupId = this.groupId();
@@ -323,6 +328,10 @@ class EditSouthItemModalComponent {
     // comparison to `diff > 0` (span defaults to 0) instead of surfacing a validation error.
     this.form.controls.cachingStrategy.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.updateThresholdValidators());
     this.form.controls.thresholdType.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.updateThresholdValidators());
+    // the range high is checked against the range low
+    this.form.controls.rangeLow.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.form.controls.rangeHigh.updateValueAndValidity({ emitEvent: false }));
     // the tables of the database are listed once shown, with the settings of the connector as they are
     effect(() => {
       const exploreTree = this.exploreTree();
@@ -488,8 +497,6 @@ class EditSouthItemModalComponent {
       recoveryStrategy: this.form.controls.recoveryStrategy.value,
       emptyIntervalStrategy: this.form.controls.emptyIntervalStrategy.value
     };
-    // Caching strategy params (thresholdType/threshold/rangeLow/rangeHigh/maxCachingInterval) are always
-    // item-local, so their raw values are read separately below and never nulled/disabled by a group.
 
     const scanModeAttribute = getScanModeAttribute(this.manifest()!);
 
@@ -515,16 +522,14 @@ class EditSouthItemModalComponent {
       endTimeOffset: inGroup ? null : (rawHistorianValues.endTimeOffset ?? null),
       recoveryStrategy: inGroup ? null : (rawHistorianValues.recoveryStrategy ?? null),
       emptyIntervalStrategy: inGroup ? null : (rawHistorianValues.emptyIntervalStrategy ?? null),
-      // cachingStrategy follows the same rule as the history fields: the group's one applies.
+      // The caching settings follow the same rule as the history fields: the group's ones apply...
       cachingStrategy: inGroup ? null : (this.form.controls.cachingStrategy.value ?? null),
-      // Deliberate deviation: unlike the historian fields above, the caching-strategy params are never
-      // group-shareable (there is no group source for them), so they are always sent from the form's own
-      // current value, and are never nulled out or disabled by a group.
-      thresholdType: this.form.controls.thresholdType.value,
+      thresholdType: inGroup ? null : this.form.controls.thresholdType.value,
+      maxCachingInterval: inGroup ? null : this.form.controls.maxCachingInterval.value,
+      // ...but the threshold and range, which the item overrides when set
       threshold: this.form.controls.threshold.value,
       rangeLow: this.form.controls.rangeLow.value,
       rangeHigh: this.form.controls.rangeHigh.value,
-      maxCachingInterval: this.form.controls.maxCachingInterval.value,
       northTransformers: this.northTransformers()
     };
   }
@@ -535,12 +540,21 @@ class EditSouthItemModalComponent {
     };
   }
 
-  /** rangeHigh must be strictly greater than rangeLow, or a percentage-threshold span of 0 (or negative) silently disables the comparison. */
+  /**
+   * rangeHigh must be strictly greater than rangeLow, or a percentage-threshold span of 0 (or negative) caches every value.
+   * In a group with a percentage threshold, the range checked is the one the item is cached with: the group's, but the
+   * ends the item overrides.
+   */
   private rangeHighAboveRangeLowValidator(): ValidatorFn {
     return (control: AbstractControl): ValidationErrors | null => {
-      const rangeLow = this.form?.controls.rangeLow.value;
-      if (control.value === null || rangeLow === null || rangeLow === undefined) return null;
-      return control.value <= rangeLow ? { rangeHighNotAboveRangeLow: true } : null;
+      if (!this.form) return null;
+      const groupId = this.form.controls.groupId.value;
+      const groupCaching = groupId ? (this.groups().find(group => group.id === groupId)?.historySettings ?? null) : null;
+      if (groupCaching && (groupCaching.cachingStrategy !== 'threshold' || groupCaching.thresholdType !== 'percentage')) return null;
+      const rangeLow = this.form.controls.rangeLow.value ?? groupCaching?.rangeLow ?? null;
+      const rangeHigh = control.value ?? groupCaching?.rangeHigh ?? null;
+      if (rangeLow === null || rangeHigh === null) return null;
+      return rangeHigh <= rangeLow ? { rangeHighNotAboveRangeLow: true } : null;
     };
   }
 
@@ -552,6 +566,16 @@ class EditSouthItemModalComponent {
   private updateThresholdValidators(): void {
     const strategy = this.form.controls.cachingStrategy.value;
     const thresholdType = this.form.controls.thresholdType.value;
+    // in a group, the threshold and range are optional: the group's apply when not overridden
+    if (this.form.controls.groupId.value) {
+      this.form.controls.threshold.clearValidators();
+      this.form.controls.rangeLow.clearValidators();
+      this.form.controls.rangeHigh.setValidators([this.rangeHighAboveRangeLowValidator()]);
+      this.form.controls.threshold.updateValueAndValidity({ emitEvent: false });
+      this.form.controls.rangeLow.updateValueAndValidity({ emitEvent: false });
+      this.form.controls.rangeHigh.updateValueAndValidity({ emitEvent: false });
+      return;
+    }
 
     if (strategy === 'threshold') {
       this.form.controls.threshold.setValidators([Validators.required]);
@@ -698,16 +722,33 @@ class EditSouthItemModalComponent {
   }
 
   onSelectGroup(groupId: string | null) {
+    const leftGroupCaching = this.groupCaching();
     this.form.controls.groupId.setValue(groupId);
     this.previousGroupId = groupId;
 
     if (groupId === null) {
       this.dropGroupTransformers();
-      // the item leaving its group starts from the settings of the group, now its own
+      // the item leaving its group starts from the settings of the group, now its own, but the threshold and range it
+      // overrode
+      const controls = this.form.controls;
+      this.form.patchValue(
+        {
+          threshold: controls.threshold.value ?? leftGroupCaching?.threshold ?? null,
+          rangeLow: controls.rangeLow.value ?? leftGroupCaching?.rangeLow ?? null,
+          rangeHigh: controls.rangeHigh.value ?? leftGroupCaching?.rangeHigh ?? null
+        },
+        { emitEvent: false }
+      );
       this.applyGroupSettings();
     } else {
+      this.clearCachingOverrides();
       this.applyGroup(this.groups().find(g => g.id === groupId)!);
     }
+  }
+
+  /** The item joining a group is cached with the threshold and range of the group until it overrides them */
+  private clearCachingOverrides() {
+    this.form.patchValue({ threshold: null, rangeLow: null, rangeHigh: null }, { emitEvent: false });
   }
 
   /** How many Norths are given another transformer to attach since the item was opened */
@@ -730,6 +771,7 @@ class EditSouthItemModalComponent {
     this.openGroupModal().subscribe(groupResult => {
       this.form.controls.groupId.setValue(groupResult.id);
       this.previousGroupId = groupResult.id;
+      this.clearCachingOverrides();
       this.applyGroup(groupResult);
     });
   }
@@ -759,9 +801,9 @@ class EditSouthItemModalComponent {
   }
 
   /**
-   * The history settings and caching strategy of the group apply to the items in it: the controls show them, disabled.
-   * Out of a group, they are the item's own. The caching-strategy params (thresholdType/threshold/rangeLow/rangeHigh/
-   * maxCachingInterval) have no group-shared counterpart: they stay enabled and the item's own.
+   * The history and caching settings of the group apply to the items in it: the controls show them, disabled. Out of a
+   * group, they are the item's own. The threshold, range low and range high stay enabled: the item overrides the group's
+   * ones when they are set.
    */
   private applyGroupSettings() {
     const groupControls = [
@@ -771,14 +813,17 @@ class EditSouthItemModalComponent {
       this.form.controls.endTimeOffset,
       this.form.controls.recoveryStrategy,
       this.form.controls.emptyIntervalStrategy,
-      this.form.controls.cachingStrategy
+      this.form.controls.cachingStrategy,
+      this.form.controls.thresholdType,
+      this.form.controls.maxCachingInterval
     ];
-    if (!this.form.controls.groupId.value) {
+    if (this.form.controls.groupId.value) {
+      groupControls.forEach(control => control.disable());
+      this.form.patchValue(this.getSelectedGroupValues(), { emitEvent: false });
+    } else {
       groupControls.forEach(control => control.enable());
-      return;
     }
-    groupControls.forEach(control => control.disable());
-    this.form.patchValue(this.getSelectedGroupValues(), { emitEvent: false });
+    this.updateThresholdValidators();
   }
 
   private getSelectedGroupValues(): {
@@ -789,6 +834,8 @@ class EditSouthItemModalComponent {
     recoveryStrategy: SouthHistoryRecoveryStrategy | null;
     emptyIntervalStrategy: SouthHistoryEmptyIntervalStrategy | null;
     cachingStrategy: SouthCachingStrategy | null;
+    thresholdType: SouthCachingThresholdType | null;
+    maxCachingInterval: number | null;
   } {
     const groupId = this.form.controls.groupId.value;
     const group = groupId ? this.groups().find(g => g.id === groupId) : null;
@@ -799,8 +846,9 @@ class EditSouthItemModalComponent {
       endTimeOffset: group?.historySettings.endTimeOffset ?? 0,
       recoveryStrategy: group?.historySettings.recoveryStrategy ?? 'oldest',
       emptyIntervalStrategy: group?.historySettings.emptyIntervalStrategy ?? 'keep',
-      // No group source for the caching-strategy params: only cachingStrategy itself is group-fallback.
-      cachingStrategy: group?.historySettings.cachingStrategy ?? 'allValues'
+      cachingStrategy: group?.historySettings.cachingStrategy ?? 'allValues',
+      thresholdType: group?.historySettings.thresholdType ?? null,
+      maxCachingInterval: group?.historySettings.maxCachingInterval ?? null
     };
   }
 

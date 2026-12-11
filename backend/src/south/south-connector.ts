@@ -99,7 +99,7 @@ import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../model/so
 import type SouthCacheRepository from '../repository/cache/south-cache.repository';
 import type { SouthCacheEntry } from '../repository/cache/south-cache.repository';
 import { loggerService } from '../service/logger/logger.service';
-import { getItemCachingStrategy, shouldCacheValue } from '../service/south-caching-strategy.service';
+import { getItemCachingSettings, shouldCacheValue } from '../service/south-caching-strategy.service';
 
 /**
  * Base class for every South connector.
@@ -1296,7 +1296,7 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
    * once per poll/flush cycle with every value read that's a caching-strategy candidate:
    *
    *  1. Batch-reads every involved item's last-*cached*-value/instant in one call.
-   *  2. Applies `shouldCacheValue` per entry, gated by each item's caching strategy (its group's when it has one) and own params —
+   *  2. Applies `shouldCacheValue` per entry, gated by each item's caching settings (its group's when it has one) —
    *     updating an in-call shadow as entries are accepted, so multiple entries for the *same* item
    *     within one `entries` array (a resampled OPC batch, several buffered MQTT messages for one
    *     item, …) compare against each other correctly instead of a stale pre-call snapshot.
@@ -1322,12 +1322,7 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
       const { item, value, timestamp } = extract(entry);
       const previous = lastValues.get(item.id) ?? null;
       const shouldCache = shouldCacheValue({
-        cachingStrategy: getItemCachingStrategy(item),
-        thresholdType: item.thresholdType,
-        threshold: item.threshold,
-        rangeLow: item.rangeLow,
-        rangeHigh: item.rangeHigh,
-        maxCachingInterval: item.maxCachingInterval,
+        ...getItemCachingSettings(item),
         previousCachedValue: previous?.value ?? null,
         previousCachedInstant: previous?.trackedInstant ?? null,
         newValue: value,

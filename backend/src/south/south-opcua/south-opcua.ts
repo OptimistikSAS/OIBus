@@ -41,7 +41,7 @@ import HistoryQueryStoppedError from '../../engine/history-query-stopped-error';
 import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import type CertificateService from '../../service/certificate.service';
-import { getItemCachingStrategy, shouldCacheValue } from '../../service/south-caching-strategy.service';
+import { getItemCachingSettings, shouldCacheValue } from '../../service/south-caching-strategy.service';
 import { getErrorMessage, workUnitLogCtx } from '../../service/utils';
 import {
   createOPCUASession,
@@ -1175,12 +1175,7 @@ export default class SouthOPCUA
                     };
                     const previous = lastValues.get(associatedItem.id) ?? null;
                     const shouldCache = shouldCacheValue({
-                      cachingStrategy: getItemCachingStrategy(associatedItem),
-                      thresholdType: associatedItem.thresholdType,
-                      threshold: associatedItem.threshold,
-                      rangeLow: associatedItem.rangeLow,
-                      rangeHigh: associatedItem.rangeHigh,
-                      maxCachingInterval: associatedItem.maxCachingInterval,
+                      ...getItemCachingSettings(associatedItem),
                       previousCachedValue: previous?.value ?? null,
                       previousCachedInstant: previous?.trackedInstant ?? null,
                       newValue: value,
@@ -1492,12 +1487,7 @@ export default class SouthOPCUA
           const timestamp = DateTime.now().toUTC().toISO();
           const previous = this.lastCachedValuesByItem.get(item.id) ?? null;
           const shouldCache = shouldCacheValue({
-            cachingStrategy: getItemCachingStrategy(item),
-            thresholdType: item.thresholdType,
-            threshold: item.threshold,
-            rangeLow: item.rangeLow,
-            rangeHigh: item.rangeHigh,
-            maxCachingInterval: item.maxCachingInterval,
+            ...getItemCachingSettings(item),
             previousCachedValue: previous?.value ?? null,
             previousCachedInstant: previous?.instant ?? null,
             newValue: parsedValue,

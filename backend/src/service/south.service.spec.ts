@@ -87,6 +87,11 @@ const buildGroup = (overrides: Partial<SouthItemGroupEntity> = {}): SouthItemGro
   recoveryStrategy: null,
   emptyIntervalStrategy: null,
   cachingStrategy: null,
+  thresholdType: null,
+  threshold: null,
+  rangeLow: null,
+  rangeHigh: null,
+  maxCachingInterval: null,
   items: [],
   createdBy: '',
   updatedBy: '',
@@ -109,6 +114,11 @@ const buildGroupCommand = (
     recoveryStrategy: null,
     emptyIntervalStrategy: null,
     cachingStrategy: null,
+    thresholdType: null,
+    threshold: null,
+    rangeLow: null,
+    rangeHigh: null,
+    maxCachingInterval: null,
     readDelay: 0,
     ...historySettings
   }
@@ -442,7 +452,12 @@ describe('South Service', () => {
           readDelay: null,
           recoveryStrategy: null,
           emptyIntervalStrategy: null,
-          cachingStrategy: null
+          cachingStrategy: null,
+          thresholdType: null,
+          threshold: null,
+          rangeLow: null,
+          rangeHigh: null,
+          maxCachingInterval: null
         }
       }
     ];
@@ -463,7 +478,12 @@ describe('South Service', () => {
         readDelay: null,
         recoveryStrategy: null,
         emptyIntervalStrategy: null,
-        cachingStrategy: null
+        cachingStrategy: null,
+        thresholdType: null,
+        threshold: null,
+        rangeLow: null,
+        rangeHigh: null,
+        maxCachingInterval: null
       }
     ]);
     assert.deepStrictEqual(savedSouth.items[0].group, { id: 'temp_1' });
@@ -623,6 +643,11 @@ describe('South Service', () => {
       recoveryStrategy: 'oldest',
       emptyIntervalStrategy: 'keep',
       cachingStrategy: null,
+      thresholdType: null,
+      threshold: null,
+      rangeLow: null,
+      rangeHigh: null,
+      maxCachingInterval: null,
       scanMode: testData.scanMode.list[0]
     });
   });
@@ -1715,6 +1740,11 @@ describe('South Service', () => {
         recoveryStrategy: null,
         emptyIntervalStrategy: null,
         cachingStrategy: null,
+        thresholdType: null,
+        threshold: null,
+        rangeLow: null,
+        rangeHigh: null,
+        maxCachingInterval: null,
         createdBy: '',
         updatedBy: '',
         createdAt: '',
@@ -2349,10 +2379,7 @@ describe('South Service', () => {
         maxReadInterval: '60',
         readDelay: '',
         startTimeOffset: '-1000',
-        cachingStrategy: 'threshold',
-        thresholdType: 'absolute',
-        threshold: '0.5',
-        maxCachingInterval: ''
+        caching: ' {"strategy":"threshold","thresholdType":"absolute","threshold":0.5} '
       }
     ]);
 
@@ -2374,8 +2401,8 @@ describe('South Service', () => {
 
   it('should reject a row having a number column which is not a number, or a caching strategy its connector does not support', async () => {
     utilsExports.parseCsvImport.mock.mockImplementation(() => [
-      { name: 'bad number', enabled: 'true', scanMode: testData.scanMode.list[0].name, maxCachingInterval: 'abc' },
-      { name: 'bad strategy', enabled: 'true', scanMode: testData.scanMode.list[0].name, cachingStrategy: 'threshold' }
+      { name: 'bad number', enabled: 'true', scanMode: testData.scanMode.list[0].name, caching: '{"maxCachingInterval":"abc"}' },
+      { name: 'bad strategy', enabled: 'true', scanMode: testData.scanMode.list[0].name, caching: '{"strategy":"threshold"}' }
     ]);
 
     const result = await service.checkImportItems('mqtt', 'file content', ',', []);
@@ -2384,7 +2411,7 @@ describe('South Service', () => {
     assert.deepStrictEqual(
       result.errors.map(error => error.error),
       [
-        'Column "maxCachingInterval" of item "bad number" is not a number: "abc"',
+        'Column "caching" of item "bad number" has a "maxCachingInterval" which is not a number: "abc"',
         'Caching strategy "threshold" is not supported by MQTT south items or groups'
       ]
     );
@@ -2428,10 +2455,13 @@ describe('South Service', () => {
     );
   });
 
-  it('should reject a row having a strategy column which is not one of its values', async () => {
+  it('should reject a row having a strategy column which is not one of its values, or a caching column which is not valid', async () => {
     utilsExports.parseCsvImport.mock.mockImplementation(() => [
-      { name: 'bad caching', enabled: 'true', scanMode: testData.scanMode.list[0].name, cachingStrategy: 'onchange' },
-      { name: 'bad threshold', enabled: 'true', scanMode: testData.scanMode.list[0].name, thresholdType: 'Absolute' },
+      { name: 'bad caching', enabled: 'true', scanMode: testData.scanMode.list[0].name, caching: '{"strategy":"onchange"}' },
+      { name: 'bad threshold', enabled: 'true', scanMode: testData.scanMode.list[0].name, caching: '{"thresholdType":"Absolute"}' },
+      { name: 'not json', enabled: 'true', scanMode: testData.scanMode.list[0].name, caching: 'onChange' },
+      { name: 'not an object', enabled: 'true', scanMode: testData.scanMode.list[0].name, caching: '["onChange"]' },
+      { name: 'unknown key', enabled: 'true', scanMode: testData.scanMode.list[0].name, caching: '{"cachingStrategy":"onChange"}' },
       { name: 'bad recovery', enabled: 'true', scanMode: testData.scanMode.list[0].name, recoveryStrategy: 'latest' },
       { name: 'bad empty interval', enabled: 'true', scanMode: testData.scanMode.list[0].name, emptyIntervalStrategy: 'skip' }
     ]);
@@ -2442,8 +2472,11 @@ describe('South Service', () => {
     assert.deepStrictEqual(
       result.errors.map(error => error.error),
       [
-        'Column "cachingStrategy" of item "bad caching" must be one of allValues, onChange, threshold: "onchange"',
-        'Column "thresholdType" of item "bad threshold" must be one of absolute, percentage: "Absolute"',
+        'Column "caching" of item "bad caching" has a "strategy" which must be one of allValues, onChange, threshold: "onchange"',
+        'Column "caching" of item "bad threshold" has a "thresholdType" which must be one of absolute, percentage: "Absolute"',
+        'Column "caching" of item "not json" is not a JSON object: "onChange"',
+        'Column "caching" of item "not an object" is not a JSON object: "["onChange"]"',
+        'Column "caching" of item "unknown key" has an unknown key "cachingStrategy"',
         'Column "recoveryStrategy" of item "bad recovery" must be one of oldest, newest: "latest"',
         'Column "emptyIntervalStrategy" of item "bad empty interval" must be one of keep, advance: "skip"'
       ]
@@ -2526,7 +2559,12 @@ describe('South Service', () => {
       readDelay: 200,
       recoveryStrategy: 'oldest',
       emptyIntervalStrategy: 'keep',
-      cachingStrategy: null
+      cachingStrategy: null,
+      thresholdType: null,
+      threshold: null,
+      rangeLow: null,
+      rangeHigh: null,
+      maxCachingInterval: null
     };
     const secondItemWithGroupName: SouthConnectorItemCommandDTO = {
       ...testData.south.itemCommand,
@@ -2539,7 +2577,12 @@ describe('South Service', () => {
       readDelay: 999,
       recoveryStrategy: 'newest',
       emptyIntervalStrategy: 'advance',
-      cachingStrategy: null
+      cachingStrategy: null,
+      thresholdType: null,
+      threshold: null,
+      rangeLow: null,
+      rangeHigh: null,
+      maxCachingInterval: null
     };
 
     await service.importItems(testData.south.list[0].id, [firstItemWithGroupName, secondItemWithGroupName], 'userTest');
@@ -2555,8 +2598,50 @@ describe('South Service', () => {
       readDelay: 200,
       recoveryStrategy: 'oldest',
       emptyIntervalStrategy: 'keep',
-      cachingStrategy: null
+      cachingStrategy: null,
+      thresholdType: null,
+      threshold: null,
+      rangeLow: null,
+      rangeHigh: null,
+      maxCachingInterval: null
     });
+  });
+
+  it('should create a new group with the caching settings of its first item, its items only overriding the threshold and range they differ in', async () => {
+    const caching = {
+      cachingStrategy: 'threshold',
+      thresholdType: 'percentage',
+      threshold: 5,
+      rangeLow: 0,
+      rangeHigh: 100,
+      maxCachingInterval: 1000
+    } as const;
+    const newGroup = buildGroup({ id: 'newGroupId', name: 'New Import Group', ...caching });
+    utilsExports.checkGroups.mock.mockImplementation(() => newGroup);
+    southItemGroupRepository.create.mock.mockImplementation(() => newGroup);
+    const item = (id: string, overrides: { threshold?: number; rangeHigh?: number }): SouthConnectorItemCommandDTO => ({
+      ...testData.south.itemCommand,
+      id,
+      name: id,
+      groupName: 'New Import Group',
+      groupId: null,
+      ...caching,
+      ...overrides
+    });
+
+    await service.importItems(testData.south.list[0].id, [item('first', {}), item('second', { threshold: 2, rangeHigh: 50 })], 'userTest');
+
+    const { cachingStrategy, thresholdType, threshold, rangeLow, rangeHigh, maxCachingInterval } =
+      southItemGroupRepository.create.mock.calls[0].arguments[0];
+    assert.deepStrictEqual({ cachingStrategy, thresholdType, threshold, rangeLow, rangeHigh, maxCachingInterval }, caching);
+    const savedItems = southConnectorRepository.saveAllItems.mock.calls[0].arguments[1];
+    assert.deepStrictEqual(
+      savedItems.map(element => [element.threshold, element.rangeLow, element.rangeHigh]),
+      [
+        [null, null, null],
+        [2, null, 50]
+      ]
+    );
   });
 
   it('should trim a group name with surrounding whitespace before creating and resolving the group', async () => {
@@ -2714,7 +2799,12 @@ describe('South Service', () => {
         readDelay: group.readDelay,
         recoveryStrategy: group.recoveryStrategy,
         emptyIntervalStrategy: group.emptyIntervalStrategy,
-        cachingStrategy: group.cachingStrategy
+        cachingStrategy: group.cachingStrategy,
+        thresholdType: null,
+        threshold: null,
+        rangeLow: null,
+        rangeHigh: null,
+        maxCachingInterval: null
       },
       createdBy: getUserInfo(group.createdBy),
       updatedBy: getUserInfo(group.updatedBy),

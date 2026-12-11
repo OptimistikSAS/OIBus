@@ -3170,6 +3170,7 @@
       "reading": "Reading settings",
       "reading-and-caching": "Reading and caching",
       "group-settings-info": "The settings of the group {{group}} apply to its items: change them in the group.",
+      "group-caching-override-info": "The item overrides the threshold and range of its group with the ones you set: leave them empty to use the group's ones.",
       "group-settings": "Settings of the group {{group}}",
       "change-count": "{{count}} change(s) since the item was saved",
       "group-scan-mode": "{{scanMode}} (from the group)",
@@ -3393,6 +3394,7 @@
       "caching-strategy-all-values": "All values",
       "caching-strategy-on-change": "On change",
       "caching-strategy-threshold": "Threshold",
+      "caching-override-info": "The items of the group can override its threshold and range with their own.",
       "confirm-deletion": "Are you sure you want to delete the group \"{{name}}\"? Items in this group will be moved back to \"None\".",
       "created": "Group created",
       "updated": "Group updated",
@@ -3410,6 +3412,7 @@
           "missing-name": "Group name is required",
           "duplicate-name": "A group named \"{{name}}\" already exists",
           "unknown-scan-mode": "Scan mode \"{{scanMode}}\" was not found",
+          "invalid-caching": "\"{{value}}\" is not valid caching settings in the column caching",
           "invalid-number": "\"{{value}}\" is not a number in the column {{column}}"
         }
       }

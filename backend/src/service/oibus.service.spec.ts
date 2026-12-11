@@ -1272,6 +1272,11 @@ describe('OIBus Service', () => {
       recoveryStrategy: null,
       emptyIntervalStrategy: null,
       cachingStrategy: null,
+      thresholdType: null,
+      threshold: null,
+      rangeLow: null,
+      rangeHigh: null,
+      maxCachingInterval: null,
       items: [light(southBItems[0]), light(southBItems[1])]
     };
     const transformersOf: NorthConnectorEntity<NorthSettings>['transformers'] = [

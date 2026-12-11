@@ -36,6 +36,11 @@ class EditSouthItemGroupModalComponentTester {
   readonly recoveryStrategy = this.root.getByLabelText('Recovery strategy');
   readonly emptyIntervalStrategy = this.root.getByLabelText('When no data is found');
   readonly cachingStrategy = this.root.getByLabelText('Caching strategy');
+  readonly thresholdType = this.root.getByLabelText('Threshold type');
+  readonly threshold = this.root.getByLabelText('Threshold', { exact: true });
+  readonly rangeLow = this.root.getByLabelText('Range low');
+  readonly rangeHigh = this.root.getByLabelText('Range high');
+  readonly maxCachingInterval = this.root.getByLabelText('Max caching interval');
   /** Shows or hides the reading settings of a historian connector, summed up while hidden */
   readonly readingSettings = this.root.getByRole('button', { name: /^Reading settings/ });
   readonly deleteButton = this.root.getByRole('button', { name: 'Delete group…' });
@@ -64,7 +69,12 @@ describe('EditSouthItemGroupModalComponent', () => {
         readDelay: null,
         recoveryStrategy: null,
         emptyIntervalStrategy: null,
-        cachingStrategy: null
+        cachingStrategy: null,
+        thresholdType: null,
+        threshold: null,
+        rangeLow: null,
+        rangeHigh: null,
+        maxCachingInterval: null
       }
     });
     otherGroup = buildSouthItemGroup('group2', 'GroupB');
@@ -124,7 +134,12 @@ describe('EditSouthItemGroupModalComponent', () => {
         readDelay: 10,
         recoveryStrategy: 'newest',
         emptyIntervalStrategy: 'advance',
-        cachingStrategy: null
+        cachingStrategy: null,
+        thresholdType: null,
+        threshold: null,
+        rangeLow: null,
+        rangeHigh: null,
+        maxCachingInterval: null
       }
     });
     const tester = openForEdition(group);
@@ -162,7 +177,12 @@ describe('EditSouthItemGroupModalComponent', () => {
           readDelay: 200,
           recoveryStrategy: 'oldest',
           emptyIntervalStrategy: 'advance',
-          cachingStrategy: 'allValues'
+          cachingStrategy: 'allValues',
+          thresholdType: null,
+          threshold: null,
+          rangeLow: null,
+          rangeHigh: null,
+          maxCachingInterval: null
         }
       }
     });
@@ -186,7 +206,12 @@ describe('EditSouthItemGroupModalComponent', () => {
           readDelay: 200,
           recoveryStrategy: 'oldest',
           emptyIntervalStrategy: 'keep',
-          cachingStrategy: 'allValues'
+          cachingStrategy: 'allValues',
+          thresholdType: null,
+          threshold: null,
+          rangeLow: null,
+          rangeHigh: null,
+          maxCachingInterval: null
         }
       }
     });
@@ -255,6 +280,94 @@ describe('EditSouthItemGroupModalComponent', () => {
     const notIotTester = openForCreation();
     await expect.element(notIotTester.name).toBeInTheDocument();
     await expect.element(notIotTester.cachingStrategy).not.toBeInTheDocument();
+  });
+
+  test('should close with the caching settings the threshold caching strategy uses', async () => {
+    const tester = openForCreation(opcuaManifest);
+    await tester.name.fill('GroupC');
+    await chooseSelectOrCreateEntry(tester.scanMode, scanModes[0].name);
+    await expect.element(tester.maxCachingInterval).not.toBeInTheDocument();
+
+    await tester.cachingStrategy.selectOptions('Threshold');
+    await tester.thresholdType.selectOptions('Percentage');
+    await tester.rangeLow.fill('0');
+    await tester.rangeHigh.fill('100');
+    await tester.maxCachingInterval.fill('1000');
+    // the threshold is required by the threshold caching strategy
+    await tester.saveButton.click();
+    expect(activeModal.close).not.toHaveBeenCalled();
+    await tester.threshold.fill('5');
+    await tester.saveButton.click();
+
+    expect(activeModal.close).toHaveBeenCalledWith({
+      mode: 'create',
+      group: expect.objectContaining({
+        historySettings: expect.objectContaining({
+          cachingStrategy: 'threshold',
+          thresholdType: 'percentage',
+          threshold: 5,
+          rangeLow: 0,
+          rangeHigh: 100,
+          maxCachingInterval: 1000
+        })
+      })
+    });
+  });
+
+  test('should check the range high again when the range low changes', async () => {
+    const tester = openForCreation(opcuaManifest);
+    await tester.name.fill('GroupC');
+    await chooseSelectOrCreateEntry(tester.scanMode, scanModes[0].name);
+    await tester.cachingStrategy.selectOptions('Threshold');
+    await tester.thresholdType.selectOptions('Percentage');
+    await tester.threshold.fill('5');
+    await tester.rangeLow.fill('0');
+    await tester.rangeHigh.fill('100');
+
+    await tester.rangeLow.fill('150');
+    await tester.saveButton.click();
+    expect(activeModal.close).not.toHaveBeenCalled();
+
+    await tester.rangeLow.fill('50');
+    await tester.saveButton.click();
+    expect(activeModal.close).toHaveBeenCalledWith({
+      mode: 'create',
+      group: expect.objectContaining({ historySettings: expect.objectContaining({ rangeLow: 50, rangeHigh: 100 }) })
+    });
+  });
+
+  test('should not keep the caching settings the caching strategy does not use', async () => {
+    const group = buildSouthItemGroupCommand('group1', 'GroupA', scanModes[1].id, {
+      historySettings: {
+        ...buildSouthItemGroupCommand('group1', 'GroupA', scanModes[1].id).historySettings,
+        cachingStrategy: 'threshold',
+        thresholdType: 'absolute',
+        threshold: 2,
+        rangeLow: 0,
+        rangeHigh: 10,
+        maxCachingInterval: 1000
+      }
+    });
+    const tester = new EditSouthItemGroupModalComponentTester();
+    tester.fixture.componentInstance.prepareForEdition(scanModes, [], opcuaManifest, group);
+    await expect.element(tester.threshold).toHaveValue(2);
+
+    await tester.cachingStrategy.selectOptions('On change');
+    await tester.saveButton.click();
+
+    expect(activeModal.close).toHaveBeenCalledWith({
+      mode: 'edit',
+      group: expect.objectContaining({
+        historySettings: expect.objectContaining({
+          cachingStrategy: 'onChange',
+          thresholdType: null,
+          threshold: null,
+          rangeLow: null,
+          rangeHigh: null,
+          maxCachingInterval: 1000
+        })
+      })
+    });
   });
 
   test('should not offer the threshold caching strategy to MQTT connectors', async () => {
