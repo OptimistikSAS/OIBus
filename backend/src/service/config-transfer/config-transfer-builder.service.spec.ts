@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import os from 'node:os';
 import { afterEach, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import type { ConfigurationWorkflowEntity } from '../../model/configuration-workflow.model';
@@ -187,6 +188,7 @@ describe('Config Transfer Builder Service', () => {
     assert.strictEqual(configuration.engine.settings.proxyServer.password, null);
     assert.strictEqual(configuration.engine.settings.proxyServer.forward?.password, null);
     assert.strictEqual(configuration.engine.settings.logger.loki.password, '');
+    assert.strictEqual(configuration.engine.runningUser, os.userInfo().username);
   });
 
   it('should build the registration command without any secret-shaped field', () => {

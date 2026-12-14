@@ -1749,6 +1749,7 @@ const oIBusInfo: OIBusInfo = {
   binaryDirectory: 'binary-directory',
   processId: 'pid',
   hostname: 'host name',
+  runningUser: 'oibus',
   operatingSystem: 'win',
   architecture: 'x64',
   platform: 'Windows Server',

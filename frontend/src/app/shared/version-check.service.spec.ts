@@ -22,6 +22,7 @@ describe('VersionCheckService', () => {
     binaryDirectory: '/bin',
     processId: '12345',
     hostname: 'localhost',
+    runningUser: 'oibus',
     operatingSystem: 'linux',
     architecture: 'x64',
     platform: 'ubuntu',

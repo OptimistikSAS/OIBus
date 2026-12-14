@@ -98,6 +98,10 @@ export interface OIAnalyticsEngineCommandDTO extends BaseAuditFields {
   launcherVersion: string;
   architecture: string;
   operatingSystem: string;
+  /**
+   * The account OIBus runs under (see `OIBusInfo.runningUser`). Missing in the files exported before it existed.
+   */
+  runningUser?: string;
   dataFolder: string;
   binaryFolder: string;
   ignoreIpFilters: boolean;

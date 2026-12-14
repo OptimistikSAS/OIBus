@@ -29,6 +29,7 @@ class AboutComponentTester {
   readonly hostname = this.root.getByCss('#hostname');
   readonly operatingSystem = this.root.getByCss('#operating-system');
   readonly architecture = this.root.getByCss('#architecture');
+  readonly runningUser = this.root.getByCss('#running-user');
   readonly processId = this.root.getByCss('#process-id');
   readonly launchOptions = this.root.getByCss('#launch-options');
   readonly executable = this.root.getByCss('#executable');
@@ -88,6 +89,7 @@ describe('AboutComponent', () => {
     await expect.element(tester.hostname).toHaveTextContent('Hostnamehost name');
     await expect.element(tester.operatingSystem).toHaveTextContent('Operating systemwin');
     await expect.element(tester.architecture).toHaveTextContent('Architecturex64');
+    await expect.element(tester.runningUser).toHaveTextContent('Running useroibus');
     await expect.element(tester.processId).toHaveTextContent('Process IDpid');
     await expect.element(tester.launchOptions).not.toBeInTheDocument();
     await expect.element(tester.executable).toHaveTextContent('Executablebinary-directory');
