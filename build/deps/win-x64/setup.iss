@@ -130,6 +130,9 @@ var
   FinalPort: String;
   FinalHttps: Boolean;
   FinalVirtualAccount: Boolean;
+  // An existing service keeps its account (FinalCurrentAccount) unless moved to its virtual account on purpose
+  FinalKeepAccount: Boolean;
+  FinalCurrentAccount: String;
 
   // Other services sharing this (legacy) install folder that were running before the files
   // were replaced: they had to be stopped too, and are restarted once Setup is done.
@@ -552,7 +555,7 @@ begin
   DataDirEdit.Left := 0;
   DataDirEdit.Width := ConfigPage.SurfaceWidth - btnBrowse.Width - ScaleX(10);
 
-  // 3. Service account, asked on upgrades too: an existing service is moved to its virtual account as well
+  // 3. Service account of a new service. An existing one keeps its account unless moved on purpose (see NextButtonClick)
   VirtualAccountCheckBox := TNewCheckBox.Create(ConfigPage);
   VirtualAccountCheckBox.Parent := ConfigPage.Surface;
   VirtualAccountCheckBox.Caption := 'Run the service under its own virtual account (recommended)';
@@ -698,6 +701,8 @@ begin
     FinalServiceName := ServiceNameEdit.Text;
     FinalDataDir := DataDirEdit.Text;
     FinalVirtualAccount := VirtualAccountCheckBox.Checked;
+    FinalKeepAccount := False;
+    FinalCurrentAccount := '';
     ConfExists := False;
     OverwriteConfig := False;
 
@@ -760,7 +765,16 @@ begin
         OverwriteConfig := False;
     end;
 
-    // 5. Suggest an install folder that won't collide with another instance. The default
+    // 5. An existing instance keeps its account: its connectors may need files that only this account reaches. Moving it
+    // to its virtual account is asked, No by default (and so in a silent installation).
+    if FinalVirtualAccount and RegQueryStringValue(HKLM, 'SYSTEM\CurrentControlSet\Services\' + FinalServiceName, 'ObjectName', FinalCurrentAccount) then
+      if CompareText(FinalCurrentAccount, 'NT SERVICE\' + FinalServiceName) <> 0 then
+        if SuppressibleMsgBox('The service "' + FinalServiceName + '" runs as ' + FinalCurrentAccount + '. Run it under its virtual account NT SERVICE\' + FinalServiceName + ' from now on?' + #13#10#13#10 +
+               'Its connectors must then reach the files they use outside the data directory (Folder Scanner, File Writer, local OPC Classic servers...) with that account. Answer No to keep ' + FinalCurrentAccount + '.',
+               mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDNO then
+          FinalKeepAccount := True;
+
+    // 6. Suggest an install folder that won't collide with another instance. The default
     // service name keeps the classic path (clean upgrade story); any custom name gets its
     // own suffixed folder so multiple instances never end up sharing one {app}. This is
     // only a suggestion on the upcoming Select Destination Directory page - still editable,
@@ -822,7 +836,9 @@ begin
   S := S + 'Service Configuration:' + NewLine;
   S := S + Space + 'Service Name: ' + FinalServiceName + NewLine;
   S := S + Space + 'Data Directory: ' + FinalDataDir + NewLine;
-  if FinalVirtualAccount then
+  if FinalKeepAccount then
+    S := S + Space + 'Service Account: ' + FinalCurrentAccount + ' (kept)' + NewLine
+  else if FinalVirtualAccount then
     S := S + Space + 'Service Account: NT SERVICE\' + FinalServiceName + NewLine
   else
     S := S + Space + 'Service Account: LocalSystem' + NewLine;
@@ -873,6 +889,19 @@ function ConfigureServiceAccount(const AppDir: String): Boolean;
 var
   Account, ErrorMsg: String;
 begin
+  Result := True;
+  if FinalKeepAccount then
+  begin
+    // A kept account other than LocalSystem must reach the data directory, even a new one restricted to LocalSystem and
+    // the administrators (.\user is a local account, which icacls names COMPUTER\user)
+    if CompareText(FinalCurrentAccount, 'LocalSystem') = 0 then Exit;
+    Account := FinalCurrentAccount;
+    if Copy(Account, 1, 2) = '.\' then
+      Account := GetComputerNameString + '\' + Copy(Account, 3, Length(Account) - 2);
+    if not RunCmd('icacls.exe', '"' + RemoveBackslashUnlessRoot(FinalDataDir) + '" /grant "' + Account + ':(OI)(CI)F"', '', ErrorMsg) then
+      SuppressibleMsgBox('Warning: ' + Account + ' could not be given the data directory "' + FinalDataDir + '" (' + ErrorMsg + '). Give it full control in its security properties.', mbError, MB_OK, IDOK);
+    Exit;
+  end;
   if not FinalVirtualAccount then
   begin
     Result := ExecCmd('sc.exe', 'config "' + FinalServiceName + '" obj= LocalSystem', AppDir);

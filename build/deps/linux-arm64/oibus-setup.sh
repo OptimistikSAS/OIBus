@@ -56,6 +56,13 @@ service_file="/etc/systemd/system/$unit_name.service"
 # root on the host, nor access to another instance's data. Named after the unit (lowercase, no dot, 32 characters at
 # most, as useradd accepts everywhere). -user picks another account, existing or to create; -user root keeps the
 # service running as root, for the connectors needing it.
+# An existing instance keeps its account unless -user is given: its connectors may need files that only this account
+# reaches (a unit without User= runs as root).
+if [[ -z "$service_user" && -f "$service_file" ]]; then
+  service_user="$(sed -n 's/^User=//p' "$service_file" | head -n 1)"
+  service_user="${service_user:-root}"
+  kept_existing_account=true
+fi
 if [[ -z "$service_user" ]]; then
   service_user="${unit_name,,}"
   service_user="${service_user//./-}"
@@ -214,7 +221,12 @@ if [[ -f "$service_file" ]]; then
   echo "OIBus service ($unit_name) has been stopped and disabled."
 fi
 
-# Move binary file into install dir
+# Move binary file into install dir, replacing the binaries of a previous installation (mv cannot replace a folder that
+# is not empty): the service is stopped
+if [[ -n "$install_dir" && -d "$install_dir/binaries" ]] && ! rm -rf "${install_dir:?}/binaries"; then
+  printf "ERROR: Could not remove the previous binaries. Terminating installation process."
+  exit 1
+fi
 if ! mv binaries "$install_dir"; then
   printf "ERROR: Could not move OIBus into binary directory. Terminating installation process."
   exit 1
@@ -354,6 +366,11 @@ printf '%s\n%s\n%s\n%s\n' "$install_path" "$conf_path" "$service_user" "$user_or
 
 echo 'Installation procedure completed!'
 printf "\nOIBus runs as the user %s.\n" "$service_user"
+if [[ "$kept_existing_account" == "true" && "$service_user" == "root" ]]; then
+  suggested_user="${unit_name,,}"
+  suggested_user="${suggested_user//./-}"
+  printf "To run it under an account of its own, run this script again with -user %s, once its connectors can reach\nthe files they use outside the data directory with that account.\n" "${suggested_user:0:32}"
+fi
 printf "\nUseful commands:\n\tCheck service status:\tsudo systemctl status %s\n\tCheck service-logs:\tsudo journalctl -u %s -n 200 -f\n\n" "$unit_name" "$unit_name"
 
 rm ./oibus-setup.sh

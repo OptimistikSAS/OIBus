@@ -12,8 +12,11 @@ let launcherStartMock: ReturnType<typeof mock.fn>;
 let launcherStopMock: ReturnType<typeof mock.fn>;
 let userRepositoryConstructorArg: string | null = null;
 let resetAdminMock: ReturnType<typeof mock.fn>;
+const runAsExports = { switchAccountIfAsked: mock.fn((_dataFolder: string): Promise<string | null> => Promise.resolve(null)) };
 
 function setupMocks() {
+  Object.assign(runAsExports, { switchAccountIfAsked: mock.fn((_dataFolder: string): Promise<string | null> => Promise.resolve(null)) });
+  mockModule(nodeRequire, './run-as', runAsExports);
   launcherConstructorArgs = null;
   launcherStartMock = mock.fn();
   launcherStopMock = mock.fn();
@@ -168,6 +171,35 @@ describe('launcher index (main)', () => {
       (call.arguments[0] as string).includes('Failed to reset admin user: db is locked')
     );
     assert.ok(errorCall, 'should log the failure message');
+    assert.strictEqual(process.exitCode, 1);
+  });
+
+  it('switches the account before resetting the admin user or starting OIBus, and logs it', async () => {
+    runAsExports.switchAccountIfAsked.mock.mockImplementation(() => Promise.resolve('Running as 65532:65532'));
+    process.argv = ['node', 'index.js', '--config', './my-data'];
+
+    await load();
+
+    assert.deepStrictEqual(runAsExports.switchAccountIfAsked.mock.calls[0].arguments, [path.resolve('./my-data')]);
+    assert.ok(
+      (console.info as unknown as ReturnType<typeof mock.fn>).mock.calls.some(call => call.arguments[0] === 'Running as 65532:65532')
+    );
+    assert.strictEqual(launcherStartMock.mock.calls.length, 1);
+  });
+
+  it('starts nothing and sets exitCode=1 when the account cannot be switched', async () => {
+    runAsExports.switchAccountIfAsked.mock.mockImplementation(() => Promise.reject(new Error('EPERM')));
+    process.argv = ['node', 'index.js', '--reset-password'];
+
+    await load();
+
+    assert.strictEqual(launcherConstructorArgs, null);
+    assert.strictEqual(resetAdminMock.mock.calls.length, 0);
+    assert.ok(
+      (console.error as unknown as ReturnType<typeof mock.fn>).mock.calls.some(
+        call => call.arguments[0] === 'Could not switch to the account of OIBUS_RUN_AS: EPERM'
+      )
+    );
     assert.strictEqual(process.exitCode, 1);
   });
 

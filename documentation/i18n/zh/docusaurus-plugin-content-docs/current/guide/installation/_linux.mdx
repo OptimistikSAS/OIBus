@@ -59,17 +59,17 @@ unzip oibus-linux_arm64-v${packageInfo.version}.zip -d OIBus/`}
 sudo ./oibus-setup.sh [options]
 ```
 
-| 参数    | 说明                                                                          | 默认值                         |
-| ------- | ------------------------------------------------------------------------------------ | -------------------------------- |
-| `-b`    | 安装 OIBus 二进制文件的目录                                         | 若省略则会提示输入             |
-| `-c`    | OIBus 数据文件夹的路径（缓存、日志、配置）                           | 若省略则会提示输入             |
-| `-k`    | 保留现有配置而不进行提示（`Y` 或 `N`）                           | 若省略则会提示输入             |
-| `-n`    | 实例名称——设置 `oibus.init.json` 中的 `engineName`，**同时**也设置 systemd 单元名称 | `oibus`                         |
-| `-u`    | 首次安装时写入 `oibus.init.json` 的管理员用户名                         | 省略（应用 OIBus 默认值） |
-| `-p`    | 首次安装时写入 `oibus.init.json` 的管理员密码                         | 省略（应用 OIBus 默认值） |
-| `-port` | OIBus 监听的端口，首次安装时写入 `oibus.init.json`                 | 省略（应用 OIBus 默认值） |
-| `-https` | `true` 表示通过 HTTPS 提供 Web 界面，`false` 表示通过 HTTP，首次安装时写入 `oibus.init.json` | `true` |
-| `-user`  | 运行服务的账户，不存在时自动创建；`root` 表示以 root 运行 | systemd 单元名称 |
+| 参数     | 说明                                                                                         | 默认值                                          |
+| -------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| `-b`     | 安装 OIBus 二进制文件的目录                                                                  | 若省略则会提示输入                              |
+| `-c`     | OIBus 数据文件夹的路径（缓存、日志、配置）                                                   | 若省略则会提示输入                              |
+| `-k`     | 保留现有配置而不进行提示（`Y` 或 `N`）                                                       | 若省略则会提示输入                              |
+| `-n`     | 实例名称——设置 `oibus.init.json` 中的 `engineName`，**同时**也设置 systemd 单元名称          | `oibus`                                         |
+| `-u`     | 首次安装时写入 `oibus.init.json` 的管理员用户名                                              | 省略（应用 OIBus 默认值）                       |
+| `-p`     | 首次安装时写入 `oibus.init.json` 的管理员密码                                                | 省略（应用 OIBus 默认值）                       |
+| `-port`  | OIBus 监听的端口，首次安装时写入 `oibus.init.json`                                           | 省略（应用 OIBus 默认值）                       |
+| `-https` | `true` 表示通过 HTTPS 提供 Web 界面，`false` 表示通过 HTTP，首次安装时写入 `oibus.init.json` | `true`                                          |
+| `-user`  | 运行服务的账户，不存在时自动创建；`root` 表示以 root 运行                                    | 新实例为 systemd 单元名称，现有实例为其当前账户 |
 
 :::info
 `-u`、`-p`、`-port` 和 `-https` 仅在 `oibus.db` 尚不存在时使用（即仅在首次安装时）。
@@ -80,9 +80,9 @@ sudo ./oibus-setup.sh [options]
 :::
 
 :::info 服务账户
-服务在其专属的系统用户下运行，该用户以 systemd 单元命名（`oibus`、`oibus-<名称>`），拥有数据文件夹以及启动器更新的
-文件。请为该用户授予连接器在数据文件夹之外读取或写入的文件夹的访问权限，或传入 `-user root` 以 root 运行。参见
-[服务账户](../advanced/oibus-security.md#service-account)。
+新实例在其专属的系统用户下运行，该用户以 systemd 单元命名（`oibus`、`oibus-<名称>`），拥有数据文件夹以及启动器更新的
+文件。请为该用户授予连接器在数据文件夹之外读取或写入的文件夹的访问权限，或传入 `-user root` 以 root 运行。现有实例保留
+其账户（包括 root），除非指定了 `-user`。参见[服务账户](../advanced/oibus-security.md#service-account)。
 :::
 
 ### 运行多个实例 {#running-multiple-instances}

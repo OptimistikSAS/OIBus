@@ -144,11 +144,12 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   et regroupées selon ce qu'elles mettent en jeu (flux de données, connexion aux sources de données, cache, diagnostic,
   consignes…) au lieu d'une par commande. Lors de la mise à jour, une permission n'est accordée que si toutes les
   anciennes permissions qu'elle regroupe l'étaient.
-- OIBus s'exécute sous un [**compte qui lui est propre**](./advanced/oibus-security.md#service-account) : un
-  utilisateur système par instance sous Linux, un compte virtuel sous Windows et un utilisateur non root (65532) dans
-  Docker. Relancer l'installeur Linux ou Windows y passe une instance existante. Les données d'une image Docker exécutée
-  en root doivent être données une fois à cet utilisateur (`sudo chown -R 65532:65532 ./OIBusData`), ou le conteneur
-  démarré avec `--user 0`.
+- Une nouvelle installation exécute OIBus sous un [**compte qui lui est propre**](./advanced/oibus-security.md#service-account) :
+  un utilisateur système par instance sous Linux, un compte virtuel sous Windows et un utilisateur non root (65532) dans
+  Docker. Une instance existante garde son compte (root, LocalSystem) quand elle est réinstallée ou mise à jour, et n'en
+  change que sur demande : avec `-user oibus` sous Linux, en répondant **Oui** dans l'installeur Windows ou avec
+  `-account virtual`, et avec `OIBUS_RUN_AS_MIGRATE=true` dans Docker. La page **À propos** affiche le compte sous lequel
+  OIBus s'exécute.
 - L'interface et la documentation sont disponibles en **français et en chinois**, et la documentation est intégrée à
   OIBus, avec sa propre recherche, pour être consultée hors ligne.
 - Interface revue : les connecteurs, requêtes d'historique et éléments se créent et se modifient par étapes, les pages
