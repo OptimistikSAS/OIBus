@@ -57,6 +57,7 @@ export const configImportPreview: ConfigImportPreviewDTO = {
       launcherVersion: '3.10.0',
       architecture: 'x64',
       operatingSystem: 'linux',
+      runningUser: 'oibus',
       dataFolder: 'data-folder',
       binaryFolder: 'binary-folder',
       ignoreIpFilters: false,

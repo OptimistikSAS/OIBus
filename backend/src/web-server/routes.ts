@@ -7514,7 +7514,7 @@ const models: TsoaRoute.Models = {
             "launcherVersion": {"dataType":"string","required":true},
             "architecture": {"dataType":"string","required":true},
             "operatingSystem": {"dataType":"string","required":true},
-            "runningUser": {"dataType":"string"},
+            "runningUser": {"dataType":"string","required":true},
             "dataFolder": {"dataType":"string","required":true},
             "binaryFolder": {"dataType":"string","required":true},
             "ignoreIpFilters": {"dataType":"boolean","required":true},
