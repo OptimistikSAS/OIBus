@@ -84,7 +84,7 @@
     "mssql": "12.8.3",
     "multer": "2.5.0",
     "mysql2": "3.26.0",
-    "node-opcua": "2.189.0",
+    "node-opcua": "2.192.0",
     "oracledb": "26.1.0",
     "papaparse": "5.7.1",
     "pg": "8.23.1",
