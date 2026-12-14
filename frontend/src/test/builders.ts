@@ -138,11 +138,12 @@ export function buildEngineSettings(overrides: Partial<EngineSettingsDTO> = {}):
     proxyServer: {
       enabled: true,
       port: 8888,
-      username: null,
-      password: null,
+      username: 'proxy-user',
+      password: '',
       https: { enabled: false, certificateId: null },
       forward: { enabled: false, url: null, certificateValidation: 'standard', trustedCertificateId: null, username: null, password: null },
-      allowedAddresses: []
+      allowedAddresses: [],
+      allowedDestinations: [{ host: '*.example.com', port: 443, description: 'Cloud' }]
     },
     logger: {
       console: { level: 'silent' },

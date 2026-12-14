@@ -8,7 +8,7 @@ import type { TransformerSourceCommandDTO } from '../../../shared/model/api/tran
 import type { OIBusObjectAttribute } from '../../../shared/model/connector/form.model';
 import type { NorthSettings } from '../../../shared/model/connector/north-settings.model';
 import type { SouthItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
-import { maxCustomTransformerInputSize } from '../../../shared/model/domain/engine.model';
+import { EVERY_DESTINATION, maxCustomTransformerInputSize } from '../../../shared/model/domain/engine.model';
 import type {
   ConfigExportDTO,
   ConfigImportEntityValidationError,
@@ -592,6 +592,9 @@ export default class ConfigImportService {
    * private key, and certificate files may not exist on this machine. Restarting with a certificate it can't load, the web
    * server would fall back to HTTP anyway; the HTTPS settings are kept for the user to enable them again.
    *
+   * A proxy server enabled without authentication or without allowed destination is imported disabled: it cannot be enabled
+   * so. One exported before the proxy server had allowed destinations forwards requests to every one, as after an upgrade.
+   *
    * Passwords are secrets, so they are never exported. Each local one (Loki, proxy server, forward
    * proxy) is kept as long as the imported settings still target the same endpoint and user, and
    * cleared otherwise rather than reused for a different server; a warning then asks to re-enter it
@@ -623,6 +626,31 @@ export default class ConfigImportService {
       warnings.push(
         `The proxy server password of user "${proxy.username}" was not imported (secrets are never exported); re-enter it in the ` +
           `engine proxy server settings.`
+      );
+    }
+
+    if (proxy.enabled && !proxy.username) {
+      proxy.enabled = false;
+      warnings.push(
+        'The proxy server was imported disabled: it accepted clients without authentication. Set a username and a password ' +
+          'in the engine proxy server settings to enable it again.'
+      );
+    }
+    if (!proxy.allowedDestinations) {
+      // exported before the proxy server had allowed destinations: it forwarded requests to every one, as after an upgrade
+      proxy.allowedDestinations = proxy.enabled ? [{ ...EVERY_DESTINATION }] : [];
+      if (proxy.enabled) {
+        warnings.push(
+          'The proxy server forwards requests to every destination (exported before its allowed destinations): restrict them ' +
+            'in the engine proxy server settings.'
+        );
+      }
+    }
+    if (proxy.enabled && proxy.allowedDestinations.length === 0) {
+      proxy.enabled = false;
+      warnings.push(
+        'The proxy server was imported disabled: it had no allowed destination. Add the destinations of its clients in the ' +
+          'engine proxy server settings to enable it again.'
       );
     }
 

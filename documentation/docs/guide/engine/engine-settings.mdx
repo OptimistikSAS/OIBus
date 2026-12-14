@@ -89,6 +89,8 @@ By configuring **OIBus1** as a proxy server, **OIBus2** can send data to the int
 
 1. **Firewall Configuration**: Ensure your firewall allows inbound connections from **OIBus2** to **OIBus1** on the specified proxy port.
 2. **Allowed addresses**: Allow the IP address of **OIBus2** in the [allowed addresses](./allowed-addresses.mdx) of the proxy server of **OIBus1**.
+3. **Destinations**: List the hosts **OIBus2** must reach (for example the OIAnalytics or Azure servers) in the
+   [allowed destinations](#allowed-destinations) of the proxy server of **OIBus1**.
 
 ### Configuration Steps {#configuration-steps}
 
@@ -96,24 +98,68 @@ By configuring **OIBus1** as a proxy server, **OIBus2** can send data to the int
 
 1. Enable the **proxy server** option.
 2. Set the **listening port** (`9000` by default, e.g., `2224`), and optionally serve [HTTPS](#proxy-server-https).
-3. Optionally, set a **Username** and **Password** to require clients to authenticate before using the proxy (see [Authentication](#authentication) below).
+3. Set the **Username** and **Password** clients authenticate with (see [Authentication](#authentication) below).
 4. Ensure the firewall allows inbound connections on this port.
 5. Add the IP address of **OIBus2** to the **Allowed addresses** of the proxy server.
+6. Add the hosts **OIBus2** reaches through the proxy to its **Allowed destinations** (see
+   [Allowed Destinations](#allowed-destinations) below).
 
 #### On OIBus2 (Proxy Client) {#on-oibus2-proxy-client}
 
 1. Configure the **North connector** or **OIAnalytics registration settings** to use the proxy server.
 2. Specify the address and port of **OIBus1**’s proxy server (e.g., `http://oibus1.fr:2224`, or `https://oibus1.fr:2224`
    when it serves HTTPS, validating its certificate as described in [HTTPS Proxy](../advanced/oibus-security.md#https-proxy)).
-3. If **OIBus1**'s proxy server requires authentication, provide the same **Username** and **Password** in the North connector's or registration's proxy settings.
+3. Provide the **Username** and **Password** of **OIBus1**'s proxy server in the North connector's or registration's
+   proxy settings.
 
 ### Authentication {#authentication}
 
-The proxy server can require clients to authenticate with a **Username** and **Password** (HTTP Basic authentication) before it will forward any request. Leave these fields empty to allow anonymous access.
+The proxy server requires clients to authenticate with a **Username** and **Password** (HTTP Basic authentication)
+before it forwards any request: it cannot be enabled without them. The password is stored hashed; leave it empty to keep
+the saved one.
 
 :::tip
 The allowed addresses are checked before authentication: a request from a host that is not allowed is rejected before its credentials are even checked. Both can be used together for defense in depth: the allowed addresses limit which hosts may reach the proxy, and authentication controls who may use it from those hosts.
 :::
+
+### Allowed Destinations {#allowed-destinations}
+
+The proxy server forwards requests only to its **Allowed destinations**, and refuses any other one with an HTTP 403
+response: with no destination, it refuses every request, and it cannot be enabled. Each destination has:
+
+- **Host**: the host the client asks for:
+  - a host name (`historian.plant.local`), compared without case;
+  - every subdomain of a domain (`*.example.com`, which does not match `example.com` itself: add it too if needed);
+  - an IP address (`10.0.0.12`, `2001:db8::1`) or a range of addresses in CIDR notation (`10.0.0.0/8`);
+  - `*` for every host.
+- **Port**: the port allowed on that host (`443`), or empty for every port.
+- **Description**: what the destination is, or why it is allowed.
+
+The host names are compared as the client sends them, without being resolved: a range of addresses only matches the
+clients asking for an IP address.
+
+The host of OIBus itself (`localhost`, `127.0.0.0/8`, `::1`) is only reached when a destination names it (`localhost`,
+`127.0.0.1`, ...): neither `*`, a wildcard nor a range containing these addresses match them, and a host name resolving
+to one of them is refused too. Through the proxy server, a client would otherwise reach the web server of OIBus as a
+local connection, which its [allowed addresses](./allowed-addresses.mdx) always let in.
+
+When the proxy server forwards requests to an [upstream proxy](#forward-to-an-upstream-proxy), the destinations are
+checked before forwarding them.
+
+### Connection Logs {#connection-logs}
+
+Each request the proxy server receives is logged at the `trace` level, with the address of the client, the user it
+authenticates as (`anonymous` without authentication), the method (`CONNECT` for the HTTPS tunnels), the destination
+(`host:port`) and the result: allowed, or refused with the reason (address not allowed, authentication required, wrong
+credentials, invalid target, destination not allowed). For example:
+
+```
+Proxy server: CONNECT api.example.com:443 from 192.168.2.15 (user "oibus2") allowed
+Proxy server: GET 10.0.0.5:80 from 192.168.2.15 (user "oibus2") refused: destination not allowed
+```
+
+Neither the passwords nor the paths and queries of the URLs, which may hold secrets, are logged. These
+logs only appear in the outputs set to the `trace` [level](#log-levels).
 
 ### HTTPS {#proxy-server-https}
 
@@ -157,7 +203,7 @@ certificate is not trusted, the test shows it: once you have compared it with th
 **Trust** it to add it to the certificate store when saving, and select it as the trusted certificate. A request that
 fails because of the certificate of the upstream proxy is logged with a hint to run this test.
 
-This is independent from the [Authentication](#authentication) settings above: the upstream credentials are used by **OIBus1** to reach the upstream proxy, while the proxy server's own username/password (if set) still controls which clients (e.g., **OIBus2**) may use **OIBus1** as a proxy.
+This is independent from the [Authentication](#authentication) settings above: the upstream credentials are used by **OIBus1** to reach the upstream proxy, while the proxy server's own username/password still controls which clients (e.g., **OIBus2**) may use **OIBus1** as a proxy, and its [allowed destinations](#allowed-destinations) the hosts they reach.
 
 ### Example {#example}
 
@@ -177,15 +223,17 @@ This is independent from the [Authentication](#authentication) settings above: t
 
 1. **On OIBus1**:
 
-- Enable the proxy server and set it to listen on port `2224`.
+- Enable the proxy server and set it to listen on port `2224`, with the username and password of **OIBus2**.
 - Add **OIBus2**’s IP address to the **Allowed addresses** of the proxy server.
+- Add the Azure storage account (`*.blob.core.windows.net`, port `443`) and the OIAnalytics instance (for example
+  `mycompany.oianalytics.fr`, port `443`) to its **Allowed destinations**.
 
 <div style={{ textAlign: 'center' }}>![Proxy server example](@site/static/img/guide/engine/proxy-server-example.png)</div>
 
 2. **On OIBus2**:
 
 - In the **Azure Blob North Connector** settings, specify the proxy server:
-- **Proxy URL**: `http://oibus1.fr:2224`
+- **Proxy URL**: `http://oibus1.fr:2224`, with the **Username** and **Password** of the proxy server of **OIBus1**
 
 <div style={{ textAlign: 'center' }}>![North proxy example](@site/static/img/guide/engine/north-proxy-example.png)</div>
 

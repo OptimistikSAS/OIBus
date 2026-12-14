@@ -61,6 +61,10 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
 - 代理服务器同样可以提供 [**HTTPS**](./engine/engine-settings.mdx#proxy-server-https) 服务，并使用标准验证或证书存储中的
   受信任证书来验证通过 HTTPS 访问的[**上游代理**](./engine/engine-settings.mdx#forward-to-an-upstream-proxy)的证书，
   该证书可通过测试上游代理来添加。
+- 代理服务器要求其客户端进行[**身份验证**](./engine/engine-settings.mdx#authentication)，只将请求转发到其
+  [**允许的目标**](./engine/engine-settings.mdx#allowed-destinations)（主机名、`*.域名` 通配符、IP 地址或范围，可选端口），
+  除非明确列出，否则从不转发到 OIBus 所在的主机，并以 `trace` 级别[**记录每个请求**](./engine/engine-settings.mdx#connection-logs)
+  的客户端、用户、目标和结果。
 - [**证书存储**](./engine/certificates.md)有了独立的页面，提供筛选器以及每个证书的详细信息和使用情况。其证书具有
   [**用途**](./engine/certificates.md#purposes)（信任服务器或证书颁发机构、OIBus 作为服务器、OIBus 作为客户端），决定了它们可以
   在何处被选择；存储中保存 [**SFTP 服务器的主机密钥**](./engine/certificates.md#adding-an-ssh-host-key)；证书可以被
@@ -161,6 +165,10 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
   允许范围超出其原模式的过滤器（`192.168.1*` 变为 `192.168.0.0/16`）会在其描述中注明。无法转换的过滤器（带 `*` 的 IPv6
   模式）或从未匹配任何地址的过滤器（`192.168.01.*`）会被移除：请在升级后重新允许这些地址。创建、更新和删除 IP 过滤器的 OIAnalytics 命令已被移除：OIAnalytics
   通过 Web 服务器和代理服务器设置编辑允许的地址。
+- **检查您的代理服务器**：升级前已启用的代理服务器会将请求转发到所有目标（`*`）：请将其
+  [允许的目标](./engine/engine-settings.mdx#allowed-destinations)缩小到其客户端需要的主机。除非明确列出，否则无法再通过它
+  访问 `localhost` 和环回地址。在无身份验证情况下启用的代理服务器会继续接受所有客户端并显示警告，直到您设置用户名和
+  密码，现在保存其设置时必须提供它们。导入的配置中如果代理服务器没有身份验证，则会以禁用状态导入。
 - **REST API**：引擎通用设置通过 `PUT /api/engine/general` 更新（取代 `PUT /api/engine/name`），当没有 North
   转换器应用于 OIBus API 时，内容端点会被禁用。`/api/ip-filters` 端点已被移除：允许的地址是 Web 服务器
   （`PUT /api/engine/web-server`）和代理服务器（`PUT /api/engine/proxy`）设置的一部分，内容端点设置从

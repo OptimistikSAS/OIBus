@@ -63,6 +63,8 @@
       "parsing-processor-error": "The parsing processor is not valid. {{ error }}",
       "must-be-unique": "Must be unique",
       "invalid-address": "Must be an IP address (192.168.1.10) or a range in CIDR notation (192.168.1.0/24)",
+      "invalid-destination-host": "Must be a host name (historian.plant.local), a wildcard (*.example.com), an IP address, a range in CIDR notation or *",
+      "no-destination": "Add at least one destination: the proxy server refuses every request without",
       "resolve-pending-changes": "Please validate or discard pending changes before saving",
       "bad-start-date-range": "Start time must be before end time",
       "bad-end-date-range": "End time must be after start time",
@@ -983,6 +985,10 @@
       "forward-proxy-username": "Username",
       "forward-proxy-password": "Password",
       "allowed-addresses-hint": "The remote addresses allowed to use the proxy server. Local connections are always allowed. An address is an IP address (192.168.1.10) or a range in CIDR notation (192.168.1.0/24, fd00::/8).",
+      "allowed-destinations-hint": "The proxy server forwards requests only to these destinations, and refuses the others. A host is a name (historian.plant.local), every subdomain of a domain (*.example.com), an IP address, a range in CIDR notation (10.0.0.0/8) or * for every host. Leave the port empty to allow every port. localhost and the loopback addresses are only reached when listed explicitly.",
+      "every-destination-warning": "The proxy server forwards requests to every destination (*): restrict its destinations to the hosts its clients need to reach.",
+      "anonymous-warning": "The proxy server accepts clients without authentication. Set a username and a password: they are required to save its settings.",
+      "proxy-password-kept": "Leave empty to keep the saved password.",
       "forward-proxy": "Upstream proxy",
       "connection": "Connection",
       "https": "HTTPS",
@@ -1371,6 +1377,19 @@
           "ssh-host-key": "The host key of an SFTP server, trusted by the SFTP connectors"
         }
       }
+    },
+    "allowed-destinations": {
+      "host-label": "Destination host",
+      "port-label": "Destination port",
+      "description-label": "Destination description",
+      "title": "Allowed destinations",
+      "host": "Host",
+      "port": "Port",
+      "any-port": "Any port",
+      "description": "Description",
+      "add": "Add a destination",
+      "remove": "Remove the destination",
+      "none": "No destination: the proxy server refuses every request."
     },
     "allowed-addresses": {
       "title": "Allowed addresses",

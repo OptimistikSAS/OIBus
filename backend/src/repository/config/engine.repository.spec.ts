@@ -124,7 +124,8 @@ describe('EngineRepository with populated database', () => {
           },
           username: command.proxyServer.username,
           password: command.proxyServer.password,
-          allowedAddresses: testData.engine.settings.proxyServer.allowedAddresses
+          allowedAddresses: testData.engine.settings.proxyServer.allowedAddresses,
+          allowedDestinations: testData.engine.settings.proxyServer.allowedDestinations
         },
         logger: loggerOnly
       });
@@ -292,7 +293,8 @@ describe('EngineRepository with populated database', () => {
           password: null,
           https: { enabled: false, certificateId: null },
           forward: disabledForward,
-          allowedAddresses: []
+          allowedAddresses: [],
+          allowedDestinations: []
         },
         testData.users.list[0].id
       );
@@ -336,7 +338,8 @@ describe('EngineRepository with populated database', () => {
             certificateValidation: 'trusted',
             trustedCertificateId: 'trusted-certificate-id'
           },
-          allowedAddresses: [{ address: '10.0.0.0/8', description: 'Plant' }]
+          allowedAddresses: [{ address: '10.0.0.0/8', description: 'Plant' }],
+          allowedDestinations: [{ host: 'historian.plant.local', port: 443, description: 'Historian' }]
         },
         testData.users.list[0].id
       );
@@ -352,6 +355,9 @@ describe('EngineRepository with populated database', () => {
         trustedCertificateId: 'trusted-certificate-id'
       });
       assert.deepStrictEqual(result.proxyServer.allowedAddresses, [{ address: '10.0.0.0/8', description: 'Plant' }]);
+      assert.deepStrictEqual(result.proxyServer.allowedDestinations, [
+        { host: 'historian.plant.local', port: 443, description: 'Historian' }
+      ]);
     });
 
     it('should update logger settings only', () => {

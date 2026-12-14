@@ -93,6 +93,54 @@ export const getAllowedAddressFamily = (address: string): 'ipv4' | 'ipv6' | null
 };
 
 /**
+ * A destination the proxy server of OIBus forwards requests to. The proxy server refuses the requests to any other
+ * destination: with no destination, it refuses every request.
+ */
+export interface AllowedDestination {
+  /**
+   * The host requested by the client: a host name (`historian.plant.local`), every subdomain of a domain
+   * (`*.example.com`, which does not match `example.com` itself), an IPv4 or IPv6 address, a range of addresses in CIDR
+   * notation, or `*` for every host. The loopback addresses (`localhost`, `127.0.0.0/8`, `::1`) only match an entry
+   * naming them: neither `*`, a wildcard nor a range containing them does. Host names are compared without case.
+   * @example "*.example.com"
+   */
+  host: string;
+
+  /**
+   * The port allowed on that host, or null for every port.
+   * @example 443
+   */
+  port: number | null;
+
+  /**
+   * What the destination is, or why it is allowed.
+   * @example "OIAnalytics"
+   */
+  description: string;
+}
+
+/** The host of an allowed destination matching every host but the loopback ones */
+export const ANY_DESTINATION_HOST = '*';
+
+/** The allowed destination of a proxy server forwarding requests to every host but the loopback ones, on every port */
+export const EVERY_DESTINATION: AllowedDestination = { host: ANY_DESTINATION_HOST, port: null, description: 'Every destination' };
+
+const HOST_LABEL_PATTERN = /^(?!-)[a-zA-Z\d_-]{1,63}(?<!-)$/;
+
+/** Whether `name` is a host name: dot-separated labels of letters, digits, `-` and `_` */
+const isHostName = (name: string): boolean => name.length <= 253 && name.split('.').every(label => HOST_LABEL_PATTERN.test(label));
+
+/**
+ * Whether `host` is the host of an allowed destination (see `AllowedDestination.host`): `*`, `*.` followed by a host
+ * name, a host name, an IP address or a CIDR range
+ */
+export const isValidDestinationHost = (host: string): boolean => {
+  if (host === ANY_DESTINATION_HOST) return true;
+  if (getAllowedAddressFamily(host)) return true;
+  return isHostName(host.startsWith('*.') ? host.slice(2) : host);
+};
+
+/**
  * The largest file size limit of the content endpoints, in MiB (1 TiB): a file is written to the disk as it is received.
  */
 export const CONTENT_ENDPOINT_MAX_FILE_SIZE = 1024 * 1024;

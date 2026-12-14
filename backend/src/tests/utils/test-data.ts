@@ -1587,7 +1587,8 @@ const engineSettings: EngineSettings = {
     },
     username: 'proxy-server-user',
     password: 'encrypted-proxy-server-password',
-    allowedAddresses: [{ address: '192.168.2.0/24', description: 'Devices' }]
+    allowedAddresses: [{ address: '192.168.2.0/24', description: 'Devices' }],
+    allowedDestinations: [{ host: '*.example.com', port: 443, description: 'Cloud' }]
   },
   logger: {
     console: {
@@ -1710,7 +1711,7 @@ const engineSettingsCommand: EngineSettingsCommandDTO = {
       username: null,
       password: null
     },
-    username: null,
+    username: 'proxy-server-user',
     password: null
   },
   transformation: engineTransformationCommand,

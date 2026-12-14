@@ -16,6 +16,11 @@ import { loggerService } from '../service/logger/logger.service';
 import { AddressAllowList } from '../service/utils';
 import type { TlsProbeTarget, TlsTrust, TrustStore } from '../service/utils-tls';
 import { isCertificateError, TlsServerTrust } from '../service/utils-tls';
+import type { ProxyTarget } from './proxy-destinations';
+import { DestinationAllowList, LoopbackDestinationError, parseConnectTarget, parseHttpTarget, toGuardedLookup } from './proxy-destinations';
+
+/** How much of the username of a client is logged */
+const MAX_LOGGED_USER_LENGTH = 64;
 
 /** How long connecting to the upstream proxy may take, when testing it */
 const UPSTREAM_PROXY_TEST_TIMEOUT = 10_000;
@@ -45,6 +50,30 @@ export const withoutHopByHopHeaders = (headers: http.IncomingHttpHeaders): http.
     Object.entries(headers).filter(([name]) => !HOP_BY_HOP_HEADERS.includes(name) && !connectionHeaders.includes(name))
   );
 };
+
+/** Why the proxy server refuses a request, and the status it answers */
+interface Refusal {
+  status: 400 | 403 | 407;
+  reason: string;
+}
+
+/** The username and password of the `Proxy-Authorization: Basic` header of a request, null without one */
+export const readProxyCredentials = (req: http.IncomingMessage): { username: string; password: string } | null => {
+  const authHeader = req.headers['proxy-authorization'];
+  if (!authHeader?.startsWith('Basic ')) {
+    return null;
+  }
+  const decoded = Buffer.from(authHeader.slice(6), 'base64').toString('utf8');
+  const colonIndex = decoded.indexOf(':');
+  if (colonIndex === -1) {
+    return null;
+  }
+  return { username: decoded.slice(0, colonIndex), password: decoded.slice(colonIndex + 1) };
+};
+
+/** A target as logged: `host:port`, `[ipv6]:port` (never the path nor the query of a URL, which may hold secrets) */
+const toTargetLabel = (target: ProxyTarget | null): string =>
+  !target ? 'an invalid target' : `${target.host.includes(':') ? `[${target.host}]` : target.host}:${target.port}`;
 
 /** The name a TLS client sends the server (SNI): none for an IP address */
 const toServerName = (hostname: string): string | undefined => (net.isIP(hostname) ? undefined : hostname);
@@ -134,6 +163,7 @@ export default class ProxyServer {
   private readonly _logger = loggerService.createChildLogger('internal');
   private webServer: http.Server | null = null;
   private allowList = new AddressAllowList([]);
+  private destinations = new DestinationAllowList([]);
   private settings: EngineSettings['proxyServer'] | null = null;
 
   private readonly ignoreIpFilters: boolean;
@@ -157,7 +187,12 @@ export default class ProxyServer {
   start(settings: EngineSettings['proxyServer']): void {
     this.settings = settings;
     this.allowList = new AddressAllowList(settings.allowedAddresses.map(allowed => allowed.address));
+    this.destinations = new DestinationAllowList(settings.allowedDestinations);
     if (this.settings.enabled) {
+      if (!settings.username) {
+        // enabled before authentication was required: it keeps working until its settings are saved again
+        this._logger.warn('The proxy server accepts clients without authentication: set a username and a password in its settings');
+      }
       this.initWebServer(this.settings.port!, this.settings.https);
     }
   }
@@ -207,40 +242,44 @@ export default class ProxyServer {
   }
 
   private async handleHttpRequest(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-    const ipAllowed = this.isIpAddressAllowed(req);
-    if (!ipAllowed) {
-      res.writeHead(403, { 'Content-Type': 'text/plain' });
-      res.end('Forbidden');
+    const target = parseHttpTarget(req.url);
+    const { user, refusal } = await this.authorize(req, target);
+    if (refusal) {
+      this.logRefusal(req, target, user, refusal.reason);
+      const headers: http.OutgoingHttpHeaders = { 'Content-Type': 'text/plain' };
+      if (refusal.status === 407) {
+        headers['Proxy-Authenticate'] = 'Basic realm="OIBus Proxy"';
+      }
+      res.writeHead(refusal.status, headers);
+      res.end(http.STATUS_CODES[refusal.status]);
       return;
     }
-
-    if (!(await this.isClientAuthenticated(req))) {
-      res.writeHead(407, { 'Proxy-Authenticate': 'Basic realm="OIBus Proxy"' });
-      res.end('Proxy Authentication Required');
-      return;
-    }
-
-    this._logger.trace(`Forward ${req.method} request to ${req.url} from IP ${req.socket.remoteAddress}`);
 
     if (this.settings?.forward?.enabled) {
+      this.logAllowed(req, target, user, true);
       this.handleHttpRequestViaUpstreamProxy(req, res);
       return;
     }
 
-    this.forwardHttpRequest(req, res);
+    this.logAllowed(req, target, user, false);
+    this.forwardHttpRequest(req, res, target!, user);
   }
 
   /** Sends a request to the absolute URL a client gives its proxy (`GET http://host/path`) */
-  private forwardHttpRequest(req: http.IncomingMessage, res: http.ServerResponse) {
-    const target = URL.parse(req.url!);
-    if (target?.protocol !== 'http:' && target?.protocol !== 'https:') {
-      res.writeHead(400, { 'Content-Type': 'text/plain' });
-      res.end('Bad Request');
-      return;
-    }
-    const options: http.RequestOptions = { method: req.method, headers: { ...withoutHopByHopHeaders(req.headers), host: target.host } };
-    const targetReq = target.protocol === 'https:' ? https.request(target, options) : http.request(target, options);
-    this.relay(req, res, targetReq, error => this._logger.error(`Proxy server error: ${error.message}`));
+  private forwardHttpRequest(req: http.IncomingMessage, res: http.ServerResponse, target: ProxyTarget & { url: URL }, user: string | null) {
+    const options: http.RequestOptions = {
+      method: req.method,
+      headers: { ...withoutHopByHopHeaders(req.headers), host: target.url.host },
+      lookup: toGuardedLookup(this.destinations, target.port)
+    };
+    const targetReq = target.url.protocol === 'https:' ? https.request(target.url, options) : http.request(target.url, options);
+    this.relay(req, res, targetReq, error => {
+      if (error instanceof LoopbackDestinationError) {
+        this.logRefusal(req, target, user, error.message);
+        return;
+      }
+      this._logger.error(`Proxy server error: ${error.message}`);
+    });
   }
 
   /**
@@ -270,7 +309,7 @@ export default class ProxyServer {
       }
       logError(error);
       if (!res.headersSent) {
-        res.writeHead(502);
+        res.writeHead(error instanceof LoopbackDestinationError ? 403 : 502);
       }
       res.end();
     });
@@ -312,41 +351,44 @@ export default class ProxyServer {
   }
 
   private async handleHttpsRequest(req: http.IncomingMessage, clientSocket: stream.Duplex, head: Buffer): Promise<void> {
-    const ipAllowed = this.isIpAddressAllowed(req);
-    if (!ipAllowed) {
-      clientSocket.write(`HTTP/${req.httpVersion} 403 Forbidden\r\n\r\n`);
-      clientSocket.end();
-      return;
-    }
-
-    if (!(await this.isClientAuthenticated(req))) {
-      clientSocket.write(
-        `HTTP/${req.httpVersion} 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm="OIBus Proxy"\r\n\r\n`
-      );
+    const target = parseConnectTarget(req.url);
+    const { user, refusal } = await this.authorize(req, target);
+    if (refusal) {
+      this.logRefusal(req, target, user, refusal.reason);
+      const challenge = refusal.status === 407 ? 'Proxy-Authenticate: Basic realm="OIBus Proxy"\r\n' : '';
+      clientSocket.write(`HTTP/${req.httpVersion} ${refusal.status} ${http.STATUS_CODES[refusal.status]}\r\n${challenge}\r\n`);
       clientSocket.end();
       return;
     }
 
     if (this.settings?.forward?.enabled) {
+      this.logAllowed(req, target, user, true);
       this.handleHttpsRequestViaUpstreamProxy(req, clientSocket, head);
       return;
     }
 
+    this.logAllowed(req, target, user, false);
     try {
-      const [targetDomain, targetPort] = req.url!.split(':');
-      this._logger.trace(`Forward ${req.method} request to ${req.url} from IP ${req.socket.remoteAddress}`);
+      // Create a new socket connection to the target
+      const targetSocket = net.createConnection(
+        { host: target!.host, port: target!.port, lookup: toGuardedLookup(this.destinations, target!.port) },
+        () => {
+          targetSocket.write(head);
+          // Let the client know the connection is established
+          clientSocket.write(`HTTP/${req.httpVersion} 200 Connection established\r\n\r\n`);
 
-      // Create a new secure socket connection to the target
-      const targetSocket = net.createConnection({ host: targetDomain, port: Number(targetPort) }, () => {
-        targetSocket.write(head);
-        // Let the client know the connection is established
-        clientSocket.write(`HTTP/${req.httpVersion} 200 Connection established\r\n\r\n`);
-
-        // Use pipe to handle data flow in both directions
-        clientSocket.pipe(targetSocket).pipe(clientSocket);
-      });
+          // Use pipe to handle data flow in both directions
+          clientSocket.pipe(targetSocket).pipe(clientSocket);
+        }
+      );
 
       targetSocket.on('error', error => {
+        if (error instanceof LoopbackDestinationError) {
+          this.logRefusal(req, target, user, error.message);
+          clientSocket.write(`HTTP/${req.httpVersion} 403 Forbidden\r\n\r\n`);
+          clientSocket.end();
+          return;
+        }
         this._logger.error(`Proxy server error on target socket: ${error.message}`);
         clientSocket.write(`HTTP/${req.httpVersion} 500 Connection error\r\n\r\n`);
         clientSocket.end();
@@ -363,7 +405,6 @@ export default class ProxyServer {
   private handleHttpsRequestViaUpstreamProxy(req: http.IncomingMessage, clientSocket: stream.Duplex, head: Buffer) {
     try {
       const proxyUrl = toUpstreamProxyUrl(this.settings!.forward.url);
-      this._logger.trace(`Forward ${req.method} request to ${req.url} via upstream proxy ${this.settings!.forward.url!}`);
 
       const upstreamSocket = connectToUpstreamProxy(
         proxyUrl,
@@ -434,21 +475,39 @@ export default class ProxyServer {
     this._logger.error(`Upstream proxy error: ${error.message}`);
   }
 
-  private async isClientAuthenticated(req: http.IncomingMessage): Promise<boolean> {
-    if (!this.settings!.username) {
-      return true;
+  /**
+   * Checks, in this order, that the client may reach the proxy server (its address), who it is (its credentials), and that
+   * the request goes to an allowed destination
+   * @returns the user the client authenticates as (null without authentication, or the username it claimed when refused
+   * before), and why the request is refused, if it is
+   */
+  private async authorize(
+    req: http.IncomingMessage,
+    target: ProxyTarget | null
+  ): Promise<{ user: string | null; refusal: Refusal | null }> {
+    const credentials = readProxyCredentials(req);
+    const user = this.settings!.username ? (credentials?.username ?? null) : null;
+    if (!this.isIpAddressAllowed(req)) {
+      return { user, refusal: { status: 403, reason: 'address not allowed' } };
     }
-    const authHeader = req.headers['proxy-authorization'];
-    if (!authHeader || !authHeader.startsWith('Basic ')) {
-      return false;
+    if (this.settings!.username) {
+      if (!credentials) {
+        return { user, refusal: { status: 407, reason: 'authentication required' } };
+      }
+      if (!(await this.verifyCredentials(credentials))) {
+        return { user, refusal: { status: 407, reason: 'wrong credentials' } };
+      }
     }
-    const decoded = Buffer.from(authHeader.slice(6), 'base64').toString('utf8');
-    const colonIndex = decoded.indexOf(':');
-    if (colonIndex === -1) {
-      return false;
+    if (!target) {
+      return { user, refusal: { status: 400, reason: 'invalid target' } };
     }
-    const username = decoded.slice(0, colonIndex);
-    const password = decoded.slice(colonIndex + 1);
+    if (!this.destinations.allows(target.host, target.port)) {
+      return { user, refusal: { status: 403, reason: 'destination not allowed' } };
+    }
+    return { user, refusal: null };
+  }
+
+  private async verifyCredentials({ username, password }: { username: string; password: string }): Promise<boolean> {
     if (username !== this.settings!.username) {
       return false;
     }
@@ -459,23 +518,33 @@ export default class ProxyServer {
     }
   }
 
+  /**
+   * Who asks for what, as logged: never the credentials, nor more of a URL than its host and port. The user, claimed by the
+   * client when it is refused, is quoted (its control characters escaped) and cut, to fit on one line.
+   */
+  private describeRequest(req: http.IncomingMessage, target: ProxyTarget | null, user: string | null): string {
+    const quotedUser =
+      user === null ? null : JSON.stringify(user.length > MAX_LOGGED_USER_LENGTH ? `${user.slice(0, MAX_LOGGED_USER_LENGTH)}…` : user);
+    const client = `${req.socket.remoteAddress ?? 'unknown address'} (${quotedUser === null ? 'anonymous' : `user ${quotedUser}`})`;
+    return `${req.method} ${toTargetLabel(target)} from ${client}`;
+  }
+
+  private logAllowed(req: http.IncomingMessage, target: ProxyTarget | null, user: string | null, viaUpstreamProxy: boolean) {
+    this._logger.trace(
+      `Proxy server: ${this.describeRequest(req, target, user)} allowed${viaUpstreamProxy ? ', forwarded to the upstream proxy' : ''}`
+    );
+  }
+
+  private logRefusal(req: http.IncomingMessage, target: ProxyTarget | null, user: string | null, reason: string) {
+    this._logger.trace(`Proxy server: ${this.describeRequest(req, target, user)} refused: ${reason}`);
+  }
+
   private isIpAddressAllowed(req: http.IncomingMessage) {
     const clientIpAddress = req.socket.remoteAddress;
 
     if (this.ignoreIpFilters) {
       return true;
     }
-    // IP Address filtering
-    if (!clientIpAddress) {
-      this._logger.trace(`Client IP address is not provided. HTTP incoming message ${req.method} to ${req.url} is ignored `);
-      return false;
-    }
-
-    if (!this.allowList.allows(clientIpAddress)) {
-      this._logger.trace(`Ignore ${req.method} request to ${req.url} from IP ${clientIpAddress}`);
-      return false;
-    }
-
-    return true;
+    return !!clientIpAddress && this.allowList.allows(clientIpAddress);
   }
 }

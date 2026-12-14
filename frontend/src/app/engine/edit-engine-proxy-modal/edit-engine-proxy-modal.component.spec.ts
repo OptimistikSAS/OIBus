@@ -38,7 +38,8 @@ const disabledProxy: EngineSettingsDTO['proxyServer'] = {
   password: null,
   https: { enabled: false, certificateId: null },
   forward: disabledForward,
-  allowedAddresses: []
+  allowedAddresses: [],
+  allowedDestinations: []
 };
 
 const forwardingProxy: EngineSettingsDTO['proxyServer'] = {
@@ -48,7 +49,18 @@ const forwardingProxy: EngineSettingsDTO['proxyServer'] = {
   password: 'proxy-password',
   https: { enabled: false, certificateId: null },
   forward: { ...disabledForward, enabled: true, url: 'http://upstream:3128', username: 'forward-user', password: 'forward-password' },
-  allowedAddresses: [{ address: '192.168.2.0/24', description: 'Devices' }]
+  allowedAddresses: [{ address: '192.168.2.0/24', description: 'Devices' }],
+  allowedDestinations: [{ host: '*.example.com', port: 443, description: 'Cloud' }]
+};
+
+/** An enabled proxy server, its clients authenticating with the saved password, forwarding requests to the hosts of a domain */
+const enabledProxy: EngineSettingsDTO['proxyServer'] = {
+  ...disabledProxy,
+  enabled: true,
+  port: 9000,
+  username: 'proxy-user',
+  password: '',
+  allowedDestinations: [{ host: '*.example.com', port: 443, description: 'Cloud' }]
 };
 
 /** The forward proxy of a command, disabled: the validation of the certificate of the upstream proxy is left out, to keep the saved one */
@@ -66,7 +78,7 @@ class EditEngineProxyModalTester {
   readonly fixture = TestBed.createComponent(EditEngineProxyModalComponent);
   readonly root = page.elementLocator(this.fixture.nativeElement);
   readonly proxyEnabled = this.root.getByLabelText('Enabled');
-  readonly port = this.root.getByLabelText('Port');
+  readonly port = this.root.getByLabelText('Port', { exact: true });
   readonly username = this.root.getByCss('#proxy-username');
   readonly password = this.root.getByCss('#proxy-password');
   readonly httpsEnabled = this.root.getByLabelText('Serve HTTPS');
@@ -86,6 +98,14 @@ class EditEngineProxyModalTester {
   readonly addresses = this.root.getByRole('textbox', { name: 'Address' });
   readonly addAddressButton = this.root.getByRole('button', { name: 'Add an address' });
   readonly removeAddressButtons = this.root.getByRole('button', { name: 'Remove the address' });
+  readonly destinationHosts = this.root.getByRole('textbox', { name: 'Destination host' });
+  readonly destinationPorts = this.root.getByRole('spinbutton', { name: 'Destination port' });
+  readonly addDestinationButton = this.root.getByRole('button', { name: 'Add a destination' });
+  readonly removeDestinationButtons = this.root.getByRole('button', { name: 'Remove the destination' });
+  readonly noDestination = this.root.getByText(/^Add at least one destination/);
+  readonly anonymousWarning = this.root.getByCss('#proxy-anonymous-warning');
+  readonly everyDestinationWarning = this.root.getByCss('#proxy-every-destination-warning');
+  readonly passwordKept = this.root.getByText('Leave empty to keep the saved password.');
   readonly saveButton = this.root.getByRole('button', { name: 'Save' });
   readonly cancelButton = this.root.getByRole('button', { name: 'Cancel' });
 
@@ -145,7 +165,8 @@ describe('EditEngineProxyModalComponent', () => {
       username: null,
       password: null,
       forward: disabledForwardCommand,
-      allowedAddresses: []
+      allowedAddresses: [],
+      allowedDestinations: []
     });
     expect(notificationService.success).toHaveBeenCalledWith('engine.updated');
     expect(activeModal.close).toHaveBeenCalled();
@@ -178,12 +199,20 @@ describe('EditEngineProxyModalComponent', () => {
 
     await tester.port.fill('');
     await tester.saveButton.click();
-    await expect.element(tester.root.getByText('This field is required')).toBeInTheDocument();
+    await expect.element(tester.root.getByText('This field is required').first()).toBeInTheDocument();
     expect(engineService.updateEngineProxy).not.toHaveBeenCalled();
 
     await tester.port.fill('3128');
     await tester.username.fill('proxy-user');
     await tester.password.fill('proxy-password');
+    await tester.saveButton.click();
+    // a proxy server forwards requests to at least one destination
+    await expect.element(tester.noDestination).toBeInTheDocument();
+    expect(engineService.updateEngineProxy).not.toHaveBeenCalled();
+
+    await tester.addDestinationButton.click();
+    await tester.destinationHosts.fill(' *.Example.com ');
+    await tester.destinationPorts.fill('443');
     await tester.saveButton.click();
 
     expect(engineService.updateEngineProxy).toHaveBeenCalledWith({
@@ -193,16 +222,17 @@ describe('EditEngineProxyModalComponent', () => {
       password: 'proxy-password',
       https: { enabled: false, certificateId: null },
       forward: disabledForwardCommand,
-      allowedAddresses: []
+      allowedAddresses: [],
+      allowedDestinations: [{ host: '*.Example.com', port: 443, description: '' }]
     });
   });
 
   test('should serve HTTPS with a certificate of the store presented as a server', async () => {
-    const tester = new EditEngineProxyModalTester({ ...disabledProxy, enabled: true, port: 9000 });
+    const tester = new EditEngineProxyModalTester(enabledProxy);
 
     await tester.httpsEnabled.click();
     await tester.saveButton.click();
-    await expect.element(tester.root.getByText('This field is required')).toBeInTheDocument();
+    await expect.element(tester.root.getByText('This field is required').first()).toBeInTheDocument();
     expect(engineService.updateEngineProxy).not.toHaveBeenCalled();
 
     await chooseSelectOrCreateEntry(tester.certificate, serverCertificate.name);
@@ -214,23 +244,18 @@ describe('EditEngineProxyModalComponent', () => {
   });
 
   test('should display the certificate the proxy server serves HTTPS with', async () => {
-    const tester = new EditEngineProxyModalTester({
-      ...disabledProxy,
-      enabled: true,
-      port: 9000,
-      https: { enabled: true, certificateId: serverCertificate.id }
-    });
+    const tester = new EditEngineProxyModalTester({ ...enabledProxy, https: { enabled: true, certificateId: serverCertificate.id } });
 
     await expect.element(tester.httpsEnabled).toBeChecked();
     await expect.element(tester.certificate).toHaveTextContent(serverCertificate.name);
   });
 
   test('should save the forward proxy credentials, separate from the proxy server ones', async () => {
-    const tester = new EditEngineProxyModalTester({ ...disabledProxy, enabled: true, port: 3128 });
+    const tester = new EditEngineProxyModalTester({ ...enabledProxy, port: 3128 });
 
     await tester.forwardEnabled.click();
     await tester.saveButton.click();
-    await expect.element(tester.root.getByText('This field is required')).toBeInTheDocument();
+    await expect.element(tester.root.getByText('This field is required').first()).toBeInTheDocument();
     expect(engineService.updateEngineProxy).not.toHaveBeenCalled();
 
     await tester.username.fill('proxy-user');
@@ -251,7 +276,8 @@ describe('EditEngineProxyModalComponent', () => {
         username: 'forward-user',
         password: 'forward-password'
       },
-      allowedAddresses: []
+      allowedAddresses: [],
+      allowedDestinations: enabledProxy.allowedDestinations
     });
   });
 
@@ -263,7 +289,7 @@ describe('EditEngineProxyModalComponent', () => {
     await expect.element(tester.trustedCertificate).not.toBeInTheDocument();
     await tester.certificateValidation.selectOptions('Trusted certificate');
     await tester.saveButton.click();
-    await expect.element(tester.root.getByText('This field is required')).toBeInTheDocument();
+    await expect.element(tester.root.getByText('This field is required').first()).toBeInTheDocument();
     expect(engineService.updateEngineProxy).not.toHaveBeenCalled();
 
     await chooseSelectOrCreateEntry(tester.trustedCertificate, trustedCertificate.name);
@@ -341,7 +367,7 @@ describe('EditEngineProxyModalComponent', () => {
 
     await tester.testButton.click();
 
-    await expect.element(tester.root.getByText('This field is required')).toBeInTheDocument();
+    await expect.element(tester.root.getByText('This field is required').first()).toBeInTheDocument();
     expect(engineService.testUpstreamProxy).not.toHaveBeenCalled();
   });
 
@@ -433,7 +459,8 @@ describe('EditEngineProxyModalComponent', () => {
       password: 'proxy-password',
       https: { enabled: false, certificateId: null },
       forward: disabledForwardCommand,
-      allowedAddresses: forwardingProxy.allowedAddresses
+      allowedAddresses: forwardingProxy.allowedAddresses,
+      allowedDestinations: forwardingProxy.allowedDestinations
     });
 
     await tester.forwardEnabled.click();
@@ -454,7 +481,8 @@ describe('EditEngineProxyModalComponent', () => {
       username: null,
       password: null,
       forward: disabledForwardCommand,
-      allowedAddresses: forwardingProxy.allowedAddresses
+      allowedAddresses: forwardingProxy.allowedAddresses,
+      allowedDestinations: forwardingProxy.allowedDestinations
     });
 
     await tester.proxyEnabled.click();
@@ -493,6 +521,83 @@ describe('EditEngineProxyModalComponent', () => {
     const tester = new EditEngineProxyModalTester(disabledProxy);
 
     await expect.element(tester.addAddressButton).not.toBeInTheDocument();
+  });
+
+  test('should edit the destinations the proxy server forwards requests to', async () => {
+    const tester = new EditEngineProxyModalTester(enabledProxy);
+
+    await tester.addDestinationButton.click();
+    await tester.destinationHosts.nth(1).fill('not a host');
+    await tester.saveButton.click();
+    await expect.element(tester.root.getByText(/^Must be a host name/)).toBeInTheDocument();
+
+    await tester.destinationHosts.nth(1).fill('*.EXAMPLE.com');
+    await tester.destinationPorts.nth(1).fill('443');
+    await tester.saveButton.click();
+    await expect.element(tester.root.getByText('Must be unique')).toBeInTheDocument();
+    expect(engineService.updateEngineProxy).not.toHaveBeenCalled();
+
+    await tester.destinationHosts.nth(1).fill('10.0.0.0/8');
+    await tester.destinationPorts.nth(1).fill('');
+    await tester.saveButton.click();
+
+    expect(engineService.updateEngineProxy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        allowedDestinations: [...enabledProxy.allowedDestinations, { host: '10.0.0.0/8', port: null, description: '' }]
+      })
+    );
+  });
+
+  test('should warn when every destination is allowed', async () => {
+    const tester = new EditEngineProxyModalTester(enabledProxy);
+
+    await expect.element(tester.everyDestinationWarning).not.toBeInTheDocument();
+    await tester.addDestinationButton.click();
+    await tester.destinationHosts.nth(1).fill('*');
+
+    await expect.element(tester.everyDestinationWarning).toBeInTheDocument();
+  });
+
+  test('should keep the saved password when left empty', async () => {
+    const tester = new EditEngineProxyModalTester(enabledProxy);
+
+    await expect.element(tester.passwordKept).toBeInTheDocument();
+    await tester.saveButton.click();
+
+    expect(engineService.updateEngineProxy).toHaveBeenCalledWith(expect.objectContaining({ username: 'proxy-user', password: null }));
+  });
+
+  test('should require a password for another username than the saved one', async () => {
+    const tester = new EditEngineProxyModalTester(enabledProxy);
+
+    await tester.username.fill('other-user');
+    await expect.element(tester.passwordKept).not.toBeInTheDocument();
+    await tester.saveButton.click();
+    expect(engineService.updateEngineProxy).not.toHaveBeenCalled();
+
+    await tester.password.fill('other-password');
+    await tester.saveButton.click();
+
+    expect(engineService.updateEngineProxy).toHaveBeenCalledWith(
+      expect.objectContaining({ username: 'other-user', password: 'other-password' })
+    );
+  });
+
+  test('should require credentials to save a proxy server enabled without authentication', async () => {
+    const tester = new EditEngineProxyModalTester({ ...enabledProxy, username: null });
+
+    await expect.element(tester.anonymousWarning).toBeInTheDocument();
+    await expect.element(tester.passwordKept).not.toBeInTheDocument();
+    await tester.saveButton.click();
+    expect(engineService.updateEngineProxy).not.toHaveBeenCalled();
+
+    await tester.username.fill('proxy-user');
+    await tester.password.fill('proxy-password');
+    await tester.saveButton.click();
+
+    expect(engineService.updateEngineProxy).toHaveBeenCalledWith(
+      expect.objectContaining({ username: 'proxy-user', password: 'proxy-password' })
+    );
   });
 
   test('should keep the modal open when the save fails', async () => {

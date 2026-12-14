@@ -85,6 +85,11 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   certificate of an [**upstream proxy**](./engine/engine-settings.mdx#forward-to-an-upstream-proxy) reached over HTTPS
   with the standard validation or against a trusted certificate of the certificate store, which a test of the upstream
   proxy can add.
+- The proxy server requires its clients to [**authenticate**](./engine/engine-settings.mdx#authentication), forwards
+  requests only to its [**allowed destinations**](./engine/engine-settings.mdx#allowed-destinations) (host names,
+  `*.domain` wildcards, IP addresses or ranges, with an optional port), never to the host of OIBus unless listed, and
+  [**logs each request**](./engine/engine-settings.mdx#connection-logs) at the `trace` level with its client, user,
+  destination and result.
 - The [**certificate store**](./engine/certificates.md) has a page of its own, with filters, the details and the usages of
   each certificate. Its certificates have [**purposes**](./engine/certificates.md#purposes) (trust a server or a
   certification authority, OIBus as a server, OIBus as a client) deciding where they can be selected, it holds the
@@ -269,6 +274,12 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   it in its description. A filter that can't be converted (an IPv6 pattern with `*`), or which never matched an address
   (`192.168.01.*`), is removed: allow these addresses again after upgrading. The OIAnalytics commands creating, updating and deleting IP filters are removed: OIAnalytics
   edits the allowed addresses with the web server and proxy server settings.
+- **Check your proxy server**: a proxy server enabled before the upgrade forwards requests to every destination (`*`):
+  narrow its [allowed destinations](./engine/engine-settings.mdx#allowed-destinations) to the hosts its clients need.
+  `localhost` and the loopback addresses are no longer reached through it unless listed. Enabled without
+  authentication, it keeps accepting every client, with a warning, until you set a username and a password, which
+  saving its settings now requires. An imported configuration whose proxy server has no authentication imports it
+  disabled.
 - **REST API**: the engine general settings are updated with `PUT /api/engine/general` (instead of
   `PUT /api/engine/name`), and the content endpoints are disabled when no North transformer applied to the OIBus API.
   The `/api/ip-filters` endpoints are removed: the allowed addresses are part of the web server

@@ -2,6 +2,7 @@ import type { BaseEntity, Instant } from '../common/types';
 import type { ProxySettings } from '../connector/proxy.model';
 import type {
   AllowedAddress,
+  AllowedDestination,
   AuthTokenDuration,
   CommandPermission,
   ContentEndpointSettings,
@@ -166,7 +167,9 @@ export interface EngineSettingsDTO extends BaseEntity {
     };
 
     /**
-     * The username clients must use to authenticate with this proxy server. Null means no authentication required.
+     * The username clients must use to authenticate with this proxy server. A proxy server cannot be enabled without
+     * one: null only on a proxy server enabled without authentication before it was required, which accepts every client
+     * until its settings are saved again.
      * @example null
      */
     username: string | null;
@@ -181,6 +184,12 @@ export interface EngineSettingsDTO extends BaseEntity {
      * The remote addresses allowed to use the proxy server. Local connections are always allowed.
      */
     allowedAddresses: Array<AllowedAddress>;
+
+    /**
+     * The destinations the proxy server forwards requests to: it refuses the requests to any other one (403), and every
+     * request when there is none.
+     */
+    allowedDestinations: Array<AllowedDestination>;
   };
 
   /**
@@ -680,13 +689,14 @@ export interface EngineProxyCommandDTO {
   https?: WebServerHttpsSettings;
 
   /**
-   * The username for proxy server authentication.
+   * The username clients must use to authenticate with the proxy server, required to enable it.
    * @example null
    */
   username?: string | null;
 
   /**
-   * The password for proxy server authentication.
+   * The password clients must use to authenticate with the proxy server, required to enable it when none is saved: left
+   * empty, the saved one is kept.
    * @example null
    */
   password?: string | null;
@@ -745,6 +755,12 @@ export interface EngineProxyCommandDTO {
    * are kept.
    */
   allowedAddresses?: Array<AllowedAddress>;
+
+  /**
+   * The destinations the proxy server forwards requests to, at least one to enable it. When omitted (callers predating
+   * this setting), the current ones are kept.
+   */
+  allowedDestinations?: Array<AllowedDestination>;
 }
 
 /**

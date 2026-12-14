@@ -1,0 +1,24 @@
+// The hosts, their port and their description, in columns headed like the other fields of the form, the remove button on
+// the right of each row. The validation message of a host or a port wraps under it.
+.allowed-destinations {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 3fr) auto;
+  gap: 0.5rem 0.75rem;
+  align-items: start;
+
+  > .form-label {
+    margin-bottom: -0.25rem;
+  }
+
+  .remove-destination {
+    // as tall as the inputs, to center the icon on them
+    height: calc(1.5em + 0.75rem + 2px);
+    padding: 0 0.25rem;
+    color: var(--oib-color-secondary-border);
+
+    &:hover,
+    &:focus-visible {
+      color: var(--oib-color-secondary-ink-strong);
+    }
+  }
+}
