@@ -6,8 +6,23 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
 import { chownRecursive, parseRunAs, switchAccountIfAsked } from './run-as';
 
-// The account methods of process are only declared on POSIX
+// The account methods of process only exist on POSIX: stubbed elsewhere (Windows) so that they can be mocked
 const posixProcess = process as NodeJS.Process & Required<Pick<NodeJS.Process, 'getuid' | 'setuid' | 'setgid' | 'setgroups'>>;
+const ACCOUNT_METHODS = ['getuid', 'setuid', 'setgid', 'setgroups'] as const;
+const stubbedMethods: Array<string> = [];
+const stubAccountMethods = () => {
+  for (const name of ACCOUNT_METHODS) {
+    if (typeof process[name] !== 'function') {
+      Object.defineProperty(process, name, { value: () => undefined, configurable: true, writable: true });
+      stubbedMethods.push(name);
+    }
+  }
+};
+const removeStubbedMethods = () => {
+  for (const name of stubbedMethods.splice(0)) {
+    Reflect.deleteProperty(process, name);
+  }
+};
 
 describe('parseRunAs', () => {
   it('reads uid:gid and uid alone', () => {
@@ -43,6 +58,7 @@ describe('switchAccountIfAsked', () => {
   const originalHome = process.env.HOME;
 
   beforeEach(async () => {
+    stubAccountMethods();
     folder = await fs.mkdtemp(path.join(os.tmpdir(), 'oibus-run-as-'));
     mock.method(os, 'userInfo', () => ({ homedir: folder }));
     dataFolder = path.join(folder, 'OIBusData');
@@ -56,6 +72,7 @@ describe('switchAccountIfAsked', () => {
 
   afterEach(async () => {
     mock.restoreAll();
+    removeStubbedMethods();
     process.env.HOME = originalHome;
     await fs.rm(folder, { recursive: true, force: true });
   });
@@ -69,6 +86,17 @@ describe('switchAccountIfAsked', () => {
   it('keeps the account when OIBUS_RUN_AS is not set or empty', async () => {
     assert.strictEqual(await switchAccountIfAsked(dataFolder, {}), null);
     assert.strictEqual(await switchAccountIfAsked(dataFolder, { OIBUS_RUN_AS: '' }), null);
+    assert.strictEqual(setuid.mock.callCount(), 0);
+  });
+
+  it('keeps the account where the process has no account methods (Windows)', async () => {
+    const getuid = Object.getOwnPropertyDescriptor(process, 'getuid')!;
+    Object.defineProperty(process, 'getuid', { value: undefined, configurable: true, writable: true });
+    try {
+      assert.strictEqual(await switchAccountIfAsked(dataFolder, env), null);
+    } finally {
+      Object.defineProperty(process, 'getuid', getuid);
+    }
     assert.strictEqual(setuid.mock.callCount(), 0);
   });
 
@@ -128,7 +156,7 @@ describe('switchAccountIfAsked', () => {
     const lstat = fs.lstat.bind(fs);
     mock.method(fs, 'lstat', async (entryPath: string) => {
       const stats = await lstat(entryPath);
-      return entryPath.startsWith(path.join(dataFolder, 'logs')) ? Object.assign(stats, { uid: 0, gid: 0 }) : stats;
+      return entryPath.startsWith(path.join(dataFolder, 'logs')) ? Object.assign(stats, { uid: owner + 1, gid: group + 1 }) : stats;
     });
 
     const message = await switchAccountIfAsked(dataFolder, { OIBUS_RUN_AS: `${owner}:${group}` });
