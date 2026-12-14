@@ -85,6 +85,31 @@ describe('CurrentUserService', () => {
     expect(windowService.redirectTo).toHaveBeenCalledWith('/login');
   });
 
+  test('should sign out by ending the session, then log out', () => {
+    const service = TestBed.inject(CurrentUserService);
+
+    service.signOut();
+
+    expect(windowService.redirectTo).not.toHaveBeenCalled();
+    const logout = http.expectOne({ method: 'POST', url: '/internal/api/sessions/logout' });
+    // the interceptor must not handle a failure: the app is left anyway
+    expect(logout.request.context.get(SHOULD_IGNORE_ERROR_PREDICATE)(createErrorWithStatus(HttpStatusCode.Unauthorized))).toBe(true);
+    logout.flush(null);
+
+    expect(windowService.removeStorageItem).toHaveBeenCalledWith('oibus-token');
+    expect(windowService.redirectTo).toHaveBeenCalledWith('/login');
+  });
+
+  test('should log out even when the session could not be ended', () => {
+    const service = TestBed.inject(CurrentUserService);
+
+    service.signOut();
+    http.expectOne('/internal/api/sessions/logout').flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    expect(windowService.removeStorageItem).toHaveBeenCalledWith('oibus-token');
+    expect(windowService.redirectTo).toHaveBeenCalledWith('/login');
+  });
+
   test('should log out to the given login page', () => {
     const service = TestBed.inject(CurrentUserService);
 

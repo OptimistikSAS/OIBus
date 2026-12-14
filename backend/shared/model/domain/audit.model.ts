@@ -31,7 +31,8 @@ export const AUDIT_ENTITY_TYPES = [
   'engine_proxy_server',
   'engine_logging',
   'oianalytics_registration',
-  'api_token'
+  'api_token',
+  'user_session'
 ] as const;
 /**
  * Type representing an audited entity type.

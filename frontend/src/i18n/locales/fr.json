@@ -2925,7 +2925,8 @@
       "engine_proxy_server": "Moteur – serveur proxy",
       "engine_logging": "Moteur – journalisation et audit",
       "oianalytics_registration": "Enregistrement OIAnalytics",
-      "api_token": "Jeton d'API"
+      "api_token": "Jeton d'API",
+      "user_session": "Session"
     },
     "internal-scope-ids": {
       "engine": "Moteur",
@@ -4329,6 +4330,7 @@
       "logout": "Déconnexion",
       "settings": "Paramètres utilisateur",
       "api-tokens": "Jetons d'API",
+      "sessions": "Sessions",
       "title": "Compte"
     },
     "tooltips": {
@@ -4405,6 +4407,24 @@
       "revoke": "Révoquer",
       "confirm-revocation": "Révoquer le jeton d'API « {{ name }} » ? Les scripts et intégrations qui l'utilisent seront refusés dès leur prochaine requête.",
       "revoked": "Le jeton d'API « {{ name }} » a été révoqué"
+    },
+    "sessions": {
+      "title": "Sessions",
+      "description": "Une session commence lorsqu'un utilisateur se connecte à l'interface web, et se termine lorsqu'il se déconnecte, lorsqu'elle expire ou lorsque son mot de passe change. Terminez une session que vous ne reconnaissez pas : son navigateur est déconnecté dès sa prochaine requête.",
+      "learn-more": "En savoir plus",
+      "all-users": "Afficher les sessions de tous les utilisateurs",
+      "none": "Aucune session active",
+      "user": "Utilisateur",
+      "browser": "Navigateur",
+      "unknown-browser": "Navigateur inconnu",
+      "current": "Cette session",
+      "signed-in": "Connexion",
+      "last-used": "Dernière utilisation",
+      "expires": "Expiration",
+      "end": "Terminer la session",
+      "confirm-end": "Terminer cette session de {{ user }} ? Son navigateur sera déconnecté dès sa prochaine requête.",
+      "confirm-end-current": "Terminer votre session actuelle ? Vous serez déconnecté.",
+      "ended": "La session de {{ user }} a été terminée"
     }
   },
   "enabled": "actif",

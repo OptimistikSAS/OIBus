@@ -27,6 +27,8 @@ import { CertificateController } from './controllers/certificate.controller';
 // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
 import { UserController } from './controllers/internal/user.controller';
 // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+import { UserSessionController } from './controllers/internal/user-session.controller';
+// WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
 import { TransformerInternalController } from './controllers/internal/transformer-internal.controller';
 // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
 import { SouthConnectorInternalController } from './controllers/internal/south-connector-internal.controller';
@@ -9557,6 +9559,21 @@ const models: TsoaRoute.Models = {
         "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "UserSessionDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"string","required":true},
+            "user": {"ref":"UserInfo","required":true},
+            "current": {"dataType":"boolean","required":true},
+            "userAgent": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "createdAt": {"ref":"Instant","required":true},
+            "expiresAt": {"ref":"Instant","required":true},
+            "lastUsedAt": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "lastUsedAddress": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "TransformerManifest": {
         "dataType": "refObject",
         "properties": {
@@ -11506,7 +11523,7 @@ const models: TsoaRoute.Models = {
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "AuditEntityType": {
         "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["certificate"]},{"dataType":"enum","enums":["south_connector"]},{"dataType":"enum","enums":["south_item"]},{"dataType":"enum","enums":["south_item_group"]},{"dataType":"enum","enums":["configuration_workflow"]},{"dataType":"enum","enums":["north_connector"]},{"dataType":"enum","enums":["north_transformer"]},{"dataType":"enum","enums":["history_query"]},{"dataType":"enum","enums":["history_query_item"]},{"dataType":"enum","enums":["history_query_transformer"]},{"dataType":"enum","enums":["scan_mode"]},{"dataType":"enum","enums":["user"]},{"dataType":"enum","enums":["transformer"]},{"dataType":"enum","enums":["engine_general"]},{"dataType":"enum","enums":["engine_web_server"]},{"dataType":"enum","enums":["engine_transformation"]},{"dataType":"enum","enums":["engine_proxy_server"]},{"dataType":"enum","enums":["engine_logging"]},{"dataType":"enum","enums":["oianalytics_registration"]},{"dataType":"enum","enums":["api_token"]}],"validators":{}},
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["certificate"]},{"dataType":"enum","enums":["south_connector"]},{"dataType":"enum","enums":["south_item"]},{"dataType":"enum","enums":["south_item_group"]},{"dataType":"enum","enums":["configuration_workflow"]},{"dataType":"enum","enums":["north_connector"]},{"dataType":"enum","enums":["north_transformer"]},{"dataType":"enum","enums":["history_query"]},{"dataType":"enum","enums":["history_query_item"]},{"dataType":"enum","enums":["history_query_transformer"]},{"dataType":"enum","enums":["scan_mode"]},{"dataType":"enum","enums":["user"]},{"dataType":"enum","enums":["transformer"]},{"dataType":"enum","enums":["engine_general"]},{"dataType":"enum","enums":["engine_web_server"]},{"dataType":"enum","enums":["engine_transformation"]},{"dataType":"enum","enums":["engine_proxy_server"]},{"dataType":"enum","enums":["engine_logging"]},{"dataType":"enum","enums":["oianalytics_registration"]},{"dataType":"enum","enums":["api_token"]},{"dataType":"enum","enums":["user_session"]}],"validators":{}},
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "AuditAction": {
@@ -15247,6 +15264,99 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
 
               await templateService.apiHandler({
                 methodName: 'delete',
+                controller,
+                response,
+                next,
+                validatedArgs,
+                successStatus: 204,
+              });
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        const argsUserSessionController_list: Record<string, TsoaRoute.ParameterSchema> = {
+                userId: {"in":"query","name":"userId","required":true,"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"undefined"}]},
+                allUsers: {"in":"query","name":"allUsers","required":true,"dataType":"union","subSchemas":[{"dataType":"boolean"},{"dataType":"undefined"}]},
+                request: {"in":"request","name":"request","required":true,"dataType":"object"},
+        };
+        app.get('/internal/api/sessions',
+            ...(fetchMiddlewares<RequestHandler>(UserSessionController)),
+            ...(fetchMiddlewares<RequestHandler>(UserSessionController.prototype.list)),
+
+            async function UserSessionController_list(request: ExRequest, response: ExResponse, next: any) {
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = templateService.getValidatedArgs({ args: argsUserSessionController_list, request, response });
+
+                const controller = new UserSessionController();
+
+              await templateService.apiHandler({
+                methodName: 'list',
+                controller,
+                response,
+                next,
+                validatedArgs,
+                successStatus: undefined,
+              });
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        const argsUserSessionController_logout: Record<string, TsoaRoute.ParameterSchema> = {
+                request: {"in":"request","name":"request","required":true,"dataType":"object"},
+        };
+        app.post('/internal/api/sessions/logout',
+            ...(fetchMiddlewares<RequestHandler>(UserSessionController)),
+            ...(fetchMiddlewares<RequestHandler>(UserSessionController.prototype.logout)),
+
+            async function UserSessionController_logout(request: ExRequest, response: ExResponse, next: any) {
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = templateService.getValidatedArgs({ args: argsUserSessionController_logout, request, response });
+
+                const controller = new UserSessionController();
+
+              await templateService.apiHandler({
+                methodName: 'logout',
+                controller,
+                response,
+                next,
+                validatedArgs,
+                successStatus: 204,
+              });
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        const argsUserSessionController_end: Record<string, TsoaRoute.ParameterSchema> = {
+                sessionId: {"in":"path","name":"sessionId","required":true,"dataType":"string"},
+                request: {"in":"request","name":"request","required":true,"dataType":"object"},
+        };
+        app.delete('/internal/api/sessions/:sessionId',
+            ...(fetchMiddlewares<RequestHandler>(UserSessionController)),
+            ...(fetchMiddlewares<RequestHandler>(UserSessionController.prototype.end)),
+
+            async function UserSessionController_end(request: ExRequest, response: ExResponse, next: any) {
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = templateService.getValidatedArgs({ args: argsUserSessionController_end, request, response });
+
+                const controller = new UserSessionController();
+
+              await templateService.apiHandler({
+                methodName: 'end',
                 controller,
                 response,
                 next,

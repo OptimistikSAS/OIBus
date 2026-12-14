@@ -101,6 +101,6 @@ describe('ChangePasswordComponent', () => {
     await tester.logoutButton.click();
 
     expect(userSettingsService.updatePassword).not.toHaveBeenCalled();
-    expect(currentUserService.logout).toHaveBeenCalled();
+    expect(currentUserService.signOut).toHaveBeenCalled();
   });
 });

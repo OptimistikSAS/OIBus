@@ -85,6 +85,7 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
   地址可以是 IP 地址或 CIDR 范围（`192.168.1.0/24`），当 Web 服务器设置会将保存它们的用户锁定在外时，这些设置会被拒绝。
 - 引擎有了[**描述**](./engine/engine-settings.mdx#description)。
 - [**审计跟踪**](./engine/audit-trail.mdx)记录谁修改了配置中的哪些内容，并可设置保留期限。
+- Web 界面的[**会话**](./advanced/oibus-security.md#sessions)由 OIBus 存储：注销会结束会话，此后其令牌会被拒绝，即使已被复制。账户菜单列出用户或所有用户的活动会话，以及其浏览器、地址和最后使用时间，并且任何会话都可以被结束。结束会话会记录在审计追踪中。
 - OIBus 保存其[**指标历史**](./engine/engine-settings.mdx#metrics-history-retention)，以图表形式显示在[**监控**](./engine/monitoring.mdx)页面以及每个连接器和历史查询的页面上，并在图表上标记配置更改。监控页面还以选项卡形式包含日志和审计追踪：日志页面和账户菜单中的审计项已移除。
 - [**OIBus 保存的日志**](./engine/engine-settings.mdx#oibus-logs)按级别（错误和警告、信息、调试、跟踪）在设定的天数后删除，而不再是超过一定数量后删除。升级时，错误和警告保存 90 天，信息 30 天，调试 7 天，跟踪 1 天。
 - 可以从文件或从 OIAnalytics [**导出和导入**](./engine/config-export-import.mdx)整个配置，并在导入前预览。

@@ -37,6 +37,7 @@ import type ScanModeService from '../service/scan-mode.service';
 import type SouthService from '../service/south.service';
 import type TransformerService from '../service/transformer.service';
 import type UserService from '../service/user.service';
+import type UserSessionService from '../service/user-session.service';
 import { AddressAllowList } from '../service/utils';
 import AllowedAddressesMiddleware from './middlewares/allowed-addresses.middleware';
 import authMiddleware from './middlewares/auth.middleware';
@@ -95,6 +96,7 @@ export default class WebServer {
   private readonly metricsHistoryReadService: MetricsHistoryReadService;
   private readonly userService: UserService;
   private readonly apiTokenService: ApiTokenService;
+  private readonly userSessionService: UserSessionService;
   private readonly oIAnalyticsRegistrationService: OIAnalyticsRegistrationService;
   private readonly oIAnalyticsCommandService: OIAnalyticsCommandService;
   private readonly oIBusService: OIBusService;
@@ -118,6 +120,7 @@ export default class WebServer {
     metricsHistoryReadService: MetricsHistoryReadService,
     userService: UserService,
     apiTokenService: ApiTokenService,
+    userSessionService: UserSessionService,
     oIAnalyticsRegistrationService: OIAnalyticsRegistrationService,
     oIAnalyticsCommandService: OIAnalyticsCommandService,
     oIBusService: OIBusService,
@@ -140,6 +143,7 @@ export default class WebServer {
     this.metricsHistoryReadService = metricsHistoryReadService;
     this.userService = userService;
     this.apiTokenService = apiTokenService;
+    this.userSessionService = userSessionService;
     this.oIAnalyticsRegistrationService = oIAnalyticsRegistrationService;
     this.oIAnalyticsCommandService = oIAnalyticsCommandService;
     this.oIBusService = oIBusService;
@@ -238,7 +242,8 @@ export default class WebServer {
         this.scanModeService,
         this.southService,
         this.transformerService,
-        this.userService
+        this.userService,
+        this.userSessionService
       )
     );
 
@@ -296,7 +301,13 @@ export default class WebServer {
     // Authentication middleware for the API routes, public and internal. Ignore public path routes
     this.app.use((req, res, next) => {
       if (isApiRoute(req.path) && !PUBLIC_PATHS.includes(req.path)) {
-        return authMiddleware(this.userService, this.apiTokenService, this.oIBusService, this.authenticationLimiter)(req, res, next);
+        return authMiddleware(
+          this.userService,
+          this.apiTokenService,
+          this.userSessionService,
+          this.oIBusService,
+          this.authenticationLimiter
+        )(req, res, next);
       }
       return next();
     });

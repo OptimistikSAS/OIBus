@@ -19,6 +19,7 @@ import SouthConnectorRepository from '../repository/config/south-connector.repos
 import SouthItemGroupRepository from '../repository/config/south-item-group.repository';
 import TransformerRepository from '../repository/config/transformer.repository';
 import UserRepository from '../repository/config/user.repository';
+import UserSessionRepository from '../repository/config/user-session.repository';
 import WorkflowRunRepository from '../repository/config/workflow-run.repository';
 import CryptoRepository from '../repository/crypto/crypto.repository';
 import LogRepository from '../repository/logs/log.repository';
@@ -58,6 +59,7 @@ export default class RepositoryService {
   private readonly _historyQueryRepository: HistoryQueryRepository;
   private readonly _userRepository: UserRepository;
   private readonly _apiTokenRepository: ApiTokenRepository;
+  private readonly _userSessionRepository: UserSessionRepository;
   private readonly _oianalyticsRegistrationRepository: OIAnalyticsRegistrationRepository;
   private readonly _oianalyticsCommandRepository: OIAnalyticsCommandRepository;
   private readonly _oianalyticsMessageRepository: OIAnalyticsMessageRepository;
@@ -111,6 +113,7 @@ export default class RepositoryService {
     this._historyQueryRepository = new HistoryQueryRepository(this.oibusDatabase, this._auditService);
     this._userRepository = new UserRepository(this.oibusDatabase, this._auditService, initConfig.adminUsername, initConfig.adminPassword);
     this._apiTokenRepository = new ApiTokenRepository(this.oibusDatabase, this._auditService);
+    this._userSessionRepository = new UserSessionRepository(this.oibusDatabase, this._auditService);
     this._oianalyticsRegistrationRepository = new OIAnalyticsRegistrationRepository(this.oibusDatabase, this._auditService);
     this._oianalyticsCommandRepository = new OIAnalyticsCommandRepository(this.oibusDatabase);
     this._oianalyticsMessageRepository = new OIAnalyticsMessageRepository(this.oibusDatabase);
@@ -158,6 +161,10 @@ export default class RepositoryService {
 
   get apiTokenRepository(): ApiTokenRepository {
     return this._apiTokenRepository;
+  }
+
+  get userSessionRepository(): UserSessionRepository {
+    return this._userSessionRepository;
   }
 
   get logRepository(): LogRepository {

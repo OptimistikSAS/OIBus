@@ -6,7 +6,7 @@ import type { CustomExpressRequest } from '../express';
 import { createInjectServicesMiddleware } from './services.middleware';
 
 describe('createInjectServicesMiddleware', () => {
-  it('should inject all 19 services into req.services and call next()', () => {
+  it('should inject all 20 services into req.services and call next()', () => {
     const services = createMockServices();
     type LooseMiddlewareFn = (req: CustomExpressRequest, res: unknown, next: () => void) => void;
     const middleware = createInjectServicesMiddleware(
@@ -27,7 +27,8 @@ describe('createInjectServicesMiddleware', () => {
       services.scanModeService,
       services.southService,
       services.transformerService,
-      services.userService
+      services.userService,
+      services.userSessionService
     ) as LooseMiddlewareFn;
 
     const req = {} as CustomExpressRequest;
@@ -55,5 +56,6 @@ describe('createInjectServicesMiddleware', () => {
     assert.strictEqual(req.services.southService, services.southService);
     assert.strictEqual(req.services.transformerService, services.transformerService);
     assert.strictEqual(req.services.userService, services.userService);
+    assert.strictEqual(req.services.userSessionService, services.userSessionService);
   });
 });

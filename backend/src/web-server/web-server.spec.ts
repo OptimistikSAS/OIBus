@@ -36,6 +36,7 @@ import type ScanModeService from '../service/scan-mode.service';
 import type SouthService from '../service/south.service';
 import type TransformerService from '../service/transformer.service';
 import type UserService from '../service/user.service';
+import type UserSessionService from '../service/user-session.service';
 import PinoLogger from '../tests/__mocks__/service/logger/logger.mock';
 import { createTestCertificate } from '../tests/utils/certificate-utils';
 import testData from '../tests/utils/test-data';
@@ -106,6 +107,7 @@ describe('WebServer', () => {
   let oIBusService: Mocked<OIBusService>;
   let userService: Mocked<UserService>;
   let apiTokenService: Mocked<ApiTokenService>;
+  let userSessionService: Mocked<UserSessionService>;
   let loggerMock: PinoLogger;
   let uploadFolder: string;
 
@@ -199,6 +201,7 @@ describe('WebServer', () => {
       createMock<MetricsHistoryReadService>(),
       userService,
       apiTokenService,
+      userSessionService,
       createMock<OIAnalyticsRegistrationService>(),
       createMock<OIAnalyticsCommandService>(),
       oIBusService,
@@ -224,6 +227,7 @@ describe('WebServer', () => {
     userService.getHashedPasswordByLogin.mock.mockImplementation(() => 'hashed-password');
     userService.findByLogin.mock.mockImplementation(() => testData.users.list[0]);
     apiTokenService = createMock<ApiTokenService>();
+    userSessionService = createMock<UserSessionService>();
     loggerMock = new PinoLogger();
 
     webServer = buildWebServer(TEST_PORT);

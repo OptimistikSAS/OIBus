@@ -39,6 +39,7 @@ import ScanModeService from './service/scan-mode.service';
 import SouthService from './service/south.service';
 import TransformerService from './service/transformer.service';
 import UserService from './service/user.service';
+import UserSessionService from './service/user-session.service';
 import {
   createFolder,
   createOwnerOnlyFile,
@@ -301,6 +302,7 @@ export async function bootstrap(): Promise<void> {
 
   const userService = new UserService(new JoiValidator(), repositoryService.userRepository);
   const apiTokenService = new ApiTokenService(new JoiValidator(), repositoryService.apiTokenRepository, repositoryService.userRepository);
+  const userSessionService = new UserSessionService(repositoryService.userSessionRepository, repositoryService.userRepository);
   const logService = new LogService(new JoiValidator(), repositoryService.logRepository);
   const oIBusService = new OIBusService(
     new JoiValidator(),
@@ -412,6 +414,7 @@ export async function bootstrap(): Promise<void> {
     new MetricsHistoryReadService(repositoryService.metricsHistoryRepository),
     userService,
     apiTokenService,
+    userSessionService,
     oIAnalyticsRegistrationService,
     oIAnalyticsCommandService,
     oIBusService,

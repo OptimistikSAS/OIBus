@@ -2925,7 +2925,8 @@
       "engine_proxy_server": "引擎 – 代理服务器",
       "engine_logging": "引擎 – 日志与审计",
       "oianalytics_registration": "OIAnalytics 注册",
-      "api_token": "API 令牌"
+      "api_token": "API 令牌",
+      "user_session": "会话"
     },
     "internal-scope-ids": {
       "engine": "引擎",
@@ -4329,6 +4330,7 @@
       "logout": "注销",
       "settings": "用户设置",
       "api-tokens": "API 令牌",
+      "sessions": "会话",
       "title": "账户"
     },
     "tooltips": {
@@ -4405,6 +4407,24 @@
       "revoke": "撤销",
       "confirm-revocation": "撤销 API 令牌“{{ name }}”？使用它的脚本和集成将从下一个请求起被拒绝。",
       "revoked": "API 令牌“{{ name }}”已被撤销"
+    },
+    "sessions": {
+      "title": "会话",
+      "description": "用户登录 Web 界面时开始一个会话，在其注销、会话过期或密码更改时结束。请结束您不认识的会话：其浏览器将从下一个请求起被注销。",
+      "learn-more": "了解更多",
+      "all-users": "显示所有用户的会话",
+      "none": "没有活动会话",
+      "user": "用户",
+      "browser": "浏览器",
+      "unknown-browser": "未知浏览器",
+      "current": "当前会话",
+      "signed-in": "登录时间",
+      "last-used": "最后使用",
+      "expires": "过期时间",
+      "end": "结束会话",
+      "confirm-end": "结束 {{ user }} 的此会话？其浏览器将从下一个请求起被注销。",
+      "confirm-end-current": "结束您当前的会话？您将被注销。",
+      "ended": "{{ user }} 的会话已结束"
     }
   },
   "enabled": "运行中",

@@ -18,9 +18,12 @@ import type { ScanModeService } from '../service/scan-mode.service';
 import type SouthService from '../service/south.service';
 import type TransformerService from '../service/transformer.service';
 import type UserService from '../service/user.service';
+import type UserSessionService from '../service/user-session.service';
 
 interface CustomExpressRequest extends Request {
   user: { id: string; login: string };
+  /** The session of the web UI the request is authenticated with, null for a password or an API token */
+  sessionId: string | null;
   services: {
     apiTokenService: ApiTokenService;
     auditService: AuditService;
@@ -40,5 +43,6 @@ interface CustomExpressRequest extends Request {
     southService: SouthService;
     transformerService: TransformerService;
     userService: UserService;
+    userSessionService: UserSessionService;
   };
 }

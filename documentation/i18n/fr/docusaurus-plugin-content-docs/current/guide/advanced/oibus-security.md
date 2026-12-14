@@ -57,13 +57,13 @@ Si `crypto.db` est supprimé ou perdu, OIBus ne peut plus déchiffrer aucun secr
 
 OIBus utilise cinq bases de données SQLite :
 
-| Base de données  | Contenu                                                                                                                                          |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **`oibus.db`**   | Toute la configuration : connecteurs, éléments, modes de scan, adresses autorisées, utilisateurs (mots de passe hachés), secrets chiffrés.       |
-| **`crypto.db`**  | Clé dont est dérivée la clé AES-256-GCM qui chiffre/déchiffre les secrets.                                                                       |
-| **`logs.db`**    | Entrées de journal d'exécution. Stockées dans le sous-dossier `logs/`.                                                                           |
-| **`metrics.db`** | Métriques d'exécution South/North/requête d'historique, mises à jour à chaque scan et chaque envoi North. Stockées dans le sous-dossier `logs/`. |
-| **`cache.db`**   | Cache du connecteur South (valeurs en attente de transmission vers les connecteurs North). Stocké dans le sous-dossier `cache/`.                 |
+| Base de données  | Contenu                                                                                                                                              |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`oibus.db`**   | Toute la configuration : connecteurs, éléments, modes de scan, adresses autorisées, utilisateurs (mots de passe hachés), sessions, secrets chiffrés. |
+| **`crypto.db`**  | Clé dont est dérivée la clé AES-256-GCM qui chiffre/déchiffre les secrets.                                                                           |
+| **`logs.db`**    | Entrées de journal d'exécution. Stockées dans le sous-dossier `logs/`.                                                                               |
+| **`metrics.db`** | Métriques d'exécution South/North/requête d'historique, mises à jour à chaque scan et chaque envoi North. Stockées dans le sous-dossier `logs/`.     |
+| **`cache.db`**   | Cache du connecteur South (valeurs en attente de transmission vers les connecteurs North). Stocké dans le sous-dossier `cache/`.                     |
 
 Sauvegarder à la fois `oibus.db` et `crypto.db` ensemble est nécessaire pour obtenir un instantané complet et restaurable.
 
@@ -91,16 +91,35 @@ Exécuter OIBus de manière interactive (`go.bat`) nécessite alors une invite d
 
 L'interface web d'OIBus prend en charge deux méthodes d'authentification :
 
-### JWT (principal) {#jwt-primary}
+### Sessions {#sessions}
 
-Après une connexion réussie, OIBus émet un **JWT signé avec HS256** (HMAC-SHA256). Le jeton :
+Se connecter à l'interface web démarre une **session**, enregistrée par OIBus dans `oibus.db`. Le navigateur reçoit un
+**JWT signé avec HS256** (HMAC-SHA256), qui ne porte que l'identifiant de la session. Le jeton :
 
-- A une **durée de vie de 7 jours par défaut**, configurable dans les paramètres du moteur de 1 heure jusqu'à 30 jours.
-- Est signé avec un secret aléatoire de 256 bits généré par OIBus et stocké dans `crypto.db`, qui ne sert à rien d'autre.
-- Est vérifié à chaque requête API avec ce même secret : un jeton signé autrement, ou avec un autre algorithme, est
+- Est signé avec un secret aléatoire de 256 bits généré par OIBus et stocké dans `crypto.db`, qui ne sert à rien
+  d'autre, et vérifié à chaque requête avec ce même secret : un jeton signé autrement, ou avec un autre algorithme, est
   rejeté.
-- Contient l'identifiant de connexion de l'utilisateur et une empreinte du hash de son mot de passe (jamais le hash lui-même) —
-  le jeton est automatiquement invalidé si le mot de passe change.
+- Est accepté tant que sa session est active. Une session se termine :
+  - lorsque son utilisateur **se déconnecte** : son jeton est refusé dès lors, même s'il a été copié avant ;
+  - lorsqu'elle **expire**, après la [durée d'authentification](../engine/engine-settings.mdx#authentication-duration)
+    (7 jours par défaut, de 1 heure jusqu'à 30 jours) ;
+  - lorsque le **mot de passe** de son utilisateur change : toutes les sessions de l'utilisateur se terminent. Chaque
+    session conserve une empreinte du hash du mot de passe de son utilisateur (jamais le hash lui-même) ;
+  - lorsqu'elle est **terminée** depuis la liste des sessions, ou lorsque son utilisateur est supprimé.
+
+Le menu du compte (**Sessions**) liste les sessions actives de l'utilisateur : le navigateur et le système
+d'exploitation depuis lesquels elles ont démarré (la description complète du navigateur s'affiche au survol), quand
+elles ont démarré, quand et depuis quelle adresse elles ont été utilisées pour la dernière fois (au plus une fois par
+minute), et quand elles expirent. Chacune peut être terminée, y compris la session actuelle, ce qui déconnecte
+l'utilisateur : terminez une session que vous ne reconnaissez pas, ou restée ouverte sur un poste partagé.
+
+**Afficher les sessions de tous les utilisateurs** liste les sessions de chaque utilisateur. Comme les utilisateurs
+eux-mêmes, que tout utilisateur gère, la session de n'importe quel utilisateur peut être terminée, par exemple pour
+déconnecter un utilisateur parti, avant de supprimer son compte.
+
+Terminer une session, ou se déconnecter, est enregistré dans la [piste d'audit](../engine/audit-trail.mdx) avec
+l'utilisateur qui l'a terminée. La connexion ne l'est pas. L'adresse affichée est celle qui se connecte à OIBus :
+derrière un reverse proxy, l'adresse du proxy.
 
 ### Basic Auth (API / CLI) {#basic-auth-api--cli}
 
@@ -188,7 +207,7 @@ juste avant un remplacement.
 Le certificat qu'OIBus présente aux serveurs OPC UA® est sélectionné dans chaque connecteur OPC UA, depuis le
 [magasin de certificats](../engine/certificates.md), où sa clé privée est chiffrée comme les autres secrets (voir
 [Certificat de communication](../south-connectors/opcua.mdx#communication-certificate)). Il est distinct de la paire de
-clés utilisée pour l'échange de secrets OIAnalytics, et du secret qui signe les JWT.
+clés utilisée pour l'échange de secrets OIAnalytics, et du secret qui signe les jetons des sessions.
 
 ## Sécurité réseau {#network-security}
 
