@@ -29433,7 +29433,7 @@
 					},
 					"runningUser": {
 						"type": "string",
-						"description": "The account OIBus runs under (see `OIBusInfo.runningUser`). Missing in the files exported before it existed."
+						"description": "The account OIBus runs under (see `OIBusInfo.runningUser`)"
 					},
 					"dataFolder": {
 						"type": "string"
@@ -29462,6 +29462,7 @@
 					"launcherVersion",
 					"architecture",
 					"operatingSystem",
+					"runningUser",
 					"dataFolder",
 					"binaryFolder",
 					"ignoreIpFilters",
