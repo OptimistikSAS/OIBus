@@ -98,6 +98,8 @@ En configurant **OIBus1** comme serveur proxy, **OIBus2** peut envoyer des donn�
    **OIBus1** sur le port proxy spécifié.
 2. **Adresses autorisées** : autorisez l'adresse IP d'**OIBus2** dans les [adresses autorisées](./allowed-addresses.mdx)
    du serveur proxy d'**OIBus1**.
+3. **Destinations** : listez les hôtes qu'**OIBus2** doit atteindre (par exemple les serveurs d'OIAnalytics ou d'Azure)
+   dans les [destinations autorisées](#allowed-destinations) du serveur proxy d'**OIBus1**.
 
 ### Étapes de configuration {#configuration-steps}
 
@@ -106,10 +108,12 @@ En configurant **OIBus1** comme serveur proxy, **OIBus2** peut envoyer des donn�
 1. Activez l'option **serveur proxy**.
 2. Définissez le **port d'écoute** (`9000` par défaut, par exemple `2224`), et servez éventuellement en
    [HTTPS](#proxy-server-https).
-3. Facultativement, définissez un **Nom d'utilisateur** et un **Mot de passe** pour exiger que les clients s'authentifient avant
-   d'utiliser le proxy (voir [Authentification](#authentication) ci-dessous).
+3. Définissez le **Nom d'utilisateur** et le **Mot de passe** avec lesquels les clients s'authentifient (voir
+   [Authentification](#authentication) ci-dessous).
 4. Assurez-vous que le pare-feu autorise les connexions entrantes sur ce port.
 5. Ajoutez l'adresse IP d'**OIBus2** aux **Adresses autorisées** du serveur proxy.
+6. Ajoutez les hôtes qu'**OIBus2** atteint via le proxy à ses **Destinations autorisées** (voir
+   [Destinations autorisées](#allowed-destinations) ci-dessous).
 
 #### Sur OIBus2 (client proxy) {#on-oibus2-proxy-client}
 
@@ -118,14 +122,14 @@ En configurant **OIBus1** comme serveur proxy, **OIBus2** peut envoyer des donn�
 2. Indiquez l'adresse et le port du serveur proxy d'**OIBus1** (par exemple, `http://oibus1.fr:2224`, ou
    `https://oibus1.fr:2224` s'il sert en HTTPS, en validant son certificat comme décrit dans
    [Proxy HTTPS](../advanced/oibus-security.md#https-proxy)).
-3. Si le serveur proxy d'**OIBus1** nécessite une authentification, indiquez le même **Nom d'utilisateur** et **Mot de passe**
-   dans les paramètres proxy du connecteur North ou de l'enregistrement.
+3. Indiquez le **Nom d'utilisateur** et le **Mot de passe** du serveur proxy d'**OIBus1** dans les paramètres proxy du
+   connecteur North ou de l'enregistrement.
 
 ### Authentification {#authentication}
 
-Le serveur proxy peut exiger que les clients s'authentifient avec un **Nom d'utilisateur** et un **Mot de passe**
-(authentification HTTP Basic) avant de transférer une quelconque requête. Laissez ces champs vides pour autoriser
-l'accès anonyme.
+Le serveur proxy exige que les clients s'authentifient avec un **Nom d'utilisateur** et un **Mot de passe**
+(authentification HTTP Basic) avant de transférer une quelconque requête : il ne peut pas être activé sans eux. Le mot
+de passe est stocké haché ; laissez-le vide pour conserver celui enregistré.
 
 :::tip
 Les adresses autorisées sont vérifiées avant l'authentification : une requête provenant d'un hôte non autorisé est
@@ -133,6 +137,47 @@ rejetée avant même que ses identifiants ne soient vérifiés. Les deux peuvent
 profondeur : les adresses autorisées limitent quels hôtes peuvent atteindre le proxy, et l'authentification contrôle qui
 peut l'utiliser parmi ces hôtes.
 :::
+
+### Destinations autorisées {#allowed-destinations}
+
+Le serveur proxy ne transmet les requêtes qu'à ses **Destinations autorisées**, et refuse toute autre destination avec
+une réponse HTTP 403 : sans destination, il refuse toutes les requêtes, et il ne peut pas être activé. Chaque
+destination a :
+
+- **Hôte** : l'hôte demandé par le client :
+  - un nom d'hôte (`historian.plant.local`), comparé sans tenir compte de la casse ;
+  - tous les sous-domaines d'un domaine (`*.example.com`, qui ne correspond pas à `example.com` lui-même : ajoutez-le
+    aussi si besoin) ;
+  - une adresse IP (`10.0.0.12`, `2001:db8::1`) ou une plage d'adresses en notation CIDR (`10.0.0.0/8`) ;
+  - `*` pour tous les hôtes.
+- **Port** : le port autorisé sur cet hôte (`443`), ou vide pour tous les ports.
+- **Description** : ce qu'est la destination, ou pourquoi elle est autorisée.
+
+Les noms d'hôte sont comparés tels que le client les envoie, sans être résolus : une plage d'adresses ne correspond
+qu'aux clients demandant une adresse IP.
+
+L'hôte d'OIBus lui-même (`localhost`, `127.0.0.0/8`, `::1`) n'est atteint que lorsqu'une destination le nomme
+(`localhost`, `127.0.0.1`...) : ni `*`, ni un joker, ni une plage contenant ces adresses n'y correspondent, et un nom
+d'hôte résolu en l'une d'elles est refusé aussi. Sinon, via le serveur proxy, un client atteindrait le serveur web
+d'OIBus comme une connexion locale, que ses [adresses autorisées](./allowed-addresses.mdx) laissent toujours passer.
+
+Lorsque le serveur proxy transmet les requêtes à un [proxy en amont](#forward-to-an-upstream-proxy), les destinations
+sont vérifiées avant de les transmettre.
+
+### Journaux des connexions {#connection-logs}
+
+Chaque requête reçue par le serveur proxy est journalisée au niveau `trace`, avec l'adresse du client, l'utilisateur avec
+lequel il s'authentifie (`anonymous` sans authentification), la méthode (`CONNECT` pour les tunnels HTTPS), la
+destination (`hôte:port`) et le résultat : autorisée, ou refusée avec la raison (adresse non autorisée, authentification
+requise, identifiants incorrects, cible invalide, destination non autorisée). Par exemple :
+
+```
+Proxy server: CONNECT api.example.com:443 from 192.168.2.15 (user "oibus2") allowed
+Proxy server: GET 10.0.0.5:80 from 192.168.2.15 (user "oibus2") refused: destination not allowed
+```
+
+Ni les mots de passe, ni les chemins et les paramètres des URL, qui peuvent contenir des secrets, ne sont journalisés.
+Ces journaux n'apparaissent que dans les sorties réglées au [niveau](#log-levels) `trace`.
 
 ### HTTPS {#proxy-server-https}
 
@@ -184,8 +229,8 @@ ce test.
 
 Ceci est indépendant des paramètres d'[Authentification](#authentication) ci-dessus : les identifiants en amont sont
 utilisés par **OIBus1** pour atteindre le proxy en amont, tandis que le nom d'utilisateur/mot de passe propre au
-serveur proxy (s'il est défini) continue de contrôler quels clients (par exemple, **OIBus2**) peuvent utiliser
-**OIBus1** comme proxy.
+serveur proxy continue de contrôler quels clients (par exemple, **OIBus2**) peuvent utiliser **OIBus1** comme proxy, et
+ses [destinations autorisées](#allowed-destinations) les hôtes qu'ils atteignent.
 
 ### Exemple {#example}
 
@@ -206,15 +251,19 @@ serveur proxy (s'il est défini) continue de contrôler quels clients (par exemp
 
 1. **Sur OIBus1** :
 
-- Activez le serveur proxy et configurez-le pour écouter sur le port `2224`.
+- Activez le serveur proxy et configurez-le pour écouter sur le port `2224`, avec le nom d'utilisateur et le mot de passe
+  d'**OIBus2**.
 - Ajoutez l'adresse IP d'**OIBus2** aux **Adresses autorisées** du serveur proxy.
+- Ajoutez le compte de stockage Azure (`*.blob.core.windows.net`, port `443`) et l'instance OIAnalytics (par exemple
+  `mycompany.oianalytics.fr`, port `443`) à ses **Destinations autorisées**.
 
 <div style={{ textAlign: 'center' }}>![Exemple de serveur proxy](@site/static/img/guide/engine/proxy-server-example.png)</div>
 
 2. **Sur OIBus2** :
 
 - Dans les paramètres du **connecteur North Azure Blob**, indiquez le serveur proxy :
-- **URL du proxy** : `http://oibus1.fr:2224`
+- **URL du proxy** : `http://oibus1.fr:2224`, avec le **Nom d'utilisateur** et le **Mot de passe** du serveur proxy
+  d'**OIBus1**
 
 <div style={{ textAlign: 'center' }}>![Exemple de proxy North](@site/static/img/guide/engine/north-proxy-example.png)</div>
 

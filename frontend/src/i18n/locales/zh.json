@@ -2367,6 +2367,10 @@
       "forward-proxy-username": "用户名",
       "forward-proxy-password": "密码",
       "allowed-addresses-hint": "允许使用代理服务器的远程地址。始终允许本地连接。地址可以是 IP 地址（192.168.1.10）或 CIDR 表示法的地址范围（192.168.1.0/24、fd00::/8）。",
+      "allowed-destinations-hint": "代理服务器只将请求转发到这些目标，并拒绝其他目标。主机可以是名称（historian.plant.local）、某个域的所有子域（*.example.com）、IP 地址、CIDR 表示法的地址范围（10.0.0.0/8），或表示所有主机的 *。端口留空表示允许所有端口。localhost 和环回地址只有在明确列出时才可访问。",
+      "every-destination-warning": "代理服务器将请求转发到所有目标（*）：请将其目标限制为客户端需要访问的主机。",
+      "anonymous-warning": "代理服务器接受未经身份验证的客户端。请设置用户名和密码：保存其设置时必须提供。",
+      "proxy-password-kept": "留空以保留已保存的密码。",
       "forward-proxy": "上游代理",
       "connection": "连接",
       "https": "HTTPS",
@@ -2755,6 +2759,19 @@
           "ssh-host-key": "SFTP 服务器的主机密钥，由 SFTP 连接器信任"
         }
       }
+    },
+    "allowed-destinations": {
+      "host-label": "目标主机",
+      "port-label": "目标端口",
+      "description-label": "目标描述",
+      "title": "允许的目标",
+      "host": "主机",
+      "port": "端口",
+      "any-port": "任意端口",
+      "description": "描述",
+      "add": "添加目标",
+      "remove": "删除目标",
+      "none": "没有目标：代理服务器拒绝所有请求。"
     },
     "allowed-addresses": {
       "title": "允许的地址",
@@ -4101,6 +4118,8 @@
       "parsing-processor-error": "解析处理器无效。{{ error }}",
       "must-be-unique": "必须唯一",
       "invalid-address": "必须是 IP 地址（192.168.1.10）或 CIDR 表示法的地址范围（192.168.1.0/24）",
+      "invalid-destination-host": "必须是主机名（historian.plant.local）、通配符（*.example.com）、IP 地址、CIDR 表示法的地址范围或 *",
+      "no-destination": "请至少添加一个目标：没有目标时，代理服务器会拒绝所有请求",
       "resolve-pending-changes": "保存前请先验证或放弃待处理的更改",
       "bad-start-date-range": "开始时间必须早于结束时间",
       "bad-end-date-range": "结束时间必须晚于开始时间",

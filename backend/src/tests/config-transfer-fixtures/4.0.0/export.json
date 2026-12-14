@@ -77,6 +77,13 @@
               "address": "192.168.2.0/24",
               "description": "Devices"
             }
+          ],
+          "allowedDestinations": [
+            {
+              "host": "*",
+              "port": null,
+              "description": "Every destination, allowed by the upgrade to OIBus 4.0"
+            }
           ]
         },
         "logger": {

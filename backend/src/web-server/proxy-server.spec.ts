@@ -6,12 +6,14 @@ import tls from 'node:tls';
 import { afterEach, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import type { WebServerHttpsSettings } from '../../shared/model/domain/engine.model';
+import { EVERY_DESTINATION } from '../../shared/model/domain/engine.model';
 
 import type { EngineSettings } from '../model/engine.model';
 import type { TrustStore } from '../service/utils-tls';
 import PinoLogger from '../tests/__mocks__/service/logger/logger.mock';
 import type { Mocked } from '../tests/utils/test-utils';
 import { createMock, flushPromises, mockModule, reloadModule } from '../tests/utils/test-utils';
+import { DestinationAllowList, LoopbackDestinationError } from './proxy-destinations';
 import type ProxyServerClass from './proxy-server';
 
 const nodeRequire = require;
@@ -40,7 +42,8 @@ const baseProxySettings: EngineSettings['proxyServer'] = {
   forward: { enabled: false, url: null, certificateValidation: 'standard', trustedCertificateId: null, username: null, password: null },
   username: null,
   password: null,
-  allowedAddresses: []
+  allowedAddresses: [],
+  allowedDestinations: [EVERY_DESTINATION]
 };
 const withForward = (url: string, username: string | null = null, password: string | null = null): EngineSettings['proxyServer'] => ({
   ...baseProxySettings,
@@ -68,6 +71,12 @@ const buildSocket = () => createMock<net.Socket>({ pipe: destination => destinat
 /** The listener registered with `on(event, …)` on a mocked emitter. */
 const listener = (emitter: { on: Mock<(...args: Array<never>) => unknown> }, event: string) =>
   emitter.on.mock.calls.find(call => call.arguments[0] === event)!.arguments[1] as (...args: Array<unknown>) => void;
+
+/** The options of a connection, without the lookup guarding the loopback destinations */
+const withoutLookup = (options: unknown) => {
+  const { lookup: _lookup, ...connectOptions } = options as net.TcpNetConnectOpts;
+  return connectOptions;
+};
 
 /** Mocks net.createConnection to return `socket`; `connected()` runs the connection listener given by the SUT. */
 const mockCreateConnection = (socket: Mocked<net.Socket>) => {
@@ -100,6 +109,7 @@ describe('ProxyServer', () => {
 
     proxyServer = new ProxyServer(false, getCredentials, trustStore);
     proxyServer['settings'] = { ...baseProxySettings };
+    proxyServer['destinations'] = new DestinationAllowList(baseProxySettings.allowedDestinations);
   });
 
   afterEach(() => {
@@ -195,7 +205,9 @@ describe('ProxyServer', () => {
     assert.strictEqual(request.mock.calls.length, 1);
     const [url, options] = request.mock.calls[0].arguments;
     assert.strictEqual(String(url), 'http://example.com:8080/a/b?x=1');
-    assert.deepStrictEqual(options, { method: 'GET', headers: { host: 'example.com:8080', accept: 'text/html' } });
+    const { lookup, ...requestOptions } = options;
+    assert.deepStrictEqual(requestOptions, { method: 'GET', headers: { host: 'example.com:8080', accept: 'text/html' } });
+    assert.strictEqual(typeof lookup, 'function');
     assert.strictEqual(mockReq.pipe.mock.calls[0].arguments[0], targetRequest);
 
     // the response, without the headers of the connection of the target
@@ -346,7 +358,7 @@ describe('ProxyServer', () => {
     connected();
 
     assert.strictEqual(createConnection.mock.calls.length, 1);
-    assert.deepStrictEqual(createConnection.mock.calls[0].arguments[0], { host: 'example.com', port: 443 });
+    assert.deepStrictEqual(withoutLookup(createConnection.mock.calls[0].arguments[0]), { host: 'example.com', port: 443 });
     assert.deepStrictEqual(targetSocket.write.mock.calls[0].arguments[0], Buffer.from(''));
     assert.deepStrictEqual(clientSocket.write.mock.calls[0].arguments[0], 'HTTP/1.1 200 Connection established\r\n\r\n');
     assert.strictEqual(clientSocket.pipe.mock.calls[0].arguments[0], targetSocket);
@@ -410,7 +422,7 @@ describe('ProxyServer', () => {
     connected();
 
     assert.strictEqual(createConnection.mock.calls.length, 1);
-    assert.deepStrictEqual(createConnection.mock.calls[0].arguments[0], { host: 'example.com', port: 443 });
+    assert.deepStrictEqual(withoutLookup(createConnection.mock.calls[0].arguments[0]), { host: 'example.com', port: 443 });
     assert.deepStrictEqual(targetSocket.write.mock.calls[0].arguments[0], Buffer.from(''));
     assert.deepStrictEqual(clientSocket.write.mock.calls[0].arguments[0], 'HTTP/1.1 200 Connection established\r\n\r\n');
     assert.strictEqual(clientSocket.pipe.mock.calls[0].arguments[0], targetSocket);
@@ -433,6 +445,7 @@ describe('ProxyServer', () => {
   it('should allow bad ip if ignoreIpFilter is set to true', async () => {
     proxyServer = new ProxyServer(true, getCredentials, trustStore);
     proxyServer['settings'] = { ...baseProxySettings };
+    proxyServer['destinations'] = new DestinationAllowList(baseProxySettings.allowedDestinations);
     const clientSocket = buildSocket();
     const targetSocket = buildSocket();
     const { createConnection, connected } = mockCreateConnection(targetSocket);
@@ -445,7 +458,7 @@ describe('ProxyServer', () => {
     connected();
 
     assert.strictEqual(createConnection.mock.calls.length, 1);
-    assert.deepStrictEqual(createConnection.mock.calls[0].arguments[0], { host: 'example.com', port: 443 });
+    assert.deepStrictEqual(withoutLookup(createConnection.mock.calls[0].arguments[0]), { host: 'example.com', port: 443 });
     assert.deepStrictEqual(targetSocket.write.mock.calls[0].arguments[0], Buffer.from(''));
     assert.deepStrictEqual(clientSocket.write.mock.calls[0].arguments[0], 'HTTP/1.1 200 Connection established\r\n\r\n');
   });
@@ -453,6 +466,7 @@ describe('ProxyServer', () => {
   it('should catch error on connection error', async () => {
     proxyServer = new ProxyServer(true, getCredentials, trustStore);
     proxyServer['settings'] = { ...baseProxySettings };
+    proxyServer['destinations'] = new DestinationAllowList(baseProxySettings.allowedDestinations);
     const createConnection = mock.method(net, 'createConnection', () => {
       throw new Error('connection error');
     });
@@ -787,6 +801,219 @@ describe('ProxyServer', () => {
     });
   });
 
+  describe('allowed destinations', () => {
+    const restrictTo = (...hosts: Array<string>) => {
+      proxyServer['destinations'] = new DestinationAllowList(hosts.map(host => ({ host, port: 443 })));
+    };
+
+    it('should allow the destinations of its settings once started', () => {
+      proxyServer.start({ ...baseProxySettings, allowedDestinations: [{ host: '*.example.com', port: 443, description: 'Cloud' }] });
+
+      assert.strictEqual(proxyServer['destinations'].allows('api.example.com', 443), true);
+      assert.strictEqual(proxyServer['destinations'].allows('api.example.com', 80), false);
+    });
+
+    it('should refuse the http requests to a destination not allowed, and log it', async () => {
+      restrictTo('*.example.com');
+      const request = mock.method(http, 'request', () => createMock<http.ClientRequest>());
+      const mockRes = createMock<http.ServerResponse>();
+
+      await proxyServer['handleHttpRequest'](buildRequest('GET', 'https://internal.plant.local/secret?token=abc'), mockRes);
+
+      assert.strictEqual(request.mock.calls.length, 0);
+      assert.deepStrictEqual(mockRes.writeHead.mock.calls[0].arguments, [403, { 'Content-Type': 'text/plain' }]);
+      assert.deepStrictEqual(mockRes.end.mock.calls[0].arguments, ['Forbidden']);
+      assert.deepStrictEqual(logger.trace.mock.calls[0].arguments, [
+        'Proxy server: GET internal.plant.local:443 from 127.0.0.1 (anonymous) refused: destination not allowed'
+      ]);
+    });
+
+    it('should refuse the CONNECT requests to a destination not allowed, and log it', async () => {
+      restrictTo('*.example.com');
+      const createConnection = mock.method(net, 'createConnection', () => buildSocket());
+      const clientSocket = buildSocket();
+
+      await proxyServer['handleHttpsRequest'](buildRequest('CONNECT', 'internal.plant.local:443'), clientSocket, Buffer.from(''));
+
+      assert.strictEqual(createConnection.mock.calls.length, 0);
+      assert.deepStrictEqual(clientSocket.write.mock.calls[0].arguments[0], 'HTTP/1.1 403 Forbidden\r\n\r\n');
+      assert.strictEqual(clientSocket.end.mock.calls.length, 1);
+      assert.deepStrictEqual(logger.trace.mock.calls[0].arguments, [
+        'Proxy server: CONNECT internal.plant.local:443 from 127.0.0.1 (anonymous) refused: destination not allowed'
+      ]);
+    });
+
+    it('should refuse the requests to a destination not allowed before forwarding them to the upstream proxy', async () => {
+      proxyServer['settings'] = withForward('http://upstream-proxy:3128');
+      restrictTo('*.example.com');
+      const request = mock.method(http, 'request', () => createMock<http.ClientRequest>());
+      const createConnection = mock.method(net, 'createConnection', () => buildSocket());
+      const clientSocket = buildSocket();
+
+      await proxyServer['handleHttpRequest'](buildRequest('GET', 'http://internal.plant.local/'), createMock<http.ServerResponse>());
+      await proxyServer['handleHttpsRequest'](buildRequest('CONNECT', 'internal.plant.local:443'), clientSocket, Buffer.from(''));
+
+      assert.strictEqual(request.mock.calls.length, 0);
+      assert.strictEqual(createConnection.mock.calls.length, 0);
+      assert.deepStrictEqual(clientSocket.write.mock.calls[0].arguments[0], 'HTTP/1.1 403 Forbidden\r\n\r\n');
+    });
+
+    it('should refuse the loopback destinations, even with every destination allowed', async () => {
+      const clientSocket = buildSocket();
+
+      await proxyServer['handleHttpsRequest'](buildRequest('CONNECT', '127.0.0.1:2223'), clientSocket, Buffer.from(''));
+
+      assert.deepStrictEqual(clientSocket.write.mock.calls[0].arguments[0], 'HTTP/1.1 403 Forbidden\r\n\r\n');
+      assert.deepStrictEqual(logger.trace.mock.calls[0].arguments, [
+        'Proxy server: CONNECT 127.0.0.1:2223 from 127.0.0.1 (anonymous) refused: destination not allowed'
+      ]);
+    });
+
+    it('should refuse a CONNECT request to a host name resolving to a loopback address', async () => {
+      const clientSocket = buildSocket();
+      const targetSocket = buildSocket();
+      mockCreateConnection(targetSocket);
+
+      await proxyServer['handleHttpsRequest'](buildRequest('CONNECT', 'loop.example.com:443'), clientSocket, Buffer.from(''));
+      const error = new LoopbackDestinationError('loop.example.com', '127.0.0.1');
+      listener(targetSocket, 'error')(error);
+
+      assert.deepStrictEqual(clientSocket.write.mock.calls[0].arguments[0], 'HTTP/1.1 403 Forbidden\r\n\r\n');
+      assert.strictEqual(clientSocket.end.mock.calls.length, 1);
+      assert.strictEqual(logger.error.mock.calls.length, 0);
+      assert.deepStrictEqual(logger.trace.mock.calls[1].arguments, [
+        `Proxy server: CONNECT loop.example.com:443 from 127.0.0.1 (anonymous) refused: ${error.message}`
+      ]);
+    });
+
+    it('should refuse an http request to a host name resolving to a loopback address', async () => {
+      const targetRequest = createMock<http.ClientRequest>();
+      mock.method(http, 'request', () => targetRequest);
+      const mockRes = createMock<http.ServerResponse>({ headersSent: false });
+
+      await proxyServer['handleHttpRequest'](buildRequest('GET', 'http://loop.example.com/'), mockRes);
+      const error = new LoopbackDestinationError('loop.example.com', '127.0.0.1');
+      listener(targetRequest, 'error')(error);
+
+      assert.deepStrictEqual(mockRes.writeHead.mock.calls[0].arguments, [403]);
+      assert.strictEqual(logger.error.mock.calls.length, 0);
+      assert.deepStrictEqual(logger.trace.mock.calls[1].arguments, [
+        `Proxy server: GET loop.example.com:80 from 127.0.0.1 (anonymous) refused: ${error.message}`
+      ]);
+    });
+
+    it('should refuse the CONNECT requests without a host and a port', async () => {
+      const clientSocket = buildSocket();
+
+      await proxyServer['handleHttpsRequest'](buildRequest('CONNECT', 'example.com'), clientSocket, Buffer.from(''));
+
+      assert.deepStrictEqual(clientSocket.write.mock.calls[0].arguments[0], 'HTTP/1.1 400 Bad Request\r\n\r\n');
+      assert.deepStrictEqual(logger.trace.mock.calls[0].arguments, [
+        'Proxy server: CONNECT an invalid target from 127.0.0.1 (anonymous) refused: invalid target'
+      ]);
+    });
+  });
+
+  describe('connection logs', () => {
+    it('should log the requests allowed with the user, never the credentials nor the path', async () => {
+      proxyServer['settings'] = withAuth;
+      mock.method(http, 'request', () => createMock<http.ClientRequest>());
+      mockCreateConnection(buildSocket());
+
+      await proxyServer['handleHttpRequest'](
+        buildRequest('GET', 'http://user:pass@example.com:8080/path?token=abc', {
+          remoteAddress: '::ffff:127.0.0.1',
+          headers: basicAuth('admin:secret')
+        }),
+        createMock<http.ServerResponse>()
+      );
+      await proxyServer['handleHttpsRequest'](
+        buildRequest('CONNECT', '[2001:db8::1]:443', { headers: basicAuth('admin:secret') }),
+        buildSocket(),
+        Buffer.from('')
+      );
+
+      assert.deepStrictEqual(
+        logger.trace.mock.calls.map(call => call.arguments[0]),
+        [
+          'Proxy server: GET example.com:8080 from ::ffff:127.0.0.1 (user "admin") allowed',
+          'Proxy server: CONNECT [2001:db8::1]:443 from 127.0.0.1 (user "admin") allowed'
+        ]
+      );
+    });
+
+    it('should log the requests forwarded to the upstream proxy', async () => {
+      proxyServer['settings'] = withForward('http://upstream-proxy:3128');
+      mock.method(http, 'request', () => createMock<http.ClientRequest>());
+
+      await proxyServer['handleHttpRequest'](buildRequest('GET', 'http://example.com/'), createMock<http.ServerResponse>());
+
+      assert.deepStrictEqual(logger.trace.mock.calls[0].arguments, [
+        'Proxy server: GET example.com:80 from 127.0.0.1 (anonymous) allowed, forwarded to the upstream proxy'
+      ]);
+    });
+
+    it('should log the requests refused, with the user claimed and why', async () => {
+      proxyServer['settings'] = { ...withAuth, allowedAddresses: [] };
+
+      await proxyServer['handleHttpRequest'](buildRequest('GET', 'http://example.com/'), createMock<http.ServerResponse>());
+      await proxyServer['handleHttpRequest'](
+        buildRequest('GET', 'http://example.com/', { headers: basicAuth('admin:badpass') }),
+        createMock<http.ServerResponse>()
+      );
+      await proxyServer['handleHttpRequest'](
+        buildRequest('GET', 'http://example.com/', { remoteAddress: '192.168.0.1', headers: basicAuth('admin:secret') }),
+        createMock<http.ServerResponse>()
+      );
+
+      const messages = logger.trace.mock.calls.map(call => String(call.arguments[0]));
+      assert.deepStrictEqual(messages, [
+        'Proxy server: GET example.com:80 from 127.0.0.1 (anonymous) refused: authentication required',
+        'Proxy server: GET example.com:80 from 127.0.0.1 (user "admin") refused: wrong credentials',
+        'Proxy server: GET example.com:80 from 192.168.0.1 (user "admin") refused: address not allowed'
+      ]);
+      assert.ok(messages.every(message => !message.includes('secret') && !message.includes('badpass')));
+    });
+
+    it('should log the user claimed on one line, cut', async () => {
+      proxyServer['settings'] = { ...withAuth };
+
+      await proxyServer['handleHttpRequest'](
+        buildRequest('GET', 'http://example.com/', { headers: basicAuth(`admin\nProxy server - forged "line"${'x'.repeat(80)}:badpass`) }),
+        createMock<http.ServerResponse>()
+      );
+
+      assert.deepStrictEqual(logger.trace.mock.calls[0].arguments, [
+        `Proxy server: GET example.com:80 from 127.0.0.1 (user "admin\\nProxy server - forged \\"line\\"${'x'.repeat(30)}…") refused: wrong credentials`
+      ]);
+    });
+
+    it('should log a client without authentication as anonymous, whatever credentials it sends', async () => {
+      mock.method(http, 'request', () => createMock<http.ClientRequest>());
+
+      await proxyServer['handleHttpRequest'](
+        buildRequest('GET', 'http://example.com/', { headers: basicAuth('someone:secret') }),
+        createMock<http.ServerResponse>()
+      );
+
+      assert.deepStrictEqual(logger.trace.mock.calls[0].arguments, ['Proxy server: GET example.com:80 from 127.0.0.1 (anonymous) allowed']);
+    });
+
+    it('should warn at start when clients are not authenticated', () => {
+      proxyServer.start({ ...baseProxySettings });
+
+      assert.deepStrictEqual(logger.warn.mock.calls[0].arguments, [
+        'The proxy server accepts clients without authentication: set a username and a password in its settings'
+      ]);
+    });
+
+    it('should not warn at start when clients are authenticated', () => {
+      proxyServer.start({ ...withAuth });
+
+      assert.strictEqual(logger.warn.mock.calls.length, 0);
+    });
+  });
+
   describe('proxy authentication', () => {
     it('should allow http request when proxy auth is not configured', async () => {
       // proxyServer.username is null by default — no auth check
@@ -816,7 +1043,10 @@ describe('ProxyServer', () => {
 
       await proxyServer['handleHttpRequest'](buildRequest('GET', 'http://example.com'), mockRes);
 
-      assert.deepStrictEqual(mockRes.writeHead.mock.calls[0].arguments, [407, { 'Proxy-Authenticate': 'Basic realm="OIBus Proxy"' }]);
+      assert.deepStrictEqual(mockRes.writeHead.mock.calls[0].arguments, [
+        407,
+        { 'Content-Type': 'text/plain', 'Proxy-Authenticate': 'Basic realm="OIBus Proxy"' }
+      ]);
       assert.deepStrictEqual(mockRes.end.mock.calls[0].arguments, ['Proxy Authentication Required']);
     });
 
@@ -826,7 +1056,10 @@ describe('ProxyServer', () => {
 
       await proxyServer['handleHttpRequest'](buildRequest('GET', 'http://example.com', { headers: basicAuth('admin:wrong') }), mockRes);
 
-      assert.deepStrictEqual(mockRes.writeHead.mock.calls[0].arguments, [407, { 'Proxy-Authenticate': 'Basic realm="OIBus Proxy"' }]);
+      assert.deepStrictEqual(mockRes.writeHead.mock.calls[0].arguments, [
+        407,
+        { 'Content-Type': 'text/plain', 'Proxy-Authenticate': 'Basic realm="OIBus Proxy"' }
+      ]);
       assert.deepStrictEqual(mockRes.end.mock.calls[0].arguments, ['Proxy Authentication Required']);
     });
 
@@ -885,7 +1118,10 @@ describe('ProxyServer', () => {
 
       await proxyServer['handleHttpRequest'](buildRequest('GET', 'http://example.com', { headers: basicAuth('nocolonhere') }), mockRes);
 
-      assert.deepStrictEqual(mockRes.writeHead.mock.calls[0].arguments, [407, { 'Proxy-Authenticate': 'Basic realm="OIBus Proxy"' }]);
+      assert.deepStrictEqual(mockRes.writeHead.mock.calls[0].arguments, [
+        407,
+        { 'Content-Type': 'text/plain', 'Proxy-Authenticate': 'Basic realm="OIBus Proxy"' }
+      ]);
       assert.deepStrictEqual(mockRes.end.mock.calls[0].arguments, ['Proxy Authentication Required']);
       assert.strictEqual(argon2Exports.default.verify.mock.calls.length, 0);
     });
@@ -899,7 +1135,10 @@ describe('ProxyServer', () => {
         mockRes
       );
 
-      assert.deepStrictEqual(mockRes.writeHead.mock.calls[0].arguments, [407, { 'Proxy-Authenticate': 'Basic realm="OIBus Proxy"' }]);
+      assert.deepStrictEqual(mockRes.writeHead.mock.calls[0].arguments, [
+        407,
+        { 'Content-Type': 'text/plain', 'Proxy-Authenticate': 'Basic realm="OIBus Proxy"' }
+      ]);
       assert.strictEqual(argon2Exports.default.verify.mock.calls.length, 0);
     });
 
@@ -912,7 +1151,10 @@ describe('ProxyServer', () => {
 
       await proxyServer['handleHttpRequest'](buildRequest('GET', 'http://example.com', { headers: basicAuth('admin:secret') }), mockRes);
 
-      assert.deepStrictEqual(mockRes.writeHead.mock.calls[0].arguments, [407, { 'Proxy-Authenticate': 'Basic realm="OIBus Proxy"' }]);
+      assert.deepStrictEqual(mockRes.writeHead.mock.calls[0].arguments, [
+        407,
+        { 'Content-Type': 'text/plain', 'Proxy-Authenticate': 'Basic realm="OIBus Proxy"' }
+      ]);
     });
   });
 

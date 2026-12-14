@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
+import { isDeepStrictEqual } from 'node:util';
 import v8 from 'node:v8';
 
 import argon2 from 'argon2';
@@ -271,6 +272,10 @@ export default class OIBusService {
       this.transformerService.assertCustomTransformersFit(engineCommand.transformation.customTransformerMemory);
     }
     this.assertWebServerCanStart(oldEngineSettings.webServer, engineCommand.webServer);
+    // settings saved without enabling the proxy server nor changing its restrictions keep one enabled before they were required
+    if (proxyServerRestrictionsChange(oldEngineSettings.proxyServer, engineCommand.proxyServer)) {
+      assertProxyServerIsRestricted(engineCommand.proxyServer);
+    }
     this.assertProxyServerCanStart(engineCommand.proxyServer);
 
     this.engineRepository.update(engineCommand, updatedBy);
@@ -437,6 +442,7 @@ export default class OIBusService {
       },
       oldEngineSettings.proxyServer
     );
+    assertProxyServerIsRestricted(proxyCommand);
     this.assertProxyServerCanStart(proxyCommand);
     this.engineRepository.updateProxy(proxyCommand, updatedBy);
     const settings = this.getEngineSettings();
@@ -873,7 +879,8 @@ export const toEngineSettingsDTO = (engineSettings: EngineSettings, getUserInfo:
       },
       username: engineSettings.proxyServer.username,
       password: '',
-      allowedAddresses: engineSettings.proxyServer.allowedAddresses.map(allowed => ({ ...allowed }))
+      allowedAddresses: engineSettings.proxyServer.allowedAddresses.map(allowed => ({ ...allowed })),
+      allowedDestinations: engineSettings.proxyServer.allowedDestinations.map(allowed => ({ ...allowed }))
     },
     logger: {
       console: {
@@ -921,3 +928,30 @@ const encryptedOrCurrent = (secret: string | null | undefined, current: string |
 /** Same for the proxy server password, which is hashed instead: it is only ever checked, never sent. */
 const hashedOrCurrent = async (secret: string | null | undefined, current: string | null): Promise<string | null> =>
   secret ? await argon2.hash(secret) : current;
+
+/**
+ * A proxy server is enabled with the credentials its clients authenticate with, and the destinations it forwards their
+ * requests to: it neither relays the requests of anyone nor reaches every host of the network
+ * @throws OIBusValidationError when an enabled proxy server has no username, no password or no allowed destination
+ */
+export const assertProxyServerIsRestricted = (proxyServer: EngineSettings['proxyServer']): void => {
+  if (!proxyServer.enabled) {
+    return;
+  }
+  if (!proxyServer.username || !proxyServer.password) {
+    throw new OIBusValidationError('The proxy server requires a username and a password to be enabled');
+  }
+  if (proxyServer.allowedDestinations.length === 0) {
+    throw new OIBusValidationError('The proxy server requires at least one allowed destination to be enabled');
+  }
+};
+
+/**
+ * Whether saving `after` enables the proxy server, or changes who may use it or where it forwards requests to (an empty
+ * username being none)
+ */
+const proxyServerRestrictionsChange = (before: EngineSettings['proxyServer'], after: EngineSettings['proxyServer']): boolean =>
+  (after.enabled && !before.enabled) ||
+  (before.username || null) !== (after.username || null) ||
+  (before.password || null) !== (after.password || null) ||
+  !isDeepStrictEqual(before.allowedDestinations, after.allowedDestinations);

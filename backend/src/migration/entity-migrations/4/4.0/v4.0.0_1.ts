@@ -10,6 +10,7 @@ const AUDIT_LOGS_TABLE = 'audit_logs';
 const SOUTH_CONNECTORS_TABLE = 'south_connectors';
 const NORTH_CONNECTORS_TABLE = 'north_connectors';
 const HISTORY_QUERIES_TABLE = 'history_queries';
+const ENGINES_TABLE = 'engines';
 
 /** The OPC UA security policies node-opcua cannot open a secure channel with, removed */
 const UNSUPPORTED_OPCUA_SECURITY_POLICIES = [
@@ -60,6 +61,8 @@ const GROUP_SCAN_MODE = `(SELECT g.scan_mode_id FROM ${GROUP_ITEMS_TABLE} gi JOI
  *
  * The OPC UA connectors and history queries using a security policy OIBus cannot connect with switch to Basic256Sha256
  * (see `replaceUnsupportedOPCUASecurityPolicies`).
+ *
+ * The proxy server gains its allowed destinations (see `addProxyAllowedDestinations`).
  */
 export async function up(knex: Knex): Promise<void> {
   await moveCachingSettingsToGroups(knex);
@@ -87,6 +90,25 @@ export async function up(knex: Knex): Promise<void> {
 
   await addApiTokens(knex);
   await replaceUnsupportedOPCUASecurityPolicies(knex);
+  await addProxyAllowedDestinations(knex);
+}
+
+/**
+ * The proxy server forwards requests only to the destinations of `engines.proxy_allowed_destinations` (a JSON array of
+ * `{ host, port, description }`), and refuses every request when there is none. A proxy server enabled before keeps
+ * forwarding requests to every destination (`*`) instead: the OIBus instances using it keep working.
+ */
+export async function addProxyAllowedDestinations(knex: Knex): Promise<void> {
+  await knex.schema.alterTable(ENGINES_TABLE, table => {
+    table.text('proxy_allowed_destinations').notNullable().defaultTo('[]');
+  });
+  await knex(ENGINES_TABLE)
+    .where('proxy_enabled', 1)
+    .update({
+      proxy_allowed_destinations: JSON.stringify([
+        { host: '*', port: null, description: 'Every destination, allowed by the upgrade to OIBus 4.0' }
+      ])
+    });
 }
 
 /**
@@ -195,11 +217,14 @@ function mostCommonValue(values: Array<string | number | null>): string | number
 }
 
 /**
- * The API tokens are removed. Every item of a group syncs with it again. Their own settings, emptied, are not restored.
+ * The destinations of the proxy server and the API tokens are removed. Every item of a group syncs with it again. Their own settings, emptied, are not restored.
  * The groups lose their caching settings but the caching strategy. The OPC UA security policies replaced are not
  * restored.
  */
 export async function down(knex: Knex): Promise<void> {
+  await knex.schema.alterTable(ENGINES_TABLE, table => {
+    table.dropColumn('proxy_allowed_destinations');
+  });
   await knex.schema.alterTable(AUDIT_LOGS_TABLE, table => {
     table.dropColumn('api_token_name');
   });

@@ -765,6 +765,124 @@ describe('OIBus Service', () => {
     assert.strictEqual(command.password, null);
   });
 
+  describe('proxy server restrictions', () => {
+    const enabledCommand = {
+      enabled: true,
+      port: 9000,
+      username: 'proxy-server-user',
+      password: null,
+      forward: testData.engine.settings.proxyServer.forward
+    };
+    const anonymousSettings: EngineSettings = {
+      ...testData.engine.settings,
+      proxyServer: { ...testData.engine.settings.proxyServer, username: null, password: null, allowedDestinations: [] }
+    };
+
+    it('should refuse to enable a proxy server without username', async () => {
+      engineRepository.get.mock.mockImplementation(() => testData.engine.settings);
+
+      await assert.rejects(
+        () => service.updateEngineProxy({ ...enabledCommand, username: null }, testData.users.list[0].id),
+        new OIBusValidationError('The proxy server requires a username and a password to be enabled')
+      );
+      assert.strictEqual(engineRepository.updateProxy.mock.calls.length, 0);
+    });
+
+    it('should refuse to enable a proxy server without password, when none is saved', async () => {
+      engineRepository.get.mock.mockImplementation(() => anonymousSettings);
+
+      await assert.rejects(
+        () => service.updateEngineProxy({ ...enabledCommand, allowedDestinations: [{ host: '*', port: null, description: '' }] }, 'user'),
+        new OIBusValidationError('The proxy server requires a username and a password to be enabled')
+      );
+      assert.strictEqual(engineRepository.updateProxy.mock.calls.length, 0);
+    });
+
+    it('should refuse to enable a proxy server without allowed destination', async () => {
+      engineRepository.get.mock.mockImplementation(() => testData.engine.settings);
+
+      await assert.rejects(
+        () => service.updateEngineProxy({ ...enabledCommand, allowedDestinations: [] }, testData.users.list[0].id),
+        new OIBusValidationError('The proxy server requires at least one allowed destination to be enabled')
+      );
+      assert.strictEqual(engineRepository.updateProxy.mock.calls.length, 0);
+    });
+
+    it('should save a disabled proxy server without credentials nor destination', async () => {
+      engineRepository.get.mock.mockImplementation(() => anonymousSettings);
+
+      await service.updateEngineProxy({ ...enabledCommand, enabled: false, username: null, allowedDestinations: [] }, 'user');
+
+      assert.strictEqual(engineRepository.updateProxy.mock.calls.length, 1);
+    });
+
+    it('should save the allowed destinations, trimmed', async () => {
+      engineRepository.get.mock.mockImplementation(() => testData.engine.settings);
+
+      await service.updateEngineProxy(
+        { ...enabledCommand, allowedDestinations: [{ host: ' *.example.com ', port: 443, description: ' Cloud ' }] },
+        testData.users.list[0].id
+      );
+
+      assert.deepStrictEqual(engineRepository.updateProxy.mock.calls[0].arguments[0].allowedDestinations, [
+        { host: '*.example.com', port: 443, description: 'Cloud' }
+      ]);
+    });
+
+    it('should keep a proxy server enabled without authentication when the engine settings leave it unchanged', async () => {
+      const legacy: EngineSettings = {
+        ...testData.engine.settings,
+        proxyServer: {
+          ...anonymousSettings.proxyServer,
+          allowedDestinations: [{ host: '*', port: null, description: 'Every destination' }]
+        }
+      };
+      engineRepository.get.mock.mockImplementation(() => legacy);
+      const command: EngineSettingsCommandDTO = JSON.parse(JSON.stringify(testData.engine.command));
+      command.proxyServer = {
+        ...legacy.proxyServer,
+        password: null,
+        forward: { ...legacy.proxyServer.forward, password: null }
+      };
+
+      await service.updateEngineSettings(command, testData.users.list[0].id);
+      assert.strictEqual(engineRepository.update.mock.calls.length, 1);
+
+      // an empty username is none, and the other proxy server settings are not its restrictions
+      command.proxyServer = { ...command.proxyServer, username: '', port: 9001, forward: undefined };
+      await service.updateEngineSettings(command, testData.users.list[0].id);
+      assert.strictEqual(engineRepository.update.mock.calls.length, 2);
+
+      command.proxyServer.allowedDestinations = [{ host: '*.example.com', port: 443, description: '' }];
+      await assert.rejects(
+        () => service.updateEngineSettings(command, testData.users.list[0].id),
+        new OIBusValidationError('The proxy server requires a username and a password to be enabled')
+      );
+      assert.strictEqual(engineRepository.update.mock.calls.length, 2);
+    });
+
+    it('should refuse to enable a proxy server without authentication with the engine settings', async () => {
+      const disabled: EngineSettings = {
+        ...anonymousSettings,
+        proxyServer: { ...anonymousSettings.proxyServer, enabled: false, allowedDestinations: [{ host: '*', port: null, description: '' }] }
+      };
+      engineRepository.get.mock.mockImplementation(() => disabled);
+      const command: EngineSettingsCommandDTO = JSON.parse(JSON.stringify(testData.engine.command));
+      command.proxyServer = {
+        ...disabled.proxyServer,
+        enabled: true,
+        password: null,
+        forward: { ...disabled.proxyServer.forward, password: null }
+      };
+
+      await assert.rejects(
+        () => service.updateEngineSettings(command, testData.users.list[0].id),
+        new OIBusValidationError('The proxy server requires a username and a password to be enabled')
+      );
+      assert.strictEqual(engineRepository.update.mock.calls.length, 0);
+    });
+  });
+
   it('should build the proxy server serving HTTPS with the certificates of the store', () => {
     const [ignoreIpFilters, getCredentials, trustStore] = MockProxyServer.lastInstance.args as [
       boolean,
@@ -806,7 +924,7 @@ describe('OIBus Service', () => {
       const trustCertificate = mock.fn(() => ({ id: 'trusted-certificate-id' }));
 
       await service.updateEngineProxy(
-        { enabled: true, port: 9000, forward: { ...httpsForward, serverTrust: { identity: presented } } },
+        { enabled: true, port: 9000, username: 'proxy-server-user', forward: { ...httpsForward, serverTrust: { identity: presented } } },
         testData.users.list[0].id,
         trustCertificate
       );
@@ -825,6 +943,7 @@ describe('OIBus Service', () => {
         {
           enabled: true,
           port: 9000,
+          username: 'proxy-server-user',
           forward: { ...httpsForward, url: 'http://upstream-proxy:3128', serverTrust: { identity: presented } }
         },
         testData.users.list[0].id,
@@ -838,7 +957,13 @@ describe('OIBus Service', () => {
     it('should reject a proxy server serving HTTPS with a certificate it cannot load', async () => {
       await assert.rejects(
         service.updateEngineProxy(
-          { enabled: true, port: 9000, https: { enabled: true, certificateId: 'missing' }, forward: httpsForward },
+          {
+            enabled: true,
+            port: 9000,
+            username: 'proxy-server-user',
+            https: { enabled: true, certificateId: 'missing' },
+            forward: httpsForward
+          },
           testData.users.list[0].id
         ),
         new OIBusValidationError('Certificate "missing" not found')
@@ -849,7 +974,12 @@ describe('OIBus Service', () => {
     it('should reject an https upstream proxy validated against a certificate not selected or not found', async () => {
       await assert.rejects(
         service.updateEngineProxy(
-          { enabled: true, port: 9000, forward: { ...httpsForward, certificateValidation: 'trusted', trustedCertificateId: null } },
+          {
+            enabled: true,
+            port: 9000,
+            username: 'proxy-server-user',
+            forward: { ...httpsForward, certificateValidation: 'trusted', trustedCertificateId: null }
+          },
           testData.users.list[0].id
         ),
         new OIBusValidationError('Select the certificate the upstream proxy is validated against')
@@ -859,7 +989,12 @@ describe('OIBus Service', () => {
       });
       await assert.rejects(
         service.updateEngineProxy(
-          { enabled: true, port: 9000, forward: { ...httpsForward, certificateValidation: 'trusted', trustedCertificateId: 'missing' } },
+          {
+            enabled: true,
+            port: 9000,
+            username: 'proxy-server-user',
+            forward: { ...httpsForward, certificateValidation: 'trusted', trustedCertificateId: 'missing' }
+          },
           testData.users.list[0].id
         ),
         new OIBusValidationError('Certificate "missing" not found')
@@ -869,7 +1004,12 @@ describe('OIBus Service', () => {
       });
       await assert.rejects(
         service.updateEngineProxy(
-          { enabled: true, port: 9000, forward: { ...httpsForward, certificateValidation: 'trusted', trustedCertificateId: 'revoked' } },
+          {
+            enabled: true,
+            port: 9000,
+            username: 'proxy-server-user',
+            forward: { ...httpsForward, certificateValidation: 'trusted', trustedCertificateId: 'revoked' }
+          },
           testData.users.list[0].id
         ),
         new OIBusValidationError('Certificate "revoked" is revoked')
@@ -879,7 +1019,12 @@ describe('OIBus Service', () => {
 
     it('should not test a forward proxy which is not enabled', async () => {
       await assert.rejects(
-        service.testUpstreamProxy({ enabled: true, port: 9000, forward: { ...httpsForward, enabled: false } }),
+        service.testUpstreamProxy({
+          enabled: true,
+          port: 9000,
+          username: 'proxy-server-user',
+          forward: { ...httpsForward, enabled: false }
+        }),
         new OIBusValidationError('The forward proxy is not enabled')
       );
     });
@@ -889,6 +1034,7 @@ describe('OIBus Service', () => {
         {
           enabled: true,
           port: 9000,
+          username: 'proxy-server-user',
           forward: { ...httpsForward, certificateValidation: 'trusted', trustedCertificateId: 'certificate-id' }
         },
         true
@@ -910,7 +1056,7 @@ describe('OIBus Service', () => {
       upstreamTrust.status.mock.mockImplementation(() => 'unknown');
 
       const result = await service.testUpstreamProxy(
-        { enabled: true, port: 9000, forward: { ...httpsForward, serverTrust: { identity: presented } } },
+        { enabled: true, port: 9000, username: 'proxy-server-user', forward: { ...httpsForward, serverTrust: { identity: presented } } },
         true
       );
 
@@ -933,7 +1079,12 @@ describe('OIBus Service', () => {
         }
       }));
 
-      await service.testUpstreamProxy({ enabled: true, port: 9000, forward: { enabled: true, url: 'https://upstream-proxy:8443' } });
+      await service.testUpstreamProxy({
+        enabled: true,
+        port: 9000,
+        username: 'proxy-server-user',
+        forward: { enabled: true, url: 'https://upstream-proxy:8443' }
+      });
 
       assert.deepStrictEqual(proxyServerExports.toUpstreamProxyTrust.mock.calls[0].arguments[0], {
         url: 'https://upstream-proxy:8443',
@@ -1469,7 +1620,8 @@ describe('OIBus Service', () => {
           },
           username: engineSettings.proxyServer.username,
           password: '',
-          allowedAddresses: engineSettings.proxyServer.allowedAddresses
+          allowedAddresses: engineSettings.proxyServer.allowedAddresses,
+          allowedDestinations: engineSettings.proxyServer.allowedDestinations
         },
         logger: {
           console: {

@@ -1,0 +1,55 @@
+@let rows = this.rows();
+@if (rows.length === 0) {
+  <p class="form-text mb-2" translate="engine.allowed-destinations.none" [attr.data-testid]="idPrefix() + '-none'"></p>
+} @else {
+  <div class="allowed-destinations" [formArrayName]="arrayName()">
+    <div class="form-label" aria-hidden="true" translate="engine.allowed-destinations.host"></div>
+    <div class="form-label" aria-hidden="true" translate="engine.allowed-destinations.port"></div>
+    <div class="form-label" aria-hidden="true" translate="engine.allowed-destinations.description"></div>
+    <div></div>
+    @for (row of rows; track row) {
+      <ng-container [formGroupName]="$index">
+        <div>
+          <input
+            formControlName="host"
+            class="form-control"
+            [id]="idPrefix() + '-host-' + $index"
+            [attr.aria-label]="'engine.allowed-destinations.host-label' | translate"
+            placeholder="*.example.com"
+          />
+          <val-errors controlName="host" />
+        </div>
+        <div>
+          <input
+            formControlName="port"
+            type="number"
+            class="form-control"
+            [id]="idPrefix() + '-port-' + $index"
+            [attr.aria-label]="'engine.allowed-destinations.port-label' | translate"
+            [placeholder]="'engine.allowed-destinations.any-port' | translate"
+          />
+          <val-errors controlName="port" />
+        </div>
+        <input
+          formControlName="description"
+          class="form-control"
+          [id]="idPrefix() + '-description-' + $index"
+          [attr.aria-label]="'engine.allowed-destinations.description-label' | translate"
+        />
+        <button
+          type="button"
+          class="btn btn-link remove-destination"
+          (click)="remove($index)"
+          [attr.aria-label]="'engine.allowed-destinations.remove' | translate"
+        >
+          <span class="fa-solid fa-trash-can" aria-hidden="true"></span>
+        </button>
+      </ng-container>
+    }
+  </div>
+}
+<val-errors [controlName]="arrayName()" />
+<button type="button" class="btn btn-subtle btn-sm mt-1" [id]="idPrefix() + '-add-destination'" (click)="add()">
+  <span class="fa-solid fa-plus me-1" aria-hidden="true"></span>
+  <span translate="engine.allowed-destinations.add"></span>
+</button>

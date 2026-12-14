@@ -81,6 +81,11 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   certificat d'un [**proxy en amont**](./engine/engine-settings.mdx#forward-to-an-upstream-proxy) joint en HTTPS avec la
   validation standard ou avec un certificat de confiance du magasin de certificats, qu'un test du proxy en amont peut
   ajouter.
+- Le serveur proxy exige que ses clients s'[**authentifient**](./engine/engine-settings.mdx#authentication), ne
+  transmet les requêtes qu'à ses [**destinations autorisées**](./engine/engine-settings.mdx#allowed-destinations) (noms
+  d'hôte, jokers `*.domaine`, adresses ou plages IP, avec un port facultatif), jamais à l'hôte d'OIBus sauf s'il est
+  listé, et [**journalise chaque requête**](./engine/engine-settings.mdx#connection-logs) au niveau `trace` avec son
+  client, son utilisateur, sa destination et son résultat.
 - Le [**magasin de certificats**](./engine/certificates.md) a sa propre page, avec des filtres, le détail et les
   utilisations de chaque certificat. Ses certificats ont des [**usages**](./engine/certificates.md#purposes) (approuver
   un serveur ou une autorité de certification, OIBus en tant que serveur, OIBus en tant que client) qui déterminent où ils
@@ -258,6 +263,12 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   motif IPv6 avec `*`), ou qui ne correspondait à aucune adresse (`192.168.01.*`), est supprimé : autorisez de nouveau ces adresses après la mise à niveau. Les commandes OIAnalytics
   de création, de modification et de suppression des filtres IP sont supprimées : OIAnalytics modifie les adresses
   autorisées avec les paramètres du serveur web et du serveur proxy.
+- **Vérifiez votre serveur proxy** : un serveur proxy activé avant la mise à niveau transmet les requêtes à toutes les
+  destinations (`*`) : restreignez ses [destinations autorisées](./engine/engine-settings.mdx#allowed-destinations) aux
+  hôtes dont ses clients ont besoin. `localhost` et les adresses de bouclage ne sont plus atteints à travers lui sauf
+  s'ils sont listés. Activé sans authentification, il continue d'accepter tous les clients, avec un avertissement,
+  jusqu'à ce que vous définissiez un nom d'utilisateur et un mot de passe, désormais requis pour enregistrer ses
+  paramètres. Une configuration importée dont le serveur proxy n'a pas d'authentification l'importe désactivé.
 - **API REST** : les paramètres généraux du moteur se mettent à jour avec `PUT /api/engine/general` (au lieu de
   `PUT /api/engine/name`), et les points d'accès de contenu sont désactivés quand aucun transformateur North ne
   s'appliquait à l'API OIBus. Les points de terminaison `/api/ip-filters` sont supprimés : les adresses autorisées font

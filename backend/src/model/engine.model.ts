@@ -1,6 +1,7 @@
 import type { SouthItemSettings } from '../../shared/model/connector/south-settings.model';
 import type {
   AllowedAddress,
+  AllowedDestination,
   AuthTokenDuration,
   ContentEndpointSettings,
   EngineTransformationSettings,
@@ -45,6 +46,7 @@ export interface EngineSettings extends BaseEntity {
       password: string | null;
     };
     allowedAddresses: Array<AllowedAddress>;
+    allowedDestinations: Array<AllowedDestination>;
   };
   logger: {
     console: {

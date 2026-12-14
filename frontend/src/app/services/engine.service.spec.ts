@@ -58,7 +58,8 @@ const engineSettings: EngineSettingsDTO = {
     forward: { enabled: false, url: null, certificateValidation: 'standard', trustedCertificateId: null, username: null, password: null },
     username: null,
     password: null,
-    allowedAddresses: []
+    allowedAddresses: [],
+    allowedDestinations: []
   },
   logger: {
     console: { level: 'silent' },

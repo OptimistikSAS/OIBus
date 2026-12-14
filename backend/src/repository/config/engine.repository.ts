@@ -1,6 +1,6 @@
 import type { Database } from 'better-sqlite3';
 
-import type { AllowedAddress, AuthTokenDuration } from '../../../shared/model/domain/engine.model';
+import type { AllowedAddress, AllowedDestination, AuthTokenDuration } from '../../../shared/model/domain/engine.model';
 import { DEFAULT_TRANSFORMATION_SETTINGS } from '../../../shared/model/domain/engine.model';
 import type { LogLevel, LogRetention } from '../../../shared/model/domain/logs.model';
 import { DEFAULT_LOG_RETENTION } from '../../../shared/model/domain/logs.model';
@@ -134,7 +134,8 @@ const DEFAULT_ENGINE_SETTINGS: Omit<
     },
     username: null,
     password: null,
-    allowedAddresses: []
+    allowedAddresses: [],
+    allowedDestinations: []
   },
   logger: {
     console: {
@@ -208,7 +209,7 @@ export default class EngineRepository {
       'transformation_custom_transformer_memory, audit_retention_duration, metrics_retention_duration, oibus_version, ' +
       'oibus_launcher_version, proxy_enabled, proxy_port, proxy_https_enabled, proxy_https_certificate_id, ' +
       'forward_proxy_enabled, forward_proxy_url, forward_proxy_certificate_validation, forward_proxy_trusted_certificate_id, ' +
-      'forward_proxy_username, forward_proxy_password, proxy_username, proxy_password, proxy_allowed_addresses, ' +
+      'forward_proxy_username, forward_proxy_password, proxy_username, proxy_password, proxy_allowed_addresses, proxy_allowed_destinations, ' +
       'log_console_level, log_file_level, log_file_max_file_size, log_file_number_of_files, ' +
       'log_database_level, log_database_error_retention, log_database_info_retention, log_database_debug_retention, log_database_trace_retention, ' +
       'log_loki_level, log_loki_interval, log_loki_address, log_loki_username, log_loki_password, ' +
@@ -235,7 +236,7 @@ export default class EngineRepository {
       'audit_retention_duration = ?, metrics_retention_duration = ?, proxy_enabled = ?, proxy_port = ?, ' +
       'proxy_https_enabled = ?, proxy_https_certificate_id = ?, forward_proxy_enabled = ?, forward_proxy_url = ?, ' +
       'forward_proxy_certificate_validation = ?, forward_proxy_trusted_certificate_id = ?, forward_proxy_username = ?, forward_proxy_password = ?, proxy_username = ?, proxy_password = ?, ' +
-      'proxy_allowed_addresses = ?, ' +
+      'proxy_allowed_addresses = ?, proxy_allowed_destinations = ?, ' +
       'log_console_level = ?, ' +
       'log_file_level = ?, ' +
       'log_file_max_file_size = ?, ' +
@@ -286,6 +287,7 @@ export default class EngineRepository {
         command.proxyServer.username,
         command.proxyServer.password,
         JSON.stringify(command.proxyServer.allowedAddresses),
+        JSON.stringify(command.proxyServer.allowedDestinations),
         command.logger.console.level,
         command.logger.file.level,
         command.logger.file.maxFileSize,
@@ -359,7 +361,7 @@ export default class EngineRepository {
       `UPDATE ${ENGINES_TABLE} SET proxy_enabled = ?, proxy_port = ?, proxy_https_enabled = ?, proxy_https_certificate_id = ?, ` +
       `forward_proxy_enabled = ?, forward_proxy_url = ?, forward_proxy_certificate_validation = ?, forward_proxy_trusted_certificate_id = ?, ` +
       `forward_proxy_username = ?, forward_proxy_password = ?, ` +
-      `proxy_username = ?, proxy_password = ?, proxy_allowed_addresses = ?, ` +
+      `proxy_username = ?, proxy_password = ?, proxy_allowed_addresses = ?, proxy_allowed_destinations = ?, ` +
       `updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') ` +
       `WHERE rowid=(SELECT MIN(rowid) FROM ${ENGINES_TABLE});`;
     this.database
@@ -378,6 +380,7 @@ export default class EngineRepository {
         command.username,
         command.password,
         JSON.stringify(command.allowedAddresses),
+        JSON.stringify(command.allowedDestinations),
         updatedBy
       );
     this.recordSectionChanges(before, this.get(), updatedBy, ['engine_proxy_server']);
@@ -455,13 +458,13 @@ export default class EngineRepository {
       'transformation_large_file_size, transformation_max_concurrent_large_files, transformation_max_concurrent_custom_transformers, ' +
       'transformation_custom_transformer_memory, audit_retention_duration, metrics_retention_duration, proxy_enabled, proxy_port, proxy_https_enabled, proxy_https_certificate_id, ' +
       'forward_proxy_enabled, forward_proxy_url, forward_proxy_certificate_validation, forward_proxy_trusted_certificate_id, ' +
-      'forward_proxy_username, forward_proxy_password, proxy_username, proxy_password, proxy_allowed_addresses, ' +
+      'forward_proxy_username, forward_proxy_password, proxy_username, proxy_password, proxy_allowed_addresses, proxy_allowed_destinations, ' +
       'log_console_level, log_file_level, log_file_max_file_size, log_file_number_of_files, log_database_level, ' +
       'log_database_error_retention, log_database_info_retention, log_database_debug_retention, log_database_trace_retention, log_loki_level, log_loki_interval, log_loki_address, ' +
       'log_loki_username, log_loki_password, log_oia_level, log_oia_interval, ' +
       'log_syslog_level, log_syslog_host, log_syslog_port, log_syslog_protocol, ' +
       `created_by, updated_by, created_at, updated_at) ` +
-      `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
+      `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
     this.database
       .prepare(query)
       .run(
@@ -495,6 +498,7 @@ export default class EngineRepository {
         command.proxyServer.username,
         command.proxyServer.password,
         JSON.stringify(command.proxyServer.allowedAddresses),
+        JSON.stringify(command.proxyServer.allowedDestinations),
         command.logger.console.level,
         command.logger.file.level,
         command.logger.file.maxFileSize,
@@ -592,7 +596,8 @@ export default class EngineRepository {
         },
         username: (result.proxy_username as string) || null,
         password: (result.proxy_password as string) || null,
-        allowedAddresses: JSON.parse(result.proxy_allowed_addresses as string) as Array<AllowedAddress>
+        allowedAddresses: JSON.parse(result.proxy_allowed_addresses as string) as Array<AllowedAddress>,
+        allowedDestinations: JSON.parse(result.proxy_allowed_destinations as string) as Array<AllowedDestination>
       },
       createdBy: result.created_by as string,
       updatedBy: result.updated_by as string,

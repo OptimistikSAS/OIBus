@@ -28332,6 +28332,35 @@
 				"type": "object",
 				"additionalProperties": false
 			},
+			"AllowedDestination": {
+				"description": "A destination the proxy server of OIBus forwards requests to. The proxy server refuses the requests to any other\ndestination: with no destination, it refuses every request.",
+				"properties": {
+					"host": {
+						"type": "string",
+						"description": "The host requested by the client: a host name (`historian.plant.local`), every subdomain of a domain\n(`*.example.com`, which does not match `example.com` itself), an IPv4 or IPv6 address, a range of addresses in CIDR\nnotation, or `*` for every host. The loopback addresses (`localhost`, `127.0.0.0/8`, `::1`) only match an entry\nnaming them: neither `*`, a wildcard nor a range containing them does. Host names are compared without case.",
+						"example": "*.example.com"
+					},
+					"port": {
+						"type": "number",
+						"format": "double",
+						"nullable": true,
+						"description": "The port allowed on that host, or null for every port.",
+						"example": 443
+					},
+					"description": {
+						"type": "string",
+						"description": "What the destination is, or why it is allowed.",
+						"example": "OIAnalytics"
+					}
+				},
+				"required": [
+					"host",
+					"port",
+					"description"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
 			"LogRetention": {
 				"description": "How long the logs stored by OIBus (shown on the Monitoring page) are kept, in days, by level: the most verbose levels are\nusually kept the shortest.",
 				"properties": {
@@ -28485,6 +28514,13 @@
 					},
 					"proxyServer": {
 						"properties": {
+							"allowedDestinations": {
+								"items": {
+									"$ref": "#/components/schemas/AllowedDestination"
+								},
+								"type": "array",
+								"description": "The destinations the proxy server forwards requests to: it refuses the requests to any other one (403), and every\nrequest when there is none."
+							},
 							"allowedAddresses": {
 								"items": {
 									"$ref": "#/components/schemas/AllowedAddress"
@@ -28501,7 +28537,7 @@
 							"username": {
 								"type": "string",
 								"nullable": true,
-								"description": "The username clients must use to authenticate with this proxy server. Null means no authentication required.",
+								"description": "The username clients must use to authenticate with this proxy server. A proxy server cannot be enabled without\none: null only on a proxy server enabled without authentication before it was required, which accepts every client\nuntil its settings are saved again.",
 								"example": null
 							},
 							"forward": {
@@ -28570,6 +28606,7 @@
 							}
 						},
 						"required": [
+							"allowedDestinations",
 							"allowedAddresses",
 							"password",
 							"username",
@@ -28963,13 +29000,13 @@
 					"username": {
 						"type": "string",
 						"nullable": true,
-						"description": "The username for proxy server authentication.",
+						"description": "The username clients must use to authenticate with the proxy server, required to enable it.",
 						"example": null
 					},
 					"password": {
 						"type": "string",
 						"nullable": true,
-						"description": "The password for proxy server authentication.",
+						"description": "The password clients must use to authenticate with the proxy server, required to enable it when none is saved: left\nempty, the saved one is kept.",
 						"example": null
 					},
 					"forward": {
@@ -29025,6 +29062,13 @@
 						},
 						"type": "array",
 						"description": "The remote addresses allowed to use the proxy server. When omitted (callers predating this setting), the current ones\nare kept."
+					},
+					"allowedDestinations": {
+						"items": {
+							"$ref": "#/components/schemas/AllowedDestination"
+						},
+						"type": "array",
+						"description": "The destinations the proxy server forwards requests to, at least one to enable it. When omitted (callers predating\nthis setting), the current ones are kept."
 					}
 				},
 				"required": [

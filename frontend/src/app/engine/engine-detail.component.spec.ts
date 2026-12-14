@@ -138,7 +138,10 @@ describe('EngineDetailComponent', () => {
     await expect.element(tester.settingRows.nth(8)).toMatchTextContent('Content endpointsDisabled');
     await expect.element(tester.settingRows.nth(9)).toMatchTextContent('Proxy serverEnabled on port 8888');
     await expect.element(tester.settingRows.nth(10)).toMatchTextContent('ProtocolHTTP');
-    await expect.element(tester.settingRows).toHaveLength(11);
+    await expect.element(tester.settingRows.nth(11)).toMatchTextContent('Allowed destinations*.example.com:443');
+    await expect.element(tester.settingRows).toHaveLength(12);
+    await expect.element(tester.root.getByCss('#proxy-anonymous-warning')).not.toBeInTheDocument();
+    await expect.element(tester.root.getByCss('#proxy-every-destination-warning')).not.toBeInTheDocument();
     // the pages of the resources shared by the connectors, with their number
     await expect
       .element(tester.root.getByCss('#scan-mode-count'))
@@ -313,6 +316,47 @@ describe('EngineDetailComponent', () => {
     await expect.element(tester.settingRows.nth(9)).toMatchTextContent('Proxy serverDisabled');
     // the upstream proxy and the addresses allowed on a disabled proxy server are not displayed
     await expect.element(tester.settingRows).toHaveLength(10);
+  });
+
+  test('should warn about a proxy server without authentication, forwarding requests to every destination', async () => {
+    engineService.getEngineSettings.mockReturnValue(
+      of(
+        buildEngineSettings({
+          proxyServer: {
+            ...engineSettings.proxyServer,
+            username: null,
+            allowedDestinations: [
+              { host: '*', port: null, description: 'Every destination' },
+              { host: 'localhost', port: 8080, description: '' }
+            ]
+          }
+        })
+      )
+    );
+    const tester = new EngineDetailComponentTester();
+
+    await expect
+      .element(tester.root.getByCss('#proxy-anonymous-warning'))
+      .toHaveTextContent(
+        'The proxy server accepts clients without authentication. Set a username and a password: they are required to save its settings.'
+      );
+    await expect
+      .element(tester.root.getByCss('#proxy-every-destination-warning'))
+      .toHaveTextContent(
+        'The proxy server forwards requests to every destination (*): restrict its destinations to the hosts its clients need to reach.'
+      );
+    await expect.element(tester.root.getByCss('#proxy-allowed-destinations')).toHaveTextContent('*, localhost:8080');
+  });
+
+  test('should tell a proxy server without destination refuses every request', async () => {
+    engineService.getEngineSettings.mockReturnValue(
+      of(buildEngineSettings({ proxyServer: { ...engineSettings.proxyServer, allowedDestinations: [] } }))
+    );
+    const tester = new EngineDetailComponentTester();
+
+    await expect
+      .element(tester.root.getByCss('#proxy-allowed-destinations'))
+      .toHaveTextContent('No destination: the proxy server refuses every request.');
   });
 
   test('should display the certificate the proxy server serves HTTPS with', async () => {
