@@ -7,8 +7,9 @@ import packageInfo from '../../../package.json';
 
 ## Run the Container {#run-the-container}
 
-OIBus runs as the `nonroot` user of the image (uid and gid `65532`), which must own the data folder. On a Linux host,
-create it for that user before the first start:
+OIBus runs as the `nonroot` user of the image (uid and gid `65532`), which must own the data folder, unless the
+container is started with `--user 0` to run as root. On a Linux host, create the folder for that user before the first
+start:
 
 ```bash
 mkdir -p OIBusData && sudo chown 65532:65532 OIBusData
@@ -77,6 +78,9 @@ run for the same reason as above.
 
 ## Docker Compose {#docker-compose}
 
+Create the `./OIBusData` folder for the user `65532` first, as for `docker run` (Docker Compose would create it for
+root). With `user: '0'`, the container runs as root instead.
+
 <CodeBlock language="yaml">
   {`services:
   oibus:
@@ -139,16 +143,5 @@ With Docker Compose:
 docker compose pull
 docker compose up -d
 ```
-
-:::caution Data of an image running as root
-The images before OIBus 4.0 ran as root, and so did their files in the data folder. Give them once to the user of the
-new image, or keep running as root with `--user 0` (`user: '0'` with Docker Compose). See
-[Service Account](../advanced/oibus-security.md#service-account).
-
-```bash
-sudo chown -R 65532:65532 ./OIBusData
-```
-
-:::
 
 The `oibus.db` configuration database is upgraded automatically on first startup after an update.

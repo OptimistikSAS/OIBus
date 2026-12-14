@@ -80,9 +80,9 @@ sudo ./oibus-setup.sh [options]
 :::
 
 :::info 服务账户
-服务在其专属的系统用户下运行，该用户以 systemd 单元命名（`oibus`、`oibus-<名称>`），拥有数据文件夹和安装文件夹。
-再次运行脚本会将现有实例切换到该用户。请为该用户授予连接器在数据文件夹之外读取或写入的文件夹的访问权限，或传入
-`-user root` 以继续以 root 运行。参见[服务账户](../advanced/oibus-security.md#service-account)。
+服务在其专属的系统用户下运行，该用户以 systemd 单元命名（`oibus`、`oibus-<名称>`），拥有数据文件夹以及启动器更新的
+文件。请为该用户授予连接器在数据文件夹之外读取或写入的文件夹的访问权限，或传入 `-user root` 以 root 运行。参见
+[服务账户](../advanced/oibus-security.md#service-account)。
 :::
 
 ### 运行多个实例 {#running-multiple-instances}
