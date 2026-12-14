@@ -37,6 +37,8 @@ describe('SessionListComponent', () => {
   beforeEach(() => {
     userSessionService = createMock(UserSessionService);
     currentUserService = createMock(CurrentUserService);
+    // the times are shown in the timezone of the user, whatever the one of the machine running the tests
+    currentUserService.getTimezone.mockReturnValue('Europe/Paris');
     confirmationService = createMock(ConfirmationService);
     notificationService = createMock(NotificationService);
     userSessionService.list.mockReturnValue(of(testData.userSessions.list));
