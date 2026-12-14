@@ -16,8 +16,9 @@ set ADMIN_PASSWORD=
 set OIBUS_PORT=
 rem A new OIBus serves HTTPS by default, with a self-signed certificate it generates at its first start
 set "OIBUS_HTTPS=true"
-rem The service runs under its virtual account NT SERVICE\<service name> unless -account LocalSystem is given
-set "SERVICE_ACCOUNT=virtual"
+rem A new service runs under its virtual account NT SERVICE\<service name>, an existing one keeps its account, unless
+rem -account virtual or -account LocalSystem is given
+set "SERVICE_ACCOUNT="
 
 :PARSE_PARAMETERS
 if "%~1"=="" goto PARSE_PARAMETERS_DONE
@@ -106,6 +107,7 @@ echo ERROR: -https "%OIBUS_HTTPS%" must be true or false.
 exit /b 1
 :HTTPS_OK
 
+if "%SERVICE_ACCOUNT%"=="" goto ACCOUNT_OK
 if /I "%SERVICE_ACCOUNT%"=="virtual" goto ACCOUNT_OK
 if /I "%SERVICE_ACCOUNT%"=="LocalSystem" goto ACCOUNT_OK
 echo ERROR: -account "%SERVICE_ACCOUNT%" must be virtual or LocalSystem.
@@ -176,6 +178,18 @@ set JSON_FIELDS=%JSON_FIELDS%,"https":%OIBUS_HTTPS%
 (echo {%JSON_FIELDS%})> "%DATA_FOLDER_PATH%\oibus.init.json"
 :SKIP_INIT
 
+rem An existing instance keeps its account: its connectors may need files that only this account reaches. Read before
+rem the service is installed again (nssm install keeps the account of an existing service).
+if not "%SERVICE_ACCOUNT%"=="" goto ACCOUNT_CHOSEN
+set "SERVICE_ACCOUNT=virtual"
+set "CURRENT_ACCOUNT="
+for /f "tokens=2,*" %%A in ('reg query "HKLM\SYSTEM\CurrentControlSet\Services\%SERVICE_NAME%" /v ObjectName 2^>nul ^| findstr /i "ObjectName"') do set "CURRENT_ACCOUNT=%%B"
+if not defined CURRENT_ACCOUNT goto ACCOUNT_CHOSEN
+if /I "%CURRENT_ACCOUNT%"=="NT SERVICE\%SERVICE_NAME%" goto ACCOUNT_CHOSEN
+set "SERVICE_ACCOUNT=keep"
+echo "%SERVICE_NAME%" keeps running as %CURRENT_ACCOUNT%. To run it under its virtual account, run this script again with -account virtual.
+:ACCOUNT_CHOSEN
+
 echo Stopping %SERVICE_NAME% service...
 nssm.exe stop "%SERVICE_NAME%" >nul 2>&1
 
@@ -200,6 +214,7 @@ rem The service runs under its virtual account NT SERVICE\<service name>, which 
 rem launcher changes to install the updates: a flaw in OIBus does not give the rights of LocalSystem on the machine.
 rem -account LocalSystem keeps the service running as LocalSystem, for the connectors needing it (local OPC Classic
 rem servers allowing only SYSTEM and administrators).
+if /I "%SERVICE_ACCOUNT%"=="keep" goto KEEP_ACCOUNT
 if /I "%SERVICE_ACCOUNT%"=="LocalSystem" goto LOCAL_SYSTEM_ACCOUNT
 @echo Running "%SERVICE_NAME%" as NT SERVICE\%SERVICE_NAME%...
 sc.exe config "%SERVICE_NAME%" obj= "NT SERVICE\%SERVICE_NAME%" >> install.log
@@ -210,6 +225,15 @@ if ERRORLEVEL 1 (
 icacls "%ACL_DATA_FOLDER%" /grant "NT SERVICE\%SERVICE_NAME%:(OI)(CI)F" >nul
 if ERRORLEVEL 1 echo WARNING: Could not give NT SERVICE\%SERVICE_NAME% the data folder "%DATA_FOLDER_PATH%". Give it full control in its security properties.
 call :GRANT_UPDATE_RIGHTS
+goto ACCOUNT_DONE
+:KEEP_ACCOUNT
+rem A kept account other than LocalSystem must reach the data folder, even a new one restricted above (.\user is a local
+rem account, which icacls names COMPUTER\user)
+if /I "%CURRENT_ACCOUNT%"=="LocalSystem" goto ACCOUNT_DONE
+set "KEPT_ACCOUNT=%CURRENT_ACCOUNT%"
+if "%KEPT_ACCOUNT:~0,2%"==".\" set "KEPT_ACCOUNT=%COMPUTERNAME%\%KEPT_ACCOUNT:~2%"
+icacls "%ACL_DATA_FOLDER%" /grant "%KEPT_ACCOUNT%:(OI)(CI)F" >nul
+if ERRORLEVEL 1 echo WARNING: Could not give %KEPT_ACCOUNT% the data folder "%DATA_FOLDER_PATH%". Give it full control in its security properties.
 goto ACCOUNT_DONE
 :LOCAL_SYSTEM_ACCOUNT
 sc.exe config "%SERVICE_NAME%" obj= LocalSystem >> install.log

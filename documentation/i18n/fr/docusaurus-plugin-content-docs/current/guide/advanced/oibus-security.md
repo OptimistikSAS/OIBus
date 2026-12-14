@@ -69,15 +69,36 @@ Sauvegarder à la fois `oibus.db` et `crypto.db` ensemble est nécessaire pour o
 
 ### Compte de service {#service-account}
 
-OIBus s'exécute sous un compte qui lui est propre, qui ne possède que son dossier de données et ce que le launcher
-modifie dans son dossier d'installation pour installer les mises à jour. Une faille dans OIBus ne donne alors ni les
-droits d'un administrateur sur la machine, ni l'accès aux données d'une autre instance.
+Une nouvelle installation exécute OIBus sous un compte qui lui est propre, qui ne possède que son dossier de données et
+ce que le launcher modifie dans son dossier d'installation pour installer les mises à jour. Une faille dans OIBus ne
+donne alors ni les droits d'un administrateur sur la machine, ni l'accès aux données d'une autre instance.
 
-| Installation                        | Compte                                                                                                                                                                   | Pour s'exécuter en root ou LocalSystem                                                |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| Linux (`oibus-setup.sh`)            | Un utilisateur système nommé d'après l'unité systemd (`oibus`, `oibus-<nom>`), sans connexion ni dossier personnel, supprimé avec l'instance quand l'installeur l'a créé | `-user root`, ou `-user <compte>` pour un autre compte                                |
-| Windows (installeur, `install.bat`) | Le compte virtuel `NT SERVICE\<nom du service>`                                                                                                                          | Décocher **Run the service under its own virtual account**, ou `-account LocalSystem` |
-| Docker                              | L'utilisateur `nonroot` de l'image (uid et gid `65532`)                                                                                                                  | `--user 0`                                                                            |
+Une instance existante garde le compte sous lequel elle s'exécute (root, LocalSystem) quand elle est réinstallée ou mise
+à jour : ses connecteurs peuvent avoir besoin de fichiers que seul ce compte atteint. Elle ne passe à un compte qui lui
+est propre que sur demande.
+
+| Installation                        | Compte d'une nouvelle installation                                                                                                                                       | Pour y passer une instance existante                                               | Pour s'exécuter en root ou LocalSystem                                                |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Linux (`oibus-setup.sh`)            | Un utilisateur système nommé d'après l'unité systemd (`oibus`, `oibus-<nom>`), sans connexion ni dossier personnel, supprimé avec l'instance quand l'installeur l'a créé | `-user <nom de l'unité>` (`-user oibus`), ou `-user <compte>` pour un autre compte | `-user root`                                                                          |
+| Windows (installeur, `install.bat`) | Le compte virtuel `NT SERVICE\<nom du service>`                                                                                                                          | Répondre **Oui** quand l'installeur le demande, ou `-account virtual`              | Décocher **Run the service under its own virtual account**, ou `-account LocalSystem` |
+| Docker                              | L'utilisateur `nonroot` de l'image (uid et gid `65532`)                                                                                                                  | `-e OIBUS_RUN_AS_MIGRATE=true`                                                     | `-e OIBUS_RUN_AS=` (vide), ou `--user 0`                                              |
+
+Dans Docker, le conteneur démarre en root et le launcher passe au compte donné par `OIBUS_RUN_AS` (`uid` ou `uid:gid`,
+`65532:65532` dans l'image) avant de démarrer OIBus :
+
+- Un dossier de données sans `oibus.db` (un nouveau volume) est donné à ce compte.
+- Un dossier de données dont `oibus.db` appartient à ce compte est utilisé tel quel, et ce qu'OIBus y a écrit en root
+  (pendant que `OIBUS_RUN_AS` était vide, par exemple) est rendu au compte.
+- Un dossier de données dont `oibus.db` appartient à un autre compte (root) le garde : OIBus s'exécute en root et
+  indique dans ses journaux comment le passer. Avec `OIBUS_RUN_AS_MIGRATE=true`, le launcher le donne au compte et en
+  change.
+
+Les dossiers montés dans le dossier de données sont laissés tels quels.
+
+Un conteneur démarré avec `--user` s'exécute sous cet utilisateur, et le launcher ne change rien.
+
+La page **À propos** affiche le compte sous lequel OIBus s'exécute (**Compte d'exécution**), et OIBus l'envoie à
+OIAnalytics avec sa configuration.
 
 Le compte peut modifier les binaires que le launcher exécute, mais pas les scripts et programmes qu'un administrateur
 lance depuis le dossier d'installation (`go.sh`, `oibus-uninstall.sh`, `go.bat`, le désinstalleur). Sous Linux, il peut

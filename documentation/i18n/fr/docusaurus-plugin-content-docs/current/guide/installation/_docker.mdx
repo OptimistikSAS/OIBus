@@ -7,13 +7,16 @@ import packageInfo from '../../../../../../package.json';
 
 ## Lancer le conteneur {#run-the-container}
 
-OIBus s'exécute sous l'utilisateur `nonroot` de l'image (uid et gid `65532`), qui doit posséder le dossier de données,
-sauf si le conteneur est démarré avec `--user 0` pour s'exécuter en root. Sur un hôte Linux, créez le dossier pour cet
-utilisateur avant le premier démarrage :
+Le conteneur démarre en root, donne un nouveau dossier de données à l'utilisateur `nonroot` de l'image (uid et gid
+`65532`) et exécute OIBus sous cet utilisateur. Un dossier de données dont la configuration appartient à un autre compte
+(root) garde ce compte jusqu'à ce qu'il soit donné à `65532` (voir
+[Compte de service](../advanced/oibus-security.md#service-account)).
 
-```bash
-mkdir -p OIBusData && sudo chown 65532:65532 OIBusData
-```
+:::tip Kubernetes
+Un pod avec `runAsNonRoot: true` doit aussi indiquer l'utilisateur, puisque l'image démarre en root :
+`securityContext: { runAsUser: 65532, runAsGroup: 65532, fsGroup: 65532 }`. OIBus s'exécute alors sous cet utilisateur
+dès le démarrage.
+:::
 
 <CodeBlock language="bash">
   {`docker run -d \\
@@ -42,15 +45,22 @@ Définissez ces variables d'environnement sur le conteneur pour configurer le co
 et le nom du moteur avant qu'OIBus ne démarre pour la première fois — l'équivalent des indicateurs
 `-u`/`-p`/`-port`/`-n` utilisés par les installateurs Windows et Linux.
 
-| Variable               | Description                                                                                                                              | Défaut                            |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------- |
-| `ENGINE_NAME`          | Nom donné au moteur OIBus                                                                                                                  | omis (la valeur par défaut d'OIBus s'applique) |
-| `ADMIN_USERNAME`       | Nom d'utilisateur administrateur                                                                                                            | omis (la valeur par défaut d'OIBus s'applique) |
-| `ADMIN_PASSWORD`       | Mot de passe administrateur                                                                                                                 | omis (la valeur par défaut d'OIBus s'applique) |
-| `ADMIN_USERNAME_FILE`  | Chemin (à l'intérieur du conteneur) vers un fichier contenant le nom d'utilisateur administrateur — pour Docker Secrets ; prioritaire sur `ADMIN_USERNAME` s'il est défini | omis |
-| `ADMIN_PASSWORD_FILE`  | Chemin (à l'intérieur du conteneur) vers un fichier contenant le mot de passe administrateur — pour Docker Secrets ; prioritaire sur `ADMIN_PASSWORD` s'il est défini | omis |
-| `DEFAULT_PORT`         | Port sur lequel OIBus écoute à l'intérieur du conteneur                                                                                     | omis (la valeur par défaut d'OIBus s'applique) |
-| `DEFAULT_HTTPS`        | `false` pour servir l'interface web en HTTP, par exemple derrière un reverse proxy qui termine le TLS                                       | omis (HTTPS) |
+| Variable              | Description                                                                                                                                                                | Défaut                                         |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `ENGINE_NAME`         | Nom donné au moteur OIBus                                                                                                                                                  | omis (la valeur par défaut d'OIBus s'applique) |
+| `ADMIN_USERNAME`      | Nom d'utilisateur administrateur                                                                                                                                           | omis (la valeur par défaut d'OIBus s'applique) |
+| `ADMIN_PASSWORD`      | Mot de passe administrateur                                                                                                                                                | omis (la valeur par défaut d'OIBus s'applique) |
+| `ADMIN_USERNAME_FILE` | Chemin (à l'intérieur du conteneur) vers un fichier contenant le nom d'utilisateur administrateur — pour Docker Secrets ; prioritaire sur `ADMIN_USERNAME` s'il est défini | omis                                           |
+| `ADMIN_PASSWORD_FILE` | Chemin (à l'intérieur du conteneur) vers un fichier contenant le mot de passe administrateur — pour Docker Secrets ; prioritaire sur `ADMIN_PASSWORD` s'il est défini      | omis                                           |
+| `DEFAULT_PORT`        | Port sur lequel OIBus écoute à l'intérieur du conteneur                                                                                                                    | omis (la valeur par défaut d'OIBus s'applique) |
+| `DEFAULT_HTTPS`       | `false` pour servir l'interface web en HTTP, par exemple derrière un reverse proxy qui termine le TLS                                                                      | omis (HTTPS)                                   |
+
+Ces variables s'appliquent à chaque démarrage :
+
+| Variable               | Description                                                                                                                                                                                            | Défaut        |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
+| `OIBUS_RUN_AS`         | Compte qui exécute OIBus (`uid` ou `uid:gid`), auquel un nouveau dossier de données est donné ; vide pour s'exécuter en root (voir [Compte de service](../advanced/oibus-security.md#service-account)) | `65532:65532` |
+| `OIBUS_RUN_AS_MIGRATE` | `true` pour donner un dossier de données appartenant à un autre compte (root) au compte de `OIBUS_RUN_AS`, et s'exécuter sous ce compte                                                                | vide          |
 
 <CodeBlock language="bash">
   {`docker run -d \\
@@ -79,9 +89,6 @@ défini dès ce tout premier démarrage pour la même raison que ci-dessus.
 
 ## Docker Compose {#docker-compose}
 
-Créez d'abord le dossier `./OIBusData` pour l'utilisateur `65532`, comme pour `docker run` (Docker Compose le créerait
-pour root). Avec `user: '0'`, le conteneur s'exécute plutôt en root.
-
 <CodeBlock language="yaml">
   {`services:
   oibus:
@@ -105,10 +112,10 @@ pour root). Avec `user: '0'`, le conteneur s'exécute plutôt en root.
 
 ## Configuration des ports {#port-configuration}
 
-| Port       | Objectif                    | Comment l'exposer                               |
-| ---------- | ---------------------------- | ----------------------------------------------- |
-| `2223`     | Interface web d'OIBus        | `-p 2223:2223` (inclus par défaut ci-dessus)    |
-| _(personnalisé)_ | Serveur proxy d'OIBus  | Ajoutez `-p <HOST_PORT>:<CONTAINER_PORT>` au besoin |
+| Port             | Objectif              | Comment l'exposer                                   |
+| ---------------- | --------------------- | --------------------------------------------------- |
+| `2223`           | Interface web d'OIBus | `-p 2223:2223` (inclus par défaut ci-dessus)        |
+| _(personnalisé)_ | Serveur proxy d'OIBus | Ajoutez `-p <HOST_PORT>:<CONTAINER_PORT>` au besoin |
 
 Pour exposer le port du serveur proxy (par exemple `9000`) en plus de l'interface web :
 

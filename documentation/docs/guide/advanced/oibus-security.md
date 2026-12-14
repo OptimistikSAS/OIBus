@@ -70,15 +70,34 @@ Backing up both `oibus.db` and `crypto.db` together is necessary for a complete,
 
 ### Service Account {#service-account}
 
-OIBus runs under an account of its own, which only owns its data folder and what the launcher changes in its
-installation folder to install the updates. A flaw in OIBus then gives neither the rights of an administrator on the
-host, nor access to the data of another instance.
+A new installation runs OIBus under an account of its own, which only owns its data folder and what the launcher
+changes in its installation folder to install the updates. A flaw in OIBus then gives neither the rights of an
+administrator on the host, nor access to the data of another instance.
 
-| Installation                       | Account                                                                                                                                               | To run as root or LocalSystem                                                        |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Linux (`oibus-setup.sh`)           | A system user named after the systemd unit (`oibus`, `oibus-<name>`), without login nor home, removed with the instance when the installer created it | `-user root`, or `-user <account>` for another account                               |
-| Windows (installer, `install.bat`) | The virtual account `NT SERVICE\<service name>`                                                                                                       | Uncheck **Run the service under its own virtual account**, or `-account LocalSystem` |
-| Docker                             | The `nonroot` user of the image (uid and gid `65532`)                                                                                                 | `--user 0`                                                                           |
+An existing instance keeps the account it runs under (root, LocalSystem) when it is installed again or updated: its
+connectors may need files that only this account reaches. It moves to an account of its own only when asked.
+
+| Installation                       | Account of a new installation                                                                                                                         | To move an existing instance to it                                            | To run as root or LocalSystem                                                        |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Linux (`oibus-setup.sh`)           | A system user named after the systemd unit (`oibus`, `oibus-<name>`), without login nor home, removed with the instance when the installer created it | `-user <unit name>` (`-user oibus`), or `-user <account>` for another account | `-user root`                                                                         |
+| Windows (installer, `install.bat`) | The virtual account `NT SERVICE\<service name>`                                                                                                       | Answer **Yes** when the installer asks, or `-account virtual`                 | Uncheck **Run the service under its own virtual account**, or `-account LocalSystem` |
+| Docker                             | The `nonroot` user of the image (uid and gid `65532`)                                                                                                 | `-e OIBUS_RUN_AS_MIGRATE=true`                                                | `-e OIBUS_RUN_AS=` (empty), or `--user 0`                                            |
+
+In Docker, the container starts as root and the launcher switches to the account given by `OIBUS_RUN_AS` (`uid` or
+`uid:gid`, `65532:65532` in the image) before starting OIBus:
+
+- A data folder without `oibus.db` (a new volume) is given to this account.
+- A data folder whose `oibus.db` belongs to this account is used as it is, and what OIBus wrote in it as root (while
+  `OIBUS_RUN_AS` was empty, for instance) is given back to the account.
+- A data folder whose `oibus.db` belongs to another account (root) keeps it: OIBus runs as root and logs how to move
+  it. With `OIBUS_RUN_AS_MIGRATE=true`, the launcher gives it to the account and switches.
+
+Folders mounted inside the data folder are left as they are.
+
+A container started with `--user` runs as that user, and the launcher changes nothing.
+
+The **About** page shows the account OIBus runs under (**Running user**), and OIBus sends it to OIAnalytics with its
+configuration.
 
 The account can change the binaries the launcher runs, but not the scripts and programs an administrator runs from
 the installation folder (`go.sh`, `oibus-uninstall.sh`, `go.bat`, the uninstaller). On Linux, it can still listen on

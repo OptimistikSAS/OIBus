@@ -7,12 +7,13 @@ import packageInfo from '../../../../../../package.json';
 
 ## 运行容器 {#run-the-container}
 
-OIBus 以镜像的 `nonroot` 用户（uid 和 gid 为 `65532`）运行，该用户必须拥有数据文件夹，除非使用 `--user 0` 启动容器以
-root 运行。在 Linux 主机上，请在首次启动前为该用户创建该文件夹：
+容器以 root 启动，将新的数据文件夹交给镜像的 `nonroot` 用户（uid 和 gid 为 `65532`），并以该用户运行 OIBus。配置属于其他
+账户（root）的数据文件夹会保留该账户，直到将其交给 `65532`（参见[服务账户](../advanced/oibus-security.md#service-account)）。
 
-```bash
-mkdir -p OIBusData && sudo chown 65532:65532 OIBusData
-```
+:::tip Kubernetes
+由于镜像以 root 启动，设置了 `runAsNonRoot: true` 的 Pod 还必须指定用户：
+`securityContext: { runAsUser: 65532, runAsGroup: 65532, fsGroup: 65532 }`。OIBus 随后从启动起即以该用户运行。
+:::
 
 <CodeBlock language="bash">
   {`docker run -d \\
@@ -37,15 +38,22 @@ mkdir -p OIBusData && sudo chown 65532:65532 OIBusData
 
 在 OIBus 首次启动前，在容器上设置以下环境变量以配置管理员账户、端口和引擎名称——相当于 Windows 和 Linux 安装程序所使用的 `-u`/`-p`/`-port`/`-n` 参数。
 
-| 变量              | 说明                                                                                                                          | 默认值                         |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------- |
-| `ENGINE_NAME`         | 赋予 OIBus 引擎的名称                                                                                                       | 省略（应用 OIBus 默认值） |
-| `ADMIN_USERNAME`      | 管理员用户名                                                                                                                       | 省略（应用 OIBus 默认值） |
-| `ADMIN_PASSWORD`      | 管理员密码                                                                                                                       | 省略（应用 OIBus 默认值） |
-| `ADMIN_USERNAME_FILE` | 容器内保存管理员用户名的文件路径——用于 Docker Secrets；设置后优先于 `ADMIN_USERNAME` | 省略                         |
-| `ADMIN_PASSWORD_FILE` | 容器内保存管理员密码的文件路径——用于 Docker Secrets；设置后优先于 `ADMIN_PASSWORD` | 省略                         |
-| `DEFAULT_PORT`        | OIBus 在容器内监听的端口                                                                                                           | 省略（应用 OIBus 默认值） |
-| `DEFAULT_HTTPS`       | 设为 `false` 时通过 HTTP 提供 Web 界面，例如位于终止 TLS 的反向代理之后                                                              | 省略（HTTPS） |
+| 变量                  | 说明                                                                                 | 默认值                    |
+| --------------------- | ------------------------------------------------------------------------------------ | ------------------------- |
+| `ENGINE_NAME`         | 赋予 OIBus 引擎的名称                                                                | 省略（应用 OIBus 默认值） |
+| `ADMIN_USERNAME`      | 管理员用户名                                                                         | 省略（应用 OIBus 默认值） |
+| `ADMIN_PASSWORD`      | 管理员密码                                                                           | 省略（应用 OIBus 默认值） |
+| `ADMIN_USERNAME_FILE` | 容器内保存管理员用户名的文件路径——用于 Docker Secrets；设置后优先于 `ADMIN_USERNAME` | 省略                      |
+| `ADMIN_PASSWORD_FILE` | 容器内保存管理员密码的文件路径——用于 Docker Secrets；设置后优先于 `ADMIN_PASSWORD`   | 省略                      |
+| `DEFAULT_PORT`        | OIBus 在容器内监听的端口                                                             | 省略（应用 OIBus 默认值） |
+| `DEFAULT_HTTPS`       | 设为 `false` 时通过 HTTP 提供 Web 界面，例如位于终止 TLS 的反向代理之后              | 省略（HTTPS）             |
+
+以下变量在每次启动时生效：
+
+| 变量                   | 说明                                                                                                                                                     | 默认值        |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `OIBUS_RUN_AS`         | 运行 OIBus 的账户（`uid` 或 `uid:gid`），新的数据文件夹会交给该账户；为空时以 root 运行（参见[服务账户](../advanced/oibus-security.md#service-account)） | `65532:65532` |
+| `OIBUS_RUN_AS_MIGRATE` | 设为 `true` 时，将属于其他账户（root）的数据文件夹交给 `OIBUS_RUN_AS` 的账户，并以该账户运行                                                             | 空            |
 
 <CodeBlock language="bash">
   {`docker run -d \\
@@ -68,9 +76,6 @@ mkdir -p OIBusData && sudo chown 65532:65532 OIBusData
 :::
 
 ## Docker Compose {#docker-compose}
-
-请先像 `docker run` 一样为用户 `65532` 创建 `./OIBusData` 文件夹（否则 Docker Compose 会以 root 身份创建它）。使用
-`user: '0'` 时，容器改为以 root 运行。
 
 <CodeBlock language="yaml">
   {`services:
@@ -95,10 +100,10 @@ mkdir -p OIBusData && sudo chown 65532:65532 OIBusData
 
 ## 端口配置 {#port-configuration}
 
-| 端口       | 用途             | 如何暴露                                   |
-| ---------- | ------------------- | ----------------------------------------------- |
-| `2223`     | OIBus Web 界面 | `-p 2223:2223`（默认已包含，见上文）      |
-| _（自定义）_ | OIBus 代理服务器  | 按需添加 `-p <HOST_PORT>:<CONTAINER_PORT>` |
+| 端口         | 用途             | 如何暴露                                   |
+| ------------ | ---------------- | ------------------------------------------ |
+| `2223`       | OIBus Web 界面   | `-p 2223:2223`（默认已包含，见上文）       |
+| _（自定义）_ | OIBus 代理服务器 | 按需添加 `-p <HOST_PORT>:<CONTAINER_PORT>` |
 
 要在暴露 Web 界面的同时暴露代理服务器端口（例如 `9000`）：
 

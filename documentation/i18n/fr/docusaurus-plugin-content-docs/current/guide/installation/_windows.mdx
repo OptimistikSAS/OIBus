@@ -45,8 +45,10 @@ import TabItem from '@theme/TabItem';
     par défaut (`OIBus`) pour une installation unique, ou donnez-lui un nom unique (lettres, chiffres, espaces,
     points, tirets et underscores uniquement) pour exécuter plusieurs instances OIBus côte à côte sur la même
     machine. Le **Répertoire de données** est l'endroit où sa configuration, son cache et ses journaux sont
-    stockés. Le service s'exécute sous son propre compte virtuel, `NT SERVICE\<nom du service>`, sauf si vous
-    décochez **Run the service under its own virtual account** pour l'exécuter en LocalSystem (voir
+    stockés. Un nouveau service s'exécute sous son propre compte virtuel, `NT SERVICE\<nom du service>`, sauf si vous
+    décochez **Run the service under its own virtual account** pour l'exécuter en LocalSystem. Quand le service existe et
+    s'exécute sous un autre compte, l'installeur demande s'il faut le passer à son compte virtuel, et garde son compte
+    sinon, comme le fait une installation silencieuse (voir
     [Compte de service](../advanced/oibus-security.md#service-account)) :
     <div style={{ textAlign: 'center' }}>
       ![Chemin du dossier de données de l'installateur](@site/static/img/guide/installation/win_installer/3.png)
@@ -190,7 +192,7 @@ import TabItem from '@theme/TabItem';
     | `-p` | Mot de passe administrateur écrit dans `oibus.init.json` lors de la première installation | omis (la valeur par défaut d'OIBus s'applique) |
     | `-port` | Port sur lequel OIBus écoute, écrit dans `oibus.init.json` lors de la première installation | omis (la valeur par défaut d'OIBus s'applique) |
     | `-https` | `true` pour servir l'interface web en HTTPS, `false` en HTTP, écrit dans `oibus.init.json` lors de la première installation | `true` |
-    | `-account` | `virtual` pour exécuter le service sous son compte virtuel `NT SERVICE\<nom du service>`, `LocalSystem` pour l'exécuter en LocalSystem (voir [Compte de service](../advanced/oibus-security.md#service-account)) | `virtual` |
+    | `-account` | `virtual` pour exécuter le service sous son compte virtuel `NT SERVICE\<nom du service>`, `LocalSystem` pour l'exécuter en LocalSystem (voir [Compte de service](../advanced/oibus-security.md#service-account)) | `virtual` pour un nouveau service, le compte actuel d'un service existant |
 
     :::info
     `-u`, `-p`, `-port` et `-https` ne sont utilisés que lorsque `oibus.db` n'existe pas encore (c'est-à-dire lors
