@@ -102,6 +102,32 @@ describe('SouthDetailComponent', () => {
     expect(fixture.componentInstance.connectorMetrics()).toEqual(testData.south.metrics);
   });
 
+  test('should warn about an item of a group not synchronized with it for a connector with history', async () => {
+    const groupA = buildGroup('group1', 'GroupA', scanModes[0]);
+    const unsyncedItem = { ...southConnector.items[0], group: groupA, syncWithGroup: false };
+    southConnectorService.findById.mockReturnValue(of({ ...southConnector, groups: [groupA], items: [unsyncedItem] } as any));
+
+    const fixture = TestBed.createComponent(SouthDetailComponent);
+    fixture.detectChanges();
+
+    const root = page.elementLocator(fixture.nativeElement);
+    await expect.element(root.getByCss('td .fa-warning')).toBeInTheDocument();
+  });
+
+  test('should not warn about an item of a group not synchronized with it for a connector without history', async () => {
+    const groupA = buildGroup('group1', 'GroupA', scanModes[0]);
+    const unsyncedItem = { ...southConnector.items[0], group: groupA, syncWithGroup: false };
+    southConnectorService.findById.mockReturnValue(of({ ...southConnector, groups: [groupA], items: [unsyncedItem] } as any));
+    southConnectorService.getSouthManifest.mockReturnValue(of({ ...manifest, modes: { ...manifest.modes, history: false } }));
+
+    const fixture = TestBed.createComponent(SouthDetailComponent);
+    fixture.detectChanges();
+
+    const root = page.elementLocator(fixture.nativeElement);
+    await expect.element(root.getByRole('cell', { name: 'GroupA' })).toBeInTheDocument();
+    await expect.element(root.getByCss('td .fa-warning')).not.toBeInTheDocument();
+  });
+
   test('should toggle connector on', () => {
     const fixture = TestBed.createComponent(SouthDetailComponent);
     fixture.detectChanges();
