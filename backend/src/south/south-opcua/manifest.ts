@@ -182,19 +182,7 @@ const manifest: SouthConnectorManifest = {
         key: 'securityPolicy',
         translationKey: 'configuration.oibus.manifest.south.opcua.security-policy',
         defaultValue: 'none',
-        selectableValues: [
-          'none',
-          'basic128',
-          'basic192',
-          'basic256',
-          'basic128-rsa15',
-          'basic192-rsa15',
-          'basic256-rsa15',
-          'basic256-sha256',
-          'aes128-sha256-rsa-oaep',
-          'pub-sub-aes-128-ctr',
-          'pub-sub-aes-256-ctr'
-        ],
+        selectableValues: ['none', 'basic256', 'basic128-rsa15', 'basic256-sha256', 'aes128-sha256-rsa-oaep', 'aes256-sha256-rsa-pss'],
         validators: [
           {
             type: 'REQUIRED',
