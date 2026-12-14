@@ -23,7 +23,9 @@ RUN curl -fsSL --retry 5 -o oibus.zip "https://github.com/OptimistikSAS/OIBus/re
     && unzip -q oibus.zip -d OIBus \
     # The installer scripts are for Linux hosts, not for a container
     && rm -f OIBus/oibus-setup.sh OIBus/oibus-uninstall.sh \
-    && mkdir OIBus/OIBusData
+    # The data folder is copied apart, to belong to the user running OIBus: COPY gives its owner to what a folder
+    # holds, not to the folder itself
+    && mkdir -p data/OIBusData
 
 # ── Runtime image ────────────────────────────────────────────────────────────────────────────────────
 # OIBus binaries embed Node.js and load native modules linked against glibc and libstdc++: the distroless
@@ -32,6 +34,11 @@ FROM gcr.io/distroless/cc-debian13@sha256:d3060f1f46d2e4b2e11b5dfc1244df4402ec9f
 
 WORKDIR /app/OIBus
 COPY --link --from=fetch /fetch/OIBus ./
+# OIBus runs as the "nonroot" user of the distroless image (uid and gid 65532), which only owns the data folder: the
+# binaries stay root's and read-only (the updates of a container come with a new image, never from OIAnalytics). A
+# volume or folder mounted on the data folder must belong to 65532 (chown -R 65532:65532 on the host, once for the
+# data of an image running as root), or the container be started with --user 0 to keep running as root.
+COPY --link --from=fetch --chown=65532:65532 /fetch/data/ ./
 
 # Expose port 2223 for OIBus
 EXPOSE 2223
@@ -49,6 +56,9 @@ ENV DEFAULT_HTTPS=""
 # The launcher runs as PID 1 and only stops OIBus gracefully on SIGINT: with the default SIGTERM, `docker stop`
 # would wait for its timeout and kill OIBus without letting it flush its caches
 STOPSIGNAL SIGINT
+
+# A numeric user, so that Kubernetes can check runAsNonRoot
+USER 65532:65532
 
 # Start OIBus
 CMD ["./oibus-launcher", "--config", "./OIBusData", "--ignoreIpFilters", "true", "--ignoreRemoteUpdate", "true"]

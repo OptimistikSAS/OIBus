@@ -68,22 +68,46 @@ OIBus uses five SQLite databases:
 
 Backing up both `oibus.db` and `crypto.db` together is necessary for a complete, restorable snapshot.
 
+### Service Account {#service-account}
+
+OIBus runs under an account of its own, which only owns its data folder and its installation folder (where the launcher
+installs the updates). A flaw in OIBus then gives neither the rights of an administrator on the host, nor access to the
+data of another instance.
+
+| Installation                       | Account                                                                                                       | To keep running as before                                                            |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Linux (`oibus-setup.sh`)           | A system user named after the systemd unit (`oibus`, `oibus-<name>`), without login nor home, removed with it | `-user root`, or `-user <account>` for another account                               |
+| Windows (installer, `install.bat`) | The virtual account `NT SERVICE\<service name>`                                                               | Uncheck **Run the service under its own virtual account**, or `-account LocalSystem` |
+| Docker                             | The `nonroot` user of the image (uid and gid `65532`)                                                         | `--user 0`                                                                           |
+
+Running the installer again moves an existing instance to its account and gives it the data folder. On Linux, the
+systemd service also keeps the system folders read-only and `/tmp` private, and can still listen on ports below 1024.
+
+The account must reach what the connectors read or write outside the data folder:
+
+- The folders of the Folder Scanner South connector and of the File Writer North connector, and the network shares. On
+  Windows, a virtual account reaches the network as the computer account (`DOMAIN\MACHINE$`), as LocalSystem does.
+- On Windows, a local OPC Classic server whose DCOM permissions only allow `SYSTEM` and the administrators: grant the
+  virtual account access in `dcomcnfg`, or keep running as LocalSystem.
+
 ### File Permissions {#file-permissions}
 
 The data folder holds the configuration (password hashes, encrypted secrets), the key of the secrets and the private
-key of OIBus. Its access is restricted to the account running OIBus when it is created, and then left to the
+key of OIBus. The installers restrict its access to the account running OIBus, and otherwise leave it to the
 administrator, who may change it (for instance to let a backup agent read it):
 
-- The installers create a new data folder for that account only: mode `700` on Linux, and on Windows an access
-  control list granting full control to the OIBus service (`SYSTEM`) and the administrators only, without the
-  permissions inherited from its parent folder. An existing data folder is left as it is.
+- On Linux, the installer gives the data folder, new or existing, to the [account of the service](#service-account), with
+  mode `700`.
+- On Windows, the installers create a new data folder with an access control list granting full control to `SYSTEM`,
+  the administrators and the virtual account of the service only, without the permissions inherited from its parent
+  folder. To an existing data folder, they only add the virtual account.
 - On Linux and macOS, OIBus creates `oibus.db` and `crypto.db` for its user only (mode `600`). The upgrade to OIBus 4.0
   restricts those created before once.
 
 On Windows, restrict an existing data folder the same way from an administrator command prompt:
 
 ```bat
-icacls "C:\OIBusData" /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F"
+icacls "C:\OIBusData" /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" "NT SERVICE\OIBus:(OI)(CI)F"
 ```
 
 Running OIBus interactively (`go.bat`) then requires an administrator command prompt.

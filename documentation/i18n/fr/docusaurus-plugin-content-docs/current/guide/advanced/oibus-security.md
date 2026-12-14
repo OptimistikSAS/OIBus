@@ -67,22 +67,47 @@ OIBus utilise cinq bases de données SQLite :
 
 Sauvegarder à la fois `oibus.db` et `crypto.db` ensemble est nécessaire pour obtenir un instantané complet et restaurable.
 
+### Compte de service {#service-account}
+
+OIBus s'exécute sous un compte qui lui est propre, qui ne possède que son dossier de données et son dossier
+d'installation (où le launcher installe les mises à jour). Une faille dans OIBus ne donne alors ni les droits d'un
+administrateur sur la machine, ni l'accès aux données d'une autre instance.
+
+| Installation                        | Compte                                                                                                                                 | Pour continuer comme avant                                                            |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Linux (`oibus-setup.sh`)            | Un utilisateur système nommé d'après l'unité systemd (`oibus`, `oibus-<nom>`), sans connexion ni dossier personnel, supprimé avec elle | `-user root`, ou `-user <compte>` pour un autre compte                                |
+| Windows (installeur, `install.bat`) | Le compte virtuel `NT SERVICE\<nom du service>`                                                                                        | Décocher **Run the service under its own virtual account**, ou `-account LocalSystem` |
+| Docker                              | L'utilisateur `nonroot` de l'image (uid et gid `65532`)                                                                                | `--user 0`                                                                            |
+
+Relancer l'installeur passe une instance existante sur son compte et lui donne le dossier de données. Sous Linux, le
+service systemd garde aussi les dossiers système en lecture seule et `/tmp` privé, et peut toujours écouter sur les
+ports inférieurs à 1024.
+
+Le compte doit atteindre ce que les connecteurs lisent ou écrivent en dehors du dossier de données :
+
+- Les dossiers du connecteur South Folder Scanner et du connecteur North File Writer, et les partages réseau. Sous
+  Windows, un compte virtuel accède au réseau en tant que compte ordinateur (`DOMAINE\MACHINE$`), comme LocalSystem.
+- Sous Windows, un serveur OPC Classic local dont les permissions DCOM n'autorisent que `SYSTEM` et les administrateurs :
+  donnez-en l'accès au compte virtuel dans `dcomcnfg`, ou restez sur LocalSystem.
+
 ### Permissions des fichiers {#file-permissions}
 
 Le dossier de données contient la configuration (hash des mots de passe, secrets chiffrés), la clé des secrets et la clé
-privée d'OIBus. Son accès est restreint au compte qui exécute OIBus à sa création, puis laissé à l'administrateur, qui
-peut le modifier (par exemple pour qu'un agent de sauvegarde puisse le lire) :
+privée d'OIBus. Les installeurs en restreignent l'accès au compte qui exécute OIBus, et le laissent sinon à
+l'administrateur, qui peut le modifier (par exemple pour qu'un agent de sauvegarde puisse le lire) :
 
-- Les installeurs créent un nouveau dossier de données pour ce seul compte : mode `700` sous Linux, et sous Windows une
-  liste de contrôle d'accès donnant le contrôle total au service OIBus (`SYSTEM`) et aux administrateurs uniquement,
-  sans les permissions héritées de son dossier parent. Un dossier de données existant est laissé tel quel.
+- Sous Linux, l'installeur donne le dossier de données, nouveau ou existant, au [compte du service](#service-account),
+  avec le mode `700`.
+- Sous Windows, les installeurs créent un nouveau dossier de données avec une liste de contrôle d'accès donnant le
+  contrôle total à `SYSTEM`, aux administrateurs et au compte virtuel du service uniquement, sans les permissions
+  héritées de son dossier parent. À un dossier de données existant, ils ajoutent seulement le compte virtuel.
 - Sous Linux et macOS, OIBus crée `oibus.db` et `crypto.db` pour son seul utilisateur (mode `600`). La mise à jour vers
   OIBus 4.0 restreint une fois ceux créés auparavant.
 
 Sous Windows, restreignez de la même façon un dossier de données existant depuis une invite de commandes administrateur :
 
 ```bat
-icacls "C:\OIBusData" /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F"
+icacls "C:\OIBusData" /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" "NT SERVICE\OIBus:(OI)(CI)F"
 ```
 
 Exécuter OIBus de manière interactive (`go.bat`) nécessite alors une invite de commandes administrateur.

@@ -114,6 +114,7 @@ var
   ConfigPage: TWizardPage;
   ServiceNameEdit: TNewEdit;
   DataDirEdit: TNewEdit;
+  VirtualAccountCheckBox: TNewCheckBox;
 
   AdminPage: TWizardPage;
   AdminUsernameEdit: TNewEdit;
@@ -128,6 +129,7 @@ var
   FinalAdminPassword: String;
   FinalPort: String;
   FinalHttps: Boolean;
+  FinalVirtualAccount: Boolean;
 
   // Other services sharing this (legacy) install folder that were running before the files
   // were replaced: they had to be stopped too, and are restarted once Setup is done.
@@ -503,7 +505,7 @@ end;
 
 procedure InitializeWizard();
 var
-  lblService, lblData, lblAdminUser, lblAdminPass, lblPort: TNewStaticText;
+  lblService, lblData, lblAccount, lblAdminUser, lblAdminPass, lblPort: TNewStaticText;
   btnBrowse: TButton;
 begin
   // Create the Custom Page. Anchored right after the License page (i.e. BEFORE the native
@@ -549,6 +551,28 @@ begin
   DataDirEdit.Top := btnBrowse.Top;
   DataDirEdit.Left := 0;
   DataDirEdit.Width := ConfigPage.SurfaceWidth - btnBrowse.Width - ScaleX(10);
+
+  // 3. Service account, asked on upgrades too: an existing service is moved to its virtual account as well
+  VirtualAccountCheckBox := TNewCheckBox.Create(ConfigPage);
+  VirtualAccountCheckBox.Parent := ConfigPage.Surface;
+  VirtualAccountCheckBox.Caption := 'Run the service under its own virtual account (recommended)';
+  VirtualAccountCheckBox.Checked := True;
+  VirtualAccountCheckBox.Top := DataDirEdit.Top + DataDirEdit.Height + ScaleY(20);
+  VirtualAccountCheckBox.Left := 0;
+  VirtualAccountCheckBox.Width := ConfigPage.SurfaceWidth;
+  FinalVirtualAccount := True;
+
+  lblAccount := TNewStaticText.Create(ConfigPage);
+  lblAccount.Parent := ConfigPage.Surface;
+  lblAccount.Caption := 'NT SERVICE\<service name> only gets the data directory and the installation folder. Uncheck it to ' +
+    'run the service as LocalSystem, for the connectors needing it (local OPC Classic servers allowing only SYSTEM and ' +
+    'the administrators).';
+  lblAccount.WordWrap := True;
+  lblAccount.AutoSize := False;
+  lblAccount.Top := VirtualAccountCheckBox.Top + VirtualAccountCheckBox.Height + ScaleY(4);
+  lblAccount.Left := ScaleX(16);
+  lblAccount.Width := ConfigPage.SurfaceWidth - ScaleX(16);
+  lblAccount.Height := ScaleY(42);
 
   // Create Admin Credentials Page
   AdminPage := CreateCustomPage(ConfigPage.ID, 'Admin Credentials', 'Set the initial admin username, password, port and protocol');
@@ -673,6 +697,7 @@ begin
     // 1. Capture values, forgetting what was found for a data directory chosen before going Back
     FinalServiceName := ServiceNameEdit.Text;
     FinalDataDir := DataDirEdit.Text;
+    FinalVirtualAccount := VirtualAccountCheckBox.Checked;
     ConfExists := False;
     OverwriteConfig := False;
 
@@ -797,6 +822,10 @@ begin
   S := S + 'Service Configuration:' + NewLine;
   S := S + Space + 'Service Name: ' + FinalServiceName + NewLine;
   S := S + Space + 'Data Directory: ' + FinalDataDir + NewLine;
+  if FinalVirtualAccount then
+    S := S + Space + 'Service Account: NT SERVICE\' + FinalServiceName + NewLine
+  else
+    S := S + Space + 'Service Account: LocalSystem' + NewLine;
   S := S + Space + 'Admin Username: ' + FinalAdminUsername + NewLine;
   S := S + Space + 'Port: ' + FinalPort + NewLine;
   if FinalHttps then
@@ -805,6 +834,27 @@ begin
     S := S + Space + 'Protocol: HTTP' + NewLine;
 
   Result := S;
+end;
+
+// Runs the service under its virtual account NT SERVICE\<service name>, which only gets the data directory and the
+// installation folder (where the launcher installs the updates): a flaw in OIBus does not give the rights of
+// LocalSystem on the machine. An existing service is moved to it too. Unchecked, the service runs as LocalSystem.
+function ConfigureServiceAccount(const AppDir: String): Boolean;
+var
+  Account, ErrorMsg: String;
+begin
+  if not FinalVirtualAccount then
+  begin
+    Result := ExecCmd('sc.exe', 'config "' + FinalServiceName + '" obj= LocalSystem', AppDir);
+    Exit;
+  end;
+  Account := 'NT SERVICE\' + FinalServiceName;
+  Result := ExecCmd('sc.exe', 'config "' + FinalServiceName + '" obj= "' + Account + '"', AppDir);
+  if not Result then Exit;
+  if not RunCmd('icacls.exe', '"' + RemoveBackslashUnlessRoot(FinalDataDir) + '" /grant "' + Account + ':(OI)(CI)F"', '', ErrorMsg) then
+    SuppressibleMsgBox('Warning: ' + Account + ' could not be given the data directory "' + FinalDataDir + '" (' + ErrorMsg + '). Give it full control in its security properties.', mbError, MB_OK, IDOK);
+  if not RunCmd('icacls.exe', '"' + RemoveBackslashUnlessRoot(AppDir) + '" /grant "' + Account + ':(OI)(CI)M"', '', ErrorMsg) then
+    SuppressibleMsgBox('Warning: ' + Account + ' could not be given the installation folder "' + AppDir + '" (' + ErrorMsg + '). Give it the modify permission in its security properties.', mbError, MB_OK, IDOK);
 end;
 
 function InstallProgram(): Boolean;
@@ -835,6 +885,7 @@ begin
   if not ExecCmd(NssmPath, 'set "' + FinalServiceName + '" AppDirectory "' + AppDir + '"', AppDir) then Exit;
 
   ExecCmd(NssmPath, 'set "' + FinalServiceName + '" AppNoConsole 1', AppDir);
+  if not ConfigureServiceAccount(AppDir) then Exit;
 
   // 3. Start Service. The nssm exit code is not trusted (see WaitForServiceRunning): only
   // the actual service state decides whether to warn.
@@ -888,9 +939,10 @@ begin
     Result := True;
 end;
 
-// Restricts a new data directory to the OIBus service (LocalSystem) and the administrators: it holds the
-// configuration, the key of the secrets and the private key of OIBus. The inherited permissions (such as the read
-// access of the users) are removed. Well-known SIDs, so that it also works on a localized Windows.
+// Restricts a new data directory to LocalSystem and the administrators: it holds the configuration, the key of the
+// secrets and the private key of OIBus. The inherited permissions (such as the read access of the users) are removed.
+// Well-known SIDs, so that it also works on a localized Windows. The virtual account of the service is added once the
+// service exists (ConfigureServiceAccount).
 function RestrictDataDir(const Dir: String): Boolean;
 var
   ErrorMsg: String;

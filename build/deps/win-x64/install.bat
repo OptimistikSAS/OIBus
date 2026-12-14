@@ -16,6 +16,8 @@ set ADMIN_PASSWORD=
 set OIBUS_PORT=
 rem A new OIBus serves HTTPS by default, with a self-signed certificate it generates at its first start
 set "OIBUS_HTTPS=true"
+rem The service runs under its virtual account NT SERVICE\<service name> unless -account LocalSystem is given
+set "SERVICE_ACCOUNT=virtual"
 
 :PARSE_PARAMETERS
 if "%~1"=="" goto PARSE_PARAMETERS_DONE
@@ -51,6 +53,12 @@ if "%~1"=="-port" (
 )
 if "%~1"=="-https" (
     set "OIBUS_HTTPS=%~2"
+    shift
+    shift
+    goto PARSE_PARAMETERS
+)
+if "%~1"=="-account" (
+    set "SERVICE_ACCOUNT=%~2"
     shift
     shift
     goto PARSE_PARAMETERS
@@ -98,6 +106,12 @@ echo ERROR: -https "%OIBUS_HTTPS%" must be true or false.
 exit /b 1
 :HTTPS_OK
 
+if /I "%SERVICE_ACCOUNT%"=="virtual" goto ACCOUNT_OK
+if /I "%SERVICE_ACCOUNT%"=="LocalSystem" goto ACCOUNT_OK
+echo ERROR: -account "%SERVICE_ACCOUNT%" must be virtual or LocalSystem.
+exit /b 1
+:ACCOUNT_OK
+
 goto CHECK
 :INPUT
 SET /P DATA_FOLDER_PATH=Enter the directory in which you want to save all your OIBus related data, caches, and logs (example: C:\OIBusData):
@@ -115,14 +129,15 @@ if not ERRORLEVEL 1 (
     exit /b 1
 )
 
-if exist "%DATA_FOLDER_PATH%" goto DATA_FOLDER_READY
-mkdir "%DATA_FOLDER_PATH%"
-rem A new data folder holds the configuration, the key of the secrets and the private key of OIBus: restrict it to the
-rem service (LocalSystem) and the administrators, removing the inherited permissions (such as the read access of the
-rem users). Well-known SIDs, so that it also works on a localized Windows. The permissions of an existing data folder
-rem are left to the administrator. A trailing backslash would escape the closing quote of the icacls argument.
+rem A trailing backslash would escape the closing quote of the icacls arguments
 set "ACL_DATA_FOLDER=%DATA_FOLDER_PATH%"
 if "%ACL_DATA_FOLDER:~-1%"=="\" set "ACL_DATA_FOLDER=%ACL_DATA_FOLDER:~0,-1%"
+if exist "%DATA_FOLDER_PATH%" goto DATA_FOLDER_READY
+mkdir "%DATA_FOLDER_PATH%"
+rem A new data folder holds the configuration, the key of the secrets and the private key of OIBus: restrict it to
+rem LocalSystem and the administrators, removing the inherited permissions (such as the read access of the users).
+rem Well-known SIDs, so that it also works on a localized Windows. The virtual account of the service is added once
+rem the service exists. The other permissions of an existing data folder are left to the administrator.
 icacls "%ACL_DATA_FOLDER%" /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" >nul
 if ERRORLEVEL 1 echo WARNING: Could not restrict the access to "%DATA_FOLDER_PATH%" to the administrators. Restrict it in its security properties.
 :DATA_FOLDER_READY
@@ -180,6 +195,27 @@ nssm.exe set "%SERVICE_NAME%" AppDirectory "%cd%"
 @echo nssm.exe set "%SERVICE_NAME%" AppDirectory "%cd%" >> install.log
 nssm.exe set "%SERVICE_NAME%" AppNoConsole 1 >> install.log
 @echo nssm.exe set "%SERVICE_NAME%" AppNoConsole 1
+
+rem The service runs under its virtual account NT SERVICE\<service name>, which only gets the data folder and the
+rem installation folder (where the launcher installs the updates): a flaw in OIBus does not give the rights of
+rem LocalSystem on the machine. An existing service is moved to it too. -account LocalSystem keeps the service running
+rem as LocalSystem, for the connectors needing it (local OPC Classic servers allowing only SYSTEM and administrators).
+if /I "%SERVICE_ACCOUNT%"=="LocalSystem" goto LOCAL_SYSTEM_ACCOUNT
+@echo Running "%SERVICE_NAME%" as NT SERVICE\%SERVICE_NAME%...
+sc.exe config "%SERVICE_NAME%" obj= "NT SERVICE\%SERVICE_NAME%" >> install.log
+if ERRORLEVEL 1 (
+    echo ERROR: Could not run the service as NT SERVICE\%SERVICE_NAME%. Install it with -account LocalSystem instead.
+    exit /b 1
+)
+icacls "%ACL_DATA_FOLDER%" /grant "NT SERVICE\%SERVICE_NAME%:(OI)(CI)F" >nul
+if ERRORLEVEL 1 echo WARNING: Could not give NT SERVICE\%SERVICE_NAME% the data folder "%DATA_FOLDER_PATH%". Give it full control in its security properties.
+icacls "%APP_DIR%" /grant "NT SERVICE\%SERVICE_NAME%:(OI)(CI)M" >nul
+if ERRORLEVEL 1 echo WARNING: Could not give NT SERVICE\%SERVICE_NAME% the installation folder "%APP_DIR%". Give it the modify permission in its security properties.
+goto ACCOUNT_DONE
+:LOCAL_SYSTEM_ACCOUNT
+sc.exe config "%SERVICE_NAME%" obj= LocalSystem >> install.log
+:ACCOUNT_DONE
+
 @echo Starting "%SERVICE_NAME%" service...
 nssm.exe start "%SERVICE_NAME%"
 

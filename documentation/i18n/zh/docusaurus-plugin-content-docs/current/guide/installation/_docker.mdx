@@ -7,6 +7,13 @@ import packageInfo from '../../../../../../package.json';
 
 ## 运行容器 {#run-the-container}
 
+OIBus 以镜像的 `nonroot` 用户（uid 和 gid 为 `65532`）运行，该用户必须拥有数据文件夹。在 Linux 主机上，请在首次启动前
+为该用户创建它：
+
+```bash
+mkdir -p OIBusData && sudo chown 65532:65532 OIBusData
+```
+
 <CodeBlock language="bash">
   {`docker run -d \\
   --name oibus-container \\
@@ -124,5 +131,15 @@ docker run -d \\
 docker compose pull
 docker compose up -d
 ```
+
+:::caution 以 root 运行的镜像的数据
+OIBus 4.0 之前的镜像以 root 运行，其在数据文件夹中的文件也属于 root。请将这些文件一次性交给新镜像的用户，或使用
+`--user 0`（Docker Compose 中为 `user: '0'`）继续以 root 运行。参见[服务账户](../advanced/oibus-security.md#service-account)。
+
+```bash
+sudo chown -R 65532:65532 ./OIBusData
+```
+
+:::
 
 更新后首次启动时，`oibus.db` 配置数据库会自动升级。

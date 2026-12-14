@@ -11,6 +11,7 @@ fi
 
 unit_name=OIBUS_INSTALL_FLAG_UNIT_NAME
 instance_name=OIBUS_INSTALL_FLAG_INSTANCE_NAME
+service_user=OIBUS_INSTALL_FLAG_SERVICE_USER
 
 # Removing OIBus service
 service_file=OIBUS_INSTALL_FLAG_SERVICE_FILE
@@ -94,5 +95,15 @@ if [[ "$delete_data" == "Y" || "$delete_data" == "y" ]]; then
   fi
   if [[ -d "$data_directory/certs/" ]]; then
     sudo rm -rf "$data_directory/certs/"
+  fi
+fi
+
+# Remove the system user created for this instance. The data kept, if any, still belongs to its former id: a new
+# installation gives it to its own user.
+if [[ -n "$service_user" ]] && id -u "$service_user" > /dev/null 2>&1; then
+  if userdel "$service_user"; then
+    echo "User $service_user removed."
+  else
+    echo "WARNING: Could not remove the user $service_user."
   fi
 fi

@@ -44,7 +44,9 @@ import TabItem from '@theme/TabItem';
     **服务名称**用于将此 OIBus 安装标识为一个 Windows 服务。单个安装保持默认值
     （`OIBus`）即可；如需在同一台机器上并排运行多个 OIBus 实例，可为其指定一个唯一名称
     （仅限字母、数字、空格、点、连字符和下划线）。
-    **数据目录**是存储其配置、缓存和日志的位置：
+    **数据目录**是存储其配置、缓存和日志的位置。服务在其专属虚拟账户 `NT SERVICE\<服务名称>` 下运行，
+    除非取消勾选 **Run the service under its own virtual account** 以 LocalSystem 运行
+    （参见[服务账户](../advanced/oibus-security.md#service-account)）：
     <div style={{ textAlign: 'center' }}>
       ![安装程序数据文件夹路径](@site/static/img/guide/installation/win_installer/3.png)
     </div>
@@ -176,6 +178,7 @@ import TabItem from '@theme/TabItem';
     | `-p` | 首次安装时写入 `oibus.init.json` 的管理员密码 | 省略（则应用 OIBus 默认值） |
     | `-port` | OIBus 监听的端口，首次安装时写入 `oibus.init.json` | 省略（则应用 OIBus 默认值） |
     | `-https` | `true` 表示通过 HTTPS 提供 Web 界面，`false` 表示通过 HTTP，首次安装时写入 `oibus.init.json` | `true` |
+    | `-account` | `virtual` 表示在虚拟账户 `NT SERVICE\<服务名称>` 下运行服务，`LocalSystem` 表示以 LocalSystem 运行（参见[服务账户](../advanced/oibus-security.md#service-account)） | `virtual` |
 
     :::info
     `-u`、`-p`、`-port` 和 `-https` 仅在 `oibus.db` 尚不存在时（即首次安装时）使用。它们会被写入数据文件夹中的

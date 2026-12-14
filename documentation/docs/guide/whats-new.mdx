@@ -154,6 +154,9 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
 - The [**permissions granted to OIAnalytics**](./installation/oianalytics.mdx#command-permissions) are fewer and grouped
   by what they put at risk (data flow, connection to the data sources, cache, diagnostics, setpoints…) instead of one
   per command. On upgrade, a permission is granted only if every former permission it gathers was.
+- OIBus runs under an [**account of its own**](./advanced/oibus-security.md#service-account): a system user per instance
+  on Linux, a virtual account on Windows and a non-root user in Docker. Running the installer again moves an existing
+  instance to it, and the data of a Docker image running as root must be given once to that user.
 - The interface and the documentation are available in **French and Chinese**, and the documentation is embedded in
   OIBus, with its own search, to be read offline.
 - Reworked interface: the connectors, history queries and items are created and edited in steps, the detail pages

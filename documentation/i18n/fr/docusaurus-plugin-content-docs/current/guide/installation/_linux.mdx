@@ -69,6 +69,7 @@ sudo ./oibus-setup.sh [options]
 | `-p`    | Mot de passe administrateur écrit dans `oibus.init.json` lors de la première installation                         | omis (le comportement par défaut d'OIBus s'applique) |
 | `-port` | Port sur lequel OIBus écoute, écrit dans `oibus.init.json` lors de la première installation                 | omis (le comportement par défaut d'OIBus s'applique) |
 | `-https` | `true` pour servir l'interface web en HTTPS, `false` en HTTP, écrit dans `oibus.init.json` lors de la première installation | `true` |
+| `-user`  | Compte qui exécute le service, créé s'il n'existe pas ; `root` pour l'exécuter en root | le nom de l'unité systemd |
 
 :::info
 `-u`, `-p`, `-port` et `-https` ne sont utilisés que lorsque `oibus.db` n'existe pas encore (c'est-à-dire lors de la
@@ -77,6 +78,14 @@ par OIBus au premier démarrage. Les options omises ne sont pas écrites dans le
 ses valeurs par défaut intégrées pour ces valeurs. En HTTPS, OIBus génère un certificat auto-signé à son premier
 démarrage (voir [HTTPS](../engine/engine-settings.mdx#https)). Lors des installations ou mises à jour ultérieures, le fichier n'est pas recréé,
 ces options n'ont donc aucun effet.
+:::
+
+:::info Compte de service
+Le service s'exécute sous un utilisateur système qui lui est propre, nommé d'après l'unité systemd (`oibus`,
+`oibus-<nom>`), qui possède le dossier de données et le dossier d'installation. Relancer le script y passe une instance
+existante. Donnez à cet utilisateur l'accès aux dossiers que les connecteurs lisent ou écrivent en dehors du dossier de
+données, ou passez `-user root` pour continuer à l'exécuter en root. Voir
+[Compte de service](../advanced/oibus-security.md#service-account).
 :::
 
 ### Exécution de plusieurs instances {#running-multiple-instances}
