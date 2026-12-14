@@ -177,6 +177,107 @@ describe('Entity migration v4.0.0_1', () => {
     assert.equal('threshold_type' in (await db('south_item_groups').where('id', 'group1').first()), false);
   });
 
+  describe('OPC UA security policies', () => {
+    const opcuaSettings = (securityPolicy: string | null) =>
+      JSON.stringify({ url: 'opc.tcp://server:4840', securityMode: 'sign', securityPolicy });
+    const CACHING = {
+      caching_trigger_schedule: 'sm-item',
+      caching_trigger_number_of_elements: 1000,
+      caching_trigger_number_of_files: 1,
+      caching_throttling_cache_max_size: 0,
+      caching_throttling_max_number_of_elements: 10000,
+      caching_error_retry_interval: 1000,
+      caching_error_retry_count: 3,
+      caching_archive_enabled: 0,
+      caching_archive_retention_duration: 72
+    };
+    const settingsOf = async (table: string, id: string, column = 'settings') =>
+      JSON.parse((await db(table).where('id', id).first())[column]);
+
+    beforeEach(async () => {
+      await db('south_connectors').insert([
+        {
+          id: 'south-basic128',
+          name: 'basic128',
+          type: 'opcua',
+          description: '',
+          enabled: 1,
+          settings: opcuaSettings('basic128'),
+          ...AUDIT
+        },
+        {
+          id: 'south-pub-sub',
+          name: 'pub-sub',
+          type: 'opcua',
+          description: '',
+          enabled: 1,
+          settings: opcuaSettings('pub-sub-aes-256-ctr'),
+          ...AUDIT
+        },
+        {
+          id: 'south-pss',
+          name: 'pss',
+          type: 'opcua',
+          description: '',
+          enabled: 1,
+          settings: opcuaSettings('aes256-sha256-rsa-pss'),
+          ...AUDIT
+        },
+        { id: 'south-mqtt', name: 'mqtt', type: 'mqtt', description: '', enabled: 1, settings: '{"securityPolicy":"basic128"}', ...AUDIT }
+      ]);
+      await db('north_connectors').insert([
+        {
+          id: 'north-basic192-rsa15',
+          name: 'basic192-rsa15',
+          type: 'opcua',
+          description: '',
+          enabled: 1,
+          settings: opcuaSettings('basic192-rsa15'),
+          ...CACHING,
+          ...AUDIT
+        },
+        { id: 'north-none', name: 'none', type: 'opcua', description: '', enabled: 1, settings: opcuaSettings(null), ...CACHING, ...AUDIT }
+      ]);
+      await db('history_queries').insert({
+        id: 'history1',
+        name: 'history',
+        description: '',
+        status: 'PENDING',
+        start_time: '2026-01-01T00:00:00.000Z',
+        end_time: '2026-01-02T00:00:00.000Z',
+        south_type: 'opcua',
+        north_type: 'opcua',
+        south_settings: opcuaSettings('basic256-rsa15'),
+        north_settings: opcuaSettings('basic192'),
+        ...CACHING,
+        ...AUDIT
+      });
+    });
+
+    it('switches the connectors and history queries using an unsupported policy to basic256-sha256', async () => {
+      await up(db);
+
+      assert.equal((await settingsOf('south_connectors', 'south-basic128')).securityPolicy, 'basic256-sha256');
+      assert.equal((await settingsOf('south_connectors', 'south-pub-sub')).securityPolicy, 'basic256-sha256');
+      assert.equal((await settingsOf('north_connectors', 'north-basic192-rsa15')).securityPolicy, 'basic256-sha256');
+      assert.equal((await settingsOf('history_queries', 'history1', 'south_settings')).securityPolicy, 'basic256-sha256');
+      assert.equal((await settingsOf('history_queries', 'history1', 'north_settings')).securityPolicy, 'basic256-sha256');
+      assert.deepEqual(await settingsOf('south_connectors', 'south-basic128'), {
+        url: 'opc.tcp://server:4840',
+        securityMode: 'sign',
+        securityPolicy: 'basic256-sha256'
+      });
+    });
+
+    it('keeps the supported policies and the other connectors', async () => {
+      await up(db);
+
+      assert.equal((await settingsOf('south_connectors', 'south-pss')).securityPolicy, 'aes256-sha256-rsa-pss');
+      assert.equal((await settingsOf('north_connectors', 'north-none')).securityPolicy, null);
+      assert.equal((await settingsOf('south_connectors', 'south-mqtt')).securityPolicy, 'basic128');
+    });
+  });
+
   describe('API tokens', () => {
     const token = (id: string, name: string) => ({
       id,

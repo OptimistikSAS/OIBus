@@ -477,16 +477,11 @@ describe('Service utils OPCUA', () => {
   describe('toOPCUASecurityPolicy', () => {
     it('should properly convert into OPCUA SecurityPolicy', () => {
       assert.strictEqual(toOPCUASecurityPolicy('none'), 'none');
-      assert.strictEqual(toOPCUASecurityPolicy('basic128'), 'Basic128');
-      assert.strictEqual(toOPCUASecurityPolicy('basic192'), 'Basic192');
       assert.strictEqual(toOPCUASecurityPolicy('basic256'), 'Basic256');
       assert.strictEqual(toOPCUASecurityPolicy('basic128-rsa15'), 'Basic128Rsa15');
-      assert.strictEqual(toOPCUASecurityPolicy('basic192-rsa15'), 'Basic192Rsa15');
-      assert.strictEqual(toOPCUASecurityPolicy('basic256-rsa15'), 'Basic256Rsa15');
       assert.strictEqual(toOPCUASecurityPolicy('basic256-sha256'), 'Basic256Sha256');
       assert.strictEqual(toOPCUASecurityPolicy('aes128-sha256-rsa-oaep'), 'Aes128_Sha256_RsaOaep');
-      assert.strictEqual(toOPCUASecurityPolicy('pub-sub-aes-128-ctr'), 'PubSub_Aes128_CTR');
-      assert.strictEqual(toOPCUASecurityPolicy('pub-sub-aes-256-ctr'), 'PubSub_Aes256_CTR');
+      assert.strictEqual(toOPCUASecurityPolicy('aes256-sha256-rsa-pss'), 'Aes256_Sha256_RsaPss');
       assert.strictEqual(toOPCUASecurityPolicy(null), undefined);
     });
   });

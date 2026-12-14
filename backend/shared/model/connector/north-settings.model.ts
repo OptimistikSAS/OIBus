@@ -44,16 +44,11 @@ export type NorthOPCUASettingsSecurityMode = (typeof NORTH_O_P_C_U_A_SETTINGS_SE
 
 export const NORTH_O_P_C_U_A_SETTINGS_SECURITY_POLICYS = [
   'none',
-  'basic128',
-  'basic192',
   'basic256',
   'basic128-rsa15',
-  'basic192-rsa15',
-  'basic256-rsa15',
   'basic256-sha256',
   'aes128-sha256-rsa-oaep',
-  'pub-sub-aes-128-ctr',
-  'pub-sub-aes-256-ctr'
+  'aes256-sha256-rsa-pss'
 ] as const;
 export type NorthOPCUASettingsSecurityPolicy = (typeof NORTH_O_P_C_U_A_SETTINGS_SECURITY_POLICYS)[number];
 

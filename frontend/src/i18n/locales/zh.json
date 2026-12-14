@@ -182,16 +182,11 @@
             "security-policy": {
               "title": "安全策略",
               "none": "无",
-              "basic128": "Basic128",
-              "basic192": "Basic192",
               "basic256": "Basic256（已弃用）",
               "basic128-rsa15": "Basic128-RSA15（已弃用）",
-              "basic192-rsa15": "Basic192-RSA15",
-              "basic256-rsa15": "Basic256-RSA15",
               "basic256-sha256": "Basic256-SHA256",
               "aes128-sha256-rsa-oaep": "AES128-SHA256-RSA-OAEP",
-              "pub-sub-aes-128-ctr": "PubSub AES-128-CTR",
-              "pub-sub-aes-256-ctr": "PubSub AES-256-CTR"
+              "aes256-sha256-rsa-pss": "AES256-SHA256-RSA-PSS"
             },
             "certificate-id": "OIBus 客户端证书",
             "trusted-certificate-id": "受信任的服务器证书",
@@ -938,16 +933,11 @@
             "security-policy": {
               "title": "安全策略",
               "none": "无",
-              "basic128": "Basic128",
-              "basic192": "Basic192",
               "basic256": "Basic256（已弃用）",
               "basic128-rsa15": "Basic128-RSA15（已弃用）",
-              "basic192-rsa15": "Basic192-RSA15",
-              "basic256-rsa15": "Basic256-RSA15",
               "basic256-sha256": "Basic256-SHA256",
               "aes128-sha256-rsa-oaep": "AES128-SHA256-RSA-OAEP",
-              "pub-sub-aes-128-ctr": "PubSub AES-128-CTR",
-              "pub-sub-aes-256-ctr": "PubSub AES-256-CTR"
+              "aes256-sha256-rsa-pss": "AES256-SHA256-RSA-PSS"
             },
             "certificate-id": "OIBus 客户端证书",
             "trusted-certificate-id": "受信任的服务器证书",

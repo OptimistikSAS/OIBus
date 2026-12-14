@@ -7,6 +7,21 @@ const CONFIGURATION_WORKFLOWS_TABLE = 'configuration_workflows';
 const USERS_TABLE = 'users';
 const API_TOKENS_TABLE = 'api_tokens';
 const AUDIT_LOGS_TABLE = 'audit_logs';
+const SOUTH_CONNECTORS_TABLE = 'south_connectors';
+const NORTH_CONNECTORS_TABLE = 'north_connectors';
+const HISTORY_QUERIES_TABLE = 'history_queries';
+
+/** The OPC UA security policies node-opcua cannot open a secure channel with, removed */
+const UNSUPPORTED_OPCUA_SECURITY_POLICIES = [
+  'basic128',
+  'basic192',
+  'basic192-rsa15',
+  'basic256-rsa15',
+  'pub-sub-aes-128-ctr',
+  'pub-sub-aes-256-ctr'
+];
+/** The security policy the OPC UA connectors and history queries using a removed one switch to */
+const OPCUA_SECURITY_POLICY_REPLACEMENT = 'basic256-sha256';
 
 /** The settings of an item of a group which are the ones of the group, the item's own being emptied */
 const GROUP_ITEM_COLUMNS = [
@@ -42,6 +57,9 @@ const GROUP_SCAN_MODE = `(SELECT g.scan_mode_id FROM ${GROUP_ITEMS_TABLE} gi JOI
  * The mappings of the configuration workflows no longer map the flag either.
  *
  * The API tokens are introduced (see `addApiTokens`).
+ *
+ * The OPC UA connectors and history queries using a security policy OIBus cannot connect with switch to Basic256Sha256
+ * (see `replaceUnsupportedOPCUASecurityPolicies`).
  */
 export async function up(knex: Knex): Promise<void> {
   await moveCachingSettingsToGroups(knex);
@@ -68,6 +86,31 @@ export async function up(knex: Knex): Promise<void> {
   }
 
   await addApiTokens(knex);
+  await replaceUnsupportedOPCUASecurityPolicies(knex);
+}
+
+/**
+ * The security policies node-opcua has no implementation of (Basic128, Basic192, Basic192Rsa15 and Basic256Rsa15, which
+ * are not OPC UA policies, and the PubSub ones, which do not secure a client/server connection) are removed: it refused
+ * to open a secure channel with them. The OPC UA South and North connectors and history queries using one switch to
+ * Basic256Sha256, the policy most servers offer.
+ */
+export async function replaceUnsupportedOPCUASecurityPolicies(knex: Knex): Promise<void> {
+  const replace = async (table: string, idColumn: string, typeColumn: string, settingsColumn: string) => {
+    const rows = await knex(table).select<Array<Record<string, string>>>(idColumn, settingsColumn).where(typeColumn, 'opcua');
+    for (const row of rows) {
+      const settings = JSON.parse(row[settingsColumn]) as { securityPolicy?: string | null };
+      if (!settings.securityPolicy || !UNSUPPORTED_OPCUA_SECURITY_POLICIES.includes(settings.securityPolicy)) continue;
+      settings.securityPolicy = OPCUA_SECURITY_POLICY_REPLACEMENT;
+      await knex(table)
+        .where(idColumn, row[idColumn])
+        .update({ [settingsColumn]: JSON.stringify(settings) });
+    }
+  };
+  await replace(SOUTH_CONNECTORS_TABLE, 'id', 'type', 'settings');
+  await replace(NORTH_CONNECTORS_TABLE, 'id', 'type', 'settings');
+  await replace(HISTORY_QUERIES_TABLE, 'id', 'south_type', 'south_settings');
+  await replace(HISTORY_QUERIES_TABLE, 'id', 'north_type', 'north_settings');
 }
 
 /**
@@ -153,7 +196,8 @@ function mostCommonValue(values: Array<string | number | null>): string | number
 
 /**
  * The API tokens are removed. Every item of a group syncs with it again. Their own settings, emptied, are not restored.
- * The groups lose their caching settings but the caching strategy
+ * The groups lose their caching settings but the caching strategy. The OPC UA security policies replaced are not
+ * restored.
  */
 export async function down(knex: Knex): Promise<void> {
   await knex.schema.alterTable(AUDIT_LOGS_TABLE, table => {

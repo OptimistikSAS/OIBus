@@ -70,26 +70,16 @@ export const toOPCUASecurityPolicy = (
   switch (securityPolicy) {
     case 'none':
       return 'none';
-    case 'basic128':
-      return 'Basic128';
-    case 'basic192':
-      return 'Basic192';
     case 'basic256':
       return 'Basic256';
     case 'basic128-rsa15':
       return 'Basic128Rsa15';
-    case 'basic192-rsa15':
-      return 'Basic192Rsa15';
-    case 'basic256-rsa15':
-      return 'Basic256Rsa15';
     case 'basic256-sha256':
       return 'Basic256Sha256';
     case 'aes128-sha256-rsa-oaep':
       return 'Aes128_Sha256_RsaOaep';
-    case 'pub-sub-aes-128-ctr':
-      return 'PubSub_Aes128_CTR';
-    case 'pub-sub-aes-256-ctr':
-      return 'PubSub_Aes256_CTR';
+    case 'aes256-sha256-rsa-pss':
+      return 'Aes256_Sha256_RsaPss';
     default:
       return undefined;
   }

@@ -33,19 +33,14 @@ UA, ce connecteur North **envoie des données** depuis OIBus vers des serveurs O
 
 :::note Valeurs de la politique de sécurité
 
-| Valeur                 | Description                                                                                                                                 |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Aucune                 | Aucune sécurité. Les données sont transmises non chiffrées, sans authentification des messages.                                             |
-| Basic128               | Chiffrement AES-128, signature HMAC-SHA1, échange de clés RSA-1024.                                                                         |
-| Basic192               | Chiffrement AES-192, signature HMAC-SHA1, échange de clés RSA-1024.                                                                         |
-| Basic256               | ⚠️ **Obsolète.** Chiffrement AES-256, signature HMAC-SHA1. À éviter — SHA-1 est cryptographiquement faible.                                 |
-| Basic128-RSA15         | ⚠️ **Obsolète.** Chiffrement AES-128, signature HMAC-SHA1, remplissage RSA PKCS#1 v1.5. À éviter — SHA-1 et RSA-1.5 sont tous deux faibles. |
-| Basic192-RSA15         | Chiffrement AES-192, signature HMAC-SHA1, remplissage RSA PKCS#1 v1.5.                                                                      |
-| Basic256-RSA15         | Chiffrement AES-256, signature HMAC-SHA1, remplissage RSA PKCS#1 v1.5.                                                                      |
-| Basic256-SHA256        | Chiffrement AES-256, signature HMAC-SHA256, remplissage RSA-OAEP. **Recommandé** pour la plupart des déploiements.                          |
-| AES128-SHA256-RSA-OAEP | Chiffrement AES-128, signature SHA-256, remplissage RSA-OAEP. Standard moderne (OPC UA Part 2 rev. 1.05).                                   |
-| PubSub AES-128-CTR     | Chiffrement symétrique AES-128-CTR pour le mode OPC UA Pub/Sub.                                                                             |
-| PubSub AES-256-CTR     | Chiffrement symétrique AES-256-CTR pour le mode OPC UA Pub/Sub.                                                                             |
+| Valeur                 | Description                                                                                                                                                                                                 |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Aucune                 | Aucune sécurité. Les données sont transmises non chiffrées, sans authentification des messages.                                                                                                             |
+| Basic256               | ⚠️ **Obsolète.** Chiffrement AES-256, signature HMAC-SHA1. À éviter — SHA-1 est cryptographiquement faible.                                                                                                 |
+| Basic128-RSA15         | ⚠️ **Obsolète.** Chiffrement AES-128, signature HMAC-SHA1, remplissage RSA PKCS#1 v1.5. À éviter — SHA-1 et RSA-1.5 sont tous deux faibles.                                                                 |
+| Basic256-SHA256        | Chiffrement AES-256, signature HMAC-SHA256, remplissage RSA-OAEP. **Recommandé** pour la plupart des déploiements.                                                                                          |
+| AES128-SHA256-RSA-OAEP | Chiffrement AES-128, signature SHA-256, remplissage RSA-OAEP. Standard moderne (OPC UA Part 2 rev. 1.05).                                                                                                   |
+| AES256-SHA256-RSA-PSS  | Chiffrement AES-256, signature HMAC-SHA256, signatures RSA-PSS, remplissage RSA-OAEP-SHA256. La politique RSA la plus robuste (OPC UA Part 7 rev. 1.04) : à utiliser lorsque le serveur la prend en charge. |
 
 :::
 

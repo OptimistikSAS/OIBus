@@ -209,6 +209,10 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   qui authentifient leur utilisateur par certificat ne le lisent plus depuis des fichiers. Les chemins de ses fichiers
   sont supprimés lors de la mise à niveau : importez le certificat et sa clé privée dans le
   [magasin de certificats](./engine/certificates.md), et sélectionnez-le dans leur paramètre **Certificat utilisateur**.
+- **Vérifiez la politique de sécurité de vos connecteurs OPC UA** : les politiques de sécurité avec lesquelles OIBus ne
+  pouvait pas ouvrir de connexion sécurisée (Basic128, Basic192, Basic192-RSA15, Basic256-RSA15, PubSub AES-128-CTR et
+  PubSub AES-256-CTR) sont supprimées. Les connecteurs et requêtes d'historique OPC UA qui en utilisaient une passent à
+  Basic256-SHA256 lors de la mise à niveau : vérifiez que leur serveur la propose, ou choisissez une autre politique.
 - **Vérifiez et approuvez l'identité de vos serveurs après la mise à niveau** : OIBus n'approuve jamais de lui-même
   l'identité d'un serveur. L'identité qu'approuve un connecteur est une entrée du magasin de certificats, sélectionnée
   dans son paramètre **Certificat serveur approuvé** (OPC UA) ou **Clé d'hôte approuvée** (SFTP), aucune n'étant
