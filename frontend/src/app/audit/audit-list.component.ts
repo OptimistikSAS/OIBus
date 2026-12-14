@@ -30,7 +30,7 @@ import { emptyPage } from '../shared/utils/page.utils';
  * Router link to the page displaying an audited entity: its own page for connectors and history queries, the
  * page of its owning connector or history query for child entities (items, groups, workflows, transformers),
  * the page of the scan modes, the custom transformers or the certificate store, and the engine page for its settings.
- * Returns null when the entity does not exist anymore, or has no page to display it (users).
+ * Returns null when the entity does not exist anymore, or has no page to display it (users, API tokens, sessions).
  */
 export function auditEntityLink(entry: AuditLogDTO): Array<string> | null {
   if (!entry.entity.exists) {
@@ -57,6 +57,7 @@ export function auditEntityLink(entry: AuditLogDTO): Array<string> | null {
       return ['/engine', 'oianalytics'];
     case 'user':
     case 'api_token':
+    case 'user_session':
       return null;
     case 'scan_mode':
       return ['/engine', 'scan-modes'];

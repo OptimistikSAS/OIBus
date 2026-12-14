@@ -50,6 +50,6 @@ export class ChangePasswordComponent {
   }
 
   logout() {
-    this.currentUserService.logout();
+    this.currentUserService.signOut();
   }
 }

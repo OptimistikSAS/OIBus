@@ -1,0 +1,85 @@
+<div class="modal-header">
+  <h4 class="modal-title" translate="user-settings.sessions.title"></h4>
+  <button type="button" class="btn-close" [attr.aria-label]="'common.close' | translate" (click)="close()"></button>
+</div>
+<div class="modal-body">
+  <p>
+    <span translate="user-settings.sessions.description"></span>
+    <a [href]="helpUrl" target="_blank" rel="noopener" translate="user-settings.sessions.learn-more"></a>
+  </p>
+  <div class="form-check form-switch mb-3">
+    <input
+      class="form-check-input"
+      type="checkbox"
+      role="switch"
+      id="all-users"
+      #allUsersSwitch
+      [checked]="allUsers()"
+      (change)="showAllUsers(allUsersSwitch.checked)"
+    />
+    <label class="form-check-label" for="all-users" translate="user-settings.sessions.all-users"></label>
+  </div>
+  @if (sessions(); as sessions) {
+    @if (sessions.length === 0) {
+      <div class="text-muted" translate="user-settings.sessions.none"></div>
+    } @else {
+      <table class="table table-sm oi-table mb-0">
+        <thead>
+          <tr>
+            @if (allUsers()) {
+              <th translate="user-settings.sessions.user"></th>
+            }
+            <th translate="user-settings.sessions.browser"></th>
+            <th translate="user-settings.sessions.signed-in"></th>
+            <th translate="user-settings.sessions.last-used"></th>
+            <th translate="user-settings.sessions.expires"></th>
+            <th class="oi-actions-column-1"></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (session of sessions; track session.id) {
+            <tr>
+              @if (allUsers()) {
+                <td>{{ session.user.friendlyName }}</td>
+              }
+              <td>
+                @if (session.userAgent) {
+                  <span [ngbTooltip]="session.userAgent">{{ describeUserAgent(session.userAgent) }}</span>
+                } @else {
+                  <span class="text-muted" translate="user-settings.sessions.unknown-browser"></span>
+                }
+                @if (session.current) {
+                  <span class="badge text-bg-primary ms-2" translate="user-settings.sessions.current"></span>
+                }
+              </td>
+              <td class="text-nowrap">{{ session.createdAt | datetime: 'ff' }}</td>
+              <td class="text-nowrap">
+                <div>{{ session.lastUsedAt ?? session.createdAt | datetime: 'ff' }}</div>
+                @if (session.lastUsedAddress) {
+                  <div class="small text-muted">{{ session.lastUsedAddress }}</div>
+                }
+              </td>
+              <td class="text-nowrap">{{ session.expiresAt | datetime: 'ff' }}</td>
+              <td>
+                <button
+                  type="button"
+                  class="btn btn-link"
+                  (click)="end(session)"
+                  [ngbTooltip]="'user-settings.sessions.end' | translate"
+                  [attr.aria-label]="'user-settings.sessions.end' | translate"
+                >
+                  <span class="fa-solid fa-right-from-bracket" aria-hidden="true"></span>
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  } @else {
+    <oi-loading-spinner />
+  }
+</div>
+<div class="modal-footer">
+  <button type="button" class="btn btn-cancel" (click)="close()" translate="common.close"></button>
+</div>

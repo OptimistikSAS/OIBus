@@ -231,6 +231,10 @@ describe('Audit Service', () => {
     it('should use the relevant snapshot field for entities without name', () => {
       assert.strictEqual(service.getEntityInfo({ ...baseLog, entityType: 'user', newState: { login: 'john' } }).name, 'john');
       assert.strictEqual(
+        service.getEntityInfo({ ...baseLog, entityType: 'user_session', previousState: { login: 'john' }, newState: null }).name,
+        'john'
+      );
+      assert.strictEqual(
         service.getEntityInfo({ ...baseLog, entityType: 'oianalytics_registration', newState: { host: 'http://oia' } }).name,
         'http://oia'
       );

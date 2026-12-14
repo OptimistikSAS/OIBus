@@ -125,6 +125,10 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   the password of a user. Created from the account menu, a token acts as its user, limited to its scopes (read,
   configure, push content), expires after the time chosen or never, and can be revoked at any time. Its secret is shown
   once and stored hashed, its last use is recorded, and the audit trail shows the changes made with it.
+- [**Sessions**](./advanced/oibus-security.md#sessions) of the web UI are stored by OIBus: logging out ends the session,
+  whose token is refused from then on, even if it was copied. The account menu lists the active sessions of the user,
+  or of every user, with their browser, address and last use, and any of them can be ended. Ending a session is
+  recorded in the audit trail.
 - The [**content endpoints**](./engine/engine-settings.mdx#content-endpoints) of the OIBus API (`/api/content`) can be
   disabled, and their size limits (1 GiB for a file, 20 MiB for a JSON content by default) are set in the web server
   settings.

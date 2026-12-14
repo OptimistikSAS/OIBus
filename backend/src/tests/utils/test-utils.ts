@@ -83,6 +83,7 @@ export function createMockServices(overrides: Partial<CustomExpressRequest['serv
     southService: createMock(),
     transformerService: createMock(),
     userService: createMock(),
+    userSessionService: createMock(),
     ...overrides
   };
 }

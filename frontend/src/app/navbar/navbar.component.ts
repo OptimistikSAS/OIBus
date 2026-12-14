@@ -13,6 +13,7 @@ import { DocsUrlService } from '../shared/docs-url.service';
 import { ModalService } from '../shared/modal.service';
 import { ApiTokensModalComponent } from '../user-settings/api-tokens/api-tokens-modal.component';
 import { EditUserSettingsComponent } from '../user-settings/edit-user-settings/edit-user-settings.component';
+import { SessionsModalComponent } from '../user-settings/sessions/sessions-modal.component';
 
 /** A page of the rail */
 interface RailItem {
@@ -101,7 +102,12 @@ export class NavbarComponent {
     this.modalService.open(ApiTokensModalComponent, { size: 'lg' });
   }
 
+  /** Opens the sessions of the user, and of the other users, to end them */
+  openSessions() {
+    this.modalService.open(SessionsModalComponent, { size: 'xl' });
+  }
+
   logout() {
-    this.currentUserService.logout();
+    this.currentUserService.signOut();
   }
 }

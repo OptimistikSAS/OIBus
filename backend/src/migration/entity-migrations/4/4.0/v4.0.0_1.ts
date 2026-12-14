@@ -6,6 +6,7 @@ const SOUTH_ITEM_GROUPS_TABLE = 'south_item_groups';
 const CONFIGURATION_WORKFLOWS_TABLE = 'configuration_workflows';
 const USERS_TABLE = 'users';
 const API_TOKENS_TABLE = 'api_tokens';
+const USER_SESSIONS_TABLE = 'user_sessions';
 const AUDIT_LOGS_TABLE = 'audit_logs';
 const SOUTH_CONNECTORS_TABLE = 'south_connectors';
 const NORTH_CONNECTORS_TABLE = 'north_connectors';
@@ -57,7 +58,7 @@ const GROUP_SCAN_MODE = `(SELECT g.scan_mode_id FROM ${GROUP_ITEMS_TABLE} gi JOI
  *
  * The mappings of the configuration workflows no longer map the flag either.
  *
- * The API tokens are introduced (see `addApiTokens`).
+ * The API tokens are introduced (see `addApiTokens`), and the sessions of the web UI are stored (see `addUserSessions`).
  *
  * The OPC UA connectors and history queries using a security policy OIBus cannot connect with switch to Basic256Sha256
  * (see `replaceUnsupportedOPCUASecurityPolicies`).
@@ -89,6 +90,7 @@ export async function up(knex: Knex): Promise<void> {
   }
 
   await addApiTokens(knex);
+  await addUserSessions(knex);
   await replaceUnsupportedOPCUASecurityPolicies(knex);
   await addProxyAllowedDestinations(knex);
 }
@@ -165,6 +167,28 @@ export async function addApiTokens(knex: Knex): Promise<void> {
   });
 }
 
+/**
+ * Stores the sessions of the web UI, so that a session can be ended (logout, or by a user from the sessions of the
+ * users) before its token expires: a new `user_sessions` table. A session belongs to a user (deleted with them), and its
+ * token carries its id: a token whose session no longer exists is refused. `password_fingerprint` is the fingerprint of
+ * the password hash of the user when the session started: a password changed since ends the session. `user_agent` is
+ * the browser the session started from, and `last_used_at`/`last_used_address` record its last use.
+ *
+ * The tokens issued before have no session: their users sign in again.
+ */
+export async function addUserSessions(knex: Knex): Promise<void> {
+  await knex.schema.createTable(USER_SESSIONS_TABLE, table => {
+    table.string('id', 36).primary();
+    table.string('user_id').notNullable().references('id').inTable(USERS_TABLE).onDelete('CASCADE');
+    table.string('password_fingerprint').notNullable();
+    table.string('user_agent').nullable();
+    table.string('created_at').notNullable();
+    table.string('expires_at').notNullable();
+    table.string('last_used_at').nullable();
+    table.string('last_used_address').nullable();
+  });
+}
+
 async function moveCachingSettingsToGroups(knex: Knex): Promise<void> {
   await knex.schema.alterTable(SOUTH_ITEM_GROUPS_TABLE, table => {
     table.string('threshold_type').nullable();
@@ -217,11 +241,12 @@ function mostCommonValue(values: Array<string | number | null>): string | number
 }
 
 /**
- * The destinations of the proxy server and the API tokens are removed. Every item of a group syncs with it again. Their own settings, emptied, are not restored.
+ * The destinations of the proxy server, the sessions and the API tokens are removed. Every item of a group syncs with it again. Their own settings, emptied, are not restored.
  * The groups lose their caching settings but the caching strategy. The OPC UA security policies replaced are not
  * restored.
  */
 export async function down(knex: Knex): Promise<void> {
+  await knex.schema.dropTableIfExists(USER_SESSIONS_TABLE);
   await knex.schema.alterTable(ENGINES_TABLE, table => {
     table.dropColumn('proxy_allowed_destinations');
   });
