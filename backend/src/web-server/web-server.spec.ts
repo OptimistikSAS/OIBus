@@ -583,6 +583,45 @@ describe('WebServer', () => {
     }
   });
 
+  describe('Content Security Policy', () => {
+    const directivesOf = (res: Response) =>
+      new Map(
+        res.headers
+          .get('content-security-policy')!
+          .split(';')
+          .map(directive => {
+            const [name, ...values] = directive.split(' ');
+            return [name, values.join(' ')];
+          })
+      );
+
+    it('should only allow the scripts, fonts and workers of OIBus in the web UI', async () => {
+      await webServer.init();
+      const directives = directivesOf(await fetch(`http://localhost:${TEST_PORT}/some-angular-route`));
+
+      assert.equal(directives.get('script-src'), "'self'");
+      assert.equal(directives.get('style-src'), "'self' 'unsafe-inline'");
+      assert.equal(directives.get('font-src'), "'self'");
+      assert.equal(directives.get('worker-src'), undefined);
+      assert.equal(directives.has('upgrade-insecure-requests'), false);
+    });
+
+    it('should also allow the workers created from a blob: URL in the embedded documentation', async () => {
+      await webServer.init();
+      const directives = directivesOf(await fetch(`http://localhost:${TEST_PORT}/documentation/__oibus_test_placeholder__.html`));
+
+      assert.equal(directives.get('script-src'), "'self'");
+      assert.equal(directives.get('worker-src'), "'self' blob:");
+    });
+
+    it('should keep the policy of the web UI for a route that merely starts with the word "documentation"', async () => {
+      await webServer.init();
+      const directives = directivesOf(await fetch(`http://localhost:${TEST_PORT}/documentation-settings`));
+
+      assert.equal(directives.get('worker-src'), undefined);
+    });
+  });
+
   describe('embedded documentation static mount', () => {
     it('serves files under /documentation via the static middleware, not the Angular fallback', async () => {
       await webServer.init();
