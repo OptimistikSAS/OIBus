@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
 import { createWriteStream, existsSync, readFileSync } from 'node:fs';
 import fs from 'node:fs/promises';
@@ -691,6 +692,54 @@ export const formatQueryParams = (
   return params;
 };
 
+let runningUser: string | null = null;
+
+/**
+ * The account OIBus runs under, read once. On Windows, the name alone does not tell a virtual account or LocalSystem
+ * from a user: the kind comes from the SID `whoami /user` gives (`S-1-5-18` for LocalSystem, `S-1-5-80-…` for a virtual
+ * account), the name from `os.userInfo()`. Not the name `whoami` prints, which is localized (`autorite nt\système`) and
+ * in the code page of the console. Elsewhere, the user name, or `uid <id>` for an id without user (an arbitrary
+ * `runAsUser` of Kubernetes).
+ */
+export const getRunningUser = (): string => {
+  if (runningUser !== null) {
+    return runningUser;
+  }
+  if (process.platform === 'win32') {
+    const username = os.userInfo().username;
+    let sid = '';
+    try {
+      sid =
+        /S-1-5-[\d-]+/.exec(
+          execFileSync('whoami.exe', ['/user', '/fo', 'csv', '/nh'], { encoding: 'latin1', windowsHide: true, timeout: 5000 })
+        )?.[0] ?? '';
+    } catch {
+      // the user name alone
+    }
+    if (sid === 'S-1-5-18') {
+      runningUser = 'nt authority\\system';
+    } else if (sid.startsWith('S-1-5-80-')) {
+      runningUser = `nt service\\${username.toLowerCase()}`;
+    } else {
+      runningUser = username;
+    }
+  } else {
+    try {
+      runningUser = os.userInfo().username;
+    } catch {
+      runningUser = `uid ${process.getuid!()}`;
+    }
+  }
+  return runningUser;
+};
+
+/**
+ * Forgets the account read by `getRunningUser`, for the tests
+ */
+export const resetRunningUser = (): void => {
+  runningUser = null;
+};
+
 export const getOIBusInfo = (
   oibusSettings: Omit<EngineSettingsDTO, 'createdBy' | 'updatedBy'>,
   ignoreIpFilters = false,
@@ -701,6 +750,7 @@ export const getOIBusInfo = (
     binaryDirectory: process.execPath,
     processId: process.pid.toString(),
     hostname: os.hostname(),
+    runningUser: getRunningUser(),
     operatingSystem: `${os.type()} ${os.release()}`,
     architecture: process.arch,
     version: oibusSettings.version,

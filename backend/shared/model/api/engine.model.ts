@@ -992,6 +992,13 @@ export interface OIBusInfo {
   hostname: string;
 
   /**
+   * The account OIBus runs under: a dedicated account (`oibus`, `nt service\oibus`, `nonroot`), or `root` or
+   * `nt authority\system` for an instance that has not been moved to one.
+   * @example "oibus"
+   */
+  runningUser: string;
+
+  /**
    * The operating system of the machine.
    * @example "linux"
    */

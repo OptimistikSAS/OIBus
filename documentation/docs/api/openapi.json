@@ -29351,6 +29351,11 @@
 						"description": "The hostname of the machine running OIBus.",
 						"example": "server1"
 					},
+					"runningUser": {
+						"type": "string",
+						"description": "The account OIBus runs under: a dedicated account (`oibus`, `nt service\\oibus`, `nonroot`), or `root` or\n`nt authority\\system` for an instance that has not been moved to one.",
+						"example": "oibus"
+					},
 					"operatingSystem": {
 						"type": "string",
 						"description": "The operating system of the machine.",
@@ -29384,6 +29389,7 @@
 					"binaryDirectory",
 					"processId",
 					"hostname",
+					"runningUser",
 					"operatingSystem",
 					"architecture",
 					"platform",
@@ -29424,6 +29430,10 @@
 					},
 					"operatingSystem": {
 						"type": "string"
+					},
+					"runningUser": {
+						"type": "string",
+						"description": "The account OIBus runs under (see `OIBusInfo.runningUser`). Missing in the files exported before it existed."
 					},
 					"dataFolder": {
 						"type": "string"

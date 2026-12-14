@@ -3980,6 +3980,7 @@
     "data-folder": "数据文件夹",
     "operating-system": "操作系统",
     "architecture": "架构",
+    "running-user": "运行账户",
     "process-id": "进程 ID",
     "copyright": "版权所有 (c) 2018-{{nowYear}} Optimistik SAS。本软件依据 EUPL-1.2 许可证条款分发。"
   },

@@ -186,6 +186,7 @@ export default class ConfigTransferBuilderService {
       launcherVersion: engine.launcherVersion,
       architecture: info.architecture,
       operatingSystem: info.operatingSystem,
+      runningUser: info.runningUser,
       dataFolder: info.dataDirectory,
       binaryFolder: info.binaryDirectory,
       ignoreIpFilters: info.ignoreIpFilters,
