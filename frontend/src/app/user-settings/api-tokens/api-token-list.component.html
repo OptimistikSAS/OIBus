@@ -1,10 +1,12 @@
-<div class="modal-header">
-  <h4 class="modal-title" translate="user-settings.api-tokens.title"></h4>
-  <button type="button" class="btn-close" [attr.aria-label]="'common.close' | translate" (click)="close()"></button>
-</div>
-<div class="modal-body">
+<section class="oi-panel" id="api-tokens">
+  <div class="oi-section-title">
+    <h5 translate="user-settings.api-tokens.title"></h5>
+    <button type="button" class="btn btn-subtle btn-sm" (click)="create()">
+      <span class="fa-solid fa-plus me-1" aria-hidden="true"></span><span translate="user-settings.api-tokens.create"></span>
+    </button>
+  </div>
   <p>
-    <span translate="user-settings.api-tokens.description"></span>
+    <span translate="user-settings.api-tokens.description"></span>&ngsp;
     <a [href]="helpUrl" target="_blank" rel="noopener" translate="user-settings.api-tokens.learn-more"></a>
   </p>
   @if (tokens(); as tokens) {
@@ -24,16 +26,16 @@
         <tbody>
           @for (token of tokens; track token.id) {
             <tr>
-              <td>
+              <td class="text-wrap">
                 <div>{{ token.name }}</div>
                 <div class="small text-muted font-monospace">{{ token.prefix }}…</div>
               </td>
-              <td>
+              <td class="text-wrap">
                 @for (scope of token.scopes; track scope) {
                   <span class="badge text-bg-secondary me-1">{{ 'enums.api-token-scopes.' + scope | translate }}</span>
                 }
               </td>
-              <td class="text-nowrap">
+              <td class="text-wrap">
                 @if (token.expiresAt) {
                   @if (isExpired(token)) {
                     <span class="badge text-bg-danger" translate="user-settings.api-tokens.expired"></span>
@@ -44,7 +46,7 @@
                   <span translate="user-settings.api-tokens.never"></span>
                 }
               </td>
-              <td class="text-nowrap">
+              <td class="text-wrap">
                 @if (token.lastUsedAt) {
                   <span [ngbTooltip]="'user-settings.api-tokens.last-used-from' | translate: { address: token.lastUsedAddress }">{{
                     token.lastUsedAt | datetime: 'ff'
@@ -72,12 +74,4 @@
   } @else {
     <oi-loading-spinner />
   }
-</div>
-<div class="modal-footer">
-  <div class="btn-group">
-    <button type="button" class="btn btn-cancel" (click)="close()" translate="common.close"></button>
-    <button type="button" class="btn btn-primary" (click)="create()">
-      <span class="fa-solid fa-plus me-2" aria-hidden="true"></span><span translate="user-settings.api-tokens.create"></span>
-    </button>
-  </div>
-</div>
+</section>

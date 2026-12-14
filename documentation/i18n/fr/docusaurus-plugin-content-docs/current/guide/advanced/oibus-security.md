@@ -107,7 +107,7 @@ Se connecter à l'interface web démarre une **session**, enregistrée par OIBus
     session conserve une empreinte du hash du mot de passe de son utilisateur (jamais le hash lui-même) ;
   - lorsqu'elle est **terminée** depuis la liste des sessions, ou lorsque son utilisateur est supprimé.
 
-Le menu du compte (**Sessions**) liste les sessions actives de l'utilisateur : le navigateur et le système
+La section **Sessions** de la page **Mon compte** liste les sessions actives de l'utilisateur : le navigateur et le système
 d'exploitation depuis lesquels elles ont démarré (la description complète du navigateur s'affiche au survol), quand
 elles ont démarré, quand et depuis quelle adresse elles ont été utilisées pour la dernière fois (au plus une fois par
 minute), et quand elles expirent. Chacune peut être terminée, y compris la session actuelle, ce qui déconnecte

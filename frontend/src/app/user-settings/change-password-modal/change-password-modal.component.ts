@@ -5,8 +5,9 @@ import { NgbActiveModal, NgbCollapse } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { switchMap } from 'rxjs';
 
+import { PASSWORD_CHANGED_PARAM } from '../../auth/authentication.guard';
 import { UserSettingsService } from '../../services/user-settings.service';
-import { NotificationService } from '../../shared/notification.service';
+import { CurrentUserService } from '../../shared/current-user.service';
 import {
   ChangePasswordFieldsComponent,
   createChangePasswordForm,
@@ -14,8 +15,9 @@ import {
 } from '../change-password-fields/change-password-fields.component';
 
 /**
- * Changes the password of the current user from their settings. A user who must change it first does it on the password
- * change page instead, which can't be left without changing it.
+ * Changes the password of the current user from their account page. A user who must change it first does it on the
+ * password change page instead, which can't be left without changing it. Changing it ends every session of the user,
+ * the current one included: the user signs in again with the new one.
  */
 @Component({
   selector: 'oi-change-password-modal',
@@ -25,7 +27,7 @@ import {
 })
 export class ChangePasswordModalComponent {
   private modal = inject(NgbActiveModal);
-  private notificationService = inject(NotificationService);
+  private currentUserService = inject(CurrentUserService);
   private userSettingsService = inject(UserSettingsService);
 
   readonly form = createChangePasswordForm(inject(NonNullableFormBuilder));
@@ -42,10 +44,7 @@ export class ChangePasswordModalComponent {
       .currentUser()
       .pipe(switchMap(user => this.userSettingsService.updatePassword(user.id, command)))
       .subscribe({
-        next: () => {
-          this.notificationService.success('user-settings.change-password.password-changed');
-          this.modal.close();
-        },
+        next: () => this.currentUserService.logout(`/login?${PASSWORD_CHANGED_PARAM}=true`),
         error: () => this.error.set(true)
       });
   }

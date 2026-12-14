@@ -532,10 +532,8 @@
     "about": "About",
     "version": "Version: {{ version }}",
     "account": {
+      "my-account": "My account",
       "logout": "Logout",
-      "settings": "User settings",
-      "api-tokens": "API tokens",
-      "sessions": "Sessions",
       "title": "Account"
     },
     "tooltips": {
@@ -552,8 +550,13 @@
     "password-changed": "Your password has been changed: sign in with the new one."
   },
   "user-settings": {
+    "account": {
+      "title": "My account",
+      "user-info": "User information",
+      "login": "Login"
+    },
     "edit-user-settings": {
-      "login": "Login: {{ login }}",
+      "title": "Edit the user settings",
       "first-name": "First name",
       "last-name": "Last name",
       "timezone": "Timezone",
@@ -568,7 +571,6 @@
       "new-password": "New password",
       "new-password-confirmation": "New password confirmation",
       "passwords-not-identical": "The new password and its confirmation must be identical",
-      "password-changed": "The password has been changed successfully",
       "error": "The password has not been changed. Make sure you enter the correct current password.",
       "change-required": "This account still has the OIBus default password: change it before going on."
     },

@@ -107,7 +107,7 @@ signed with HS256** (HMAC-SHA256), which only carries the identifier of the sess
     password hash of its user (never the hash itself);
   - when it is **ended** from the list of the sessions, or when its user is deleted.
 
-The account menu (**Sessions**) lists the active sessions of the user: the browser and the operating system they
+The **Sessions** section of the **My account** page lists the active sessions of the user: the browser and the operating system they
 started from (the full description of the browser is shown on hover), when they started, when and from which address
 they were last used (at most once a minute), and when they expire. Any of them can be ended, the current one included,
 which signs the user out: end a session you do not recognise, or one left open on a shared computer.
@@ -121,7 +121,7 @@ Signing in is not. The address shown is the one connecting to OIBus: behind a re
 ### API Tokens {#api-tokens}
 
 Scripts and integrations call the [OIBus API](../../api/index.mdx) (`/api`) with an **API token**, rather than with the
-password of a user. Each user creates and revokes their own tokens from the account menu (**API tokens**). A token:
+password of a user. Each user creates and revokes their own tokens from the **API tokens** section of the **My account** page. A token:
 
 - **Acts as its user**, limited to its **scopes**, one or more of:
 
