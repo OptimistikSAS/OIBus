@@ -4327,10 +4327,8 @@
     "about": "À propos",
     "version": "Version : {{ version }}",
     "account": {
+      "my-account": "Mon compte",
       "logout": "Déconnexion",
-      "settings": "Paramètres utilisateur",
-      "api-tokens": "Jetons d'API",
-      "sessions": "Sessions",
       "title": "Compte"
     },
     "tooltips": {
@@ -4347,8 +4345,13 @@
     "password-changed": "Votre mot de passe a été modifié : connectez-vous avec le nouveau."
   },
   "user-settings": {
+    "account": {
+      "title": "Mon compte",
+      "user-info": "Informations utilisateur",
+      "login": "Identifiant"
+    },
     "edit-user-settings": {
-      "login": "Identifiant : {{ login }}",
+      "title": "Modifier les paramètres utilisateur",
       "first-name": "Prénom",
       "last-name": "Nom",
       "timezone": "Fuseau horaire",
@@ -4363,7 +4366,6 @@
       "new-password": "Nouveau mot de passe",
       "new-password-confirmation": "Confirmation du nouveau mot de passe",
       "passwords-not-identical": "Le nouveau mot de passe et sa confirmation doivent être identiques",
-      "password-changed": "Le mot de passe a été changé avec succès",
       "error": "Le mot de passe n'a pas été changé. Assurez-vous d'avoir saisi le mot de passe actuel correct.",
       "change-required": "Ce compte a encore le mot de passe par défaut d'OIBus : changez-le avant de continuer."
     },

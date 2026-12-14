@@ -3,7 +3,7 @@ import { Title } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 
 import { NEVER, Observable, of } from 'rxjs';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 
 import { OIBusInfo } from '@oibus/shared/api/engine.model';
@@ -15,10 +15,7 @@ import testData from '../../test/test-data';
 import { createMock, MockObject } from '../../test/vitest-create-mock';
 import { EngineService } from '../services/engine.service';
 import { CurrentUserService } from '../shared/current-user.service';
-import { MockModalService, provideModalTesting } from '../shared/mock-modal.service.testing';
-import { ApiTokensModalComponent } from '../user-settings/api-tokens/api-tokens-modal.component';
-import { EditUserSettingsComponent } from '../user-settings/edit-user-settings/edit-user-settings.component';
-import { SessionsModalComponent } from '../user-settings/sessions/sessions-modal.component';
+import { provideModalTesting } from '../shared/mock-modal.service.testing';
 import { NavbarComponent } from './navbar.component';
 
 const currentUser: UserDTO = testData.users.list[0];
@@ -31,9 +28,7 @@ class NavbarComponentTester {
   readonly userLogin = this.root.getByCss('#user-login');
   readonly accountMenu = this.root.getByRole('button', { name: 'Account' });
   readonly logoutButton = this.root.getByRole('button', { name: 'Logout' });
-  readonly settingsButton = this.root.getByRole('button', { name: 'User settings' });
-  readonly apiTokensButton = this.root.getByRole('button', { name: 'API tokens' });
-  readonly sessionsButton = this.root.getByRole('button', { name: 'Sessions' });
+  readonly accountLink = this.root.getByRole('link', { name: 'My account' });
   readonly documentationLink = this.root.getByRole('link', { name: 'Documentation' });
 }
 
@@ -132,40 +127,10 @@ describe('NavbarComponent', () => {
       expect(currentUserService.signOut).toHaveBeenCalledTimes(1);
     });
 
-    test('should open the settings of the user in a modal, asking before closing them with unsaved changes', async () => {
-      const modalService = TestBed.inject(MockModalService<EditUserSettingsComponent>);
-      const settings = createMock(EditUserSettingsComponent);
-      settings.canDismiss.mockReturnValue(false);
-      modalService.mockClosedModal(settings);
-      const open = vi.spyOn(modalService, 'open');
-
+    test('should link to the account of the user', async () => {
       await tester.accountMenu.click();
-      await tester.settingsButton.click();
 
-      expect(open).toHaveBeenCalledWith(EditUserSettingsComponent, expect.objectContaining({ size: 'lg', backdrop: 'static' }));
-      expect(open.mock.calls[0][1]!.beforeDismiss!()).toBe(false);
-    });
-
-    test('should open the API tokens of the user in a modal', async () => {
-      const modalService = TestBed.inject(MockModalService<ApiTokensModalComponent>);
-      modalService.mockClosedModal(createMock(ApiTokensModalComponent));
-      const open = vi.spyOn(modalService, 'open');
-
-      await tester.accountMenu.click();
-      await tester.apiTokensButton.click();
-
-      expect(open).toHaveBeenCalledWith(ApiTokensModalComponent, { size: 'lg' });
-    });
-
-    test('should open the sessions in a modal', async () => {
-      const modalService = TestBed.inject(MockModalService<SessionsModalComponent>);
-      modalService.mockClosedModal(createMock(SessionsModalComponent));
-      const open = vi.spyOn(modalService, 'open');
-
-      await tester.accountMenu.click();
-      await tester.sessionsButton.click();
-
-      expect(open).toHaveBeenCalledWith(SessionsModalComponent, { size: 'xl' });
+      await expect.element(tester.accountLink).toHaveAttribute('href', '/account');
     });
   });
 

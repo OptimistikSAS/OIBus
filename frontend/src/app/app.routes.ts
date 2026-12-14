@@ -151,8 +151,12 @@ export const ROUTES: Routes = [
         path: 'about',
         loadComponent: () => import('./about/about.component').then(m => m.AboutComponent)
       },
-      // the settings of the user are edited in a modal, opened from the account menu
-      { path: 'user-settings', redirectTo: '' }
+      {
+        path: 'account',
+        loadComponent: () => import('./user-settings/account/account.component').then(m => m.AccountComponent)
+      },
+      // the page of the account replaced the settings of the user
+      { path: 'user-settings', redirectTo: 'account' }
     ]
   }
 ];

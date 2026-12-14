@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 
-import { NgbActiveModal, NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
+import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { DateTime } from 'luxon';
 import { switchMap, tap } from 'rxjs';
@@ -17,17 +17,16 @@ import { NotificationService } from '../../shared/notification.service';
 import { CreateApiTokenModalComponent } from './create-api-token-modal.component';
 
 /**
- * The API tokens of the current user, with which scripts and integrations call the public API: listed, created and
- * revoked in a modal opened from the account menu
+ * The API tokens of the current user, with which scripts and integrations call the public API: a section of the account
+ * page, listing them, created in a modal and revoked
  */
 @Component({
-  selector: 'oi-api-tokens-modal',
-  templateUrl: './api-tokens-modal.component.html',
+  selector: 'oi-api-token-list',
+  templateUrl: './api-token-list.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslateDirective, TranslatePipe, NgbTooltip, DatetimePipe, LoadingSpinnerComponent]
 })
-export class ApiTokensModalComponent {
-  private readonly modal = inject(NgbActiveModal);
+export class ApiTokenListComponent {
   private readonly modalService = inject(ModalService);
   private readonly apiTokenService = inject(ApiTokenService);
   private readonly confirmationService = inject(ConfirmationService);
@@ -56,10 +55,6 @@ export class ApiTokensModalComponent {
         tap(() => this.notificationService.success('user-settings.api-tokens.revoked', { name: token.name }))
       )
       .subscribe(() => this.load());
-  }
-
-  close() {
-    this.modal.close();
   }
 
   private load() {

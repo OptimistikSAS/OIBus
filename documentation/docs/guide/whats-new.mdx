@@ -122,11 +122,12 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   its own internal API (`/internal/api`), which is not documented and changes without notice: the users and their
   passwords are managed from the web UI only.
 - Scripts and integrations call the OIBus API with [**API tokens**](./advanced/oibus-security.md#api-tokens) instead of
-  the password of a user. Created from the account menu, a token acts as its user, limited to its scopes (read,
+  the password of a user. Created from the **My account** page, a token acts as its user, limited to its scopes (read,
   configure, push content), expires after the time chosen or never, and can be revoked at any time. Its secret is shown
   once and stored hashed, its last use is recorded, and the audit trail shows the changes made with it.
 - [**Sessions**](./advanced/oibus-security.md#sessions) of the web UI are stored by OIBus: logging out ends the session,
-  whose token is refused from then on, even if it was copied. The account menu lists the active sessions of the user,
+  whose token is refused from then on, even if it was copied. The **My account** page, which also gathers the user settings and
+  the API tokens, lists the active sessions of the user,
   or of every user, with their browser, address and last use, and any of them can be ended. Ending a session is
   recorded in the audit trail.
 - The [**content endpoints**](./engine/engine-settings.mdx#content-endpoints) of the OIBus API (`/api/content`) can be

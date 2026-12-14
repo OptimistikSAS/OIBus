@@ -15,12 +15,11 @@ import { UserSettingsService } from '../../services/user-settings.service';
 import { provideCurrentUser } from '../../shared/current-user-testing';
 import { DefaultValidationErrorsComponent } from '../../shared/default-validation-errors/default-validation-errors.component';
 import { provideNgbConfigTesting } from '../../shared/form/oi-ngb-testing';
-import { MockModalService, provideModalTesting } from '../../shared/mock-modal.service.testing';
+import { provideModalTesting } from '../../shared/mock-modal.service.testing';
 import { NotificationService } from '../../shared/notification.service';
 import { ThemeService } from '../../shared/theme.service';
 import { UnsavedChangesConfirmationService } from '../../shared/unsaved-changes-confirmation.service';
 import { WindowService } from '../../shared/window.service';
-import { ChangePasswordModalComponent } from '../change-password-modal/change-password-modal.component';
 import { EditUserSettingsComponent } from './edit-user-settings.component';
 
 class EditUserSettingsComponentTester {
@@ -33,7 +32,6 @@ class EditUserSettingsComponentTester {
   readonly language = this.root.getByLabelText('Language');
   readonly theme = this.root.getByLabelText('Theme');
   readonly saveButton = this.root.getByRole('button', { name: 'Save' });
-  readonly changePasswordButton = this.root.getByRole('button', { name: 'Change password' });
 
   readonly cancelButton = this.root.getByRole('button', { name: 'Cancel' });
 
@@ -99,8 +97,7 @@ describe('EditUserSettingsComponent', () => {
   });
 
   test('should display a populated form', async () => {
-    await expect.element(tester.title).toHaveTextContent('User settings');
-    await expect.element(tester.root.getByText('Login: admin')).toBeVisible();
+    await expect.element(tester.title).toHaveTextContent('Edit the user settings');
     await expect.element(tester.firstName).toHaveValue('Admin');
     await expect.element(tester.lastName).toHaveValue('Admin');
     await expect.element(tester.timezone).toHaveValue('Europe/Paris');
@@ -211,15 +208,5 @@ describe('EditUserSettingsComponent', () => {
     await tester.cancelButton.click();
 
     expect(activeModal.dismiss).toHaveBeenCalledTimes(1);
-  });
-
-  test('should open the change password modal', async () => {
-    const modalService = TestBed.inject(MockModalService<ChangePasswordModalComponent>);
-    modalService.mockClosedModal(createMock(ChangePasswordModalComponent));
-    const open = vi.spyOn(modalService, 'open');
-
-    await tester.changePasswordButton.click();
-
-    expect(open).toHaveBeenCalledWith(ChangePasswordModalComponent, { size: 'sm', backdrop: 'static' });
   });
 });

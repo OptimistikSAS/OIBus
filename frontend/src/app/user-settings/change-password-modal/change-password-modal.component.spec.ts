@@ -11,9 +11,9 @@ import { provideI18nTesting } from '../../../i18n/mock-i18n';
 import testData from '../../../test/test-data';
 import { createMock, MockObject } from '../../../test/vitest-create-mock';
 import { UserSettingsService } from '../../services/user-settings.service';
+import { CurrentUserService } from '../../shared/current-user.service';
 import { DefaultValidationErrorsComponent } from '../../shared/default-validation-errors/default-validation-errors.component';
 import { provideNgbConfigTesting } from '../../shared/form/oi-ngb-testing';
-import { NotificationService } from '../../shared/notification.service';
 import { ChangePasswordModalComponent } from './change-password-modal.component';
 
 class ChangePasswordModalComponentTester {
@@ -37,13 +37,13 @@ describe('ChangePasswordModalComponent', () => {
   let tester: ChangePasswordModalComponentTester;
   let activeModal: MockObject<NgbActiveModal>;
   let userSettingsService: MockObject<UserSettingsService>;
-  let notificationService: MockObject<NotificationService>;
+  let currentUserService: MockObject<CurrentUserService>;
   const userSettings: UserDTO = testData.users.list[0];
 
   beforeEach(() => {
     activeModal = createMock(NgbActiveModal);
     userSettingsService = createMock(UserSettingsService);
-    notificationService = createMock(NotificationService);
+    currentUserService = createMock(CurrentUserService);
     userSettingsService.currentUser.mockReturnValue(of(userSettings));
 
     TestBed.configureTestingModule({
@@ -52,7 +52,7 @@ describe('ChangePasswordModalComponent', () => {
         provideNgbConfigTesting(),
         { provide: NgbActiveModal, useValue: activeModal },
         { provide: UserSettingsService, useValue: userSettingsService },
-        { provide: NotificationService, useValue: notificationService }
+        { provide: CurrentUserService, useValue: currentUserService }
       ]
     });
 
@@ -74,7 +74,7 @@ describe('ChangePasswordModalComponent', () => {
     expect(userSettingsService.updatePassword).not.toHaveBeenCalled();
   });
 
-  test('should save the change', async () => {
+  test('should save the change and sign the user out', async () => {
     userSettingsService.updatePassword.mockReturnValue(of(undefined));
 
     await tester.fillForm('current', 'new password', 'new password');
@@ -84,8 +84,8 @@ describe('ChangePasswordModalComponent', () => {
       currentPassword: 'current',
       newPassword: 'new password'
     });
-    expect(notificationService.success).toHaveBeenCalledWith('user-settings.change-password.password-changed');
-    expect(activeModal.close).toHaveBeenCalled();
+    // the session has ended with the password change: the user signs in again
+    expect(currentUserService.logout).toHaveBeenCalledWith('/login?password-changed=true');
   });
 
   test('should show an error when the save fails', async () => {
@@ -98,7 +98,7 @@ describe('ChangePasswordModalComponent', () => {
     await expect
       .element(tester.alert)
       .toHaveTextContent('The password has not been changed. Make sure you enter the correct current password.');
-    expect(activeModal.close).not.toHaveBeenCalled();
+    expect(currentUserService.logout).not.toHaveBeenCalled();
   });
 
   test('should dismiss without saving on cancel', async () => {

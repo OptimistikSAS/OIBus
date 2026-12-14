@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 
-import { NgbActiveModal, NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
+import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { switchMap } from 'rxjs';
 
@@ -16,17 +16,16 @@ import { NotificationService } from '../../shared/notification.service';
 import { describeUserAgent } from './user-agent';
 
 /**
- * The active sessions of the web UI, opened from the account menu: those of the current user, or of every user, any of
+ * The active sessions of the web UI, a section of the account page: those of the current user, or of every user, any of
  * which can be ended. Ending the current session signs the user out
  */
 @Component({
-  selector: 'oi-sessions-modal',
-  templateUrl: './sessions-modal.component.html',
+  selector: 'oi-session-list',
+  templateUrl: './session-list.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslateDirective, TranslatePipe, NgbTooltip, DatetimePipe, LoadingSpinnerComponent]
 })
-export class SessionsModalComponent {
-  private readonly modal = inject(NgbActiveModal);
+export class SessionListComponent {
   private readonly userSessionService = inject(UserSessionService);
   private readonly currentUserService = inject(CurrentUserService);
   private readonly confirmationService = inject(ConfirmationService);
@@ -63,10 +62,6 @@ export class SessionsModalComponent {
         this.notificationService.success('user-settings.sessions.ended', { user: session.user.friendlyName });
         this.load();
       });
-  }
-
-  close() {
-    this.modal.close();
   }
 
   private load() {
