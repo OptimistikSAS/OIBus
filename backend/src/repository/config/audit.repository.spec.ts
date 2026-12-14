@@ -358,6 +358,16 @@ describe('AuditRepository', () => {
         repository.findEntityReference('oianalytics_registration', testData.oIAnalytics.registration.completed.id)!.name,
         testData.oIAnalytics.registration.completed.host
       );
+      database
+        .prepare(
+          `INSERT INTO user_sessions (id, user_id, password_fingerprint, created_at, expires_at) VALUES ('session1', ?, 'fingerprint', '2026-12-14T00:00:00Z', '2099-01-01T00:00:00Z');`
+        )
+        .run(testData.users.list[0].id);
+      assert.deepStrictEqual(repository.findEntityReference('user_session', 'session1'), {
+        name: testData.users.list[0].login,
+        parentId: null
+      });
+      database.prepare(`DELETE FROM user_sessions WHERE id = 'session1';`).run();
     });
 
     it('should return null when the entity does not exist, for every entity type', () => {

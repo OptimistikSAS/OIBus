@@ -107,7 +107,8 @@ describe('routes.ts integration (real RegisterRoutes over HTTP)', () => {
         services.scanModeService,
         services.southService,
         services.transformerService,
-        services.userService
+        services.userService,
+        services.userSessionService
       )
     );
 

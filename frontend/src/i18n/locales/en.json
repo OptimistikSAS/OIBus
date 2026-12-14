@@ -302,7 +302,8 @@
       "engine_proxy_server": "Engine – proxy server",
       "engine_logging": "Engine – logging and audit",
       "oianalytics_registration": "OIAnalytics registration",
-      "api_token": "API token"
+      "api_token": "API token",
+      "user_session": "Session"
     },
     "internal-scope-ids": {
       "engine": "Engine",
@@ -534,6 +535,7 @@
       "logout": "Logout",
       "settings": "User settings",
       "api-tokens": "API tokens",
+      "sessions": "Sessions",
       "title": "Account"
     },
     "tooltips": {
@@ -610,6 +612,24 @@
       "revoke": "Revoke",
       "confirm-revocation": "Revoke the API token \"{{ name }}\"? The scripts and integrations using it will be refused from their next request.",
       "revoked": "The API token \"{{ name }}\" has been revoked"
+    },
+    "sessions": {
+      "title": "Sessions",
+      "description": "A session starts when a user signs in to the web UI, and ends when they sign out, when it expires, or when their password changes. End a session you do not recognise: its browser is signed out from its next request.",
+      "learn-more": "Learn more",
+      "all-users": "Show the sessions of all users",
+      "none": "No active session",
+      "user": "User",
+      "browser": "Browser",
+      "unknown-browser": "Unknown browser",
+      "current": "This session",
+      "signed-in": "Signed in",
+      "last-used": "Last used",
+      "expires": "Expires",
+      "end": "End the session",
+      "confirm-end": "End this session of {{ user }}? Its browser will be signed out from its next request.",
+      "confirm-end-current": "End your current session? You will be signed out.",
+      "ended": "The session of {{ user }} has been ended"
     }
   },
   "home": {

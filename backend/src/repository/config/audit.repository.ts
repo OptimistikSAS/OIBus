@@ -41,7 +41,8 @@ const ENTITY_REFERENCE_QUERIES: Record<AuditEntityType, string> = {
   engine_proxy_server: `SELECT name, NULL AS parent_id FROM engines WHERE id = ?;`,
   engine_logging: `SELECT name, NULL AS parent_id FROM engines WHERE id = ?;`,
   oianalytics_registration: `SELECT host AS name, NULL AS parent_id FROM registrations WHERE id = ?;`,
-  api_token: `SELECT name, NULL AS parent_id FROM api_tokens WHERE id = ?;`
+  api_token: `SELECT name, NULL AS parent_id FROM api_tokens WHERE id = ?;`,
+  user_session: `SELECT u.login AS name, NULL AS parent_id FROM user_sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ?;`
 };
 
 /**

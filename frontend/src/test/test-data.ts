@@ -53,6 +53,7 @@ import {
 } from '@oibus/shared/internal/metrics-history.model';
 import { ServerIdentityReviewDTO, ServerTrustStateDTO } from '@oibus/shared/internal/server-identity.model';
 import { UserDTO } from '@oibus/shared/internal/user.model';
+import { UserSessionDTO } from '@oibus/shared/internal/user-session.model';
 import { OIBusCommandDTO } from '@oibus/shared/oia/command.model';
 
 const DATE_1 = '2020-03-15T00:00:00.000Z';
@@ -2227,6 +2228,29 @@ const apiTokenList: Array<ApiTokenDTO> = [
   }
 ];
 
+const userSessionList: Array<UserSessionDTO> = [
+  {
+    id: 'sessionId1',
+    user: { id: 'id1', friendlyName: 'Admin' },
+    current: true,
+    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0',
+    createdAt: '2026-12-14T08:00:00.000Z',
+    expiresAt: '2026-12-21T08:00:00.000Z',
+    lastUsedAt: '2026-12-14T09:30:00.000Z',
+    lastUsedAddress: '192.168.1.10'
+  },
+  {
+    id: 'sessionId2',
+    user: { id: 'id1', friendlyName: 'Admin' },
+    current: false,
+    userAgent: null,
+    createdAt: '2026-12-13T08:00:00.000Z',
+    expiresAt: '2026-12-20T08:00:00.000Z',
+    lastUsedAt: null,
+    lastUsedAddress: '10.0.0.5'
+  }
+];
+
 const customTransformerList: Array<CustomTransformerDTO> = [
   {
     id: 'transformerId1',
@@ -3283,6 +3307,7 @@ const testData = {
   certificates: { list: certificateList, store: certificateStore, command: certificateCommand },
   users: { list: userList, command: userCommand },
   apiTokens: { list: apiTokenList },
+  userSessions: { list: userSessionList },
   transformers: { customList: customTransformerList, command: transformerCommand },
   engine: {
     command: engineCommand,

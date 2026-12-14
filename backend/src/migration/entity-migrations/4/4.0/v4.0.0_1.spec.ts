@@ -374,4 +374,35 @@ describe('Entity migration v4.0.0_1', () => {
       assert.equal('proxy_allowed_destinations' in (await db('engines').columnInfo()), false);
     });
   });
+
+  describe('User sessions', () => {
+    const session = (id: string) => ({
+      id,
+      user_id: 'user1',
+      password_fingerprint: 'fingerprint',
+      user_agent: 'Firefox',
+      created_at: '2026-01-01T00:00:00Z',
+      expires_at: '2026-01-08T00:00:00Z'
+    });
+
+    beforeEach(async () => {
+      await db('users').insert({ id: 'user1', login: 'user1', password: 'hash', language: 'en', timezone: 'Europe/Paris' });
+    });
+
+    it('creates the sessions, deleted with their user', async () => {
+      await up(db);
+      await db('user_sessions').insert([session('session1'), session('session2')]);
+
+      assert.deepEqual(await db('user_sessions').pluck('id'), ['session1', 'session2']);
+      await db('users').where('id', 'user1').delete();
+      assert.deepEqual(await db('user_sessions').pluck('id'), []);
+    });
+
+    it('drops the table on down', async () => {
+      await up(db);
+      await down(db);
+
+      assert.equal(await db.schema.hasTable('user_sessions'), false);
+    });
+  });
 });

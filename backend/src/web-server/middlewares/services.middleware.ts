@@ -18,6 +18,7 @@ import type ScanModeService from '../../service/scan-mode.service';
 import type SouthService from '../../service/south.service';
 import type TransformerService from '../../service/transformer.service';
 import type UserService from '../../service/user.service';
+import type UserSessionService from '../../service/user-session.service';
 import type { CustomExpressRequest } from '../express';
 
 export function createInjectServicesMiddleware(
@@ -38,7 +39,8 @@ export function createInjectServicesMiddleware(
   scanModeService: ScanModeService,
   southService: SouthService,
   transformerService: TransformerService,
-  userService: UserService
+  userService: UserService,
+  userSessionService: UserSessionService
 ) {
   return (req: Request, res: Response, next: NextFunction) => {
     (req as CustomExpressRequest).services = {
@@ -59,7 +61,8 @@ export function createInjectServicesMiddleware(
       scanModeService,
       southService,
       transformerService,
-      userService
+      userService,
+      userSessionService
     };
     return next();
   };

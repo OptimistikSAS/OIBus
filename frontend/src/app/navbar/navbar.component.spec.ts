@@ -18,6 +18,7 @@ import { CurrentUserService } from '../shared/current-user.service';
 import { MockModalService, provideModalTesting } from '../shared/mock-modal.service.testing';
 import { ApiTokensModalComponent } from '../user-settings/api-tokens/api-tokens-modal.component';
 import { EditUserSettingsComponent } from '../user-settings/edit-user-settings/edit-user-settings.component';
+import { SessionsModalComponent } from '../user-settings/sessions/sessions-modal.component';
 import { NavbarComponent } from './navbar.component';
 
 const currentUser: UserDTO = testData.users.list[0];
@@ -32,6 +33,7 @@ class NavbarComponentTester {
   readonly logoutButton = this.root.getByRole('button', { name: 'Logout' });
   readonly settingsButton = this.root.getByRole('button', { name: 'User settings' });
   readonly apiTokensButton = this.root.getByRole('button', { name: 'API tokens' });
+  readonly sessionsButton = this.root.getByRole('button', { name: 'Sessions' });
   readonly documentationLink = this.root.getByRole('link', { name: 'Documentation' });
 }
 
@@ -127,7 +129,7 @@ describe('NavbarComponent', () => {
       await tester.accountMenu.click();
       await tester.logoutButton.click();
 
-      expect(currentUserService.logout).toHaveBeenCalledTimes(1);
+      expect(currentUserService.signOut).toHaveBeenCalledTimes(1);
     });
 
     test('should open the settings of the user in a modal, asking before closing them with unsaved changes', async () => {
@@ -153,6 +155,17 @@ describe('NavbarComponent', () => {
       await tester.apiTokensButton.click();
 
       expect(open).toHaveBeenCalledWith(ApiTokensModalComponent, { size: 'lg' });
+    });
+
+    test('should open the sessions in a modal', async () => {
+      const modalService = TestBed.inject(MockModalService<SessionsModalComponent>);
+      modalService.mockClosedModal(createMock(SessionsModalComponent));
+      const open = vi.spyOn(modalService, 'open');
+
+      await tester.accountMenu.click();
+      await tester.sessionsButton.click();
+
+      expect(open).toHaveBeenCalledWith(SessionsModalComponent, { size: 'xl' });
     });
   });
 

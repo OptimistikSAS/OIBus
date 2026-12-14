@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 
 import { catchError, Observable, of, shareReplay, switchMap } from 'rxjs';
@@ -6,7 +6,7 @@ import { catchError, Observable, of, shareReplay, switchMap } from 'rxjs';
 import { Timezone } from '@oibus/shared/common/types';
 import { UserDTO } from '@oibus/shared/internal/user.model';
 
-import { ignoreErrorIfStatusIs } from './error-interceptor.service';
+import { ignoreErrorIfStatusIs, SHOULD_IGNORE_ERROR_PREDICATE } from './error-interceptor.service';
 import { WindowService } from './window.service';
 
 interface Token {
@@ -56,6 +56,20 @@ export class CurrentUserService {
   }
 
   /**
+   * Signs the current user out: ends their session on OIBus, so that its token is refused from then on, even if it was
+   * copied, and then leaves the app (see `logout`), even when the session could not be ended.
+   */
+  signOut(): void {
+    const context = new HttpContext().set(SHOULD_IGNORE_ERROR_PREDICATE, () => true);
+    this.http
+      .post<void>('/internal/api/sessions/logout', null, { context })
+      .pipe(catchError(() => of(null)))
+      .subscribe(() => this.logout());
+  }
+
+  /**
+   * Forgets the token of the session and reloads the app on the login page: the session itself is not ended on OIBus
+   * (see `signOut`), when it already has (expired, ended, password changed).
    * @param loginUrl the URL of the login page to reload the app on, with the query parameters it should show a message for
    */
   logout(loginUrl = '/login'): void {
