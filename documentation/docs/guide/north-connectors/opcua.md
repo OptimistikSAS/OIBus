@@ -33,19 +33,14 @@ the [OPC UA South Connector](../south-connectors/opcua.mdx) which reads data fro
 
 :::note Security Policy values
 
-| Value                  | Description                                                                                                                 |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| None                   | No security. Data is transmitted unencrypted with no message authentication.                                                |
-| Basic128               | AES-128 encryption, HMAC-SHA1 signing, RSA-1024 key exchange.                                                               |
-| Basic192               | AES-192 encryption, HMAC-SHA1 signing, RSA-1024 key exchange.                                                               |
-| Basic256               | ⚠️ **Deprecated.** AES-256 encryption, HMAC-SHA1 signing. Avoid — SHA-1 is cryptographically weak.                          |
-| Basic128-RSA15         | ⚠️ **Deprecated.** AES-128 encryption, HMAC-SHA1 signing, RSA PKCS#1 v1.5 padding. Avoid — both SHA-1 and RSA-1.5 are weak. |
-| Basic192-RSA15         | AES-192 encryption, HMAC-SHA1 signing, RSA PKCS#1 v1.5 padding.                                                             |
-| Basic256-RSA15         | AES-256 encryption, HMAC-SHA1 signing, RSA PKCS#1 v1.5 padding.                                                             |
-| Basic256-SHA256        | AES-256 encryption, HMAC-SHA256 signing, RSA-OAEP padding. **Recommended** for most deployments.                            |
-| AES128-SHA256-RSA-OAEP | AES-128 encryption, SHA-256 signing, RSA-OAEP padding. Modern standard (OPC UA Part 2 rev. 1.05).                           |
-| PubSub AES-128-CTR     | AES-128-CTR symmetric encryption for OPC UA Pub/Sub mode.                                                                   |
-| PubSub AES-256-CTR     | AES-256-CTR symmetric encryption for OPC UA Pub/Sub mode.                                                                   |
+| Value                  | Description                                                                                                                                                                   |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| None                   | No security. Data is transmitted unencrypted with no message authentication.                                                                                                  |
+| Basic256               | ⚠️ **Deprecated.** AES-256 encryption, HMAC-SHA1 signing. Avoid — SHA-1 is cryptographically weak.                                                                            |
+| Basic128-RSA15         | ⚠️ **Deprecated.** AES-128 encryption, HMAC-SHA1 signing, RSA PKCS#1 v1.5 padding. Avoid — both SHA-1 and RSA-1.5 are weak.                                                   |
+| Basic256-SHA256        | AES-256 encryption, HMAC-SHA256 signing, RSA-OAEP padding. **Recommended** for most deployments.                                                                              |
+| AES128-SHA256-RSA-OAEP | AES-128 encryption, SHA-256 signing, RSA-OAEP padding. Modern standard (OPC UA Part 2 rev. 1.05).                                                                             |
+| AES256-SHA256-RSA-PSS  | AES-256 encryption, HMAC-SHA256 signing, RSA-PSS signatures, RSA-OAEP-SHA256 padding. The strongest RSA policy (OPC UA Part 7 rev. 1.04): use it when the server supports it. |
 
 :::
 

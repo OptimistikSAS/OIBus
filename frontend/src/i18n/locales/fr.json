@@ -182,16 +182,11 @@
             "security-policy": {
               "title": "Politique de sécurité",
               "none": "Aucune",
-              "basic128": "Basic128",
-              "basic192": "Basic192",
               "basic256": "Basic256 (obsolète)",
               "basic128-rsa15": "Basic128-RSA15 (obsolète)",
-              "basic192-rsa15": "Basic192-RSA15",
-              "basic256-rsa15": "Basic256-RSA15",
               "basic256-sha256": "Basic256-SHA256",
               "aes128-sha256-rsa-oaep": "AES128-SHA256-RSA-OAEP",
-              "pub-sub-aes-128-ctr": "PubSub AES-128-CTR",
-              "pub-sub-aes-256-ctr": "PubSub AES-256-CTR"
+              "aes256-sha256-rsa-pss": "AES256-SHA256-RSA-PSS"
             },
             "certificate-id": "Certificat client d'OIBus",
             "trusted-certificate-id": "Certificat serveur approuvé",
@@ -938,16 +933,11 @@
             "security-policy": {
               "title": "Politique de sécurité",
               "none": "Aucune",
-              "basic128": "Basic128",
-              "basic192": "Basic192",
               "basic256": "Basic256 (obsolète)",
               "basic128-rsa15": "Basic128-RSA15 (obsolète)",
-              "basic192-rsa15": "Basic192-RSA15",
-              "basic256-rsa15": "Basic256-RSA15",
               "basic256-sha256": "Basic256-SHA256",
               "aes128-sha256-rsa-oaep": "AES128-SHA256-RSA-OAEP",
-              "pub-sub-aes-128-ctr": "PubSub AES-128-CTR",
-              "pub-sub-aes-256-ctr": "PubSub AES-256-CTR"
+              "aes256-sha256-rsa-pss": "AES256-SHA256-RSA-PSS"
             },
             "certificate-id": "Certificat client d'OIBus",
             "trusted-certificate-id": "Certificat serveur approuvé",

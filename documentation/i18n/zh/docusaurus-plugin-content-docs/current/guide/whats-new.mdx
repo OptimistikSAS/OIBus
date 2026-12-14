@@ -131,6 +131,9 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
   REST API、项目 CSV 文件和配置导出中移除。
 - 为不再使用 OIBus Agent 的 OPC Classic、ODBC、OLE DB 和 PI South 连接器**在 OIBus 机器上安装驱动程序**（升级时会移除
   Agent 的设置）。
+- **检查 OPC UA 连接器的安全策略**：OIBus 无法用来建立安全连接的安全策略（Basic128、Basic192、Basic192-RSA15、
+  Basic256-RSA15、PubSub AES-128-CTR 和 PubSub AES-256-CTR）已被移除。使用其中之一的 OPC UA 连接器和历史查询在升级时
+  改用 Basic256-SHA256：请确认其服务器提供该策略，或选择其他策略。
 - **升级后核对并信任服务器的身份**：OIBus 从不自行信任服务器的身份。连接器所信任的身份是证书存储中的一个条目，在其
   **受信任的服务器证书**（OPC UA）或**受信任的主机密钥**（SFTP）设置中选择，升级时不会选择任何条目：升级后，OPC UA
   （安全模式不为 None）和 SFTP 连接器及历史查询不信任任何身份。要一次性为所有 OPC UA 服务器信任一个内部证书颁发机构，

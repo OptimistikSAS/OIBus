@@ -67,7 +67,7 @@ export interface CertificateImportCommand {
   purposes?: Array<CertificatePurpose> | null;
 }
 
-/** OPC UA presents RSA certificates only: node-opcua implements no ECC security policy */
+/** OPC UA presents RSA certificates only: OIBus offers none of the ECC security policies, experimental in node-opcua */
 export const OPCUA_CERTIFICATE_KEY_TYPES = { accepted: ['rsa'], usage: 'OPC UA' } as const;
 
 /** Microsoft Entra only accepts RSA certificates as the credentials of an application */

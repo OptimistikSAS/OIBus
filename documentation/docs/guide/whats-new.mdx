@@ -224,6 +224,10 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   their user with a certificate no longer read it from files. The paths of its files are removed on upgrade: import the
   certificate and its private key into the [certificate store](./engine/certificates.md), and select it in their
   **User certificate** setting.
+- **Check the security policy of your OPC UA connectors**: the security policies OIBus could not open a secure
+  connection with (Basic128, Basic192, Basic192-RSA15, Basic256-RSA15, PubSub AES-128-CTR and PubSub AES-256-CTR) are
+  removed. The OPC UA connectors and history queries using one of them switch to Basic256-SHA256 on upgrade: check that
+  their server offers it, or select another policy.
 - **Review and trust the identity of your servers after the upgrade**: OIBus never trusts the identity of a server by
   itself. The identity a connector trusts is an entry of the certificate store, selected in its **Trusted server
   certificate** (OPC UA) or **Trusted host key** (SFTP) setting, none being selected on upgrade: the OPC UA (with a
