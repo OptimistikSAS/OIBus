@@ -1,0 +1,54 @@
+<div class="oi-padded-container">
+  <div class="row justify-content-center">
+    <div class="col-md-10 col-lg-8">
+      <div class="oi-page-header">
+        <h1 translate="user-settings.account.title"></h1>
+      </div>
+      <section class="oi-panel" id="user-info">
+        <div class="oi-section-title">
+          <h5 translate="user-settings.account.user-info"></h5>
+          <button type="button" class="btn btn-subtle btn-sm" id="edit-user-settings" (click)="edit()">
+            <i class="fa-solid fa-pencil me-1" aria-hidden="true"></i>
+            <span translate="common.edit"></span>
+          </button>
+          <button type="button" class="btn btn-subtle btn-sm" id="change-password" (click)="changePassword()">
+            <i class="fa-solid fa-key me-1" aria-hidden="true"></i>
+            <span translate="user-settings.edit-user-settings.change-password"></span>
+          </button>
+        </div>
+        @if (user(); as user) {
+          <dl class="oi-summary">
+            <div class="oi-summary-entry">
+              <dt translate="user-settings.account.login"></dt>
+              <dd>{{ user.login }}</dd>
+            </div>
+            <div class="oi-summary-entry">
+              <dt translate="user-settings.edit-user-settings.first-name"></dt>
+              <dd>{{ user.firstName || '–' }}</dd>
+            </div>
+            <div class="oi-summary-entry">
+              <dt translate="user-settings.edit-user-settings.last-name"></dt>
+              <dd>{{ user.lastName || '–' }}</dd>
+            </div>
+            <div class="oi-summary-entry">
+              <dt translate="user-settings.edit-user-settings.timezone"></dt>
+              <dd>{{ user.timezone }}</dd>
+            </div>
+            <div class="oi-summary-entry">
+              <dt translate="user-settings.edit-user-settings.language"></dt>
+              <dd>{{ languageDisplayName(user.language) }}</dd>
+            </div>
+            <div class="oi-summary-entry">
+              <dt translate="user-settings.edit-user-settings.theme"></dt>
+              <dd>{{ 'enums.themes.' + user.theme | translate }}</dd>
+            </div>
+          </dl>
+        } @else {
+          <oi-loading-spinner />
+        }
+      </section>
+      <oi-session-list />
+      <oi-api-token-list />
+    </div>
+  </div>
+</div>

@@ -10,10 +10,6 @@ import { EngineService } from '../services/engine.service';
 import { PageTitleDirective } from '../services/page-title.directive';
 import { CurrentUserService } from '../shared/current-user.service';
 import { DocsUrlService } from '../shared/docs-url.service';
-import { ModalService } from '../shared/modal.service';
-import { ApiTokensModalComponent } from '../user-settings/api-tokens/api-tokens-modal.component';
-import { EditUserSettingsComponent } from '../user-settings/edit-user-settings/edit-user-settings.component';
-import { SessionsModalComponent } from '../user-settings/sessions/sessions-modal.component';
 
 /** A page of the rail */
 interface RailItem {
@@ -46,7 +42,6 @@ export class NavbarComponent {
   private readonly currentUserService = inject(CurrentUserService);
   private readonly engineService = inject(EngineService);
   private readonly docsUrlService = inject(DocsUrlService);
-  private readonly modalService = inject(ModalService);
   private readonly router = inject(Router);
 
   readonly docsHomeUrl = this.docsUrlService.resolve('');
@@ -86,26 +81,6 @@ export class NavbarComponent {
     );
   });
   readonly info = toSignal(this.user$.pipe(switchMap(user => (user ? this.engineService.info$ : of(null)))), { initialValue: null });
-
-  /** Opens the settings of the user, asking before closing them with unsaved changes */
-  openSettings() {
-    let settings: EditUserSettingsComponent | null = null;
-    settings = this.modalService.open(EditUserSettingsComponent, {
-      size: 'lg',
-      backdrop: 'static',
-      beforeDismiss: () => settings?.canDismiss() ?? true
-    }).componentInstance;
-  }
-
-  /** Opens the API tokens of the user, with which their scripts and integrations call the public API */
-  openApiTokens() {
-    this.modalService.open(ApiTokensModalComponent, { size: 'lg' });
-  }
-
-  /** Opens the sessions of the user, and of the other users, to end them */
-  openSessions() {
-    this.modalService.open(SessionsModalComponent, { size: 'xl' });
-  }
 
   logout() {
     this.currentUserService.signOut();

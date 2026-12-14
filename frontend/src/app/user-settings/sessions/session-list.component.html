@@ -1,24 +1,23 @@
-<div class="modal-header">
-  <h4 class="modal-title" translate="user-settings.sessions.title"></h4>
-  <button type="button" class="btn-close" [attr.aria-label]="'common.close' | translate" (click)="close()"></button>
-</div>
-<div class="modal-body">
+<section class="oi-panel" id="sessions">
+  <div class="oi-section-title">
+    <h5 translate="user-settings.sessions.title"></h5>
+    <div class="form-check form-switch mb-0">
+      <input
+        class="form-check-input"
+        type="checkbox"
+        role="switch"
+        id="all-users"
+        #allUsersSwitch
+        [checked]="allUsers()"
+        (change)="showAllUsers(allUsersSwitch.checked)"
+      />
+      <label class="form-check-label fs-6 fw-normal" for="all-users" translate="user-settings.sessions.all-users"></label>
+    </div>
+  </div>
   <p>
-    <span translate="user-settings.sessions.description"></span>
+    <span translate="user-settings.sessions.description"></span>&ngsp;
     <a [href]="helpUrl" target="_blank" rel="noopener" translate="user-settings.sessions.learn-more"></a>
   </p>
-  <div class="form-check form-switch mb-3">
-    <input
-      class="form-check-input"
-      type="checkbox"
-      role="switch"
-      id="all-users"
-      #allUsersSwitch
-      [checked]="allUsers()"
-      (change)="showAllUsers(allUsersSwitch.checked)"
-    />
-    <label class="form-check-label" for="all-users" translate="user-settings.sessions.all-users"></label>
-  </div>
   @if (sessions(); as sessions) {
     @if (sessions.length === 0) {
       <div class="text-muted" translate="user-settings.sessions.none"></div>
@@ -42,7 +41,8 @@
               @if (allUsers()) {
                 <td>{{ session.user.friendlyName }}</td>
               }
-              <td>
+              <!-- the cells wrap in the narrow page rather than hiding the badge of the current session or the times -->
+              <td class="text-wrap">
                 @if (session.userAgent) {
                   <span [ngbTooltip]="session.userAgent">{{ describeUserAgent(session.userAgent) }}</span>
                 } @else {
@@ -52,14 +52,14 @@
                   <span class="badge text-bg-primary ms-2" translate="user-settings.sessions.current"></span>
                 }
               </td>
-              <td class="text-nowrap">{{ session.createdAt | datetime: 'ff' }}</td>
-              <td class="text-nowrap">
+              <td class="text-wrap">{{ session.createdAt | datetime: 'ff' }}</td>
+              <td class="text-wrap">
                 <div>{{ session.lastUsedAt ?? session.createdAt | datetime: 'ff' }}</div>
                 @if (session.lastUsedAddress) {
                   <div class="small text-muted">{{ session.lastUsedAddress }}</div>
                 }
               </td>
-              <td class="text-nowrap">{{ session.expiresAt | datetime: 'ff' }}</td>
+              <td class="text-wrap">{{ session.expiresAt | datetime: 'ff' }}</td>
               <td>
                 <button
                   type="button"
@@ -79,7 +79,4 @@
   } @else {
     <oi-loading-spinner />
   }
-</div>
-<div class="modal-footer">
-  <button type="button" class="btn btn-cancel" (click)="close()" translate="common.close"></button>
-</div>
+</section>

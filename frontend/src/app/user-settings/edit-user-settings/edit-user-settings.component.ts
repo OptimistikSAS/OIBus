@@ -14,13 +14,20 @@ import { CurrentUserService } from '../../shared/current-user.service';
 import { DismissibleEditor } from '../../shared/editor-modal';
 import { OI_FORM_VALIDATION_DIRECTIVES } from '../../shared/form/form-validation-directives';
 import { inMemoryTypeahead } from '../../shared/form/typeahead';
-import { ModalService } from '../../shared/modal.service';
 import { NotificationService } from '../../shared/notification.service';
 import { ObservableState, SaveButtonComponent } from '../../shared/save-button/save-button.component';
 import { ThemeService } from '../../shared/theme.service';
 import { UnsavedChangesConfirmationService } from '../../shared/unsaved-changes-confirmation.service';
 import { WindowService } from '../../shared/window.service';
-import { ChangePasswordModalComponent } from '../change-password-modal/change-password-modal.component';
+
+/** The name of a language, in that language */
+export const languageDisplayName = (language: Language): string => LANGUAGE_DISPLAY_NAMES[language];
+
+const LANGUAGE_DISPLAY_NAMES: Record<Language, string> = {
+  en: 'English',
+  fr: 'Français',
+  zh: '中文'
+};
 
 // TypeScript issue with Intl: https://github.com/microsoft/TypeScript/issues/49231
 // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -33,14 +40,12 @@ declare namespace Intl {
 @Component({
   selector: 'oi-edit-user-settings',
   templateUrl: './edit-user-settings.component.html',
-  styleUrl: './edit-user-settings.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslateDirective, TranslatePipe, NgbTypeahead, SaveButtonComponent, ReactiveFormsModule, OI_FORM_VALIDATION_DIRECTIVES]
 })
-/** The settings of the current user, edited in a modal opened from the account menu */
+/** The settings of the current user, edited in a modal opened from their account page */
 export class EditUserSettingsComponent implements DismissibleEditor {
   private activeModal = inject(NgbActiveModal);
-  private modalService = inject(ModalService);
   private userSettingsService = inject(UserSettingsService);
   private notificationService = inject(NotificationService);
   private translateService = inject(TranslateService);
@@ -62,12 +67,6 @@ export class EditUserSettingsComponent implements DismissibleEditor {
 
   readonly languages: ReadonlyArray<Language> = LANGUAGES;
   readonly themes: ReadonlyArray<Theme> = THEMES;
-
-  private static readonly LANGUAGE_DISPLAY_NAMES: Record<Language, string> = {
-    en: 'English',
-    fr: 'Français',
-    zh: '中文'
-  };
 
   private readonly timezones: ReadonlyArray<Timezone> = Intl.supportedValuesOf('timeZone');
   readonly timezoneTypeahead: (text$: Observable<string>) => Observable<Array<Timezone>> = inMemoryTypeahead(
@@ -152,11 +151,5 @@ export class EditUserSettingsComponent implements DismissibleEditor {
     );
   }
 
-  openChangePasswordModal() {
-    this.modalService.open(ChangePasswordModalComponent, { size: 'sm', backdrop: 'static' });
-  }
-
-  languageDisplayName(lang: Language): string {
-    return EditUserSettingsComponent.LANGUAGE_DISPLAY_NAMES[lang];
-  }
+  readonly languageDisplayName = languageDisplayName;
 }

@@ -1,6 +1,5 @@
 import { TestBed } from '@angular/core/testing';
 
-import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
@@ -16,11 +15,11 @@ import { provideCurrentUser } from '../../shared/current-user-testing';
 import { provideNgbConfigTesting } from '../../shared/form/oi-ngb-testing';
 import { MockModalService, provideModalTesting } from '../../shared/mock-modal.service.testing';
 import { NotificationService } from '../../shared/notification.service';
-import { ApiTokensModalComponent } from './api-tokens-modal.component';
+import { ApiTokenListComponent } from './api-token-list.component';
 import { CreateApiTokenModalComponent } from './create-api-token-modal.component';
 
-class ApiTokensModalComponentTester {
-  readonly fixture = TestBed.createComponent(ApiTokensModalComponent);
+class ApiTokenListComponentTester {
+  readonly fixture = TestBed.createComponent(ApiTokenListComponent);
   readonly root = page.elementLocator(this.fixture.nativeElement);
   readonly rows = this.root.getByCss('tbody tr');
   readonly createButton = this.root.getByRole('button', { name: 'Create a token' });
@@ -30,8 +29,7 @@ class ApiTokensModalComponentTester {
   }
 }
 
-describe('ApiTokensModalComponent', () => {
-  let activeModal: MockObject<NgbActiveModal>;
+describe('ApiTokenListComponent', () => {
   let apiTokenService: MockObject<ApiTokenService>;
   let confirmationService: MockObject<ConfirmationService>;
   let notificationService: MockObject<NotificationService>;
@@ -39,7 +37,6 @@ describe('ApiTokensModalComponent', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-09T10:00:00.000Z'));
-    activeModal = createMock(NgbActiveModal);
     apiTokenService = createMock(ApiTokenService);
     confirmationService = createMock(ConfirmationService);
     notificationService = createMock(NotificationService);
@@ -51,7 +48,6 @@ describe('ApiTokensModalComponent', () => {
         provideNgbConfigTesting(),
         provideCurrentUser(),
         provideModalTesting(),
-        { provide: NgbActiveModal, useValue: activeModal },
         { provide: ApiTokenService, useValue: apiTokenService },
         { provide: ConfirmationService, useValue: confirmationService },
         { provide: NotificationService, useValue: notificationService }
@@ -62,7 +58,7 @@ describe('ApiTokensModalComponent', () => {
   afterEach(() => vi.useRealTimers());
 
   test('should list the tokens of the user, without their secret', async () => {
-    const tester = new ApiTokensModalComponentTester();
+    const tester = new ApiTokenListComponentTester();
 
     await expect.element(tester.rows).toHaveLength(2);
     await expect.element(tester.row(0)).toHaveTextContent('Export scriptoibus_AbCdEf…Read 1 Mar 2027 8 Dec 2026, 11:00');
@@ -72,20 +68,20 @@ describe('ApiTokensModalComponent', () => {
   test('should show the expired tokens', async () => {
     const expired: ApiTokenDTO = { ...testData.apiTokens.list[0], expiresAt: '2026-12-01T00:00:00.000Z' };
     apiTokenService.list.mockReturnValue(of([expired]));
-    const tester = new ApiTokensModalComponentTester();
+    const tester = new ApiTokenListComponentTester();
 
     await expect.element(tester.row(0).getByText('Expired')).toBeVisible();
   });
 
   test('should tell when the user has no token', async () => {
     apiTokenService.list.mockReturnValue(of([]));
-    const tester = new ApiTokensModalComponentTester();
+    const tester = new ApiTokenListComponentTester();
 
     await expect.element(tester.root.getByText('No API token yet')).toBeVisible();
   });
 
   test('should create a token, then list the tokens again', async () => {
-    const tester = new ApiTokensModalComponentTester();
+    const tester = new ApiTokenListComponentTester();
     const modalService = TestBed.inject(MockModalService<CreateApiTokenModalComponent>);
     modalService.mockClosedModal(createMock(CreateApiTokenModalComponent), testData.apiTokens.list[0]);
     const open = vi.spyOn(modalService, 'open');
@@ -99,7 +95,7 @@ describe('ApiTokensModalComponent', () => {
   test('should revoke a token once confirmed', async () => {
     confirmationService.confirm.mockReturnValue(of(undefined));
     apiTokenService.delete.mockReturnValue(of(undefined));
-    const tester = new ApiTokensModalComponentTester();
+    const tester = new ApiTokenListComponentTester();
 
     await tester.row(0).getByRole('button', { name: 'Revoke' }).click();
 
@@ -111,13 +107,5 @@ describe('ApiTokensModalComponent', () => {
     expect(apiTokenService.delete).toHaveBeenCalledWith('apiTokenId1');
     expect(notificationService.success).toHaveBeenCalledWith('user-settings.api-tokens.revoked', { name: 'Export script' });
     expect(apiTokenService.list).toHaveBeenCalledTimes(2);
-  });
-
-  test('should close', async () => {
-    const tester = new ApiTokensModalComponentTester();
-
-    await tester.root.getByRole('button', { name: 'Close' }).first().click();
-
-    expect(activeModal.close).toHaveBeenCalled();
   });
 });
