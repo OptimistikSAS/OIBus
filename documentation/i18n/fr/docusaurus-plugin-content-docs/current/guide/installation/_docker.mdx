@@ -7,6 +7,13 @@ import packageInfo from '../../../../../../package.json';
 
 ## Lancer le conteneur {#run-the-container}
 
+OIBus s'exécute sous l'utilisateur `nonroot` de l'image (uid et gid `65532`), qui doit posséder le dossier de données.
+Sur un hôte Linux, créez-le pour cet utilisateur avant le premier démarrage :
+
+```bash
+mkdir -p OIBusData && sudo chown 65532:65532 OIBusData
+```
+
 <CodeBlock language="bash">
   {`docker run -d \\
   --name oibus-container \\
@@ -133,6 +140,17 @@ Avec Docker Compose :
 docker compose pull
 docker compose up -d
 ```
+
+:::caution Données d'une image exécutée en root
+Les images antérieures à OIBus 4.0 s'exécutaient en root, tout comme leurs fichiers dans le dossier de données.
+Donnez-les une fois à l'utilisateur de la nouvelle image, ou continuez en root avec `--user 0` (`user: '0'` avec Docker
+Compose). Voir [Compte de service](../advanced/oibus-security.md#service-account).
+
+```bash
+sudo chown -R 65532:65532 ./OIBusData
+```
+
+:::
 
 La base de données de configuration `oibus.db` est mise à niveau automatiquement au premier démarrage après
 une mise à jour.
