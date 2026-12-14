@@ -110,6 +110,34 @@ describe('EditSouthComponent', () => {
     await expect.element(root.getByCss('#south-name')).toHaveValue(southConnector.name);
   });
 
+  test('should warn about an item of a group not synchronized with it for a connector with history', async () => {
+    const groupA = buildGroup('group1', 'GroupA', scanModes[0]);
+    const unsyncedItem = { ...southConnector.items[0], group: groupA, syncWithGroup: false };
+    southConnectorService.findById.mockReturnValue(of({ ...southConnector, groups: [groupA], items: [unsyncedItem] } as any));
+    TestBed.overrideProvider(ActivatedRoute, { useValue: editRouteStub });
+
+    const fixture = TestBed.createComponent(EditSouthComponent);
+    fixture.detectChanges();
+
+    const root = page.elementLocator(fixture.nativeElement);
+    await expect.element(root.getByCss('td .fa-warning')).toBeInTheDocument();
+  });
+
+  test('should not warn about an item of a group not synchronized with it for a connector without history', async () => {
+    const groupA = buildGroup('group1', 'GroupA', scanModes[0]);
+    const unsyncedItem = { ...southConnector.items[0], group: groupA, syncWithGroup: false };
+    southConnectorService.findById.mockReturnValue(of({ ...southConnector, groups: [groupA], items: [unsyncedItem] } as any));
+    southConnectorService.getSouthManifest.mockReturnValue(of({ ...manifest, modes: { ...manifest.modes, history: false } }));
+    TestBed.overrideProvider(ActivatedRoute, { useValue: editRouteStub });
+
+    const fixture = TestBed.createComponent(EditSouthComponent);
+    fixture.detectChanges();
+
+    const root = page.elementLocator(fixture.nativeElement);
+    await expect.element(root.getByRole('cell', { name: 'GroupA' })).toBeInTheDocument();
+    await expect.element(root.getByCss('td .fa-warning')).not.toBeInTheDocument();
+  });
+
   test('duplicate mode should assign new temp ids to groups and remap items to them', () => {
     const groupA = buildGroup('group1', 'GroupA', scanModes[0]);
     const itemWithGroup = { ...southConnector.items[0], group: groupA, syncWithGroup: true };

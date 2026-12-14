@@ -256,7 +256,9 @@
                               <div><strong translate="south.items.end-time-offset"></strong>: {{ tooltipItem.endTimeOffset }}ms</div>
                             }
                           }
-                          <div class="text-warning mt-1">⚠ {{ 'south.items.not-synced-notice' | translate }}</div>
+                          @if (manifest!.modes.history) {
+                            <div class="text-warning mt-1">⚠ {{ 'south.items.not-synced-notice' | translate }}</div>
+                          }
                         }
                       } @else {
                         <div>
@@ -347,7 +349,7 @@
                             } @else {
                               {{ item.groupName }}
                               <span class="text-muted">({{ getEffectiveScanModeName(item) }})</span>
-                              @if (!item.syncWithGroup) {
+                              @if (manifest!.modes.history && !item.syncWithGroup) {
                                 <i class="fa fa-warning text-warning ms-1" aria-hidden="true"></i>
                               }
                             }
