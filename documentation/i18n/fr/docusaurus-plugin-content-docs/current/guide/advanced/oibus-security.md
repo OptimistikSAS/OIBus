@@ -69,19 +69,21 @@ Sauvegarder à la fois `oibus.db` et `crypto.db` ensemble est nécessaire pour o
 
 ### Compte de service {#service-account}
 
-OIBus s'exécute sous un compte qui lui est propre, qui ne possède que son dossier de données et son dossier
-d'installation (où le launcher installe les mises à jour). Une faille dans OIBus ne donne alors ni les droits d'un
-administrateur sur la machine, ni l'accès aux données d'une autre instance.
+OIBus s'exécute sous un compte qui lui est propre, qui ne possède que son dossier de données et ce que le launcher
+modifie dans son dossier d'installation pour installer les mises à jour. Une faille dans OIBus ne donne alors ni les
+droits d'un administrateur sur la machine, ni l'accès aux données d'une autre instance.
 
-| Installation                        | Compte                                                                                                                                 | Pour continuer comme avant                                                            |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Linux (`oibus-setup.sh`)            | Un utilisateur système nommé d'après l'unité systemd (`oibus`, `oibus-<nom>`), sans connexion ni dossier personnel, supprimé avec elle | `-user root`, ou `-user <compte>` pour un autre compte                                |
-| Windows (installeur, `install.bat`) | Le compte virtuel `NT SERVICE\<nom du service>`                                                                                        | Décocher **Run the service under its own virtual account**, ou `-account LocalSystem` |
-| Docker                              | L'utilisateur `nonroot` de l'image (uid et gid `65532`)                                                                                | `--user 0`                                                                            |
+| Installation                        | Compte                                                                                                                                                                   | Pour s'exécuter en root ou LocalSystem                                                |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| Linux (`oibus-setup.sh`)            | Un utilisateur système nommé d'après l'unité systemd (`oibus`, `oibus-<nom>`), sans connexion ni dossier personnel, supprimé avec l'instance quand l'installeur l'a créé | `-user root`, ou `-user <compte>` pour un autre compte                                |
+| Windows (installeur, `install.bat`) | Le compte virtuel `NT SERVICE\<nom du service>`                                                                                                                          | Décocher **Run the service under its own virtual account**, ou `-account LocalSystem` |
+| Docker                              | L'utilisateur `nonroot` de l'image (uid et gid `65532`)                                                                                                                  | `--user 0`                                                                            |
 
-Relancer l'installeur passe une instance existante sur son compte et lui donne le dossier de données. Sous Linux, le
-service systemd garde aussi les dossiers système en lecture seule et `/tmp` privé, et peut toujours écouter sur les
-ports inférieurs à 1024.
+Le compte peut modifier les binaires que le launcher exécute, mais pas les scripts et programmes qu'un administrateur
+lance depuis le dossier d'installation (`go.sh`, `oibus-uninstall.sh`, `go.bat`, le désinstalleur). Sous Linux, il peut
+toujours écouter sur les ports inférieurs à 1024, sans autre privilège, et deux instances ne partagent jamais le compte
+nommé d'après elles. Sous Windows, `go.bat` exécute, en tant que l'administrateur qui le lance, des binaires que le
+compte du service peut modifier : réservez-le au dépannage.
 
 Le compte doit atteindre ce que les connecteurs lisent ou écrivent en dehors du dossier de données :
 

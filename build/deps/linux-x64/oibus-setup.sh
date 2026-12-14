@@ -62,7 +62,14 @@ if [[ -z "$service_user" ]]; then
   service_user="${service_user:0:32}"
   service_user_is_default=true
 fi
-if [[ ! "$service_user" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]]; then
+if id -u "$service_user" > /dev/null 2>&1; then
+  # An existing account (a directory one may hold dots or capitals): only what could break the unit file or go.sh is
+  # refused
+  if [[ ! "$service_user" =~ ^[A-Za-z0-9_][A-Za-z0-9._-]*\$?$ ]]; then
+    printf 'ERROR: User "%s" is not supported (letters, digits, dots, hyphens and underscores).\n' "$service_user"
+    exit 1
+  fi
+elif [[ ! "$service_user" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]]; then
   printf 'ERROR: User "%s" is not a valid user name (lowercase letters, digits, hyphens and underscores).\n' "$service_user"
   exit 1
 fi
@@ -119,6 +126,14 @@ if [[ -d "$instances_dir" ]]; then
     if [[ "$other_data_dir" == "$conf_path" ]]; then
       printf 'ERROR: The data directory "%s" is already used by OIBus instance "%s".\n' "$conf_path" "$other_name"
       printf 'Each OIBus instance must have its own installation folder and its own data directory.\n'
+      exit 1
+    fi
+    # Two instance names may give the same account name (Line.1 and line-1, or the same first 32 characters): the
+    # instances would share their data, and uninstalling one would remove the account of the other. An account given
+    # with -user is shared on purpose.
+    if [[ "$service_user_is_default" == "true" && "${other_lines[2]}" == "$service_user" ]]; then
+      printf 'ERROR: The user "%s" already runs OIBus instance "%s".\n' "$service_user" "$other_name"
+      printf 'Choose another instance name, or another user with -user.\n'
       exit 1
     fi
   done
@@ -210,6 +225,16 @@ if ! mv oibus-launcher "$install_dir"; then
   exit 1
 fi
 
+# Whether this installer created the account, now or at a previous installation: only such an account is removed with
+# the instance (fourth line of the instance registry)
+user_created_by_installer=false
+if [[ -f "$instances_dir/$service_name" ]]; then
+  mapfile -t previous_lines < "$instances_dir/$service_name"
+  if [[ "${previous_lines[2]}" == "$service_user" && "${previous_lines[3]}" == "created" ]]; then
+    user_created_by_installer=true
+  fi
+fi
+
 if [[ "$service_user" != "root" ]]; then
   if ! id -u "$service_user" > /dev/null 2>&1; then
     echo "Creating the system user $service_user..."
@@ -218,32 +243,39 @@ if [[ "$service_user" != "root" ]]; then
       printf "ERROR: Could not create the user %s. Terminating installation process." "$service_user"
       exit 1
     fi
+    user_created_by_installer=true
   fi
   service_group="$(id -gn "$service_user")"
-  # The account owns the data directory, and the installation folder where the launcher installs the updates (binaries,
-  # launcher, update and backup folders). The other files there (oibus-env, go.sh, oibus-uninstall.sh) stay root's.
+  # The launcher installs the updates in the installation folder: the account owns the binaries, the launcher and the
+  # update and backup folders, and may create files there (the downloaded update, update.json). The folder itself stays
+  # root's, with the sticky bit: the account cannot replace the files that stay root's (oibus-env, and go.sh and
+  # oibus-uninstall.sh, which an administrator runs as root).
   echo "Giving $service_user the data directory and the installation folder..."
-  chown "$service_user:$service_group" "$install_path"
-  for owned in binaries oibus-launcher update update-staging backup; do
+  chown "root:$service_group" "$install_path"
+  chmod 1775 "$install_path"
+  for owned in binaries oibus-launcher oibus-launcher_backup update update-staging backup update.json; do
     if [[ -e "$install_path/$owned" ]]; then
       chown -R "$service_user:$service_group" "$install_path/$owned"
     fi
   done
   chown -R "$service_user:$service_group" "$conf_path"
   chmod 700 "$conf_path"
+else
+  # Back to root: the folder no longer needs to be writable by a group
+  chown root:root "$install_path"
+  chmod 755 "$install_path"
 fi
 
-# Installing service file. The light hardening keeps the system folders read-only and /tmp private, without limiting
-# the folders that connectors read or write (Folder Scanner, File Writer...). Ports below 1024 stay possible for the
-# web server, the content endpoints and the proxy.
+# Installing service file. The account can still listen on ports below 1024 (web server, content endpoints, proxy), but
+# gains no other privilege. The folders the connectors read or write (Folder Scanner, File Writer...) are not limited:
+# no ProtectSystem nor PrivateTmp.
 echo "Installing $unit_name service..."
 {
   printf "[Unit]\nDescription=OIBus Client\nAfter=network-online.target\n\n"
   printf "[Service]\nWorkingDirectory=%s\nEnvironmentFile=%s/oibus-env\n" "$install_path" "$install_path"
   if [[ "$service_user" != "root" ]]; then
-    printf "User=%s\nGroup=%s\nAmbientCapabilities=CAP_NET_BIND_SERVICE\n" "$service_user" "$service_group"
+    printf "User=%s\nGroup=%s\nAmbientCapabilities=CAP_NET_BIND_SERVICE\nNoNewPrivileges=true\n" "$service_user" "$service_group"
   fi
-  printf "UMask=0077\nNoNewPrivileges=true\nPrivateTmp=true\nProtectSystem=full\n"
   printf "ExecStart=%s/oibus-launcher %s %s\nRestart=always\nRestartSec=5s\n\n" "$install_path" '$ARG1' '$ARG2'
   printf "[Install]\nWantedBy=default.target"
 } > "$service_file"
@@ -267,7 +299,7 @@ fi
   printf 'sudo systemctl stop %s\n' "$unit_name"
   # Run as the service account, so that the files OIBus creates stay readable by the service
   if [[ "$service_user" != "root" ]]; then
-    printf "sudo -u %s " "$service_user"
+    printf "sudo -u '%s' " "$service_user"
   fi
   printf "%s/oibus-launcher --config '%s'" "$install_path" "$conf_path"
 } > "$install_path"/go.sh
@@ -300,8 +332,8 @@ if [[ -f './oibus-uninstall.sh' ]]; then
   sed -i "s@OIBUS_INSTALL_FLAG_SERVICE_FILE@$(sed_escape "$service_file")@" ./oibus-uninstall.sh
   sed -i "s@OIBUS_INSTALL_FLAG_UNIT_NAME@$(sed_escape "$unit_name")@" ./oibus-uninstall.sh
   sed -i "s@OIBUS_INSTALL_FLAG_INSTANCE_NAME@$(sed_escape "$service_name")@" ./oibus-uninstall.sh
-  # Only the account named after the instance is removed with it: an account given with -user may serve something else
-  if [[ "$service_user_is_default" == "true" ]]; then
+  # Only an account this installer created is removed with the instance: an existing one may serve something else
+  if [[ "$service_user" != "root" && "$user_created_by_installer" == "true" ]]; then
     sed -i "s@OIBUS_INSTALL_FLAG_SERVICE_USER@$(sed_escape "$service_user")@" ./oibus-uninstall.sh
   else
     sed -i "s@OIBUS_INSTALL_FLAG_SERVICE_USER@@" ./oibus-uninstall.sh
@@ -317,7 +349,8 @@ fi
 # rerun of it) can detect folder/data clashes against it, and so the uninstaller knows what
 # to remove.
 mkdir -p "$instances_dir"
-printf '%s\n%s\n' "$install_path" "$conf_path" > "$instances_dir/$service_name"
+if [[ "$user_created_by_installer" == "true" ]]; then user_origin=created; else user_origin=existing; fi
+printf '%s\n%s\n%s\n%s\n' "$install_path" "$conf_path" "$service_user" "$user_origin" > "$instances_dir/$service_name"
 
 echo 'Installation procedure completed!'
 printf "\nOIBus runs as the user %s.\n" "$service_user"

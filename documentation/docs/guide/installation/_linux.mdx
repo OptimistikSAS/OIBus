@@ -95,9 +95,9 @@ On subsequent installs or updates the file is not recreated, so these flags have
 
 :::info Service account
 The service runs as a system user of its own, named after the systemd unit (`oibus`, `oibus-<name>`), which owns the
-data folder and the installation folder. Running the script again moves an existing instance to it. Give this user
-access to the folders the connectors read or write outside the data folder, or pass `-user root` to keep running as
-root. See [Service Account](../advanced/oibus-security.md#service-account).
+data folder and the files the launcher updates. Give this user access to the folders the connectors read or write
+outside the data folder, or pass `-user root` to run as root. See
+[Service Account](../advanced/oibus-security.md#service-account).
 :::
 
 ### Running Multiple Instances {#running-multiple-instances}

@@ -82,10 +82,9 @@ ces options n'ont donc aucun effet.
 
 :::info Compte de service
 Le service s'exécute sous un utilisateur système qui lui est propre, nommé d'après l'unité systemd (`oibus`,
-`oibus-<nom>`), qui possède le dossier de données et le dossier d'installation. Relancer le script y passe une instance
-existante. Donnez à cet utilisateur l'accès aux dossiers que les connecteurs lisent ou écrivent en dehors du dossier de
-données, ou passez `-user root` pour continuer à l'exécuter en root. Voir
-[Compte de service](../advanced/oibus-security.md#service-account).
+`oibus-<nom>`), qui possède le dossier de données et les fichiers que le launcher met à jour. Donnez à cet utilisateur
+l'accès aux dossiers que les connecteurs lisent ou écrivent en dehors du dossier de données, ou passez `-user root` pour
+l'exécuter en root. Voir [Compte de service](../advanced/oibus-security.md#service-account).
 :::
 
 ### Exécution de plusieurs instances {#running-multiple-instances}
