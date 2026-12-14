@@ -73,17 +73,17 @@ The setup script has been tested on **Ubuntu** and **Debian**. For other distrib
 sudo ./oibus-setup.sh [options]
 ```
 
-| Flag     | Description                                                                                                    | Default                         |
-| -------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| `-b`     | Directory where OIBus binaries are installed                                                                   | prompted if omitted             |
-| `-c`     | Path to the OIBus data folder (cache, logs, configuration)                                                     | prompted if omitted             |
-| `-k`     | Keep existing configuration without prompting (`Y` or `N`)                                                     | prompted if omitted             |
-| `-n`     | Instance name — sets `engineName` in `oibus.init.json` **and** the systemd unit name                           | `oibus`                         |
-| `-u`     | Admin username written to `oibus.init.json` on first install                                                   | omitted (OIBus default applies) |
-| `-p`     | Admin password written to `oibus.init.json` on first install                                                   | omitted (OIBus default applies) |
-| `-port`  | Port OIBus listens on, written to `oibus.init.json` on first install                                           | omitted (OIBus default applies) |
-| `-https` | `true` to serve the web interface over HTTPS, `false` over HTTP, written to `oibus.init.json` on first install | `true`                          |
-| `-user`  | Account running the service, created if it does not exist; `root` to run it as root                            | the systemd unit name           |
+| Flag     | Description                                                                                                    | Default                                                                          |
+| -------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `-b`     | Directory where OIBus binaries are installed                                                                   | prompted if omitted                                                              |
+| `-c`     | Path to the OIBus data folder (cache, logs, configuration)                                                     | prompted if omitted                                                              |
+| `-k`     | Keep existing configuration without prompting (`Y` or `N`)                                                     | prompted if omitted                                                              |
+| `-n`     | Instance name — sets `engineName` in `oibus.init.json` **and** the systemd unit name                           | `oibus`                                                                          |
+| `-u`     | Admin username written to `oibus.init.json` on first install                                                   | omitted (OIBus default applies)                                                  |
+| `-p`     | Admin password written to `oibus.init.json` on first install                                                   | omitted (OIBus default applies)                                                  |
+| `-port`  | Port OIBus listens on, written to `oibus.init.json` on first install                                           | omitted (OIBus default applies)                                                  |
+| `-https` | `true` to serve the web interface over HTTPS, `false` over HTTP, written to `oibus.init.json` on first install | `true`                                                                           |
+| `-user`  | Account running the service, created if it does not exist; `root` to run it as root                            | the systemd unit name for a new instance, the current account of an existing one |
 
 :::info
 `-u`, `-p`, `-port` and `-https` are only used when `oibus.db` does not yet exist (i.e. on the very first install).
@@ -94,10 +94,10 @@ On subsequent installs or updates the file is not recreated, so these flags have
 :::
 
 :::info Service account
-The service runs as a system user of its own, named after the systemd unit (`oibus`, `oibus-<name>`), which owns the
-data folder and the files the launcher updates. Give this user access to the folders the connectors read or write
-outside the data folder, or pass `-user root` to run as root. See
-[Service Account](../advanced/oibus-security.md#service-account).
+A new instance runs as a system user of its own, named after the systemd unit (`oibus`, `oibus-<name>`), which owns
+the data folder and the files the launcher updates. Give this user access to the folders the connectors read or write
+outside the data folder, or pass `-user root` to run as root. An existing instance keeps its account, root included,
+unless `-user` is given. See [Service Account](../advanced/oibus-security.md#service-account).
 :::
 
 ### Running Multiple Instances {#running-multiple-instances}

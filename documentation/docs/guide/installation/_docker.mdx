@@ -7,13 +7,14 @@ import packageInfo from '../../../package.json';
 
 ## Run the Container {#run-the-container}
 
-OIBus runs as the `nonroot` user of the image (uid and gid `65532`), which must own the data folder, unless the
-container is started with `--user 0` to run as root. On a Linux host, create the folder for that user before the first
-start:
+The container starts as root, gives a new data folder to the `nonroot` user of the image (uid and gid `65532`) and
+runs OIBus as this user. A data folder whose configuration belongs to another account (root) keeps that account until it
+is given to `65532` (see [Service Account](../advanced/oibus-security.md#service-account)).
 
-```bash
-mkdir -p OIBusData && sudo chown 65532:65532 OIBusData
-```
+:::tip Kubernetes
+A pod with `runAsNonRoot: true` must also set the user, since the image starts as root:
+`securityContext: { runAsUser: 65532, runAsGroup: 65532, fsGroup: 65532 }`. OIBus then runs as this user from the start.
+:::
 
 <CodeBlock language="bash">
   {`docker run -d \\
@@ -52,6 +53,13 @@ Windows and Linux installers.
 | `DEFAULT_PORT`        | Port OIBus listens on inside the container                                                                                           | omitted (OIBus default applies) |
 | `DEFAULT_HTTPS`       | `false` to serve the web interface over HTTP, for example behind a reverse proxy terminating TLS                                     | omitted (HTTPS)                 |
 
+These variables apply at every start:
+
+| Variable               | Description                                                                                                                                                                  | Default       |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `OIBUS_RUN_AS`         | Account running OIBus (`uid` or `uid:gid`), to which a new data folder is given; empty to run as root (see [Service Account](../advanced/oibus-security.md#service-account)) | `65532:65532` |
+| `OIBUS_RUN_AS_MIGRATE` | `true` to give a data folder belonging to another account (root) to the account of `OIBUS_RUN_AS`, and run as this account                                                   | empty         |
+
 <CodeBlock language="bash">
   {`docker run -d \\
   --name oibus-container \\
@@ -77,9 +85,6 @@ run for the same reason as above.
 :::
 
 ## Docker Compose {#docker-compose}
-
-Create the `./OIBusData` folder for the user `65532` first, as for `docker run` (Docker Compose would create it for
-root). With `user: '0'`, the container runs as root instead.
 
 <CodeBlock language="yaml">
   {`services:

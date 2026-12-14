@@ -44,9 +44,11 @@ import TabItem from '@theme/TabItem';
     The **Service Name** identifies this OIBus installation as a Windows service. Keep the default
     (`OIBus`) for a single installation, or give it a unique name (letters, digits, spaces, dots,
     hyphens and underscores only) to run several OIBus instances side by side on the same machine.
-    The **Data Directory** is where its configuration, cache, and logs are stored. The service runs under its own
+    The **Data Directory** is where its configuration, cache, and logs are stored. A new service runs under its own
     virtual account, `NT SERVICE\<service name>`, unless you uncheck **Run the service under its own virtual account**
-    to run it as LocalSystem (see [Service Account](../advanced/oibus-security.md#service-account)):
+    to run it as LocalSystem. When the service exists and runs as another account, the installer asks whether to move
+    it to its virtual account, and keeps its account otherwise, as a silent installation does (see
+    [Service Account](../advanced/oibus-security.md#service-account)):
     <div style={{ textAlign: 'center' }}>
       ![Installer data folder path](@site/static/img/guide/installation/win_installer/3.png)
     </div>
@@ -182,7 +184,7 @@ import TabItem from '@theme/TabItem';
     | `-p` | Admin password written to `oibus.init.json` on first install | omitted (OIBus default applies) |
     | `-port` | Port OIBus listens on, written to `oibus.init.json` on first install | omitted (OIBus default applies) |
     | `-https` | `true` to serve the web interface over HTTPS, `false` over HTTP, written to `oibus.init.json` on first install | `true` |
-    | `-account` | `virtual` to run the service under its virtual account `NT SERVICE\<service name>`, `LocalSystem` to run it as LocalSystem (see [Service Account](../advanced/oibus-security.md#service-account)) | `virtual` |
+    | `-account` | `virtual` to run the service under its virtual account `NT SERVICE\<service name>`, `LocalSystem` to run it as LocalSystem (see [Service Account](../advanced/oibus-security.md#service-account)) | `virtual` for a new service, the current account of an existing one |
 
     :::info
     `-u`, `-p`, `-port` and `-https` are only used when `oibus.db` does not yet exist (i.e. on the very first install).
