@@ -45,7 +45,7 @@
     "Optimistik"
   ],
   "dependencies": {
-    "@aws-sdk/client-s3": "3.1183.0",
+    "@aws-sdk/client-s3": "3.1187.0",
     "@azure/identity": "4.14.1",
     "@azure/storage-blob": "12.34.0",
     "@azure/storage-file-datalake": "12.31.0",
@@ -64,7 +64,7 @@
     "better-sqlite3": "13.2.0",
     "cors": "2.8.6",
     "cron": "4.4.2",
-    "cronstrue": "3.54.0",
+    "cronstrue": "3.66.0",
     "ethernet-ip": "2.0.0",
     "express": "5.3.0",
     "express-rate-limit": "8.7.5",
@@ -79,11 +79,11 @@
     "jsonwebtoken": "9.0.3",
     "knex": "3.3.0",
     "luxon": "3.7.2",
-    "mongodb": "7.9.1",
+    "mongodb": "7.10.0",
     "mqtt": "5.17.0",
-    "mssql": "12.8.3",
+    "mssql": "12.8.4",
     "multer": "2.5.0",
-    "mysql2": "3.26.0",
+    "mysql2": "3.26.4",
     "node-opcua": "2.192.0",
     "oracledb": "26.1.0",
     "papaparse": "5.7.1",
@@ -99,7 +99,7 @@
     "ssh2-sftp-client": "13.0.1",
     "thread-stream": "4.2.1",
     "typescript": "6.0.3",
-    "undici": "8.14.0",
+    "undici": "8.14.1",
     "yauzl": "3.4.0",
     "yazl": "3.3.1"
   },
@@ -122,15 +122,15 @@
     "@types/pg": "8.23.1",
     "@types/yauzl": "3.4.0",
     "@types/yazl": "3.3.1",
-    "@yao-pkg/pkg": "6.26.1",
+    "@yao-pkg/pkg": "6.26.3",
     "eslint": "10.16.0",
-    "eslint-config-prettier": "10.1.9",
+    "eslint-config-prettier": "10.2.0",
     "eslint-plugin-simple-import-sort": "14.0.0",
-    "prettier": "3.10.1",
+    "prettier": "3.10.2",
     "rimraf": "6.1.4",
     "tsoa": "6.6.0",
     "tsx": "4.23.15",
-    "typescript-eslint": "8.74.0"
+    "typescript-eslint": "8.75.0"
   },
   "pkg": {
     "scripts": [
