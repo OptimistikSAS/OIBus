@@ -98,12 +98,31 @@ if [[ "$delete_data" == "Y" || "$delete_data" == "y" ]]; then
   fi
 fi
 
-# Remove the system user created for this instance. The data kept, if any, still belongs to its former id: a new
-# installation gives it to its own user.
+# Remove the system user the installer created for this instance, unless another instance runs under it (given with
+# -user). The data kept, if any, is given to root first: the id of the removed user could go to another account later.
 if [[ -n "$service_user" ]] && id -u "$service_user" > /dev/null 2>&1; then
-  if userdel "$service_user"; then
-    echo "User $service_user removed."
+  user_still_used=""
+  for instance_file in /etc/oibus/instances/*; do
+    [[ -f "$instance_file" ]] || continue
+    mapfile -t instance_lines < "$instance_file"
+    if [[ "${instance_lines[2]}" == "$service_user" ]]; then
+      user_still_used="$(basename "$instance_file")"
+    fi
+  done
+  if [[ -n "$user_still_used" ]]; then
+    echo "User $service_user kept: it also runs OIBus instance $user_still_used."
   else
-    echo "WARNING: Could not remove the user $service_user."
+    data_directory=OIBUS_INSTALL_FLAG_DATA_DIR
+    if [[ -d "$data_directory" ]]; then
+      sudo chown -R root:root "$data_directory"
+    fi
+    if [[ -d "$dir" ]]; then
+      sudo chown -R root:root "$dir"
+    fi
+    if sudo userdel "$service_user"; then
+      echo "User $service_user removed."
+    else
+      echo "WARNING: Could not remove the user $service_user."
+    fi
   fi
 fi

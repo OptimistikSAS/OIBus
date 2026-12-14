@@ -836,9 +836,39 @@ begin
   Result := S;
 end;
 
-// Runs the service under its virtual account NT SERVICE\<service name>, which only gets the data directory and the
-// installation folder (where the launcher installs the updates): a flaw in OIBus does not give the rights of
-// LocalSystem on the machine. An existing service is moved to it too. Unchecked, the service runs as LocalSystem.
+// The launcher installs the updates in the installation folder. The virtual account may create files and folders there
+// (the downloaded update, update.json), and change what it created (CREATOR OWNER), but not the files administrators
+// run (go.bat, nssm.exe, the uninstaller): no inherited right on the folder. It may change the binaries, the launcher
+// and the update and backup folders.
+function GrantUpdateRights(const AppDir, Account: String): Boolean;
+var
+  ErrorMsg, Dir: String;
+  Names: TArrayOfString;
+  I: Integer;
+begin
+  Result := RunCmd('icacls.exe', '"' + RemoveBackslashUnlessRoot(AppDir) + '" /grant "' + Account + ':(RX,WD,AD)" *S-1-3-0:(OI)(CI)(IO)M', '', ErrorMsg);
+  SetArrayLength(Names, 3);
+  Names[0] := 'binaries';
+  Names[1] := 'update';
+  Names[2] := 'backup';
+  for I := 0 to GetArrayLength(Names) - 1 do
+  begin
+    Dir := AddBackslash(AppDir) + Names[I];
+    if not DirExists(Dir) then ForceDirectories(Dir);
+    if not RunCmd('icacls.exe', '"' + Dir + '" /grant "' + Account + ':(OI)(CI)M"', '', ErrorMsg) then Result := False;
+  end;
+  SetArrayLength(Names, 3);
+  Names[0] := 'oibus-launcher.exe';
+  Names[1] := 'oibus-launcher_backup.exe';
+  Names[2] := 'update.json';
+  for I := 0 to GetArrayLength(Names) - 1 do
+    if FileExists(AddBackslash(AppDir) + Names[I]) then
+      if not RunCmd('icacls.exe', '"' + AddBackslash(AppDir) + Names[I] + '" /grant "' + Account + ':M"', '', ErrorMsg) then Result := False;
+end;
+
+// Runs the service under its virtual account NT SERVICE\<service name>, which only gets the data directory and what the
+// launcher changes to install the updates: a flaw in OIBus does not give the rights of LocalSystem on the machine.
+// Unchecked, the service runs as LocalSystem.
 function ConfigureServiceAccount(const AppDir: String): Boolean;
 var
   Account, ErrorMsg: String;
@@ -853,8 +883,8 @@ begin
   if not Result then Exit;
   if not RunCmd('icacls.exe', '"' + RemoveBackslashUnlessRoot(FinalDataDir) + '" /grant "' + Account + ':(OI)(CI)F"', '', ErrorMsg) then
     SuppressibleMsgBox('Warning: ' + Account + ' could not be given the data directory "' + FinalDataDir + '" (' + ErrorMsg + '). Give it full control in its security properties.', mbError, MB_OK, IDOK);
-  if not RunCmd('icacls.exe', '"' + RemoveBackslashUnlessRoot(AppDir) + '" /grant "' + Account + ':(OI)(CI)M"', '', ErrorMsg) then
-    SuppressibleMsgBox('Warning: ' + Account + ' could not be given the installation folder "' + AppDir + '" (' + ErrorMsg + '). Give it the modify permission in its security properties.', mbError, MB_OK, IDOK);
+  if not GrantUpdateRights(AppDir, Account) then
+    SuppressibleMsgBox('Warning: ' + Account + ' could not be given the rights to install the updates in "' + AppDir + '". See the setup log.', mbError, MB_OK, IDOK);
 end;
 
 function InstallProgram(): Boolean;

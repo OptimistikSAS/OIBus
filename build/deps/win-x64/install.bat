@@ -196,10 +196,10 @@ nssm.exe set "%SERVICE_NAME%" AppDirectory "%cd%"
 nssm.exe set "%SERVICE_NAME%" AppNoConsole 1 >> install.log
 @echo nssm.exe set "%SERVICE_NAME%" AppNoConsole 1
 
-rem The service runs under its virtual account NT SERVICE\<service name>, which only gets the data folder and the
-rem installation folder (where the launcher installs the updates): a flaw in OIBus does not give the rights of
-rem LocalSystem on the machine. An existing service is moved to it too. -account LocalSystem keeps the service running
-rem as LocalSystem, for the connectors needing it (local OPC Classic servers allowing only SYSTEM and administrators).
+rem The service runs under its virtual account NT SERVICE\<service name>, which only gets the data folder and what the
+rem launcher changes to install the updates: a flaw in OIBus does not give the rights of LocalSystem on the machine.
+rem -account LocalSystem keeps the service running as LocalSystem, for the connectors needing it (local OPC Classic
+rem servers allowing only SYSTEM and administrators).
 if /I "%SERVICE_ACCOUNT%"=="LocalSystem" goto LOCAL_SYSTEM_ACCOUNT
 @echo Running "%SERVICE_NAME%" as NT SERVICE\%SERVICE_NAME%...
 sc.exe config "%SERVICE_NAME%" obj= "NT SERVICE\%SERVICE_NAME%" >> install.log
@@ -209,8 +209,7 @@ if ERRORLEVEL 1 (
 )
 icacls "%ACL_DATA_FOLDER%" /grant "NT SERVICE\%SERVICE_NAME%:(OI)(CI)F" >nul
 if ERRORLEVEL 1 echo WARNING: Could not give NT SERVICE\%SERVICE_NAME% the data folder "%DATA_FOLDER_PATH%". Give it full control in its security properties.
-icacls "%APP_DIR%" /grant "NT SERVICE\%SERVICE_NAME%:(OI)(CI)M" >nul
-if ERRORLEVEL 1 echo WARNING: Could not give NT SERVICE\%SERVICE_NAME% the installation folder "%APP_DIR%". Give it the modify permission in its security properties.
+call :GRANT_UPDATE_RIGHTS
 goto ACCOUNT_DONE
 :LOCAL_SYSTEM_ACCOUNT
 sc.exe config "%SERVICE_NAME%" obj= LocalSystem >> install.log
@@ -256,4 +255,21 @@ set "MATCH_KIND="
 if /I "%OTHER_APPDIR%"=="%APP_DIR%" set "MATCH_KIND=installation folder"
 if /I "%OTHER_DATADIR%"=="%CHECK_DATA_DIR%" set "MATCH_KIND=data directory"
 endlocal & if not "%MATCH_KIND%"=="" (set "CONFLICT_NAME=%OTHER_NAME%" & set "CONFLICT_KIND=%MATCH_KIND%")
+exit /b 0
+
+rem The launcher installs the updates in the installation folder. The virtual account may create files and folders
+rem there (the downloaded update, update.json), and change what it created, but not the files administrators run
+rem (go.bat, nssm.exe, uninstall.bat, the uninstaller of the graphical installer): no inherited right on the folder.
+rem It may change the binaries, the launcher and the update and backup folders.
+:GRANT_UPDATE_RIGHTS
+set "UPDATE_ERROR="
+icacls "%APP_DIR%" /grant "NT SERVICE\%SERVICE_NAME%:(RX,WD,AD)" "*S-1-3-0:(OI)(CI)(IO)M" >nul || set "UPDATE_ERROR=1"
+for %%D in (binaries update backup) do (
+    if not exist "%APP_DIR%\%%D" mkdir "%APP_DIR%\%%D"
+    icacls "%APP_DIR%\%%D" /grant "NT SERVICE\%SERVICE_NAME%:(OI)(CI)M" >nul || set "UPDATE_ERROR=1"
+)
+for %%F in (oibus-launcher.exe oibus-launcher_backup.exe update.json) do (
+    if exist "%APP_DIR%\%%F" icacls "%APP_DIR%\%%F" /grant "NT SERVICE\%SERVICE_NAME%:M" >nul || set "UPDATE_ERROR=1"
+)
+if defined UPDATE_ERROR echo WARNING: Could not give NT SERVICE\%SERVICE_NAME% the rights to install the updates in "%APP_DIR%".
 exit /b 0

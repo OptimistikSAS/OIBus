@@ -70,18 +70,20 @@ Backing up both `oibus.db` and `crypto.db` together is necessary for a complete,
 
 ### Service Account {#service-account}
 
-OIBus runs under an account of its own, which only owns its data folder and its installation folder (where the launcher
-installs the updates). A flaw in OIBus then gives neither the rights of an administrator on the host, nor access to the
-data of another instance.
+OIBus runs under an account of its own, which only owns its data folder and what the launcher changes in its
+installation folder to install the updates. A flaw in OIBus then gives neither the rights of an administrator on the
+host, nor access to the data of another instance.
 
-| Installation                       | Account                                                                                                       | To keep running as before                                                            |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Linux (`oibus-setup.sh`)           | A system user named after the systemd unit (`oibus`, `oibus-<name>`), without login nor home, removed with it | `-user root`, or `-user <account>` for another account                               |
-| Windows (installer, `install.bat`) | The virtual account `NT SERVICE\<service name>`                                                               | Uncheck **Run the service under its own virtual account**, or `-account LocalSystem` |
-| Docker                             | The `nonroot` user of the image (uid and gid `65532`)                                                         | `--user 0`                                                                           |
+| Installation                       | Account                                                                                                                                               | To run as root or LocalSystem                                                        |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Linux (`oibus-setup.sh`)           | A system user named after the systemd unit (`oibus`, `oibus-<name>`), without login nor home, removed with the instance when the installer created it | `-user root`, or `-user <account>` for another account                               |
+| Windows (installer, `install.bat`) | The virtual account `NT SERVICE\<service name>`                                                                                                       | Uncheck **Run the service under its own virtual account**, or `-account LocalSystem` |
+| Docker                             | The `nonroot` user of the image (uid and gid `65532`)                                                                                                 | `--user 0`                                                                           |
 
-Running the installer again moves an existing instance to its account and gives it the data folder. On Linux, the
-systemd service also keeps the system folders read-only and `/tmp` private, and can still listen on ports below 1024.
+The account can change the binaries the launcher runs, but not the scripts and programs an administrator runs from
+the installation folder (`go.sh`, `oibus-uninstall.sh`, `go.bat`, the uninstaller). On Linux, it can still listen on
+ports below 1024, without any other privilege, and two instances never share the account named after them. On Windows,
+`go.bat` runs, as the administrator starting it, binaries the service account can change: keep it for troubleshooting.
 
 The account must reach what the connectors read or write outside the data folder:
 
