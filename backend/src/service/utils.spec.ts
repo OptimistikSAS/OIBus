@@ -1179,8 +1179,18 @@ describe('Service utils', () => {
       mock.method(os, 'userInfo', () => {
         throw new Error('ENOENT');
       });
-      mock.method(process as NodeJS.Process & Required<Pick<NodeJS.Process, 'getuid'>>, 'getuid', () => 1000680000);
-      assert.strictEqual(utils.getRunningUser(), 'uid 1000680000');
+      // process.getuid does not exist on Windows, where the specs also run: define it for this test
+      const getuid = Object.getOwnPropertyDescriptor(process, 'getuid');
+      Object.defineProperty(process, 'getuid', { value: () => 1000680000, configurable: true, writable: true });
+      try {
+        assert.strictEqual(utils.getRunningUser(), 'uid 1000680000');
+      } finally {
+        if (getuid) {
+          Object.defineProperty(process, 'getuid', getuid);
+        } else {
+          Reflect.deleteProperty(process, 'getuid');
+        }
+      }
     });
 
     it('tells LocalSystem and a virtual account on Windows by their SID, whatever the language', () => {
