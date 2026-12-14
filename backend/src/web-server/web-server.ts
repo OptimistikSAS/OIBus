@@ -59,6 +59,21 @@ const setFrontendCacheHeaders = (res: express.Response, filePath: string) => {
   }
 };
 
+// Content Security Policy of the web UI. Angular and CodeMirror add their styles at runtime, in <style> elements: they need
+// 'unsafe-inline' in style-src. The images of the Bootstrap form controls are data: URLs in the styles
+const WEB_UI_CSP_DIRECTIVES = {
+  defaultSrc: ["'self'"],
+  scriptSrc: ["'self'"],
+  styleSrc: ["'self'", "'unsafe-inline'"],
+  imgSrc: ["'self'", 'data:'],
+  fontSrc: ["'self'"],
+  connectSrc: ["'self'"],
+  upgradeInsecureRequests: null // OIBus is often served over HTTP: don't upgrade its requests to HTTPS
+};
+// The API reference of the embedded documentation (Redoc) runs its search in a worker created from a blob: URL
+const DOCUMENTATION_CSP_DIRECTIVES = { ...WEB_UI_CSP_DIRECTIVES, workerSrc: ["'self'", 'blob:'] };
+const isDocumentationPath = (requestPath: string) => requestPath === '/documentation' || requestPath.startsWith('/documentation/');
+
 /**
  * OIBus web server - using express
  */
@@ -179,21 +194,13 @@ export default class WebServer {
     // being authenticated
     this.app.set('case sensitive routing', true);
 
-    // Helmet for Express with Content Security Policy
+    // Helmet for Express, with the Content Security Policy of the web UI, or of the embedded documentation
+    const webUiCsp = helmet.contentSecurityPolicy({ directives: WEB_UI_CSP_DIRECTIVES });
+    const documentationCsp = helmet.contentSecurityPolicy({ directives: DOCUMENTATION_CSP_DIRECTIVES });
+    this.app.use((req, res, next) => (isDocumentationPath(req.path) ? documentationCsp : webUiCsp)(req, res, next));
     this.app.use(
       helmet({
-        contentSecurityPolicy: {
-          directives: {
-            defaultSrc: ["'self'"],
-            scriptSrc: ["'self'", "'unsafe-eval'"], // unsafe-eval required for Monaco Editor
-            styleSrc: ["'self'", "'unsafe-inline'"], // unsafe-inline required for Monaco Editor
-            imgSrc: ["'self'", 'data:'], // data: required for SVG in styles
-            fontSrc: ["'self'", 'data:'], // Allow base64 fonts for Monaco
-            connectSrc: ["'self'"],
-            workerSrc: ["'self'", 'blob:'], // blob: required for Monaco Editor workers
-            upgradeInsecureRequests: null // Explicitly disable upgrades to HTTPS
-          }
-        },
+        contentSecurityPolicy: false,
         crossOriginEmbedderPolicy: false,
         crossOriginOpenerPolicy: false,
         crossOriginResourcePolicy: false,
@@ -257,7 +264,7 @@ export default class WebServer {
 
     // Create a function to check if a path is a static file
     const isStaticFile = (path: string) => {
-      return path.startsWith('/assets/') || path === '/favicon.ico' || path === '/documentation' || path.startsWith('/documentation/');
+      return path.startsWith('/assets/') || path === '/favicon.ico' || isDocumentationPath(path);
     };
 
     // Rate limiting for configuration API endpoints
