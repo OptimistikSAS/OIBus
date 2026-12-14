@@ -73,6 +73,7 @@ export function exportConfigDatabase(database: Database, oibusVersion: string): 
         launcherVersion: oibusVersion,
         architecture: 'x64',
         operatingSystem: 'linux',
+        runningUser: 'oibus',
         dataFolder: '/oibus/data',
         binaryFolder: '/oibus/bin'
       }
