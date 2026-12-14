@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import childProcess from 'node:child_process';
 import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -1238,6 +1239,7 @@ describe('Service utils', () => {
       binaryDirectory: process.execPath,
       dataDirectory: process.cwd(),
       hostname: os.hostname(),
+      runningUser: os.userInfo().username,
       operatingSystem: `${os.type()} ${os.release()}`,
       processId: process.pid.toString(),
       version: '3.3.3',
@@ -1274,6 +1276,60 @@ describe('Service utils', () => {
     assert.strictEqual(info.oibusName, 'test');
     assert.strictEqual(info.architecture, process.arch);
     assert.strictEqual(info.operatingSystem, `${os.type()} ${os.release()}`);
+  });
+
+  describe('getRunningUser', () => {
+    const platform = process.platform;
+    const setPlatform = (value: string) => Object.defineProperty(process, 'platform', { value, configurable: true });
+
+    beforeEach(() => utils.resetRunningUser());
+    afterEach(() => {
+      setPlatform(platform);
+      utils.resetRunningUser();
+    });
+
+    it('gives the user name, read once', () => {
+      setPlatform('linux');
+      const userInfo = mock.method(os, 'userInfo', () => ({ username: 'oibus' }));
+      assert.strictEqual(utils.getRunningUser(), 'oibus');
+      assert.strictEqual(utils.getRunningUser(), 'oibus');
+      assert.strictEqual(userInfo.mock.callCount(), 1);
+    });
+
+    it('gives the uid when it has no user', () => {
+      setPlatform('linux');
+      mock.method(os, 'userInfo', () => {
+        throw new Error('ENOENT');
+      });
+      mock.method(process as NodeJS.Process & Required<Pick<NodeJS.Process, 'getuid'>>, 'getuid', () => 1000680000);
+      assert.strictEqual(utils.getRunningUser(), 'uid 1000680000');
+    });
+
+    it('tells LocalSystem and a virtual account on Windows by their SID, whatever the language', () => {
+      setPlatform('win32');
+      mock.method(os, 'userInfo', () => ({ username: 'SYSTEM' }));
+      const whoami = mock.method(childProcess, 'execFileSync', () => '"autorite nt\\syst\x8ame","S-1-5-18"\r\n');
+      assert.strictEqual(utils.getRunningUser(), 'nt authority\\system');
+      assert.deepStrictEqual(whoami.mock.calls[0].arguments.slice(0, 2), ['whoami.exe', ['/user', '/fo', 'csv', '/nh']]);
+
+      utils.resetRunningUser();
+      mock.method(os, 'userInfo', () => ({ username: 'OIBus' }));
+      mock.method(childProcess, 'execFileSync', () => '"nt service\\oibus","S-1-5-80-1234-5678"\r\n');
+      assert.strictEqual(utils.getRunningUser(), 'nt service\\oibus');
+    });
+
+    it('gives the user name on Windows for a user, or when whoami fails', () => {
+      setPlatform('win32');
+      mock.method(os, 'userInfo', () => ({ username: 'Opérateur' }));
+      const whoami = mock.method(childProcess, 'execFileSync', () => '"poste\\op\x82rateur","S-1-5-21-1-2-3-1001"\r\n');
+      assert.strictEqual(utils.getRunningUser(), 'Opérateur');
+
+      utils.resetRunningUser();
+      whoami.mock.mockImplementation(() => {
+        throw new Error('ENOENT');
+      });
+      assert.strictEqual(utils.getRunningUser(), 'Opérateur');
+    });
   });
 
   it('should return proper platform from OS type', () => {

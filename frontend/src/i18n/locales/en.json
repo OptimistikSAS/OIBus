@@ -908,6 +908,7 @@
     "data-folder": "Data folder",
     "operating-system": "Operating system",
     "architecture": "Architecture",
+    "running-user": "Running user",
     "process-id": "Process ID",
     "copyright": "Copyright (c) 2018-{{nowYear}} Optimistik SAS. This software is distributed under the terms of the EUPL-1.2 license."
   },
