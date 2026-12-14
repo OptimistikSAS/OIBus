@@ -369,6 +369,16 @@
                   <i class="fa-solid fa-history" aria-hidden="true"></i>
                 </button>
               </div>
+              @if (proxyAnonymous()) {
+                <div class="alert alert-warning" id="proxy-anonymous-warning" translate="engine.proxy-settings.anonymous-warning"></div>
+              }
+              @if (proxyEveryDestination()) {
+                <div
+                  class="alert alert-warning"
+                  id="proxy-every-destination-warning"
+                  translate="engine.proxy-settings.every-destination-warning"
+                ></div>
+              }
               <dl class="oi-summary engine-settings">
                 <div class="oi-summary-entry">
                   <dt translate="engine.proxy-settings.title"></dt>
@@ -418,6 +428,18 @@
                       />
                     </div>
                   }
+                  <div class="oi-summary-entry">
+                    <dt translate="engine.allowed-destinations.title"></dt>
+                    <dd id="proxy-allowed-destinations">
+                      @for (destination of settings.proxyServer.allowedDestinations; track $index) {
+                        <span [title]="destination.description"
+                          >{{ destination.host }}{{ destination.port === null ? '' : ':' + destination.port }}</span
+                        >{{ $last ? '' : ', ' }}
+                      } @empty {
+                        <span class="text-muted" translate="engine.allowed-destinations.none"></span>
+                      }
+                    </dd>
+                  </div>
                 }
               </dl>
             </div>

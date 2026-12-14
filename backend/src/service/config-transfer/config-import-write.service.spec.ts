@@ -7,6 +7,7 @@ import type {
   SouthConnectorFolderScannerCommandDTO,
   SouthConnectorFolderScannerItemCommandDTO
 } from '../../../shared/model/api/south-connector.model';
+import { EVERY_DESTINATION } from '../../../shared/model/domain/engine.model';
 import type { ConfigExportDTO } from '../../../shared/model/oia/config-transfer.model';
 
 import { version as currentVersion } from '../../../package.json';
@@ -338,7 +339,7 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
     importedSettings.proxyServer = {
       enabled: true,
       port: 8888,
-      username: null,
+      username: 'proxy-user',
       password: null,
       forward: { enabled: false, url: null, username: null, password: null }
     };
@@ -502,7 +503,7 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
       username: null,
       password: null
     };
-    envelope.config.engine.settings.proxyServer = { enabled: true, port: 9000, https: importedHttps, forward };
+    envelope.config.engine.settings.proxyServer = { enabled: true, port: 9000, username: 'proxy-user', https: importedHttps, forward };
 
     const result = await service.importConfiguration(envelope, importerId());
 
@@ -530,7 +531,8 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
         password: 'hashed-proxy-password',
         https: { enabled: false, certificateId: null },
         forward,
-        allowedAddresses: []
+        allowedAddresses: [],
+        allowedDestinations: [EVERY_DESTINATION]
       },
       importerId()
     );
@@ -568,7 +570,8 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
           username: 'forward-user',
           password: 'encrypted-forward'
         },
-        allowedAddresses: []
+        allowedAddresses: [],
+        allowedDestinations: [EVERY_DESTINATION]
       },
       importerId()
     );
@@ -588,6 +591,65 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
     assert.strictEqual(proxy.forward.password, null);
     assert.ok(result.warnings.some(warning => warning.includes('proxy server password') && warning.includes('another-user')));
     assert.ok(result.warnings.some(warning => warning.includes('forward proxy password') && warning.includes('http://other-forward:3128')));
+  });
+
+  it('imports a proxy server enabled without authentication disabled, and warns', async () => {
+    const envelope = cloneEnvelope();
+    envelope.config.engine.settings.proxyServer = {
+      enabled: true,
+      port: 9000,
+      username: null,
+      password: null,
+      allowedDestinations: [{ host: '*.example.com', port: 443, description: 'Cloud' }]
+    };
+
+    const result = await service.importConfiguration(envelope, importerId());
+
+    const proxy = engineRepository.get()!.proxyServer;
+    assert.strictEqual(proxy.enabled, false);
+    assert.deepStrictEqual(proxy.allowedDestinations, [{ host: '*.example.com', port: 443, description: 'Cloud' }]);
+    assert.ok(result.warnings.some(warning => warning.startsWith('The proxy server was imported disabled')));
+  });
+
+  it('imports a proxy server enabled without allowed destination disabled, and warns', async () => {
+    const envelope = cloneEnvelope();
+    envelope.config.engine.settings.proxyServer = {
+      enabled: true,
+      port: 9000,
+      username: 'proxy-user',
+      password: null,
+      allowedDestinations: []
+    };
+
+    const result = await service.importConfiguration(envelope, importerId());
+
+    assert.strictEqual(engineRepository.get()!.proxyServer.enabled, false);
+    assert.ok(
+      result.warnings.includes(
+        'The proxy server was imported disabled: it had no allowed destination. Add the destinations of its clients in the ' +
+          'engine proxy server settings to enable it again.'
+      )
+    );
+  });
+
+  it('allows every destination to a proxy server exported before its allowed destinations, and warns', async () => {
+    const envelope = cloneEnvelope();
+    envelope.config.engine.settings.proxyServer = { enabled: true, port: 9000, username: 'proxy-user', password: null };
+
+    const result = await service.importConfiguration(envelope, importerId());
+
+    assert.deepStrictEqual(engineRepository.get()!.proxyServer.allowedDestinations, [EVERY_DESTINATION]);
+    assert.ok(result.warnings.some(warning => warning.startsWith('The proxy server forwards requests to every destination')));
+  });
+
+  it('allows no destination to a disabled proxy server exported before its allowed destinations', async () => {
+    const envelope = cloneEnvelope();
+    envelope.config.engine.settings.proxyServer = { enabled: false, port: 9000, username: null, password: null };
+
+    const result = await service.importConfiguration(envelope, importerId());
+
+    assert.deepStrictEqual(engineRepository.get()!.proxyServer.allowedDestinations, []);
+    assert.ok(!result.warnings.some(warning => warning.includes('every destination')));
   });
 
   it('rejects a proxy server listening on the web server port without writing anything', async () => {

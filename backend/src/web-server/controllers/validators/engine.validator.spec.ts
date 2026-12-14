@@ -469,6 +469,67 @@ describe('Engine proxy validator', () => {
     await assert.doesNotReject(validator.validate(engineProxySchema, { enabled: true, port: 9000, forward: disabledForward }));
   });
 
+  const withDestinations = (allowedDestinations: Array<{ host: string; port?: number | null; description: string | null }>) => ({
+    enabled: true,
+    port: 9000,
+    forward: disabledForward,
+    allowedDestinations
+  });
+
+  it('should accept host names, wildcards, IP addresses, ranges and * as allowed destinations', async () => {
+    await assert.doesNotReject(
+      validator.validate(
+        engineProxySchema,
+        withDestinations([
+          { host: 'historian.plant.local', port: 443, description: 'Historian' },
+          { host: '*.example.com', port: null, description: '' },
+          { host: 'opc_server', description: null },
+          { host: '10.0.0.0/8', port: 502, description: 'Plant' },
+          { host: '2001:db8::1', port: 443, description: 'IPv6' },
+          { host: 'localhost', port: 8080, description: 'Local service' },
+          { host: '*', port: 443, description: 'Every HTTPS server' }
+        ])
+      )
+    );
+  });
+
+  for (const host of ['', 'example.*', '*example.com', '*.*.example.com', '-bad.example.com', 'a..b', 'http://example.com', 'host:443']) {
+    it(`should reject "${host}" as allowed destination`, async () => {
+      await assert.rejects(validator.validate(engineProxySchema, withDestinations([{ host, port: null, description: '' }])));
+    });
+  }
+
+  for (const port of [0, 65536, 1.5]) {
+    it(`should reject ${port} as port of an allowed destination`, async () => {
+      await assert.rejects(validator.validate(engineProxySchema, withDestinations([{ host: 'example.com', port, description: '' }])));
+    });
+  }
+
+  it('should reject the same allowed destination twice, without case and once trimmed', async () => {
+    await assert.rejects(
+      validator.validate(
+        engineProxySchema,
+        withDestinations([
+          { host: 'example.com', port: 443, description: 'first' },
+          { host: ' Example.COM ', port: 443, description: 'second' }
+        ])
+      ),
+      { message: '"allowedDestinations[1]" contains a duplicate value' }
+    );
+  });
+
+  it('should accept a host allowed on several ports', async () => {
+    await assert.doesNotReject(
+      validator.validate(
+        engineProxySchema,
+        withDestinations([
+          { host: 'example.com', port: 443, description: '' },
+          { host: 'example.com', port: 8443, description: '' }
+        ])
+      )
+    );
+  });
+
   it('should reject null enabled', async () => {
     await assert.rejects(validator.validate(engineProxySchema, { enabled: null, port: null, forward: disabledForward }), {
       message: '"enabled" must be a boolean'

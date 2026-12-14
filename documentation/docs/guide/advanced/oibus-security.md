@@ -189,6 +189,23 @@ Key behaviours:
 
 See [Allowed Addresses](../engine/allowed-addresses.mdx) for configuration details.
 
+## Proxy Server {#proxy-server}
+
+The [proxy server](../engine/engine-settings.mdx#proxy-server) of OIBus relays requests from other machines: enabled,
+it must not let anyone reach any host of the plant network. Its requests go through these checks, in order:
+
+| Check                    | Detail                                                                                                                   |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| **Allowed addresses**    | Only the [allowed addresses](#allowed-addresses) of the proxy server reach it (HTTP 403 otherwise).                      |
+| **Authentication**       | Clients authenticate with the username and password of the proxy server (HTTP 407 otherwise), required to enable it.     |
+| **Allowed destinations** | Requests only go to the [allowed destinations](../engine/engine-settings.mdx#allowed-destinations) (HTTP 403 otherwise). |
+| **Host of OIBus**        | `localhost` and the loopback addresses are only reached when a destination names them, not with `*` nor a wildcard.      |
+
+Each request is logged at the `trace` level with the client address, the user, the destination and the result (see
+[Connection Logs](../engine/engine-settings.mdx#connection-logs)), never with the credentials. Serve the proxy server
+over [HTTPS](../engine/engine-settings.mdx#proxy-server-https) so that the credentials of its clients do not cross the
+network in clear text.
+
 ## OIAnalytics Secret Exchange {#oianalytics-secret-exchange}
 
 When secrets are entered or updated through OIAnalytics, they are encrypted **in the browser** before

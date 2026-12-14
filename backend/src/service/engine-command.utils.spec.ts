@@ -110,7 +110,8 @@ describe('engine-command utils', () => {
           username: 'forward-user',
           password: 'plain-text'
         },
-        allowedAddresses: [{ address: '192.168.3.0/24', description: 'Line 3' }]
+        allowedAddresses: [{ address: '192.168.3.0/24', description: 'Line 3' }],
+        allowedDestinations: [{ host: ' Historian.plant.local ', port: 443, description: ' Historian ' }]
       };
       assert.deepStrictEqual(toEngineProxyCommand(command, { proxyPassword: 'hashed', forwardProxyPassword: 'encrypted' }, current), {
         enabled: true,
@@ -126,7 +127,8 @@ describe('engine-command utils', () => {
           username: 'forward-user',
           password: 'encrypted'
         },
-        allowedAddresses: [{ address: '192.168.3.0/24', description: 'Line 3' }]
+        allowedAddresses: [{ address: '192.168.3.0/24', description: 'Line 3' }],
+        allowedDestinations: [{ host: 'Historian.plant.local', port: 443, description: 'Historian' }]
       });
     });
 
@@ -140,7 +142,7 @@ describe('engine-command utils', () => {
       assert.strictEqual(result.forward.trustedCertificateId, null);
     });
 
-    it('should turn omitted values into nulls, and keep the current https, validation and allowed addresses', () => {
+    it('should turn omitted values into nulls, and keep the current https, validation, allowed addresses and destinations', () => {
       assert.deepStrictEqual(
         toEngineProxyCommand({ enabled: true, forward: { enabled: false } }, { proxyPassword: null, forwardProxyPassword: null }, current),
         {
@@ -157,7 +159,8 @@ describe('engine-command utils', () => {
             username: null,
             password: null
           },
-          allowedAddresses: current.allowedAddresses
+          allowedAddresses: current.allowedAddresses,
+          allowedDestinations: current.allowedDestinations
         }
       );
     });
@@ -179,7 +182,8 @@ describe('engine-command utils', () => {
             username: null,
             password: null
           },
-          allowedAddresses: current.allowedAddresses
+          allowedAddresses: current.allowedAddresses,
+          allowedDestinations: current.allowedDestinations
         }
       );
     });

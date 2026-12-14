@@ -152,6 +152,24 @@ Comportements clés :
 
 Voir [Adresses autorisées](../engine/allowed-addresses.mdx) pour les détails de configuration.
 
+## Serveur proxy {#proxy-server}
+
+Le [serveur proxy](../engine/engine-settings.mdx#proxy-server) d'OIBus relaie les requêtes d'autres machines : activé,
+il ne doit laisser personne atteindre n'importe quel hôte du réseau de l'usine. Ses requêtes passent ces contrôles, dans
+l'ordre :
+
+| Contrôle                    | Détail                                                                                                                             |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| **Adresses autorisées**     | Seules les [adresses autorisées](#allowed-addresses) du serveur proxy l'atteignent (HTTP 403 sinon).                               |
+| **Authentification**        | Les clients s'authentifient avec le nom d'utilisateur et le mot de passe du serveur proxy (HTTP 407 sinon), requis pour l'activer. |
+| **Destinations autorisées** | Les requêtes ne vont qu'aux [destinations autorisées](../engine/engine-settings.mdx#allowed-destinations) (HTTP 403 sinon).        |
+| **Hôte d'OIBus**            | `localhost` et les adresses de bouclage ne sont atteints que lorsqu'une destination les nomme, ni avec `*` ni avec un joker.       |
+
+Chaque requête est journalisée au niveau `trace` avec l'adresse du client, l'utilisateur, la destination et le résultat
+(voir [Journaux des connexions](../engine/engine-settings.mdx#connection-logs)), jamais avec les identifiants. Servez le
+serveur proxy en [HTTPS](../engine/engine-settings.mdx#proxy-server-https) pour que les identifiants de ses clients ne
+traversent pas le réseau en clair.
+
 ## Échange de secrets OIAnalytics {#oianalytics-secret-exchange}
 
 Lorsque des secrets sont saisis ou mis à jour via OIAnalytics, ils sont chiffrés **dans le navigateur** avant

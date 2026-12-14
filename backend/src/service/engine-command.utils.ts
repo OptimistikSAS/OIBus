@@ -5,7 +5,7 @@ import type {
   EngineTransformationCommandDTO,
   EngineWebServerCommandDTO
 } from '../../shared/model/api/engine.model';
-import type { AllowedAddress } from '../../shared/model/domain/engine.model';
+import type { AllowedAddress, AllowedDestination } from '../../shared/model/domain/engine.model';
 
 import type {
   EngineLoggerCommand,
@@ -30,6 +30,14 @@ export interface EngineSecrets {
 /** Keeps only the fields of the allowed addresses, trimmed */
 export const toAllowedAddresses = (allowedAddresses: Array<AllowedAddress>): Array<AllowedAddress> =>
   allowedAddresses.map(({ address, description }) => ({ address: address.trim(), description: description?.trim() ?? '' }));
+
+/** Keeps only the fields of the allowed destinations, trimmed, a missing port allowing every port */
+export const toAllowedDestinations = (allowedDestinations: Array<AllowedDestination>): Array<AllowedDestination> =>
+  allowedDestinations.map(({ host, port, description }) => ({
+    host: host.trim(),
+    port: port ?? null,
+    description: description?.trim() ?? ''
+  }));
 
 /**
  * The HTTPS, allowed addresses and content endpoint settings, and the size limits of the content endpoints, are optional
@@ -63,7 +71,7 @@ export const toEngineTransformationCommand = (command: EngineTransformationComma
 });
 
 /**
- * The HTTPS settings, the allowed addresses and the certificate validation of the forward proxy are optional in the API
+ * The HTTPS settings, the allowed addresses and destinations and the certificate validation of the forward proxy are optional in the API
  * command (callers predating them don't send them): the current ones are then kept. The identity trusted in the form
  * (`forward.serverTrust`) is not persisted: the caller adds it to the store first, and selects it.
  */
@@ -99,7 +107,8 @@ export const toEngineProxyCommand = (
         username: null,
         password: null
       },
-  allowedAddresses: command.allowedAddresses ? toAllowedAddresses(command.allowedAddresses) : current.allowedAddresses
+  allowedAddresses: command.allowedAddresses ? toAllowedAddresses(command.allowedAddresses) : current.allowedAddresses,
+  allowedDestinations: command.allowedDestinations ? toAllowedDestinations(command.allowedDestinations) : current.allowedDestinations
 });
 
 export const toEngineLoggerCommand = (

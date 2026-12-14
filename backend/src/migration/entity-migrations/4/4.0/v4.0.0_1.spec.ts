@@ -324,4 +324,54 @@ describe('Entity migration v4.0.0_1', () => {
       assert.equal('api_token_name' in (await db('audit_logs').columnInfo()), false);
     });
   });
+
+  describe('proxy server allowed destinations', () => {
+    const insertEngine = (proxyEnabled: number) =>
+      db('engines').insert({
+        id: 'engine1',
+        name: 'OIBus',
+        port: 2223,
+        auth_token_duration: '7d',
+        log_console_level: 'silent',
+        log_file_level: 'silent',
+        log_file_max_file_size: 50,
+        log_file_number_of_files: 5,
+        log_database_level: 'silent',
+        log_loki_level: 'silent',
+        log_loki_interval: 60,
+        log_oia_level: 'silent',
+        log_oia_interval: 10,
+        proxy_enabled: proxyEnabled,
+        proxy_port: 9000,
+        oibus_version: '4.0.0-beta-0',
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z'
+      });
+    const destinations = async () =>
+      JSON.parse((await db('engines').where('id', 'engine1').first()).proxy_allowed_destinations) as Array<unknown>;
+
+    it('allows every destination to an enabled proxy server', async () => {
+      await insertEngine(1);
+      await up(db);
+
+      assert.deepEqual(await destinations(), [
+        { host: '*', port: null, description: 'Every destination, allowed by the upgrade to OIBus 4.0' }
+      ]);
+    });
+
+    it('allows no destination to a disabled proxy server', async () => {
+      await insertEngine(0);
+      await up(db);
+
+      assert.deepEqual(await destinations(), []);
+    });
+
+    it('drops the column on down', async () => {
+      await insertEngine(1);
+      await up(db);
+      await down(db);
+
+      assert.equal('proxy_allowed_destinations' in (await db('engines').columnInfo()), false);
+    });
+  });
 });

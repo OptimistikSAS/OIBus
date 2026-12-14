@@ -10,6 +10,7 @@ import { map, merge } from 'rxjs';
 import { CertificateDTO } from '@oibus/shared/api/certificate.model';
 import { EngineProxyCommandDTO, EngineSettingsDTO } from '@oibus/shared/api/engine.model';
 import { isHttpsProxyUrl, PROXY_URL_PATTERN } from '@oibus/shared/connector/proxy.model';
+import { ANY_DESTINATION_HOST } from '@oibus/shared/domain/engine.model';
 import {
   PresentedServerIdentity,
   SERVER_CERTIFICATE_VALIDATIONS,
@@ -32,6 +33,12 @@ import {
   setAllowedAddresses,
   toAllowedAddresses
 } from '../allowed-addresses/allowed-addresses.component';
+import {
+  AllowedDestinationsComponent,
+  allowedDestinationsForm,
+  setAllowedDestinations,
+  toAllowedDestinations
+} from '../allowed-destinations/allowed-destinations.component';
 
 /** The port of a proxy server enabled without one */
 export const DEFAULT_PROXY_PORT = 9000;
@@ -57,6 +64,7 @@ function isTrustedCertificate(certificate: CertificateDTO): boolean {
     ReactiveFormsModule,
     OI_FORM_VALIDATION_DIRECTIVES,
     AllowedAddressesComponent,
+    AllowedDestinationsComponent,
     SelectOrCreateComponent,
     SaveButtonComponent,
     ServerIdentityComponent
@@ -93,7 +101,8 @@ export class EditEngineProxyModalComponent {
     proxyPort: [DEFAULT_PROXY_PORT as number | null, Validators.required],
     httpsEnabled: [false as boolean],
     certificateId: [{ value: null as string | null, disabled: true }, Validators.required],
-    proxyUsername: [null as string | null],
+    // clients authenticate to use the proxy server
+    proxyUsername: [null as string | null, Validators.required],
     proxyPassword: [null as string | null],
     forwardProxyEnabled: [false as boolean],
     // an http:// or https:// URL, as the URL of the proxy of the connectors
@@ -102,7 +111,8 @@ export class EditEngineProxyModalComponent {
     forwardProxyTrustedCertificateId: [{ value: null as string | null, disabled: true }, Validators.required],
     forwardProxyUsername: [null as string | null],
     forwardProxyPassword: [null as string | null],
-    allowedAddresses: allowedAddressesForm(this.fb)
+    allowedAddresses: allowedAddressesForm(this.fb),
+    allowedDestinations: allowedDestinationsForm(this.fb)
   });
 
   /** Signals of the controls showing fields, for the template (the form is also patched by `initialize()`) */
@@ -120,6 +130,20 @@ export class EditEngineProxyModalComponent {
   });
   /** OIBus started with the ignoreIpFilters option does not check the allowed addresses */
   readonly ignoreAllowedAddresses = toSignal(this.engineService.getInfo().pipe(map(info => info.ignoreIpFilters)), { initialValue: false });
+
+  /** Whether the password saved, for the username of the form, is kept when left empty */
+  readonly passwordSaved = signal(false);
+  /** The username saved with a password (never sent back): another username needs its own password */
+  private savedUsername: string | null = null;
+  /** Whether the saved proxy server is enabled without authentication, as before it was required */
+  readonly anonymousProxy = signal(false);
+  /** Whether the destinations allow every host (`*`) */
+  readonly everyDestination = toSignal(
+    this.form.controls.allowedDestinations.valueChanges.pipe(
+      map(destinations => destinations.some(destination => destination.host?.trim() === ANY_DESTINATION_HOST))
+    ),
+    { initialValue: false }
+  );
 
   readonly testState = new ObservableState();
   readonly testSuccess = signal(false);
@@ -151,6 +175,7 @@ export class EditEngineProxyModalComponent {
     )
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.updateControls());
+    this.form.controls.proxyUsername.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.updatePasswordValidators());
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
       if (this.trustedIdentity() && this.endpoint() !== this.trustedEndpoint) {
         this.trustedIdentity.set(null);
@@ -179,6 +204,10 @@ export class EditEngineProxyModalComponent {
       forwardProxyPassword: proxy.forward.password ?? null
     });
     setAllowedAddresses(this.fb, this.form.controls.allowedAddresses, proxy.allowedAddresses);
+    setAllowedDestinations(this.fb, this.form.controls.allowedDestinations, proxy.allowedDestinations);
+    // a username is saved with its password, which is never sent back: left empty, it is kept
+    this.savedUsername = proxy.username || null;
+    this.anonymousProxy.set(proxy.enabled && !proxy.username);
     // the addresses just set are enabled
     this.updateControls();
   }
@@ -200,6 +229,7 @@ export class EditEngineProxyModalComponent {
     toggle(controls.certificateId, enabled && controls.httpsEnabled.value);
     toggle(controls.proxyUsername, enabled);
     toggle(controls.proxyPassword, enabled);
+    this.updatePasswordValidators();
     toggle(controls.forwardProxyEnabled, enabled);
     toggle(controls.forwardProxyUrl, forward);
     toggle(controls.forwardProxyUsername, forward);
@@ -207,6 +237,15 @@ export class EditEngineProxyModalComponent {
     toggle(controls.forwardProxyCertificateValidation, tls);
     toggle(controls.forwardProxyTrustedCertificateId, tls && controls.forwardProxyCertificateValidation.value === 'trusted');
     toggle(controls.allowedAddresses, enabled);
+    toggle(controls.allowedDestinations, enabled);
+  }
+
+  /** The saved password is kept when left empty, as long as the username is the one it was saved with */
+  private updatePasswordValidators() {
+    const password = this.form.controls.proxyPassword;
+    this.passwordSaved.set(this.savedUsername !== null && this.form.controls.proxyUsername.value === this.savedUsername);
+    password.setValidators(this.passwordSaved() ? null : Validators.required);
+    password.updateValueAndValidity({ emitEvent: false });
   }
 
   /** Tests the connection to the upstream proxy, showing the identity it presents when its certificate does not validate */
@@ -278,7 +317,8 @@ export class EditEngineProxyModalComponent {
         password: forwardActive ? formValue.forwardProxyPassword || null : null,
         ...(forwardActive && this.trustedIdentity() ? { serverTrust: { identity: this.trustedIdentity()! } } : {})
       },
-      allowedAddresses: toAllowedAddresses(this.form.controls.allowedAddresses)
+      allowedAddresses: toAllowedAddresses(this.form.controls.allowedAddresses),
+      allowedDestinations: toAllowedDestinations(this.form.controls.allowedDestinations)
     };
   }
 

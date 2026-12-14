@@ -17,6 +17,7 @@ import {
   CONTENT_ENDPOINT_MAX_CONTENT_SIZE,
   CONTENT_ENDPOINT_MAX_FILE_SIZE,
   getAllowedAddressFamily,
+  isValidDestinationHost,
   TRANSFORMATION_SETTINGS_BOUNDS
 } from '../../../../shared/model/domain/engine.model';
 import type { ScanModeInterval } from '../../../../shared/model/domain/scan-mode.model';
@@ -193,6 +194,29 @@ const allowedAddressesSchema: Joi.ArraySchema = Joi.array()
   // the addresses are stored trimmed
   .unique((a: { address: string }, b: { address: string }) => a.address.trim() === b.address.trim());
 
+/** The key of an allowed destination of the proxy server: its host (compared without case) and its port */
+const toDestinationKey = (destination: { host: string; port?: number | null }): string =>
+  `${destination.host.trim().toLowerCase()}:${destination.port ?? '*'}`;
+
+const allowedDestinationsSchema: Joi.ArraySchema = Joi.array()
+  .items(
+    Joi.object({
+      host: Joi.string()
+        .required()
+        .custom((value: string, helpers) =>
+          isValidDestinationHost(value.trim())
+            ? value
+            : helpers.message({ custom: `"${value}" is not a host name, a *.domain wildcard, an IP address, a CIDR range or *` })
+        ),
+      port: Joi.number().port().min(1).allow(null).optional(),
+      description: Joi.string().required().allow(null, '')
+    })
+  )
+  // the hosts are stored trimmed
+  .unique(
+    (a: { host: string; port?: number | null }, b: { host: string; port?: number | null }) => toDestinationKey(a) === toDestinationKey(b)
+  );
+
 const engineWebServerSchema: Joi.ObjectSchema = Joi.object({
   port: Joi.number().required().port(),
   authTokenDuration: Joi.string()
@@ -259,7 +283,8 @@ const engineProxySchema: Joi.ObjectSchema = Joi.object({
       return forward;
     })
     .optional(),
-  allowedAddresses: allowedAddressesSchema.optional()
+  allowedAddresses: allowedAddressesSchema.optional(),
+  allowedDestinations: allowedDestinationsSchema.optional()
 });
 
 const engineSchema: Joi.ObjectSchema = Joi.object({

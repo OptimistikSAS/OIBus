@@ -2367,6 +2367,10 @@
       "forward-proxy-username": "Nom d'utilisateur",
       "forward-proxy-password": "Mot de passe",
       "allowed-addresses-hint": "Les adresses distantes autorisées à utiliser le serveur proxy. Les connexions locales sont toujours autorisées. Une adresse est une adresse IP (192.168.1.10) ou une plage en notation CIDR (192.168.1.0/24, fd00::/8).",
+      "allowed-destinations-hint": "Le serveur proxy ne transmet les requêtes qu'à ces destinations et refuse les autres. Un hôte est un nom (historian.plant.local), tous les sous-domaines d'un domaine (*.example.com), une adresse IP, une plage en notation CIDR (10.0.0.0/8) ou * pour tous les hôtes. Laissez le port vide pour autoriser tous les ports. localhost et les adresses de bouclage ne sont atteints que s'ils sont listés explicitement.",
+      "every-destination-warning": "Le serveur proxy transmet les requêtes vers toutes les destinations (*) : limitez ses destinations aux hôtes que ses clients doivent atteindre.",
+      "anonymous-warning": "Le serveur proxy accepte des clients sans authentification. Renseignez un nom d'utilisateur et un mot de passe : ils sont requis pour enregistrer ses paramètres.",
+      "proxy-password-kept": "Laissez vide pour conserver le mot de passe enregistré.",
       "forward-proxy": "Proxy amont",
       "connection": "Connexion",
       "https": "HTTPS",
@@ -2755,6 +2759,19 @@
           "ssh-host-key": "La clé d'hôte d'un serveur SFTP, approuvée par les connecteurs SFTP"
         }
       }
+    },
+    "allowed-destinations": {
+      "host-label": "Hôte de destination",
+      "port-label": "Port de destination",
+      "description-label": "Description de la destination",
+      "title": "Destinations autorisées",
+      "host": "Hôte",
+      "port": "Port",
+      "any-port": "Tous les ports",
+      "description": "Description",
+      "add": "Ajouter une destination",
+      "remove": "Supprimer la destination",
+      "none": "Aucune destination : le serveur proxy refuse toutes les requêtes."
     },
     "allowed-addresses": {
       "title": "Adresses autorisées",
@@ -4101,6 +4118,8 @@
       "parsing-processor-error": "Le processeur d'analyse n'est pas valide. {{ error }}",
       "must-be-unique": "Doit être unique",
       "invalid-address": "Doit être une adresse IP (192.168.1.10) ou une plage en notation CIDR (192.168.1.0/24)",
+      "invalid-destination-host": "Doit être un nom d'hôte (historian.plant.local), un joker (*.example.com), une adresse IP, une plage en notation CIDR ou *",
+      "no-destination": "Ajoutez au moins une destination : sans destination, le serveur proxy refuse toutes les requêtes",
       "resolve-pending-changes": "Veuillez valider ou annuler les modifications en attente avant d'enregistrer",
       "bad-start-date-range": "L'heure de début doit être antérieure à l'heure de fin",
       "bad-end-date-range": "L'heure de fin doit être postérieure à l'heure de début",

@@ -224,7 +224,8 @@ export default class ConfigTransferBuilderService {
             username: engine.proxyServer.forward.username,
             password: null
           },
-          allowedAddresses: engine.proxyServer.allowedAddresses.map(allowed => ({ ...allowed }))
+          allowedAddresses: engine.proxyServer.allowedAddresses.map(allowed => ({ ...allowed })),
+          allowedDestinations: engine.proxyServer.allowedDestinations.map(allowed => ({ ...allowed }))
         },
         logger: {
           auditRetentionDuration: engine.auditRetentionDuration,

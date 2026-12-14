@@ -15,7 +15,7 @@ import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { catchError, combineLatest, firstValueFrom, map, Observable, of, switchMap } from 'rxjs';
 
 import { AuditEntityType } from '@oibus/shared/domain/audit.model';
-import { AuthTokenDuration, WebServerHttpsSettings } from '@oibus/shared/domain/engine.model';
+import { ANY_DESTINATION_HOST, AuthTokenDuration, WebServerHttpsSettings } from '@oibus/shared/domain/engine.model';
 import { ConfigImportResponseDTO } from '@oibus/shared/oia/config-transfer.model';
 
 import { CERTIFICATE_DISPLAY_KINDS, certificateDisplayKind, needsRenewal } from '../certificates/certificate-display';
@@ -115,6 +115,16 @@ export class EngineDetailComponent {
   readonly httpsCertificate = computed(() => this.certificateName(this.engineSettings()?.webServer.https));
   /** The name of the certificate of the store the proxy server serves HTTPS with */
   readonly proxyHttpsCertificate = computed(() => this.certificateName(this.engineSettings()?.proxyServer.https));
+  /** Whether the proxy server is enabled without authentication, as before it was required */
+  readonly proxyAnonymous = computed(() => {
+    const proxy = this.engineSettings()?.proxyServer;
+    return !!proxy?.enabled && !proxy.username;
+  });
+  /** Whether the enabled proxy server forwards requests to every host (`*`) */
+  readonly proxyEveryDestination = computed(() => {
+    const proxy = this.engineSettings()?.proxyServer;
+    return !!proxy?.enabled && proxy.allowedDestinations.some(destination => destination.host === ANY_DESTINATION_HOST);
+  });
   /** The number of scan modes, the subscription scan mode left out (as on their page) */
   readonly scanModeCount = toSignal(
     orFallback(this.scanModeService.list().pipe(map(scanModes => scanModes.filter(scanMode => scanMode.id !== 'subscription').length)), 0),

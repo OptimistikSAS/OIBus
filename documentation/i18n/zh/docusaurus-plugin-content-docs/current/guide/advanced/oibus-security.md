@@ -134,6 +134,22 @@ OIBus 在 HTTP 请求级别强制执行基于 IP 的访问控制，并对其开�
 
 配置详情请参见[允许的地址](../engine/allowed-addresses.mdx)。
 
+## 代理服务器 {#proxy-server}
+
+OIBus 的[代理服务器](../engine/engine-settings.mdx#proxy-server)为其他机器中转请求：启用后，它不能让任何人访问工厂网络
+中的任意主机。其请求按顺序经过以下检查：
+
+| 检查           | 详情                                                                                                  |
+| -------------- | ----------------------------------------------------------------------------------------------------- |
+| **允许的地址** | 只有代理服务器的[允许的地址](#allowed-addresses)可以访问它（否则返回 HTTP 403）。                     |
+| **身份验证**   | 客户端使用代理服务器的用户名和密码进行身份验证（否则返回 HTTP 407），启用代理服务器时必须设置。       |
+| **允许的目标** | 请求只能发送到[允许的目标](../engine/engine-settings.mdx#allowed-destinations)（否则返回 HTTP 403）。 |
+| **OIBus 主机** | 只有当某个目标明确指定时，才能访问 `localhost` 和环回地址，`*` 或通配符均不可。                       |
+
+每个请求都会以 `trace` 级别记录客户端地址、用户、目标和结果（见[连接日志](../engine/engine-settings.mdx#connection-logs)），
+从不记录凭证。请通过 [HTTPS](../engine/engine-settings.mdx#proxy-server-https) 提供代理服务器，使其客户端的凭证不会以
+明文形式在网络上传输。
+
 ## OIAnalytics 机密信息交换 {#oianalytics-secret-exchange}
 
 当通过 OIAnalytics 输入或更新机密信息时，它们会**在浏览器中**被加密后再

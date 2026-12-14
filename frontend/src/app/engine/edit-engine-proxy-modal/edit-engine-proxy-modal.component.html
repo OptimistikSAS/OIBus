@@ -11,6 +11,9 @@
       </div>
     </div>
     @if (proxyEnabled()) {
+      @if (anonymousProxy()) {
+        <div class="alert alert-warning" id="proxy-anonymous-warning" translate="engine.proxy-settings.anonymous-warning"></div>
+      }
       <!-- How clients reach the proxy server -->
       <h5 class="oi-section-title" translate="engine.proxy-settings.connection"></h5>
       <div class="row">
@@ -33,6 +36,9 @@
             <label class="form-label" for="proxy-password" translate="engine.proxy-settings.proxy-password"></label>
             <input formControlName="proxyPassword" type="password" id="proxy-password" class="form-control" />
             <val-errors controlName="proxyPassword" />
+            @if (passwordSaved()) {
+              <div class="form-text" translate="engine.proxy-settings.proxy-password-kept"></div>
+            }
           </div>
         </div>
       </div>
@@ -180,6 +186,17 @@
           <p class="text-body-secondary" id="upstream-trusted-in-form" translate="engine.proxy-settings.server-trust.trusted-in-form"></p>
         }
       }
+
+      <h5 class="oi-section-title" translate="engine.allowed-destinations.title"></h5>
+      <div class="form-text mb-2" translate="engine.proxy-settings.allowed-destinations-hint"></div>
+      @if (everyDestination()) {
+        <div
+          class="alert alert-warning"
+          id="proxy-every-destination-warning"
+          translate="engine.proxy-settings.every-destination-warning"
+        ></div>
+      }
+      <oi-allowed-destinations arrayName="allowedDestinations" idPrefix="proxy" />
 
       <h5 class="oi-section-title" translate="engine.allowed-addresses.title"></h5>
       @if (ignoreAllowedAddresses()) {
