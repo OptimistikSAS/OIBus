@@ -122,6 +122,12 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
 - Le moteur a une [**description**](./engine/engine-settings.mdx#description).
 - Une [**piste d'audit**](./engine/audit-trail.mdx) enregistre qui a modifié quoi dans la configuration, avec une durée
   de rétention.
+- Les scripts et les intégrations appellent l'API OIBus avec des [**jetons d'API**](./advanced/oibus-security.md#api-tokens)
+  au lieu du mot de passe d'un utilisateur. Créé depuis la page **Mon compte**, un jeton agit en tant que son
+  utilisateur, limité à ses périmètres (lecture, configuration, envoi de contenu), expire après la durée choisie ou jamais,
+  et peut être révoqué à tout moment. Son secret est affiché une seule fois et stocké haché, sa dernière utilisation est
+  enregistrée, et la piste d'audit affiche les modifications faites avec lui. L'API n'accepte plus l'identifiant et le
+  mot de passe d'un utilisateur (authentification HTTP Basic) : seule la connexion à l'interface web les accepte.
 - Les [**sessions**](./advanced/oibus-security.md#sessions) de l'interface web sont enregistrées par OIBus : se
   déconnecter termine la session, dont le jeton est refusé dès lors, même s'il a été copié. La page **Mon compte**, qui
   rassemble aussi les paramètres utilisateur et les jetons d'API, liste les sessions actives de l'utilisateur, ou de tous les utilisateurs, avec leur navigateur, leur adresse et leur dernière
@@ -290,6 +296,12 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   s'ils sont listés. Activé sans authentification, il continue d'accepter tous les clients, avec un avertissement,
   jusqu'à ce que vous définissiez un nom d'utilisateur et un mot de passe, désormais requis pour enregistrer ses
   paramètres. Une configuration importée dont le serveur proxy n'a pas d'authentification l'importe désactivé.
+- **Remplacez les mots de passe de vos scripts par des jetons d'API** : l'API OIBus refuse l'authentification HTTP Basic
+  (un identifiant et un mot de passe, comme `curl --user`) avec une réponse `401`. Créez depuis la page **Mon compte** un
+  [jeton d'API](./advanced/oibus-security.md#api-tokens) avec les périmètres dont chaque script a besoin, et envoyez-le en
+  tant que `Authorization: Bearer oibus_…`. Cela inclut les connecteurs North REST d'autres OIBus qui envoient des
+  données aux points d'accès de contenu de celui-ci : passez leur authentification à un jeton Bearer avec le périmètre
+  **Envoi de contenu**.
 - **API REST** : les paramètres généraux du moteur se mettent à jour avec `PUT /api/engine/general` (au lieu de
   `PUT /api/engine/name`), et les points d'accès de contenu sont désactivés quand aucun transformateur North ne
   s'appliquait à l'API OIBus. Les points de terminaison `/api/ip-filters` sont supprimés : les adresses autorisées font

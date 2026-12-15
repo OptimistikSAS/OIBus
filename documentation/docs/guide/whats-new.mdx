@@ -124,7 +124,8 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
 - Scripts and integrations call the OIBus API with [**API tokens**](./advanced/oibus-security.md#api-tokens) instead of
   the password of a user. Created from the **My account** page, a token acts as its user, limited to its scopes (read,
   configure, push content), expires after the time chosen or never, and can be revoked at any time. Its secret is shown
-  once and stored hashed, its last use is recorded, and the audit trail shows the changes made with it.
+  once and stored hashed, its last use is recorded, and the audit trail shows the changes made with it. The API no
+  longer accepts the login and the password of a user (HTTP Basic authentication): only the sign-in of the web UI does.
 - [**Sessions**](./advanced/oibus-security.md#sessions) of the web UI are stored by OIBus: logging out ends the session,
   whose token is refused from then on, even if it was copied. The **My account** page, which also gathers the user settings and
   the API tokens, lists the active sessions of the user,
@@ -300,6 +301,11 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   authentication, it keeps accepting every client, with a warning, until you set a username and a password, which
   saving its settings now requires. An imported configuration whose proxy server has no authentication imports it
   disabled.
+- **Replace the passwords of your scripts with API tokens**: the OIBus API refuses HTTP Basic authentication (a login
+  and a password, such as `curl --user`) with a `401` response. Create an
+  [API token](./advanced/oibus-security.md#api-tokens) with the scopes each script needs from the **My account** page,
+  and send it as `Authorization: Bearer oibus_…`. This includes the REST North connectors of other OIBus pushing data to
+  the content endpoints of this one: set their authentication to a Bearer token with the **Push content** scope.
 - **REST API**: the engine general settings are updated with `PUT /api/engine/general` (instead of
   `PUT /api/engine/name`), and the content endpoints are disabled when no North transformer applied to the OIBus API.
   The `/api/ip-filters` endpoints are removed: the allowed addresses are part of the web server
@@ -317,4 +323,4 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   the engine metrics, the metrics history, the audit, the log suggestions, the OIAnalytics commands and the items
   synchronisations, as well as the users (`/api/users`: their management, the password changes, the sign-in and the
   current user). A script calling one of them must use the [public API](../api/index.mdx) instead, authenticated with an
-  [API token](./advanced/oibus-security.md#api-tokens) (or Basic authentication).
+  [API token](./advanced/oibus-security.md#api-tokens).

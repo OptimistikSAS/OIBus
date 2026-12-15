@@ -63,12 +63,12 @@ elle est importée. Pour retirer malgré tout cette adresse, enregistrez les par
 ## Modifier les adresses autorisées via l'API {#editing-the-allowed-addresses-with-the-api}
 
 Les paramètres du serveur web, adresses autorisées comprises, peuvent aussi être mis à jour via l'API, par exemple pour
-autoriser un réseau lors d'une installation automatisée. Chaque point de terminaison de l'API OIBus nécessite une
-authentification (Basic ou jeton Bearer) :
+autoriser un réseau lors d'une installation automatisée, avec un [jeton d'API](../advanced/oibus-security.md#api-tokens)
+qui a le périmètre **Configuration** :
 
 ```bash title="Allow a network to reach the web server"
 curl --insecure --location --request PUT 'https://localhost:2223/api/engine/web-server' \
---user 'admin:<password>' \
+--header 'Authorization: Bearer oibus_…' \
 --header 'Content-Type: application/json' \
 --data '{
   "port": 2223,

@@ -16,6 +16,7 @@ import type { WebServerHttpsSettings } from '../../shared/model/domain/engine.mo
 
 import type { ApiToken } from '../model/api-token.model';
 import { NotFoundError, OIBusExploreError, OIBusTestingError, OIBusValidationError } from '../model/types';
+import type { UserSession } from '../model/user-session.model';
 import type ApiTokenService from '../service/api-token.service';
 import type AuditService from '../service/audit.service';
 import type CertificateService from '../service/certificate.service';
@@ -221,7 +222,7 @@ describe('WebServer', () => {
 
   beforeEach(() => {
     oIBusService = createMock<OIBusService>({ loggerEvent: new EventEmitter(), webServerChangeEvent: new EventEmitter() });
-    // Authenticates any user with a password
+    // Authenticates any user with a password, on the sign-in of the web UI
     userService = createMock<UserService>();
     userService.verifyPassword.mock.mockImplementation(async () => true);
     userService.getHashedPasswordByLogin.mock.mockImplementation(() => 'hashed-password');
@@ -325,7 +326,65 @@ describe('WebServer', () => {
       const res = await fetch(`http://localhost:${TEST_PORT}/api/engine/info`, { headers });
 
       assert.equal(res.status, 401);
-      assert.equal(res.headers.get('www-authenticate'), null);
+      assert.equal(res.headers.get('www-authenticate'), 'Bearer realm="OIBus", error="invalid_token"');
+    });
+  });
+
+  describe('Basic authentication', () => {
+    const authorization = `Basic ${Buffer.from('admin:password').toString('base64')}`;
+    // Each test has its own port: a connection kept alive by the previous test, whose server stopped, is not reused
+    let localPort: number;
+    let localServer: WebServerClass;
+
+    const startServer = async (port: number) => {
+      localPort = port;
+      localServer = buildWebServer(port);
+      await localServer.init();
+    };
+
+    afterEach(async () => {
+      await localServer.stop();
+    });
+
+    it('should refuse Basic credentials on the public and internal API, with a Bearer challenge', async () => {
+      await startServer(TEST_PORT + 45);
+
+      for (const route of ['/api/test-secret', '/api/content/content', '/internal/api/users/current-user']) {
+        const res = await fetch(`http://localhost:${localPort}${route}`, { method: 'POST', headers: { authorization } });
+
+        assert.equal(res.status, 401, route);
+        assert.equal(res.headers.get('www-authenticate'), 'Bearer realm="OIBus"', route);
+        assert.deepEqual(await res.json(), {
+          error: 'Basic authentication is only accepted to sign in to the web UI: use an API token',
+          status: 401
+        });
+      }
+      assert.strictEqual(userService.verifyPassword.mock.calls.length, 0);
+    });
+
+    it('should accept Basic credentials to sign in to the web UI', async () => {
+      oIBusService.getEngineSettings.mock.mockImplementation(() => testData.engine.settings);
+      const session: UserSession = {
+        id: 'session1',
+        userId: testData.users.list[0].id,
+        passwordFingerprint: 'fingerprint',
+        userAgent: null,
+        createdAt: '2026-12-01T00:00:00.000Z',
+        expiresAt: '2026-12-08T00:00:00.000Z',
+        lastUsedAt: null,
+        lastUsedAddress: null
+      };
+      userSessionService.start.mock.mockImplementation(() => ({ session, token: 'session-token' }));
+      await startServer(TEST_PORT + 46);
+
+      const res = await fetch(`http://localhost:${localPort}/internal/api/users/authentication`, {
+        method: 'POST',
+        headers: { authorization }
+      });
+
+      assert.equal(res.status, 200);
+      assert.deepEqual(await res.json(), { access_token: 'session-token' });
+      assert.deepEqual(userService.verifyPassword.mock.calls[0].arguments, ['admin', 'password']);
     });
   });
 
@@ -354,10 +413,31 @@ describe('WebServer', () => {
   });
 
   describe('size limits of the content endpoints', () => {
-    const authorization = `Basic ${Buffer.from('admin:password').toString('base64')}`;
+    const authorization = 'Bearer oibus_content';
     // Each test has its own port: the connections closed by a rejected upload are not reused by the next tests
     let localPort: number;
     let localServer: WebServerClass;
+
+    beforeEach(() => {
+      const user = testData.users.list[0];
+      apiTokenService.authenticate.mock.mockImplementation(() => ({
+        token: {
+          id: 'token1',
+          name: 'content',
+          userId: user.id,
+          prefix: 'oibus_content',
+          scopes: ['content'],
+          expiresAt: null,
+          lastUsedAt: null,
+          lastUsedAddress: null,
+          createdBy: user.id,
+          updatedBy: user.id,
+          createdAt: '2026-12-01T00:00:00.000Z',
+          updatedAt: '2026-12-01T00:00:00.000Z'
+        },
+        user
+      }));
+    });
 
     afterEach(async () => {
       await localServer.stop();

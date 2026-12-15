@@ -56,12 +56,12 @@ OIBus 会拒绝不再允许其保存来源地址的 Web 服务器设置，以免
 
 ## 通过 API 编辑允许的地址 {#editing-the-allowed-addresses-with-the-api}
 
-Web 服务器设置（包括允许的地址）也可以通过 API 更新，例如在自动化部署期间允许某个网络。每个 OIBus API 端点都需要身份
-验证（Basic 或 Bearer 令牌）：
+Web 服务器设置（包括允许的地址）也可以通过 API 更新，例如在自动化部署期间允许某个网络，使用具有**配置**权限范围的
+[API 令牌](../advanced/oibus-security.md#api-tokens)：
 
 ```bash title="Allow a network to reach the web server"
 curl --insecure --location --request PUT 'https://localhost:2223/api/engine/web-server' \
---user 'admin:<password>' \
+--header 'Authorization: Bearer oibus_…' \
 --header 'Content-Type: application/json' \
 --data '{
   "port": 2223,

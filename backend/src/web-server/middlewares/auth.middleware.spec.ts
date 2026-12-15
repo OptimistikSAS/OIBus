@@ -79,106 +79,75 @@ describe('authMiddleware', () => {
   };
 
   describe('Basic Auth', () => {
-    it('should call next() and set req.user on valid credentials', async () => {
-      userService.findByLogin.mock.mockImplementation(() => FAKE_USER);
-      userService.verifyPassword.mock.mockImplementation(async () => true);
+    const SIGN_IN = '/internal/api/users/authentication';
 
-      const { req } = await run('/api/data', { authorization: basicAuthHeader('alice', 'secret') });
+    for (const path of ['/api/scan-modes', '/api/content/file', '/internal/api/users/current-user', '/internal/api/sessions']) {
+      it(`should refuse Basic credentials on ${path} without verifying them`, async () => {
+        const { res } = await run(path, { authorization: basicAuthHeader('alice', 'secret') });
 
-      assert.strictEqual(mockNext.mock.calls.length, 1);
-      assert.deepStrictEqual(req.user, { id: 'u1', login: 'alice' });
-    });
+        assert.strictEqual(mockNext.mock.calls.length, 0);
+        assert.strictEqual(res.status.mock.calls[0].arguments[0], 401);
+        assert.deepStrictEqual(res.json.mock.calls[0].arguments[0], {
+          error: 'Basic authentication is only accepted to sign in to the web UI: use an API token',
+          status: 401
+        });
+        // A Bearer challenge, for which a browser does not ask for credentials itself
+        assert.deepStrictEqual(res.set.mock.calls[0].arguments, ['WWW-Authenticate', 'Bearer realm="OIBus"']);
+        assert.strictEqual(authenticationLimiter.retryAfter.mock.calls.length, 0);
+        assert.strictEqual(userService.verifyPassword.mock.calls.length, 0);
+        assert.strictEqual(authenticationLimiter.recordFailure.mock.calls.length, 0);
+      });
+    }
 
-    it('should return 401 when basic-auth cannot parse the header', async () => {
-      const { res } = await run('/api/data', { authorization: 'Basic ' });
-
-      assert.strictEqual(mockNext.mock.calls.length, 0);
-      assert.strictEqual(res.status.mock.calls[0].arguments[0], 401);
-    });
-
-    it('should return 401 and record the failure when user is not found', async () => {
-      userService.verifyPassword.mock.mockImplementation(async () => false);
-
-      const { res } = await run('/api/data', { authorization: basicAuthHeader('unknown', 'pass') });
-
-      assert.deepStrictEqual(userService.verifyPassword.mock.calls[0].arguments, ['unknown', 'pass']);
-      assert.strictEqual(mockNext.mock.calls.length, 0);
-      assert.strictEqual(res.status.mock.calls[0].arguments[0], 401);
-      assert.deepStrictEqual(authenticationLimiter.recordFailure.mock.calls[0].arguments, ['1.2.3.4', 'unknown']);
-    });
-
-    it('should return 401 and record the failure when password is wrong', async () => {
-      userService.verifyPassword.mock.mockImplementation(async () => false);
-
-      const { res } = await run('/api/data', { authorization: basicAuthHeader('alice', 'wrong') });
-
-      assert.strictEqual(mockNext.mock.calls.length, 0);
-      assert.strictEqual(res.status.mock.calls[0].arguments[0], 401);
-      assert.deepStrictEqual(authenticationLimiter.recordFailure.mock.calls[0].arguments, ['1.2.3.4', 'alice']);
-    });
-
-    it('should return 429 without verifying the password when the address or the login is blocked', async () => {
-      authenticationLimiter.retryAfter.mock.mockImplementation(() => 600);
-
-      const { res } = await run('/api/data', { authorization: basicAuthHeader('alice', 'secret') });
-
-      assert.deepStrictEqual(authenticationLimiter.retryAfter.mock.calls[0].arguments, ['1.2.3.4', 'alice']);
-      assert.strictEqual(userService.verifyPassword.mock.calls.length, 0);
-      assert.strictEqual(res.status.mock.calls[0].arguments[0], 429);
-      assert.deepStrictEqual(res.set.mock.calls[0].arguments, ['Retry-After', '600']);
-      assert.strictEqual(mockNext.mock.calls.length, 0);
-    });
-
-    it('should not record a failure on valid credentials', async () => {
-      userService.findByLogin.mock.mockImplementation(() => FAKE_USER);
-      userService.verifyPassword.mock.mockImplementation(async () => true);
-
-      await run('/api/data', { authorization: basicAuthHeader('alice', 'secret') });
-
-      assert.strictEqual(authenticationLimiter.recordFailure.mock.calls.length, 0);
-      assert.strictEqual(mockNext.mock.calls.length, 1);
-    });
-
-    it('should start a session for valid credentials on /internal/api/users/authentication', async () => {
+    it('should start a session for valid credentials on the sign-in', async () => {
       userService.verifyPassword.mock.mockImplementation(async () => true);
       userService.findByLogin.mock.mockImplementation(() => FAKE_USER);
       userSessionService.start.mock.mockImplementation(() => ({ session: SESSION, token: 'session-token' }));
       oIBusService.getEngineSettings.mock.mockImplementation(() => ({ webServer: { authTokenDuration: '1h' } }) as EngineSettings);
 
-      const { res } = await run('/internal/api/users/authentication', { authorization: basicAuthHeader('alice', 'secret') });
+      const { res } = await run(SIGN_IN, { authorization: basicAuthHeader('alice', 'secret') }, undefined, {}, 'POST');
 
+      assert.deepStrictEqual(userService.verifyPassword.mock.calls[0].arguments, ['alice', 'secret']);
       assert.strictEqual(res.status.mock.calls[0].arguments[0], 200);
       assert.deepStrictEqual(res.json.mock.calls[0].arguments[0], { access_token: 'session-token' });
       assert.deepStrictEqual(userSessionService.start.mock.calls[0].arguments, [FAKE_USER, '1.2.3.4', 'Firefox', '1h']);
+      assert.strictEqual(authenticationLimiter.recordFailure.mock.calls.length, 0);
       assert.strictEqual(mockNext.mock.calls.length, 0);
     });
 
-    it('should return user for valid credentials on /internal/api/users/current-user', async () => {
-      userService.findByLogin.mock.mockImplementation(() => FAKE_USER);
-      userService.verifyPassword.mock.mockImplementation(async () => true);
+    it('should return 403 when basic-auth cannot parse the header', async () => {
+      const { res } = await run(SIGN_IN, { authorization: 'Basic ' }, undefined, {}, 'POST');
 
-      const { res } = await run('/internal/api/users/current-user', { authorization: basicAuthHeader('alice', 'secret') });
-
-      assert.strictEqual(res.status.mock.calls[0].arguments[0], 200);
-      assert.deepStrictEqual(res.json.mock.calls[0].arguments[0], FAKE_USER);
+      assert.strictEqual(mockNext.mock.calls.length, 0);
+      assert.strictEqual(res.status.mock.calls[0].arguments[0], 403);
+      assert.strictEqual(userService.verifyPassword.mock.calls.length, 0);
     });
 
-    it('should return 404 when user not found on /internal/api/users/current-user', async () => {
-      userService.findByLogin.mock.mockImplementation(() => null as unknown as User);
-      userService.verifyPassword.mock.mockImplementation(async () => true);
-
-      const { res } = await run('/internal/api/users/current-user', { authorization: basicAuthHeader('alice', 'secret') });
-
-      assert.strictEqual(res.status.mock.calls[0].arguments[0], 404);
-    });
-
-    it('should use 403 and no WWW-Authenticate on /internal/api/users/authentication failure', async () => {
+    it('should return 403 without challenge and record the failure when the user is unknown or the password wrong', async () => {
       userService.verifyPassword.mock.mockImplementation(async () => false);
 
-      const { res } = await run('/internal/api/users/authentication', { authorization: basicAuthHeader('alice', 'secret') });
+      const { res } = await run(SIGN_IN, { authorization: basicAuthHeader('alice', 'wrong') }, undefined, {}, 'POST');
 
+      assert.deepStrictEqual(userService.verifyPassword.mock.calls[0].arguments, ['alice', 'wrong']);
+      assert.strictEqual(mockNext.mock.calls.length, 0);
       assert.strictEqual(res.status.mock.calls[0].arguments[0], 403);
-      assert.strictEqual(res.removeHeader.mock.calls.length, 1);
+      assert.deepStrictEqual(res.json.mock.calls[0].arguments[0], { error: 'Invalid credentials', status: 403 });
+      assert.strictEqual(res.set.mock.calls.length, 0);
+      assert.deepStrictEqual(authenticationLimiter.recordFailure.mock.calls[0].arguments, ['1.2.3.4', 'alice']);
+      assert.strictEqual(userSessionService.start.mock.calls.length, 0);
+    });
+
+    it('should return 429 without verifying the password when the address or the login is blocked', async () => {
+      authenticationLimiter.retryAfter.mock.mockImplementation(() => 600);
+
+      const { res } = await run(SIGN_IN, { authorization: basicAuthHeader('alice', 'secret') }, undefined, {}, 'POST');
+
+      assert.deepStrictEqual(authenticationLimiter.retryAfter.mock.calls[0].arguments, ['1.2.3.4', 'alice']);
+      assert.strictEqual(userService.verifyPassword.mock.calls.length, 0);
+      assert.strictEqual(res.status.mock.calls[0].arguments[0], 429);
+      assert.strictEqual(res.set.mock.calls.length, 1);
+      assert.deepStrictEqual(res.set.mock.calls[0].arguments, ['Retry-After', '600']);
+      assert.strictEqual(mockNext.mock.calls.length, 0);
     });
   });
 
@@ -251,9 +220,7 @@ describe('authMiddleware', () => {
 
       assert.strictEqual(res.status.mock.calls[0].arguments[0], 401);
       assert.deepStrictEqual(res.json.mock.calls[0].arguments[0], { error: 'The session has ended', status: 401 });
-      // no Basic challenge, for which a browser would ask for the credentials itself
-      assert.strictEqual(res.set.mock.calls.length, 0);
-      assert.strictEqual(res.removeHeader.mock.calls.length, 1);
+      assert.deepStrictEqual(res.set.mock.calls[0].arguments, ['WWW-Authenticate', 'Bearer realm="OIBus", error="invalid_token"']);
       assert.strictEqual(mockNext.mock.calls.length, 0);
     });
 
@@ -264,6 +231,15 @@ describe('authMiddleware', () => {
 
       assert.strictEqual(res.status.mock.calls[0].arguments[0], 403);
       assert.strictEqual(userSessionService.start.mock.calls.length, 0);
+    });
+
+    it('should return 404 on the current user when the user of the session is not found', async () => {
+      userService.findByLogin.mock.mockImplementation(() => null as unknown as User);
+      userSessionService.authenticate.mock.mockImplementation(() => ({ session: SESSION, user: FAKE_USER }));
+
+      const { res } = await run('/internal/api/users/current-user', { authorization: bearerHeader('session-token') });
+
+      assert.strictEqual(res.status.mock.calls[0].arguments[0], 404);
     });
 
     it('should return the current user of the session', async () => {
@@ -287,11 +263,22 @@ describe('authMiddleware', () => {
   });
 
   describe('No auth provided', () => {
-    it('should return 401 when no authorization header is present', async () => {
+    it('should return 401 with a Bearer challenge when no authorization header is present', async () => {
       const { res } = await run('/api/data');
 
       assert.strictEqual(res.status.mock.calls[0].arguments[0], 401);
+      assert.deepStrictEqual(res.set.mock.calls[0].arguments, ['WWW-Authenticate', 'Bearer realm="OIBus"']);
       assert.strictEqual(mockNext.mock.calls.length, 0);
+    });
+  });
+
+  describe('Sign-in without credentials', () => {
+    it('should return 403 without challenge', async () => {
+      const { res } = await run('/internal/api/users/authentication', {}, undefined, {}, 'POST');
+
+      assert.strictEqual(res.status.mock.calls[0].arguments[0], 403);
+      assert.deepStrictEqual(res.json.mock.calls[0].arguments[0], { error: 'Invalid credentials', status: 403 });
+      assert.strictEqual(res.set.mock.calls.length, 0);
     });
   });
 
@@ -302,7 +289,13 @@ describe('authMiddleware', () => {
         throw new Error('db error');
       });
 
-      const { res } = await run('/api/data', { authorization: basicAuthHeader('alice', 'secret') });
+      const { res } = await run(
+        '/internal/api/users/authentication',
+        { authorization: basicAuthHeader('alice', 'secret') },
+        undefined,
+        {},
+        'POST'
+      );
 
       assert.strictEqual(res.status.mock.calls[0].arguments[0], 500);
       assert.strictEqual(mockNext.mock.calls.length, 0);
@@ -355,7 +348,7 @@ describe('authMiddleware', () => {
       assert.strictEqual(mockNext.mock.calls.length, 0);
       assert.strictEqual(res.status.mock.calls[0].arguments[0], 401);
       assert.deepStrictEqual(res.json.mock.calls[0].arguments[0], { error: 'Invalid or expired API token', status: 401 });
-      assert.strictEqual(res.set.mock.calls.length, 0);
+      assert.deepStrictEqual(res.set.mock.calls[0].arguments, ['WWW-Authenticate', 'Bearer realm="OIBus", error="invalid_token"']);
     });
 
     it('should refuse a token on the internal API', async () => {

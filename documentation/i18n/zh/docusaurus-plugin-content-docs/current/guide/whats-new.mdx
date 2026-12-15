@@ -85,6 +85,10 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
   地址可以是 IP 地址或 CIDR 范围（`192.168.1.0/24`），当 Web 服务器设置会将保存它们的用户锁定在外时，这些设置会被拒绝。
 - 引擎有了[**描述**](./engine/engine-settings.mdx#description)。
 - [**审计跟踪**](./engine/audit-trail.mdx)记录谁修改了配置中的哪些内容，并可设置保留期限。
+- 脚本和集成使用 [**API 令牌**](./advanced/oibus-security.md#api-tokens)而不是用户的密码调用 OIBus API。令牌在**我的账户**
+  页面创建，以其用户的身份操作，仅限于其权限范围（读取、配置、推送内容），在选定的时间后过期或永不过期，并且可以随时撤销。
+  其密钥只显示一次并以哈希形式存储，其最后一次使用会被记录，审计追踪会显示使用它所做的更改。API 不再接受用户的登录名和
+  密码（HTTP 基本身份验证）：只有 Web 界面的登录接受它们。
 - Web 界面的[**会话**](./advanced/oibus-security.md#sessions)由 OIBus 存储：注销会结束会话，此后其令牌会被拒绝，即使已被复制。**我的账户**页面（同时汇集用户设置和 API 令牌）列出用户或所有用户的活动会话，以及其浏览器、地址和最后使用时间，并且任何会话都可以被结束。结束会话会记录在审计追踪中。
 - OIBus 保存其[**指标历史**](./engine/engine-settings.mdx#metrics-history-retention)，以图表形式显示在[**监控**](./engine/monitoring.mdx)页面以及每个连接器和历史查询的页面上，并在图表上标记配置更改。监控页面还以选项卡形式包含日志和审计追踪：日志页面和账户菜单中的审计项已移除。
 - [**OIBus 保存的日志**](./engine/engine-settings.mdx#oibus-logs)按级别（错误和警告、信息、调试、跟踪）在设定的天数后删除，而不再是超过一定数量后删除。升级时，错误和警告保存 90 天，信息 30 天，调试 7 天，跟踪 1 天。
@@ -180,6 +184,10 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
   [允许的目标](./engine/engine-settings.mdx#allowed-destinations)缩小到其客户端需要的主机。除非明确列出，否则无法再通过它
   访问 `localhost` 和环回地址。在无身份验证情况下启用的代理服务器会继续接受所有客户端并显示警告，直到您设置用户名和
   密码，现在保存其设置时必须提供它们。导入的配置中如果代理服务器没有身份验证，则会以禁用状态导入。
+- **用 API 令牌替换脚本中的密码**：OIBus API 会以 `401` 响应拒绝 HTTP 基本身份验证（登录名和密码，例如 `curl --user`）。
+  请在**我的账户**页面为每个脚本创建具有其所需权限范围的 [API 令牌](./advanced/oibus-security.md#api-tokens)，并以
+  `Authorization: Bearer oibus_…` 的形式发送。这也包括其他 OIBus 中向本 OIBus 的内容端点推送数据的北向 REST 连接器：
+  请将其身份验证改为具有**推送内容**权限范围的 Bearer 令牌。
 - **REST API**：引擎通用设置通过 `PUT /api/engine/general` 更新（取代 `PUT /api/engine/name`），当没有 North
   转换器应用于 OIBus API 时，内容端点会被禁用。`/api/ip-filters` 端点已被移除：允许的地址是 Web 服务器
   （`PUT /api/engine/web-server`）和代理服务器（`PUT /api/engine/proxy`）设置的一部分，内容端点设置从
