@@ -5,14 +5,10 @@ import os from 'node:os';
 import path from 'node:path';
 
 /**
- * The account a launcher started as root switches to: `OIBUS_RUN_AS`, set by the Docker image (`65532:65532`)
+ * The account OIBus runs as in the Docker image (`65532:65532`, the user of the image): a launcher started as root
+ * (`--user 0`) gives the data folder to it and switches to it, one that is not root checks it can write the data folder
  */
 export const RUN_AS_VARIABLE = 'OIBUS_RUN_AS';
-/**
- * Set to `true` to give an existing data folder of another owner (the volume of an image running as root) to the
- * account of `OIBUS_RUN_AS`
- */
-export const RUN_AS_MIGRATE_VARIABLE = 'OIBUS_RUN_AS_MIGRATE';
 
 export interface RunAsAccount {
   uid: number;
@@ -35,8 +31,6 @@ export const parseRunAs = (value: string | undefined): RunAsAccount | null => {
   const uid = Number(match[1]);
   return { uid, gid: match[2] === undefined ? uid : Number(match[2]) };
 };
-
-const isTrue = (value: string | undefined): boolean => ['true', '1', 'yes', 'y'].includes((value ?? '').trim().toLowerCase());
 
 /**
  * Gives a folder and everything it holds to an account, leaving out what it already owns. Links are changed themselves,
@@ -68,67 +62,89 @@ export const chownRecursive = async (folder: string, account: RunAsAccount): Pro
 };
 
 /**
- * The home folder of the account switched to: pkg extracts the native modules of OIBus in `$HOME/.cache`, which was the
- * home of root. The home of the account when it has a writable one (`/home/nonroot` in the image), a folder of the
- * temporary folder otherwise.
+ * The home folder of OIBus: pkg extracts its native modules in `$HOME/.cache`. The home of the account when it has a
+ * writable one (`/home/nonroot` in the image), a folder of the temporary folder otherwise (root's home after a switch, `/`
+ * for a uid with no user, as given by OpenShift).
  */
-const useHomeOf = async (account: RunAsAccount): Promise<void> => {
+const useWritableHome = async (uid: number): Promise<void> => {
   try {
     const home = os.userInfo().homedir;
     await fs.access(home, constants.W_OK);
     process.env.HOME = home;
   } catch {
-    process.env.HOME = path.join(os.tmpdir(), `oibus-${account.uid}`);
+    process.env.HOME = path.join(os.tmpdir(), `oibus-${uid}`);
     await fs.mkdir(process.env.HOME, { recursive: true, mode: 0o700 });
   }
 };
 
 /**
- * Switches the launcher, and so OIBus, to the account of `OIBUS_RUN_AS` when it runs as root (in the Docker image).
- * An existing instance keeps its account: the account switches only when the data folder is new (no `oibus.db` yet: it
- * is then given to the account), when its `oibus.db` already belongs to the account (what other owners wrote in it is
- * then given back to the account), or when `OIBUS_RUN_AS_MIGRATE` is
- * `true` (the data folder is then given to the account). Otherwise, the launcher stays root and says how to move. A
- * launcher that is not root (`--user`, `runAsUser` of Kubernetes) or on Windows keeps its account.
+ * What OIBus could not write in the data folder: the folder itself and what it holds directly (its databases and folders)
+ */
+const findUnwritable = async (dataFolder: string): Promise<Array<string>> => {
+  const entries = [dataFolder, ...(await fs.readdir(dataFolder)).map(name => path.join(dataFolder, name))];
+  const unwritable: Array<string> = [];
+  for (const entry of entries) {
+    try {
+      await fs.access(entry, constants.W_OK);
+    } catch {
+      unwritable.push(entry);
+    }
+  }
+  return unwritable;
+};
+
+/**
+ * Sets up the account of OIBus in the Docker image, which sets `OIBUS_RUN_AS` and runs as that account:
+ * - started as root (`--user 0`), the launcher gives the data folder to the account (what it holds of other owners, the
+ *   volume of an older image running as root included) and switches to it: starting once as root moves an existing
+ *   volume. `OIBUS_RUN_AS=` (empty) keeps root.
+ * - otherwise, the launcher checks it can write the data folder, and says how to give it when it cannot (the volume of
+ *   an older image, a host folder of another owner) instead of letting OIBus fail on its databases.
+ *
+ * Out of the image (no `OIBUS_RUN_AS`) or on Windows, nothing is done.
  * @returns what was done, to log
+ * @throws Error when the data folder cannot be written, with how to fix it
  */
 export const switchAccountIfAsked = async (dataFolder: string, env: NodeJS.ProcessEnv = process.env): Promise<string | null> => {
-  const account = parseRunAs(env[RUN_AS_VARIABLE]);
-  if (!account || typeof process.getuid !== 'function' || process.getuid() !== 0) {
+  const variable = env[RUN_AS_VARIABLE];
+  if (variable === undefined || typeof process.getuid !== 'function') {
+    return null;
+  }
+  const account = parseRunAs(variable);
+  const uid = process.getuid();
+
+  if (uid !== 0) {
+    let unwritable: Array<string>;
+    try {
+      await fs.mkdir(dataFolder, { recursive: true, mode: 0o700 });
+      unwritable = await findUnwritable(dataFolder);
+    } catch {
+      unwritable = [dataFolder];
+    }
+    if (unwritable.length > 0) {
+      const gid = process.getgid!();
+      const listed = unwritable.slice(0, 3).join(', ') + (unwritable.length > 3 ? ` and ${unwritable.length - 3} more` : '');
+      throw new Error(
+        `OIBus runs as ${uid}:${gid} and cannot write ${listed} (the volume of an older image, which ran as ` +
+          `root, or a host folder of another owner). Start the container once with --user 0 to give the data folder to ` +
+          `${account ? `${account.uid}:${account.gid}` : `${uid}:${gid}`}, or give it yourself (chown -R ${uid}:${gid} on the host folder).`
+      );
+    }
+    await useWritableHome(uid);
     return null;
   }
 
+  if (!account) {
+    return `Running as root (${RUN_AS_VARIABLE} is empty)`;
+  }
   await fs.mkdir(dataFolder, { recursive: true, mode: 0o700 });
-  // The owner of the configuration tells who ran OIBus: the folder itself may come from the image, owned by the account,
-  // with the files of an OIBus running as root
-  let owner: number | null = null;
-  try {
-    owner = (await fs.stat(path.join(dataFolder, 'oibus.db'))).uid;
-  } catch {
-    // no configuration yet: a new data folder
-  }
-  let message: string;
-  if (owner === null) {
-    await chownRecursive(dataFolder, account);
-    message = `Running as ${account.uid}:${account.gid}, to which the new data folder ${dataFolder} was given`;
-  } else if (owner === account.uid) {
-    // What OIBus wrote while it ran as root (OIBUS_RUN_AS= or --user 0 for a while) would stop it once switched
-    const given = await chownRecursive(dataFolder, account);
-    message =
-      `Running as ${account.uid}:${account.gid}, the owner of the data folder ${dataFolder}` +
-      (given > 0 ? ` (${given} files and folders of other owners given back to it)` : '');
-  } else if (isTrue(env[RUN_AS_MIGRATE_VARIABLE])) {
-    await chownRecursive(dataFolder, account);
-    message = `Running as ${account.uid}:${account.gid}, to which the data folder ${dataFolder} was given (${RUN_AS_MIGRATE_VARIABLE})`;
-  } else {
-    return (
-      `Running as root: the data folder ${dataFolder} belongs to ${owner}. Set ${RUN_AS_MIGRATE_VARIABLE}=true to give it to ` +
-      `${account.uid}:${account.gid} and run as that account, or ${RUN_AS_VARIABLE}= (empty) to hide this message.`
-    );
-  }
+  const given = await chownRecursive(dataFolder, account);
   process.setgroups!([account.gid]);
   process.setgid!(account.gid);
   process.setuid!(account.uid);
-  await useHomeOf(account);
-  return message;
+  await useWritableHome(account.uid);
+  return (
+    `Started as root, running as ${account.uid}:${account.gid}` +
+    (given > 0 ? `, to which the data folder ${dataFolder} was given (${given} files and folders)` : '')
+  );
 };
