@@ -102,13 +102,21 @@ describe('index.ts bootstrap()', () => {
   let metricsHistoryServiceMock: ReturnType<typeof makeServiceMock>;
   let oianalyticsRegistrationServiceMock: { start: ReturnType<typeof mock.fn>; stop: ReturnType<typeof mock.fn> };
   let createOwnerOnlyFileMock: ReturnType<typeof mock.fn>;
+  let initFileServiceMock: { start: ReturnType<typeof mock.fn>; stop: ReturnType<typeof mock.fn> };
+  let prepareInitFileMock: ReturnType<typeof mock.fn>;
+  let repositoryServiceArguments: Array<unknown>;
 
   beforeEach(() => {
     mock.method(console, 'info', () => undefined);
     mock.method(console, 'error', () => undefined);
   });
 
-  function setupMocks(engineSettings: unknown, cryptoSettings: unknown, version = false) {
+  function setupMocks(
+    engineSettings: unknown,
+    cryptoSettings: unknown,
+    version = false,
+    { prepareInit = null, initFile = null }: { prepareInit?: string | true | null; initFile?: unknown } = {}
+  ) {
     // Mock process methods that index.ts calls at runtime (not in before() since afterEach restores).
     mock.method(process, 'chdir', mock.fn());
 
@@ -133,12 +141,31 @@ describe('index.ts bootstrap()', () => {
         ignoreIpFilters: false,
         ignoreRemoteUpdate: false,
         ignoreRemoteConfig: false,
-        launcherVersion: '3.0.0'
+        launcherVersion: '3.0.0',
+        prepareInit
       }),
       createFolder: async () => undefined,
       createOwnerOnlyFile: createOwnerOnlyFileMock,
-      readInitConfig: () => ({}),
+      readInitConfig: () => ({ adminUsername: 'from-environment' }),
       getOIBusInfo: () => ({})
+    });
+
+    prepareInitFileMock = mock.fn(async () => true);
+    mockModule(nodeRequire, './service/init-file', {
+      ...nodeRequire('./service/init-file'),
+      __esModule: true,
+      prepareInitFile: prepareInitFileMock
+    });
+    initFileServiceMock = { start: mock.fn(async () => undefined), stop: mock.fn() };
+    const initMock = initFileServiceMock;
+    mockModule(nodeRequire, './service/init-file.service', {
+      __esModule: true,
+      loadInitFile: async () => initFile,
+      default: class FakeInitFileService {
+        constructor() {
+          Object.assign(this, initMock);
+        }
+      }
     });
 
     mockModule(nodeRequire, './migration/migration-service', {
@@ -152,10 +179,13 @@ describe('index.ts bootstrap()', () => {
     });
 
     const repoMock = repoServiceMock;
+    repositoryServiceArguments = [];
+    const repositoryArguments = repositoryServiceArguments;
     mockModule(nodeRequire, './service/repository.service', {
       __esModule: true,
       default: class FakeRepositoryService {
-        constructor() {
+        constructor(...args: Array<unknown>) {
+          repositoryArguments.push(...args);
           Object.assign(this, repoMock);
         }
       }
@@ -380,6 +410,104 @@ describe('index.ts bootstrap()', () => {
     );
   });
 
+  describe('init file', () => {
+    it('creates a new OIBus from the environment without init file, and applies none', async () => {
+      setupMocks(fakeEngineSettings, fakeCryptoSettings);
+      await indexMod.bootstrap();
+      assert.deepStrictEqual(repositoryServiceArguments[6], { adminUsername: 'from-environment' });
+      assert.equal(initFileServiceMock.start.mock.calls.length, 0);
+    });
+
+    it('creates a new OIBus from its init file, and applies it before the web server starts', async () => {
+      const initFile = {
+        engine: { general: { name: 'Line 1' }, webServer: { port: 3000, https: { enabled: false, certificateId: null } } },
+        admin: { login: 'operator', password: 'a long password' }
+      };
+      setupMocks(fakeEngineSettings, fakeCryptoSettings, false, { initFile });
+      webServerMock.init.mock.mockImplementation(async () => {
+        assert.equal(initFileServiceMock.start.mock.calls.length, 1);
+      });
+
+      await indexMod.bootstrap();
+
+      assert.deepStrictEqual(repositoryServiceArguments[6], {
+        engineName: 'Line 1',
+        port: 3000,
+        https: false,
+        adminUsername: 'operator',
+        adminPassword: 'a long password'
+      });
+      // no oibus.db in the folder the test runs in: a new OIBus
+      assert.deepStrictEqual(initFileServiceMock.start.mock.calls[0].arguments, [initFile, true]);
+      assert.equal(webServerMock.init.mock.calls.length, 1);
+    });
+
+    it('writes the init file of the installers and stops', async () => {
+      const exitMock = mock.fn();
+      mock.method(process, 'exit', exitMock as never);
+      setupMocks(fakeEngineSettings, fakeCryptoSettings, false, { prepareInit: 'deployment.json' });
+
+      await indexMod.bootstrap();
+
+      assert.deepStrictEqual(prepareInitFileMock.mock.calls[0].arguments.slice(0, 3), [
+        path.resolve('/tmp'),
+        path.resolve('deployment.json'),
+        { adminUsername: 'from-environment' }
+      ]);
+      assert.deepStrictEqual(
+        exitMock.mock.calls.map(call => call.arguments),
+        [[0]]
+      );
+      assert.equal(createOwnerOnlyFileMock.mock.calls.length, 0);
+      assert.equal(webServerMock.init.mock.calls.length, 0);
+    });
+
+    it('writes the template when no init file is given, and says when the data folder has a configuration', async () => {
+      const exitMock = mock.fn();
+      mock.method(process, 'exit', exitMock as never);
+      setupMocks(fakeEngineSettings, fakeCryptoSettings, false, { prepareInit: true });
+      prepareInitFileMock.mock.mockImplementation(async () => false);
+      const consoleInfo = mock.method(console, 'info', () => undefined);
+
+      await indexMod.bootstrap();
+
+      assert.strictEqual(prepareInitFileMock.mock.calls[0].arguments[1], null);
+      assert.ok(consoleInfo.mock.calls.some(call => String(call.arguments[0]).includes('already has an OIBus configuration')));
+      assert.deepStrictEqual(exitMock.mock.calls[0].arguments, [0]);
+    });
+
+    it('stops with the code 1 when the init file is not valid', async () => {
+      const exitMock = mock.fn();
+      mock.method(process, 'exit', exitMock as never);
+      setupMocks(fakeEngineSettings, fakeCryptoSettings, false, { prepareInit: 'deployment.json' });
+      const { InitFileError } = nodeRequire('./service/init-file');
+      prepareInitFileMock.mock.mockImplementation(async () => {
+        throw new InitFileError(['scanModes[0]: invalid']);
+      });
+      const consoleError = mock.method(console, 'error', () => undefined);
+
+      await indexMod.bootstrap();
+
+      assert.ok(consoleError.mock.calls.some(call => String(call.arguments[0]).includes('scanModes[0]: invalid')));
+      assert.deepStrictEqual(exitMock.mock.calls[0].arguments, [1]);
+    });
+
+    it('stops with the code 1 when the init file cannot be written', async () => {
+      const exitMock = mock.fn();
+      mock.method(process, 'exit', exitMock as never);
+      setupMocks(fakeEngineSettings, fakeCryptoSettings, false, { prepareInit: 'deployment.json' });
+      prepareInitFileMock.mock.mockImplementation(async () => {
+        throw new Error('ENOENT');
+      });
+      const consoleError = mock.method(console, 'error', () => undefined);
+
+      await indexMod.bootstrap();
+
+      assert.ok(consoleError.mock.calls.some(call => call.arguments[0] === 'Could not write the init file: ENOENT'));
+      assert.deepStrictEqual(exitMock.mock.calls[0].arguments, [1]);
+    });
+  });
+
   describe('helper extract folders', () => {
     const variables = ['OIBUS_OLEDB_EXTRACT_DIR', 'OIBUS_OPC_CLASSIC_EXTRACT_DIR', 'OIBUS_PI_EXTRACT_DIR'];
     const saved: Record<string, string | undefined> = {};
@@ -440,6 +568,7 @@ describe('index.ts bootstrap()', () => {
     assert.equal(cleanupServiceMock.stop.mock.calls.length, 1);
     assert.equal(metricsHistoryServiceMock.stop.mock.calls.length, 1);
     assert.equal(oianalyticsRegistrationServiceMock.stop.mock.calls.length, 1);
+    assert.equal(initFileServiceMock.stop.mock.calls.length, 1);
     assert.equal(loggerServiceMock.stop.mock.calls.length, 1);
     assert.equal(exitMock.mock.calls.length, 1);
   });

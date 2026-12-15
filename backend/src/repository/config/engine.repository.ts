@@ -90,7 +90,7 @@ const ENGINE_SECTIONS: Record<
   }
 };
 
-const DEFAULT_ENGINE_SETTINGS: Omit<
+export const DEFAULT_ENGINE_SETTINGS: Omit<
   EngineSettings,
   'id' | 'version' | 'launcherVersion' | 'createdBy' | 'updatedBy' | 'createdAt' | 'updatedAt'
 > = {

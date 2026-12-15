@@ -69,6 +69,11 @@ import TabItem from '@theme/TabItem';
       ![安装程序初始变量](@site/static/img/guide/installation/win_installer/4.png)
     </div>
 
+    密码要么是默认密码（`pass`，须在首次登录时修改），要么长度为 8 到 128 个字符。如需同时创建连接器或注册到 OIAnalytics，
+    请使用[初始化文件](./init-file.mdx)运行安装程序：
+    `oibus-win_x64-setup.exe /INITFILE="C:\deploy\oibus-deployment.json"`（替换为所下载文件的名称）。这些选项会写入该文件中。相对路径以运行安装程序的文件夹为基准。
+    文件无效时，安装程序不会启动服务，并以代码 `1` 结束：请修正文件后重新运行安装程序。
+
     5. **选择安装路径**
 
     选择将安装 OIBus 二进制文件的目录。该路径会根据步骤 3 中的服务名称预先填充建议值
@@ -173,19 +178,20 @@ import TabItem from '@theme/TabItem';
     | 参数 | 说明 | 默认值 |
     |------|-------------|---------|
     | `-c` | OIBus 数据文件夹路径（缓存、日志、配置） | 如省略则会提示输入 |
-    | `-n` | Windows 服务名称——使用唯一名称可在同一台机器上运行多个 OIBus 实例 | `OIBus` |
-    | `-u` | 首次安装时写入 `oibus.init.json` 的管理员用户名 | 省略（则应用 OIBus 默认值） |
-    | `-p` | 首次安装时写入 `oibus.init.json` 的管理员密码 | 省略（则应用 OIBus 默认值） |
-    | `-port` | OIBus 监听的端口，首次安装时写入 `oibus.init.json` | 省略（则应用 OIBus 默认值） |
-    | `-https` | `true` 表示通过 HTTPS 提供 Web 界面，`false` 表示通过 HTTP，首次安装时写入 `oibus.init.json` | `true` |
+    | `-n` | Windows 服务名称，也是新 OIBus 的引擎名称——使用唯一名称可在同一台机器上运行多个 OIBus 实例 | `OIBus` |
+    | `-u` | 新 OIBus 的管理员用户名 | 初始化文件中的值 |
+    | `-p` | 新 OIBus 的管理员密码，长度为 8 到 128 个字符 | 初始化文件中的值 |
+    | `-port` | 新 OIBus 监听的端口 | 初始化文件中的值 |
+    | `-https` | `true` 表示通过 HTTPS 提供新 OIBus 的 Web 界面，`false` 表示通过 HTTP | 初始化文件中的值（模板中为 `true`） |
     | `-account` | `virtual` 表示在虚拟账户 `NT SERVICE\<服务名称>` 下运行服务，`LocalSystem` 表示以 LocalSystem 运行（参见[服务账户](../advanced/oibus-security.md#service-account)） | 新服务为 `virtual`，现有服务为其当前账户 |
+    | `-i` | 用于配置新 OIBus 的[初始化文件](./init-file.mdx)：其连接器、到 OIAnalytics 的注册…… | OIBus 的模板 |
 
     :::info
-    `-u`、`-p`、`-port` 和 `-https` 仅在 `oibus.db` 尚不存在时（即首次安装时）使用。它们会被写入数据文件夹中的
-    `oibus.init.json` 文件，并由 OIBus 在首次启动时应用。
-    未指定的参数不会写入该文件（`-https` 除外）——OIBus 将对这些值使用内置默认值。
+    `-u`、`-p`、`-port`、`-https` 和 `-i` 仅在数据文件夹尚无配置（没有 `oibus.db`）时使用：安装程序会在其中写入
+    [初始化文件](./init-file.mdx) `oibus.init.json`，即通过 `-i` 指定的文件（或 OIBus 的模板），并写入这些选项，
+    OIBus 会在首次启动时应用它。文件无效时，安装会停止。未指定的选项保留文件中的值。
     使用 HTTPS 时，OIBus 会在首次启动时生成自签名证书（参见 [HTTPS](../engine/engine-settings.mdx#https)）。
-    在后续安装或更新时，该文件不会被重新创建，因此这些参数不再生效。
+    在后续安装或更新时，不会写入任何文件，因此这些选项不再生效。
     :::
 
     :::tip

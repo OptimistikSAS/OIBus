@@ -1,6 +1,5 @@
 import './pkg-subpath-imports';
 
-import { rmSync } from 'node:fs';
 import path from 'node:path';
 
 import DataStreamEngine from './engine/data-stream-engine';
@@ -22,6 +21,8 @@ import ConfigurationWorkflowService from './service/configuration-workflow.servi
 import ConfigurationWorkflowRunService from './service/configuration-workflow-run.service';
 import { encryptionService } from './service/encryption.service';
 import HistoryQueryService from './service/history-query.service';
+import { CONFIG_DATABASE_NAME, InitFileError, isNewOIBus, prepareInitFile, toInitConfig } from './service/init-file';
+import InitFileService, { loadInitFile } from './service/init-file.service';
 import LogService from './service/log.service';
 import { loggerService } from './service/logger/logger.service';
 import MetricsHistoryService from './service/metrics/metrics-history.service';
@@ -40,19 +41,12 @@ import SouthService from './service/south.service';
 import TransformerService from './service/transformer.service';
 import UserService from './service/user.service';
 import UserSessionService from './service/user-session.service';
-import {
-  createFolder,
-  createOwnerOnlyFile,
-  getCommandLineArguments,
-  getOIBusInfo,
-  INIT_CONFIG_FILENAME,
-  readInitConfig
-} from './service/utils';
+import { createFolder, createOwnerOnlyFile, getCommandLineArguments, getOIBusInfo, readInitConfig } from './service/utils';
 import { toRevocationList } from './service/utils-certificate';
 import JoiValidator from './web-server/controllers/validators/joi.validator';
 import WebServer from './web-server/web-server';
 
-const CONFIG_DATABASE = 'oibus.db';
+const CONFIG_DATABASE = CONFIG_DATABASE_NAME;
 const CRYPTO_DATABASE = 'crypto.db';
 const CACHE_FOLDER = './cache';
 const CACHE_DATABASE = 'cache.db';
@@ -65,8 +59,30 @@ const HELPERS_FOLDER = 'helpers';
 // the operating system, which other users can write to. A variable already set is kept.
 const HELPER_EXTRACT_DIR_VARIABLES = ['OIBUS_OLEDB_EXTRACT_DIR', 'OIBUS_OPC_CLASSIC_EXTRACT_DIR', 'OIBUS_PI_EXTRACT_DIR'];
 
+/**
+ * Writes the init file of a new OIBus in its data folder, for the installers (`--prepareInit`), then stops: with the code 1
+ * when the init file is not valid
+ * @param source the init file given, or null for the template
+ */
+async function prepareInit(dataFolder: string, source: string | null): Promise<void> {
+  try {
+    if (await prepareInitFile(dataFolder, source, readInitConfig(), new JoiValidator())) {
+      console.info(`Init file written in ${dataFolder}: OIBus applies it at its first start`);
+    } else {
+      console.info(`${dataFolder} already has an OIBus configuration: no init file is written`);
+    }
+    process.exit(0);
+  } catch (error: unknown) {
+    console.error(error instanceof InitFileError ? error.message : `Could not write the init file: ${(error as Error).message}`);
+    process.exit(1);
+  }
+}
+
 export async function bootstrap(): Promise<void> {
-  const { configFile, version, ignoreIpFilters, ignoreRemoteUpdate, launcherVersion } = getCommandLineArguments();
+  const { configFile, version, ignoreIpFilters, ignoreRemoteUpdate, launcherVersion, prepareInit: initSource } = getCommandLineArguments();
+  if (initSource !== null) {
+    return prepareInit(path.resolve(configFile), typeof initSource === 'string' ? path.resolve(initSource) : null);
+  }
 
   const binaryFolder = process.cwd();
 
@@ -84,6 +100,9 @@ export async function bootstrap(): Promise<void> {
     process.env[variable] ||= path.resolve(HELPERS_FOLDER);
   }
 
+  // Before it is created below: the init file is applied to a new OIBus only
+  const newOIBus = isNewOIBus(process.cwd());
+
   // The configuration (encrypted secrets, password hashes) and the key of the secrets are created for the user running
   // OIBus only
   await createOwnerOnlyFile(path.resolve(CONFIG_DATABASE));
@@ -97,7 +116,9 @@ export async function bootstrap(): Promise<void> {
   await migrateCrypto(path.resolve(CRYPTO_DATABASE));
   await migrateSouthCache(path.resolve(CACHE_FOLDER, CACHE_DATABASE));
 
-  const initConfig = readInitConfig();
+  // The init file of an installer, else the environment of a Docker container
+  const initFile = await loadInitFile(newOIBus, new JoiValidator());
+  const initConfig = initFile && newOIBus ? toInitConfig(initFile) : readInitConfig();
 
   const repositoryService = new RepositoryService(
     path.resolve(CONFIG_DATABASE),
@@ -404,6 +425,19 @@ export async function bootstrap(): Promise<void> {
   );
   metricsHistoryService.start();
 
+  // Before the web server starts: it serves the configuration of the file once applied
+  const initFileService = new InitFileService(
+    oIBusService,
+    scanModeService,
+    northService,
+    southService,
+    oIAnalyticsRegistrationService,
+    loggerService.createChildLogger('internal')
+  );
+  if (initFile) {
+    await initFileService.start(initFile, newOIBus);
+  }
+
   const server = new WebServer(
     // Read again: OIBus generates the certificate of the web server of a new OIBus when it starts
     oIBusService.getEngineSettings().webServer,
@@ -447,6 +481,7 @@ export async function bootstrap(): Promise<void> {
     await cleanupService.stop();
     await retentionCleanupService.stop();
     oIAnalyticsRegistrationService.stop();
+    initFileService.stop();
     // Last, to keep what was done and logged while stopping
     metricsHistoryService.stop();
     await loggerService.stop();
@@ -457,8 +492,6 @@ export async function bootstrap(): Promise<void> {
   // Catch Ctrl+C and termination signals to properly stop the Engine
   process.on('SIGINT', () => stopEverything('SIGINT (Ctrl+C)'));
   process.on('SIGTERM', () => stopEverything('SIGTERM'));
-
-  rmSync(INIT_CONFIG_FILENAME, { force: true });
 
   const updatedOIBusSettings = repositoryService.engineRepository.get()!;
   loggerService.logger.info(

@@ -1,0 +1,115 @@
+---
+sidebar_position: 3.5
+---
+
+# Init File
+
+The init file configures a new OIBus at its first start: its engine settings, its admin account, the scan modes and
+connectors to create, and its registration to OIAnalytics. It is the `oibus.init.json` file of the data folder: the
+installers write it, OIBus applies it at its first start, then deletes it. Nothing has to be configured through the API
+or the web interface afterwards, which makes it the way to [install OIBus on many machines](./disk-image.mdx).
+
+## How It Works {#how-it-works}
+
+1. The installer ([Windows](./installation.mdx), [Linux](./installation.mdx), or the
+   [mass installation](./disk-image.mdx)) writes `oibus.init.json` in the data folder: the file given with `-i`, or the
+   template of OIBus, with the options of the installer (`-n`, `-u`, `-p`, `-port`, `-https`) written in it. OIBus writes
+   the file itself and checks it first: the installation stops with the errors found when it is not valid.
+2. At its first start, OIBus creates its engine settings and its admin account from the file, creates the scan modes,
+   the North connectors and the South connectors, in this order, and deletes the file.
+3. Once started, OIBus sends the registration of the file to OIAnalytics, and sends it again every minute until
+   OIAnalytics answers: the network is often not ready at the first start of a machine. Until then, the file keeps only
+   the registration, so that a restart sends it again.
+
+:::info Only for a new OIBus
+The file is applied when the data folder has no configuration yet (no `oibus.db`). The installers do not write it in a
+data folder that already has one, and OIBus deletes a file it finds there without applying it.
+:::
+
+:::caution The file can hold secrets
+The admin password and the passwords of the connectors are written in clear in the file. The installers create it for
+the user running OIBus only, and OIBus deletes it once applied. Keep the file you give to `-i` as safe as these
+passwords.
+:::
+
+## Format {#format}
+
+The file is a JSON object. Every section is optional, and each takes the body of the request of the
+[API](../../api/index.mdx) that creates it:
+
+| Section           | Content                                                                                                                                |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `engine`          | The [engine settings](../engine/engine-settings.mdx), as `PUT /api/engine` takes them                                                  |
+| `admin`           | The admin account: `login` (at least 4 characters) and `password` (from 8 to 128 characters, or `null` for the default one, to change) |
+| `scanModes`       | The scan modes to create, as `POST /api/scan-modes` takes them                                                                         |
+| `northConnectors` | The North connectors to create, as `POST /api/north` takes them                                                                        |
+| `southConnectors` | The South connectors to create, as `POST /api/south` takes them                                                                        |
+| `registration`    | The [registration to OIAnalytics](./oianalytics.mdx), as `POST /api/oianalytics/register` takes it, or `null` not to register          |
+
+The connectors refer to their scan modes by name, with `scanModeName` (and `scanModeId: null`): the scan modes of the
+file, or those of a new OIBus (`Every second`, `Every 10 seconds`, `Every minute`, …). Unlike a configuration exported
+from OIBus, the connectors keep their passwords and their `enabled` value.
+
+`engine.webServer.https` only says whether the web interface is served over HTTPS: `{ "enabled": true, "certificateId":
+null }`. OIBus generates its certificate at its first start (see [HTTPS](../engine/engine-settings.mdx#https)).
+
+```json title="oibus.init.json"
+{
+  "engine": { "general": { "name": "OIBus", "description": null }, "webServer": { "port": 2223, "...": "..." }, "...": "..." },
+  "admin": { "login": "admin", "password": null },
+  "scanModes": [{ "name": "Every 5 seconds", "description": "", "type": "cron", "cron": "*/5 * * * * *" }],
+  "northConnectors": [
+    {
+      "name": "North OIAnalytics",
+      "type": "oianalytics",
+      "description": "",
+      "enabled": true,
+      "settings": { "useOiaModule": true, "timeout": 60000, "compress": true },
+      "caching": { "trigger": { "scanModeId": null, "scanModeName": "Every 5 seconds", "...": "..." }, "...": "..." },
+      "transformers": []
+    }
+  ],
+  "southConnectors": [],
+  "registration": { "host": "https://instance.oianalytics.com", "...": "..." }
+}
+```
+
+### Getting the Template {#getting-the-template}
+
+The template is the file of a new OIBus left as it is: its default engine settings and admin account, and nothing to
+create. To start your file from it, have OIBus write it in an empty folder:
+
+```bash
+./binaries/oibus --config ./template --prepareInit
+```
+
+`./template/oibus.init.json` is then the template. Start from the same OIBus version as the one you install.
+
+### Checking a File {#checking-a-file}
+
+The same command checks a file you prepared, and writes it in the folder when it is valid. It lists the errors found
+otherwise, and ends with the code `1`:
+
+```bash
+./binaries/oibus --config ./check --prepareInit ./oibus-deployment.json
+```
+
+OIBus checks each section as the requests of the API check it. What depends on the configuration of the OIBus, such as a
+scan mode a connector refers to, or the caching settings of a North connector, is checked when the file is applied.
+
+## When the File Cannot Be Applied {#when-the-file-cannot-be-applied}
+
+- **A file that is not valid** (not JSON, an unknown section, a setting refused) is not applied at all: OIBus starts with
+  its default configuration, logs the errors in the console, and keeps the file as `oibus.init.failed.json`.
+- **An element that cannot be created** (a name already used, a scan mode missing) does not keep the others from being
+  created: OIBus logs why in its [logs](./first-access.mdx#logs), and keeps the whole file as `oibus.init.failed.json`.
+- **A registration OIAnalytics refuses** (an answer other than a server error) is not sent again: OIBus logs why. Nor is
+  the registration of the file once OIBus has been registered from its web interface.
+
+Delete `oibus.init.failed.json` once you have read it: it may hold passwords.
+
+## Docker {#docker}
+
+The [environment variables](./installation.mdx) of the container (`ENGINE_NAME`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`,
+`DEFAULT_PORT`, `DEFAULT_HTTPS`...) configure a new OIBus without init file. To apply an init file, put it in the data
+volume as `oibus.init.json` before the first start: the environment variables are then not read.

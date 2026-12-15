@@ -150,6 +150,10 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   OIAnalytics, with a preview before importing. An import keeps the users it describes, with their passwords, API
   tokens and sessions.
 - [**Scan modes**](./engine/scan-modes.mdx) can run on a fixed interval, and only within an activation window.
+- A new OIBus is configured at its first start by an [**init file**](./installation/init-file.mdx): its engine settings,
+  its admin account, the scan modes and connectors to create, and its registration to OIAnalytics, sent again until
+  OIAnalytics answers. The installers take it with `-i`, and the [**mass installation**](./installation/disk-image.mdx)
+  no longer calls the API.
 - From OIAnalytics, OIBus can also import a configuration or a certificate, start or stop a South or North connector, and
   upload its logs database or a memory dump.
 - The [**permissions granted to OIAnalytics**](./installation/oianalytics.mdx#command-permissions) are fewer and grouped
