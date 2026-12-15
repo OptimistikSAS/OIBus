@@ -138,7 +138,7 @@ Exécuter OIBus de manière interactive (`go.bat`) nécessite alors une invite d
 
 ## Authentification de l'interface web {#web-interface-authentication}
 
-L'interface web d'OIBus prend en charge deux méthodes d'authentification :
+L'interface web et l'API d'OIBus prennent en charge trois méthodes d'authentification :
 
 ### Sessions {#sessions}
 
@@ -170,15 +170,53 @@ Terminer une session, ou se déconnecter, est enregistré dans la [piste d'audit
 l'utilisateur qui l'a terminée. La connexion ne l'est pas. L'adresse affichée est celle qui se connecte à OIBus :
 derrière un reverse proxy, l'adresse du proxy.
 
+### Jetons d'API {#api-tokens}
+
+Les scripts et les intégrations appellent l'[API d'OIBus](../../api/index.mdx) (`/api`) avec un **jeton d'API**, plutôt
+qu'avec le mot de passe d'un utilisateur. Chaque utilisateur crée et révoque ses propres jetons depuis la section
+**Jetons d'API** de la page **Mon compte**. Un jeton :
+
+- **Agit au nom de son utilisateur**, limité à ses **périmètres**, un ou plusieurs parmi :
+
+  | Périmètre            | Autorise                                                                                                                                   |
+  | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+  | **Lecture**          | Les requêtes `GET` : lire la configuration, l'état et les logs, exporter la configuration.                                                 |
+  | **Configuration**    | Les autres requêtes (`POST`, `PUT`, `DELETE`) : modifier la configuration, les connecteurs et le moteur.                                   |
+  | **Envoi de contenu** | Les [points d'accès de contenu](../engine/engine-settings.mdx#content-endpoints) (`/api/content`) : envoyer des données aux connecteurs North. |
+
+  Une requête hors des périmètres de son jeton est refusée avec une réponse HTTP 403. Un connecteur North REST d'un autre
+  OIBus qui envoie des données à celui-ci n'a besoin que d'**Envoi de contenu**.
+
+- N'est **accepté que sur l'API publique** : l'interface web et son API interne (`/internal/api`) le refusent, si bien
+  qu'un jeton ne peut ni se connecter, ni gérer les utilisateurs et leurs mots de passe, ni créer d'autres jetons.
+- **Expire** après la durée choisie à sa création (30 jours, 90 jours, 1 an ou une date choisie), ou jamais. Un jeton
+  expiré est refusé, et affiché comme expiré jusqu'à sa révocation.
+- Est refusé dès la requête suivante une fois **révoqué**, et supprimé avec son utilisateur.
+- A un **secret affiché une seule fois**, à sa création : c'est une valeur aléatoire de 256 bits, préfixée par `oibus_`,
+  dont OIBus ne stocke qu'un hash SHA-256 et les premiers caractères (pour distinguer les jetons). Un secret perdu ne
+  peut pas être retrouvé : révoquez le jeton et créez-en un nouveau.
+
+Le jeton est envoyé dans l'en-tête `Authorization` de chaque requête :
+
+```bash
+curl https://localhost:2223/api/engine/info -H "Authorization: Bearer oibus_…"
+```
+
+OIBus enregistre quand et depuis quelle adresse chaque jeton a été utilisé pour la dernière fois (au plus une fois par
+minute), et la [piste d'audit](../engine/audit-trail.mdx) affiche les modifications faites avec un jeton avec son nom à
+côté de son utilisateur, ainsi que la création et la révocation des jetons.
+
 ### Basic Auth (API / CLI) {#basic-auth-api--cli}
 
-L'authentification HTTP Basic est également acceptée sur chaque point de terminaison de l'API, à l'exception des points de terminaison
-de statut publics (`/api/status`, `/api/engine/status`), qui ne nécessitent aucune authentification. Elle est utilisée par les scripts
-d'automatisation basés sur curl (voir [installation automatisée](../installation/disk-image.mdx)) et par les outils qui ne prennent pas en charge JWT.
+L'authentification HTTP Basic est également acceptée sur chaque point de terminaison de l'API, à l'exception des points
+de terminaison de statut publics (`/api/status`, `/api/engine/status`), qui ne nécessitent aucune authentification. Elle
+est conservée pour les scripts existants et les outils qui ne peuvent pas envoyer de jeton : une requête authentifiée
+ainsi a tous les droits de son utilisateur, et envoie son mot de passe.
 
 :::tip
-Pour un accès scripté, privilégiez une approche API dédiée et exécutez toujours les scripts sur l'hôte OIBus lui-même
-(`localhost`) afin que les identifiants ne soient pas transmis sur le réseau sans chiffrement.
+Privilégiez les [jetons d'API](#api-tokens) pour l'accès scripté, avec le moins de périmètres possible, et appelez OIBus
+en HTTPS, ou sur l'hôte OIBus lui-même (`localhost`), afin que le jeton ou les identifiants ne soient pas transmis sur le
+réseau sans chiffrement.
 :::
 
 ### Limites des authentifications échouées {#failed-authentication-limits}
