@@ -42,7 +42,7 @@ import {
   X509ServerIdentityDetails
 } from '@oibus/shared/domain/server-identity.model';
 import { ApiTokenDTO } from '@oibus/shared/internal/api-token.model';
-import { DataFlowLinkDTO } from '@oibus/shared/internal/engine.model';
+import { DataFlowLinkDTO, WebServerCertificateDTO } from '@oibus/shared/internal/engine.model';
 import {
   EngineMetricsPeriodDTO,
   HistoryQueryMetricsPeriodDTO,
@@ -2417,6 +2417,13 @@ const engineTransformationCommand: EngineTransformationCommandDTO = {
   customTransformerMemory: 512
 };
 
+/** The web server serving HTTPS with the self-signed certificate OIBus generates at its first start */
+const selfSignedWebServerCertificate: WebServerCertificateDTO = {
+  selfSigned: true,
+  certificateId: 'web-server-certificate',
+  certificateName: 'OIBus web server'
+};
+
 const engineWebServerCommand: EngineWebServerCommandDTO = {
   port: 3333,
   authTokenDuration: '1d'
@@ -3319,7 +3326,8 @@ const testData = {
     loggerCommand: engineLoggerCommand,
     metrics: engineMetrics,
     dataFlow,
-    oIBusInfo
+    oIBusInfo,
+    selfSignedWebServerCertificate
   },
   oIAnalytics: {
     registration: { completed: registrationCompleted, command: registrationCommand },

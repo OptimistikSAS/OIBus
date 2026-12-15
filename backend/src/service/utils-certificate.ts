@@ -18,7 +18,7 @@ import {
 
 import { OIBusValidationError } from '../model/types';
 import type { RevocationList } from './utils-server-identity';
-import { sameFingerprint, toSshHostKeyServerIdentity } from './utils-server-identity';
+import { isSelfSigned, sameFingerprint, toSshHostKeyServerIdentity } from './utils-server-identity';
 
 const PEM_CERT_HEADER = '-----BEGIN CERTIFICATE-----';
 
@@ -128,6 +128,18 @@ export const describeCertificate = (pem: string): CertificateDescription => {
     keySize: curve ? curve.size : (asymmetricKeyDetails?.modulusLength ?? null),
     keyCurve: curve?.name ?? null
   };
+};
+
+/**
+ * Whether the first certificate of a PEM (a certificate followed by its chain included) is self-signed: no certification
+ * authority vouches for it, so a client can only trust it as is. `false` when it can't be parsed.
+ */
+export const isSelfSignedCertificate = (pem: string): boolean => {
+  try {
+    return isSelfSigned(new X509Certificate(pem));
+  } catch {
+    return false;
+  }
 };
 
 export interface CertificateSubjectDescription {

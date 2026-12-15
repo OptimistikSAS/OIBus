@@ -523,6 +523,36 @@ describe('WebServer', () => {
       assert.equal(await httpsGetStatus(`https://localhost:${localPort}/api/engine`), 401);
       assert.deepStrictEqual(oIBusService.getWebServerCredentials.mock.calls[0].arguments, [HTTPS_SETTINGS]);
       assert.deepStrictEqual(loggerMock.info.mock.calls.at(-1)?.arguments, [`OIBus web server started on ${localPort} (HTTPS)`]);
+      assert.deepStrictEqual(
+        loggerMock.warn.mock.calls.map(call => call.arguments),
+        [
+          [
+            'The web server serves HTTPS with a self-signed certificate: browsers warn about it and cannot tell this OIBus from ' +
+              'another server. Import a certificate issued by a certification authority your browsers trust, with its private ' +
+              'key, and select it in the web server settings'
+          ]
+        ]
+      );
+    } finally {
+      await localServer.stop();
+    }
+  });
+
+  it('should not warn when serving HTTPS with a certificate issued by a certification authority', async () => {
+    const localPort = TEST_PORT + 26;
+    const authority = await createTestCertificate('Test CA', { ca: true });
+    const leaf = await createTestCertificate('localhost', { issuer: authority });
+    oIBusService.getWebServerCredentials.mock.mockImplementation(() => ({
+      cert: `${leaf.certificate}\n${authority.certificate}`,
+      key: leaf.privateKey
+    }));
+    const localServer = buildWebServer(localPort, HTTPS_SETTINGS);
+    try {
+      await localServer.init();
+      await new Promise(resolve => setTimeout(resolve, 50));
+
+      assert.equal(await httpsGetStatus(`https://localhost:${localPort}/api/engine`), 401);
+      assert.strictEqual(loggerMock.warn.mock.calls.length, 0);
     } finally {
       await localServer.stop();
     }

@@ -299,7 +299,8 @@ clés utilisée pour l'échange de secrets OIAnalytics, et du secret qui signe l
 ## Sécurité réseau {#network-security}
 
 Un nouvel OIBus sert son interface web en [HTTPS](../engine/engine-settings.mdx#https) (port 2223 par défaut), avec
-un certificat auto-signé qu'il génère à son premier démarrage. Remplacez-le par un certificat émis par une autorité
+un certificat auto-signé qu'il génère à son premier démarrage. [Remplacez-le](../engine/engine-settings.mdx#replacing-the-self-signed-certificate)
+par un certificat émis par une autorité
 reconnue par vos navigateurs pour éviter leurs avertissements, et empêchez l'accès par le réseau à un OIBus mis à jour
 depuis une version antérieure à 4.0, qui continue de servir en HTTP, tant que HTTPS n'est pas activé.
 

@@ -39,6 +39,7 @@ import type TransformerService from '../service/transformer.service';
 import type UserService from '../service/user.service';
 import type UserSessionService from '../service/user-session.service';
 import { AddressAllowList } from '../service/utils';
+import { isSelfSignedCertificate } from '../service/utils-certificate';
 import AllowedAddressesMiddleware from './middlewares/allowed-addresses.middleware';
 import authMiddleware from './middlewares/auth.middleware';
 import AuthenticationLimiter from './middlewares/authentication-limiter';
@@ -500,6 +501,13 @@ export default class WebServer {
     });
     server.listen(this.port, () => {
       this.logger.info(`OIBus web server started on ${this.port} (${protocol})`);
+      if (credentials && isSelfSignedCertificate(credentials.cert)) {
+        this.logger.warn(
+          'The web server serves HTTPS with a self-signed certificate: browsers warn about it and cannot tell this OIBus from ' +
+            'another server. Import a certificate issued by a certification authority your browsers trust, with its private ' +
+            'key, and select it in the web server settings'
+        );
+      }
     });
     this.webServer = server;
   }

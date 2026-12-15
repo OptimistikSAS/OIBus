@@ -20,6 +20,21 @@
           </span>
         </li>
       }
+      @if (selfSignedWebServerCertificate(); as certificate) {
+        <li class="attention-item web-server-certificate">
+          <span class="fa-solid fa-lock-open attention-icon" aria-hidden="true"></span>
+          <span>
+            <a routerLink="/engine" translate="home.attention.web-server"></a>:
+            <span translate="home.attention.web-server-self-signed" [translateParams]="{ name: certificate.certificateName }"></span>.
+            <a
+              [href]="webServerCertificateHelpUrl"
+              target="_blank"
+              rel="noopener"
+              translate="home.attention.web-server-self-signed-help"
+            ></a>
+          </span>
+        </li>
+      }
       @for (item of serverIdentityReviews(); track $index) {
         <li class="attention-item server-identity">
           <span class="fa-solid fa-shield-halved attention-icon" aria-hidden="true"></span>

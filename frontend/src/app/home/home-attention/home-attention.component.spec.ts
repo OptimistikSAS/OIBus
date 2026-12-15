@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
@@ -29,6 +29,7 @@ class HomeAttentionComponentTester {
   readonly title = this.root.getByRole('heading');
   readonly items = this.root.getByCss('li');
   readonly certificates = this.root.getByCss('li.certificate');
+  readonly webServerCertificate = this.root.getByCss('li.web-server-certificate');
   readonly serverIdentities = this.root.getByCss('li.server-identity');
   readonly northErrors = this.root.getByCss('li.north-errors');
 
@@ -56,6 +57,9 @@ describe('HomeAttentionComponent', () => {
     engineService = createMock(EngineService);
     certificateService.list.mockReturnValue(of([]));
     engineService.getServerIdentityReviews.mockReturnValue(of([]));
+    engineService.getWebServerCertificate.mockReturnValue(
+      of({ ...testData.engine.selfSignedWebServerCertificate, selfSigned: false, certificateName: 'HTTPS' })
+    );
     TestBed.configureTestingModule({
       providers: [
         provideI18nTesting(),
@@ -118,6 +122,36 @@ describe('HomeAttentionComponent', () => {
     await expect.element(tester.attention).toHaveClass('alert-warning');
   });
 
+  test('should warn while the web server serves HTTPS with a self-signed certificate, linking to its settings and the doc', async () => {
+    engineService.getWebServerCertificate.mockReturnValue(of(testData.engine.selfSignedWebServerCertificate));
+    const tester = new HomeAttentionComponentTester();
+
+    // the web UI stays usable: a warning, not an error
+    await expect.element(tester.attention).toHaveClass('alert-warning');
+    await expect.element(tester.title).toHaveTextContent('Needs attention (1)');
+    await expect
+      .element(tester.webServerCertificate)
+      .toHaveTextContent(
+        'Web server: serves HTTPS with the self-signed certificate OIBus web server, which browsers warn about: replace it with a ' +
+          'certificate issued by a certification authority they trust. How to replace it'
+      );
+    await expect.element(tester.webServerCertificate.getByRole('link', { name: 'Web server' })).toHaveAttribute('href', '/engine');
+    const help = tester.webServerCertificate.getByRole('link', { name: 'How to replace it' });
+    await expect
+      .element(help)
+      .toHaveAttribute('href', '/documentation/docs/guide/engine/engine-settings#replacing-the-self-signed-certificate');
+    await expect.element(help).toHaveAttribute('target', '_blank');
+  });
+
+  test('should still list what needs attention when the certificate of the web server cannot be read', async () => {
+    engineService.getWebServerCertificate.mockReturnValue(throwError(() => new Error('Internal Server Error')));
+    certificateService.list.mockReturnValue(of([plantCa]));
+    const tester = new HomeAttentionComponentTester();
+
+    await expect.element(tester.certificates).toHaveLength(1);
+    await expect.element(tester.webServerCertificate).not.toBeInTheDocument();
+  });
+
   test('should list the servers refused, linking to the page where to review their identity', async () => {
     engineService.getServerIdentityReviews.mockReturnValue(of(testData.serverTrust.reviews));
     const tester = new HomeAttentionComponentTester();
@@ -166,9 +200,10 @@ describe('HomeAttentionComponent', () => {
   test('should count everything that needs attention', async () => {
     certificateService.list.mockReturnValue(of([plantCa]));
     engineService.getServerIdentityReviews.mockReturnValue(of([testData.serverTrust.reviews[0]]));
+    engineService.getWebServerCertificate.mockReturnValue(of(testData.engine.selfSignedWebServerCertificate));
     const tester = new HomeAttentionComponentTester([north1], metricsWithErrors(10));
 
-    await expect.element(tester.items).toHaveLength(3);
-    await expect.element(tester.title).toHaveTextContent('Needs attention (3)');
+    await expect.element(tester.items).toHaveLength(4);
+    await expect.element(tester.title).toHaveTextContent('Needs attention (4)');
   });
 });
