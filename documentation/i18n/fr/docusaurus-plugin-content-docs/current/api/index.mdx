@@ -23,12 +23,36 @@ ignore cette vérification).
 
 ## Authentification {#authentication}
 
-Chaque requête doit être authentifiée. OIBus prend en charge deux méthodes :
+Chaque requête doit être authentifiée, sauf les points de terminaison de statut (`/api/status`, `/api/engine/status`).
+OIBus prend en charge deux méthodes :
 
-| Méthode                | Quand l'utiliser                                                                                                                                                                                                                                            |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **JWT (Bearer token)** | Sessions interactives. Obtenez un token via `POST /api/users/authenticate` avec `{ login, password }`. Passez-le en tant que `Authorization: Bearer <token>`. Les tokens sont valides pendant 7 jours et sont invalidés si le mot de passe change.          |
-| **HTTP Basic Auth**    | Scripts et automatisation. Passez les identifiants en tant que `Authorization: Basic <base64(login:password)>`. Privilégiez l'exécution des scripts sur l'hôte OIBus (`localhost`) afin que les identifiants ne soient pas transmis en clair sur le réseau. |
+| Méthode                | Quand l'utiliser                                                                                                                                                                                                                                                                                    |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Jeton d'API**        | Scripts et intégrations. Créez un jeton depuis la page **Mon compte** de l'interface web (**Jetons d'API**), et passez-le en tant que `Authorization: Bearer oibus_…`. Un jeton agit en tant que son utilisateur, limité à ses périmètres ; il expire après la durée choisie, et peut être révoqué. |
+| **JWT (Bearer token)** | Les sessions de l'interface web, qui obtient le jeton quand l'utilisateur se connecte. Les jetons sont valides 7 jours par défaut et sont invalidés si le mot de passe change.                                                                                                                      |
+
+L'API n'accepte pas l'identifiant et le mot de passe d'un utilisateur (`Authorization: Basic …`) : une requête qui les
+envoie est refusée avec `401`, comme une requête sans identifiants, et la réponse demande un jeton
+(`WWW-Authenticate: Bearer realm="OIBus"`).
+
+Les périmètres d'un jeton d'API décident des requêtes qu'il peut faire :
+
+| Périmètre   | Requêtes                                                                   |
+| ----------- | -------------------------------------------------------------------------- |
+| `read`      | Les requêtes `GET`, sauf les points d'accès de contenu                     |
+| `configure` | Les requêtes `POST`, `PUT` et `DELETE`, sauf les points d'accès de contenu |
+| `content`   | Les points d'accès de contenu (`/api/content`)                             |
+
+Une requête pour laquelle le jeton n'a pas de périmètre est refusée avec `403`, et un jeton inconnu, révoqué ou expiré avec
+`401`. Les jetons d'API ne sont pas acceptés par l'API interne de l'interface web (`/internal/api`). Voir
+[Jetons d'API](../guide/advanced/oibus-security.md#api-tokens) pour savoir comment ils sont stockés et audités.
+
+```bash
+curl https://localhost:2223/api/south -H "Authorization: Bearer oibus_…"
+```
+
+Envoyez le jeton en HTTPS, ou depuis l'hôte OIBus lui-même (`localhost`), afin qu'il ne soit pas transmis en clair sur le
+réseau.
 
 ## Modèles courants {#common-patterns}
 

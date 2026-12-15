@@ -142,8 +142,9 @@ L'interface web et l'API d'OIBus prennent en charge trois méthodes d'authentifi
 
 ### Sessions {#sessions}
 
-Se connecter à l'interface web démarre une **session**, enregistrée par OIBus dans `oibus.db`. Le navigateur reçoit un
-**JWT signé avec HS256** (HMAC-SHA256), qui ne porte que l'identifiant de la session. Le jeton :
+Se connecter à l'interface web démarre une **session**, enregistrée par OIBus dans `oibus.db`. La connexion est la seule
+requête qui prend l'identifiant et le mot de passe d'un utilisateur (avec l'authentification HTTP Basic), qu'elle échange
+contre une session : le navigateur reçoit un **JWT signé avec HS256** (HMAC-SHA256), qui ne porte que l'identifiant de la session. Le jeton :
 
 - Est signé avec un secret aléatoire de 256 bits généré par OIBus et stocké dans `crypto.db`, qui ne sert à rien
   d'autre, et vérifié à chaque requête avec ce même secret : un jeton signé autrement, ou avec un autre algorithme, est
@@ -178,10 +179,10 @@ qu'avec le mot de passe d'un utilisateur. Chaque utilisateur crée et révoque s
 
 - **Agit au nom de son utilisateur**, limité à ses **périmètres**, un ou plusieurs parmi :
 
-  | Périmètre            | Autorise                                                                                                                                   |
-  | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-  | **Lecture**          | Les requêtes `GET` : lire la configuration, l'état et les logs, exporter la configuration.                                                 |
-  | **Configuration**    | Les autres requêtes (`POST`, `PUT`, `DELETE`) : modifier la configuration, les connecteurs et le moteur.                                   |
+  | Périmètre            | Autorise                                                                                                                                       |
+  | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+  | **Lecture**          | Les requêtes `GET` : lire la configuration, l'état et les logs, exporter la configuration.                                                     |
+  | **Configuration**    | Les autres requêtes (`POST`, `PUT`, `DELETE`) : modifier la configuration, les connecteurs et le moteur.                                       |
   | **Envoi de contenu** | Les [points d'accès de contenu](../engine/engine-settings.mdx#content-endpoints) (`/api/content`) : envoyer des données aux connecteurs North. |
 
   Une requête hors des périmètres de son jeton est refusée avec une réponse HTTP 403. Un connecteur North REST d'un autre
@@ -206,31 +207,26 @@ OIBus enregistre quand et depuis quelle adresse chaque jeton a été utilisé po
 minute), et la [piste d'audit](../engine/audit-trail.mdx) affiche les modifications faites avec un jeton avec son nom à
 côté de son utilisateur, ainsi que la création et la révocation des jetons.
 
-### Basic Auth (API / CLI) {#basic-auth-api--cli}
-
-L'authentification HTTP Basic est également acceptée sur chaque point de terminaison de l'API, à l'exception des points
-de terminaison de statut publics (`/api/status`, `/api/engine/status`), qui ne nécessitent aucune authentification. Elle
-est conservée pour les scripts existants et les outils qui ne peuvent pas envoyer de jeton : une requête authentifiée
-ainsi a tous les droits de son utilisateur, et envoie son mot de passe.
+L'API n'accepte pas l'identifiant et le mot de passe d'un utilisateur (authentification HTTP Basic) en dehors de la
+connexion à l'interface web : une requête qui les envoie est refusée avec une réponse HTTP 401, qui demande un jeton
+`Bearer`.
 
 :::tip
-Privilégiez les [jetons d'API](#api-tokens) pour l'accès scripté, avec le moins de périmètres possible, et appelez OIBus
-en HTTPS, ou sur l'hôte OIBus lui-même (`localhost`), afin que le jeton ou les identifiants ne soient pas transmis sur le
-réseau sans chiffrement.
+Donnez à un script un jeton avec le moins de périmètres dont il a besoin, et appelez OIBus en HTTPS, ou sur l'hôte OIBus
+lui-même (`localhost`), afin que le jeton ne soit pas transmis sur le réseau sans chiffrement.
 :::
 
 ### Limites des authentifications échouées {#failed-authentication-limits}
 
-Vérifier un mot de passe prend volontairement du temps et de la mémoire : OIBus limite donc les authentifications échouées,
-depuis la page de connexion ou avec l'authentification Basic :
+Vérifier un mot de passe prend volontairement du temps et de la mémoire : OIBus limite donc les connexions échouées :
 
 - une adresse IP peut échouer **10 fois en 15 minutes** ;
 - un identifiant peut échouer **100 fois en 15 minutes**, depuis n'importe quelle adresse.
 
 Au-delà, les authentifications de l'adresse ou de l'identifiant sont refusées avec une réponse HTTP 429 (avec un en-tête
 `Retry-After`), sans vérifier le mot de passe, jusqu'à ce que 15 minutes se soient écoulées depuis leur premier échec. Les
-authentifications réussies ne sont pas comptées : un client de l'API utilisant les bons identifiants n'est jamais ralenti, sauf si
-son adresse ou son identifiant est bloqué. La limite plus élevée sur un identifiant arrête une tentative répartie sur de
+authentifications réussies ne sont pas comptées : un utilisateur qui se connecte avec le bon mot de passe n'est jamais
+ralenti, sauf si son adresse ou son identifiant est bloqué. La limite plus élevée sur un identifiant arrête une tentative répartie sur de
 nombreuses adresses, sans permettre à quelques-unes d'entre elles de bloquer un compte.
 Les adresses de l'hôte lui-même (loopback) ne sont limitées que par identifiant, puisque tous les clients d'un proxy inverse
 exécuté sur l'hôte en proviennent.
