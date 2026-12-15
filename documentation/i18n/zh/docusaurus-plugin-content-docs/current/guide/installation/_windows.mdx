@@ -128,12 +128,13 @@ import TabItem from '@theme/TabItem';
     <h2 id="uninstall-oibus-windows-installer">卸载 OIBus</h2>
 
     1. 导航到 OIBus 二进制文件夹。
-    2. 以管理员身份运行 `unin000.exe` 并确认移除：
+    2. 以管理员身份运行 `unins000.exe` 并确认移除：
     <div style={{ textAlign: 'center' }}>
       ![卸载程序步骤 1](@site/static/img/guide/installation/win_uninstall/1.png)
     </div>
-    3. 系统会询问是否移除该实例的所有数据（缓存、错误、归档、日志、证书以及配置/凭据数据库）。
-       选择 **是** 以外的任何选项都会保留数据文件夹不变：
+    3. 系统会询问是否移除该实例的所有数据（缓存、错误、归档、日志、证书、配置/凭据数据库以及初始化文件）。
+       选择 **是** 以外的任何选项都会保留数据文件夹不变，但 `helpers` 文件夹除外（OIBus 每次启动时都会将
+       Windows 驱动程序的辅助程序解压到其中），该文件夹总会被移除：
     <div style={{ textAlign: 'center' }}>
       ![卸载程序步骤 2](@site/static/img/guide/installation/win_uninstall/2.png)
     </div>
@@ -248,8 +249,9 @@ import TabItem from '@theme/TabItem';
     > Removing OIBus service...
     ````
 
-    系统会询问是否移除所有数据（缓存、错误、归档、日志、证书以及配置/凭据数据库）。
-    输入 `Y`/`y` 以外的任何内容都会保留数据文件夹不变。
+    系统会询问是否移除所有数据（缓存、错误、归档、日志、证书、配置/凭据数据库以及初始化文件）。
+    输入 `Y`/`y` 以外的任何内容都会保留数据文件夹不变，但 `helpers` 文件夹除外（OIBus 每次启动时都会将
+    Windows 驱动程序的辅助程序解压到其中），该文件夹总会被移除。
 
     :::caution
     选择移除所有数据将永久删除您的配置、凭据和日志。

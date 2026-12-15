@@ -140,13 +140,14 @@ import TabItem from '@theme/TabItem';
     <h2 id="uninstall-oibus-windows-installer">Désinstaller OIBus</h2>
 
     1. Naviguez vers le dossier binaire d'OIBus.
-    2. Exécutez `unin000.exe` en tant qu'administrateur et confirmez la suppression :
+    2. Exécutez `unins000.exe` en tant qu'administrateur et confirmez la suppression :
     <div style={{ textAlign: 'center' }}>
       ![Désinstallation étape 1](@site/static/img/guide/installation/win_uninstall/1.png)
     </div>
     3. Il vous sera demandé si vous souhaitez supprimer toutes les données (cache, erreurs, archives, journaux,
-       certificats, et les bases de données de configuration/identifiants) pour cette instance. Répondre
-       autrement que **Yes** laisse le dossier de données intact :
+       certificats, les bases de données de configuration/identifiants et les fichiers d'initialisation) pour cette
+       instance. Répondre autrement que **Yes** laisse le dossier de données intact, sauf le dossier `helpers`
+       (OIBus y extrait les programmes auxiliaires des pilotes Windows à chaque démarrage), toujours supprimé :
     <div style={{ textAlign: 'center' }}>
       ![Désinstallation étape 2](@site/static/img/guide/installation/win_uninstall/2.png)
     </div>
@@ -270,8 +271,9 @@ import TabItem from '@theme/TabItem';
     ````
 
     Il vous sera demandé si vous souhaitez supprimer toutes les données (cache, erreurs, archives, journaux,
-    certificats, et les bases de données de configuration/identifiants). Répondre autrement que `Y`/`y` laisse le
-    dossier de données intact.
+    certificats, les bases de données de configuration/identifiants et les fichiers d'initialisation). Répondre
+    autrement que `Y`/`y` laisse le dossier de données intact, sauf le dossier `helpers` (OIBus y extrait les
+    programmes auxiliaires des pilotes Windows à chaque démarrage), toujours supprimé.
 
     :::caution
     Choisir de supprimer toutes les données efface définitivement votre configuration, vos identifiants et vos

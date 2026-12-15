@@ -87,7 +87,10 @@ Root: HKLM; Subkey: "SYSTEM\CurrentControlSet\Services\{code:GetServiceName}"; V
 
 ; Machine-wide directory of every installed OIBus instance, independent of any single
 ; instance's own {app} folder. Used to make sure two instances never end up sharing the
-; same binaries or data folder. Cleaned up automatically when this instance is uninstalled.
+; same binaries or data folder. Cleaned up automatically when this instance is uninstalled, the
+; parent keys too once no instance is left (the uninstaller handles the entries in reverse order).
+Root: HKLM; Subkey: "SOFTWARE\OIBus"; Flags: uninsdeletekeyifempty
+Root: HKLM; Subkey: "SOFTWARE\OIBus\Instances"; Flags: uninsdeletekeyifempty
 Root: HKLM; Subkey: "SOFTWARE\OIBus\Instances\{code:GetServiceName}"; ValueType: string; ValueName: "AppDir"; ValueData: "{app}"; Flags: uninsdeletevalue uninsdeletekeyifempty
 Root: HKLM; Subkey: "SOFTWARE\OIBus\Instances\{code:GetServiceName}"; ValueType: string; ValueName: "DataDir"; ValueData: "{code:GetDataDir}"; Flags: uninsdeletevalue
 
@@ -99,6 +102,11 @@ Name: "{app}\install.log"; Type: files
 Name: "{app}\go.bat"; Type: files
 ; We must delete the service name file used by the uninstaller
 Name: "{app}\service.name"; Type: files
+; Left by a remote update interrupted before the launcher cleaned them up
+Name: "{app}\oibus-launcher_backup.exe"; Type: files
+Name: "{app}\update.json"; Type: files
+; Not replaced when it exists (onlyifdoesntexist): removed here whatever the uninstall log holds
+Name: "{app}\nssm.exe"; Type: files
 
 Name: "{app}\binaries"; Type: filesandordirs
 Name: "{app}\update"; Type: filesandordirs
@@ -190,6 +198,7 @@ end;
 
 const
   InstancesRegKey = 'SOFTWARE\OIBus\Instances';
+  NssmEventSourceRegKey = 'SYSTEM\CurrentControlSet\Services\EventLog\Application\nssm';
 
 // The service name ends up as a Windows service name, a registry key path segment, and a
 // raw argument to sc.exe/nssm.exe - so anything outside this safe set (quotes, backslashes,
@@ -1005,29 +1014,47 @@ begin
   Result := SaveStringToFile(AppDir + '\go.bat', FileContent, False);
 end;
 
+procedure DeleteDataFolder(const DataDir, Name: String);
+begin
+  if DirExists(AddBackslash(DataDir) + Name) then DelTree(AddBackslash(DataDir) + Name, True, True, True);
+end;
+
+procedure DeleteDataFile(const DataDir, Name: String);
+begin
+  if FileExists(AddBackslash(DataDir) + Name) then DeleteFile(AddBackslash(DataDir) + Name);
+end;
+
+// The Windows drivers (OLE DB, OPC Classic, PI) extract their helper executable from the OIBus binary into helpers\ at
+// each start: program files rather than data, removed on uninstall even when the data is kept.
+procedure DeleteHelpersDir(const DataDir: String);
+begin
+  DeleteDataFolder(DataDir, 'helpers');
+end;
+
 function DeleteDataDir(DirToDelete: string): Boolean;
-var
-  CacheFolder, LogsFolder, CertsFolder, ErrorFolder, ArchiveFolder, SettingsFile, CryptoFile: string;
 begin
     // cache/, error/ and archive/ are independent top-level folders (error/archive are NOT
     // nested under cache/) - each south/north connector gets its own subfolder under all
     // three. logs/ already bundles both logs.db and metrics.db, and cache.db lives inside
-    // cache/, so deleting the folders below also removes those database files.
-    CacheFolder := AddBackslash(DirToDelete) + 'cache';
-    LogsFolder := AddBackslash(DirToDelete) + 'logs';
-    CertsFolder := AddBackslash(DirToDelete) + 'certs';
-    ErrorFolder := AddBackslash(DirToDelete) + 'error';
-    ArchiveFolder := AddBackslash(DirToDelete) + 'archive';
-    SettingsFile := AddBackslash(DirToDelete) + 'oibus.db';
-    CryptoFile := AddBackslash(DirToDelete) + 'crypto.db';
-
-    if DirExists(CacheFolder) then DelTree(CacheFolder, True, True, True);
-    if DirExists(LogsFolder) then DelTree(LogsFolder, True, True, True);
-    if DirExists(CertsFolder) then DelTree(CertsFolder, True, True, True);
-    if DirExists(ErrorFolder) then DelTree(ErrorFolder, True, True, True);
-    if DirExists(ArchiveFolder) then DelTree(ArchiveFolder, True, True, True);
-    if FileExists(SettingsFile) then DeleteFile(SettingsFile);
-    if FileExists(CryptoFile) then DeleteFile(CryptoFile);
+    // cache/, so deleting the folders below also removes those database files. certs/ only
+    // remains in a data folder of a version older than 4.0.
+    DeleteDataFolder(DirToDelete, 'cache');
+    DeleteDataFolder(DirToDelete, 'logs');
+    DeleteDataFolder(DirToDelete, 'certs');
+    DeleteDataFolder(DirToDelete, 'error');
+    DeleteDataFolder(DirToDelete, 'archive');
+    DeleteHelpersDir(DirToDelete);
+    DeleteDataFile(DirToDelete, 'oibus.db');
+    DeleteDataFile(DirToDelete, 'crypto.db');
+    // The rollback journals an interrupted write leaves next to the databases
+    DeleteDataFile(DirToDelete, 'oibus.db-journal');
+    DeleteDataFile(DirToDelete, 'crypto.db-journal');
+    // The init file not applied yet (or kept for the registration), and the part of it that could not be applied: both
+    // may hold secrets. When the configuration is replaced, the init file given to the installer is kept if it is the one
+    // of the data dir: --prepareInit reads it next (InitFilePath is empty when uninstalling).
+    if CompareText(ExpandFileName(AddBackslash(DirToDelete) + 'oibus.init.json'), InitFilePath) <> 0 then
+      DeleteDataFile(DirToDelete, 'oibus.init.json');
+    DeleteDataFile(DirToDelete, 'oibus.init.failed.json');
     Result := True;
 end;
 
@@ -1196,6 +1223,33 @@ begin
   end;
 end;
 
+// nssm registers itself as the "nssm" event source of the Application log, pointing to the nssm.exe run as an
+// administrator last. When it is the one of this folder, about to be deleted, the source points to the nssm.exe of another
+// OIBus instance left, else is removed: another nssm run as an administrator registers it again.
+procedure RemoveNssmEventSource(Uninstalled: TStringList);
+var
+  MessageFile, OtherAppDir: String;
+  Instances: TArrayOfString;
+  I: Integer;
+begin
+  if not RegQueryStringValue(HKLM, NssmEventSourceRegKey, 'EventMessageFile', MessageFile) then Exit;
+  if CompareText(MessageFile, ExpandConstant('{app}\nssm.exe')) <> 0 then Exit;
+  if RegGetSubkeyNames(HKLM, InstancesRegKey, Instances) then
+    for I := 0 to GetArrayLength(Instances) - 1 do
+    begin
+      if Uninstalled.IndexOf(Instances[I]) <> -1 then Continue;
+      OtherAppDir := '';
+      if not RegQueryStringValue(HKLM, InstancesRegKey + '\' + Instances[I], 'AppDir', OtherAppDir) then Continue;
+      if CompareText(RemoveBackslashUnlessRoot(OtherAppDir), RemoveBackslashUnlessRoot(ExpandConstant('{app}'))) = 0 then Continue;
+      if FileExists(AddBackslash(OtherAppDir) + 'nssm.exe') then
+      begin
+        RegWriteExpandStringValue(HKLM, NssmEventSourceRegKey, 'EventMessageFile', AddBackslash(OtherAppDir) + 'nssm.exe');
+        Exit;
+      end;
+    end;
+  RegDeleteKeyIncludingSubkeys(HKLM, NssmEventSourceRegKey);
+end;
+
 procedure CurUninstallStepChanged(RunStep: TUninstallStep);
 var
   DirToDelete, SvcName, StopError: string;
@@ -1220,11 +1274,12 @@ begin
         SvcName := Trim(Names[I]);
         if Length(SvcName) = 0 then Continue;
 
-        // 2. Data Removal
-        if SuppressibleMsgBox('Do you wish to remove all data for service "' + SvcName + '" (cache, logs...)?', mbInformation, MB_YESNO, IDNO) = IDYES then
+        // 2. Data Removal: the data dir is looked up in the specific registry key for this service. The helpers are
+        // removed whatever the answer.
+        if RegQueryStringValue(HKLM, 'SYSTEM\CurrentControlSet\Services\' + SvcName, 'DataDir', DirToDelete) then
         begin
-          // Look up data dir in the specific registry key for this service
-          if RegQueryStringValue(HKLM, 'SYSTEM\CurrentControlSet\Services\' + SvcName, 'DataDir', DirToDelete) then
+          DeleteHelpersDir(DirToDelete);
+          if SuppressibleMsgBox('Do you wish to remove all data for service "' + SvcName + '" (cache, logs...)?', mbInformation, MB_YESNO, IDNO) = IDYES then
           begin
             DeleteDataDir(DirToDelete);
             RemoveDir(DirToDelete);
@@ -1235,6 +1290,9 @@ begin
         if ServiceExists(SvcName) then
           ExecCmd('sc.exe', 'delete "' + SvcName + '"', '');
       end;
+
+      // 4. The event source of nssm, before nssm.exe is deleted
+      RemoveNssmEventSource(Names);
     finally
       Names.Free;
       WasRunning.Free;
