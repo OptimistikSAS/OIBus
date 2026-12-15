@@ -32,6 +32,7 @@ export const SECURITY_WARNING_DISPLAY: Record<SecurityWarning, SecurityWarningDi
     serverKey: 'security-warnings.proxy-server',
     messageKey: 'security-warnings.proxy-server-self-signed',
     helpKey: 'security-warnings.help-self-signed',
-    helpPath: 'guide/engine/engine-settings#replacing-the-self-signed-certificate'
+    // the clients of the proxy server trust a certificate otherwise than browsers
+    helpPath: 'guide/engine/engine-settings#proxy-server-https'
   }
 };

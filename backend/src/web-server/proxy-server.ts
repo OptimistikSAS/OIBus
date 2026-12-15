@@ -167,6 +167,8 @@ export default class ProxyServer {
   private destinations = new DestinationAllowList([]);
   private settings: EngineSettings['proxyServer'] | null = null;
   private _served: ServedProtocol | null = null;
+  // Bumped at each start and stop: the listen callback of a server stopped meanwhile records nothing
+  private serverGeneration = 0;
 
   private readonly ignoreIpFilters: boolean;
   private readonly getCredentials: (https: WebServerHttpsSettings) => { cert: string; key: string };
@@ -204,6 +206,7 @@ export default class ProxyServer {
    */
   stop(): void {
     this.webServer?.close();
+    this.serverGeneration++;
     this._served = null;
   }
 
@@ -232,7 +235,9 @@ export default class ProxyServer {
       server = http.createServer();
     }
     const protocol = httpsSettings.enabled ? 'HTTPS' : 'HTTP';
+    const generation = ++this.serverGeneration;
     this.webServer = server.listen(port, () => {
+      if (generation !== this.serverGeneration) return;
       this._logger.info(`Start proxy server on port ${port} (${protocol}).`);
       this._served = httpsSettings.enabled
         ? { protocol: 'https', certificateId: httpsSettings.certificateId!, selfSigned }
