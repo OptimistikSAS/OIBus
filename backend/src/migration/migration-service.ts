@@ -22,6 +22,24 @@ function getMigrationDirs(base: string): Array<string> {
 // Mirrors knex's default loadExtensions for the file types we ship migrations in.
 const MIGRATION_EXTENSIONS = ['.js', '.cjs', '.mjs', '.ts'];
 
+/**
+ * Orders migration filenames by their numbers, compared numerically, the rest of their name as text:
+ * "v3.9.2.ts", "v3.9.9_1.ts", "v3.9.10.ts" (as text, "v3.9.10" would run before "v3.9.2").
+ */
+export function compareMigrationFilenames(a: string, b: string): number {
+  const tokensOf = (name: string) => name.match(/\d+|\D+/g) ?? [];
+  const tokensA = tokensOf(a);
+  const tokensB = tokensOf(b);
+  for (let i = 0; i < Math.min(tokensA.length, tokensB.length); i++) {
+    const [tokenA, tokenB] = [tokensA[i], tokensB[i]];
+    if (tokenA === tokenB) continue;
+    const bothNumbers = /^\d/.test(tokenA) && /^\d/.test(tokenB);
+    if (bothNumbers && Number(tokenA) !== Number(tokenB)) return Number(tokenA) - Number(tokenB);
+    return tokenA < tokenB ? -1 : 1;
+  }
+  return tokensA.length - tokensB.length;
+}
+
 interface MigrationFile {
   file: string;
   directory: string;
@@ -35,8 +53,10 @@ interface MigrationFile {
  * v3.6.0-x.spec.ts in the same leaf dir). knex's default file-system source globs
  * every `.ts`/`.js` in a directory and rejects any file without up/down — so those
  * spec files would otherwise abort `migrate.latest`. This source skips them while
- * keeping knex's exact naming (filename) and ordering (lexicographic by filename),
- * so the set/order/recorded names of real migrations are unchanged — no re-runs.
+ * keeping knex's exact naming (filename), so the set and recorded names of real
+ * migrations are unchanged — no re-runs. Migrations are ordered by the version in
+ * their filename, its numbers compared numerically (see compareMigrationFilenames),
+ * NOT lexicographically like knex does, which would run "v3.9.10" before "v3.9.2".
  */
 export function specFilteredMigrationSource(base: string): Knex.MigrationSource<MigrationFile> {
   const dirs = getMigrationDirs(base);
@@ -48,8 +68,7 @@ export function specFilteredMigrationSource(base: string): Knex.MigrationSource<
           .filter(file => extensions.includes(path.extname(file)) && !file.includes('.spec.'))
           .map(file => ({ file, directory }))
       );
-      // Match knex's FsMigrations ordering: lexicographic by filename across all dirs.
-      migrations.sort((a, b) => (a.file > b.file ? 1 : a.file < b.file ? -1 : 0));
+      migrations.sort((a, b) => compareMigrationFilenames(a.file, b.file));
       return Promise.resolve(migrations);
     },
     getMigrationName(migration: MigrationFile): string {
