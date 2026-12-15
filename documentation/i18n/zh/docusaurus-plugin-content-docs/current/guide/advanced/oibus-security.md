@@ -454,3 +454,8 @@ OIBus 实例信任其自签名证书，或签发它的证书颁发机构。
   并且只接受来自通过 `https://` 主机访问、且其证书经过验证（标准验证或基于受信任证书验证）的 OIAnalytics 的更新。
   否则它会拒绝更新，命令失败，日志中会说明原因。可以使用 `gh attestation verify <archive> --repo OptimistikSAS/OIBus`
   自行验证归档。参见[版本升级流程](../installation/oianalytics.mdx#version-upgrade-process)。
+
+## 报告漏洞 {#reporting-a-vulnerability}
+
+请私下报告漏洞，切勿在公开的 GitHub issue 中报告。有关如何报告、后续流程以及如何获知安全修复，请参见
+[漏洞报告与安全更新](./vulnerability-disclosure.md)。

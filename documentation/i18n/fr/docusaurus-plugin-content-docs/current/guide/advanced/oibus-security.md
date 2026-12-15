@@ -553,3 +553,9 @@ Appliquez le principe du moindre privilège pour chaque système auquel OIBus se
   certificat de confiance. Sinon, il refuse la mise à jour, la commande échoue et les logs en donnent la raison.
   Vérifiez vous-même une archive avec `gh attestation verify <archive> --repo OptimistikSAS/OIBus`. Voir
   [Processus de mise à niveau de version](../installation/oianalytics.mdx#version-upgrade-process).
+
+## Signaler une vulnérabilité {#reporting-a-vulnerability}
+
+Signalez une vulnérabilité en privé, jamais dans une issue GitHub publique. Voir
+[Signalement des vulnérabilités et mises à jour de sécurité](./vulnerability-disclosure.md) pour savoir comment la
+signaler, ce qui se passe ensuite et comment vous êtes informé des correctifs de sécurité.
