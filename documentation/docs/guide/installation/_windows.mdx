@@ -134,13 +134,14 @@ import TabItem from '@theme/TabItem';
     <h2 id="uninstall-oibus-windows-installer">Uninstall OIBus</h2>
 
     1. Navigate to the OIBus binary folder.
-    2. Run `unin000.exe` as an administrator and confirm removal:
+    2. Run `unins000.exe` as an administrator and confirm removal:
     <div style={{ textAlign: 'center' }}>
       ![Uninstaller step 1](@site/static/img/guide/installation/win_uninstall/1.png)
     </div>
-    3. You will be asked whether to remove all data (cache, error, archive, logs, certs, and the
-       configuration/credentials databases) for this instance. Answering anything other than **Yes**
-       leaves the data folder untouched:
+    3. You will be asked whether to remove all data (cache, error, archive, logs, certs, the
+       configuration/credentials databases and the init files) for this instance. Answering anything other than
+       **Yes** leaves the data folder untouched, except the `helpers` folder (OIBus extracts the helpers of the
+       Windows drivers into it at each start), which is always removed:
     <div style={{ textAlign: 'center' }}>
       ![Uninstaller step 2](@site/static/img/guide/installation/win_uninstall/2.png)
     </div>
@@ -257,9 +258,10 @@ import TabItem from '@theme/TabItem';
     > Removing OIBus service...
     ````
 
-    You will be asked whether to remove all data (cache, error, archive, logs, certs, and the
-    configuration/credentials databases). Answering anything other than `Y`/`y` leaves the data
-    folder untouched.
+    You will be asked whether to remove all data (cache, error, archive, logs, certs, the
+    configuration/credentials databases and the init files). Answering anything other than `Y`/`y` leaves the data
+    folder untouched, except the `helpers` folder (OIBus extracts the helpers of the Windows drivers into it at each
+    start), which is always removed.
 
     :::caution
     Choosing to remove all data permanently deletes your configuration, credentials, and logs.
