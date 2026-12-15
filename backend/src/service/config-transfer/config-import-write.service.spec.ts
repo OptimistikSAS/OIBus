@@ -487,6 +487,25 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
     assert.ok(result.warnings.some(warning => warning.startsWith('HTTPS was not enabled by the import')));
   });
 
+  it('keeps the local Strict-Transport-Security setting, warning when the export enables it', async () => {
+    const local = engineRepository.get()!;
+    const envelope = cloneEnvelope();
+    envelope.config.engine.settings.webServer = { port: local.webServer.port, authTokenDuration: '7d', strictTransportSecurity: true };
+
+    const result = await service.importConfiguration(envelope, importerId());
+
+    assert.strictEqual(engineRepository.get()!.webServer.strictTransportSecurity, false);
+    assert.ok(result.warnings.some(warning => warning.startsWith('Strict-Transport-Security was not enabled by the import')));
+
+    engineRepository.updateWebServer({ ...engineRepository.get()!.webServer, strictTransportSecurity: true }, 'test');
+    envelope.config.engine.settings.webServer.strictTransportSecurity = false;
+
+    const second = await service.importConfiguration(envelope, importerId());
+
+    assert.strictEqual(engineRepository.get()!.webServer.strictTransportSecurity, true);
+    assert.ok(!second.warnings.some(warning => warning.startsWith('Strict-Transport-Security')));
+  });
+
   it('reports no new port when the web server port is unchanged', async () => {
     const envelope = cloneEnvelope();
     envelope.config.engine.settings.webServer.port = engineRepository.get()!.webServer.port;

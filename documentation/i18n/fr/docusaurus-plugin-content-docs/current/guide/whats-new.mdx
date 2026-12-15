@@ -76,7 +76,8 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
 ## Moteur et administration {#engine-and-administration}
 
 - Le serveur web peut servir en [**HTTPS**](./engine/engine-settings.mdx#https), avec un certificat du magasin de
-  certificats.
+  certificats, et envoyer [**Strict-Transport-Security**](./engine/engine-settings.mdx#strict-transport-security) une
+  fois son certificat reconnu par les navigateurs.
 - OIBus avertit tant que le serveur web ou le serveur proxy sert en HTTP, ou en HTTPS avec un certificat auto-signé :
   dans ses journaux au démarrage du serveur, et sur la page d'accueil, où chaque utilisateur peut ignorer un
   avertissement qui ne le concerne pas (voir [**Avertissements de sécurité**](./advanced/oibus-security.md#security-warnings)).
@@ -300,6 +301,11 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   s'ils sont listés. Activé sans authentification, il continue d'accepter tous les clients, avec un avertissement,
   jusqu'à ce que vous définissiez un nom d'utilisateur et un mot de passe, désormais requis pour enregistrer ses
   paramètres. Une configuration importée dont le serveur proxy n'a pas d'authentification l'importe désactivé.
+- **Vérifiez les clients TLS d'OIBus** : le serveur web et le serveur proxy n'acceptent que TLS 1.2 et TLS 1.3, avec
+  des suites de chiffrement offrant la confidentialité persistante et le chiffrement authentifié (ECDHE avec AES-GCM
+  ou ChaCha20-Poly1305), et ne suivent plus les options Node.js qui les abaissent (`NODE_OPTIONS`). Un client ne
+  proposant que des suites CBC ou l'échange de clés RSA, comme un ancien script ou outil sur un système obsolète, échoue
+  à la négociation TLS : mettez-le à jour.
 - **Remplacez les mots de passe de vos scripts par des jetons d'API** : l'API OIBus refuse l'authentification HTTP Basic
   (un identifiant et un mot de passe, comme `curl --user`) avec une réponse `401`. Créez depuis la page **Mon compte** un
   [jeton d'API](./advanced/oibus-security.md#api-tokens) avec les périmètres dont chaque script a besoin, et envoyez-le en
