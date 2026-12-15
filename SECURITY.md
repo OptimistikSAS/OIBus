@@ -8,19 +8,19 @@ OIBus receive security fixes, how to report a vulnerability, and what happens af
 Security fixes are released for the following versions only. Upgrade to the latest release of a supported line to get
 them: fixes are not backported to older patch releases.
 
-| Version              | Branch   | Security fixes                                                    |
-| -------------------- | -------- | ----------------------------------------------------------------- |
-| 4.x (latest minor)   | `main`   | Yes, from the release of 4.0.0                                    |
-| 3.9.x (latest patch) | `stable` | Yes, until 12 months after the release of 4.0.0                   |
-| 4.0 pre-releases     | `main`   | No: fixed in the next pre-release, never run them in production   |
-| 3.8 and older        | -        | No                                                                |
+| Version              | Branch                         | Security fixes                                                  |
+| -------------------- | ------------------------------ | --------------------------------------------------------------- |
+| 4.x (latest minor)   | `main`                         | Yes, from the release of 4.0.0                                  |
+| 3.9.x (latest patch) | `stable`, then `release/3.9`   | Yes, until 12 months after the release of 4.0.0                 |
+| 4.0 pre-releases     | `main`                         | No: fixed in the next pre-release, never run them in production |
+| 3.8 and older        | -                              | No                                                              |
 
 Within the 4.x line, only the latest minor version is fixed: a vulnerability found while 4.1 is the latest minor
-version is fixed in a 4.1 patch, not in a 4.0 patch.
+version is fixed in a 4.1 patch, not in a 4.0 patch. Once 4.0.0 is released, the 3.9 fixes are released from the
+`release/3.9` branch.
 
-> **TODO(owner):** confirm how long 3.9 keeps receiving security fixes after 4.0.0, and declare the support period
-> required by the EU Cyber Resilience Act (at least 5 years, unless the product is expected to be used for less), then
-> state it here.
+OIBus 4 receives security fixes for at least 5 years after the release of 4.0.0: this is its support period under the
+EU Cyber Resilience Act.
 
 ## Reporting a vulnerability
 
@@ -33,10 +33,6 @@ Report it privately, in one of these ways:
   or go directly to the [new advisory form](https://github.com/OptimistikSAS/OIBus/security/advisories/new). Only the
   OIBus maintainers can read the report.
 - **Email**: write to [oibus@optimistik.com](mailto:oibus@optimistik.com).
-
-> **TODO(owner):** confirm the security contact address, or replace it with a dedicated one (for example
-> `security@optimistik.com`), here, in `documentation/static/.well-known/security.txt` and in the vulnerability
-> disclosure page of the documentation (en, fr, zh).
 
 We accept reports in English and French.
 
@@ -60,9 +56,6 @@ dependency itself, please also report it to its maintainers.
 | Initial assessment | Within 10 business days: we confirm or reject the vulnerability and tell you its severity     |
 | Fix                | Critical: 30 days. High: 60 days. Medium: 90 days. Low: in a later scheduled release          |
 | Public disclosure  | When the fix is released, and no later than 90 days after your report unless agreed otherwise |
-
-> **TODO(owner):** confirm these deadlines (they also appear in the documentation and in
-> `.github/vulnerability-handling.md`).
 
 Severity is rated with [CVSS v4](https://www.first.org/cvss/), weighted by the actual exposure of an OIBus installation.
 Fix deadlines run from the confirmation of the vulnerability. We keep you informed of our progress at least every
