@@ -134,6 +134,10 @@ var
   FinalKeepAccount: Boolean;
   FinalCurrentAccount: String;
 
+  // The init file given with /INITFILE=, absolute, and whether OIBus could not write the init file of the new OIBus
+  InitFilePath: String;
+  InitFileFailed: Boolean;
+
   // Other services sharing this (legacy) install folder that were running before the files
   // were replaced: they had to be stopped too, and are restarted once Setup is done.
   ServicesToRestart: TStringList;
@@ -506,6 +510,30 @@ begin
   end;
 end;
 
+// /INITFILE= is read relatively to the folder Setup is run from, and checked before anything is installed
+function InitializeSetup(): Boolean;
+begin
+  Result := True;
+  InitFileFailed := False;
+  InitFilePath := ExpandConstant('{param:INITFILE|}');
+  if InitFilePath = '' then Exit;
+  InitFilePath := ExpandFileName(InitFilePath);
+  if not FileExists(InitFilePath) then
+  begin
+    SuppressibleMsgBox('ERROR: The init file "' + InitFilePath + '" does not exist.', mbCriticalError, MB_OK, IDOK);
+    Result := False;
+  end;
+end;
+
+// Setup ends with the code 1 when the init file could not be written, for the deployment tools running it silently
+function GetCustomSetupExitCode(): Integer;
+begin
+  if InitFileFailed then
+    Result := 1
+  else
+    Result := 0;
+end;
+
 procedure InitializeWizard();
 var
   lblService, lblData, lblAccount, lblAdminUser, lblAdminPass, lblPort: TNewStaticText;
@@ -634,33 +662,18 @@ begin
   FinalHttps := True;
 end;
 
-// Escape a string for safe embedding in a JSON value.
-function EscapeJsonString(const S: String): String;
-var
-  I: Integer;
-  C: Char;
-  Escaped: String;
-begin
-  Escaped := '';
-  for I := 1 to Length(S) do
-  begin
-    C := S[I];
-    if C = '\' then
-      Escaped := Escaped + '\\'
-    else if C = '"' then
-      Escaped := Escaped + '\"'
-    else
-      Escaped := Escaped + C;
-  end;
-  Result := Escaped;
-end;
+// Gives a value to the programs Setup runs: the options of the init file are given to OIBus through its environment, so
+// that no character of the password needs escaping
+function SetEnvironmentVariable(lpName: String; lpValue: String): BOOL;
+  external 'SetEnvironmentVariableW@kernel32.dll stdcall';
 
-function JsonBoolean(const Value: Boolean): String;
+// A folder or file as an argument: a trailing backslash would escape its closing quote
+function QuotedPath(const Path: String): String;
 begin
-  if Value then
-    Result := 'true'
-  else
-    Result := 'false';
+  Result := RemoveBackslashUnlessRoot(Path);
+  if Result[Length(Result)] = '\' then
+    Result := Result + '.';
+  Result := '"' + Result + '"';
 end;
 
 function IsValidPort(const S: String): Boolean;
@@ -805,17 +818,29 @@ begin
     if Length(FinalAdminUsername) = 0 then FinalAdminUsername := 'admin';
     FinalAdminPassword := AdminPasswordEdit.Text;
     if Length(FinalAdminPassword) = 0 then FinalAdminPassword := 'pass';
+    // As OIBus checks them: the default password is kept, and must be changed at the first sign-in
+    if Length(FinalAdminUsername) < 4 then
+    begin
+      SuppressibleMsgBox('The admin username must have at least 4 characters.', mbError, MB_OK, IDOK);
+      Result := False;
+      Exit;
+    end;
+    if (FinalAdminPassword <> 'pass') and ((Length(FinalAdminPassword) < 8) or (Length(FinalAdminPassword) > 128)) then
+    begin
+      SuppressibleMsgBox('The admin password must have from 8 to 128 characters (or be left to the default one, to change at the first sign-in).', mbError, MB_OK, IDOK);
+      Result := False;
+      Exit;
+    end;
     FinalPort := Trim(PortEdit.Text);
     if Length(FinalPort) = 0 then FinalPort := '2223';
-    // The port is embedded as a raw JSON number in oibus.init.json: an invalid one would make
-    // OIBus ignore the whole file, admin credentials included.
+    // OIBus refuses an init file with an invalid port, admin credentials included
     if not IsValidPort(FinalPort) then
     begin
       SuppressibleMsgBox('The port must be a number between 1 and 65535.', mbError, MB_OK, IDOK);
       Result := False;
       Exit;
     end;
-    FinalPort := IntToStr(StrToInt(FinalPort)); // no leading zeros, which JSON forbids
+    FinalPort := IntToStr(StrToInt(FinalPort));
     FinalHttps := HttpsCheckBox.Checked;
   end;
 end;
@@ -946,6 +971,14 @@ begin
   ExecCmd(NssmPath, 'set "' + FinalServiceName + '" AppNoConsole 1', AppDir);
   if not ConfigureServiceAccount(AppDir) then Exit;
 
+  // An init file given with /INITFILE= that could not be written is applied by running Setup again once fixed: started,
+  // OIBus would create its configuration, and the init file is only applied to a new OIBus
+  if InitFileFailed and (InitFilePath <> '') then
+  begin
+    Result := True;
+    Exit;
+  end;
+
   // 3. Start Service. The nssm exit code is not trusted (see WaitForServiceRunning): only
   // the actual service state decides whether to warn.
   RunCmd(NssmPath, 'start "' + FinalServiceName + '"', AppDir, ErrorMsg);
@@ -1059,9 +1092,42 @@ begin
     Result := Result + #13#10#13#10 + 'Stop the OIBus services and processes running from this folder, then run Setup again.';
 end;
 
+// Has OIBus write the init file of a new OIBus in its data folder, applied at its first start: the file given with
+// /INITFILE= (or its template) with the choices made in Setup. OIBus checks it, and writes nothing in a data folder that
+// already has a configuration.
+function PrepareInitFile(): Boolean;
+var
+  Params, ErrorMsg: String;
+begin
+  SetEnvironmentVariable('ENGINE_NAME', FinalServiceName);
+  SetEnvironmentVariable('DEFAULT_PORT', FinalPort);
+  if FinalHttps then
+    SetEnvironmentVariable('DEFAULT_HTTPS', 'true')
+  else
+    SetEnvironmentVariable('DEFAULT_HTTPS', 'false');
+  SetEnvironmentVariable('ADMIN_USERNAME', FinalAdminUsername);
+  // The default password is the one OIBus sets itself, and requires to change at the first sign-in
+  if FinalAdminPassword = 'pass' then
+    SetEnvironmentVariable('ADMIN_PASSWORD', '')
+  else
+    SetEnvironmentVariable('ADMIN_PASSWORD', FinalAdminPassword);
+  SetEnvironmentVariable('ADMIN_USERNAME_FILE', '');
+  SetEnvironmentVariable('ADMIN_PASSWORD_FILE', '');
+
+  Params := '--config ' + QuotedPath(FinalDataDir) + ' --prepareInit';
+  if InitFilePath <> '' then
+    Params := Params + ' ' + QuotedPath(InitFilePath);
+  Result := RunCmd(ExpandConstant('{app}\binaries\oibus.exe'), Params, ExpandConstant('{app}'), ErrorMsg);
+  InitFileFailed := not Result;
+
+  // The password stays in the environment of Setup no longer than needed
+  SetEnvironmentVariable('ADMIN_PASSWORD', '');
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   I, ResultCode: Integer;
+  ErrorMsg: String;
 begin
   if CurStep = ssPostInstall then
   begin
@@ -1074,13 +1140,18 @@ begin
     if not CreateDataDir then
       SuppressibleMsgBox('ERROR : OIBus data directory Setup failed.', mbCriticalError, MB_OK, IDOK)
     else begin
-      // Write init config file only when no existing database is present
-      if not FileExists(AddBackslash(FinalDataDir) + 'oibus.db') then
-        SaveStringToFile(
-          AddBackslash(FinalDataDir) + 'oibus.init.json',
-          '{"engineName":"' + EscapeJsonString(FinalServiceName) + '","adminUsername":"' + EscapeJsonString(FinalAdminUsername) + '","adminPassword":"' + EscapeJsonString(FinalAdminPassword) + '","port":' + FinalPort + ',"https":' + JsonBoolean(FinalHttps) + '}',
-          False
-        );
+      if not PrepareInitFile() then
+      begin
+        if InitFilePath <> '' then
+          ErrorMsg := 'ERROR: The init file "' + InitFilePath + '" could not be written: the OIBus service is not started.' + #13#10 +
+            'Run "binaries\oibus.exe --config ' + QuotedPath(FinalDataDir) + ' --prepareInit ' + QuotedPath(InitFilePath) +
+            '" in a console to see why, fix the file and run Setup again.'
+        else
+          ErrorMsg := 'ERROR: The init file of OIBus could not be written: OIBus starts with its default configuration.' + #13#10 +
+            'Run "binaries\oibus.exe --config ' + QuotedPath(FinalDataDir) + ' --prepareInit" in a console to see why.';
+        Log(ErrorMsg);
+        SuppressibleMsgBox(ErrorMsg, mbError, MB_OK, IDOK);
+      end;
 
       if not CreateLauncherFile() then
         SuppressibleMsgBox('ERROR : Launcher file creation failed', mbCriticalError, MB_OK, IDOK)

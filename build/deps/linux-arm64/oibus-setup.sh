@@ -11,6 +11,7 @@ while [[ $# -gt 0 ]]; do
     -port) oibus_port="$2"; shift 2;;
     -https) oibus_https="$2"; shift 2;;
     -user) service_user="$2"; shift 2;;
+    -i) init_file="$2"; shift 2;;
     *) shift;;
   esac
 done
@@ -27,18 +28,23 @@ if [[ ! "$service_name" =~ ^[A-Za-z0-9._-]+$ ]]; then
   exit 1
 fi
 
-# -port is embedded as a raw (unquoted) JSON number below, so it must be digits only.
+# -port must be digits only.
 if [[ -n "$oibus_port" ]] && [[ ! "$oibus_port" =~ ^[0-9]+$ ]]; then
   printf 'ERROR: Port "%s" must contain digits only.\n' "$oibus_port"
   exit 1
 fi
 
-# -https is embedded as a raw JSON boolean below. A new OIBus serves HTTPS by default, with a self-signed certificate
-# it generates at its first start.
-oibus_https="${oibus_https:-true}"
+# -https must be true or false. Omitted, the init file decides: a new OIBus serves HTTPS by default, with a self-signed
+# certificate it generates at its first start.
 oibus_https="${oibus_https,,}"
-if [[ "$oibus_https" != "true" && "$oibus_https" != "false" ]]; then
+if [[ -n "$oibus_https" && "$oibus_https" != "true" && "$oibus_https" != "false" ]]; then
   printf 'ERROR: -https "%s" must be true or false.\n' "$oibus_https"
+  exit 1
+fi
+
+# -i is the init file to configure the new OIBus with (the template of OIBus when omitted)
+if [[ -n "$init_file" ]] && [[ ! -f "$init_file" ]]; then
+  printf 'ERROR: The init file "%s" does not exist.\n' "$init_file"
   exit 1
 fi
 
@@ -183,31 +189,19 @@ if [[ -f "$my_data_directory/oibus.db" ]]; then
   fi
 fi
 
-# Escape a string for safe embedding in a JSON value (backslash then double-quote).
-json_escape() {
-  local s="$1"
-  s="${s//\\/\\\\}"
-  s="${s//\"/\\\"}"
-  printf '%s' "$s"
-}
-
-# If no existing database, write provided initial settings to oibus.init.json.
-# Only fields explicitly passed as flags are included; omitted flags are left out
-# so OIBus applies its own built-in defaults for those values.
-if [[ ! -f "$conf_path/oibus.db" ]]; then
-  json_fields="\"engineName\":\"$(json_escape "${engine_name:-OIBus}")\""
-  if [[ -n "$admin_username" ]]; then
-    json_fields="$json_fields,\"adminUsername\":\"$(json_escape "$admin_username")\""
-  fi
-  if [[ -n "$admin_password" ]]; then
-    json_fields="$json_fields,\"adminPassword\":\"$(json_escape "$admin_password")\""
-  fi
-  if [[ -n "$oibus_port" ]]; then
-    json_fields="$json_fields,\"port\":$oibus_port"
-  fi
-  json_fields="$json_fields,\"https\":$oibus_https"
-  printf '{%s}' "$json_fields" > "$conf_path/oibus.init.json"
-  chmod 600 "$conf_path/oibus.init.json"
+# The init file of a new OIBus, applied at its first start: the file given with -i (or the template of OIBus) with the
+# options given above (an option omitted keeps the value of the file). OIBus writes it itself, after checking it, and
+# writes nothing when the data directory already has a configuration. The options are given through the environment, so
+# that no character of the password needs escaping.
+init_source=()
+if [[ -n "$init_file" ]]; then
+  init_source=("$(readlink -m "$init_file")")
+fi
+if ! ENGINE_NAME="$engine_name" DEFAULT_PORT="$oibus_port" DEFAULT_HTTPS="$oibus_https" \
+  ADMIN_USERNAME="$admin_username" ADMIN_PASSWORD="$admin_password" ADMIN_USERNAME_FILE='' ADMIN_PASSWORD_FILE='' \
+  ./binaries/oibus --config "$conf_path" --prepareInit "${init_source[@]}"; then
+  printf "ERROR: The init file could not be written. Terminating installation process.\n"
+  exit 1
 fi
 
 # Stop this SAME instance if it is already installed and running. Each instance has its own

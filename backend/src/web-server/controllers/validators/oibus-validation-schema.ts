@@ -292,7 +292,10 @@ const engineSchema: Joi.ObjectSchema = Joi.object({
   webServer: engineWebServerSchema.required(),
   transformation: engineTransformationSchema.required(),
   proxyServer: engineProxySchema.required(),
-  logger: engineLoggerSchema.required()
+  logger: engineLoggerSchema.required(),
+  // Read from here by the engine settings update (the logger settings update reads those of the logger)
+  auditRetentionDuration: Joi.number().integer().min(0).allow(null),
+  metricsRetentionDuration: Joi.number().integer().min(0).allow(null)
 });
 
 /** The permissions granted to OIAnalytics */

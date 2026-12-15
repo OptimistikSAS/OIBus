@@ -15,6 +15,7 @@ import type {
 
 import type { OIBusCommand } from '../../model/oianalytics-command.model';
 import type { OIAnalyticsRegistration } from '../../model/oianalytics-registration.model';
+import { OIAnalyticsResponseError } from '../../model/types';
 import { encryptionService } from '../encryption.service';
 import type { ReqOptions, ReqResponse } from '../http-request.utils';
 import { HTTPRequest } from '../http-request.utils';
@@ -309,7 +310,7 @@ export default class OIAnalyticsClient {
 
     const response = await this.request(registration, url, httpOptions, formServerIdentity(command));
     if (!response.ok) {
-      throw new Error(`${response.statusCode} - ${await response.body.text()}`);
+      throw new OIAnalyticsResponseError(response.statusCode, await response.body.text());
     }
 
     return { ...((await response.body.json()) as object), activationCode } as {

@@ -138,6 +138,10 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   depuis OIAnalytics, avec un aperçu avant l'import.
 - Les [**modes d'acquisition**](./engine/scan-modes.mdx) peuvent s'exécuter à intervalle fixe, et seulement dans une
   fenêtre d'activation.
+- Un nouvel OIBus est configuré à son premier démarrage par un [**fichier d'initialisation**](./installation/init-file.mdx) :
+  ses paramètres du moteur, son compte administrateur, les modes de scan et les connecteurs à créer, et son enregistrement
+  auprès d'OIAnalytics, renvoyé jusqu'à ce qu'OIAnalytics réponde. Les installateurs le prennent avec `-i`, et
+  l'[**installation automatisée**](./installation/disk-image.mdx) n'appelle plus l'API.
 - Depuis OIAnalytics, OIBus peut aussi importer une configuration ou un certificat, démarrer ou arrêter un connecteur South
   ou North, et envoyer sa base de logs ou un dump mémoire.
 - Les [**permissions accordées à OIAnalytics**](./installation/oianalytics.mdx#command-permissions) sont moins nombreuses

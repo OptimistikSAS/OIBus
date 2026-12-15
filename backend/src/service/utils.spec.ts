@@ -209,7 +209,8 @@ describe('Service utils', () => {
         ignoreIpFilters: false,
         ignoreRemoteUpdate: false,
         ignoreRemoteConfig: false,
-        launcherVersion: '3.4.0'
+        launcherVersion: '3.4.0',
+        prepareInit: null
       });
     });
 
@@ -240,8 +241,17 @@ describe('Service utils', () => {
         ignoreIpFilters: true,
         ignoreRemoteUpdate: true,
         ignoreRemoteConfig: true,
-        launcherVersion: '3.10.0'
+        launcherVersion: '3.10.0',
+        prepareInit: null
       });
+    });
+
+    it('should read the init file to prepare, or true to prepare the template', () => {
+      process.argv = ['node', 'oibus', '--prepareInit', 'deployment.json'];
+      assert.strictEqual(utils.getCommandLineArguments().prepareInit, 'deployment.json');
+
+      process.argv = ['node', 'oibus', '--prepareInit'];
+      assert.strictEqual(utils.getCommandLineArguments().prepareInit, true);
     });
 
     it('should turn off the options given with false', () => {
@@ -2215,20 +2225,7 @@ describe('Service utils', () => {
       }
     });
 
-    it('should read credentials and port from a valid init file', () => {
-      mock.method(fsSync, 'existsSync', () => true);
-      mock.method(
-        fsSync,
-        'readFileSync',
-        () => '{"engineName":"MyOIBus","adminUsername":"alice","adminPassword":"s3cr3t","port":3000,"https":false}'
-      );
-
-      const result = utils.readInitConfig();
-      assert.deepStrictEqual(result, { engineName: 'MyOIBus', adminUsername: 'alice', adminPassword: 's3cr3t', port: 3000, https: false });
-    });
-
-    it('should fall back to env vars when init file does not exist', () => {
-      mock.method(fsSync, 'existsSync', () => false);
+    it('should read the options from the environment variables', () => {
       process.env.ENGINE_NAME = 'MyOIBus';
       process.env.ADMIN_USERNAME = 'bob';
       process.env.ADMIN_PASSWORD = 'secret';
@@ -2240,7 +2237,6 @@ describe('Service utils', () => {
     });
 
     it('should read DEFAULT_HTTPS as a boolean, and ignore other values', () => {
-      mock.method(fsSync, 'existsSync', () => false);
       process.env.DEFAULT_HTTPS = 'true';
       assert.strictEqual(utils.readInitConfig().https, true);
       process.env.DEFAULT_HTTPS = 'no';
@@ -2249,20 +2245,7 @@ describe('Service utils', () => {
       assert.strictEqual(utils.readInitConfig().https, undefined);
     });
 
-    it('should fall back to env vars when init file is malformed JSON', () => {
-      const consoleWarn = mock.method(console, 'warn', () => undefined);
-      mock.method(fsSync, 'existsSync', () => true);
-      mock.method(fsSync, 'readFileSync', () => '{invalid json}');
-      process.env.ADMIN_USERNAME = 'charlie';
-
-      const result = utils.readInitConfig();
-      assert.strictEqual(result.adminUsername, 'charlie');
-      assert.strictEqual(consoleWarn.mock.calls.length, 1);
-      assert.strictEqual((consoleWarn.mock.calls[0].arguments[0] as string).includes('Failed to parse'), true);
-    });
-
     it('should return undefined port when DEFAULT_PORT is not a valid number', () => {
-      mock.method(fsSync, 'existsSync', () => false);
       process.env.DEFAULT_PORT = 'abc';
 
       const result = utils.readInitConfig();
@@ -2270,7 +2253,6 @@ describe('Service utils', () => {
     });
 
     it('should read credentials from Docker secret files when _FILE env vars are set', () => {
-      mock.method(fsSync, 'existsSync', () => false);
       mock.method(fsSync, 'readFileSync', (filePath: string) => {
         if (filePath === '/run/secrets/admin_pass') return 'dockersecret\n';
         throw new Error(`unexpected path: ${filePath}`);
@@ -2283,7 +2265,6 @@ describe('Service utils', () => {
 
     it('should fall back to the direct env var and warn when the secret file cannot be read', () => {
       const consoleWarn = mock.method(console, 'warn', () => undefined);
-      mock.method(fsSync, 'existsSync', () => false);
       mock.method(fsSync, 'readFileSync', (filePath: string) => {
         throw new Error(`ENOENT: no such file or directory, open '${filePath}'`);
       });
@@ -2295,24 +2276,6 @@ describe('Service utils', () => {
       assert.ok(
         consoleWarn.mock.calls.some(c => (c.arguments[0] as string).includes('Failed to read secret from /run/secrets/missing_username'))
       );
-    });
-
-    it('should ignore fields with wrong types in the init file', () => {
-      mock.method(fsSync, 'existsSync', () => true);
-      mock.method(
-        fsSync,
-        'readFileSync',
-        () => '{"engineName":99,"adminUsername":123,"adminPassword":null,"port":"not-a-number","https":"false"}'
-      );
-
-      const result = utils.readInitConfig();
-      assert.deepStrictEqual(result, {
-        engineName: undefined,
-        adminUsername: undefined,
-        adminPassword: undefined,
-        port: undefined,
-        https: undefined
-      });
     });
   });
 

@@ -79,6 +79,12 @@ very first start. On any later start (including after an update) they have no ef
 a configuration database and uses the values stored in it.
 :::
 
+:::tip Configuring more than the account
+To also create scan modes and connectors, or register to OIAnalytics, put an [init file](./init-file.mdx) in the data
+volume as `oibus.init.json` before the first start. The variables above are then not read: write these values in the
+file.
+:::
+
 :::caution Changing the exposed port
 `DEFAULT_PORT` only changes the port OIBus listens on **inside the container**. You still need to publish
 the same port on the host, e.g. `-p 8080:8080 -e DEFAULT_PORT=8080`, and it must be set on that very first
