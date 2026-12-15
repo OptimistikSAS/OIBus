@@ -1176,6 +1176,62 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
       assert.strictEqual(userRepository.findById('same-login-other-id')!.login, 'matched-by-id');
     });
 
+    it('renames kept users taking the login another kept user gives up', async () => {
+      const first = await createLocalUser('chain-a');
+      const second = await createLocalUser('chain-b');
+      giveTokenAndSession(first);
+      const envelope = cloneEnvelope();
+      // The first user takes the login of the second one, renamed after it in the file
+      envelope.config.users.push(toExportedUser(first, { login: 'chain-b' }), toExportedUser(second, { login: 'chain-c' }));
+
+      await service.importConfiguration(envelope, importerId());
+
+      assert.strictEqual(userRepository.findById(first.id)!.login, 'chain-b');
+      assert.strictEqual(userRepository.findById(second.id)!.login, 'chain-c');
+      assert.strictEqual(apiTokenRepository.findAllByUser(first.id).length, 1);
+    });
+
+    it('swaps the logins of two kept users', async () => {
+      const first = await createLocalUser('swap-a');
+      const second = await createLocalUser('swap-b');
+      giveTokenAndSession(first);
+      giveTokenAndSession(second);
+      const envelope = cloneEnvelope();
+      envelope.config.users.push(toExportedUser(first, { login: 'swap-b' }), toExportedUser(second, { login: 'swap-a' }));
+
+      await service.importConfiguration(envelope, importerId());
+
+      assert.strictEqual(userRepository.findById(first.id)!.login, 'swap-b');
+      assert.strictEqual(userRepository.findById(second.id)!.login, 'swap-a');
+      assert.strictEqual(apiTokenRepository.findAllByUser(first.id).length, 1);
+      assert.strictEqual(apiTokenRepository.findAllByUser(second.id).length, 1);
+    });
+
+    it('names the local id of a user kept under another id as the one who revoked a certificate', async () => {
+      const user = await createLocalUser('revoker');
+      const envelope = cloneEnvelope();
+      envelope.config.users.push({ ...toExportedUser(user), oIBusInternalId: 'revoker-in-another-oibus' });
+      const admin = envelope.config.users.find(entry => entry.oIBusInternalId === importerId())!;
+      envelope.config.users.push({ ...admin, oIBusInternalId: 'admin-in-another-oibus' });
+      const [revokedByUser, revokedByImporter] = envelope.config.certificates;
+      assert.ok(revokedByImporter, 'expected the fixture to include two certificates');
+      Object.assign(revokedByUser.settings, {
+        status: 'revoked',
+        revokedAt: '2026-06-01T00:00:00.000Z',
+        revokedBy: 'revoker-in-another-oibus'
+      });
+      Object.assign(revokedByImporter.settings, {
+        status: 'revoked',
+        revokedAt: '2026-06-01T00:00:00.000Z',
+        revokedBy: 'admin-in-another-oibus'
+      });
+
+      await service.importConfiguration(envelope, importerId());
+
+      assert.strictEqual(certificateRepository.findById(revokedByUser.oIBusInternalId)!.revokedBy, user.id);
+      assert.strictEqual(certificateRepository.findById(revokedByImporter.oIBusInternalId)!.revokedBy, importerId());
+    });
+
     it('does not update a kept user that did not change', async () => {
       const user = await createLocalUser('unchanged');
       const envelope = cloneEnvelope();
