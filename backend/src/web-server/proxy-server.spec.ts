@@ -176,6 +176,18 @@ describe('ProxyServer', () => {
     assert.strictEqual(proxyServer.served, null);
   });
 
+  it('should tell nothing of a server stopped before it listens', () => {
+    listen.mock.mockImplementation((_port: number, _callback: () => void) => webServer);
+    proxyServer.start({ ...baseProxySettings, username: 'user', password: 'pass' });
+    proxyServer.stop();
+    // the server listens once stopped
+    listen.mock.calls[0].arguments[1]();
+
+    assert.strictEqual(proxyServer.served, null);
+    assert.strictEqual(logger.info.mock.calls.length, 0);
+    assert.strictEqual(logger.warn.mock.calls.length, 0);
+  });
+
   it('should warn at start while it serves HTTP, or HTTPS with a self-signed certificate', () => {
     const credentials = { username: 'user', password: 'pass' };
     proxyServer.start({ ...baseProxySettings, ...credentials });

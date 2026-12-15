@@ -158,7 +158,7 @@ describe('HomeAttentionComponent', () => {
       );
     await expect
       .element(proxyServer.getByRole('link', { name: 'How to replace it' }))
-      .toHaveAttribute('href', '/documentation/docs/guide/engine/engine-settings#replacing-the-self-signed-certificate');
+      .toHaveAttribute('href', '/documentation/docs/guide/engine/engine-settings#proxy-server-https');
   });
 
   test('should ignore a security warning, which leaves the list', async () => {
