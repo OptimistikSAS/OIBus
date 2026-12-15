@@ -762,6 +762,14 @@ export default class ConfigImportService {
       );
     }
     imported.webServer.https = { ...https, enabled: false };
+    // Browsers keep Strict-Transport-Security per host name: only the users of this OIBus decide to send it from its own
+    if (imported.webServer.strictTransportSecurity && !local.webServer.strictTransportSecurity) {
+      warnings.push(
+        'Strict-Transport-Security was not enabled by the import: enable it in the engine web server settings once this OIBus ' +
+          'serves a certificate the browsers trust.'
+      );
+    }
+    imported.webServer.strictTransportSecurity = local.webServer.strictTransportSecurity;
 
     this.engineRepository!.update(
       toEngineSettingsCommand(

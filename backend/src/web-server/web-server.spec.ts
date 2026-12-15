@@ -766,6 +766,51 @@ describe('WebServer', () => {
       }
     });
 
+    it('should stop being sent once the web server restarts with a self-signed certificate', async () => {
+      const localPort = TEST_PORT + 51;
+      await useAuthorityCertificate();
+      const localServer = buildWebServer(localPort, HTTPS_SETTINGS, true);
+      try {
+        await localServer.init();
+        await new Promise(resolve => setTimeout(resolve, 50));
+        assert.equal(await getStrictTransportSecurity(`https://localhost:${localPort}/api/engine`), 'max-age=31536000');
+
+        const credentials = await buildSelfSignedCredentials();
+        oIBusService.getWebServerCredentials.mock.mockImplementation(() => credentials);
+        oIBusService.webServerChangeEvent.emit('updated', {
+          ...localServer.settings,
+          https: { enabled: true, certificateId: 'self-signed' }
+        });
+        await new Promise(resolve => setTimeout(resolve, 100));
+
+        assert.equal(await getStrictTransportSecurity(`https://localhost:${localPort}/api/engine`), undefined);
+      } finally {
+        await localServer.stop();
+      }
+    });
+
+    it('should warn when enabled without restarting while the web server serves a self-signed certificate', async () => {
+      const localPort = TEST_PORT + 52;
+      const credentials = await buildSelfSignedCredentials();
+      oIBusService.getWebServerCredentials.mock.mockImplementation(() => credentials);
+      const localServer = buildWebServer(localPort, HTTPS_SETTINGS);
+      try {
+        await localServer.init();
+        await new Promise(resolve => setTimeout(resolve, 50));
+        const warnings = loggerMock.warn.mock.calls.length;
+
+        oIBusService.webServerChangeEvent.emit('access-updated', { ...localServer.settings, strictTransportSecurity: true });
+
+        assert.deepStrictEqual(
+          loggerMock.warn.mock.calls.slice(warnings).map(call => call.arguments),
+          [['Strict-Transport-Security is not sent while the web server serves a self-signed certificate']]
+        );
+        assert.equal(await getStrictTransportSecurity(`https://localhost:${localPort}/api/engine`), undefined);
+      } finally {
+        await localServer.stop();
+      }
+    });
+
     it('should not be sent over HTTP', async () => {
       const localPort = TEST_PORT + 50;
       const localServer = buildWebServer(localPort, { enabled: false, certificateId: null }, true);

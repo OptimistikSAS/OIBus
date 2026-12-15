@@ -111,6 +111,20 @@ export class EngineDetailComponent {
   readonly revokedCertificates = computed(() => this.certificates().length - this.activeCertificates().length);
   /** The number of certificates in use which expire soon or have expired */
   readonly certificatesToRenew = computed(() => this.certificates().filter(needsRenewal).length);
+  /** The security warnings of the servers, reloaded with the settings: they tell what the web server serves */
+  private readonly securityWarnings = rxResource({
+    params: () => this.engineSettings(),
+    stream: () => orFallback(this.engineService.getSecurityWarnings(), [])
+  });
+  /**
+   * Whether the web server sends Strict-Transport-Security once enabled: only while it serves HTTPS with a certificate which
+   * is not self-signed (not while it falls back to HTTP either)
+   */
+  readonly strictTransportSecurity = computed((): 'sent' | 'not-sent' | null => {
+    if (!this.engineSettings()?.webServer.strictTransportSecurity) return null;
+    const warnings = this.securityWarnings.hasValue() ? this.securityWarnings.value() : [];
+    return warnings.some(({ warning }) => warning === 'web-server-self-signed' || warning === 'web-server-http') ? 'not-sent' : 'sent';
+  });
   /** The name of the certificate of the store the web server serves HTTPS with */
   readonly httpsCertificate = computed(() => this.certificateName(this.engineSettings()?.webServer.https));
   /** The name of the certificate of the store the proxy server serves HTTPS with */
