@@ -12,6 +12,7 @@ import {
   Query,
   Request,
   Route,
+  Security,
   SuccessResponse,
   Tags,
   UploadedFile
@@ -36,6 +37,7 @@ import { OIBusValidationError } from '../../model/types';
 import type SouthService from '../../service/south.service';
 import { toSouthConnectorDTO, toSouthConnectorItemDTO, toSouthConnectorListDTO, toSouthItemGroupDTO } from '../../service/south.service';
 import { itemToFlattenedCSV, toItemCsvColumns } from '../../service/utils';
+import { SECURITY_SCHEME } from '../authentication';
 import type { CustomExpressRequest } from '../express';
 
 /**
@@ -60,6 +62,7 @@ export class SouthConnectorController extends Controller {
    * @returns {Promise<Array<SouthConnectorListDTO>>} Array of south connector objects, with how many items they have
    */
   @Get('/')
+  @Security(SECURITY_SCHEME, ['read:config'])
   list(@Request() request: CustomExpressRequest): Array<SouthConnectorListDTO> {
     const southService = request.services.southService as SouthService;
     const southConnectors = southService.list();
@@ -72,6 +75,7 @@ export class SouthConnectorController extends Controller {
    * @returns {Promise<SouthConnectorDTO>} The south connector object
    */
   @Get('/{southId}')
+  @Security(SECURITY_SCHEME, ['read:config'])
   findById(@Path() southId: string, @Request() request: CustomExpressRequest): SouthConnectorDTO {
     const southService = request.services.southService as SouthService;
     return toSouthConnectorDTO(
@@ -87,6 +91,7 @@ export class SouthConnectorController extends Controller {
    * @returns {Promise<SouthConnectorDTO>} The created south connector
    */
   @Post('/')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(201, 'Created')
   async create(
     @Body() command: SouthConnectorCommandBodyDTO,
@@ -107,6 +112,7 @@ export class SouthConnectorController extends Controller {
    * @summary Update south connector
    */
   @Put('/{southId}')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(204, 'No Content')
   async update(
     @Path() southId: string,
@@ -123,6 +129,7 @@ export class SouthConnectorController extends Controller {
    * @summary Delete south connector
    */
   @Delete('/{southId}')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(204, 'No Content')
   async delete(@Path() southId: string, @Request() request: CustomExpressRequest): Promise<void> {
     const southService = request.services.southService as SouthService;
@@ -134,6 +141,7 @@ export class SouthConnectorController extends Controller {
    * @summary Start south connector
    */
   @Post('/{southId}/start')
+  @Security(SECURITY_SCHEME, ['operate:oibus'])
   @SuccessResponse(204, 'No Content')
   async start(@Path() southId: string, @Request() request: CustomExpressRequest): Promise<void> {
     const southService = request.services.southService as SouthService;
@@ -145,6 +153,7 @@ export class SouthConnectorController extends Controller {
    * @summary Stop south connector
    */
   @Post('/{southId}/stop')
+  @Security(SECURITY_SCHEME, ['operate:oibus'])
   @SuccessResponse(204, 'No Content')
   async stop(@Path() southId: string, @Request() request: CustomExpressRequest): Promise<void> {
     const southService = request.services.southService as SouthService;
@@ -157,19 +166,9 @@ export class SouthConnectorController extends Controller {
    * @returns {SouthConnectorMetrics} The south connector metrics
    */
   @Get('/{southId}/metrics')
+  @Security(SECURITY_SCHEME, ['read:metrics'])
   getMetrics(@Path() southId: string, @Request() request: CustomExpressRequest): SouthConnectorMetrics {
     return request.services.southService.getSouthMetric(southId);
-  }
-
-  /**
-   * Resets all metrics for a south connector
-   * @summary Reset south connector metrics
-   */
-  @Post('/{southId}/metrics/reset')
-  @SuccessResponse(204, 'No Content')
-  async resetSouthMetrics(@Path() southId: string, @Request() request: CustomExpressRequest): Promise<void> {
-    const oIBusService = request.services.oIBusService;
-    await oIBusService.resetSouthMetrics(southId);
   }
 
   /**
@@ -178,6 +177,7 @@ export class SouthConnectorController extends Controller {
    * @returns {Promise<Array<SouthConnectorItemDTO>>} Array of south connector item objects
    */
   @Get('/{southId}/items/list')
+  @Security(SECURITY_SCHEME, ['read:config'])
   listItems(@Path() southId: string, @Request() request: CustomExpressRequest): Array<SouthConnectorItemDTO> {
     const southService = request.services.southService as SouthService;
     const southConnector = southService.findById(southId);
@@ -194,6 +194,7 @@ export class SouthConnectorController extends Controller {
    * @returns {Promise<Page<SouthConnectorItemDTO>>} Paginated list of items
    */
   @Get('/{southId}/items/search')
+  @Security(SECURITY_SCHEME, ['read:config'])
   async searchItems(
     @Path() southId: string,
     @Query() name: string | undefined,
@@ -229,6 +230,7 @@ export class SouthConnectorController extends Controller {
    * @returns {Promise<SouthConnectorItemDTO>} The south connector item
    */
   @Get('/{southId}/items/{itemId}')
+  @Security(SECURITY_SCHEME, ['read:config'])
   findItemById(@Path() southId: string, @Path() itemId: string, @Request() request: CustomExpressRequest): SouthConnectorItemDTO {
     const southService = request.services.southService as SouthService;
     const southConnector = southService.findById(southId);
@@ -242,6 +244,7 @@ export class SouthConnectorController extends Controller {
    * @returns {Promise<SouthItemLastValueResponse>} The item's own last cached value, plus the group's last value when grouped
    */
   @Get('/{southId}/items/{itemId}/last-value')
+  @Security(SECURITY_SCHEME, ['read:data'])
   getItemLastValue(@Path() southId: string, @Path() itemId: string, @Request() request: CustomExpressRequest): SouthItemLastValueResponse {
     const southService = request.services.southService as SouthService;
     return southService.getItemLastValue(southId, itemId);
@@ -253,6 +256,7 @@ export class SouthConnectorController extends Controller {
    * @returns {Promise<SouthConnectorItemDTO>} The created item
    */
   @Post('/{southId}/items')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(201, 'Created')
   async createItem(
     @Path() southId: string,
@@ -270,6 +274,7 @@ export class SouthConnectorController extends Controller {
    * @summary Update south connector item
    */
   @Put('/{southId}/items/{itemId}')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(204, 'No Content')
   async updateItem(
     @Path() southId: string,
@@ -286,6 +291,7 @@ export class SouthConnectorController extends Controller {
    * @summary Enable south connector item
    */
   @Post('/{southId}/items/{itemId}/enable')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(204, 'No Content')
   async enableItem(@Path() southId: string, @Path() itemId: string, @Request() request: CustomExpressRequest): Promise<void> {
     const southService = request.services.southService as SouthService;
@@ -297,6 +303,7 @@ export class SouthConnectorController extends Controller {
    * @summary Disable south connector item
    */
   @Post('/{southId}/items/{itemId}/disable')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(204, 'No Content')
   async disableItem(@Path() southId: string, @Path() itemId: string, @Request() request: CustomExpressRequest): Promise<void> {
     const southService = request.services.southService as SouthService;
@@ -308,6 +315,7 @@ export class SouthConnectorController extends Controller {
    * @summary Enable south connector items
    */
   @Post('/{southId}/items/enable')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(204, 'No Content')
   async enableItems(
     @Path() southId: string,
@@ -323,6 +331,7 @@ export class SouthConnectorController extends Controller {
    * @summary Disable south connector items
    */
   @Post('/{southId}/items/disable')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(204, 'No Content')
   async disableItems(
     @Path() southId: string,
@@ -338,6 +347,7 @@ export class SouthConnectorController extends Controller {
    * @summary Delete south item
    */
   @Delete('/{southId}/items/{itemId}')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(204, 'No Content')
   async deleteItem(@Path() southId: string, @Path() itemId: string, @Request() request: CustomExpressRequest): Promise<void> {
     const southService = request.services.southService as SouthService;
@@ -349,6 +359,7 @@ export class SouthConnectorController extends Controller {
    * @summary Delete south connector items
    */
   @Post('/{southId}/items/delete')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(204, 'No Content')
   async deleteItems(
     @Path() southId: string,
@@ -364,6 +375,7 @@ export class SouthConnectorController extends Controller {
    * @summary Delete all south connector items
    */
   @Delete('/{southId}/items')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(204, 'No Content')
   async deleteAllItems(@Path() southId: string, @Request() request: CustomExpressRequest): Promise<void> {
     const southService = request.services.southService as SouthService;
@@ -377,6 +389,7 @@ export class SouthConnectorController extends Controller {
    * @responseHeader Content-Disposition attachment; filename=items.csv
    */
   @Post('/{southId}/items/export')
+  @Security(SECURITY_SCHEME, ['read:config'])
   exportItems(@Path() southId: string, @Body() command: SouthCsvDelimiterRequest, @Request() request: CustomExpressRequest): void {
     const southService = request.services.southService as SouthService;
     const southConnector = southService.findById(southId);
@@ -400,6 +413,7 @@ export class SouthConnectorController extends Controller {
    * @summary Import items from CSV
    */
   @Post('/{southId}/items/import')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(204, 'No Content')
   async importItems(
     @Path() southId: string,
@@ -430,6 +444,7 @@ export class SouthConnectorController extends Controller {
    * @returns {Promise<Array<SouthItemGroupDTO>>} Array of group objects
    */
   @Get('/{southId}/groups')
+  @Security(SECURITY_SCHEME, ['read:config'])
   listGroups(@Path() southId: string, @Request() request: CustomExpressRequest): Array<SouthItemGroupDTO> {
     const southService = request.services.southService as SouthService;
     return southService.getGroups(southId).map(group => toSouthItemGroupDTO(group, id => request.services.userService.getUserInfo(id)));
@@ -441,6 +456,7 @@ export class SouthConnectorController extends Controller {
    * @returns {Promise<SouthItemGroupDTO>} The group object
    */
   @Get('/{southId}/groups/{groupId}')
+  @Security(SECURITY_SCHEME, ['read:config'])
   getGroup(@Path() southId: string, @Path() groupId: string, @Request() request: CustomExpressRequest): SouthItemGroupDTO {
     const southService = request.services.southService as SouthService;
     return toSouthItemGroupDTO(southService.getGroup(southId, groupId), id => request.services.userService.getUserInfo(id));
@@ -452,6 +468,7 @@ export class SouthConnectorController extends Controller {
    * @returns {Promise<SouthItemGroupDTO>} The created group
    */
   @Post('/{southId}/groups')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(201, 'Created')
   createGroup(
     @Path() southId: string,
@@ -469,6 +486,7 @@ export class SouthConnectorController extends Controller {
    * @summary Update south item group
    */
   @Put('/{southId}/groups/{groupId}')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(204, 'No Content')
   async updateGroup(
     @Path() southId: string,
@@ -485,6 +503,7 @@ export class SouthConnectorController extends Controller {
    * @summary Delete south item group
    */
   @Delete('/{southId}/groups/{groupId}')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(204, 'No Content')
   async deleteGroup(@Path() southId: string, @Path() groupId: string, @Request() request: CustomExpressRequest): Promise<void> {
     const southService = request.services.southService as SouthService;
@@ -496,6 +515,7 @@ export class SouthConnectorController extends Controller {
    * @summary Move items to group
    */
   @Post('/{southId}/items/move-to-group')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(204, 'No Content')
   async moveItemsToGroup(
     @Path() southId: string,

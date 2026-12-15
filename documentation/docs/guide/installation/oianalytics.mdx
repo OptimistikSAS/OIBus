@@ -75,25 +75,26 @@ the **Update registration settings** command), but it can never grant one: a per
 granted again from OIBus. The checkbox next to the name of a group grants or revokes all its permissions at once; it is
 partly checked when only some of them are granted.
 
-| Group              | Permission                  | Commands                                                                                                                                                                                       | Default |
-| ------------------ | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| Lifecycle          | **Update version**          | Upgrade version. Cannot be granted when OIBus is started with `--ignoreRemoteUpdate`.                                                                                                          | Granted |
-| Lifecycle          | **Operate**                 | Restart, start or stop the South and North connectors and the history queries.                                                                                                                 | Granted |
-| Configuration      | **Engine settings**         | Update the general, transformation, proxy and logger settings.                                                                                                                                 | Granted |
-| Configuration      | **Data flow**               | Create, update or delete the South and North connectors, the history queries (and their items), the scan modes and the certificates, import certificates, trust the identity of their servers. | Granted |
-| Configuration      | **Custom code**             | Create, update, delete or test custom transformers, which run code sent by OIAnalytics.                                                                                                        | Revoked |
-| Security           | **Manage access**           | Update the web server settings and their allowed addresses.                                                                                                                                    | Granted |
-| Security           | **Manage registration**     | Update registration settings.                                                                                                                                                                  | Granted |
-| Data and equipment | **Connect to data sources** | Test a connection (showing the identity of its server) or an item, test a transformer, open an interactive session to explore a data source.                                                   | Granted |
-| Data and equipment | **Manage cache**            | Search, retrieve, move or delete the cached content of the North connectors and history queries.                                                                                               | Granted |
-| Data and equipment | **Diagnostics**             | Memory dump, logs database.                                                                                                                                                                    | Revoked |
-| Data and equipment | **Setpoints**               | Setpoint.                                                                                                                                                                                      | Revoked |
+| Group              | Permission                  | Commands                                                                                                                                                           | Default |
+| ------------------ | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
+| Lifecycle          | **Update version**          | Upgrade version. Cannot be granted when OIBus is started with `--ignoreRemoteUpdate`.                                                                              | Granted |
+| Lifecycle          | **Operate**                 | Restart, start or stop the South and North connectors and the history queries.                                                                                     | Granted |
+| Configuration      | **Engine settings**         | Update the general, transformation, proxy and logger settings.                                                                                                     | Granted |
+| Configuration      | **Data flow**               | Create, update or delete the South and North connectors, the history queries (and their items) and the scan modes, trust the identity of their servers.            | Granted |
+| Configuration      | **Custom code**             | Create, update, delete or test custom transformers, which run code sent by OIAnalytics.                                                                            | Revoked |
+| Security           | **Manage access**           | Update the web server settings and their allowed addresses.                                                                                                        | Granted |
+| Security           | **Manage certificates**     | Create, import, update, delete, revoke or reinstate the certificates of the certificate store, which decide the servers OIBus trusts and the identity it presents. | Granted |
+| Security           | **Manage registration**     | Update registration settings.                                                                                                                                      | Granted |
+| Data and equipment | **Connect to data sources** | Test a connection (showing the identity of its server) or an item, test a transformer, open an interactive session to explore a data source.                       | Granted |
+| Data and equipment | **Manage cache**            | Search, retrieve, move or delete the cached content of the North connectors and history queries.                                                                   | Granted |
+| Data and equipment | **Diagnostics**             | Memory dump, logs database.                                                                                                                                        | Revoked |
+| Data and equipment | **Setpoints**               | Setpoint.                                                                                                                                                          | Revoked |
 
-**Import configuration** replaces the whole configuration: it requires every **Configuration** permission and
-**Manage access**.
+**Import configuration** replaces the whole configuration: it requires every **Configuration** permission, **Manage
+access** and **Manage certificates**.
 
-Trusting the identity of the [server of a connector](../advanced/oibus-security.md#server-identity) requires **Data flow**
-and **Connect to data sources**.
+Trusting the identity of the [server of a connector](../advanced/oibus-security.md#server-identity) adds it to the
+certificate store: it requires **Data flow**, **Manage certificates** and **Connect to data sources**.
 
 Revoking **Connect to data sources** closes the interactive sessions open on OIBus. When upgrading from OIBus 3, a
 permission is granted only if every former permission it gathers was, and **Diagnostics** is revoked.

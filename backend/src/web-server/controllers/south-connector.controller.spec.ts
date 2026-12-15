@@ -173,17 +173,6 @@ describe('SouthConnectorController', () => {
     assert.deepStrictEqual(southService.getSouthMetric.mock.calls[0].arguments, [southId]);
     assert.deepStrictEqual(result, testData.south.metrics);
   });
-
-  it('should reset south connector metrics', async () => {
-    const southId = testData.south.list[0].id;
-    oIBusService.resetSouthMetrics.mock.mockImplementation(async () => undefined);
-
-    await controller.resetSouthMetrics(southId, mockRequest as CustomExpressRequest);
-
-    assert.strictEqual(oIBusService.resetSouthMetrics.mock.calls.length, 1);
-    assert.deepStrictEqual(oIBusService.resetSouthMetrics.mock.calls[0].arguments[0], southId);
-  });
-
   it('should return a list of south connector items', async () => {
     const southId = testData.south.list[0].id;
     const mockItems = testData.south.list[0].items;

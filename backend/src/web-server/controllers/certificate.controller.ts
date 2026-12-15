@@ -12,6 +12,7 @@ import {
   Query,
   Request,
   Route,
+  Security,
   SuccessResponse,
   Tags,
   UploadedFile
@@ -32,6 +33,7 @@ import { OIBusValidationError } from '../../model/types';
 import type CertificateService from '../../service/certificate.service';
 import { toCertificateDTO } from '../../service/certificate.service';
 import { sanitizeFilename } from '../../service/utils';
+import { SECURITY_SCHEME } from '../authentication';
 import type { CustomExpressRequest } from '../express';
 
 @Route('/api/certificates')
@@ -48,6 +50,7 @@ export class CertificateController extends Controller {
    * @returns {Array<CertificateDTO>} Array of certificate objects
    */
   @Get('/')
+  @Security(SECURITY_SCHEME, ['read:config'])
   list(@Request() request: CustomExpressRequest): Array<CertificateDTO> {
     const certificateService: CertificateService = request.services.certificateService;
     const usages = certificateService.findAllUsages();
@@ -64,6 +67,7 @@ export class CertificateController extends Controller {
    * @returns {CertificateDTO} The certificate object
    */
   @Get('/{certificateId}')
+  @Security(SECURITY_SCHEME, ['read:config'])
   findById(@Path() certificateId: string, @Request() request: CustomExpressRequest): CertificateDTO {
     const certificateService: CertificateService = request.services.certificateService;
     return toCertificateDTO(
@@ -79,6 +83,7 @@ export class CertificateController extends Controller {
    * @returns {CertificateDTO} The created certificate
    */
   @Post('/')
+  @Security(SECURITY_SCHEME, ['write:certificates'])
   @SuccessResponse(201, 'Certificate created successfully')
   async create(@Body() command: CertificateCommandDTO, @Request() request: CustomExpressRequest): Promise<CertificateDTO> {
     const certificateService: CertificateService = request.services.certificateService;
@@ -101,6 +106,7 @@ export class CertificateController extends Controller {
    * @returns {CertificateDTO} The imported certificate
    */
   @Post('/import')
+  @Security(SECURITY_SCHEME, ['write:certificates'])
   @SuccessResponse(201, 'Certificate imported successfully')
   async import(
     @FormField() name: string,
@@ -164,6 +170,7 @@ export class CertificateController extends Controller {
    * @returns {CertificateDTO} The host key added
    */
   @Post('/ssh-host-keys')
+  @Security(SECURITY_SCHEME, ['write:certificates'])
   @SuccessResponse(201, 'SSH host key imported successfully')
   async importSshHostKey(@Body() command: SshHostKeyImportCommandDTO, @Request() request: CustomExpressRequest): Promise<CertificateDTO> {
     const certificateService: CertificateService = request.services.certificateService;
@@ -179,6 +186,7 @@ export class CertificateController extends Controller {
    * @summary Revoke certificate
    */
   @Post('/{certificateId}/revoke')
+  @Security(SECURITY_SCHEME, ['write:certificates'])
   @SuccessResponse(204, 'Certificate revoked successfully')
   async revoke(
     @Path() certificateId: string,
@@ -195,6 +203,7 @@ export class CertificateController extends Controller {
    * @summary Reinstate certificate
    */
   @Post('/{certificateId}/reinstate')
+  @Security(SECURITY_SCHEME, ['write:certificates'])
   @SuccessResponse(204, 'Certificate reinstated successfully')
   async reinstate(@Path() certificateId: string, @Request() request: CustomExpressRequest): Promise<void> {
     const certificateService: CertificateService = request.services.certificateService;
@@ -212,6 +221,7 @@ export class CertificateController extends Controller {
    * @responseHeader Content-Disposition attachment; filename=certificate.pem
    */
   @Get('/{certificateId}/export')
+  @Security(SECURITY_SCHEME, ['read:config'])
   @SuccessResponse(200, 'Certificate exported successfully')
   exportCertificate(
     @Path() certificateId: string,
@@ -236,6 +246,7 @@ export class CertificateController extends Controller {
    * @responseHeader Content-Disposition attachment; filename=private-key.pem
    */
   @Post('/{certificateId}/export/private-key')
+  @Security(SECURITY_SCHEME, ['write:certificates'])
   @SuccessResponse(200, 'Private key exported successfully')
   async exportPrivateKey(
     @Path() certificateId: string,
@@ -256,6 +267,7 @@ export class CertificateController extends Controller {
    * @param {CertificateCommandDTO} command.body.required - Updated certificate data
    */
   @Put('/{certificateId}')
+  @Security(SECURITY_SCHEME, ['write:certificates'])
   @SuccessResponse(204, 'Certificate updated successfully')
   async update(
     @Path() certificateId: string,
@@ -272,6 +284,7 @@ export class CertificateController extends Controller {
    * @param {string} certificateId.path.required - Certificate ID
    */
   @Delete('/{certificateId}')
+  @Security(SECURITY_SCHEME, ['write:certificates'])
   @SuccessResponse(204, 'Certificate deleted successfully')
   delete(@Path() certificateId: string, @Request() request: CustomExpressRequest): void {
     const certificateService: CertificateService = request.services.certificateService;

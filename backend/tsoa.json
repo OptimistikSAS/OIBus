@@ -59,12 +59,24 @@
       {
         "name": "Config Transfer",
         "description": "Endpoints for exporting and importing a full, secret-free snapshot of the OIBus configuration"
+      },
+      {
+        "name": "Metrics",
+        "description": "Endpoints for reading the history of the metrics of the engine, the connectors and the history queries"
       }
     ],
-    "servers": ["localhost:2223"]
+    "servers": ["localhost:2223"],
+    "securityDefinitions": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "An API token (`oibus_…`), created from the My account page of the web UI. Each endpoint lists the scopes the token must hold in `x-required-scopes`."
+      }
+    }
   },
   "routes": {
     "routesDir": "src/web-server",
-    "routesFile": "routes.ts"
+    "routesFile": "routes.ts",
+    "authenticationModule": "./src/web-server/authentication.ts"
   }
 }

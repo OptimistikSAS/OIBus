@@ -107,7 +107,7 @@ export class NorthConnectorService {
    * @param northId - the ID of the North connector to reset
    */
   resetMetrics(northId: string): Observable<void> {
-    return this.http.post<void>(`/api/north/${northId}/metrics/reset`, null);
+    return this.http.post<void>(`/internal/api/north/${northId}/metrics/reset`, null);
   }
 
   /**

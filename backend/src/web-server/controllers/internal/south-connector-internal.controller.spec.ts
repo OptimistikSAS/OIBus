@@ -817,4 +817,14 @@ describe('SouthConnectorInternalController', () => {
       controller.checkImportItems(southType, delimiter, 'false', itemsToImportFile, currentItemsFile, mockRequest as CustomExpressRequest)
     );
   });
+
+  it('should reset south connector metrics', async () => {
+    const southId = testData.south.list[0].id;
+    oIBusService.resetSouthMetrics.mock.mockImplementation(async () => undefined);
+
+    await controller.resetSouthMetrics(southId, mockRequest as CustomExpressRequest);
+
+    assert.strictEqual(oIBusService.resetSouthMetrics.mock.calls.length, 1);
+    assert.deepStrictEqual(oIBusService.resetSouthMetrics.mock.calls[0].arguments[0], southId);
+  });
 });

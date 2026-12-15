@@ -1,10 +1,11 @@
 import fs from 'node:fs/promises';
 
-import { Body, Controller, Post, Query, Request, Route, SuccessResponse, Tags, UploadedFile } from '@tsoa/runtime';
+import { Body, Controller, Post, Query, Request, Route, Security, SuccessResponse, Tags, UploadedFile } from '@tsoa/runtime';
 
 import type { OIBusFileContent } from '../../../shared/model/common/content.model';
 
 import { OIBusValidationError } from '../../model/types';
+import { SECURITY_SCHEME } from '../authentication';
 import type { CustomExpressRequest } from '../express';
 
 @Route('/api/content')
@@ -24,6 +25,7 @@ export class ContentController extends Controller {
    * @param dataSourceId An arbitrary identifier for the external source pushing the file. Used for tracing and logging.
    */
   @Post('/file')
+  @Security(SECURITY_SCHEME, ['push:content'])
   @SuccessResponse(204, 'No Content')
   async addFile(
     @Query() northId: string,
@@ -63,6 +65,7 @@ export class ContentController extends Controller {
    * @param dataSourceId An arbitrary identifier for the external source pushing the content. Used for tracing and logging.
    */
   @Post('/content')
+  @Security(SECURITY_SCHEME, ['push:content'])
   @SuccessResponse(204, 'No Content')
   async addContent(
     @Query() northId: string,

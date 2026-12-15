@@ -32,10 +32,28 @@ while (pending.length > 0) {
   }
 }
 
+// OpenAPI 3.0 lists scopes in the security requirements of the oauth2 and openIdConnect schemes only: the scopes the
+// endpoints declare for the bearer scheme (`@Security`) move to `x-required-scopes`, and are told in their description
+let secured = 0;
+for (const operations of Object.values(spec.paths)) {
+  for (const operation of Object.values(operations)) {
+    if (!operation?.security?.length) continue;
+    const scopes = [...new Set(operation.security.flatMap(requirement => Object.values(requirement).flat()))];
+    operation.security = operation.security.map(requirement => Object.fromEntries(Object.keys(requirement).map(name => [name, []])));
+    operation['x-required-scopes'] = scopes;
+    const requirement =
+      scopes.length === 0
+        ? 'Requires an API token, with any scope.'
+        : `Requires an API token with the ${scopes.map(scope => `\`${scope}\``).join(' and ')} scope${scopes.length > 1 ? 's' : ''}.`;
+    operation.description = operation.description ? `${operation.description}\n\n${requirement}` : requirement;
+    secured++;
+  }
+}
+
 const removed = Object.keys(schemas).filter(name => !reached.has(name));
 for (const name of removed) {
   delete schemas[name];
 }
 // tsoa writes the spec indented with tabs
 writeFileSync(SPEC, JSON.stringify(spec, null, '\t'));
-console.info(`openapi.json: ${removed.length} schemas of the internal API removed, ${reached.size} kept`);
+console.info(`openapi.json: ${removed.length} schemas of the internal API removed, ${reached.size} kept, ${secured} endpoints secured`);

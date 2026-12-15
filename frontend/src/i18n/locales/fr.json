@@ -3140,9 +3140,18 @@
       "system": "Celui du système"
     },
     "api-token-scopes": {
-      "read": "Lecture",
-      "configure": "Configuration",
-      "content": "Envoi de contenu"
+      "read:config": "Configuration",
+      "read:metrics": "Métriques",
+      "read:data": "Données",
+      "read:logs": "Logs",
+      "operate:oibus": "Piloter OIBus",
+      "write:data-flow": "Flux de données",
+      "write:custom-code": "Code personnalisé",
+      "write:engine": "Paramètres du moteur",
+      "write:access": "Accès",
+      "write:certificates": "Certificats",
+      "write:registration": "Enregistrement OIAnalytics",
+      "push:content": "Envoi de contenu"
     }
   },
   "history-query": {
@@ -3832,7 +3841,11 @@
           },
           "configureDataFlow": {
             "label": "Flux de données",
-            "description": "Créer, modifier et supprimer les connecteurs, requêtes d'historique, modes de scan et certificats, ce qui permet d'envoyer les données n'importe où ou d'arrêter leur collecte"
+            "description": "Créer, modifier et supprimer les connecteurs, requêtes d'historique et modes de scan, ce qui permet d'envoyer les données n'importe où ou d'arrêter leur collecte"
+          },
+          "manageCertificates": {
+            "label": "Gérer les certificats",
+            "description": "Créer, importer, modifier, révoquer et supprimer les certificats du magasin, qui décident des serveurs auxquels OIBus fait confiance et de l'identité qu'il présente"
           },
           "configureCustomCode": {
             "label": "Code personnalisé",
@@ -4392,10 +4405,32 @@
       "none": "Aucun jeton d'API",
       "name": "Nom",
       "scopes": "Périmètres",
+      "presets": "Préréglages :",
+      "preset-names": {
+        "read-only": "Lecture seule",
+        "monitoring": "Supervision",
+        "full-configuration": "Configuration complète",
+        "push-content": "Envoi de contenu"
+      },
+      "scope-groups": {
+        "read": "Lecture",
+        "operate": "Pilotage",
+        "write": "Configuration",
+        "push": "Envoi"
+      },
       "scope-descriptions": {
-        "read": "Lire la configuration, l'état et les logs (requêtes GET)",
-        "configure": "Modifier la configuration, les connecteurs et le moteur (autres requêtes)",
-        "content": "Envoyer des données aux connecteurs North (endpoints de contenu)"
+        "read:config": "Lire les connecteurs, requêtes d'historique, items, modes de scan, transformateurs, certificats, paramètres du moteur et l'enregistrement, et exporter la configuration",
+        "read:metrics": "Lire les métriques du moteur, des connecteurs et des requêtes d'historique, et leur historique",
+        "read:data": "Lire les dernières valeurs des items South, qui sont des données de procédé",
+        "read:logs": "Rechercher dans les logs",
+        "operate:oibus": "Démarrer et arrêter les connecteurs et les requêtes d'historique, et redémarrer OIBus",
+        "write:data-flow": "Créer, modifier et supprimer les connecteurs, requêtes d'historique, items et modes de scan",
+        "write:custom-code": "Créer, modifier et supprimer les transformateurs personnalisés, qui exécutent du code",
+        "write:engine": "Modifier les paramètres généraux, de transformation, du proxy et du logger du moteur",
+        "write:access": "Modifier les paramètres du serveur web, qui décident qui peut joindre OIBus",
+        "write:certificates": "Modifier le magasin de certificats et exporter les clés privées de ses certificats",
+        "write:registration": "Enregistrer OIBus auprès d'OIAnalytics, et modifier ou supprimer son enregistrement",
+        "push:content": "Envoyer des données aux connecteurs North (endpoints de contenu)"
       },
       "no-scope": "Sélectionnez au moins un périmètre",
       "expiry": "Expiration",

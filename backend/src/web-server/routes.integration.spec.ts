@@ -17,6 +17,7 @@ import type SouthService from '../service/south.service';
 import testData from '../tests/utils/test-data';
 import type { Mocked } from '../tests/utils/test-utils';
 import { createMock, createMockServices, mockModule } from '../tests/utils/test-utils';
+import type { CustomExpressRequest } from './express';
 import { createInjectServicesMiddleware } from './middlewares/services.middleware';
 import type * as Routes from './routes';
 import { createUploadMiddleware } from './upload';
@@ -112,9 +113,12 @@ describe('routes.ts integration (real RegisterRoutes over HTTP)', () => {
       )
     );
 
-    // Stands in for the auth middleware, for the controllers recording who made the change
+    // Stands in for the auth middleware, for the controllers recording who made the change: a session of the web UI,
+    // which the scopes of the endpoints do not limit
     app.use((req, _res, next) => {
-      (req as unknown as { user: { id: string; login: string } }).user = { id: 'userId', login: 'admin' };
+      const request = req as unknown as Pick<CustomExpressRequest, 'user' | 'apiTokenScopes'>;
+      request.user = { id: 'userId', login: 'admin' };
+      request.apiTokenScopes = null;
       next();
     });
     app.use(express.json({ limit: '20mb' }));

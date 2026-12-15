@@ -40,16 +40,13 @@ import type UserService from '../service/user.service';
 import type UserSessionService from '../service/user-session.service';
 import { AddressAllowList } from '../service/utils';
 import { isSelfSignedCertificate } from '../service/utils-certificate';
+import { MissingScopeError, NotAuthenticatedError, PUBLIC_PATHS } from './authentication';
 import AllowedAddressesMiddleware from './middlewares/allowed-addresses.middleware';
-import authMiddleware from './middlewares/auth.middleware';
+import authMiddleware, { AUTHENTICATION_REALM } from './middlewares/auth.middleware';
 import AuthenticationLimiter from './middlewares/authentication-limiter';
 import { createInjectServicesMiddleware } from './middlewares/services.middleware';
 import { RegisterRoutes } from './routes';
 import { createUploadMiddleware, fileTooLargeMessage, MEBIBYTE, rejectOversizedUpload, uploadLimitOf } from './upload';
-
-// Endpoints that never require authentication: liveness/status checks used by monitoring
-// tools and load balancers before any credentials could be presented.
-const PUBLIC_PATHS = ['/api/engine/status', '/api/status'];
 
 // The frontend build names its scripts, styles and fonts with a hash of their content (e.g. chunk-SWKI37E4.js): such a file
 // never changes, so the browser can keep it instead of revalidating it on each page load. The other files (index.html, which
@@ -336,6 +333,13 @@ export default class WebServer {
       if (err instanceof Error && 'type' in err && err.type === 'entity.too.large' && 'limit' in err) {
         // A JSON or text body larger than the limit of the body parsers
         return res.status(413).json({ message: `The request body is larger than the limit of ${err.limit} bytes` });
+      }
+      if (err instanceof NotAuthenticatedError) {
+        return res.set('WWW-Authenticate', `Bearer realm="${AUTHENTICATION_REALM}"`).status(401).json({ error: err.message, status: 401 });
+      }
+      if (err instanceof MissingScopeError) {
+        // An API token without a scope the endpoint requires (see expressAuthentication)
+        return res.status(403).json({ error: err.message, status: 403 });
       }
       if (err instanceof NotFoundError) {
         // Not Found Error trigger by OIBus at the service layer if an entity is not found

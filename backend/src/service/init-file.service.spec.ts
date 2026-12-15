@@ -39,6 +39,7 @@ const registration = {
     operate: true,
     configureEngine: true,
     configureDataFlow: true,
+    manageCertificates: true,
     configureCustomCode: false,
     manageAccess: true,
     manageRegistration: true,

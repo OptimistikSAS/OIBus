@@ -350,4 +350,14 @@ describe('NorthConnectorInternalController', () => {
     assert.strictEqual(oIBusService.updateCacheContent.mock.calls.length, 1);
     assert.deepStrictEqual(oIBusService.updateCacheContent.mock.calls[0].arguments, ['north', northId, {}]);
   });
+
+  it('should reset north connector metrics', async () => {
+    const northId = testData.north.list[0].id;
+    oIBusService.resetNorthMetrics.mock.mockImplementation(async () => undefined);
+
+    await controller.resetMetrics(northId, mockRequest as CustomExpressRequest);
+
+    assert.strictEqual(oIBusService.resetNorthMetrics.mock.calls.length, 1);
+    assert.deepStrictEqual(oIBusService.resetNorthMetrics.mock.calls[0].arguments[0], northId);
+  });
 });

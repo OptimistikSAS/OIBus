@@ -21,6 +21,14 @@ import {
   HistoryQueryItemCommandDTO,
   HistoryQueryLightDTO
 } from '@oibus/shared/api/history-query.model';
+import {
+  EngineMetricsPeriodDTO,
+  HistoryQueryMetricsPeriodDTO,
+  LogCountsPeriodDTO,
+  MetricsHistoryDTO,
+  NorthMetricsPeriodDTO,
+  SouthMetricsPeriodDTO
+} from '@oibus/shared/api/metrics-history.model';
 import { NorthConnectorCommandDTO, NorthConnectorDTO, NorthConnectorLightDTO } from '@oibus/shared/api/north-connector.model';
 import { ScanModeCommandDTO, ScanModeDTO } from '@oibus/shared/api/scan-mode.model';
 import { TrustedServerIdentityDTO } from '@oibus/shared/api/server-identity.model';
@@ -43,14 +51,6 @@ import {
 } from '@oibus/shared/domain/server-identity.model';
 import { ApiTokenDTO } from '@oibus/shared/internal/api-token.model';
 import { DataFlowLinkDTO, SecurityWarningDTO } from '@oibus/shared/internal/engine.model';
-import {
-  EngineMetricsPeriodDTO,
-  HistoryQueryMetricsPeriodDTO,
-  LogCountsPeriodDTO,
-  MetricsHistoryDTO,
-  NorthMetricsPeriodDTO,
-  SouthMetricsPeriodDTO
-} from '@oibus/shared/internal/metrics-history.model';
 import { ServerIdentityReviewDTO, ServerTrustStateDTO } from '@oibus/shared/internal/server-identity.model';
 import { UserDTO } from '@oibus/shared/internal/user.model';
 import { UserSessionDTO } from '@oibus/shared/internal/user-session.model';
@@ -2210,7 +2210,7 @@ const apiTokenList: Array<ApiTokenDTO> = [
     id: 'apiTokenId1',
     name: 'Export script',
     prefix: 'oibus_AbCdEf',
-    scopes: ['read'],
+    scopes: ['read:config'],
     expiresAt: '2027-03-01T00:00:00.000Z',
     lastUsedAt: '2026-12-08T10:00:00.000Z',
     lastUsedAddress: '192.168.1.10',
@@ -2220,7 +2220,7 @@ const apiTokenList: Array<ApiTokenDTO> = [
     id: 'apiTokenId2',
     name: 'Supervision push',
     prefix: 'oibus_GhIjKl',
-    scopes: ['read', 'configure', 'content'],
+    scopes: ['read:config', 'operate:oibus', 'push:content'],
     expiresAt: null,
     lastUsedAt: null,
     lastUsedAddress: null,
@@ -2586,6 +2586,7 @@ const registrationCompleted: RegistrationSettingsDTO = {
     operate: true,
     configureEngine: true,
     configureDataFlow: true,
+    manageCertificates: true,
     configureCustomCode: true,
     manageAccess: true,
     manageRegistration: true,
@@ -2614,6 +2615,7 @@ const registrationCommand: RegistrationSettingsCommandDTO = {
     operate: true,
     configureEngine: true,
     configureDataFlow: true,
+    manageCertificates: true,
     configureCustomCode: true,
     manageAccess: true,
     manageRegistration: true,

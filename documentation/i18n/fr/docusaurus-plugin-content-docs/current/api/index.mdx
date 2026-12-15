@@ -35,15 +35,27 @@ L'API n'accepte pas l'identifiant et le mot de passe d'un utilisateur (`Authoriz
 envoie est refusée avec `401`, comme une requête sans identifiants, et la réponse demande un jeton
 (`WWW-Authenticate: Bearer realm="OIBus"`).
 
-Les périmètres d'un jeton d'API décident des requêtes qu'il peut faire :
+Les périmètres d'un jeton d'API décident des requêtes qu'il peut faire. Chaque point d'accès indique les périmètres
+qu'il demande dans sa description et dans le champ `x-required-scopes` de la spécification OpenAPI ; un point d'accès
+qui en demande plusieurs les demande tous.
 
-| Périmètre   | Requêtes                                                                   |
-| ----------- | -------------------------------------------------------------------------- |
-| `read`      | Les requêtes `GET`, sauf les points d'accès de contenu                     |
-| `configure` | Les requêtes `POST`, `PUT` et `DELETE`, sauf les points d'accès de contenu |
-| `content`   | Les points d'accès de contenu (`/api/content`)                             |
+| Périmètre            | Requêtes                                                                                                                                                     |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `read:config`        | Lire la configuration : connecteurs, requêtes d'historique, items, modes de scan, transformateurs, certificats, paramètres du moteur, enregistrement, export |
+| `read:metrics`       | Lire les métriques (`/api/engine/metrics`, `/api/{south,north,history-queries}/{id}/metrics`) et leur historique (`/api/metrics-history`)                    |
+| `read:data`          | Lire la dernière valeur d'un item South                                                                                                                      |
+| `read:logs`          | Rechercher dans les logs (`/api/logs`)                                                                                                                       |
+| `operate:oibus`      | Démarrer et arrêter les connecteurs et les requêtes d'historique, redémarrer OIBus                                                                           |
+| `write:data-flow`    | Créer, modifier et supprimer les connecteurs, requêtes d'historique, items, groupes et modes de scan                                                         |
+| `write:custom-code`  | Créer, modifier et supprimer les transformateurs personnalisés (`/api/transformers`)                                                                         |
+| `write:engine`       | Modifier les paramètres généraux, de transformation, du proxy et du logger du moteur                                                                         |
+| `write:access`       | Modifier les paramètres du serveur web (`PUT /api/engine/web-server`). `PUT /api/engine` le demande avec `write:engine`                                      |
+| `write:certificates` | Modifier le magasin de certificats, exporter la clé privée d'un certificat                                                                                   |
+| `write:registration` | Enregistrer OIBus auprès d'OIAnalytics, modifier ou supprimer son enregistrement                                                                             |
+| `push:content`       | Les points d'accès de contenu (`/api/content`)                                                                                                               |
 
-Une requête pour laquelle le jeton n'a pas de périmètre est refusée avec `403`, et un jeton inconnu, révoqué ou expiré avec
+`GET /api/engine/info` accepte un jeton avec n'importe quel périmètre. Une requête pour laquelle le jeton n'a pas de
+périmètre est refusée avec `403`, qui nomme les périmètres manquants, et un jeton inconnu, révoqué ou expiré avec
 `401`. Les jetons d'API ne sont pas acceptés par l'API interne de l'interface web (`/internal/api`). Voir
 [Jetons d'API](../guide/advanced/oibus-security.md#api-tokens) pour savoir comment ils sont stockés et audités.
 

@@ -16,7 +16,7 @@ import testData from '../../tests/utils/test-data';
 import type { Mocked } from '../../tests/utils/test-utils';
 import { createMock } from '../../tests/utils/test-utils';
 import type { CustomExpressRequest } from '../express';
-import { authMiddleware, requiredScope } from './auth.middleware';
+import { authMiddleware } from './auth.middleware';
 import type AuthenticationLimiter from './authentication-limiter';
 
 const basicAuthHeader = (user: string, pass: string) => 'Basic ' + Buffer.from(`${user}:${pass}`).toString('base64');
@@ -210,6 +210,7 @@ describe('authMiddleware', () => {
       assert.strictEqual(mockNext.mock.calls.length, 1);
       assert.deepStrictEqual(req.user, { id: 'u1', login: 'alice' });
       assert.strictEqual(req.sessionId, 'session1');
+      assert.strictEqual(req.apiTokenScopes, null);
       assert.strictEqual(userService.verifyPassword.mock.calls.length, 0);
     });
 
@@ -308,7 +309,7 @@ describe('authMiddleware', () => {
       name: 'script',
       userId: FAKE_USER.id,
       prefix: 'oibus_secret',
-      scopes: ['read'],
+      scopes: ['read:config'],
       expiresAt: null,
       lastUsedAt: null,
       lastUsedAddress: null,
@@ -335,6 +336,7 @@ describe('authMiddleware', () => {
       assert.strictEqual(mockNext.mock.calls.length, 1);
       assert.deepStrictEqual(req.user, { id: 'u1', login: 'alice' });
       assert.strictEqual(req.sessionId, null);
+      assert.deepStrictEqual(req.apiTokenScopes, ['read:config']);
       assert.strictEqual(auditedToken, 'script');
       assert.strictEqual(currentApiTokenName(FAKE_USER.id), null);
       assert.strictEqual(userService.verifyPassword.mock.calls.length, 0);
@@ -362,15 +364,11 @@ describe('authMiddleware', () => {
       });
     });
 
-    it('should refuse a request out of the scopes of the token', async () => {
-      const { res } = await run('/api/scan-modes', { authorization }, undefined, {}, 'POST');
+    it('should leave the scopes of the endpoint to be checked by its route', async () => {
+      const { req } = await run('/api/scan-modes', { authorization }, undefined, {}, 'POST');
 
-      assert.strictEqual(mockNext.mock.calls.length, 0);
-      assert.strictEqual(res.status.mock.calls[0].arguments[0], 403);
-      assert.deepStrictEqual(res.json.mock.calls[0].arguments[0], {
-        error: 'The API token does not have the "configure" scope this request needs',
-        status: 403
-      });
+      assert.strictEqual(mockNext.mock.calls.length, 1);
+      assert.deepStrictEqual(req.apiTokenScopes, ['read:config']);
     });
 
     it('should refuse the token of a user who must change their password', async () => {
@@ -387,26 +385,6 @@ describe('authMiddleware', () => {
 
       assert.strictEqual(apiTokenService.authenticate.mock.calls.length, 0);
       assert.strictEqual(userSessionService.authenticate.mock.calls.length, 1);
-    });
-  });
-
-  describe('requiredScope()', () => {
-    it('should require the content scope on the content endpoints', () => {
-      assert.strictEqual(requiredScope('POST', '/api/content/file'), 'content');
-      assert.strictEqual(requiredScope('POST', '/api/content'), 'content');
-      assert.strictEqual(requiredScope('GET', '/api/content/anything'), 'content');
-    });
-
-    it('should require the read scope on the GET requests', () => {
-      assert.strictEqual(requiredScope('GET', '/api/south'), 'read');
-      assert.strictEqual(requiredScope('HEAD', '/api/south'), 'read');
-      assert.strictEqual(requiredScope('GET', '/api/contents'), 'read');
-    });
-
-    it('should require the configure scope on the other requests', () => {
-      for (const method of ['POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']) {
-        assert.strictEqual(requiredScope(method, '/api/south'), 'configure');
-      }
     });
   });
 });

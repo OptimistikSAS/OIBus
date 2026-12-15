@@ -29,14 +29,34 @@
       </div>
       <fieldset class="form-group" formGroupName="scopes">
         <legend class="form-label fs-6" translate="user-settings.api-tokens.scopes"></legend>
-        @for (scope of scopes; track scope) {
-          <div class="form-check">
-            <input [formControlName]="scope" type="checkbox" class="form-check-input" [id]="'api-token-scope-' + scope" />
-            <label class="form-check-label" [for]="'api-token-scope-' + scope">
-              {{ 'enums.api-token-scopes.' + scope | translate }}
-              <span class="form-text d-block mt-0">{{ 'user-settings.api-tokens.scope-descriptions.' + scope | translate }}</span>
-            </label>
+        <div
+          class="d-flex flex-wrap align-items-center gap-1 mb-2"
+          role="group"
+          [attr.aria-label]="'user-settings.api-tokens.presets' | translate"
+        >
+          <span class="form-text mt-0 me-1" translate="user-settings.api-tokens.presets"></span>
+          @for (preset of presets; track preset) {
+            <button
+              type="button"
+              class="btn btn-sm btn-outline-secondary"
+              (click)="applyPreset(preset)"
+              [translate]="'user-settings.api-tokens.preset-names.' + preset"
+            ></button>
+          }
+        </div>
+        @for (group of scopeGroups; track group.action) {
+          <div class="fw-semibold small text-body-secondary mt-2 mb-1">
+            {{ 'user-settings.api-tokens.scope-groups.' + group.action | translate }}
           </div>
+          @for (scope of group.scopes; track scope) {
+            <div class="form-check">
+              <input [formControlName]="scope" type="checkbox" class="form-check-input" [id]="'api-token-scope-' + scope" />
+              <label class="form-check-label" [for]="'api-token-scope-' + scope">
+                {{ 'enums.api-token-scopes.' + scope | translate }} <code class="small">{{ scope }}</code>
+                <span class="form-text d-block mt-0">{{ 'user-settings.api-tokens.scope-descriptions.' + scope | translate }}</span>
+              </label>
+            </div>
+          }
         }
         <val-errors [control]="form.controls.scopes">
           <ng-template valError="noScope">

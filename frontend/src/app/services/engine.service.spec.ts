@@ -325,7 +325,7 @@ describe('EngineService', () => {
   });
 
   test.each<Omit<HttpCase, 'method' | 'body'>>([
-    { name: 'engine metrics', call: s => s.getEngineMetrics(), url: '/internal/api/engine/metrics', response: testData.engine.metrics },
+    { name: 'engine metrics', call: s => s.getEngineMetrics(), url: '/api/engine/metrics', response: testData.engine.metrics },
     { name: 'home metrics', call: s => s.getHomeMetrics(), url: '/internal/api/engine/home-metrics', response: homeMetrics },
     {
       name: 'server identities to review',
