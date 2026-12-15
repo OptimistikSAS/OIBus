@@ -117,8 +117,8 @@ quelle :
   son utilisateur sont les mêmes. Sinon le mot de passe est effacé plutôt que réutilisé pour un autre serveur ou
   utilisateur, et un avertissement demande de le ressaisir dans les paramètres du moteur.
 - **Les utilisateurs sont rapprochés des utilisateurs locaux, pas recréés.** Un utilisateur du fichier qui correspond à
-  un utilisateur local, par ID interne ou à défaut par login, conserve son mot de passe, ses jetons d'API et ses
-  [sessions](../advanced/oibus-security.md#sessions) : seuls son login, son nom, son e-mail, sa langue, son fuseau horaire et son thème sont mis à jour. Un utilisateur local
+  un utilisateur local, par ID interne ou à défaut par login, conserve son mot de passe, ses
+  [jetons d'API](../advanced/oibus-security.md#api-tokens) et ses [sessions](../advanced/oibus-security.md#sessions) : seuls son login, son nom, son e-mail, sa langue, son fuseau horaire et son thème sont mis à jour. Un utilisateur local
   que le fichier ne décrit pas est supprimé, avec ses jetons d'API et ses sessions. Un utilisateur du fichier qui ne
   correspond à aucun utilisateur local est créé avec un mot de passe aléatoire, puisque les mots de passe ne sont jamais
   exportés, et doit faire réinitialiser son mot de passe avant de se connecter. Le compte qui lance l'import n'est
