@@ -46,6 +46,7 @@ import authMiddleware, { AUTHENTICATION_REALM } from './middlewares/auth.middlew
 import AuthenticationLimiter from './middlewares/authentication-limiter';
 import { createInjectServicesMiddleware } from './middlewares/services.middleware';
 import { RegisterRoutes } from './routes';
+import { SERVER_TLS_OPTIONS } from './server-tls';
 import { createUploadMiddleware, fileTooLargeMessage, MEBIBYTE, rejectOversizedUpload, uploadLimitOf } from './upload';
 
 // The frontend build names its scripts, styles and fonts with a hash of their content (e.g. chunk-SWKI37E4.js): such a file
@@ -501,7 +502,7 @@ export default class WebServer {
 
     const credentials = this.getHttpsCredentials();
     const protocol = credentials ? 'HTTPS' : 'HTTP';
-    const server = credentials ? Https.createServer(credentials, this.app) : Http.createServer(this.app);
+    const server = credentials ? Https.createServer({ ...credentials, ...SERVER_TLS_OPTIONS }, this.app) : Http.createServer(this.app);
     server.once('error', (error: Error) => {
       this.logger.error(`Could not start server on port ${this.port}: ${error.message}`);
     });

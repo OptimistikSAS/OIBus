@@ -19,6 +19,7 @@ import type { TlsProbeTarget, TlsTrust, TrustStore } from '../service/utils-tls'
 import { isCertificateError, TlsServerTrust } from '../service/utils-tls';
 import type { ProxyTarget } from './proxy-destinations';
 import { DestinationAllowList, LoopbackDestinationError, parseConnectTarget, parseHttpTarget, toGuardedLookup } from './proxy-destinations';
+import { SERVER_TLS_OPTIONS } from './server-tls';
 
 /** How much of the username of a client is logged */
 const MAX_LOGGED_USER_LENGTH = 64;
@@ -225,7 +226,7 @@ export default class ProxyServer {
       try {
         const credentials = this.getCredentials(httpsSettings);
         selfSigned = isSelfSignedCertificate(credentials.cert);
-        server = https.createServer(credentials);
+        server = https.createServer({ ...credentials, ...SERVER_TLS_OPTIONS });
       } catch (error: unknown) {
         // a client set up for HTTPS could not use a proxy server falling back to HTTP
         this._logger.error(`Proxy server not started: cannot serve HTTPS with its certificate: ${(error as Error).message}`);
