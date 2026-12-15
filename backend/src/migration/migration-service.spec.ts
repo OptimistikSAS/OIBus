@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import {
+  compareMigrationFilenames,
   migrateEntities,
   migrateLogs,
   migrateMetrics,
@@ -224,6 +225,32 @@ describe('migration-service', () => {
       const [migration] = await source.getMigrations();
 
       assert.strictEqual(source.getMigrationName(migration), migration.file);
+    });
+
+    it('orders migration filenames by their numbers', () => {
+      assert.deepStrictEqual(
+        [
+          'v3.9.10.ts',
+          'v3.9.2.ts',
+          'v3.10.0.ts',
+          'v3.9.9_1.ts',
+          'v3.9.0_10.ts',
+          'v3.9.0_2.ts',
+          'v3.9.0.ts',
+          'v3.9.0_1b.ts',
+          'v3.9.0_1a.ts'
+        ].sort(compareMigrationFilenames),
+        ['v3.9.0.ts', 'v3.9.0_1a.ts', 'v3.9.0_1b.ts', 'v3.9.0_2.ts', 'v3.9.0_10.ts', 'v3.9.2.ts', 'v3.9.9_1.ts', 'v3.9.10.ts', 'v3.10.0.ts']
+      );
+    });
+
+    it('runs the entity migrations in the order of their versions', async () => {
+      const source = specFilteredMigrationSource(path.resolve(__dirname, 'entity-migrations'));
+      const files = (await source.getMigrations()).map(migration => migration.file);
+
+      assert.deepStrictEqual(files, [...files].sort(compareMigrationFilenames));
+      assert.ok(files.indexOf('v3.3.7-add-oia-message.ts') < files.indexOf('v3.3.12-add-azure-blob-proxy.ts'));
+      assert.ok(files.indexOf('v3.7.9.ts') < files.indexOf('v3.7.11.ts'));
     });
 
     it('exposes getMigration returning the required migration module', async () => {
