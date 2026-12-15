@@ -307,6 +307,28 @@ Pour les environnements de production où l'interface est accédée à distance 
    à OIBus, et empêchez l'accès direct au port 2223 depuis l'extérieur de l'hôte.
 3. Pour un accès externe, privilégiez un **VPN** plutôt que d'exposer OIBus ou le reverse proxy à l'internet public.
 
+## Avertissements de sécurité {#security-warnings}
+
+OIBus avertit tant que l'un de ses serveurs laisse circuler en clair les identifiants et les données sur le réseau, ou
+présente un certificat dont aucune autorité de certification ne se porte garante :
+
+| Avertissement                                  | Cause                                                                                                                                | Correction                                                                          |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| Le serveur web sert en HTTP                    | HTTPS est désactivé (comme dans un OIBus mis à jour depuis une version antérieure à 4.0), ou son certificat ne peut plus être chargé | [Activer HTTPS](../engine/engine-settings.mdx#https)                                |
+| Le serveur web sert un certificat auto-signé   | Son certificat est auto-signé, comme celui qu'OIBus génère à son premier démarrage                                                   | [Le remplacer](../engine/engine-settings.mdx#replacing-the-self-signed-certificate) |
+| Le serveur proxy sert en HTTP                  | Le serveur proxy est activé sans HTTPS : ses clients envoient leurs identifiants en clair                                            | [Activer HTTPS](../engine/engine-settings.mdx#proxy-server-https)                   |
+| Le serveur proxy sert un certificat auto-signé | Ses clients ne peuvent pas valider le certificat sans lui faire explicitement confiance                                              | [Le remplacer](../engine/engine-settings.mdx#replacing-the-self-signed-certificate) |
+
+OIBus journalise chaque avertissement au démarrage de son serveur, et la liste **À traiter** de la page d'accueil le
+signale, avec un lien vers les paramètres et un vers la correction.
+
+Un utilisateur peut **Ignorer** un avertissement qui ne s'applique pas, comme l'avertissement HTTP d'un serveur web
+joint uniquement à travers un reverse proxy servant HTTPS. L'avertissement n'est masqué que pour cet utilisateur : les
+autres utilisateurs le voient toujours, et OIBus le journalise toujours. Un avertissement sur un certificat auto-signé
+n'est ignoré que pour ce certificat, et s'affiche à nouveau lorsqu'un autre certificat auto-signé est sélectionné. Les
+avertissements que l'utilisateur ignore restent listés sous la liste de la page d'accueil, derrière **Avertissements de
+sécurité ignorés**, où **Afficher à nouveau** en remet un dans la liste.
+
 ## Identité des serveurs {#server-identity}
 
 Avant d'envoyer le moindre identifiant, les connecteurs OPC UA® (avec le **Mode de sécurité** `Sign` ou

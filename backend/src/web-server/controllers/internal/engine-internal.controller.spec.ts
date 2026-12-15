@@ -74,14 +74,24 @@ describe('EngineInternalController', () => {
     assert.deepStrictEqual(result, homeMetrics);
   });
 
-  it('should return the certificate of the web server', () => {
-    const webServerCertificate = { selfSigned: true, certificateId: 'certificateId', certificateName: 'OIBus web server' };
-    oIBusService.getWebServerCertificate.mock.mockImplementation(() => webServerCertificate);
+  it('should return the security warnings of the engine for the user', () => {
+    const warnings = [
+      { warning: 'web-server-self-signed' as const, certificateId: 'certificateId', certificateName: 'OIBus web server', ignored: false }
+    ];
+    oIBusService.getSecurityWarnings.mock.mockImplementation(() => warnings);
 
-    const result = controller.getWebServerCertificate(mockRequest as CustomExpressRequest);
+    assert.deepStrictEqual(controller.getSecurityWarnings(mockRequest as CustomExpressRequest), warnings);
+    assert.deepStrictEqual(oIBusService.getSecurityWarnings.mock.calls[0].arguments, [mockRequest.user!.id]);
+  });
 
-    assert.strictEqual(oIBusService.getWebServerCertificate.mock.calls.length, 1);
-    assert.deepStrictEqual(result, webServerCertificate);
+  it('should ignore a security warning for the user, and show it again', () => {
+    const command = { warning: 'web-server-self-signed' as const, certificateId: 'certificateId' };
+
+    controller.ignoreSecurityWarning(command, mockRequest as CustomExpressRequest);
+    controller.restoreSecurityWarning(command, mockRequest as CustomExpressRequest);
+
+    assert.deepStrictEqual(oIBusService.ignoreSecurityWarning.mock.calls[0].arguments, [mockRequest.user!.id, command]);
+    assert.deepStrictEqual(userService.restoreWarning.mock.calls[0].arguments, [mockRequest.user!.id, command]);
   });
 
   it('should return the data flow', () => {

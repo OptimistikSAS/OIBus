@@ -3990,9 +3990,6 @@
       "certificate": "Certificat {{ name }}",
       "certificate-expiring": "expire le {{ date }}, utilisé par {{ users }} : renouvelez-le, ou sélectionnez-en un autre, avant que les connexions n'échouent",
       "certificate-expired": "a expiré le {{ date }}, toujours utilisé par {{ users }} : renouvelez-le, ou sélectionnez-en un autre",
-      "web-server": "Serveur web",
-      "web-server-self-signed": "sert HTTPS avec le certificat auto-signé {{ name }}, contre lequel les navigateurs mettent en garde : remplacez-le par un certificat émis par une autorité de certification qu'ils reconnaissent",
-      "web-server-self-signed-help": "Comment le remplacer",
       "south": "South {{ name }}",
       "north": "North {{ name }}",
       "history-query-south": "Requête d'historique {{ name }} (South)",
@@ -4058,6 +4055,21 @@
       "create-south": "Créer un connecteur South",
       "create-north": "Créer un connecteur North"
     }
+  },
+  "security-warnings": {
+    "web-server": "Serveur web",
+    "proxy-server": "Serveur proxy",
+    "web-server-http": "sert HTTP : les mots de passe, les jetons et les données circulent en clair sur le réseau. Activez HTTPS, sauf si un proxy inverse sert OIBus en HTTPS",
+    "web-server-self-signed": "sert HTTPS avec le certificat auto-signé {{ name }}, contre lequel les navigateurs mettent en garde : remplacez-le par un certificat émis par une autorité de certification qu'ils reconnaissent",
+    "proxy-server-http": "sert HTTP : ses clients envoient leurs identifiants en clair. Activez HTTPS",
+    "proxy-server-self-signed": "sert HTTPS avec le certificat auto-signé {{ name }}, que ses clients ne peuvent pas valider sans lui faire explicitement confiance : remplacez-le par un certificat émis par une autorité de certification qu'ils reconnaissent",
+    "help-http": "Comment l'activer",
+    "help-self-signed": "Comment le remplacer",
+    "ignore": "Ignorer",
+    "ignored": "L'avertissement vous est masqué, sous « Avertissements de sécurité ignorés »",
+    "ignored-title": "Avertissements de sécurité ignorés ({{ count }})",
+    "restore": "Afficher à nouveau",
+    "restored": "L'avertissement s'affiche à nouveau"
   },
   "common": {
     "resize-column": "Redimensionner la colonne",

@@ -7,6 +7,7 @@ const CONFIGURATION_WORKFLOWS_TABLE = 'configuration_workflows';
 const USERS_TABLE = 'users';
 const API_TOKENS_TABLE = 'api_tokens';
 const USER_SESSIONS_TABLE = 'user_sessions';
+const USER_IGNORED_WARNINGS_TABLE = 'user_ignored_warnings';
 const AUDIT_LOGS_TABLE = 'audit_logs';
 const SOUTH_CONNECTORS_TABLE = 'south_connectors';
 const NORTH_CONNECTORS_TABLE = 'north_connectors';
@@ -58,7 +59,8 @@ const GROUP_SCAN_MODE = `(SELECT g.scan_mode_id FROM ${GROUP_ITEMS_TABLE} gi JOI
  *
  * The mappings of the configuration workflows no longer map the flag either.
  *
- * The API tokens are introduced (see `addApiTokens`), and the sessions of the web UI are stored (see `addUserSessions`).
+ * The API tokens are introduced (see `addApiTokens`), the sessions of the web UI are stored (see `addUserSessions`), and so
+ * are the security warnings each user ignores (see `addUserIgnoredWarnings`).
  *
  * The OPC UA connectors and history queries using a security policy OIBus cannot connect with switch to Basic256Sha256
  * (see `replaceUnsupportedOPCUASecurityPolicies`).
@@ -91,6 +93,7 @@ export async function up(knex: Knex): Promise<void> {
 
   await addApiTokens(knex);
   await addUserSessions(knex);
+  await addUserIgnoredWarnings(knex);
   await replaceUnsupportedOPCUASecurityPolicies(knex);
   await addProxyAllowedDestinations(knex);
 }
@@ -189,6 +192,20 @@ export async function addUserSessions(knex: Knex): Promise<void> {
   });
 }
 
+/**
+ * The security warnings of the engine a user ignores, hidden from them in the web UI. A warning about a certificate is
+ * ignored for that certificate (`reference`, empty for a warning about no certificate): it shows again for another one.
+ */
+export async function addUserIgnoredWarnings(knex: Knex): Promise<void> {
+  await knex.schema.createTable(USER_IGNORED_WARNINGS_TABLE, table => {
+    table.string('user_id').notNullable().references('id').inTable(USERS_TABLE).onDelete('CASCADE');
+    table.string('warning').notNullable();
+    table.string('reference').notNullable().defaultTo('');
+    table.string('ignored_at').notNullable();
+    table.primary(['user_id', 'warning', 'reference']);
+  });
+}
+
 async function moveCachingSettingsToGroups(knex: Knex): Promise<void> {
   await knex.schema.alterTable(SOUTH_ITEM_GROUPS_TABLE, table => {
     table.string('threshold_type').nullable();
@@ -241,11 +258,12 @@ function mostCommonValue(values: Array<string | number | null>): string | number
 }
 
 /**
- * The destinations of the proxy server, the sessions and the API tokens are removed. Every item of a group syncs with it again. Their own settings, emptied, are not restored.
+ * The destinations of the proxy server, the warnings ignored, the sessions and the API tokens are removed. Every item of a group syncs with it again. Their own settings, emptied, are not restored.
  * The groups lose their caching settings but the caching strategy. The OPC UA security policies replaced are not
  * restored.
  */
 export async function down(knex: Knex): Promise<void> {
+  await knex.schema.dropTableIfExists(USER_IGNORED_WARNINGS_TABLE);
   await knex.schema.dropTableIfExists(USER_SESSIONS_TABLE);
   await knex.schema.alterTable(ENGINES_TABLE, table => {
     table.dropColumn('proxy_allowed_destinations');

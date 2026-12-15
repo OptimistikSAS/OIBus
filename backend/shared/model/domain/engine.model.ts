@@ -1123,3 +1123,18 @@ export interface OIBusConnectionTestResult {
    */
   serverIdentity?: PresentedServerIdentity;
 }
+
+/**
+ * The security warnings of the engine the web UI shows until a user fixes their cause or ignores them:
+ * - `web-server-http`: the web server serves HTTP, so passwords, tokens and data cross the network in clear
+ * - `web-server-self-signed`: the web server serves HTTPS with a self-signed certificate, which browsers can't validate
+ * - `proxy-server-http`: the proxy server serves HTTP, so its clients send their credentials in clear
+ * - `proxy-server-self-signed`: the proxy server serves HTTPS with a self-signed certificate, which its clients can't
+ *   validate unless they trust it explicitly
+ */
+export const SECURITY_WARNINGS = ['web-server-http', 'web-server-self-signed', 'proxy-server-http', 'proxy-server-self-signed'] as const;
+/**
+ * A security warning of the engine.
+ * @example "web-server-http"
+ */
+export type SecurityWarning = (typeof SECURITY_WARNINGS)[number];

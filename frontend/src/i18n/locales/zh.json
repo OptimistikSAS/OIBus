@@ -3990,9 +3990,6 @@
       "certificate": "证书 {{ name }}",
       "certificate-expiring": "将于 {{ date }} 过期，正被 {{ users }} 使用：请在连接失败前续期或选择其他证书",
       "certificate-expired": "已于 {{ date }} 过期，仍被 {{ users }} 使用：请续期或选择其他证书",
-      "web-server": "Web 服务器",
-      "web-server-self-signed": "使用自签名证书 {{ name }} 提供 HTTPS，浏览器会对此发出警告：请将其替换为由浏览器信任的证书颁发机构签发的证书",
-      "web-server-self-signed-help": "如何替换",
       "south": "South {{ name }}",
       "north": "North {{ name }}",
       "history-query-south": "历史查询 {{ name }}（South）",
@@ -4058,6 +4055,21 @@
       "create-south": "创建南向连接器",
       "create-north": "创建北向连接器"
     }
+  },
+  "security-warnings": {
+    "web-server": "Web 服务器",
+    "proxy-server": "代理服务器",
+    "web-server-http": "使用 HTTP 提供服务，密码、令牌和数据以明文在网络上传输：请启用 HTTPS，除非由反向代理通过 HTTPS 提供 OIBus",
+    "web-server-self-signed": "使用自签名证书 {{ name }} 提供 HTTPS，浏览器会对此发出警告：请将其替换为由浏览器信任的证书颁发机构签发的证书",
+    "proxy-server-http": "使用 HTTP 提供服务，其客户端以明文发送凭据：请启用 HTTPS",
+    "proxy-server-self-signed": "使用自签名证书 {{ name }} 提供 HTTPS，其客户端除非明确信任该证书，否则无法验证它：请将其替换为由客户端信任的证书颁发机构签发的证书",
+    "help-http": "如何启用",
+    "help-self-signed": "如何替换",
+    "ignore": "忽略",
+    "ignored": "该警告已对您隐藏，可在“已忽略的安全警告”下找到",
+    "ignored-title": "已忽略的安全警告（{{ count }}）",
+    "restore": "重新显示",
+    "restored": "该警告已重新显示"
   },
   "common": {
     "resize-column": "调整列宽",

@@ -153,6 +153,35 @@ describe('UserRepository', () => {
     ]);
   });
 
+  it('should ignore and restore security warnings per user, once per certificate, without auditing them', () => {
+    const userId = testData.users.list[0].id;
+    const otherUserId = testData.users.list[1].id;
+    repository.ignoreWarning(userId, 'web-server-http', null);
+    repository.ignoreWarning(userId, 'web-server-self-signed', 'cert1');
+    repository.ignoreWarning(userId, 'web-server-self-signed', 'cert1');
+
+    const ignored = repository.findIgnoredWarnings(userId);
+    assert.deepStrictEqual(
+      ignored.map(({ warning, certificateId }) => ({ warning, certificateId })),
+      [
+        { warning: 'web-server-http', certificateId: null },
+        { warning: 'web-server-self-signed', certificateId: 'cert1' }
+      ]
+    );
+    assert.match(ignored[0].ignoredAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+    assert.deepStrictEqual(repository.findIgnoredWarnings(otherUserId), []);
+
+    repository.restoreWarning(userId, 'web-server-self-signed', 'cert2');
+    repository.restoreWarning(userId, 'web-server-http', null);
+    assert.deepStrictEqual(
+      repository.findIgnoredWarnings(userId).map(({ warning, certificateId }) => ({ warning, certificateId })),
+      [{ warning: 'web-server-self-signed', certificateId: 'cert1' }]
+    );
+    repository.restoreWarning(userId, 'web-server-self-signed', 'cert1');
+    assert.deepStrictEqual(repository.findIgnoredWarnings(userId), []);
+    assert.deepStrictEqual(recorded(), []);
+  });
+
   it('should delete a user', () => {
     const before = repository.findById(testData.users.list[1].id);
     repository.delete(testData.users.list[1].id, 'deleterUser');

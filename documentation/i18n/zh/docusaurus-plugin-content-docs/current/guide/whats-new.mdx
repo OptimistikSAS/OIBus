@@ -57,8 +57,9 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
 
 ## 引擎与管理 {#engine-and-administration}
 
-- Web 服务器可以使用证书库中的证书提供 [**HTTPS**](./engine/engine-settings.mdx#https) 服务。只要其使用自签名证书，OIBus
-  就会在启动时记录警告，主页也会显示该问题，直到将其[替换](./engine/engine-settings.mdx#replacing-the-self-signed-certificate)为由浏览器信任的证书颁发机构签发的证书。
+- Web 服务器可以使用证书库中的证书提供 [**HTTPS**](./engine/engine-settings.mdx#https) 服务。
+- 只要 Web 服务器或代理服务器通过 HTTP 提供服务，或使用自签名证书提供 HTTPS，OIBus 就会发出警告：在服务器启动时记录到日志中，
+  并显示在主页上，每个用户都可以在主页上忽略与其无关的警告（请参阅[**安全警告**](./advanced/oibus-security.md#security-warnings)）。
 - 代理服务器同样可以提供 [**HTTPS**](./engine/engine-settings.mdx#proxy-server-https) 服务，并使用标准验证或证书存储中的
   受信任证书来验证通过 HTTPS 访问的[**上游代理**](./engine/engine-settings.mdx#forward-to-an-upstream-proxy)的证书，
   该证书可通过测试上游代理来添加。

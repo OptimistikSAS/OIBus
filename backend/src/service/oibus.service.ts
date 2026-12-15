@@ -29,6 +29,7 @@ import type {
   EngineMetrics,
   FileCacheContent,
   OIBusConnectionTestResult,
+  SecurityWarning,
   WebServerHttpsSettings
 } from '../../shared/model/domain/engine.model';
 import { usesTls } from '../../shared/model/domain/engine.model';
@@ -38,13 +39,14 @@ import type {
   DataFlowTransformerDTO,
   EngineMemoryDumpDTO,
   HomeMetrics,
-  WebServerCertificateDTO
+  SecurityWarningCommandDTO,
+  SecurityWarningDTO
 } from '../../shared/model/internal/engine.model';
 import type { ServerIdentityReviewDTO } from '../../shared/model/internal/server-identity.model';
 
 import type DataStreamEngine from '../engine/data-stream-engine';
 import type { CertificateKeyPair } from '../model/certificate.model';
-import type { EngineSettings } from '../model/engine.model';
+import type { EngineSettings, ServedProtocol } from '../model/engine.model';
 import type { ILogger } from '../model/logger.model';
 import type { SouthConnectorItemEntityLight } from '../model/south-connector.model';
 import type { SourceOriginSouth, Transformer } from '../model/transformer.model';
@@ -83,7 +85,7 @@ import type TransformerService from './transformer.service';
 import { applyTransformationSettings } from './transformer.service';
 import type UserService from './user.service';
 import { AddressAllowList, getOIBusInfo } from './utils';
-import { assertTlsCredentials, isSelfSignedCertificate } from './utils-certificate';
+import { assertTlsCredentials } from './utils-certificate';
 const HEALTH_SIGNAL_INTERVAL = 1_800_000; // 30 minutes
 // The pace the web UI reads them at: sampling faster only costs process.memoryUsage() calls and SQLite writes
 const UPDATE_ENGINE_METRICS_INTERVAL = 5000;
@@ -129,6 +131,7 @@ export default class OIBusService {
   private historyQueryService: HistoryQueryService;
   private transformerService: TransformerService;
   private userService: UserService;
+  private webServerServed: ServedProtocol | null = null;
   private engine: DataStreamEngine;
   private readonly ignoreIpFilters: boolean;
   private readonly ignoreRemoteUpdate: boolean;
@@ -365,12 +368,6 @@ export default class OIBusService {
   }
 
   getWebServerCredentials(https: WebServerHttpsSettings): { cert: string; key: string } {
-    const { cert, key } = this.loadWebServerCredentials(https);
-    return { cert, key };
-  }
-
-  /** The credentials of `getWebServerCredentials`, with the name of their certificate in the store */
-  private loadWebServerCredentials(https: WebServerHttpsSettings): { name: string; cert: string; key: string } {
     const keyPair = this.getStoreKeyPair(https.certificateId);
     if (!keyPair.privateKey) {
       throw new OIBusValidationError(`Certificate "${keyPair.name}" has no private key`);
@@ -378,7 +375,12 @@ export default class OIBusService {
     const cert = [keyPair.certificate, keyPair.certificateChain].filter(Boolean).join('\n');
     const key = keyPair.privateKey;
     assertTlsCredentials(cert, key);
-    return { name: keyPair.name, cert, key };
+    return { cert, key };
+  }
+
+  /** Records what the web server serves since it started listening (null once it stopped), for the security warnings */
+  recordWebServerServed(served: ServedProtocol | null): void {
+    this.webServerServed = served;
   }
 
   /**
@@ -716,25 +718,51 @@ export default class OIBusService {
   }
 
   /**
-   * The certificate of the store the web server serves HTTPS with, and whether it is self-signed: the web UI warns about it
-   * until it is replaced with a certificate issued by a certification authority the browsers trust. Loaded like the web
-   * server loads it when it (re)starts with the settings: when it can't be, the web server serves HTTP.
+   * The security warnings of the engine, each telling whether the user ignores it: the web server or the proxy server
+   * serving HTTP, or HTTPS with a self-signed certificate. Built from what each server serves since it started listening
+   * (the credentials it loaded then), not from the settings nor the store, which may have changed since: a server not
+   * listening has no warning.
    */
-  getWebServerCertificate(): WebServerCertificateDTO {
-    const https = this.getEngineSettings().webServer.https;
-    if (!https.enabled || !https.certificateId) {
-      return { selfSigned: false, certificateId: null, certificateName: null };
+  getSecurityWarnings(userId: string): Array<SecurityWarningDTO> {
+    const warnings = [
+      ...this.toSecurityWarnings(this.webServerServed, 'web-server-http', 'web-server-self-signed'),
+      ...this.toSecurityWarnings(this.proxyServer.served, 'proxy-server-http', 'proxy-server-self-signed')
+    ];
+    const ignored = this.userService.findIgnoredWarnings(userId);
+    return warnings.map(warning => ({
+      ...warning,
+      ignored: ignored.some(item => item.warning === warning.warning && item.certificateId === warning.certificateId)
+    }));
+  }
+
+  /**
+   * Hides a security warning from a user, for the certificate it is about
+   * @throws OIBusValidationError when the engine has no such warning
+   */
+  ignoreSecurityWarning(userId: string, command: SecurityWarningCommandDTO): void {
+    const current = this.getSecurityWarnings(userId).some(
+      warning => warning.warning === command.warning && warning.certificateId === command.certificateId
+    );
+    if (!current) {
+      throw new OIBusValidationError(`No security warning "${command.warning}" to ignore`);
     }
-    try {
-      const credentials = this.loadWebServerCredentials(https);
-      return {
-        selfSigned: isSelfSignedCertificate(credentials.cert),
-        certificateId: https.certificateId,
-        certificateName: credentials.name
-      };
-    } catch {
-      return { selfSigned: false, certificateId: null, certificateName: null };
+    this.userService.ignoreWarning(userId, command);
+  }
+
+  private toSecurityWarnings(
+    served: ServedProtocol | null,
+    http: SecurityWarning,
+    selfSigned: SecurityWarning
+  ): Array<Omit<SecurityWarningDTO, 'ignored'>> {
+    if (served?.protocol === 'http') {
+      return [{ warning: http, certificateId: null, certificateName: null }];
     }
+    if (served?.protocol === 'https' && served.selfSigned) {
+      // the certificate may have been deleted since the server loaded it
+      const certificateName = this.certificateService.findEntry(served.certificateId)?.name ?? served.certificateId;
+      return [{ warning: selfSigned, certificateId: served.certificateId, certificateName }];
+    }
+    return [];
   }
 
   /**

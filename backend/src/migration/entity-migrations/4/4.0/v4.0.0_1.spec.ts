@@ -405,4 +405,32 @@ describe('Entity migration v4.0.0_1', () => {
       assert.equal(await db.schema.hasTable('user_sessions'), false);
     });
   });
+  describe('User ignored warnings', () => {
+    beforeEach(async () => {
+      await db('users').insert({ id: 'user1', login: 'user1', password: 'hash', language: 'en', timezone: 'Europe/Paris' });
+    });
+
+    it('creates the warnings ignored, once per warning and reference, deleted with their user', async () => {
+      await up(db);
+      const ignored = (warning: string, reference = '') => ({
+        user_id: 'user1',
+        warning,
+        reference,
+        ignored_at: '2026-01-01T00:00:00Z'
+      });
+      await db('user_ignored_warnings').insert([ignored('web-server-http'), ignored('web-server-self-signed', 'cert1')]);
+
+      assert.deepEqual(await db('user_ignored_warnings').orderBy('warning').pluck('reference'), ['', 'cert1']);
+      await assert.rejects(db('user_ignored_warnings').insert(ignored('web-server-http')), /UNIQUE constraint failed/);
+      await db('users').where('id', 'user1').delete();
+      assert.deepEqual(await db('user_ignored_warnings').pluck('warning'), []);
+    });
+
+    it('drops the table on down', async () => {
+      await up(db);
+      await down(db);
+
+      assert.equal(await db.schema.hasTable('user_ignored_warnings'), false);
+    });
+  });
 });

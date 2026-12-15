@@ -2,14 +2,16 @@ import argon2 from 'argon2';
 import type { Database } from 'better-sqlite3';
 
 import type { Language, Page, Theme } from '../../../shared/model/common/types';
+import type { SecurityWarning } from '../../../shared/model/domain/engine.model';
 import type { UserSearchParam } from '../../../shared/model/domain/user.model';
 
-import type { User, UserCommand } from '../../model/user.model';
+import type { IgnoredWarning, User, UserCommand } from '../../model/user.model';
 import type AuditService from '../../service/audit.service';
 import { redactAuditSnapshots } from '../../service/audit.service';
 import { generateRandomId } from '../../service/utils';
 
 const USERS_TABLE = 'users';
+const USER_IGNORED_WARNINGS_TABLE = 'user_ignored_warnings';
 const PAGE_SIZE = 50;
 const USER_COLUMNS =
   'id, login, first_name, last_name, email, language, timezone, theme, must_change_password, created_by, updated_by, created_at, updated_at';
@@ -211,6 +213,34 @@ export default class UserRepository {
     if (before) {
       this.auditService.record('user', id, 'DELETE', this.toAuditableUser(before), null, deletedBy);
     }
+  }
+
+  /** The security warnings a user ignores, the first ignored first */
+  findIgnoredWarnings(userId: string): Array<IgnoredWarning> {
+    const query =
+      `SELECT warning, reference, ignored_at FROM ${USER_IGNORED_WARNINGS_TABLE} WHERE user_id = ? ` +
+      'ORDER BY ignored_at, warning, reference;';
+    return this.database
+      .prepare<[string], { warning: SecurityWarning; reference: string; ignored_at: string }>(query)
+      .all(userId)
+      .map(result => ({ warning: result.warning, certificateId: result.reference || null, ignoredAt: result.ignored_at }));
+  }
+
+  /**
+   * Hides a security warning from a user, for the certificate it is about. Not audited, like the other preferences of a
+   * user: ignoring a warning changes neither the configuration nor what OIBus does
+   */
+  ignoreWarning(userId: string, warning: SecurityWarning, certificateId: string | null): void {
+    const query =
+      `INSERT OR IGNORE INTO ${USER_IGNORED_WARNINGS_TABLE} (user_id, warning, reference, ignored_at) ` +
+      `VALUES (?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));`;
+    this.database.prepare(query).run(userId, warning, certificateId ?? '');
+  }
+
+  /** Shows again to a user a security warning they ignored */
+  restoreWarning(userId: string, warning: SecurityWarning, certificateId: string | null): void {
+    const query = `DELETE FROM ${USER_IGNORED_WARNINGS_TABLE} WHERE user_id = ? AND warning = ? AND reference = ?;`;
+    this.database.prepare(query).run(userId, warning, certificateId ?? '');
   }
 
   protected createDefault(login: string, password: string): void {

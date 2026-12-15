@@ -501,7 +501,16 @@ export default class WebServer {
     });
     server.listen(this.port, () => {
       this.logger.info(`OIBus web server started on ${this.port} (${protocol})`);
-      if (credentials && isSelfSignedCertificate(credentials.cert)) {
+      const selfSigned = credentials !== null && isSelfSignedCertificate(credentials.cert);
+      this.oIBusService.recordWebServerServed(
+        credentials ? { protocol: 'https', certificateId: this._settings.https.certificateId!, selfSigned } : { protocol: 'http' }
+      );
+      if (!credentials) {
+        this.logger.warn(
+          'The web server serves HTTP: passwords, tokens and data cross the network in clear. Enable HTTPS in the web server ' +
+            'settings, unless a reverse proxy serves OIBus over HTTPS'
+        );
+      } else if (selfSigned) {
         this.logger.warn(
           'The web server serves HTTPS with a self-signed certificate: browsers warn about it and cannot tell this OIBus from ' +
             'another server. Import a certificate issued by a certification authority your browsers trust, with its private ' +
@@ -529,6 +538,7 @@ export default class WebServer {
 
   async stop(): Promise<void> {
     if (!this.webServer) return;
+    this.oIBusService.recordWebServerServed(null);
 
     try {
       this.webServer.closeAllConnections();

@@ -18,7 +18,13 @@ import {
 } from '@oibus/shared/api/engine.model';
 import { ServerTrustCommandDTO } from '@oibus/shared/api/server-identity.model';
 import { EngineMetrics, OIBusConnectionTestResult } from '@oibus/shared/domain/engine.model';
-import { DataFlowLinkDTO, EngineMemoryDumpDTO, HomeMetrics, WebServerCertificateDTO } from '@oibus/shared/internal/engine.model';
+import {
+  DataFlowLinkDTO,
+  EngineMemoryDumpDTO,
+  HomeMetrics,
+  SecurityWarningCommandDTO,
+  SecurityWarningDTO
+} from '@oibus/shared/internal/engine.model';
 import { ServerIdentityReviewDTO, ServerTrustStateDTO } from '@oibus/shared/internal/server-identity.model';
 
 import { ignoreErrorUnlessStatusIs } from '../shared/error-interceptor.service';
@@ -123,13 +129,23 @@ export class EngineService {
   }
 
   /**
-   * Get the certificate the web server serves HTTPS with, and whether it is self-signed. Read in the background, so only an
-   * expired session is notified
+   * Get the security warnings of the engine, each telling whether the current user ignores it. Read in the background, so
+   * only an expired session is notified
    */
-  getWebServerCertificate(): Observable<WebServerCertificateDTO> {
-    return this.http.get<WebServerCertificateDTO>(`/internal/api/engine/web-server-certificate`, {
+  getSecurityWarnings(): Observable<Array<SecurityWarningDTO>> {
+    return this.http.get<Array<SecurityWarningDTO>>(`/internal/api/engine/security-warnings`, {
       context: ignoreErrorUnlessStatusIs(HttpStatusCode.Unauthorized)
     });
+  }
+
+  /** Hide a security warning from the current user, for the certificate it is about */
+  ignoreSecurityWarning(command: SecurityWarningCommandDTO): Observable<void> {
+    return this.http.post<void>(`/internal/api/engine/security-warnings/ignore`, command);
+  }
+
+  /** Show again to the current user a security warning they ignored */
+  restoreSecurityWarning(command: SecurityWarningCommandDTO): Observable<void> {
+    return this.http.post<void>(`/internal/api/engine/security-warnings/restore`, command);
   }
 
   restart(): Observable<void> {

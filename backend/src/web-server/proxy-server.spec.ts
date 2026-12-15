@@ -28,6 +28,12 @@ let logger: PinoLogger;
 mockModule(nodeRequire, '../service/logger/logger.service', { loggerService: { createChildLogger: () => logger }, default: class {} });
 mockModule(nodeRequire, 'argon2', argon2Exports);
 mockModule(nodeRequire, '../service/encryption.service', encryptionExports);
+// Tells whether the certificate served is self-signed
+const utilsCertificateExports = {
+  ...nodeRequire('../service/utils-certificate'),
+  isSelfSignedCertificate: mock.fn((_pem: string) => false)
+};
+mockModule(nodeRequire, '../service/utils-certificate', utilsCertificateExports);
 const {
   default: ProxyServer,
   testUpstreamProxyConnection,
@@ -94,6 +100,7 @@ describe('ProxyServer', () => {
 
   beforeEach(() => {
     getCredentials = mock.fn(() => ({ cert: 'cert', key: 'key' }));
+    utilsCertificateExports.isSelfSignedCertificate = mock.fn((_pem: string) => false);
     trustStore = createMock<TrustStore>({
       getRevocationList: () => ({ findRevoked: () => null })
     });
@@ -155,6 +162,48 @@ describe('ProxyServer', () => {
     assert.deepStrictEqual(logger.info.mock.calls[0].arguments, ['Start proxy server on port 9000 (HTTPS).']);
   });
 
+  it('should tell what it serves once it listens, and nothing once stopped', () => {
+    assert.strictEqual(proxyServer.served, null);
+    proxyServer.start({ ...baseProxySettings });
+    assert.deepStrictEqual(proxyServer.served, { protocol: 'http' });
+
+    mock.method(https, 'createServer', () => ({ listen }));
+    utilsCertificateExports.isSelfSignedCertificate.mock.mockImplementation(() => true);
+    proxyServer.start({ ...baseProxySettings, https: { enabled: true, certificateId: 'certificate-id' } });
+    assert.deepStrictEqual(proxyServer.served, { protocol: 'https', certificateId: 'certificate-id', selfSigned: true });
+
+    proxyServer.stop();
+    assert.strictEqual(proxyServer.served, null);
+  });
+
+  it('should warn at start while it serves HTTP, or HTTPS with a self-signed certificate', () => {
+    const credentials = { username: 'user', password: 'pass' };
+    proxyServer.start({ ...baseProxySettings, ...credentials });
+    assert.deepStrictEqual(
+      logger.warn.mock.calls.map(call => call.arguments),
+      [['The proxy server serves HTTP: its clients send their credentials in clear. Enable HTTPS in the proxy server settings']]
+    );
+
+    mock.method(https, 'createServer', () => ({ listen }));
+    logger.warn.mock.resetCalls();
+    proxyServer.start({ ...baseProxySettings, ...credentials, https: { enabled: true, certificateId: 'certificate-id' } });
+    assert.strictEqual(logger.warn.mock.calls.length, 0);
+
+    utilsCertificateExports.isSelfSignedCertificate.mock.mockImplementation(() => true);
+    proxyServer.start({ ...baseProxySettings, ...credentials, https: { enabled: true, certificateId: 'certificate-id' } });
+    assert.deepStrictEqual(utilsCertificateExports.isSelfSignedCertificate.mock.calls.at(-1)?.arguments, ['cert']);
+    assert.deepStrictEqual(
+      logger.warn.mock.calls.map(call => call.arguments),
+      [
+        [
+          'The proxy server serves HTTPS with a self-signed certificate: its clients cannot validate it unless they trust it ' +
+            'explicitly. Import a certificate issued by a certification authority they trust, with its private key, and select ' +
+            'it in the proxy server settings'
+        ]
+      ]
+    );
+  });
+
   it('should not start when its certificate cannot serve HTTPS', () => {
     const createHttpsServer = mock.method(https, 'createServer', () => ({ listen }));
     getCredentials.mock.mockImplementation(() => {
@@ -166,6 +215,7 @@ describe('ProxyServer', () => {
     assert.strictEqual(createHttpsServer.mock.calls.length, 0);
     assert.strictEqual(listen.mock.calls.length, 0);
     assert.strictEqual(proxyServer['webServer'], null);
+    assert.strictEqual(proxyServer.served, null);
     assert.deepStrictEqual(logger.error.mock.calls[0].arguments, [
       'Proxy server not started: cannot serve HTTPS with its certificate: Certificate "certificate-id" not found'
     ]);
@@ -1008,7 +1058,8 @@ describe('ProxyServer', () => {
     });
 
     it('should not warn at start when clients are authenticated', () => {
-      proxyServer.start({ ...withAuth });
+      mock.method(https, 'createServer', () => ({ listen }));
+      proxyServer.start({ ...withAuth, https: { enabled: true, certificateId: 'certificate-id' } });
 
       assert.strictEqual(logger.warn.mock.calls.length, 0);
     });

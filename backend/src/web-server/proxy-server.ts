@@ -10,10 +10,11 @@ import { isHttpsProxyUrl, isValidProxyUrl } from '../../shared/model/connector/p
 import type { WebServerHttpsSettings } from '../../shared/model/domain/engine.model';
 import type { ServerIdentity } from '../../shared/model/domain/server-identity.model';
 
-import type { EngineSettings } from '../model/engine.model';
+import type { EngineSettings, ServedProtocol } from '../model/engine.model';
 import { encryptionService } from '../service/encryption.service';
 import { loggerService } from '../service/logger/logger.service';
 import { AddressAllowList } from '../service/utils';
+import { isSelfSignedCertificate } from '../service/utils-certificate';
 import type { TlsProbeTarget, TlsTrust, TrustStore } from '../service/utils-tls';
 import { isCertificateError, TlsServerTrust } from '../service/utils-tls';
 import type { ProxyTarget } from './proxy-destinations';
@@ -165,6 +166,7 @@ export default class ProxyServer {
   private allowList = new AddressAllowList([]);
   private destinations = new DestinationAllowList([]);
   private settings: EngineSettings['proxyServer'] | null = null;
+  private _served: ServedProtocol | null = null;
 
   private readonly ignoreIpFilters: boolean;
   private readonly getCredentials: (https: WebServerHttpsSettings) => { cert: string; key: string };
@@ -202,6 +204,12 @@ export default class ProxyServer {
    */
   stop(): void {
     this.webServer?.close();
+    this._served = null;
+  }
+
+  /** What the proxy server serves since it started listening, null while it does not listen */
+  get served(): ServedProtocol | null {
+    return this._served;
   }
 
   /**
@@ -209,9 +217,12 @@ export default class ProxyServer {
    */
   private initWebServer(port: number, httpsSettings: WebServerHttpsSettings) {
     let server: http.Server;
+    let selfSigned = false;
     if (httpsSettings.enabled) {
       try {
-        server = https.createServer(this.getCredentials(httpsSettings));
+        const credentials = this.getCredentials(httpsSettings);
+        selfSigned = isSelfSignedCertificate(credentials.cert);
+        server = https.createServer(credentials);
       } catch (error: unknown) {
         // a client set up for HTTPS could not use a proxy server falling back to HTTP
         this._logger.error(`Proxy server not started: cannot serve HTTPS with its certificate: ${(error as Error).message}`);
@@ -223,6 +234,20 @@ export default class ProxyServer {
     const protocol = httpsSettings.enabled ? 'HTTPS' : 'HTTP';
     this.webServer = server.listen(port, () => {
       this._logger.info(`Start proxy server on port ${port} (${protocol}).`);
+      this._served = httpsSettings.enabled
+        ? { protocol: 'https', certificateId: httpsSettings.certificateId!, selfSigned }
+        : { protocol: 'http' };
+      if (!httpsSettings.enabled) {
+        this._logger.warn(
+          'The proxy server serves HTTP: its clients send their credentials in clear. Enable HTTPS in the proxy server settings'
+        );
+      } else if (selfSigned) {
+        this._logger.warn(
+          'The proxy server serves HTTPS with a self-signed certificate: its clients cannot validate it unless they trust it ' +
+            'explicitly. Import a certificate issued by a certification authority they trust, with its private key, and select ' +
+            'it in the proxy server settings'
+        );
+      }
     });
 
     this.webServer.on(
