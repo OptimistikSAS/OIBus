@@ -469,4 +469,15 @@ export class SouthConnectorInternalController extends Controller {
       }
     }
   }
+
+  /**
+   * Resets all metrics for a south connector
+   * @summary Reset south connector metrics
+   */
+  @Post('/{southId}/metrics/reset')
+  @SuccessResponse(204, 'No Content')
+  async resetSouthMetrics(@Path() southId: string, @Request() request: CustomExpressRequest): Promise<void> {
+    const oIBusService = request.services.oIBusService;
+    await oIBusService.resetSouthMetrics(southId);
+  }
 }

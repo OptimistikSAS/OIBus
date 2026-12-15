@@ -97,7 +97,7 @@ export class EngineService {
    * Get the current Engine metrics. Polled in the background, so only an expired session is notified
    */
   getEngineMetrics(): Observable<EngineMetrics> {
-    return this.http.get<EngineMetrics>(`/internal/api/engine/metrics`, {
+    return this.http.get<EngineMetrics>(`/api/engine/metrics`, {
       context: ignoreErrorUnlessStatusIs(HttpStatusCode.Unauthorized)
     });
   }

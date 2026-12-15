@@ -172,14 +172,26 @@ password of a user. Each user creates and revokes their own tokens from the **AP
 
 - **Acts as its user**, limited to its **scopes**, one or more of:
 
-  | Scope            | Allows                                                                                                                       |
-  | ---------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-  | **Read**         | The `GET` requests: reading the configuration, the status and the logs, exporting the configuration.                         |
-  | **Configure**    | The other requests (`POST`, `PUT`, `DELETE`): changing the configuration, the connectors and the engine.                     |
-  | **Push content** | The [content endpoints](../engine/engine-settings.mdx#content-endpoints) (`/api/content`), sending data to North connectors. |
+  | Group     | Scope                                               | Allows                                                                                                                                                 |
+  | --------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+  | Read      | **Configuration** (`read:config`)                   | Reading the connectors, history queries, items, scan modes, transformers, certificates, engine settings and registration, exporting the configuration. |
+  | Read      | **Metrics** (`read:metrics`)                        | Reading the metrics of the engine, the connectors and the history queries, and their history.                                                          |
+  | Read      | **Data** (`read:data`)                              | Reading the last values of the South items, which are process data.                                                                                    |
+  | Read      | **Logs** (`read:logs`)                              | Searching the logs.                                                                                                                                    |
+  | Operate   | **Operate OIBus** (`operate:oibus`)                 | Starting and stopping the connectors and the history queries, restarting OIBus.                                                                        |
+  | Configure | **Data flow** (`write:data-flow`)                   | Creating, updating and deleting the connectors, history queries, items and scan modes.                                                                 |
+  | Configure | **Custom code** (`write:custom-code`)               | Creating, updating and deleting the custom transformers, which run code.                                                                               |
+  | Configure | **Engine settings** (`write:engine`)                | Updating the general, transformation, proxy and logger settings of the engine.                                                                         |
+  | Configure | **Access** (`write:access`)                         | Updating the web server settings, which decide who can reach OIBus.                                                                                    |
+  | Configure | **Certificates** (`write:certificates`)             | Changing the certificate store, exporting the private keys of its certificates.                                                                        |
+  | Configure | **OIAnalytics registration** (`write:registration`) | Registering OIBus with OIAnalytics, updating or removing its registration.                                                                             |
+  | Push      | **Push content** (`push:content`)                   | The [content endpoints](../engine/engine-settings.mdx#content-endpoints) (`/api/content`), sending data to North connectors.                           |
 
-  A request outside the scopes of its token is refused with an HTTP 403 response. A North REST connector of another
-  OIBus sending data to this one only needs **Push content**.
+  Each endpoint of the [OIBus API](../../api/index.mdx) lists the scopes it requires, and a request outside the scopes of
+  its token is refused with an HTTP 403 response. The form offers presets for the usual tokens: **Read only**,
+  **Monitoring** (configuration, metrics and logs, and operating OIBus), **Full configuration** (every scope but
+  **Push content**) and **Push content**, which is all a North REST connector of another OIBus sending data to this one
+  needs. Importing a whole configuration and resetting the metrics are left to the web interface.
 
 - Is **only accepted on the public API**: the web interface and its internal API (`/internal/api`) refuse it, so a token
   can neither sign in, nor manage the users and their passwords, nor create other tokens.
@@ -355,7 +367,7 @@ data.
   identity is logged, and the store and the settings selecting its entries are kept when the configuration is
   [exported and imported](../engine/config-export-import.mdx).
 - **OIAnalytics**: OIAnalytics shows the identity of the server when it tests a connection, and trusts it only with the
-  [**Data flow** and **Connect to data sources** permissions](../installation/oianalytics.mdx#command-permissions).
+  [**Data flow**, **Manage certificates** and **Connect to data sources** permissions](../installation/oianalytics.mdx#command-permissions).
 
 ## Proxy {#proxy}
 

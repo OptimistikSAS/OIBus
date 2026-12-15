@@ -148,17 +148,6 @@ describe('NorthConnectorController', () => {
     assert.deepStrictEqual(northService.getNorthMetric.mock.calls[0].arguments, [northId]);
     assert.deepStrictEqual(result, testData.north.metrics);
   });
-
-  it('should reset north connector metrics', async () => {
-    const northId = testData.north.list[0].id;
-    oIBusService.resetNorthMetrics.mock.mockImplementation(async () => undefined);
-
-    await controller.resetMetrics(northId, mockRequest as CustomExpressRequest);
-
-    assert.strictEqual(oIBusService.resetNorthMetrics.mock.calls.length, 1);
-    assert.deepStrictEqual(oIBusService.resetNorthMetrics.mock.calls[0].arguments[0], northId);
-  });
-
   it('should add or edit a transformer', async () => {
     const northId = testData.north.list[0].id;
     const transformer: TransformerDTOWithOptions = {

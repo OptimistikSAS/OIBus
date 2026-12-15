@@ -120,13 +120,15 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   standard validation, or against a trusted certificate of the certificate store (a certification authority, or the
   certificate of the proxy itself).
 - The [**OIBus API**](../api/index.mdx) (`/api`) is the public API: it manages the connectors, history queries, items,
-  scan modes, transformers, certificates, engine settings and registration, imports and exports the configuration,
-  searches the logs and receives content. Its documented endpoints are kept compatible between versions. The web UI uses
+  scan modes, transformers, certificates, engine settings and registration, exports the configuration, reads the
+  metrics and their history, searches the logs and receives content. Its documented endpoints are kept compatible between versions. The web UI uses
   its own internal API (`/internal/api`), which is not documented and changes without notice: the users and their
   passwords are managed from the web UI only.
 - Scripts and integrations call the OIBus API with [**API tokens**](./advanced/oibus-security.md#api-tokens) instead of
-  the password of a user. Created from the **My account** page, a token acts as its user, limited to its scopes (read,
-  configure, push content), expires after the time chosen or never, and can be revoked at any time. Its secret is shown
+  the password of a user. Created from the **My account** page, a token acts as its user, limited to its scopes
+  (reading the configuration, the metrics, the data or the logs, operating OIBus, changing each part of the
+  configuration, pushing content), which each endpoint lists in the OpenAPI specification. It expires after the time
+  chosen or never, and can be revoked at any time. Its secret is shown
   once and stored hashed, its last use is recorded, and the audit trail shows the changes made with it. The API no
   longer accepts the login and the password of a user (HTTP Basic authentication): only the sign-in of the web UI does.
 - [**Sessions**](./advanced/oibus-security.md#sessions) of the web UI are stored by OIBus: logging out ends the session,
@@ -161,7 +163,7 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
 - From OIAnalytics, OIBus can also import a configuration or a certificate, start or stop a South or North connector, and
   upload its logs database or a memory dump.
 - The [**permissions granted to OIAnalytics**](./installation/oianalytics.mdx#command-permissions) are fewer and grouped
-  by what they put at risk (data flow, connection to the data sources, cache, diagnostics, setpoints…) instead of one
+  by what they put at risk (data flow, certificates, connection to the data sources, cache, diagnostics, setpoints…) instead of one
   per command. On upgrade, a permission is granted only if every former permission it gathers was.
 - A new installation runs OIBus under an [**account of its own**](./advanced/oibus-security.md#service-account): a
   system user per instance on Linux, a virtual account on Windows and a non-root user (65532) in Docker. On Linux and
@@ -323,7 +325,7 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   `PUT /api/north/{northId}`) the `maxQueuedContents` and `maxQueuedContentSize` of its `caching.throttling` settings.
   The endpoints serving only the web UI move to the internal API (`/internal/api`): the connector types and manifests,
   the connection, item and transformer tests, the exploration of the data sources, the server identities, the caches,
-  the engine metrics, the metrics history, the audit, the log suggestions, the OIAnalytics commands and the items
+  the reset of the metrics of the connectors, the audit, the log suggestions, the OIAnalytics commands and the items
   synchronisations, as well as the users (`/api/users`: their management, the password changes, the sign-in and the
   current user). A script calling one of them must use the [public API](../api/index.mdx) instead, authenticated with an
   [API token](./advanced/oibus-security.md#api-tokens).

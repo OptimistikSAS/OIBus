@@ -48,7 +48,13 @@ describe('Command permissions', () => {
       assert.ok(!toAllowedCommands(permissions(true, { connectToDataSources: false })).includes('test-transformer'));
     });
 
-    for (const permission of ['configureEngine', 'configureDataFlow', 'configureCustomCode', 'manageAccess'] as const) {
+    for (const permission of [
+      'configureEngine',
+      'configureDataFlow',
+      'manageCertificates',
+      'configureCustomCode',
+      'manageAccess'
+    ] as const) {
       it(`should not allow importing a configuration without ${permission}`, () => {
         assert.ok(!toAllowedCommands(permissions(true, { [permission]: false })).includes('import-configuration'));
       });
@@ -98,9 +104,9 @@ describe('Command permissions', () => {
     });
 
     it('should not allow a new command whose permission is only partly allowed', () => {
-      const stored = without('import-certificate');
+      const stored = without('update-south');
 
-      assert.deepStrictEqual(getAllowedNewCommands(stored, without('import-certificate', 'delete-south')), []);
+      assert.deepStrictEqual(getAllowedNewCommands(stored, without('update-south', 'delete-south')), []);
     });
 
     it('should not allow the commands of a new permission', () => {

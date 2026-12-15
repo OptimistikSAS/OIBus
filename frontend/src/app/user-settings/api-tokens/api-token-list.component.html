@@ -32,7 +32,9 @@
               </td>
               <td class="text-wrap">
                 @for (scope of token.scopes; track scope) {
-                  <span class="badge text-bg-secondary me-1">{{ 'enums.api-token-scopes.' + scope | translate }}</span>
+                  <span class="badge text-bg-secondary font-monospace me-1" [title]="'enums.api-token-scopes.' + scope | translate">{{
+                    scope
+                  }}</span>
                 }
               </td>
               <td class="text-wrap">

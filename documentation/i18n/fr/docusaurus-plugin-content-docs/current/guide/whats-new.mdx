@@ -127,8 +127,9 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   de rétention.
 - Les scripts et les intégrations appellent l'API OIBus avec des [**jetons d'API**](./advanced/oibus-security.md#api-tokens)
   au lieu du mot de passe d'un utilisateur. Créé depuis la page **Mon compte**, un jeton agit en tant que son
-  utilisateur, limité à ses périmètres (lecture, configuration, envoi de contenu), expire après la durée choisie ou jamais,
-  et peut être révoqué à tout moment. Son secret est affiché une seule fois et stocké haché, sa dernière utilisation est
+  utilisateur, limité à ses périmètres (lire la configuration, les métriques, les données ou les logs, piloter OIBus,
+  modifier chaque partie de la configuration, envoyer du contenu), que chaque point d'accès indique dans la
+  spécification OpenAPI. Il expire après la durée choisie ou jamais, et peut être révoqué à tout moment. Son secret est affiché une seule fois et stocké haché, sa dernière utilisation est
   enregistrée, et la piste d'audit affiche les modifications faites avec lui. L'API n'accepte plus l'identifiant et le
   mot de passe d'un utilisateur (authentification HTTP Basic) : seule la connexion à l'interface web les accepte.
 - Les [**sessions**](./advanced/oibus-security.md#sessions) de l'interface web sont enregistrées par OIBus : se
@@ -155,7 +156,7 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
 - Depuis OIAnalytics, OIBus peut aussi importer une configuration ou un certificat, démarrer ou arrêter un connecteur South
   ou North, et envoyer sa base de logs ou un dump mémoire.
 - Les [**permissions accordées à OIAnalytics**](./installation/oianalytics.mdx#command-permissions) sont moins nombreuses
-  et regroupées selon ce qu'elles mettent en jeu (flux de données, connexion aux sources de données, cache, diagnostic,
+  et regroupées selon ce qu'elles mettent en jeu (flux de données, certificats, connexion aux sources de données, cache, diagnostic,
   consignes…) au lieu d'une par commande. Lors de la mise à jour, une permission n'est accordée que si toutes les
   anciennes permissions qu'elle regroupe l'étaient.
 - Une nouvelle installation exécute OIBus sous un [**compte qui lui est propre**](./advanced/oibus-security.md#service-account) :

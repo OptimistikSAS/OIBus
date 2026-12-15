@@ -1,4 +1,4 @@
-import { Controller, Get, Query, Request, Route, Tags } from '@tsoa/runtime';
+import { Controller, Get, Query, Request, Route, Security, Tags } from '@tsoa/runtime';
 import { DateTime } from 'luxon';
 
 import type { LogDTO } from '../../../shared/model/api/logs.model';
@@ -6,6 +6,7 @@ import type { Instant, Page } from '../../../shared/model/common/types';
 import type { LogLevel, LogSearchParam, ScopeType } from '../../../shared/model/domain/logs.model';
 
 import { toLogDTO } from '../../service/log.service';
+import { SECURITY_SCHEME } from '../authentication';
 import type { CustomExpressRequest } from '../express';
 
 @Route('/api/logs')
@@ -29,6 +30,7 @@ export class LogController extends Controller {
    * @returns {Promise<Page<LogDTO>>} Paginated list of log entries
    */
   @Get('/')
+  @Security(SECURITY_SCHEME, ['read:logs'])
   async search(
     @Query() start: Instant | undefined,
     @Query() end: Instant | undefined,

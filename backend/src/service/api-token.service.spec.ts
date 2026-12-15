@@ -24,7 +24,7 @@ const token: ApiToken = {
   name: 'script',
   userId: user.id,
   prefix: 'oibus_secret',
-  scopes: ['read'],
+  scopes: ['read:config'],
   expiresAt: '2027-01-01T00:00:00.000Z',
   lastUsedAt: null,
   lastUsedAddress: null,
@@ -64,7 +64,11 @@ describe('ApiTokenService', () => {
   });
 
   describe('create()', () => {
-    const command: ApiTokenCommandDTO = { name: ' export ', scopes: ['content', 'read'], expiresAt: '2027-03-09T00:00:00+01:00' };
+    const command: ApiTokenCommandDTO = {
+      name: ' export ',
+      scopes: ['push:content', 'read:config'],
+      expiresAt: '2027-03-09T00:00:00+01:00'
+    };
 
     it('should create a token and give its secret, storing only its hash', async () => {
       const result = await service.create(command, user.id);
@@ -75,7 +79,7 @@ describe('ApiTokenService', () => {
       const [created, userId] = apiTokenRepository.create.mock.calls[0].arguments;
       assert.deepStrictEqual(created, {
         name: 'export',
-        scopes: ['read', 'content'],
+        scopes: ['read:config', 'push:content'],
         expiresAt: '2027-03-08T23:00:00.000Z',
         prefix: result.secret.slice(0, 12),
         secretHash: crypto.createHash('sha256').update(result.secret).digest('hex')
@@ -185,7 +189,7 @@ describe('ApiTokenService', () => {
       id: 'token1',
       name: 'script',
       prefix: 'oibus_secret',
-      scopes: ['read'],
+      scopes: ['read:config'],
       expiresAt: '2027-01-01T00:00:00.000Z',
       lastUsedAt: '2026-12-09T10:00:00.000Z',
       lastUsedAddress: '::1',

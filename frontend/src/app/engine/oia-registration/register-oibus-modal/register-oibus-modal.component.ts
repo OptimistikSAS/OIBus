@@ -44,7 +44,7 @@ export interface CommandPermissionGroup {
 export const COMMAND_PERMISSION_GROUPS: ReadonlyArray<CommandPermissionGroup> = [
   { key: 'lifecycle', permissions: ['updateVersion', 'operate'] },
   { key: 'configuration', permissions: ['configureEngine', 'configureDataFlow', 'configureCustomCode'] },
-  { key: 'security', permissions: ['manageAccess', 'manageRegistration'] },
+  { key: 'security', permissions: ['manageAccess', 'manageCertificates', 'manageRegistration'] },
   { key: 'data', permissions: ['connectToDataSources', 'manageCache', 'diagnostics', 'setpoint'] }
 ];
 
@@ -142,6 +142,7 @@ export class RegisterOibusModalComponent {
       operate: [true, Validators.required],
       configureEngine: [true, Validators.required],
       configureDataFlow: [true, Validators.required],
+      manageCertificates: [true, Validators.required],
       configureCustomCode: [false, Validators.required],
       manageAccess: [true, Validators.required],
       manageRegistration: [true, Validators.required],

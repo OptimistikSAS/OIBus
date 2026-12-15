@@ -197,4 +197,15 @@ export class NorthConnectorInternalController extends Controller {
     const engineService = request.services.oIBusService as OIBusService;
     await engineService.updateCacheContent('north', northId, updateCommand);
   }
+
+  /**
+   * Resets all metrics for a north connector
+   * @summary Reset north connector metrics
+   */
+  @Post('/{northId}/metrics/reset')
+  @SuccessResponse(204, 'No Content')
+  async resetMetrics(@Path() northId: string, @Request() request: CustomExpressRequest): Promise<void> {
+    const oIBusService = request.services.oIBusService as OIBusService;
+    await oIBusService.resetNorthMetrics(northId);
+  }
 }

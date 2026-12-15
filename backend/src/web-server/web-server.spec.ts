@@ -12,6 +12,7 @@ import type express from 'express';
 import Joi from 'joi';
 import multer from 'multer';
 
+import type { ApiTokenScope } from '../../shared/model/domain/api-token.model';
 import type { WebServerHttpsSettings } from '../../shared/model/domain/engine.model';
 
 import type { ApiToken } from '../model/api-token.model';
@@ -43,6 +44,7 @@ import { createTestCertificate } from '../tests/utils/certificate-utils';
 import testData from '../tests/utils/test-data';
 import type { Mocked } from '../tests/utils/test-utils';
 import { createMock, mockModule, reloadModule } from '../tests/utils/test-utils';
+import { expressAuthentication, NotAuthenticatedError, SECURITY_SCHEME } from './authentication';
 import type { CustomExpressRequest } from './express';
 import { MEBIBYTE } from './upload';
 import type WebServerClass from './web-server';
@@ -137,6 +139,11 @@ describe('WebServer', () => {
     // RegisterRoutes injects test error-throwing routes so the inline error handler can be tested via HTTP.
     mockModule(nodeRequire, './routes', {
       RegisterRoutes: (app: express.Express, opts: { multer: multer.Multer }) => {
+        // Checks the scopes of the endpoint first, as the routes tsoa generates do
+        const requireScopes =
+          (...scopes: Array<ApiTokenScope>): express.RequestHandler =>
+          (req, _res, next) =>
+            expressAuthentication(req, SECURITY_SCHEME, scopes).then(() => next(), next);
         // Stores its upload with the multer middleware given by the web server, and tells where
         app.post('/test-upload', opts.multer.single('file'), (req, res) => {
           res.json({ path: req.file!.path, originalname: req.file!.originalname });
@@ -148,11 +155,11 @@ describe('WebServer', () => {
         app.post('/api/content/content', (req, res) => {
           res.json({ length: (req.body as { content?: string } | undefined)?.content?.length ?? null });
         });
-        app.get('/api/test-secret', (_req, res) => {
+        app.get('/api/test-secret', requireScopes('read:config'), (_req, res) => {
           res.json({ secret: true });
         });
         // Tells the API token the changes of the request are audited with, once its upload is stored
-        app.post('/api/test-token-context', opts.multer.single('file'), (req, res) => {
+        app.post('/api/test-token-context', requireScopes('write:data-flow'), opts.multer.single('file'), (req, res) => {
           res.json({ apiTokenName: currentApiTokenName((req as CustomExpressRequest).user.id) });
         });
         app.get('/test-multer-file-size', (_req, _res, next) => next(new multer.MulterError('LIMIT_FILE_SIZE', 'file')));
@@ -164,6 +171,7 @@ describe('WebServer', () => {
         app.get('/test-joi-validation', (_req, _res, next) => next(Joi.object({ nodeId: Joi.string() }).validate({ nodeId: 3 }).error));
         app.get('/test-validate-error', (_req, _res, next) => next(new ValidateError({ f: { message: 'b', value: 'x' } }, 'v')));
         app.get('/test-generic-error', (_req, _res, next) => next(new Error('generic')));
+        app.get('/test-not-authenticated', (_req, _res, next) => next(new NotAuthenticatedError()));
         app.get('/test-config-import-error', (_req, _res, next) =>
           next(new ConfigImportError('import failed', [{ scope: 'south', entityId: 'id1', message: 'bad' }]))
         );
@@ -273,7 +281,7 @@ describe('WebServer', () => {
       name: 'script',
       userId: user.id,
       prefix: 'oibus_secret',
-      scopes: ['read'],
+      scopes: ['read:config'],
       expiresAt: null,
       lastUsedAt: null,
       lastUsedAddress: null,
@@ -300,11 +308,14 @@ describe('WebServer', () => {
       const res = await fetch(`http://localhost:${TEST_PORT}/api/test-token-context`, { method: 'POST', headers });
 
       assert.equal(res.status, 403);
-      assert.deepEqual(await res.json(), { error: 'The API token does not have the "configure" scope this request needs', status: 403 });
+      assert.deepEqual(await res.json(), {
+        error: 'The API token does not have the "write:data-flow" scope this request needs',
+        status: 403
+      });
     });
 
     it('should audit the changes of the request with the name of the token, once its upload is stored', async () => {
-      apiTokenService.authenticate.mock.mockImplementation(() => ({ token: { ...token, scopes: ['configure'] }, user }));
+      apiTokenService.authenticate.mock.mockImplementation(() => ({ token: { ...token, scopes: ['write:data-flow'] }, user }));
       const body = new FormData();
       // Large enough to reach the server in several reads, after the request was authenticated
       body.append('file', new Blob([Buffer.alloc(4 * 1024 * 1024)]), 'file.bin');
@@ -426,7 +437,7 @@ describe('WebServer', () => {
           name: 'content',
           userId: user.id,
           prefix: 'oibus_content',
-          scopes: ['content'],
+          scopes: ['push:content'],
           expiresAt: null,
           lastUsedAt: null,
           lastUsedAddress: null,
@@ -964,6 +975,11 @@ describe('WebServer', () => {
 
       const r5 = await fetch(`${base}/test-generic-error`);
       assert.equal(r5.status, 500);
+
+      const r5a = await fetch(`${base}/test-not-authenticated`);
+      assert.equal(r5a.status, 401);
+      assert.equal(r5a.headers.get('www-authenticate'), 'Bearer realm="OIBus"');
+      assert.deepEqual(await r5a.json(), { error: 'Authentication required', status: 401 });
 
       const r5b = await fetch(`${base}/test-config-import-error`);
       assert.equal(r5b.status, 400);

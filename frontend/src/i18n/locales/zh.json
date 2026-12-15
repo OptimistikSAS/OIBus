@@ -3140,9 +3140,18 @@
       "system": "跟随系统"
     },
     "api-token-scopes": {
-      "read": "读取",
-      "configure": "配置",
-      "content": "推送内容"
+      "read:config": "配置",
+      "read:metrics": "指标",
+      "read:data": "数据",
+      "read:logs": "日志",
+      "operate:oibus": "操作 OIBus",
+      "write:data-flow": "数据流",
+      "write:custom-code": "自定义代码",
+      "write:engine": "引擎设置",
+      "write:access": "访问",
+      "write:certificates": "证书",
+      "write:registration": "OIAnalytics 注册",
+      "push:content": "推送内容"
     }
   },
   "history-query": {
@@ -3832,7 +3841,11 @@
           },
           "configureDataFlow": {
             "label": "数据流",
-            "description": "创建、修改和删除连接器、历史查询、扫描模式和证书，可将数据发送到任何地方或停止采集"
+            "description": "创建、修改和删除连接器、历史查询和扫描模式，可将数据发送到任何地方或停止采集"
+          },
+          "manageCertificates": {
+            "label": "管理证书",
+            "description": "创建、导入、修改、吊销和删除证书库中的证书，它们决定 OIBus 信任哪些服务器以及它出示的身份"
           },
           "configureCustomCode": {
             "label": "自定义代码",
@@ -4392,10 +4405,32 @@
       "none": "暂无 API 令牌",
       "name": "名称",
       "scopes": "权限范围",
+      "presets": "预设：",
+      "preset-names": {
+        "read-only": "只读",
+        "monitoring": "监控",
+        "full-configuration": "完整配置",
+        "push-content": "推送内容"
+      },
+      "scope-groups": {
+        "read": "读取",
+        "operate": "操作",
+        "write": "配置",
+        "push": "推送"
+      },
       "scope-descriptions": {
-        "read": "读取配置、状态和日志（GET 请求）",
-        "configure": "修改配置、连接器和引擎（其他请求）",
-        "content": "向北向连接器推送数据（内容端点）"
+        "read:config": "读取连接器、历史查询、数据项、扫描模式、转换器、证书、引擎设置和注册信息，并导出配置",
+        "read:metrics": "读取引擎、连接器和历史查询的指标及其历史",
+        "read:data": "读取南向数据项的最新值（属于过程数据）",
+        "read:logs": "搜索日志",
+        "operate:oibus": "启动和停止连接器与历史查询，并重启 OIBus",
+        "write:data-flow": "创建、修改和删除连接器、历史查询、数据项和扫描模式",
+        "write:custom-code": "创建、修改和删除会运行代码的自定义转换器",
+        "write:engine": "修改引擎的常规、转换、代理和日志设置",
+        "write:access": "修改决定谁能访问 OIBus 的 Web 服务器设置",
+        "write:certificates": "修改证书存储，并导出其中证书的私钥",
+        "write:registration": "将 OIBus 注册到 OIAnalytics，并修改或删除其注册",
+        "push:content": "向北向连接器推送数据（内容端点）"
       },
       "no-scope": "请至少选择一个权限范围",
       "expiry": "有效期",

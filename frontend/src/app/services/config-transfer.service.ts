@@ -19,6 +19,8 @@ import {
 import { DownloadService } from './download.service';
 
 const ENDPOINT = '/api/config-transfer';
+/** The preview and the import are part of the internal API of the web UI */
+const IMPORT_ENDPOINT = '/internal/api/config-transfer';
 
 /**
  * Thrown by `ConfigTransferService.import()` on a rejected import. Carries the per-entity
@@ -67,7 +69,7 @@ export class ConfigTransferService {
 
     const context = ignoreErrorIfStatusIs(HttpStatusCode.BadRequest, HttpStatusCode.NotFound);
     return this.http
-      .post<ConfigImportPreviewDTO>(`${ENDPOINT}/preview`, formData, { context })
+      .post<ConfigImportPreviewDTO>(`${IMPORT_ENDPOINT}/preview`, formData, { context })
       .pipe(catchError(errorResponse => this.rethrowImportFailure(errorResponse)));
   }
 
@@ -81,7 +83,7 @@ export class ConfigTransferService {
 
     const context = ignoreErrorIfStatusIs(HttpStatusCode.BadRequest, HttpStatusCode.NotFound);
     return this.http
-      .post<ConfigImportResponseDTO>(`${ENDPOINT}/import`, formData, { context })
+      .post<ConfigImportResponseDTO>(`${IMPORT_ENDPOINT}/import`, formData, { context })
       .pipe(catchError(errorResponse => this.rethrowImportFailure(errorResponse)));
   }
 

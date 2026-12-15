@@ -1,9 +1,10 @@
-import { Body, Controller, Get, Post, Put, Request, Route, SuccessResponse, Tags } from '@tsoa/runtime';
+import { Body, Controller, Get, Post, Put, Request, Route, Security, SuccessResponse, Tags } from '@tsoa/runtime';
 
 import type { RegistrationSettingsCommandDTO, RegistrationSettingsDTO } from '../../../shared/model/api/engine.model';
 import type { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
 
 import { toOIAnalyticsRegistrationDTO } from '../../service/oia/oianalytics-registration.service';
+import { SECURITY_SCHEME } from '../authentication';
 import type { CustomExpressRequest } from '../express';
 
 /** Adds the certificate a server presents to the certificate store, under this name (see `CertificateService`) */
@@ -22,6 +23,7 @@ export class OIAnalyticsRegistrationController extends Controller {
    * @returns {Promise<RegistrationSettingsDTO>} The registration settings
    */
   @Get('/registration')
+  @Security(SECURITY_SCHEME, ['read:config'])
   getRegistrationSettings(@Request() request: CustomExpressRequest): RegistrationSettingsDTO {
     const oIAnalyticsRegistrationService = request.services.oIAnalyticsRegistrationService;
     return toOIAnalyticsRegistrationDTO(oIAnalyticsRegistrationService.getRegistrationSettings(), id =>
@@ -35,6 +37,7 @@ export class OIAnalyticsRegistrationController extends Controller {
    * @param {RegistrationSettingsCommandDTO} requestBody.body.required - Registration settings
    */
   @Post('/register')
+  @Security(SECURITY_SCHEME, ['write:registration'])
   @SuccessResponse(204, 'Registration completed successfully')
   async register(@Body() requestBody: RegistrationSettingsCommandDTO, @Request() request: CustomExpressRequest): Promise<void> {
     const oIAnalyticsRegistrationService = request.services.oIAnalyticsRegistrationService;
@@ -50,6 +53,7 @@ export class OIAnalyticsRegistrationController extends Controller {
    * @param {RegistrationSettingsCommandDTO} requestBody.body.required - Updated connection settings
    */
   @Put('/registration')
+  @Security(SECURITY_SCHEME, ['write:registration'])
   @SuccessResponse(204, 'Connection settings updated successfully')
   async editRegistrationSettings(
     @Body() requestBody: RegistrationSettingsCommandDTO,
@@ -69,6 +73,7 @@ export class OIAnalyticsRegistrationController extends Controller {
    */
 
   @Post('/unregister')
+  @Security(SECURITY_SCHEME, ['write:registration'])
   @SuccessResponse(204, 'Unregistration completed successfully')
   unregister(@Request() request: CustomExpressRequest): void {
     const oIAnalyticsRegistrationService = request.services.oIAnalyticsRegistrationService;

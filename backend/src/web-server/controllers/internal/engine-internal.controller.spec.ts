@@ -54,16 +54,6 @@ describe('EngineInternalController', () => {
     mockOIBusServiceModule.toEngineSettingsDTO = mock.fn((settings: unknown) => settings);
     controller = new EngineInternalController();
   });
-
-  it('should return engine metrics', async () => {
-    oIBusService.getEngineMetrics.mock.mockImplementation(() => testData.engine.metrics);
-
-    const result = controller.getEngineMetrics(mockRequest as CustomExpressRequest);
-
-    assert.strictEqual(oIBusService.getEngineMetrics.mock.calls.length, 1);
-    assert.deepStrictEqual(result, testData.engine.metrics);
-  });
-
   it('should return home metrics', async () => {
     const homeMetrics = { norths: {}, engine: testData.engine.metrics, souths: {} };
     oIBusService.getHomeMetrics.mock.mockImplementation(() => homeMetrics);

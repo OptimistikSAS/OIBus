@@ -282,6 +282,7 @@ describe('OianalyticsRegistrationRepository with empty database', () => {
       operate: true,
       configureEngine: true,
       configureDataFlow: true,
+      manageCertificates: true,
       configureCustomCode: false,
       manageAccess: true,
       manageRegistration: true,

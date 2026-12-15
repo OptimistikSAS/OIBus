@@ -16,7 +16,7 @@ const token: ApiToken = {
   name: 'script',
   userId: 'user1',
   prefix: 'oibus_secret',
-  scopes: ['read'],
+  scopes: ['read:config'],
   expiresAt: null,
   lastUsedAt: null,
   lastUsedAddress: null,
@@ -46,7 +46,7 @@ describe('ApiTokenController', () => {
   });
 
   it('should create a token for the current user and give its secret', async () => {
-    const command: ApiTokenCommandDTO = { name: 'script', scopes: ['read'], expiresAt: null };
+    const command: ApiTokenCommandDTO = { name: 'script', scopes: ['read:config'], expiresAt: null };
 
     assert.deepStrictEqual(await controller.create(command, request), { token: toApiTokenDTO(token), secret: 'oibus_secret' });
     assert.deepStrictEqual(apiTokenService.create.mock.calls[0].arguments, [command, 'user1']);

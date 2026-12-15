@@ -179,14 +179,27 @@ qu'avec le mot de passe d'un utilisateur. Chaque utilisateur crée et révoque s
 
 - **Agit au nom de son utilisateur**, limité à ses **périmètres**, un ou plusieurs parmi :
 
-  | Périmètre            | Autorise                                                                                                                                       |
-  | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-  | **Lecture**          | Les requêtes `GET` : lire la configuration, l'état et les logs, exporter la configuration.                                                     |
-  | **Configuration**    | Les autres requêtes (`POST`, `PUT`, `DELETE`) : modifier la configuration, les connecteurs et le moteur.                                       |
-  | **Envoi de contenu** | Les [points d'accès de contenu](../engine/engine-settings.mdx#content-endpoints) (`/api/content`) : envoyer des données aux connecteurs North. |
+  | Groupe        | Périmètre                                             | Autorise                                                                                                                                                              |
+  | ------------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | Lecture       | **Configuration** (`read:config`)                     | Lire les connecteurs, requêtes d'historique, items, modes de scan, transformateurs, certificats, paramètres du moteur et l'enregistrement, exporter la configuration. |
+  | Lecture       | **Métriques** (`read:metrics`)                        | Lire les métriques du moteur, des connecteurs et des requêtes d'historique, et leur historique.                                                                       |
+  | Lecture       | **Données** (`read:data`)                             | Lire les dernières valeurs des items South, qui sont des données de procédé.                                                                                          |
+  | Lecture       | **Logs** (`read:logs`)                                | Rechercher dans les logs.                                                                                                                                             |
+  | Pilotage      | **Piloter OIBus** (`operate:oibus`)                   | Démarrer et arrêter les connecteurs et les requêtes d'historique, redémarrer OIBus.                                                                                   |
+  | Configuration | **Flux de données** (`write:data-flow`)               | Créer, modifier et supprimer les connecteurs, requêtes d'historique, items et modes de scan.                                                                          |
+  | Configuration | **Code personnalisé** (`write:custom-code`)           | Créer, modifier et supprimer les transformateurs personnalisés, qui exécutent du code.                                                                                |
+  | Configuration | **Paramètres du moteur** (`write:engine`)             | Modifier les paramètres généraux, de transformation, du proxy et du logger du moteur.                                                                                 |
+  | Configuration | **Accès** (`write:access`)                            | Modifier les paramètres du serveur web, qui décident qui peut joindre OIBus.                                                                                          |
+  | Configuration | **Certificats** (`write:certificates`)                | Modifier le magasin de certificats, exporter les clés privées de ses certificats.                                                                                     |
+  | Configuration | **Enregistrement OIAnalytics** (`write:registration`) | Enregistrer OIBus auprès d'OIAnalytics, modifier ou supprimer son enregistrement.                                                                                     |
+  | Envoi         | **Envoi de contenu** (`push:content`)                 | Les [points d'accès de contenu](../engine/engine-settings.mdx#content-endpoints) (`/api/content`) : envoyer des données aux connecteurs North.                        |
 
-  Une requête hors des périmètres de son jeton est refusée avec une réponse HTTP 403. Un connecteur North REST d'un autre
-  OIBus qui envoie des données à celui-ci n'a besoin que d'**Envoi de contenu**.
+  Chaque point d'accès de l'[API d'OIBus](../../api/index.mdx) indique les périmètres qu'il demande, et une requête hors des
+  périmètres de son jeton est refusée avec une réponse HTTP 403. Le formulaire propose des préréglages pour les jetons
+  courants : **Lecture seule**, **Supervision** (configuration, métriques et logs, et pilotage d'OIBus), **Configuration
+  complète** (tous les périmètres sauf **Envoi de contenu**) et **Envoi de contenu**, qui suffit à un connecteur North
+  REST d'un autre OIBus envoyant des données à celui-ci. L'import d'une configuration complète et la remise à zéro des
+  métriques restent réservés à l'interface web.
 
 - N'est **accepté que sur l'API publique** : l'interface web et son API interne (`/internal/api`) le refusent, si bien
   qu'un jeton ne peut ni se connecter, ni gérer les utilisateurs et leurs mots de passe, ni créer d'autres jetons.
@@ -368,7 +381,7 @@ machine ne peut ainsi pas se faire passer pour le serveur afin de récupérer le
   d'une identité est journalisée, et le magasin ainsi que les paramètres qui sélectionnent ses entrées sont conservés
   quand la configuration est [exportée et importée](../engine/config-export-import.mdx).
 - **OIAnalytics** : OIAnalytics affiche l'identité du serveur quand il teste une connexion, et ne l'approuve qu'avec les
-  [permissions **Flux de données** et **Se connecter aux sources de données**](../installation/oianalytics.mdx#command-permissions).
+  [permissions **Flux de données**, **Gérer les certificats** et **Se connecter aux sources de données**](../installation/oianalytics.mdx#command-permissions).
 
 ## Proxy {#proxy}
 

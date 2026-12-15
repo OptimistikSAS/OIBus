@@ -22,9 +22,13 @@ class CreateApiTokenModalComponentTester {
   readonly fixture = TestBed.createComponent(CreateApiTokenModalComponent);
   readonly root = page.elementLocator(this.fixture.nativeElement);
   readonly name = this.root.getByLabelText('Name');
-  readonly read = this.root.getByRole('checkbox', { name: /^Read/ });
-  readonly configure = this.root.getByRole('checkbox', { name: /^Configure/ });
-  readonly content = this.root.getByRole('checkbox', { name: /^Push content/ });
+  readonly readConfig = this.root.getByRole('checkbox', { name: /^Configuration read:config/ });
+  readonly readLogs = this.root.getByRole('checkbox', { name: /^Logs read:logs/ });
+  readonly writeDataFlow = this.root.getByRole('checkbox', { name: /^Data flow write:data-flow/ });
+  readonly pushContent = this.root.getByRole('checkbox', { name: /^Push content push:content/ });
+  preset(name: string) {
+    return this.root.getByRole('button', { name, exact: true });
+  }
   readonly expiry = this.root.getByLabelText('Expiry', { exact: true });
   readonly customExpiry = this.root.getByCss('oi-datetimepicker');
   readonly createButton = this.root.getByRole('button', { name: 'Create a token' });
@@ -68,8 +72,9 @@ describe('CreateApiTokenModalComponent', () => {
 
   afterEach(() => vi.useRealTimers());
 
-  test('should create a read token expiring in 90 days by default, then show its secret once', async () => {
-    await expect.element(tester.read).toBeChecked();
+  test('should create a token reading the configuration expiring in 90 days by default, then show its secret once', async () => {
+    await expect.element(tester.readConfig).toBeChecked();
+    await expect.element(tester.readLogs).not.toBeChecked();
     await expect.element(tester.expiry).toHaveDisplayValue('90 days');
 
     await tester.name.fill(' Export script ');
@@ -77,7 +82,7 @@ describe('CreateApiTokenModalComponent', () => {
 
     expect(apiTokenService.create).toHaveBeenCalledWith({
       name: 'Export script',
-      scopes: ['read'],
+      scopes: ['read:config'],
       // 90 days after now, the clock going on while the test runs
       expiresAt: expect.stringMatching(/^2027-03-09T10:00:/)
     });
@@ -96,12 +101,42 @@ describe('CreateApiTokenModalComponent', () => {
 
   test('should create a token with the chosen scopes, which never expires', async () => {
     await tester.name.fill('Supervision');
-    await tester.configure.click();
-    await tester.content.click();
+    await tester.writeDataFlow.click();
+    await tester.pushContent.click();
     await tester.expiry.selectOptions('Never expires');
     await tester.createButton.click();
 
-    expect(apiTokenService.create).toHaveBeenCalledWith({ name: 'Supervision', scopes: ['read', 'configure', 'content'], expiresAt: null });
+    expect(apiTokenService.create).toHaveBeenCalledWith({
+      name: 'Supervision',
+      scopes: ['read:config', 'write:data-flow', 'push:content'],
+      expiresAt: null
+    });
+  });
+
+  test('should tick the scopes of a preset, and only them', async () => {
+    await tester.name.fill('Supervision');
+    await tester.pushContent.click();
+    await tester.preset('Monitoring').click();
+    await tester.createButton.click();
+    expect(apiTokenService.create).toHaveBeenLastCalledWith({
+      name: 'Supervision',
+      scopes: ['read:config', 'read:metrics', 'read:logs', 'operate:oibus'],
+      expiresAt: expect.any(String)
+    });
+  });
+
+  test('should offer a preset for the other usual tokens', async () => {
+    await tester.preset('Read only').click();
+    await expect.element(tester.readLogs).toBeChecked();
+    await expect.element(tester.writeDataFlow).not.toBeChecked();
+
+    await tester.preset('Full configuration').click();
+    await expect.element(tester.writeDataFlow).toBeChecked();
+    await expect.element(tester.pushContent).not.toBeChecked();
+
+    await tester.preset('Push content').click();
+    await expect.element(tester.pushContent).toBeChecked();
+    await expect.element(tester.readConfig).not.toBeChecked();
   });
 
   test('should create a token expiring on a chosen date, in the future', async () => {
@@ -115,11 +150,15 @@ describe('CreateApiTokenModalComponent', () => {
 
     await tester.customExpiry.fillWithDate('01/06/2027', '12', '00');
     await tester.createButton.click();
-    expect(apiTokenService.create).toHaveBeenCalledWith({ name: 'Supervision', scopes: ['read'], expiresAt: '2027-06-01T10:00:00.000Z' });
+    expect(apiTokenService.create).toHaveBeenCalledWith({
+      name: 'Supervision',
+      scopes: ['read:config'],
+      expiresAt: '2027-06-01T10:00:00.000Z'
+    });
   });
 
   test('should require a name and a scope', async () => {
-    await tester.read.click();
+    await tester.readConfig.click();
     await tester.createButton.click();
 
     await expect.element(tester.root.getByText('This field is required')).toBeVisible();

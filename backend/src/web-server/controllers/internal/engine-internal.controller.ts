@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Hidden, Post, Query, Request, Route, SuccessResponse } from '@tsoa/runtime';
 
 import type { EngineProxyCommandDTO } from '../../../../shared/model/api/engine.model';
-import type { EngineMetrics, OIBusConnectionTestResult } from '../../../../shared/model/domain/engine.model';
+import type { OIBusConnectionTestResult } from '../../../../shared/model/domain/engine.model';
 import type {
   DataFlowLinkDTO,
   EngineMemoryDumpDTO,
@@ -41,16 +41,6 @@ export class EngineInternalController extends Controller {
     } catch (error: unknown) {
       throw error instanceof OIBusValidationError ? error : new OIBusTestingError((error as Error).message);
     }
-  }
-
-  /**
-   * Returns the current metrics of the OIBus engine (CPU, memory, uptime), refreshed every second
-   * @summary Retrieve engine metrics
-   * @returns {EngineMetrics} The engine metrics
-   */
-  @Get('/engine/metrics')
-  getEngineMetrics(@Request() request: CustomExpressRequest): EngineMetrics {
-    return request.services.oIBusService.getEngineMetrics();
   }
 
   /**

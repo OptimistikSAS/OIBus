@@ -1087,7 +1087,7 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
     /** Gives a user an API token and a web UI session, both deleted with the user */
     const giveTokenAndSession = (user: User): void => {
       apiTokenRepository.create(
-        { name: 'integration', scopes: ['read'], expiresAt: null, prefix: 'oib_abcd', secretHash: `secret-hash-${user.id}` },
+        { name: 'integration', scopes: ['read:config'], expiresAt: null, prefix: 'oib_abcd', secretHash: `secret-hash-${user.id}` },
         user.id
       );
       userSessionRepository.create({

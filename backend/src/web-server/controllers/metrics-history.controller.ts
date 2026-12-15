@@ -1,6 +1,5 @@
-import { Controller, Get, Hidden, Query, Request, Route } from '@tsoa/runtime';
+import { Controller, Get, Query, Request, Route, Security, Tags } from '@tsoa/runtime';
 
-import type { Instant } from '../../../../shared/model/common/types';
 import type {
   EngineMetricsPeriodDTO,
   HistoryQueryMetricsPeriodDTO,
@@ -8,9 +7,11 @@ import type {
   MetricsHistoryDTO,
   NorthMetricsPeriodDTO,
   SouthMetricsPeriodDTO
-} from '../../../../shared/model/internal/metrics-history.model';
+} from '../../../shared/model/api/metrics-history.model';
+import type { Instant } from '../../../shared/model/common/types';
 
-import type { CustomExpressRequest } from '../../express';
+import { SECURITY_SCHEME } from '../authentication';
+import type { CustomExpressRequest } from '../express';
 
 /** The ids of a comma-separated list, none when it is missing or empty */
 const toIds = (ids: string | undefined): Array<string> =>
@@ -30,8 +31,8 @@ const abortSignal = (request: CustomExpressRequest): AbortSignal => {
   return controller.signal;
 };
 
-@Route('/internal/api/metrics-history')
-@Hidden()
+@Route('/api/metrics-history')
+@Tags('Metrics')
 /**
  * Metrics History API
  * @description Endpoints reading the history of the metrics of the engine, the connectors and the history queries, and
@@ -48,6 +49,7 @@ export class MetricsHistoryController extends Controller {
    * @returns {MetricsHistoryDTO<EngineMetricsPeriodDTO>} The engine metrics, by bucket
    */
   @Get('/engine')
+  @Security(SECURITY_SCHEME, ['read:metrics'])
   getEngineMetrics(
     @Request() request: CustomExpressRequest,
     @Query() start?: Instant,
@@ -66,6 +68,7 @@ export class MetricsHistoryController extends Controller {
    * @returns {MetricsHistoryDTO<LogCountsPeriodDTO>} The warnings and errors, by bucket and scope
    */
   @Get('/logs')
+  @Security(SECURITY_SCHEME, ['read:metrics'])
   getLogCounts(
     @Request() request: CustomExpressRequest,
     @Query() start?: Instant,
@@ -85,6 +88,7 @@ export class MetricsHistoryController extends Controller {
    * @returns {MetricsHistoryDTO<SouthMetricsPeriodDTO>} The South metrics, by bucket and connector
    */
   @Get('/south')
+  @Security(SECURITY_SCHEME, ['read:metrics'])
   getSouthMetrics(
     @Request() request: CustomExpressRequest,
     @Query() start?: Instant,
@@ -104,6 +108,7 @@ export class MetricsHistoryController extends Controller {
    * @returns {MetricsHistoryDTO<NorthMetricsPeriodDTO>} The North metrics, by bucket and connector
    */
   @Get('/north')
+  @Security(SECURITY_SCHEME, ['read:metrics'])
   getNorthMetrics(
     @Request() request: CustomExpressRequest,
     @Query() start?: Instant,
@@ -123,6 +128,7 @@ export class MetricsHistoryController extends Controller {
    * @returns {MetricsHistoryDTO<HistoryQueryMetricsPeriodDTO>} The history query metrics, by bucket and history query
    */
   @Get('/history-queries')
+  @Security(SECURITY_SCHEME, ['read:metrics'])
   getHistoryQueryMetrics(
     @Request() request: CustomExpressRequest,
     @Query() start?: Instant,

@@ -142,6 +142,7 @@
           "operate": true,
           "configureEngine": true,
           "configureDataFlow": true,
+          "manageCertificates": true,
           "configureCustomCode": true,
           "manageAccess": true,
           "manageRegistration": true,

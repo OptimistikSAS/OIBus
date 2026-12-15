@@ -1,6 +1,5 @@
 import { DateTime } from 'luxon';
 
-import type { Instant } from '../../shared/model/common/types';
 import type {
   EngineMetricsPeriodDTO,
   HistoryQueryMetricsPeriodDTO,
@@ -8,7 +7,8 @@ import type {
   MetricsHistoryDTO,
   NorthMetricsPeriodDTO,
   SouthMetricsPeriodDTO
-} from '../../shared/model/internal/metrics-history.model';
+} from '../../shared/model/api/metrics-history.model';
+import type { Instant } from '../../shared/model/common/types';
 
 import type { MetricsHistorySearchParam } from '../model/metrics-history.model';
 import { OIBusValidationError } from '../model/types';

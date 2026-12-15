@@ -13,6 +13,8 @@ import { OIAnalyticsRegistrationController } from './controllers/oianalytics-reg
 // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
 import { NorthConnectorController } from './controllers/north-connector.controller';
 // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+import { MetricsHistoryController } from './controllers/metrics-history.controller';
+// WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
 import { LogController } from './controllers/log.controller';
 // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
 import { HistoryQueryController } from './controllers/history-query.controller';
@@ -41,8 +43,6 @@ import { OIAnalyticsCommandController } from './controllers/internal/oianalytics
 // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
 import { NorthConnectorInternalController } from './controllers/internal/north-connector-internal.controller';
 // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-import { MetricsHistoryController } from './controllers/internal/metrics-history.controller';
-// WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
 import { LogInternalController } from './controllers/internal/log-internal.controller';
 // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
 import { HistoryQueryInternalController } from './controllers/internal/history-query-internal.controller';
@@ -51,13 +51,18 @@ import { EngineInternalController } from './controllers/internal/engine-internal
 // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
 import { ConfigurationWorkflowController } from './controllers/internal/configuration-workflow.controller';
 // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+import { ConfigTransferInternalController } from './controllers/internal/config-transfer-internal.controller';
+// WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
 import { AuditController } from './controllers/internal/audit.controller';
 // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
 import { ApiTokenController } from './controllers/internal/api-token.controller';
+import { expressAuthentication } from './authentication';
+// @ts-ignore - no great way to install types from subpackage
 import type { Request as ExRequest, Response as ExResponse, RequestHandler, Router } from 'express';
 const multer = require('multer');
 
 
+const expressAuthenticationRecasted = expressAuthentication as (req: ExRequest, securityName: string, scopes?: string[], res?: ExResponse) => Promise<any>;
 
 
 // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
@@ -4775,6 +4780,7 @@ const models: TsoaRoute.Models = {
             "operate": {"dataType":"boolean","required":true},
             "configureEngine": {"dataType":"boolean","required":true},
             "configureDataFlow": {"dataType":"boolean","required":true},
+            "manageCertificates": {"dataType":"boolean","required":true},
             "configureCustomCode": {"dataType":"boolean","required":true},
             "manageAccess": {"dataType":"boolean","required":true},
             "manageRegistration": {"dataType":"boolean","required":true},
@@ -4788,7 +4794,7 @@ const models: TsoaRoute.Models = {
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "CommandPermission": {
         "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["updateVersion"]},{"dataType":"enum","enums":["operate"]},{"dataType":"enum","enums":["configureEngine"]},{"dataType":"enum","enums":["configureDataFlow"]},{"dataType":"enum","enums":["configureCustomCode"]},{"dataType":"enum","enums":["manageAccess"]},{"dataType":"enum","enums":["manageRegistration"]},{"dataType":"enum","enums":["connectToDataSources"]},{"dataType":"enum","enums":["manageCache"]},{"dataType":"enum","enums":["diagnostics"]},{"dataType":"enum","enums":["setpoint"]}],"validators":{}},
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["updateVersion"]},{"dataType":"enum","enums":["operate"]},{"dataType":"enum","enums":["configureEngine"]},{"dataType":"enum","enums":["configureDataFlow"]},{"dataType":"enum","enums":["manageCertificates"]},{"dataType":"enum","enums":["configureCustomCode"]},{"dataType":"enum","enums":["manageAccess"]},{"dataType":"enum","enums":["manageRegistration"]},{"dataType":"enum","enums":["connectToDataSources"]},{"dataType":"enum","enums":["manageCache"]},{"dataType":"enum","enums":["diagnostics"]},{"dataType":"enum","enums":["setpoint"]}],"validators":{}},
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "RegistrationSettingsDTO": {
@@ -5759,14 +5765,203 @@ const models: TsoaRoute.Models = {
         "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "LogLevel": {
-        "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["silent"]},{"dataType":"enum","enums":["error"]},{"dataType":"enum","enums":["warn"]},{"dataType":"enum","enums":["info"]},{"dataType":"enum","enums":["debug"]},{"dataType":"enum","enums":["trace"]}],"validators":{}},
+    "EngineMetricsPeriodDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "periodStart": {"ref":"Instant","required":true},
+            "samples": {"dataType":"double","required":true},
+            "cpuAverage": {"dataType":"double","required":true},
+            "cpuMax": {"dataType":"double","required":true},
+            "systemCpuAverage": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "systemCpuMax": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "loadAverage": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "eventLoopUtilization": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "eventLoopDelayP99": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "eventLoopDelayMax": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "gcCount": {"dataType":"double","required":true},
+            "gcDuration": {"dataType":"double","required":true},
+            "rssAverage": {"dataType":"double","required":true},
+            "rssMax": {"dataType":"double","required":true},
+            "heapTotalAverage": {"dataType":"double","required":true},
+            "heapTotalMax": {"dataType":"double","required":true},
+            "heapUsedAverage": {"dataType":"double","required":true},
+            "heapUsedMax": {"dataType":"double","required":true},
+            "freeMemory": {"dataType":"double","required":true},
+            "totalMemory": {"dataType":"double","required":true},
+            "diskFree": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "diskTotal": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "configDatabaseSize": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "cacheDatabaseSize": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "logsDatabaseSize": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "metricsDatabaseSize": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "uptime": {"dataType":"double","required":true},
+            "activeResources": {"dataType":"double","required":true},
+            "oiaLastContact": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "oiaRequests": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "oiaFailedRequests": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "oiaPendingMessages": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "oiaPendingCommands": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "MetricsHistoryDTO_EngineMetricsPeriodDTO_": {
+        "dataType": "refObject",
+        "properties": {
+            "start": {"ref":"Instant","required":true},
+            "end": {"ref":"Instant","required":true},
+            "bucketDuration": {"dataType":"double","required":true},
+            "periods": {"dataType":"array","array":{"dataType":"refObject","ref":"EngineMetricsPeriodDTO"},"required":true},
+        },
+        "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "ScopeType": {
         "dataType": "refAlias",
         "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["south"]},{"dataType":"enum","enums":["north"]},{"dataType":"enum","enums":["history-query"]},{"dataType":"enum","enums":["internal"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "LogCountsPeriodDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "periodStart": {"ref":"Instant","required":true},
+            "scopeType": {"ref":"ScopeType","required":true},
+            "scopeId": {"dataType":"string","required":true},
+            "scopeName": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "warnCount": {"dataType":"double","required":true},
+            "errorCount": {"dataType":"double","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "MetricsHistoryDTO_LogCountsPeriodDTO_": {
+        "dataType": "refObject",
+        "properties": {
+            "start": {"ref":"Instant","required":true},
+            "end": {"ref":"Instant","required":true},
+            "bucketDuration": {"dataType":"double","required":true},
+            "periods": {"dataType":"array","array":{"dataType":"refObject","ref":"LogCountsPeriodDTO"},"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "SouthMetricsPeriodDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "southId": {"dataType":"string","required":true},
+            "periodStart": {"ref":"Instant","required":true},
+            "valuesRetrieved": {"dataType":"double","required":true},
+            "filesRetrieved": {"dataType":"double","required":true},
+            "runCount": {"dataType":"double","required":true},
+            "runFailures": {"dataType":"double","required":true},
+            "runDurationMax": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "lastRetrieval": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "newestValueTimestamp": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "disconnections": {"dataType":"double","required":true},
+            "connectedDuration": {"dataType":"double","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "MetricsHistoryDTO_SouthMetricsPeriodDTO_": {
+        "dataType": "refObject",
+        "properties": {
+            "start": {"ref":"Instant","required":true},
+            "end": {"ref":"Instant","required":true},
+            "bucketDuration": {"dataType":"double","required":true},
+            "periods": {"dataType":"array","array":{"dataType":"refObject","ref":"SouthMetricsPeriodDTO"},"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "NorthMetricsPeriodDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "northId": {"dataType":"string","required":true},
+            "periodStart": {"ref":"Instant","required":true},
+            "runCount": {"dataType":"double","required":true},
+            "runDurationMax": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "contentsSent": {"dataType":"double","required":true},
+            "elementsSent": {"dataType":"double","required":true},
+            "bytesSent": {"dataType":"double","required":true},
+            "sendFailures": {"dataType":"double","required":true},
+            "contentsArchived": {"dataType":"double","required":true},
+            "deliveryDelayCount": {"dataType":"double","required":true},
+            "deliveryDelayAverage": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "deliveryDelayMax": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "disconnections": {"dataType":"double","required":true},
+            "connectedDuration": {"dataType":"double","required":true},
+            "contentsWaiting": {"dataType":"double","required":true},
+            "oldestContentAge": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "cacheSize": {"dataType":"double","required":true},
+            "errorSize": {"dataType":"double","required":true},
+            "archiveSize": {"dataType":"double","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "MetricsHistoryDTO_NorthMetricsPeriodDTO_": {
+        "dataType": "refObject",
+        "properties": {
+            "start": {"ref":"Instant","required":true},
+            "end": {"ref":"Instant","required":true},
+            "bucketDuration": {"dataType":"double","required":true},
+            "periods": {"dataType":"array","array":{"dataType":"refObject","ref":"NorthMetricsPeriodDTO"},"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "HistoryQueryStatus": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["PENDING"]},{"dataType":"enum","enums":["RUNNING"]},{"dataType":"enum","enums":["PAUSED"]},{"dataType":"enum","enums":["FINISHED"]},{"dataType":"enum","enums":["ERRORED"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "HistoryQueryMetricsPeriodDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "historyQueryId": {"dataType":"string","required":true},
+            "periodStart": {"ref":"Instant","required":true},
+            "status": {"ref":"HistoryQueryStatus","required":true},
+            "running": {"dataType":"boolean","required":true},
+            "progress": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "valuesRetrieved": {"dataType":"double","required":true},
+            "filesRetrieved": {"dataType":"double","required":true},
+            "newestValueTimestamp": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "southDisconnections": {"dataType":"double","required":true},
+            "northDisconnections": {"dataType":"double","required":true},
+            "northRunCount": {"dataType":"double","required":true},
+            "northRunDurationMax": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "contentsSent": {"dataType":"double","required":true},
+            "elementsSent": {"dataType":"double","required":true},
+            "bytesSent": {"dataType":"double","required":true},
+            "sendFailures": {"dataType":"double","required":true},
+            "contentsArchived": {"dataType":"double","required":true},
+            "deliveryDelayCount": {"dataType":"double","required":true},
+            "deliveryDelayAverage": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "deliveryDelayMax": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "contentsWaiting": {"dataType":"double","required":true},
+            "oldestContentAge": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "cacheSize": {"dataType":"double","required":true},
+            "errorSize": {"dataType":"double","required":true},
+            "archiveSize": {"dataType":"double","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "MetricsHistoryDTO_HistoryQueryMetricsPeriodDTO_": {
+        "dataType": "refObject",
+        "properties": {
+            "start": {"ref":"Instant","required":true},
+            "end": {"ref":"Instant","required":true},
+            "bucketDuration": {"dataType":"double","required":true},
+            "periods": {"dataType":"array","array":{"dataType":"refObject","ref":"HistoryQueryMetricsPeriodDTO"},"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "LogLevel": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["silent"]},{"dataType":"enum","enums":["error"]},{"dataType":"enum","enums":["warn"]},{"dataType":"enum","enums":["info"]},{"dataType":"enum","enums":["debug"]},{"dataType":"enum","enums":["trace"]}],"validators":{}},
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "LogDTO": {
@@ -5796,11 +5991,6 @@ const models: TsoaRoute.Models = {
             "totalPages": {"dataType":"double","required":true},
         },
         "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "HistoryQueryStatus": {
-        "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["PENDING"]},{"dataType":"enum","enums":["RUNNING"]},{"dataType":"enum","enums":["PAUSED"]},{"dataType":"enum","enums":["FINISHED"]},{"dataType":"enum","enums":["ERRORED"]}],"validators":{}},
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "HistoryQueryLightDTO": {
@@ -7501,25 +7691,704 @@ const models: TsoaRoute.Models = {
         "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIAnalyticsEngineCommandDTO": {
+    "EngineMetrics": {
         "dataType": "refObject",
         "properties": {
-            "oIBusInternalId": {"dataType":"string","required":true},
-            "oIBusCreatedBy": {"dataType":"string","required":true},
-            "oIBusUpdatedBy": {"dataType":"string","required":true},
-            "oIBusCreatedAt": {"dataType":"string","required":true},
-            "oIBusUpdatedAt": {"dataType":"string","required":true},
+            "metricsStart": {"ref":"Instant","required":true},
+            "processCpuUsageInstant": {"dataType":"double","required":true},
+            "processCpuUsageAverage": {"dataType":"double","required":true},
+            "processUptime": {"dataType":"double","required":true},
+            "freeMemory": {"dataType":"double","required":true},
+            "totalMemory": {"dataType":"double","required":true},
+            "minRss": {"dataType":"double","required":true},
+            "currentRss": {"dataType":"double","required":true},
+            "maxRss": {"dataType":"double","required":true},
+            "minHeapTotal": {"dataType":"double","required":true},
+            "currentHeapTotal": {"dataType":"double","required":true},
+            "maxHeapTotal": {"dataType":"double","required":true},
+            "minHeapUsed": {"dataType":"double","required":true},
+            "currentHeapUsed": {"dataType":"double","required":true},
+            "maxHeapUsed": {"dataType":"double","required":true},
+            "minExternal": {"dataType":"double","required":true},
+            "currentExternal": {"dataType":"double","required":true},
+            "maxExternal": {"dataType":"double","required":true},
+            "minArrayBuffers": {"dataType":"double","required":true},
+            "currentArrayBuffers": {"dataType":"double","required":true},
+            "maxArrayBuffers": {"dataType":"double","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "CertificateFormat": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["x509"]},{"dataType":"enum","enums":["ssh"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "CertificateKind": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["trusted"]},{"dataType":"enum","enums":["key-pair"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "CertificatePurpose": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["trust"]},{"dataType":"enum","enums":["server-authentication"]},{"dataType":"enum","enums":["client-authentication"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "CertificateStatus": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["active"]},{"dataType":"enum","enums":["revoked"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "CertificateValidity": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["valid"]},{"dataType":"enum","enums":["expiring"]},{"dataType":"enum","enums":["expired"]},{"dataType":"enum","enums":["no-expiry"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "CertificateUsageType": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["south"]},{"dataType":"enum","enums":["north"]},{"dataType":"enum","enums":["history-query"]},{"dataType":"enum","enums":["web-server"]},{"dataType":"enum","enums":["proxy-server"]},{"dataType":"enum","enums":["forward-proxy"]},{"dataType":"enum","enums":["registration"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "CertificateUsage": {
+        "dataType": "refObject",
+        "properties": {
+            "type": {"ref":"CertificateUsageType","required":true},
+            "id": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
             "name": {"dataType":"string","required":true},
-            "softwareVersion": {"dataType":"string","required":true},
-            "launcherVersion": {"dataType":"string","required":true},
-            "architecture": {"dataType":"string","required":true},
-            "operatingSystem": {"dataType":"string","required":true},
-            "runningUser": {"dataType":"string","required":true},
-            "dataFolder": {"dataType":"string","required":true},
-            "binaryFolder": {"dataType":"string","required":true},
-            "ignoreIpFilters": {"dataType":"boolean","required":true},
-            "ignoreRemoteUpdate": {"dataType":"boolean","required":true},
-            "settings": {"ref":"EngineSettingsCommandDTO","required":true},
+            "purpose": {"ref":"CertificatePurpose","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "CertificateChainEntry": {
+        "dataType": "refObject",
+        "properties": {
+            "subject": {"dataType":"string","required":true},
+            "issuer": {"dataType":"string","required":true},
+            "expiry": {"ref":"Instant","required":true},
+            "fingerprint": {"dataType":"string","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "CertificateDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"string","required":true},
+            "createdBy": {"ref":"UserInfo","required":true},
+            "updatedBy": {"ref":"UserInfo","required":true},
+            "createdAt": {"ref":"Instant","required":true},
+            "updatedAt": {"ref":"Instant","required":true},
+            "name": {"dataType":"string","required":true},
+            "description": {"dataType":"string","required":true},
+            "format": {"ref":"CertificateFormat","required":true},
+            "publicKey": {"dataType":"string","required":true},
+            "certificate": {"dataType":"string","required":true},
+            "expiry": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "certificateChain": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "kind": {"ref":"CertificateKind","required":true},
+            "purposes": {"dataType":"array","array":{"dataType":"refAlias","ref":"CertificatePurpose"},"required":true},
+            "status": {"ref":"CertificateStatus","required":true},
+            "revokedAt": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "revokedBy": {"dataType":"union","subSchemas":[{"ref":"UserInfo"},{"dataType":"enum","enums":[null]}],"required":true},
+            "revocationReason": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "validity": {"ref":"CertificateValidity","required":true},
+            "usages": {"dataType":"array","array":{"dataType":"refObject","ref":"CertificateUsage"},"required":true},
+            "certificationAuthority": {"dataType":"boolean","required":true},
+            "keyType": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "keySize": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "keyCurve": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "fingerprint": {"dataType":"string","required":true},
+            "subject": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "issuer": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "subjectAltNames": {"dataType":"array","array":{"dataType":"string"},"required":true},
+            "chain": {"dataType":"array","array":{"dataType":"refObject","ref":"CertificateChainEntry"},"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "CertificateKeyType": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["rsa"]},{"dataType":"enum","enums":["ec"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "CertificateOptions": {
+        "dataType": "refObject",
+        "properties": {
+            "commonName": {"dataType":"string","required":true},
+            "countryName": {"dataType":"string","required":true},
+            "stateOrProvinceName": {"dataType":"string","required":true},
+            "localityName": {"dataType":"string","required":true},
+            "organizationName": {"dataType":"string","required":true},
+            "keyType": {"ref":"CertificateKeyType"},
+            "keySize": {"dataType":"double","required":true},
+            "daysBeforeExpiry": {"dataType":"double","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "CertificateCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "name": {"dataType":"string","required":true},
+            "description": {"dataType":"string","required":true},
+            "purposes": {"dataType":"array","array":{"dataType":"refAlias","ref":"CertificatePurpose"}},
+            "regenerateCertificate": {"dataType":"boolean","required":true},
+            "options": {"dataType":"union","subSchemas":[{"ref":"CertificateOptions"},{"dataType":"enum","enums":[null]}],"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "SshHostKeyImportCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "name": {"dataType":"string","required":true},
+            "description": {"dataType":"string","required":true},
+            "publicKey": {"dataType":"string","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "CertificateRevokeCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "reason": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "CertificateExportFormat": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["PEM"]},{"dataType":"enum","enums":["DER"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "CertificatePrivateKeyExportCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "passphrase": {"dataType":"string","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "Language": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["fr"]},{"dataType":"enum","enums":["en"]},{"dataType":"enum","enums":["zh"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "Theme": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["light"]},{"dataType":"enum","enums":["dark"]},{"dataType":"enum","enums":["system"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "UserDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"string","required":true},
+            "createdBy": {"ref":"UserInfo","required":true},
+            "updatedBy": {"ref":"UserInfo","required":true},
+            "createdAt": {"ref":"Instant","required":true},
+            "updatedAt": {"ref":"Instant","required":true},
+            "login": {"dataType":"string","required":true},
+            "firstName": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "lastName": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "email": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "language": {"ref":"Language","required":true},
+            "timezone": {"ref":"Timezone","required":true},
+            "theme": {"ref":"Theme","required":true},
+            "friendlyName": {"dataType":"string","required":true},
+            "mustChangePassword": {"dataType":"boolean","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "Page_UserDTO_": {
+        "dataType": "refObject",
+        "properties": {
+            "content": {"dataType":"array","array":{"dataType":"refObject","ref":"UserDTO"},"required":true},
+            "totalElements": {"dataType":"double","required":true},
+            "size": {"dataType":"double","required":true},
+            "number": {"dataType":"double","required":true},
+            "totalPages": {"dataType":"double","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "UserCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "login": {"dataType":"string","required":true},
+            "firstName": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "lastName": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "email": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "language": {"ref":"Language","required":true},
+            "timezone": {"ref":"Timezone","required":true},
+            "theme": {"ref":"Theme","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "UserWithPassword": {
+        "dataType": "refObject",
+        "properties": {
+            "user": {"ref":"UserCommandDTO","required":true},
+            "password": {"dataType":"string","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "ChangePasswordCommand": {
+        "dataType": "refObject",
+        "properties": {
+            "currentPassword": {"dataType":"string","required":true},
+            "newPassword": {"dataType":"string","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "UserSessionDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"string","required":true},
+            "user": {"ref":"UserInfo","required":true},
+            "current": {"dataType":"boolean","required":true},
+            "userAgent": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "createdAt": {"ref":"Instant","required":true},
+            "expiresAt": {"ref":"Instant","required":true},
+            "lastUsedAt": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "lastUsedAddress": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "TransformerManifest": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"string","required":true},
+            "inputType": {"ref":"InputType","required":true},
+            "outputType": {"ref":"OutputType","required":true},
+            "settings": {"ref":"OIBusObjectAttribute","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "TransformerUsageType": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["north"]},{"dataType":"enum","enums":["history-query"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "TransformerUsage": {
+        "dataType": "refObject",
+        "properties": {
+            "transformerId": {"dataType":"string","required":true},
+            "type": {"ref":"TransformerUsageType","required":true},
+            "id": {"dataType":"string","required":true},
+            "name": {"dataType":"string","required":true},
+            "count": {"dataType":"double","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "TransformerTestResponse": {
+        "dataType": "refObject",
+        "properties": {
+            "output": {"dataType":"string","required":true},
+            "metadata": {"dataType":"nestedObjectLiteral","nestedProperties":{"numberOfElement":{"dataType":"double","required":true},"createdAt":{"ref":"Instant","required":true},"contentSize":{"dataType":"double","required":true},"contentFile":{"dataType":"string","required":true},"contentType":{"dataType":"string","required":true}},"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "TransformerTestRequest": {
+        "dataType": "refObject",
+        "properties": {
+            "inputData": {"dataType":"string","required":true},
+            "options": {"dataType":"object"},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "RecordFieldValue": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"double"},{"dataType":"boolean"},{"dataType":"enum","enums":[null]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "FieldProcessTestResultDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "value": {"ref":"RecordFieldValue","required":true},
+            "result": {"ref":"RecordFieldValue","required":true},
+            "error": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "FieldProcessTestCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "operations": {"dataType":"array","array":{"dataType":"refAlias","ref":"FieldOperation"},"required":true},
+            "values": {"dataType":"array","array":{"dataType":"refAlias","ref":"RecordFieldValue"},"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusFileContent": {
+        "dataType": "refObject",
+        "properties": {
+            "type": {"dataType":"enum","enums":["file"],"required":true},
+            "filePath": {"dataType":"string"},
+            "filename": {"dataType":"string"},
+            "content": {"dataType":"string"},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusRecordListContent": {
+        "dataType": "refObject",
+        "properties": {
+            "type": {"dataType":"enum","enums":["record-list"],"required":true},
+            "content": {"dataType":"array","array":{"dataType":"refAlias","ref":"OIBusRecord"},"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusContent": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"ref":"OIBusFileContent"},{"ref":"OIBusRecordListContent"}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "FileTruncation": {
+        "dataType": "refObject",
+        "properties": {
+            "size": {"dataType":"double","required":true},
+            "totalSize": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "SouthConnectorItemTestResult": {
+        "dataType": "refObject",
+        "properties": {
+            "raw": {"ref":"OIBusContent","required":true},
+            "transformed": {"dataType":"union","subSchemas":[{"ref":"OIBusContent"},{"dataType":"enum","enums":[null]}],"required":true},
+            "connectionDuration": {"dataType":"double","required":true},
+            "queryDuration": {"dataType":"double","required":true},
+            "truncated": {"ref":"FileTruncation"},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "InputTemplate": {
+        "dataType": "refObject",
+        "properties": {
+            "type": {"ref":"InputType","required":true},
+            "data": {"dataType":"string","required":true},
+            "description": {"dataType":"string","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusSouthCategory": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["file"]},{"dataType":"enum","enums":["iot"]},{"dataType":"enum","enums":["database"]},{"dataType":"enum","enums":["api"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "SouthType": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"ref":"OIBusSouthType","required":true},
+            "category": {"ref":"OIBusSouthCategory","required":true},
+            "beta": {"dataType":"boolean"},
+            "modes": {"dataType":"nestedObjectLiteral","nestedProperties":{"history":{"dataType":"boolean","required":true},"lastFile":{"dataType":"boolean","required":true},"lastPoint":{"dataType":"boolean","required":true},"subscription":{"dataType":"boolean","required":true}},"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "SouthDiscoveryKind": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["tree"]},{"dataType":"enum","enums":["query"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "SouthDiscoveryTemplate": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"string","required":true},
+            "query": {"dataType":"string","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "SouthDiscoveryDefaults": {
+        "dataType": "refObject",
+        "properties": {
+            "identityKeyFields": {"dataType":"array","array":{"dataType":"string"},"required":true},
+            "itemFieldMapping": {"ref":"Record_string.string_","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "SouthConnectorDiscovery": {
+        "dataType": "refObject",
+        "properties": {
+            "kind": {"ref":"SouthDiscoveryKind","required":true},
+            "templates": {"dataType":"array","array":{"dataType":"refObject","ref":"SouthDiscoveryTemplate"}},
+            "defaults": {"ref":"SouthDiscoveryDefaults"},
+            "recordFields": {"dataType":"array","array":{"dataType":"string"}},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "SouthConnectorManifest": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"ref":"OIBusSouthType","required":true},
+            "category": {"ref":"OIBusSouthCategory","required":true},
+            "beta": {"dataType":"boolean"},
+            "modes": {"dataType":"nestedObjectLiteral","nestedProperties":{"history":{"dataType":"boolean","required":true},"lastFile":{"dataType":"boolean","required":true},"lastPoint":{"dataType":"boolean","required":true},"subscription":{"dataType":"boolean","required":true}},"required":true},
+            "explore": {"dataType":"boolean"},
+            "discovery": {"ref":"SouthConnectorDiscovery"},
+            "serverIdentity": {"ref":"ServerIdentityType"},
+            "serverTrustSettingsKey": {"dataType":"string"},
+            "settings": {"ref":"OIBusObjectAttribute","required":true},
+            "items": {"ref":"OIBusArrayAttribute","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "ServerIdentityTrustStatus": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["trusted"]},{"dataType":"enum","enums":["unknown"]},{"dataType":"enum","enums":["changed"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "PresentedServerIdentity": {
+        "dataType": "refObject",
+        "properties": {
+            "identity": {"ref":"ServerIdentity","required":true},
+            "status": {"ref":"ServerIdentityTrustStatus","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "ServerTrustStateDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "identity": {"dataType":"union","subSchemas":[{"ref":"TrustedServerIdentityDTO"},{"dataType":"enum","enums":[null]}],"required":true},
+            "pending": {"dataType":"union","subSchemas":[{"ref":"PresentedServerIdentity"},{"dataType":"enum","enums":[null]}],"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "TrustServerIdentityCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "fingerprint": {"dataType":"string","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "SouthSettings": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"ref":"SouthADSSettings"},{"ref":"SouthBACnetSettings"},{"ref":"SouthEtherNetIPSettings"},{"ref":"SouthFolderScannerSettings"},{"ref":"SouthFTPSettings"},{"ref":"SouthInfluxDBSettings"},{"ref":"SouthModbusSettings"},{"ref":"SouthMongoDBSettings"},{"ref":"SouthMQTTSettings"},{"ref":"SouthMSSQLSettings"},{"ref":"SouthMySQLSettings"},{"ref":"SouthODBCSettings"},{"ref":"SouthOIAnalyticsSettings"},{"ref":"SouthOLEDBSettings"},{"ref":"SouthOPCSettings"},{"ref":"SouthOPCUASettings"},{"ref":"SouthOracleSettings"},{"ref":"SouthPISettings"},{"ref":"SouthPostgreSQLSettings"},{"ref":"SouthRestSettings"},{"ref":"SouthS7Settings"},{"ref":"SouthSFTPSettings"},{"ref":"SouthSQLiteSettings"}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusConnectionTestResult": {
+        "dataType": "refObject",
+        "properties": {
+            "items": {"dataType":"array","array":{"dataType":"nestedObjectLiteral","nestedProperties":{"value":{"dataType":"string","required":true},"key":{"dataType":"string","required":true}}},"required":true},
+            "serverIdentity": {"ref":"PresentedServerIdentity"},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "SouthItemSettings": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"ref":"SouthADSItemSettings"},{"ref":"SouthBACnetItemSettings"},{"ref":"SouthEtherNetIPItemSettings"},{"ref":"SouthFolderScannerItemSettings"},{"ref":"SouthFTPItemSettings"},{"ref":"SouthInfluxDBItemSettings"},{"ref":"SouthModbusItemSettings"},{"ref":"SouthMongoDBItemSettings"},{"ref":"SouthMQTTItemSettings"},{"ref":"SouthMSSQLItemSettings"},{"ref":"SouthMySQLItemSettings"},{"ref":"SouthODBCItemSettings"},{"ref":"SouthOIAnalyticsItemSettings"},{"ref":"SouthOLEDBItemSettings"},{"ref":"SouthOPCItemSettings"},{"ref":"SouthOPCUAItemSettings"},{"ref":"SouthOracleItemSettings"},{"ref":"SouthPIItemSettings"},{"ref":"SouthPostgreSQLItemSettings"},{"ref":"SouthRestItemSettings"},{"ref":"SouthS7ItemSettings"},{"ref":"SouthSFTPItemSettings"},{"ref":"SouthSQLiteItemSettings"}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "SouthConnectorItemTestingSettings": {
+        "dataType": "refObject",
+        "properties": {
+            "history": {"dataType":"union","subSchemas":[{"dataType":"nestedObjectLiteral","nestedProperties":{"endTime":{"dataType":"string","required":true},"startTime":{"dataType":"string","required":true}}},{"dataType":"undefined"}],"required":true},
+            "transformer": {"dataType":"nestedObjectLiteral","nestedProperties":{"options":{"ref":"Record_string.unknown_","required":true},"transformerId":{"dataType":"string","required":true}}},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "SouthItemTestRequest": {
+        "dataType": "refObject",
+        "properties": {
+            "southSettings": {"ref":"SouthSettings","required":true},
+            "itemSettings": {"ref":"SouthItemSettings","required":true},
+            "testingSettings": {"ref":"SouthConnectorItemTestingSettings","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "SouthDiscoveryQueryTestRequest": {
+        "dataType": "refObject",
+        "properties": {
+            "southSettings": {"ref":"SouthSettings","required":true},
+            "query": {"dataType":"string","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "WorkflowPreviewEntryStatus": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["changed"]},{"dataType":"enum","enums":["new"]},{"dataType":"enum","enums":["unchanged"]},{"dataType":"enum","enums":["reactivated"]},{"dataType":"enum","enums":["missing"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "WorkflowPreviewEntryDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "key": {"dataType":"string","required":true},
+            "status": {"ref":"WorkflowPreviewEntryStatus","required":true},
+            "record": {"dataType":"union","subSchemas":[{"ref":"OIBusRecord"},{"dataType":"enum","enums":[null]}],"required":true},
+            "previousMetadata": {"dataType":"union","subSchemas":[{"ref":"Record_string.unknown_"},{"dataType":"enum","enums":[null]}],"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "RecordFieldValues": {
+        "dataType": "refAlias",
+        "type": {"dataType":"array","array":{"dataType":"refAlias","ref":"RecordFieldValue"},"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "Record_string.RecordFieldValues_": {
+        "dataType": "refAlias",
+        "type": {"dataType":"nestedObjectLiteral","nestedProperties":{},"additionalProperties":{"ref":"RecordFieldValues"},"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "WorkflowPreviewResultDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "discoveredCount": {"dataType":"double","required":true},
+            "eligibleCount": {"dataType":"double","required":true},
+            "entries": {"dataType":"array","array":{"dataType":"refObject","ref":"WorkflowPreviewEntryDTO"},"required":true},
+            "records": {"dataType":"array","array":{"dataType":"refAlias","ref":"OIBusRecord"},"required":true},
+            "samples": {"ref":"Record_string.RecordFieldValues_","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "SouthWorkflowPreviewRequest": {
+        "dataType": "refObject",
+        "properties": {
+            "southSettings": {"ref":"SouthSettings","required":true},
+            "workflowId": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "workflow": {"ref":"ConfigurationWorkflowCommandDTO","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "SouthDiscoveredItemsRequest": {
+        "dataType": "refObject",
+        "properties": {
+            "southSettings": {"ref":"SouthSettings","required":true},
+            "discoveryScope": {"ref":"Record_string.unknown_","required":true},
+            "itemFieldMapping": {"ref":"Record_string.string_","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "Record_string.string-or-number-or-boolean_": {
+        "dataType": "refAlias",
+        "type": {"dataType":"nestedObjectLiteral","nestedProperties":{},"additionalProperties":{"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"double"},{"dataType":"boolean"}]},"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "SouthConnectorExploreFieldKind": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["instant"]},{"dataType":"enum","enums":["size"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "Partial_Record_string.SouthConnectorExploreFieldKind__": {
+        "dataType": "refAlias",
+        "type": {"dataType":"nestedObjectLiteral","nestedProperties":{},"additionalProperties":{"ref":"SouthConnectorExploreFieldKind"},"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "SouthConnectorExploreEntry": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"string","required":true},
+            "name": {"dataType":"string","required":true},
+            "metadata": {"ref":"Record_string.string-or-number-or-boolean_","required":true},
+            "metadataKinds": {"ref":"Partial_Record_string.SouthConnectorExploreFieldKind__"},
+            "hasChildren": {"dataType":"boolean","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "SouthExploreStartResult": {
+        "dataType": "refObject",
+        "properties": {
+            "sessionId": {"dataType":"string","required":true},
+            "entries": {"dataType":"array","array":{"dataType":"refObject","ref":"SouthConnectorExploreEntry"},"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "SouthExploreBrowseResult": {
+        "dataType": "refObject",
+        "properties": {
+            "entries": {"dataType":"array","array":{"dataType":"refObject","ref":"SouthConnectorExploreEntry"},"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "SouthExploreBrowseCommand": {
+        "dataType": "refObject",
+        "properties": {
+            "parentId": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "SouthCsvImportResponse": {
+        "dataType": "refObject",
+        "properties": {
+            "items": {"dataType":"array","array":{"dataType":"refAlias","ref":"SouthConnectorItemDTO"},"required":true},
+            "errors": {"dataType":"array","array":{"dataType":"nestedObjectLiteral","nestedProperties":{"error":{"dataType":"string","required":true},"item":{"ref":"Record_string.string_","required":true}}},"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "ScanModeUsageType": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["south"]},{"dataType":"enum","enums":["north"]},{"dataType":"enum","enums":["history-query"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "ScanModeUsagePurpose": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["items"]},{"dataType":"enum","enums":["groups"]},{"dataType":"enum","enums":["workflows"]},{"dataType":"enum","enums":["cache"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "ScanModeUsage": {
+        "dataType": "refObject",
+        "properties": {
+            "scanModeId": {"dataType":"string","required":true},
+            "type": {"ref":"ScanModeUsageType","required":true},
+            "id": {"dataType":"string","required":true},
+            "name": {"dataType":"string","required":true},
+            "purpose": {"ref":"ScanModeUsagePurpose","required":true},
+            "count": {"dataType":"double","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "ScanModeNextExecutionsDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "scanModeId": {"dataType":"string","required":true},
+            "nextExecutions": {"dataType":"array","array":{"dataType":"refAlias","ref":"Instant"},"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "ValidatedCronExpression": {
+        "dataType": "refObject",
+        "properties": {
+            "isValid": {"dataType":"boolean","required":true},
+            "errorMessage": {"dataType":"string","required":true},
+            "nextExecutions": {"dataType":"array","array":{"dataType":"refAlias","ref":"Instant"},"required":true},
+            "humanReadableForm": {"dataType":"string","required":true},
         },
         "additionalProperties": false,
     },
@@ -7529,52 +8398,369 @@ const models: TsoaRoute.Models = {
         "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["setpoint"]},{"dataType":"enum","enums":["update-version"]},{"dataType":"enum","enums":["restart-engine"]},{"dataType":"enum","enums":["update-engine-general"]},{"dataType":"enum","enums":["update-engine-web-server"]},{"dataType":"enum","enums":["update-engine-proxy"]},{"dataType":"enum","enums":["update-engine-logger"]},{"dataType":"enum","enums":["update-engine-transformation"]},{"dataType":"enum","enums":["import-configuration"]},{"dataType":"enum","enums":["open-interactive-session"]},{"dataType":"enum","enums":["dump-memory"]},{"dataType":"enum","enums":["retrieve-logs-database"]},{"dataType":"enum","enums":["update-registration-settings"]},{"dataType":"enum","enums":["create-scan-mode"]},{"dataType":"enum","enums":["update-scan-mode"]},{"dataType":"enum","enums":["delete-scan-mode"]},{"dataType":"enum","enums":["create-certificate"]},{"dataType":"enum","enums":["import-certificate"]},{"dataType":"enum","enums":["update-certificate"]},{"dataType":"enum","enums":["delete-certificate"]},{"dataType":"enum","enums":["revoke-certificate"]},{"dataType":"enum","enums":["reinstate-certificate"]},{"dataType":"enum","enums":["create-south"]},{"dataType":"enum","enums":["update-south"]},{"dataType":"enum","enums":["delete-south"]},{"dataType":"enum","enums":["test-south-connection"]},{"dataType":"enum","enums":["test-south-item"]},{"dataType":"enum","enums":["update-south-status"]},{"dataType":"enum","enums":["create-north"]},{"dataType":"enum","enums":["update-north"]},{"dataType":"enum","enums":["delete-north"]},{"dataType":"enum","enums":["test-north-connection"]},{"dataType":"enum","enums":["update-north-status"]},{"dataType":"enum","enums":["create-or-update-south-items-from-csv"]},{"dataType":"enum","enums":["create-history-query"]},{"dataType":"enum","enums":["update-history-query"]},{"dataType":"enum","enums":["delete-history-query"]},{"dataType":"enum","enums":["test-history-query-north-connection"]},{"dataType":"enum","enums":["test-history-query-south-connection"]},{"dataType":"enum","enums":["test-history-query-south-item"]},{"dataType":"enum","enums":["create-or-update-history-query-south-items-from-csv"]},{"dataType":"enum","enums":["update-history-query-status"]},{"dataType":"enum","enums":["search-north-cache-content"]},{"dataType":"enum","enums":["search-history-cache-content"]},{"dataType":"enum","enums":["get-north-cache-file-content"]},{"dataType":"enum","enums":["get-history-cache-file-content"]},{"dataType":"enum","enums":["update-north-cache-content"]},{"dataType":"enum","enums":["update-history-cache-content"]},{"dataType":"enum","enums":["create-custom-transformer"]},{"dataType":"enum","enums":["update-custom-transformer"]},{"dataType":"enum","enums":["delete-custom-transformer"]},{"dataType":"enum","enums":["test-custom-transformer"]},{"dataType":"enum","enums":["test-transformer"]}],"validators":{}},
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIAnalyticsRegistrationCommandDTO": {
+    "OIBusCommandStatus": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["RUNNING"]},{"dataType":"enum","enums":["ERRORED"]},{"dataType":"enum","enums":["RETRIEVED"]},{"dataType":"enum","enums":["CANCELLED"]},{"dataType":"enum","enums":["COMPLETED"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusUpdateVersionCommandDTO": {
         "dataType": "refObject",
         "properties": {
-            "oIBusInternalId": {"dataType":"string","required":true},
-            "oIBusCreatedBy": {"dataType":"string","required":true},
-            "oIBusUpdatedBy": {"dataType":"string","required":true},
-            "oIBusCreatedAt": {"dataType":"string","required":true},
-            "oIBusUpdatedAt": {"dataType":"string","required":true},
-            "publicKey": {"dataType":"string","required":true},
-            "settings": {"dataType":"nestedObjectLiteral","nestedProperties":{"allowedCommands":{"dataType":"array","array":{"dataType":"refAlias","ref":"OIBusCommandType"},"required":true},"partialCommandPermissions":{"dataType":"array","array":{"dataType":"refAlias","ref":"CommandPermission"},"required":true},"commandPermissions":{"ref":"RegistrationCommandPermissions","required":true},"messageRetryInterval":{"dataType":"double","required":true},"commandRetryInterval":{"dataType":"double","required":true},"commandRefreshInterval":{"dataType":"double","required":true}},"required":true},
+            "id": {"dataType":"string","required":true},
+            "type": {"dataType":"enum","enums":["update-version"],"required":true},
+            "status": {"ref":"OIBusCommandStatus","required":true},
+            "ack": {"dataType":"boolean","required":true},
+            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "targetVersion": {"dataType":"string","required":true},
+            "commandContent": {"dataType":"nestedObjectLiteral","nestedProperties":{"backupFolders":{"dataType":"string","required":true},"updateLauncher":{"dataType":"boolean","required":true},"assetId":{"dataType":"string","required":true},"version":{"dataType":"string","required":true}},"required":true},
         },
         "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIAnalyticsScanModeCommandDTO": {
+    "OIBusRestartEngineCommandDTO": {
         "dataType": "refObject",
         "properties": {
-            "oIBusInternalId": {"dataType":"string","required":true},
-            "oIBusCreatedBy": {"dataType":"string","required":true},
-            "oIBusUpdatedBy": {"dataType":"string","required":true},
-            "oIBusCreatedAt": {"dataType":"string","required":true},
-            "oIBusUpdatedAt": {"dataType":"string","required":true},
-            "settings": {"ref":"ScanModeCommandDTO","required":true},
+            "id": {"dataType":"string","required":true},
+            "type": {"dataType":"enum","enums":["restart-engine"],"required":true},
+            "status": {"ref":"OIBusCommandStatus","required":true},
+            "ack": {"dataType":"boolean","required":true},
+            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "targetVersion": {"dataType":"string","required":true},
         },
         "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "Pick_CertificateDTO.Exclude_keyofCertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy-or-revokedBy-or-validity-or-usages-or-subject-or-issuer-or-subjectAltNames-or-chain__": {
-        "dataType": "refAlias",
-        "type": {"dataType":"nestedObjectLiteral","nestedProperties":{"certificate":{"dataType":"string","required":true},"name":{"dataType":"string","required":true},"description":{"dataType":"string","required":true},"format":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["x509"]},{"dataType":"enum","enums":["ssh"]}],"required":true},"publicKey":{"dataType":"string","required":true},"expiry":{"dataType":"string","required":true},"certificateChain":{"dataType":"string","required":true},"kind":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["trusted"]},{"dataType":"enum","enums":["key-pair"]}],"required":true},"purposes":{"dataType":"array","array":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["trust"]},{"dataType":"enum","enums":["server-authentication"]},{"dataType":"enum","enums":["client-authentication"]}]},"required":true},"status":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["active"]},{"dataType":"enum","enums":["revoked"]}],"required":true},"revokedAt":{"dataType":"string","required":true},"revocationReason":{"dataType":"string","required":true},"certificationAuthority":{"dataType":"boolean","required":true},"keyType":{"dataType":"string","required":true},"keySize":{"dataType":"double","required":true},"keyCurve":{"dataType":"string","required":true},"fingerprint":{"dataType":"string","required":true}},"validators":{}},
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "Omit_CertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy-or-revokedBy-or-validity-or-usages-or-subject-or-issuer-or-subjectAltNames-or-chain_": {
-        "dataType": "refAlias",
-        "type": {"ref":"Pick_CertificateDTO.Exclude_keyofCertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy-or-revokedBy-or-validity-or-usages-or-subject-or-issuer-or-subjectAltNames-or-chain__","validators":{}},
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIAnalyticsCertificateCommandDTO": {
+    "OIBusUpdateEngineGeneralCommandDTO": {
         "dataType": "refObject",
         "properties": {
-            "oIBusInternalId": {"dataType":"string","required":true},
-            "oIBusCreatedBy": {"dataType":"string","required":true},
-            "oIBusUpdatedBy": {"dataType":"string","required":true},
-            "oIBusCreatedAt": {"dataType":"string","required":true},
-            "oIBusUpdatedAt": {"dataType":"string","required":true},
-            "settings": {"dataType":"intersection","subSchemas":[{"ref":"Omit_CertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy-or-revokedBy-or-validity-or-usages-or-subject-or-issuer-or-subjectAltNames-or-chain_"},{"dataType":"nestedObjectLiteral","nestedProperties":{"revokedBy":{"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true}}}],"required":true},
+            "id": {"dataType":"string","required":true},
+            "type": {"dataType":"enum","enums":["update-engine-general"],"required":true},
+            "status": {"ref":"OIBusCommandStatus","required":true},
+            "ack": {"dataType":"boolean","required":true},
+            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "targetVersion": {"dataType":"string","required":true},
+            "commandContent": {"ref":"EngineGeneralCommandDTO","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusUpdateEngineWebServerCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"string","required":true},
+            "type": {"dataType":"enum","enums":["update-engine-web-server"],"required":true},
+            "status": {"ref":"OIBusCommandStatus","required":true},
+            "ack": {"dataType":"boolean","required":true},
+            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "targetVersion": {"dataType":"string","required":true},
+            "commandContent": {"ref":"EngineWebServerCommandDTO","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusUpdateEngineProxyCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"string","required":true},
+            "type": {"dataType":"enum","enums":["update-engine-proxy"],"required":true},
+            "status": {"ref":"OIBusCommandStatus","required":true},
+            "ack": {"dataType":"boolean","required":true},
+            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "targetVersion": {"dataType":"string","required":true},
+            "commandContent": {"ref":"EngineProxyCommandDTO","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusUpdateEngineLoggerCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"string","required":true},
+            "type": {"dataType":"enum","enums":["update-engine-logger"],"required":true},
+            "status": {"ref":"OIBusCommandStatus","required":true},
+            "ack": {"dataType":"boolean","required":true},
+            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "targetVersion": {"dataType":"string","required":true},
+            "commandContent": {"ref":"EngineLoggerCommandDTO","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusUpdateEngineTransformationCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"string","required":true},
+            "type": {"dataType":"enum","enums":["update-engine-transformation"],"required":true},
+            "status": {"ref":"OIBusCommandStatus","required":true},
+            "ack": {"dataType":"boolean","required":true},
+            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "targetVersion": {"dataType":"string","required":true},
+            "commandContent": {"ref":"EngineTransformationCommandDTO","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusImportConfigurationCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"string","required":true},
+            "type": {"dataType":"enum","enums":["import-configuration"],"required":true},
+            "status": {"ref":"OIBusCommandStatus","required":true},
+            "ack": {"dataType":"boolean","required":true},
+            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "targetVersion": {"dataType":"string","required":true},
+            "commandContent": {"dataType":"nestedObjectLiteral","nestedProperties":{"fileId":{"dataType":"string","required":true}},"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusOpenInteractiveSessionCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"string","required":true},
+            "type": {"dataType":"enum","enums":["open-interactive-session"],"required":true},
+            "status": {"ref":"OIBusCommandStatus","required":true},
+            "ack": {"dataType":"boolean","required":true},
+            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "targetVersion": {"dataType":"string","required":true},
+            "commandContent": {"dataType":"nestedObjectLiteral","nestedProperties":{"sessionId":{"dataType":"string","required":true}},"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusDumpMemoryCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"string","required":true},
+            "type": {"dataType":"enum","enums":["dump-memory"],"required":true},
+            "status": {"ref":"OIBusCommandStatus","required":true},
+            "ack": {"dataType":"boolean","required":true},
+            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "targetVersion": {"dataType":"string","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusRetrieveLogsDatabaseCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"string","required":true},
+            "type": {"dataType":"enum","enums":["retrieve-logs-database"],"required":true},
+            "status": {"ref":"OIBusCommandStatus","required":true},
+            "ack": {"dataType":"boolean","required":true},
+            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "targetVersion": {"dataType":"string","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusUpdateRegistrationSettingsCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"string","required":true},
+            "type": {"dataType":"enum","enums":["update-registration-settings"],"required":true},
+            "status": {"ref":"OIBusCommandStatus","required":true},
+            "ack": {"dataType":"boolean","required":true},
+            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "targetVersion": {"dataType":"string","required":true},
+            "commandContent": {"dataType":"nestedObjectLiteral","nestedProperties":{"commandPermissions":{"ref":"RegistrationCommandPermissions","required":true},"messageRetryInterval":{"dataType":"double","required":true},"commandRetryInterval":{"dataType":"double","required":true},"commandRefreshInterval":{"dataType":"double","required":true}},"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusCreateScanModeCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"string","required":true},
+            "type": {"dataType":"enum","enums":["create-scan-mode"],"required":true},
+            "status": {"ref":"OIBusCommandStatus","required":true},
+            "ack": {"dataType":"boolean","required":true},
+            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "targetVersion": {"dataType":"string","required":true},
+            "commandContent": {"ref":"ScanModeCommandDTO","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusUpdateScanModeCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"string","required":true},
+            "type": {"dataType":"enum","enums":["update-scan-mode"],"required":true},
+            "status": {"ref":"OIBusCommandStatus","required":true},
+            "ack": {"dataType":"boolean","required":true},
+            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "targetVersion": {"dataType":"string","required":true},
+            "scanModeId": {"dataType":"string","required":true},
+            "commandContent": {"ref":"ScanModeCommandDTO","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusDeleteScanModeCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"string","required":true},
+            "type": {"dataType":"enum","enums":["delete-scan-mode"],"required":true},
+            "status": {"ref":"OIBusCommandStatus","required":true},
+            "ack": {"dataType":"boolean","required":true},
+            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "targetVersion": {"dataType":"string","required":true},
+            "scanModeId": {"dataType":"string","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusCreateCertificateCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"string","required":true},
+            "type": {"dataType":"enum","enums":["create-certificate"],"required":true},
+            "status": {"ref":"OIBusCommandStatus","required":true},
+            "ack": {"dataType":"boolean","required":true},
+            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "targetVersion": {"dataType":"string","required":true},
+            "commandContent": {"ref":"CertificateCommandDTO","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIAnalyticsEncryptedSecretDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "encryptedKey": {"dataType":"string","required":true},
+            "iv": {"dataType":"string","required":true},
+            "ciphertext": {"dataType":"string","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "CertificateImportCommandContentDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "kind": {"ref":"CertificateKind","required":true},
+            "format": {"ref":"CertificateFormat"},
+            "purposes": {"dataType":"union","subSchemas":[{"dataType":"array","array":{"dataType":"refAlias","ref":"CertificatePurpose"}},{"dataType":"enum","enums":[null]}]},
+            "name": {"dataType":"string","required":true},
+            "description": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "certificate": {"dataType":"string","required":true},
+            "privateKey": {"dataType":"union","subSchemas":[{"ref":"OIAnalyticsEncryptedSecretDTO"},{"dataType":"enum","enums":[null]}]},
+            "privateKeyPassphrase": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
+            "certificateChain": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusImportCertificateCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"string","required":true},
+            "type": {"dataType":"enum","enums":["import-certificate"],"required":true},
+            "status": {"ref":"OIBusCommandStatus","required":true},
+            "ack": {"dataType":"boolean","required":true},
+            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "targetVersion": {"dataType":"string","required":true},
+            "commandContent": {"ref":"CertificateImportCommandContentDTO","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusUpdateCertificateCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"string","required":true},
+            "type": {"dataType":"enum","enums":["update-certificate"],"required":true},
+            "status": {"ref":"OIBusCommandStatus","required":true},
+            "ack": {"dataType":"boolean","required":true},
+            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "targetVersion": {"dataType":"string","required":true},
+            "certificateId": {"dataType":"string","required":true},
+            "commandContent": {"ref":"CertificateCommandDTO","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusDeleteCertificateCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"string","required":true},
+            "type": {"dataType":"enum","enums":["delete-certificate"],"required":true},
+            "status": {"ref":"OIBusCommandStatus","required":true},
+            "ack": {"dataType":"boolean","required":true},
+            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "targetVersion": {"dataType":"string","required":true},
+            "certificateId": {"dataType":"string","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusRevokeCertificateCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"string","required":true},
+            "type": {"dataType":"enum","enums":["revoke-certificate"],"required":true},
+            "status": {"ref":"OIBusCommandStatus","required":true},
+            "ack": {"dataType":"boolean","required":true},
+            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "targetVersion": {"dataType":"string","required":true},
+            "certificateId": {"dataType":"string","required":true},
+            "commandContent": {"ref":"CertificateRevokeCommandDTO","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusReinstateCertificateCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"string","required":true},
+            "type": {"dataType":"enum","enums":["reinstate-certificate"],"required":true},
+            "status": {"ref":"OIBusCommandStatus","required":true},
+            "ack": {"dataType":"boolean","required":true},
+            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "targetVersion": {"dataType":"string","required":true},
+            "certificateId": {"dataType":"string","required":true},
         },
         "additionalProperties": false,
     },
@@ -8619,103 +9805,205 @@ const models: TsoaRoute.Models = {
         "type": {"dataType":"union","subSchemas":[{"ref":"SouthConnectorADSCommandDTO"},{"ref":"SouthConnectorBACnetCommandDTO"},{"ref":"SouthConnectorEtherNetIPCommandDTO"},{"ref":"SouthConnectorFolderScannerCommandDTO"},{"ref":"SouthConnectorFTPCommandDTO"},{"ref":"SouthConnectorInfluxDBCommandDTO"},{"ref":"SouthConnectorModbusCommandDTO"},{"ref":"SouthConnectorMongoDBCommandDTO"},{"ref":"SouthConnectorMQTTCommandDTO"},{"ref":"SouthConnectorMSSQLCommandDTO"},{"ref":"SouthConnectorMySQLCommandDTO"},{"ref":"SouthConnectorODBCCommandDTO"},{"ref":"SouthConnectorOIAnalyticsCommandDTO"},{"ref":"SouthConnectorOLEDBCommandDTO"},{"ref":"SouthConnectorOPCCommandDTO"},{"ref":"SouthConnectorOPCUACommandDTO"},{"ref":"SouthConnectorOracleCommandDTO"},{"ref":"SouthConnectorOsisoftPICommandDTO"},{"ref":"SouthConnectorPostgreSQLCommandDTO"},{"ref":"SouthConnectorRESTCommandDTO"},{"ref":"SouthConnectorS7CommandDTO"},{"ref":"SouthConnectorSFTPCommandDTO"},{"ref":"SouthConnectorSQLiteCommandDTO"}],"validators":{}},
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIAnalyticsSouthCommandDTO": {
+    "OIBusCreateSouthConnectorCommandDTO": {
         "dataType": "refObject",
         "properties": {
-            "oIBusInternalId": {"dataType":"string","required":true},
-            "oIBusCreatedBy": {"dataType":"string","required":true},
-            "oIBusUpdatedBy": {"dataType":"string","required":true},
-            "oIBusCreatedAt": {"dataType":"string","required":true},
-            "oIBusUpdatedAt": {"dataType":"string","required":true},
-            "type": {"dataType":"string","required":true},
-            "settings": {"ref":"SouthConnectorCommandDTO","required":true},
+            "id": {"dataType":"string","required":true},
+            "type": {"dataType":"enum","enums":["create-south"],"required":true},
+            "status": {"ref":"OIBusCommandStatus","required":true},
+            "ack": {"dataType":"boolean","required":true},
+            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "targetVersion": {"dataType":"string","required":true},
+            "southConnectorId": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "commandContent": {"ref":"SouthConnectorCommandDTO","required":true},
         },
         "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIAnalyticsNorthCommandDTO": {
+    "OIBusUpdateSouthConnectorCommandDTO": {
         "dataType": "refObject",
         "properties": {
-            "oIBusInternalId": {"dataType":"string","required":true},
-            "oIBusCreatedBy": {"dataType":"string","required":true},
-            "oIBusUpdatedBy": {"dataType":"string","required":true},
-            "oIBusCreatedAt": {"dataType":"string","required":true},
-            "oIBusUpdatedAt": {"dataType":"string","required":true},
-            "type": {"dataType":"string","required":true},
-            "settings": {"ref":"NorthConnectorCommandDTO","required":true},
+            "id": {"dataType":"string","required":true},
+            "type": {"dataType":"enum","enums":["update-south"],"required":true},
+            "status": {"ref":"OIBusCommandStatus","required":true},
+            "ack": {"dataType":"boolean","required":true},
+            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "targetVersion": {"dataType":"string","required":true},
+            "southConnectorId": {"dataType":"string","required":true},
+            "commandContent": {"ref":"SouthConnectorCommandDTO","required":true},
         },
         "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "Language": {
-        "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["fr"]},{"dataType":"enum","enums":["en"]},{"dataType":"enum","enums":["zh"]}],"validators":{}},
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "Theme": {
-        "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["light"]},{"dataType":"enum","enums":["dark"]},{"dataType":"enum","enums":["system"]}],"validators":{}},
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "UserCommandDTO": {
+    "OIBusDeleteSouthConnectorCommandDTO": {
         "dataType": "refObject",
         "properties": {
-            "login": {"dataType":"string","required":true},
-            "firstName": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "lastName": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "email": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "language": {"ref":"Language","required":true},
-            "timezone": {"ref":"Timezone","required":true},
-            "theme": {"ref":"Theme","required":true},
+            "id": {"dataType":"string","required":true},
+            "type": {"dataType":"enum","enums":["delete-south"],"required":true},
+            "status": {"ref":"OIBusCommandStatus","required":true},
+            "ack": {"dataType":"boolean","required":true},
+            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "targetVersion": {"dataType":"string","required":true},
+            "southConnectorId": {"dataType":"string","required":true},
         },
         "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIAnalyticsUserCommandDTO": {
+    "OIBusTestSouthConnectorCommandDTO": {
         "dataType": "refObject",
         "properties": {
-            "oIBusInternalId": {"dataType":"string","required":true},
-            "oIBusCreatedBy": {"dataType":"string","required":true},
-            "oIBusUpdatedBy": {"dataType":"string","required":true},
-            "oIBusCreatedAt": {"dataType":"string","required":true},
-            "oIBusUpdatedAt": {"dataType":"string","required":true},
-            "settings": {"ref":"UserCommandDTO","required":true},
+            "id": {"dataType":"string","required":true},
+            "type": {"dataType":"enum","enums":["test-south-connection"],"required":true},
+            "status": {"ref":"OIBusCommandStatus","required":true},
+            "ack": {"dataType":"boolean","required":true},
+            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "targetVersion": {"dataType":"string","required":true},
+            "southConnectorId": {"dataType":"string","required":true},
+            "commandContent": {"ref":"SouthConnectorCommandDTO","required":true},
         },
         "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "Pick_CustomTransformerCommandDTO-or-StandardTransformerCommandDTO.Exclude_keyofCustomTransformerCommandDTO-or-StandardTransformerCommandDTO.type__": {
-        "dataType": "refAlias",
-        "type": {"dataType":"nestedObjectLiteral","nestedProperties":{"inputType":{"dataType":"string","required":true},"outputType":{"dataType":"string","required":true}},"validators":{}},
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "Omit_CustomTransformerCommandDTO-or-StandardTransformerCommandDTO.type_": {
-        "dataType": "refAlias",
-        "type": {"ref":"Pick_CustomTransformerCommandDTO-or-StandardTransformerCommandDTO.Exclude_keyofCustomTransformerCommandDTO-or-StandardTransformerCommandDTO.type__","validators":{}},
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIAnalyticsTransformerCommandDTO": {
+    "OIBusTestSouthConnectorItemCommandDTO": {
         "dataType": "refObject",
         "properties": {
-            "oIBusInternalId": {"dataType":"string","required":true},
-            "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["custom"]},{"dataType":"enum","enums":["standard"]}],"required":true},
-            "settings": {"ref":"Omit_CustomTransformerCommandDTO-or-StandardTransformerCommandDTO.type_","required":true},
-            "manifest": {"ref":"OIBusObjectAttribute","required":true},
+            "id": {"dataType":"string","required":true},
+            "type": {"dataType":"enum","enums":["test-south-item"],"required":true},
+            "status": {"ref":"OIBusCommandStatus","required":true},
+            "ack": {"dataType":"boolean","required":true},
+            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "targetVersion": {"dataType":"string","required":true},
+            "southConnectorId": {"dataType":"string","required":true},
+            "itemId": {"dataType":"string","required":true},
+            "commandContent": {"dataType":"nestedObjectLiteral","nestedProperties":{"testingSettings":{"ref":"SouthConnectorItemTestingSettings","required":true},"itemCommand":{"ref":"SouthConnectorItemCommandDTO","required":true},"southCommand":{"ref":"SouthConnectorCommandDTO","required":true}},"required":true},
         },
         "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusFullConfigurationCommandDTO": {
+    "OIBusUpdateSouthConnectorStatusCommandDTO": {
         "dataType": "refObject",
         "properties": {
-            "engine": {"ref":"OIAnalyticsEngineCommandDTO","required":true},
-            "registration": {"ref":"OIAnalyticsRegistrationCommandDTO","required":true},
-            "scanModes": {"dataType":"array","array":{"dataType":"refObject","ref":"OIAnalyticsScanModeCommandDTO"},"required":true},
-            "certificates": {"dataType":"array","array":{"dataType":"refObject","ref":"OIAnalyticsCertificateCommandDTO"},"required":true},
-            "southConnectors": {"dataType":"array","array":{"dataType":"refObject","ref":"OIAnalyticsSouthCommandDTO"},"required":true},
-            "northConnectors": {"dataType":"array","array":{"dataType":"refObject","ref":"OIAnalyticsNorthCommandDTO"},"required":true},
-            "users": {"dataType":"array","array":{"dataType":"refObject","ref":"OIAnalyticsUserCommandDTO"},"required":true},
-            "transformers": {"dataType":"array","array":{"dataType":"refObject","ref":"OIAnalyticsTransformerCommandDTO"},"required":true},
+            "id": {"dataType":"string","required":true},
+            "type": {"dataType":"enum","enums":["update-south-status"],"required":true},
+            "status": {"ref":"OIBusCommandStatus","required":true},
+            "ack": {"dataType":"boolean","required":true},
+            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "targetVersion": {"dataType":"string","required":true},
+            "southConnectorId": {"dataType":"string","required":true},
+            "commandContent": {"dataType":"nestedObjectLiteral","nestedProperties":{"enabled":{"dataType":"boolean","required":true}},"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusCreateNorthConnectorCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"string","required":true},
+            "type": {"dataType":"enum","enums":["create-north"],"required":true},
+            "status": {"ref":"OIBusCommandStatus","required":true},
+            "ack": {"dataType":"boolean","required":true},
+            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "targetVersion": {"dataType":"string","required":true},
+            "northConnectorId": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "commandContent": {"ref":"NorthConnectorCommandDTO","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusUpdateNorthConnectorCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"string","required":true},
+            "type": {"dataType":"enum","enums":["update-north"],"required":true},
+            "status": {"ref":"OIBusCommandStatus","required":true},
+            "ack": {"dataType":"boolean","required":true},
+            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "targetVersion": {"dataType":"string","required":true},
+            "northConnectorId": {"dataType":"string","required":true},
+            "commandContent": {"ref":"NorthConnectorCommandDTO","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusDeleteNorthConnectorCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"string","required":true},
+            "type": {"dataType":"enum","enums":["delete-north"],"required":true},
+            "status": {"ref":"OIBusCommandStatus","required":true},
+            "ack": {"dataType":"boolean","required":true},
+            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "targetVersion": {"dataType":"string","required":true},
+            "northConnectorId": {"dataType":"string","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusTestNorthConnectorCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"string","required":true},
+            "type": {"dataType":"enum","enums":["test-north-connection"],"required":true},
+            "status": {"ref":"OIBusCommandStatus","required":true},
+            "ack": {"dataType":"boolean","required":true},
+            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "targetVersion": {"dataType":"string","required":true},
+            "northConnectorId": {"dataType":"string","required":true},
+            "commandContent": {"ref":"NorthConnectorCommandDTO","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusUpdateNorthConnectorStatusCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"string","required":true},
+            "type": {"dataType":"enum","enums":["update-north-status"],"required":true},
+            "status": {"ref":"OIBusCommandStatus","required":true},
+            "ack": {"dataType":"boolean","required":true},
+            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "targetVersion": {"dataType":"string","required":true},
+            "northConnectorId": {"dataType":"string","required":true},
+            "commandContent": {"dataType":"nestedObjectLiteral","nestedProperties":{"enabled":{"dataType":"boolean","required":true}},"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusCreateOrUpdateSouthConnectorItemsFromCSVCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"string","required":true},
+            "type": {"dataType":"enum","enums":["create-or-update-south-items-from-csv"],"required":true},
+            "status": {"ref":"OIBusCommandStatus","required":true},
+            "ack": {"dataType":"boolean","required":true},
+            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
+            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "targetVersion": {"dataType":"string","required":true},
+            "southConnectorId": {"dataType":"string","required":true},
+            "commandContent": {"dataType":"nestedObjectLiteral","nestedProperties":{"delimiter":{"dataType":"string","required":true},"csvContent":{"dataType":"string","required":true},"deleteItemsNotPresent":{"dataType":"boolean","required":true}},"required":true},
         },
         "additionalProperties": false,
     },
@@ -9322,1263 +10610,6 @@ const models: TsoaRoute.Models = {
         "type": {"dataType":"intersection","subSchemas":[{"ref":"HistoryQueryCommandCommonDTO"},{"dataType":"union","subSchemas":[{"ref":"HistoryQueryADSSouthCommandDTO"},{"ref":"HistoryQueryBACnetSouthCommandDTO"},{"ref":"HistoryQueryFolderScannerSouthCommandDTO"},{"ref":"HistoryQueryFTPSouthCommandDTO"},{"ref":"HistoryQueryInfluxDBSouthCommandDTO"},{"ref":"HistoryQueryModbusSouthCommandDTO"},{"ref":"HistoryQueryMongoDBSouthCommandDTO"},{"ref":"HistoryQueryMQTTSouthCommandDTO"},{"ref":"HistoryQueryMSSQLSouthCommandDTO"},{"ref":"HistoryQueryMySQLSouthCommandDTO"},{"ref":"HistoryQueryODBCSouthCommandDTO"},{"ref":"HistoryQueryOIAnalyticsSouthCommandDTO"},{"ref":"HistoryQueryOLEDBSouthCommandDTO"},{"ref":"HistoryQueryOPCSouthCommandDTO"},{"ref":"HistoryQueryOPCUASouthCommandDTO"},{"ref":"HistoryQueryOracleSouthCommandDTO"},{"ref":"HistoryQueryOsisoftPISouthCommandDTO"},{"ref":"HistoryQueryPostgreSQLSouthCommandDTO"},{"ref":"HistoryQueryRESTSouthCommandDTO"},{"ref":"HistoryQueryS7SouthCommandDTO"},{"ref":"HistoryQuerySFTPSouthCommandDTO"},{"ref":"HistoryQuerySQLiteSouthCommandDTO"}]},{"dataType":"union","subSchemas":[{"ref":"HistoryQueryAmazonS3NorthCommandDTO"},{"ref":"HistoryQueryAzureBlobNorthCommandDTO"},{"ref":"HistoryQueryAzureDataExplorerNorthCommandDTO"},{"ref":"HistoryQueryConsoleNorthCommandDTO"},{"ref":"HistoryQueryFileWriterNorthCommandDTO"},{"ref":"HistoryQueryModbusNorthCommandDTO"},{"ref":"HistoryQueryMQTTNorthCommandDTO"},{"ref":"HistoryQueryOIAnalyticsNorthCommandDTO"},{"ref":"HistoryQueryOPCUANorthCommandDTO"},{"ref":"HistoryQueryRESTNorthCommandDTO"},{"ref":"HistoryQuerySFTPNorthCommandDTO"}]}],"validators":{}},
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusHistoryQueriesCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "historyQueries": {"dataType":"array","array":{"dataType":"nestedObjectLiteral","nestedProperties":{"settings":{"ref":"HistoryQueryCommandDTO","required":true},"oIBusUpdatedAt":{"dataType":"string","required":true},"oIBusCreatedAt":{"dataType":"string","required":true},"oIBusUpdatedBy":{"dataType":"string","required":true},"oIBusCreatedBy":{"dataType":"string","required":true},"oIBusInternalId":{"dataType":"string","required":true}}},"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusConfigurationDTO": {
-        "dataType": "refAlias",
-        "type": {"dataType":"intersection","subSchemas":[{"ref":"OIBusFullConfigurationCommandDTO"},{"ref":"OIBusHistoryQueriesCommandDTO"}],"validators":{}},
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "ConfigImportPreviewDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "fromVersion": {"dataType":"string","required":true},
-            "toVersion": {"dataType":"string","required":true},
-            "appliedUpgrades": {"dataType":"array","array":{"dataType":"nestedObjectLiteral","nestedProperties":{"description":{"dataType":"string","required":true},"version":{"dataType":"string","required":true}}},"required":true},
-            "config": {"ref":"OIBusConfigurationDTO","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "ConfigImportResponseDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "fromVersion": {"dataType":"string","required":true},
-            "toVersion": {"dataType":"string","required":true},
-            "appliedUpgrades": {"dataType":"array","array":{"dataType":"nestedObjectLiteral","nestedProperties":{"description":{"dataType":"string","required":true},"version":{"dataType":"string","required":true}}},"required":true},
-            "warnings": {"dataType":"array","array":{"dataType":"string"},"required":true},
-            "newPort": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
-            "newProtocol": {"dataType":"union","subSchemas":[{"ref":"WebServerProtocol"},{"dataType":"enum","enums":[null]}],"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "CertificateFormat": {
-        "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["x509"]},{"dataType":"enum","enums":["ssh"]}],"validators":{}},
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "CertificateKind": {
-        "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["trusted"]},{"dataType":"enum","enums":["key-pair"]}],"validators":{}},
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "CertificatePurpose": {
-        "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["trust"]},{"dataType":"enum","enums":["server-authentication"]},{"dataType":"enum","enums":["client-authentication"]}],"validators":{}},
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "CertificateStatus": {
-        "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["active"]},{"dataType":"enum","enums":["revoked"]}],"validators":{}},
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "CertificateValidity": {
-        "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["valid"]},{"dataType":"enum","enums":["expiring"]},{"dataType":"enum","enums":["expired"]},{"dataType":"enum","enums":["no-expiry"]}],"validators":{}},
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "CertificateUsageType": {
-        "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["south"]},{"dataType":"enum","enums":["north"]},{"dataType":"enum","enums":["history-query"]},{"dataType":"enum","enums":["web-server"]},{"dataType":"enum","enums":["proxy-server"]},{"dataType":"enum","enums":["forward-proxy"]},{"dataType":"enum","enums":["registration"]}],"validators":{}},
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "CertificateUsage": {
-        "dataType": "refObject",
-        "properties": {
-            "type": {"ref":"CertificateUsageType","required":true},
-            "id": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "name": {"dataType":"string","required":true},
-            "purpose": {"ref":"CertificatePurpose","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "CertificateChainEntry": {
-        "dataType": "refObject",
-        "properties": {
-            "subject": {"dataType":"string","required":true},
-            "issuer": {"dataType":"string","required":true},
-            "expiry": {"ref":"Instant","required":true},
-            "fingerprint": {"dataType":"string","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "CertificateDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "createdBy": {"ref":"UserInfo","required":true},
-            "updatedBy": {"ref":"UserInfo","required":true},
-            "createdAt": {"ref":"Instant","required":true},
-            "updatedAt": {"ref":"Instant","required":true},
-            "name": {"dataType":"string","required":true},
-            "description": {"dataType":"string","required":true},
-            "format": {"ref":"CertificateFormat","required":true},
-            "publicKey": {"dataType":"string","required":true},
-            "certificate": {"dataType":"string","required":true},
-            "expiry": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "certificateChain": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "kind": {"ref":"CertificateKind","required":true},
-            "purposes": {"dataType":"array","array":{"dataType":"refAlias","ref":"CertificatePurpose"},"required":true},
-            "status": {"ref":"CertificateStatus","required":true},
-            "revokedAt": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "revokedBy": {"dataType":"union","subSchemas":[{"ref":"UserInfo"},{"dataType":"enum","enums":[null]}],"required":true},
-            "revocationReason": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "validity": {"ref":"CertificateValidity","required":true},
-            "usages": {"dataType":"array","array":{"dataType":"refObject","ref":"CertificateUsage"},"required":true},
-            "certificationAuthority": {"dataType":"boolean","required":true},
-            "keyType": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "keySize": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
-            "keyCurve": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "fingerprint": {"dataType":"string","required":true},
-            "subject": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "issuer": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "subjectAltNames": {"dataType":"array","array":{"dataType":"string"},"required":true},
-            "chain": {"dataType":"array","array":{"dataType":"refObject","ref":"CertificateChainEntry"},"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "CertificateKeyType": {
-        "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["rsa"]},{"dataType":"enum","enums":["ec"]}],"validators":{}},
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "CertificateOptions": {
-        "dataType": "refObject",
-        "properties": {
-            "commonName": {"dataType":"string","required":true},
-            "countryName": {"dataType":"string","required":true},
-            "stateOrProvinceName": {"dataType":"string","required":true},
-            "localityName": {"dataType":"string","required":true},
-            "organizationName": {"dataType":"string","required":true},
-            "keyType": {"ref":"CertificateKeyType"},
-            "keySize": {"dataType":"double","required":true},
-            "daysBeforeExpiry": {"dataType":"double","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "CertificateCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "name": {"dataType":"string","required":true},
-            "description": {"dataType":"string","required":true},
-            "purposes": {"dataType":"array","array":{"dataType":"refAlias","ref":"CertificatePurpose"}},
-            "regenerateCertificate": {"dataType":"boolean","required":true},
-            "options": {"dataType":"union","subSchemas":[{"ref":"CertificateOptions"},{"dataType":"enum","enums":[null]}],"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "SshHostKeyImportCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "name": {"dataType":"string","required":true},
-            "description": {"dataType":"string","required":true},
-            "publicKey": {"dataType":"string","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "CertificateRevokeCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "reason": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "CertificateExportFormat": {
-        "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["PEM"]},{"dataType":"enum","enums":["DER"]}],"validators":{}},
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "CertificatePrivateKeyExportCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "passphrase": {"dataType":"string","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "UserDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "createdBy": {"ref":"UserInfo","required":true},
-            "updatedBy": {"ref":"UserInfo","required":true},
-            "createdAt": {"ref":"Instant","required":true},
-            "updatedAt": {"ref":"Instant","required":true},
-            "login": {"dataType":"string","required":true},
-            "firstName": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "lastName": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "email": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "language": {"ref":"Language","required":true},
-            "timezone": {"ref":"Timezone","required":true},
-            "theme": {"ref":"Theme","required":true},
-            "friendlyName": {"dataType":"string","required":true},
-            "mustChangePassword": {"dataType":"boolean","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "Page_UserDTO_": {
-        "dataType": "refObject",
-        "properties": {
-            "content": {"dataType":"array","array":{"dataType":"refObject","ref":"UserDTO"},"required":true},
-            "totalElements": {"dataType":"double","required":true},
-            "size": {"dataType":"double","required":true},
-            "number": {"dataType":"double","required":true},
-            "totalPages": {"dataType":"double","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "UserWithPassword": {
-        "dataType": "refObject",
-        "properties": {
-            "user": {"ref":"UserCommandDTO","required":true},
-            "password": {"dataType":"string","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "ChangePasswordCommand": {
-        "dataType": "refObject",
-        "properties": {
-            "currentPassword": {"dataType":"string","required":true},
-            "newPassword": {"dataType":"string","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "UserSessionDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "user": {"ref":"UserInfo","required":true},
-            "current": {"dataType":"boolean","required":true},
-            "userAgent": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "createdAt": {"ref":"Instant","required":true},
-            "expiresAt": {"ref":"Instant","required":true},
-            "lastUsedAt": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "lastUsedAddress": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "TransformerManifest": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "inputType": {"ref":"InputType","required":true},
-            "outputType": {"ref":"OutputType","required":true},
-            "settings": {"ref":"OIBusObjectAttribute","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "TransformerUsageType": {
-        "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["north"]},{"dataType":"enum","enums":["history-query"]}],"validators":{}},
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "TransformerUsage": {
-        "dataType": "refObject",
-        "properties": {
-            "transformerId": {"dataType":"string","required":true},
-            "type": {"ref":"TransformerUsageType","required":true},
-            "id": {"dataType":"string","required":true},
-            "name": {"dataType":"string","required":true},
-            "count": {"dataType":"double","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "TransformerTestResponse": {
-        "dataType": "refObject",
-        "properties": {
-            "output": {"dataType":"string","required":true},
-            "metadata": {"dataType":"nestedObjectLiteral","nestedProperties":{"numberOfElement":{"dataType":"double","required":true},"createdAt":{"ref":"Instant","required":true},"contentSize":{"dataType":"double","required":true},"contentFile":{"dataType":"string","required":true},"contentType":{"dataType":"string","required":true}},"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "TransformerTestRequest": {
-        "dataType": "refObject",
-        "properties": {
-            "inputData": {"dataType":"string","required":true},
-            "options": {"dataType":"object"},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "RecordFieldValue": {
-        "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"double"},{"dataType":"boolean"},{"dataType":"enum","enums":[null]}],"validators":{}},
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "FieldProcessTestResultDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "value": {"ref":"RecordFieldValue","required":true},
-            "result": {"ref":"RecordFieldValue","required":true},
-            "error": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "FieldProcessTestCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "operations": {"dataType":"array","array":{"dataType":"refAlias","ref":"FieldOperation"},"required":true},
-            "values": {"dataType":"array","array":{"dataType":"refAlias","ref":"RecordFieldValue"},"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusFileContent": {
-        "dataType": "refObject",
-        "properties": {
-            "type": {"dataType":"enum","enums":["file"],"required":true},
-            "filePath": {"dataType":"string"},
-            "filename": {"dataType":"string"},
-            "content": {"dataType":"string"},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusRecordListContent": {
-        "dataType": "refObject",
-        "properties": {
-            "type": {"dataType":"enum","enums":["record-list"],"required":true},
-            "content": {"dataType":"array","array":{"dataType":"refAlias","ref":"OIBusRecord"},"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusContent": {
-        "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"ref":"OIBusFileContent"},{"ref":"OIBusRecordListContent"}],"validators":{}},
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "FileTruncation": {
-        "dataType": "refObject",
-        "properties": {
-            "size": {"dataType":"double","required":true},
-            "totalSize": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "SouthConnectorItemTestResult": {
-        "dataType": "refObject",
-        "properties": {
-            "raw": {"ref":"OIBusContent","required":true},
-            "transformed": {"dataType":"union","subSchemas":[{"ref":"OIBusContent"},{"dataType":"enum","enums":[null]}],"required":true},
-            "connectionDuration": {"dataType":"double","required":true},
-            "queryDuration": {"dataType":"double","required":true},
-            "truncated": {"ref":"FileTruncation"},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "InputTemplate": {
-        "dataType": "refObject",
-        "properties": {
-            "type": {"ref":"InputType","required":true},
-            "data": {"dataType":"string","required":true},
-            "description": {"dataType":"string","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusSouthCategory": {
-        "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["file"]},{"dataType":"enum","enums":["iot"]},{"dataType":"enum","enums":["database"]},{"dataType":"enum","enums":["api"]}],"validators":{}},
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "SouthType": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"ref":"OIBusSouthType","required":true},
-            "category": {"ref":"OIBusSouthCategory","required":true},
-            "beta": {"dataType":"boolean"},
-            "modes": {"dataType":"nestedObjectLiteral","nestedProperties":{"history":{"dataType":"boolean","required":true},"lastFile":{"dataType":"boolean","required":true},"lastPoint":{"dataType":"boolean","required":true},"subscription":{"dataType":"boolean","required":true}},"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "SouthDiscoveryKind": {
-        "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["tree"]},{"dataType":"enum","enums":["query"]}],"validators":{}},
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "SouthDiscoveryTemplate": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "query": {"dataType":"string","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "SouthDiscoveryDefaults": {
-        "dataType": "refObject",
-        "properties": {
-            "identityKeyFields": {"dataType":"array","array":{"dataType":"string"},"required":true},
-            "itemFieldMapping": {"ref":"Record_string.string_","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "SouthConnectorDiscovery": {
-        "dataType": "refObject",
-        "properties": {
-            "kind": {"ref":"SouthDiscoveryKind","required":true},
-            "templates": {"dataType":"array","array":{"dataType":"refObject","ref":"SouthDiscoveryTemplate"}},
-            "defaults": {"ref":"SouthDiscoveryDefaults"},
-            "recordFields": {"dataType":"array","array":{"dataType":"string"}},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "SouthConnectorManifest": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"ref":"OIBusSouthType","required":true},
-            "category": {"ref":"OIBusSouthCategory","required":true},
-            "beta": {"dataType":"boolean"},
-            "modes": {"dataType":"nestedObjectLiteral","nestedProperties":{"history":{"dataType":"boolean","required":true},"lastFile":{"dataType":"boolean","required":true},"lastPoint":{"dataType":"boolean","required":true},"subscription":{"dataType":"boolean","required":true}},"required":true},
-            "explore": {"dataType":"boolean"},
-            "discovery": {"ref":"SouthConnectorDiscovery"},
-            "serverIdentity": {"ref":"ServerIdentityType"},
-            "serverTrustSettingsKey": {"dataType":"string"},
-            "settings": {"ref":"OIBusObjectAttribute","required":true},
-            "items": {"ref":"OIBusArrayAttribute","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "ServerIdentityTrustStatus": {
-        "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["trusted"]},{"dataType":"enum","enums":["unknown"]},{"dataType":"enum","enums":["changed"]}],"validators":{}},
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "PresentedServerIdentity": {
-        "dataType": "refObject",
-        "properties": {
-            "identity": {"ref":"ServerIdentity","required":true},
-            "status": {"ref":"ServerIdentityTrustStatus","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "ServerTrustStateDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "identity": {"dataType":"union","subSchemas":[{"ref":"TrustedServerIdentityDTO"},{"dataType":"enum","enums":[null]}],"required":true},
-            "pending": {"dataType":"union","subSchemas":[{"ref":"PresentedServerIdentity"},{"dataType":"enum","enums":[null]}],"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "TrustServerIdentityCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "fingerprint": {"dataType":"string","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "SouthSettings": {
-        "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"ref":"SouthADSSettings"},{"ref":"SouthBACnetSettings"},{"ref":"SouthEtherNetIPSettings"},{"ref":"SouthFolderScannerSettings"},{"ref":"SouthFTPSettings"},{"ref":"SouthInfluxDBSettings"},{"ref":"SouthModbusSettings"},{"ref":"SouthMongoDBSettings"},{"ref":"SouthMQTTSettings"},{"ref":"SouthMSSQLSettings"},{"ref":"SouthMySQLSettings"},{"ref":"SouthODBCSettings"},{"ref":"SouthOIAnalyticsSettings"},{"ref":"SouthOLEDBSettings"},{"ref":"SouthOPCSettings"},{"ref":"SouthOPCUASettings"},{"ref":"SouthOracleSettings"},{"ref":"SouthPISettings"},{"ref":"SouthPostgreSQLSettings"},{"ref":"SouthRestSettings"},{"ref":"SouthS7Settings"},{"ref":"SouthSFTPSettings"},{"ref":"SouthSQLiteSettings"}],"validators":{}},
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusConnectionTestResult": {
-        "dataType": "refObject",
-        "properties": {
-            "items": {"dataType":"array","array":{"dataType":"nestedObjectLiteral","nestedProperties":{"value":{"dataType":"string","required":true},"key":{"dataType":"string","required":true}}},"required":true},
-            "serverIdentity": {"ref":"PresentedServerIdentity"},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "SouthItemSettings": {
-        "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"ref":"SouthADSItemSettings"},{"ref":"SouthBACnetItemSettings"},{"ref":"SouthEtherNetIPItemSettings"},{"ref":"SouthFolderScannerItemSettings"},{"ref":"SouthFTPItemSettings"},{"ref":"SouthInfluxDBItemSettings"},{"ref":"SouthModbusItemSettings"},{"ref":"SouthMongoDBItemSettings"},{"ref":"SouthMQTTItemSettings"},{"ref":"SouthMSSQLItemSettings"},{"ref":"SouthMySQLItemSettings"},{"ref":"SouthODBCItemSettings"},{"ref":"SouthOIAnalyticsItemSettings"},{"ref":"SouthOLEDBItemSettings"},{"ref":"SouthOPCItemSettings"},{"ref":"SouthOPCUAItemSettings"},{"ref":"SouthOracleItemSettings"},{"ref":"SouthPIItemSettings"},{"ref":"SouthPostgreSQLItemSettings"},{"ref":"SouthRestItemSettings"},{"ref":"SouthS7ItemSettings"},{"ref":"SouthSFTPItemSettings"},{"ref":"SouthSQLiteItemSettings"}],"validators":{}},
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "SouthConnectorItemTestingSettings": {
-        "dataType": "refObject",
-        "properties": {
-            "history": {"dataType":"union","subSchemas":[{"dataType":"nestedObjectLiteral","nestedProperties":{"endTime":{"dataType":"string","required":true},"startTime":{"dataType":"string","required":true}}},{"dataType":"undefined"}],"required":true},
-            "transformer": {"dataType":"nestedObjectLiteral","nestedProperties":{"options":{"ref":"Record_string.unknown_","required":true},"transformerId":{"dataType":"string","required":true}}},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "SouthItemTestRequest": {
-        "dataType": "refObject",
-        "properties": {
-            "southSettings": {"ref":"SouthSettings","required":true},
-            "itemSettings": {"ref":"SouthItemSettings","required":true},
-            "testingSettings": {"ref":"SouthConnectorItemTestingSettings","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "SouthDiscoveryQueryTestRequest": {
-        "dataType": "refObject",
-        "properties": {
-            "southSettings": {"ref":"SouthSettings","required":true},
-            "query": {"dataType":"string","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "WorkflowPreviewEntryStatus": {
-        "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["changed"]},{"dataType":"enum","enums":["new"]},{"dataType":"enum","enums":["unchanged"]},{"dataType":"enum","enums":["reactivated"]},{"dataType":"enum","enums":["missing"]}],"validators":{}},
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "WorkflowPreviewEntryDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "key": {"dataType":"string","required":true},
-            "status": {"ref":"WorkflowPreviewEntryStatus","required":true},
-            "record": {"dataType":"union","subSchemas":[{"ref":"OIBusRecord"},{"dataType":"enum","enums":[null]}],"required":true},
-            "previousMetadata": {"dataType":"union","subSchemas":[{"ref":"Record_string.unknown_"},{"dataType":"enum","enums":[null]}],"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "RecordFieldValues": {
-        "dataType": "refAlias",
-        "type": {"dataType":"array","array":{"dataType":"refAlias","ref":"RecordFieldValue"},"validators":{}},
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "Record_string.RecordFieldValues_": {
-        "dataType": "refAlias",
-        "type": {"dataType":"nestedObjectLiteral","nestedProperties":{},"additionalProperties":{"ref":"RecordFieldValues"},"validators":{}},
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "WorkflowPreviewResultDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "discoveredCount": {"dataType":"double","required":true},
-            "eligibleCount": {"dataType":"double","required":true},
-            "entries": {"dataType":"array","array":{"dataType":"refObject","ref":"WorkflowPreviewEntryDTO"},"required":true},
-            "records": {"dataType":"array","array":{"dataType":"refAlias","ref":"OIBusRecord"},"required":true},
-            "samples": {"ref":"Record_string.RecordFieldValues_","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "SouthWorkflowPreviewRequest": {
-        "dataType": "refObject",
-        "properties": {
-            "southSettings": {"ref":"SouthSettings","required":true},
-            "workflowId": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "workflow": {"ref":"ConfigurationWorkflowCommandDTO","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "SouthDiscoveredItemsRequest": {
-        "dataType": "refObject",
-        "properties": {
-            "southSettings": {"ref":"SouthSettings","required":true},
-            "discoveryScope": {"ref":"Record_string.unknown_","required":true},
-            "itemFieldMapping": {"ref":"Record_string.string_","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "Record_string.string-or-number-or-boolean_": {
-        "dataType": "refAlias",
-        "type": {"dataType":"nestedObjectLiteral","nestedProperties":{},"additionalProperties":{"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"double"},{"dataType":"boolean"}]},"validators":{}},
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "SouthConnectorExploreFieldKind": {
-        "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["instant"]},{"dataType":"enum","enums":["size"]}],"validators":{}},
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "Partial_Record_string.SouthConnectorExploreFieldKind__": {
-        "dataType": "refAlias",
-        "type": {"dataType":"nestedObjectLiteral","nestedProperties":{},"additionalProperties":{"ref":"SouthConnectorExploreFieldKind"},"validators":{}},
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "SouthConnectorExploreEntry": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "name": {"dataType":"string","required":true},
-            "metadata": {"ref":"Record_string.string-or-number-or-boolean_","required":true},
-            "metadataKinds": {"ref":"Partial_Record_string.SouthConnectorExploreFieldKind__"},
-            "hasChildren": {"dataType":"boolean","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "SouthExploreStartResult": {
-        "dataType": "refObject",
-        "properties": {
-            "sessionId": {"dataType":"string","required":true},
-            "entries": {"dataType":"array","array":{"dataType":"refObject","ref":"SouthConnectorExploreEntry"},"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "SouthExploreBrowseResult": {
-        "dataType": "refObject",
-        "properties": {
-            "entries": {"dataType":"array","array":{"dataType":"refObject","ref":"SouthConnectorExploreEntry"},"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "SouthExploreBrowseCommand": {
-        "dataType": "refObject",
-        "properties": {
-            "parentId": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "SouthCsvImportResponse": {
-        "dataType": "refObject",
-        "properties": {
-            "items": {"dataType":"array","array":{"dataType":"refAlias","ref":"SouthConnectorItemDTO"},"required":true},
-            "errors": {"dataType":"array","array":{"dataType":"nestedObjectLiteral","nestedProperties":{"error":{"dataType":"string","required":true},"item":{"ref":"Record_string.string_","required":true}}},"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "ScanModeUsageType": {
-        "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["south"]},{"dataType":"enum","enums":["north"]},{"dataType":"enum","enums":["history-query"]}],"validators":{}},
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "ScanModeUsagePurpose": {
-        "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["items"]},{"dataType":"enum","enums":["groups"]},{"dataType":"enum","enums":["workflows"]},{"dataType":"enum","enums":["cache"]}],"validators":{}},
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "ScanModeUsage": {
-        "dataType": "refObject",
-        "properties": {
-            "scanModeId": {"dataType":"string","required":true},
-            "type": {"ref":"ScanModeUsageType","required":true},
-            "id": {"dataType":"string","required":true},
-            "name": {"dataType":"string","required":true},
-            "purpose": {"ref":"ScanModeUsagePurpose","required":true},
-            "count": {"dataType":"double","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "ScanModeNextExecutionsDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "scanModeId": {"dataType":"string","required":true},
-            "nextExecutions": {"dataType":"array","array":{"dataType":"refAlias","ref":"Instant"},"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "ValidatedCronExpression": {
-        "dataType": "refObject",
-        "properties": {
-            "isValid": {"dataType":"boolean","required":true},
-            "errorMessage": {"dataType":"string","required":true},
-            "nextExecutions": {"dataType":"array","array":{"dataType":"refAlias","ref":"Instant"},"required":true},
-            "humanReadableForm": {"dataType":"string","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusCommandStatus": {
-        "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["RUNNING"]},{"dataType":"enum","enums":["ERRORED"]},{"dataType":"enum","enums":["RETRIEVED"]},{"dataType":"enum","enums":["CANCELLED"]},{"dataType":"enum","enums":["COMPLETED"]}],"validators":{}},
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusUpdateVersionCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "type": {"dataType":"enum","enums":["update-version"],"required":true},
-            "status": {"ref":"OIBusCommandStatus","required":true},
-            "ack": {"dataType":"boolean","required":true},
-            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "targetVersion": {"dataType":"string","required":true},
-            "commandContent": {"dataType":"nestedObjectLiteral","nestedProperties":{"backupFolders":{"dataType":"string","required":true},"updateLauncher":{"dataType":"boolean","required":true},"assetId":{"dataType":"string","required":true},"version":{"dataType":"string","required":true}},"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusRestartEngineCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "type": {"dataType":"enum","enums":["restart-engine"],"required":true},
-            "status": {"ref":"OIBusCommandStatus","required":true},
-            "ack": {"dataType":"boolean","required":true},
-            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "targetVersion": {"dataType":"string","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusUpdateEngineGeneralCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "type": {"dataType":"enum","enums":["update-engine-general"],"required":true},
-            "status": {"ref":"OIBusCommandStatus","required":true},
-            "ack": {"dataType":"boolean","required":true},
-            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "targetVersion": {"dataType":"string","required":true},
-            "commandContent": {"ref":"EngineGeneralCommandDTO","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusUpdateEngineWebServerCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "type": {"dataType":"enum","enums":["update-engine-web-server"],"required":true},
-            "status": {"ref":"OIBusCommandStatus","required":true},
-            "ack": {"dataType":"boolean","required":true},
-            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "targetVersion": {"dataType":"string","required":true},
-            "commandContent": {"ref":"EngineWebServerCommandDTO","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusUpdateEngineProxyCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "type": {"dataType":"enum","enums":["update-engine-proxy"],"required":true},
-            "status": {"ref":"OIBusCommandStatus","required":true},
-            "ack": {"dataType":"boolean","required":true},
-            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "targetVersion": {"dataType":"string","required":true},
-            "commandContent": {"ref":"EngineProxyCommandDTO","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusUpdateEngineLoggerCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "type": {"dataType":"enum","enums":["update-engine-logger"],"required":true},
-            "status": {"ref":"OIBusCommandStatus","required":true},
-            "ack": {"dataType":"boolean","required":true},
-            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "targetVersion": {"dataType":"string","required":true},
-            "commandContent": {"ref":"EngineLoggerCommandDTO","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusUpdateEngineTransformationCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "type": {"dataType":"enum","enums":["update-engine-transformation"],"required":true},
-            "status": {"ref":"OIBusCommandStatus","required":true},
-            "ack": {"dataType":"boolean","required":true},
-            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "targetVersion": {"dataType":"string","required":true},
-            "commandContent": {"ref":"EngineTransformationCommandDTO","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusImportConfigurationCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "type": {"dataType":"enum","enums":["import-configuration"],"required":true},
-            "status": {"ref":"OIBusCommandStatus","required":true},
-            "ack": {"dataType":"boolean","required":true},
-            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "targetVersion": {"dataType":"string","required":true},
-            "commandContent": {"dataType":"nestedObjectLiteral","nestedProperties":{"fileId":{"dataType":"string","required":true}},"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusOpenInteractiveSessionCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "type": {"dataType":"enum","enums":["open-interactive-session"],"required":true},
-            "status": {"ref":"OIBusCommandStatus","required":true},
-            "ack": {"dataType":"boolean","required":true},
-            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "targetVersion": {"dataType":"string","required":true},
-            "commandContent": {"dataType":"nestedObjectLiteral","nestedProperties":{"sessionId":{"dataType":"string","required":true}},"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusDumpMemoryCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "type": {"dataType":"enum","enums":["dump-memory"],"required":true},
-            "status": {"ref":"OIBusCommandStatus","required":true},
-            "ack": {"dataType":"boolean","required":true},
-            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "targetVersion": {"dataType":"string","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusRetrieveLogsDatabaseCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "type": {"dataType":"enum","enums":["retrieve-logs-database"],"required":true},
-            "status": {"ref":"OIBusCommandStatus","required":true},
-            "ack": {"dataType":"boolean","required":true},
-            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "targetVersion": {"dataType":"string","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusUpdateRegistrationSettingsCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "type": {"dataType":"enum","enums":["update-registration-settings"],"required":true},
-            "status": {"ref":"OIBusCommandStatus","required":true},
-            "ack": {"dataType":"boolean","required":true},
-            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "targetVersion": {"dataType":"string","required":true},
-            "commandContent": {"dataType":"nestedObjectLiteral","nestedProperties":{"commandPermissions":{"ref":"RegistrationCommandPermissions","required":true},"messageRetryInterval":{"dataType":"double","required":true},"commandRetryInterval":{"dataType":"double","required":true},"commandRefreshInterval":{"dataType":"double","required":true}},"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusCreateScanModeCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "type": {"dataType":"enum","enums":["create-scan-mode"],"required":true},
-            "status": {"ref":"OIBusCommandStatus","required":true},
-            "ack": {"dataType":"boolean","required":true},
-            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "targetVersion": {"dataType":"string","required":true},
-            "commandContent": {"ref":"ScanModeCommandDTO","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusUpdateScanModeCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "type": {"dataType":"enum","enums":["update-scan-mode"],"required":true},
-            "status": {"ref":"OIBusCommandStatus","required":true},
-            "ack": {"dataType":"boolean","required":true},
-            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "targetVersion": {"dataType":"string","required":true},
-            "scanModeId": {"dataType":"string","required":true},
-            "commandContent": {"ref":"ScanModeCommandDTO","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusDeleteScanModeCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "type": {"dataType":"enum","enums":["delete-scan-mode"],"required":true},
-            "status": {"ref":"OIBusCommandStatus","required":true},
-            "ack": {"dataType":"boolean","required":true},
-            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "targetVersion": {"dataType":"string","required":true},
-            "scanModeId": {"dataType":"string","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusCreateCertificateCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "type": {"dataType":"enum","enums":["create-certificate"],"required":true},
-            "status": {"ref":"OIBusCommandStatus","required":true},
-            "ack": {"dataType":"boolean","required":true},
-            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "targetVersion": {"dataType":"string","required":true},
-            "commandContent": {"ref":"CertificateCommandDTO","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIAnalyticsEncryptedSecretDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "encryptedKey": {"dataType":"string","required":true},
-            "iv": {"dataType":"string","required":true},
-            "ciphertext": {"dataType":"string","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "CertificateImportCommandContentDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "kind": {"ref":"CertificateKind","required":true},
-            "format": {"ref":"CertificateFormat"},
-            "purposes": {"dataType":"union","subSchemas":[{"dataType":"array","array":{"dataType":"refAlias","ref":"CertificatePurpose"}},{"dataType":"enum","enums":[null]}]},
-            "name": {"dataType":"string","required":true},
-            "description": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "certificate": {"dataType":"string","required":true},
-            "privateKey": {"dataType":"union","subSchemas":[{"ref":"OIAnalyticsEncryptedSecretDTO"},{"dataType":"enum","enums":[null]}]},
-            "privateKeyPassphrase": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
-            "certificateChain": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusImportCertificateCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "type": {"dataType":"enum","enums":["import-certificate"],"required":true},
-            "status": {"ref":"OIBusCommandStatus","required":true},
-            "ack": {"dataType":"boolean","required":true},
-            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "targetVersion": {"dataType":"string","required":true},
-            "commandContent": {"ref":"CertificateImportCommandContentDTO","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusUpdateCertificateCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "type": {"dataType":"enum","enums":["update-certificate"],"required":true},
-            "status": {"ref":"OIBusCommandStatus","required":true},
-            "ack": {"dataType":"boolean","required":true},
-            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "targetVersion": {"dataType":"string","required":true},
-            "certificateId": {"dataType":"string","required":true},
-            "commandContent": {"ref":"CertificateCommandDTO","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusDeleteCertificateCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "type": {"dataType":"enum","enums":["delete-certificate"],"required":true},
-            "status": {"ref":"OIBusCommandStatus","required":true},
-            "ack": {"dataType":"boolean","required":true},
-            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "targetVersion": {"dataType":"string","required":true},
-            "certificateId": {"dataType":"string","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusRevokeCertificateCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "type": {"dataType":"enum","enums":["revoke-certificate"],"required":true},
-            "status": {"ref":"OIBusCommandStatus","required":true},
-            "ack": {"dataType":"boolean","required":true},
-            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "targetVersion": {"dataType":"string","required":true},
-            "certificateId": {"dataType":"string","required":true},
-            "commandContent": {"ref":"CertificateRevokeCommandDTO","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusReinstateCertificateCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "type": {"dataType":"enum","enums":["reinstate-certificate"],"required":true},
-            "status": {"ref":"OIBusCommandStatus","required":true},
-            "ack": {"dataType":"boolean","required":true},
-            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "targetVersion": {"dataType":"string","required":true},
-            "certificateId": {"dataType":"string","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusCreateSouthConnectorCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "type": {"dataType":"enum","enums":["create-south"],"required":true},
-            "status": {"ref":"OIBusCommandStatus","required":true},
-            "ack": {"dataType":"boolean","required":true},
-            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "targetVersion": {"dataType":"string","required":true},
-            "southConnectorId": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "commandContent": {"ref":"SouthConnectorCommandDTO","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusUpdateSouthConnectorCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "type": {"dataType":"enum","enums":["update-south"],"required":true},
-            "status": {"ref":"OIBusCommandStatus","required":true},
-            "ack": {"dataType":"boolean","required":true},
-            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "targetVersion": {"dataType":"string","required":true},
-            "southConnectorId": {"dataType":"string","required":true},
-            "commandContent": {"ref":"SouthConnectorCommandDTO","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusDeleteSouthConnectorCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "type": {"dataType":"enum","enums":["delete-south"],"required":true},
-            "status": {"ref":"OIBusCommandStatus","required":true},
-            "ack": {"dataType":"boolean","required":true},
-            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "targetVersion": {"dataType":"string","required":true},
-            "southConnectorId": {"dataType":"string","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusTestSouthConnectorCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "type": {"dataType":"enum","enums":["test-south-connection"],"required":true},
-            "status": {"ref":"OIBusCommandStatus","required":true},
-            "ack": {"dataType":"boolean","required":true},
-            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "targetVersion": {"dataType":"string","required":true},
-            "southConnectorId": {"dataType":"string","required":true},
-            "commandContent": {"ref":"SouthConnectorCommandDTO","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusTestSouthConnectorItemCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "type": {"dataType":"enum","enums":["test-south-item"],"required":true},
-            "status": {"ref":"OIBusCommandStatus","required":true},
-            "ack": {"dataType":"boolean","required":true},
-            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "targetVersion": {"dataType":"string","required":true},
-            "southConnectorId": {"dataType":"string","required":true},
-            "itemId": {"dataType":"string","required":true},
-            "commandContent": {"dataType":"nestedObjectLiteral","nestedProperties":{"testingSettings":{"ref":"SouthConnectorItemTestingSettings","required":true},"itemCommand":{"ref":"SouthConnectorItemCommandDTO","required":true},"southCommand":{"ref":"SouthConnectorCommandDTO","required":true}},"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusUpdateSouthConnectorStatusCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "type": {"dataType":"enum","enums":["update-south-status"],"required":true},
-            "status": {"ref":"OIBusCommandStatus","required":true},
-            "ack": {"dataType":"boolean","required":true},
-            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "targetVersion": {"dataType":"string","required":true},
-            "southConnectorId": {"dataType":"string","required":true},
-            "commandContent": {"dataType":"nestedObjectLiteral","nestedProperties":{"enabled":{"dataType":"boolean","required":true}},"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusCreateNorthConnectorCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "type": {"dataType":"enum","enums":["create-north"],"required":true},
-            "status": {"ref":"OIBusCommandStatus","required":true},
-            "ack": {"dataType":"boolean","required":true},
-            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "targetVersion": {"dataType":"string","required":true},
-            "northConnectorId": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "commandContent": {"ref":"NorthConnectorCommandDTO","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusUpdateNorthConnectorCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "type": {"dataType":"enum","enums":["update-north"],"required":true},
-            "status": {"ref":"OIBusCommandStatus","required":true},
-            "ack": {"dataType":"boolean","required":true},
-            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "targetVersion": {"dataType":"string","required":true},
-            "northConnectorId": {"dataType":"string","required":true},
-            "commandContent": {"ref":"NorthConnectorCommandDTO","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusDeleteNorthConnectorCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "type": {"dataType":"enum","enums":["delete-north"],"required":true},
-            "status": {"ref":"OIBusCommandStatus","required":true},
-            "ack": {"dataType":"boolean","required":true},
-            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "targetVersion": {"dataType":"string","required":true},
-            "northConnectorId": {"dataType":"string","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusTestNorthConnectorCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "type": {"dataType":"enum","enums":["test-north-connection"],"required":true},
-            "status": {"ref":"OIBusCommandStatus","required":true},
-            "ack": {"dataType":"boolean","required":true},
-            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "targetVersion": {"dataType":"string","required":true},
-            "northConnectorId": {"dataType":"string","required":true},
-            "commandContent": {"ref":"NorthConnectorCommandDTO","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusUpdateNorthConnectorStatusCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "type": {"dataType":"enum","enums":["update-north-status"],"required":true},
-            "status": {"ref":"OIBusCommandStatus","required":true},
-            "ack": {"dataType":"boolean","required":true},
-            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "targetVersion": {"dataType":"string","required":true},
-            "northConnectorId": {"dataType":"string","required":true},
-            "commandContent": {"dataType":"nestedObjectLiteral","nestedProperties":{"enabled":{"dataType":"boolean","required":true}},"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "OIBusCreateOrUpdateSouthConnectorItemsFromCSVCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "type": {"dataType":"enum","enums":["create-or-update-south-items-from-csv"],"required":true},
-            "status": {"ref":"OIBusCommandStatus","required":true},
-            "ack": {"dataType":"boolean","required":true},
-            "retrievedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "targetVersion": {"dataType":"string","required":true},
-            "southConnectorId": {"dataType":"string","required":true},
-            "commandContent": {"dataType":"nestedObjectLiteral","nestedProperties":{"delimiter":{"dataType":"string","required":true},"csvContent":{"dataType":"string","required":true},"deleteItemsNotPresent":{"dataType":"boolean","required":true}},"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "OIBusCreateHistoryQueryCommandDTO": {
         "dataType": "refObject",
         "properties": {
@@ -11083,190 +11114,6 @@ const models: TsoaRoute.Models = {
         "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "EngineMetricsPeriodDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "periodStart": {"ref":"Instant","required":true},
-            "samples": {"dataType":"double","required":true},
-            "cpuAverage": {"dataType":"double","required":true},
-            "cpuMax": {"dataType":"double","required":true},
-            "systemCpuAverage": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
-            "systemCpuMax": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
-            "loadAverage": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
-            "eventLoopUtilization": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
-            "eventLoopDelayP99": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
-            "eventLoopDelayMax": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
-            "gcCount": {"dataType":"double","required":true},
-            "gcDuration": {"dataType":"double","required":true},
-            "rssAverage": {"dataType":"double","required":true},
-            "rssMax": {"dataType":"double","required":true},
-            "heapTotalAverage": {"dataType":"double","required":true},
-            "heapTotalMax": {"dataType":"double","required":true},
-            "heapUsedAverage": {"dataType":"double","required":true},
-            "heapUsedMax": {"dataType":"double","required":true},
-            "freeMemory": {"dataType":"double","required":true},
-            "totalMemory": {"dataType":"double","required":true},
-            "diskFree": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
-            "diskTotal": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
-            "configDatabaseSize": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
-            "cacheDatabaseSize": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
-            "logsDatabaseSize": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
-            "metricsDatabaseSize": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
-            "uptime": {"dataType":"double","required":true},
-            "activeResources": {"dataType":"double","required":true},
-            "oiaLastContact": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "oiaRequests": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
-            "oiaFailedRequests": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
-            "oiaPendingMessages": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
-            "oiaPendingCommands": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "MetricsHistoryDTO_EngineMetricsPeriodDTO_": {
-        "dataType": "refObject",
-        "properties": {
-            "start": {"ref":"Instant","required":true},
-            "end": {"ref":"Instant","required":true},
-            "bucketDuration": {"dataType":"double","required":true},
-            "periods": {"dataType":"array","array":{"dataType":"refObject","ref":"EngineMetricsPeriodDTO"},"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "LogCountsPeriodDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "periodStart": {"ref":"Instant","required":true},
-            "scopeType": {"ref":"ScopeType","required":true},
-            "scopeId": {"dataType":"string","required":true},
-            "scopeName": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "warnCount": {"dataType":"double","required":true},
-            "errorCount": {"dataType":"double","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "MetricsHistoryDTO_LogCountsPeriodDTO_": {
-        "dataType": "refObject",
-        "properties": {
-            "start": {"ref":"Instant","required":true},
-            "end": {"ref":"Instant","required":true},
-            "bucketDuration": {"dataType":"double","required":true},
-            "periods": {"dataType":"array","array":{"dataType":"refObject","ref":"LogCountsPeriodDTO"},"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "SouthMetricsPeriodDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "southId": {"dataType":"string","required":true},
-            "periodStart": {"ref":"Instant","required":true},
-            "valuesRetrieved": {"dataType":"double","required":true},
-            "filesRetrieved": {"dataType":"double","required":true},
-            "runCount": {"dataType":"double","required":true},
-            "runFailures": {"dataType":"double","required":true},
-            "runDurationMax": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
-            "lastRetrieval": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "newestValueTimestamp": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "disconnections": {"dataType":"double","required":true},
-            "connectedDuration": {"dataType":"double","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "MetricsHistoryDTO_SouthMetricsPeriodDTO_": {
-        "dataType": "refObject",
-        "properties": {
-            "start": {"ref":"Instant","required":true},
-            "end": {"ref":"Instant","required":true},
-            "bucketDuration": {"dataType":"double","required":true},
-            "periods": {"dataType":"array","array":{"dataType":"refObject","ref":"SouthMetricsPeriodDTO"},"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "NorthMetricsPeriodDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "northId": {"dataType":"string","required":true},
-            "periodStart": {"ref":"Instant","required":true},
-            "runCount": {"dataType":"double","required":true},
-            "runDurationMax": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
-            "contentsSent": {"dataType":"double","required":true},
-            "elementsSent": {"dataType":"double","required":true},
-            "bytesSent": {"dataType":"double","required":true},
-            "sendFailures": {"dataType":"double","required":true},
-            "contentsArchived": {"dataType":"double","required":true},
-            "deliveryDelayCount": {"dataType":"double","required":true},
-            "deliveryDelayAverage": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
-            "deliveryDelayMax": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
-            "disconnections": {"dataType":"double","required":true},
-            "connectedDuration": {"dataType":"double","required":true},
-            "contentsWaiting": {"dataType":"double","required":true},
-            "oldestContentAge": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
-            "cacheSize": {"dataType":"double","required":true},
-            "errorSize": {"dataType":"double","required":true},
-            "archiveSize": {"dataType":"double","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "MetricsHistoryDTO_NorthMetricsPeriodDTO_": {
-        "dataType": "refObject",
-        "properties": {
-            "start": {"ref":"Instant","required":true},
-            "end": {"ref":"Instant","required":true},
-            "bucketDuration": {"dataType":"double","required":true},
-            "periods": {"dataType":"array","array":{"dataType":"refObject","ref":"NorthMetricsPeriodDTO"},"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "HistoryQueryMetricsPeriodDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "historyQueryId": {"dataType":"string","required":true},
-            "periodStart": {"ref":"Instant","required":true},
-            "status": {"ref":"HistoryQueryStatus","required":true},
-            "running": {"dataType":"boolean","required":true},
-            "progress": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
-            "valuesRetrieved": {"dataType":"double","required":true},
-            "filesRetrieved": {"dataType":"double","required":true},
-            "newestValueTimestamp": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
-            "southDisconnections": {"dataType":"double","required":true},
-            "northDisconnections": {"dataType":"double","required":true},
-            "northRunCount": {"dataType":"double","required":true},
-            "northRunDurationMax": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
-            "contentsSent": {"dataType":"double","required":true},
-            "elementsSent": {"dataType":"double","required":true},
-            "bytesSent": {"dataType":"double","required":true},
-            "sendFailures": {"dataType":"double","required":true},
-            "contentsArchived": {"dataType":"double","required":true},
-            "deliveryDelayCount": {"dataType":"double","required":true},
-            "deliveryDelayAverage": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
-            "deliveryDelayMax": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
-            "contentsWaiting": {"dataType":"double","required":true},
-            "oldestContentAge": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
-            "cacheSize": {"dataType":"double","required":true},
-            "errorSize": {"dataType":"double","required":true},
-            "archiveSize": {"dataType":"double","required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "MetricsHistoryDTO_HistoryQueryMetricsPeriodDTO_": {
-        "dataType": "refObject",
-        "properties": {
-            "start": {"ref":"Instant","required":true},
-            "end": {"ref":"Instant","required":true},
-            "bucketDuration": {"dataType":"double","required":true},
-            "periods": {"dataType":"array","array":{"dataType":"refObject","ref":"HistoryQueryMetricsPeriodDTO"},"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "Scope": {
         "dataType": "refObject",
         "properties": {
@@ -11323,34 +11170,6 @@ const models: TsoaRoute.Models = {
         "properties": {
             "items": {"dataType":"array","array":{"dataType":"refAlias","ref":"HistoryQueryItemCommandDTO"},"required":true},
             "errors": {"dataType":"array","array":{"dataType":"nestedObjectLiteral","nestedProperties":{"error":{"dataType":"string","required":true},"item":{"ref":"Record_string.string_","required":true}}},"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "EngineMetrics": {
-        "dataType": "refObject",
-        "properties": {
-            "metricsStart": {"ref":"Instant","required":true},
-            "processCpuUsageInstant": {"dataType":"double","required":true},
-            "processCpuUsageAverage": {"dataType":"double","required":true},
-            "processUptime": {"dataType":"double","required":true},
-            "freeMemory": {"dataType":"double","required":true},
-            "totalMemory": {"dataType":"double","required":true},
-            "minRss": {"dataType":"double","required":true},
-            "currentRss": {"dataType":"double","required":true},
-            "maxRss": {"dataType":"double","required":true},
-            "minHeapTotal": {"dataType":"double","required":true},
-            "currentHeapTotal": {"dataType":"double","required":true},
-            "maxHeapTotal": {"dataType":"double","required":true},
-            "minHeapUsed": {"dataType":"double","required":true},
-            "currentHeapUsed": {"dataType":"double","required":true},
-            "maxHeapUsed": {"dataType":"double","required":true},
-            "minExternal": {"dataType":"double","required":true},
-            "currentExternal": {"dataType":"double","required":true},
-            "maxExternal": {"dataType":"double","required":true},
-            "minArrayBuffers": {"dataType":"double","required":true},
-            "currentArrayBuffers": {"dataType":"double","required":true},
-            "maxArrayBuffers": {"dataType":"double","required":true},
         },
         "additionalProperties": false,
     },
@@ -11548,6 +11367,193 @@ const models: TsoaRoute.Models = {
         "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIAnalyticsEngineCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "oIBusInternalId": {"dataType":"string","required":true},
+            "oIBusCreatedBy": {"dataType":"string","required":true},
+            "oIBusUpdatedBy": {"dataType":"string","required":true},
+            "oIBusCreatedAt": {"dataType":"string","required":true},
+            "oIBusUpdatedAt": {"dataType":"string","required":true},
+            "name": {"dataType":"string","required":true},
+            "softwareVersion": {"dataType":"string","required":true},
+            "launcherVersion": {"dataType":"string","required":true},
+            "architecture": {"dataType":"string","required":true},
+            "operatingSystem": {"dataType":"string","required":true},
+            "runningUser": {"dataType":"string","required":true},
+            "dataFolder": {"dataType":"string","required":true},
+            "binaryFolder": {"dataType":"string","required":true},
+            "ignoreIpFilters": {"dataType":"boolean","required":true},
+            "ignoreRemoteUpdate": {"dataType":"boolean","required":true},
+            "settings": {"ref":"EngineSettingsCommandDTO","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIAnalyticsRegistrationCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "oIBusInternalId": {"dataType":"string","required":true},
+            "oIBusCreatedBy": {"dataType":"string","required":true},
+            "oIBusUpdatedBy": {"dataType":"string","required":true},
+            "oIBusCreatedAt": {"dataType":"string","required":true},
+            "oIBusUpdatedAt": {"dataType":"string","required":true},
+            "publicKey": {"dataType":"string","required":true},
+            "settings": {"dataType":"nestedObjectLiteral","nestedProperties":{"allowedCommands":{"dataType":"array","array":{"dataType":"refAlias","ref":"OIBusCommandType"},"required":true},"partialCommandPermissions":{"dataType":"array","array":{"dataType":"refAlias","ref":"CommandPermission"},"required":true},"commandPermissions":{"ref":"RegistrationCommandPermissions","required":true},"messageRetryInterval":{"dataType":"double","required":true},"commandRetryInterval":{"dataType":"double","required":true},"commandRefreshInterval":{"dataType":"double","required":true}},"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIAnalyticsScanModeCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "oIBusInternalId": {"dataType":"string","required":true},
+            "oIBusCreatedBy": {"dataType":"string","required":true},
+            "oIBusUpdatedBy": {"dataType":"string","required":true},
+            "oIBusCreatedAt": {"dataType":"string","required":true},
+            "oIBusUpdatedAt": {"dataType":"string","required":true},
+            "settings": {"ref":"ScanModeCommandDTO","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "Pick_CertificateDTO.Exclude_keyofCertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy-or-revokedBy-or-validity-or-usages-or-subject-or-issuer-or-subjectAltNames-or-chain__": {
+        "dataType": "refAlias",
+        "type": {"dataType":"nestedObjectLiteral","nestedProperties":{"certificate":{"dataType":"string","required":true},"name":{"dataType":"string","required":true},"description":{"dataType":"string","required":true},"format":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["x509"]},{"dataType":"enum","enums":["ssh"]}],"required":true},"publicKey":{"dataType":"string","required":true},"expiry":{"dataType":"string","required":true},"certificateChain":{"dataType":"string","required":true},"kind":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["trusted"]},{"dataType":"enum","enums":["key-pair"]}],"required":true},"purposes":{"dataType":"array","array":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["trust"]},{"dataType":"enum","enums":["server-authentication"]},{"dataType":"enum","enums":["client-authentication"]}]},"required":true},"status":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["active"]},{"dataType":"enum","enums":["revoked"]}],"required":true},"revokedAt":{"dataType":"string","required":true},"revocationReason":{"dataType":"string","required":true},"certificationAuthority":{"dataType":"boolean","required":true},"keyType":{"dataType":"string","required":true},"keySize":{"dataType":"double","required":true},"keyCurve":{"dataType":"string","required":true},"fingerprint":{"dataType":"string","required":true}},"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "Omit_CertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy-or-revokedBy-or-validity-or-usages-or-subject-or-issuer-or-subjectAltNames-or-chain_": {
+        "dataType": "refAlias",
+        "type": {"ref":"Pick_CertificateDTO.Exclude_keyofCertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy-or-revokedBy-or-validity-or-usages-or-subject-or-issuer-or-subjectAltNames-or-chain__","validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIAnalyticsCertificateCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "oIBusInternalId": {"dataType":"string","required":true},
+            "oIBusCreatedBy": {"dataType":"string","required":true},
+            "oIBusUpdatedBy": {"dataType":"string","required":true},
+            "oIBusCreatedAt": {"dataType":"string","required":true},
+            "oIBusUpdatedAt": {"dataType":"string","required":true},
+            "settings": {"dataType":"intersection","subSchemas":[{"ref":"Omit_CertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy-or-revokedBy-or-validity-or-usages-or-subject-or-issuer-or-subjectAltNames-or-chain_"},{"dataType":"nestedObjectLiteral","nestedProperties":{"revokedBy":{"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true}}}],"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIAnalyticsSouthCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "oIBusInternalId": {"dataType":"string","required":true},
+            "oIBusCreatedBy": {"dataType":"string","required":true},
+            "oIBusUpdatedBy": {"dataType":"string","required":true},
+            "oIBusCreatedAt": {"dataType":"string","required":true},
+            "oIBusUpdatedAt": {"dataType":"string","required":true},
+            "type": {"dataType":"string","required":true},
+            "settings": {"ref":"SouthConnectorCommandDTO","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIAnalyticsNorthCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "oIBusInternalId": {"dataType":"string","required":true},
+            "oIBusCreatedBy": {"dataType":"string","required":true},
+            "oIBusUpdatedBy": {"dataType":"string","required":true},
+            "oIBusCreatedAt": {"dataType":"string","required":true},
+            "oIBusUpdatedAt": {"dataType":"string","required":true},
+            "type": {"dataType":"string","required":true},
+            "settings": {"ref":"NorthConnectorCommandDTO","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIAnalyticsUserCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "oIBusInternalId": {"dataType":"string","required":true},
+            "oIBusCreatedBy": {"dataType":"string","required":true},
+            "oIBusUpdatedBy": {"dataType":"string","required":true},
+            "oIBusCreatedAt": {"dataType":"string","required":true},
+            "oIBusUpdatedAt": {"dataType":"string","required":true},
+            "settings": {"ref":"UserCommandDTO","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "Pick_CustomTransformerCommandDTO-or-StandardTransformerCommandDTO.Exclude_keyofCustomTransformerCommandDTO-or-StandardTransformerCommandDTO.type__": {
+        "dataType": "refAlias",
+        "type": {"dataType":"nestedObjectLiteral","nestedProperties":{"inputType":{"dataType":"string","required":true},"outputType":{"dataType":"string","required":true}},"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "Omit_CustomTransformerCommandDTO-or-StandardTransformerCommandDTO.type_": {
+        "dataType": "refAlias",
+        "type": {"ref":"Pick_CustomTransformerCommandDTO-or-StandardTransformerCommandDTO.Exclude_keyofCustomTransformerCommandDTO-or-StandardTransformerCommandDTO.type__","validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIAnalyticsTransformerCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "oIBusInternalId": {"dataType":"string","required":true},
+            "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["custom"]},{"dataType":"enum","enums":["standard"]}],"required":true},
+            "settings": {"ref":"Omit_CustomTransformerCommandDTO-or-StandardTransformerCommandDTO.type_","required":true},
+            "manifest": {"ref":"OIBusObjectAttribute","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusFullConfigurationCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "engine": {"ref":"OIAnalyticsEngineCommandDTO","required":true},
+            "registration": {"ref":"OIAnalyticsRegistrationCommandDTO","required":true},
+            "scanModes": {"dataType":"array","array":{"dataType":"refObject","ref":"OIAnalyticsScanModeCommandDTO"},"required":true},
+            "certificates": {"dataType":"array","array":{"dataType":"refObject","ref":"OIAnalyticsCertificateCommandDTO"},"required":true},
+            "southConnectors": {"dataType":"array","array":{"dataType":"refObject","ref":"OIAnalyticsSouthCommandDTO"},"required":true},
+            "northConnectors": {"dataType":"array","array":{"dataType":"refObject","ref":"OIAnalyticsNorthCommandDTO"},"required":true},
+            "users": {"dataType":"array","array":{"dataType":"refObject","ref":"OIAnalyticsUserCommandDTO"},"required":true},
+            "transformers": {"dataType":"array","array":{"dataType":"refObject","ref":"OIAnalyticsTransformerCommandDTO"},"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusHistoryQueriesCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "historyQueries": {"dataType":"array","array":{"dataType":"nestedObjectLiteral","nestedProperties":{"settings":{"ref":"HistoryQueryCommandDTO","required":true},"oIBusUpdatedAt":{"dataType":"string","required":true},"oIBusCreatedAt":{"dataType":"string","required":true},"oIBusUpdatedBy":{"dataType":"string","required":true},"oIBusCreatedBy":{"dataType":"string","required":true},"oIBusInternalId":{"dataType":"string","required":true}}},"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "OIBusConfigurationDTO": {
+        "dataType": "refAlias",
+        "type": {"dataType":"intersection","subSchemas":[{"ref":"OIBusFullConfigurationCommandDTO"},{"ref":"OIBusHistoryQueriesCommandDTO"}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "ConfigImportPreviewDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "fromVersion": {"dataType":"string","required":true},
+            "toVersion": {"dataType":"string","required":true},
+            "appliedUpgrades": {"dataType":"array","array":{"dataType":"nestedObjectLiteral","nestedProperties":{"description":{"dataType":"string","required":true},"version":{"dataType":"string","required":true}}},"required":true},
+            "config": {"ref":"OIBusConfigurationDTO","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "ConfigImportResponseDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "fromVersion": {"dataType":"string","required":true},
+            "toVersion": {"dataType":"string","required":true},
+            "appliedUpgrades": {"dataType":"array","array":{"dataType":"nestedObjectLiteral","nestedProperties":{"description":{"dataType":"string","required":true},"version":{"dataType":"string","required":true}}},"required":true},
+            "warnings": {"dataType":"array","array":{"dataType":"string"},"required":true},
+            "newPort": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "newProtocol": {"dataType":"union","subSchemas":[{"ref":"WebServerProtocol"},{"dataType":"enum","enums":[null]}],"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "AuditEntityType": {
         "dataType": "refAlias",
         "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["certificate"]},{"dataType":"enum","enums":["south_connector"]},{"dataType":"enum","enums":["south_item"]},{"dataType":"enum","enums":["south_item_group"]},{"dataType":"enum","enums":["configuration_workflow"]},{"dataType":"enum","enums":["north_connector"]},{"dataType":"enum","enums":["north_transformer"]},{"dataType":"enum","enums":["history_query"]},{"dataType":"enum","enums":["history_query_item"]},{"dataType":"enum","enums":["history_query_transformer"]},{"dataType":"enum","enums":["scan_mode"]},{"dataType":"enum","enums":["user"]},{"dataType":"enum","enums":["transformer"]},{"dataType":"enum","enums":["engine_general"]},{"dataType":"enum","enums":["engine_web_server"]},{"dataType":"enum","enums":["engine_transformation"]},{"dataType":"enum","enums":["engine_proxy_server"]},{"dataType":"enum","enums":["engine_logging"]},{"dataType":"enum","enums":["oianalytics_registration"]},{"dataType":"enum","enums":["api_token"]},{"dataType":"enum","enums":["user_session"]}],"validators":{}},
@@ -11599,7 +11605,7 @@ const models: TsoaRoute.Models = {
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "ApiTokenScope": {
         "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["read"]},{"dataType":"enum","enums":["configure"]},{"dataType":"enum","enums":["content"]}],"validators":{}},
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["read:config"]},{"dataType":"enum","enums":["read:metrics"]},{"dataType":"enum","enums":["read:data"]},{"dataType":"enum","enums":["read:logs"]},{"dataType":"enum","enums":["operate:oibus"]},{"dataType":"enum","enums":["write:data-flow"]},{"dataType":"enum","enums":["write:custom-code"]},{"dataType":"enum","enums":["write:engine"]},{"dataType":"enum","enums":["write:access"]},{"dataType":"enum","enums":["write:certificates"]},{"dataType":"enum","enums":["write:registration"]},{"dataType":"enum","enums":["push:content"]}],"validators":{}},
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "ApiTokenDTO": {
@@ -11662,6 +11668,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.get('/api/transformers/search',
+            authenticateMiddleware([{"bearer":["read:config"]}]),
             ...(fetchMiddlewares<RequestHandler>(TransformerController)),
             ...(fetchMiddlewares<RequestHandler>(TransformerController.prototype.search)),
 
@@ -11692,6 +11699,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.get('/api/transformers/list',
+            authenticateMiddleware([{"bearer":["read:config"]}]),
             ...(fetchMiddlewares<RequestHandler>(TransformerController)),
             ...(fetchMiddlewares<RequestHandler>(TransformerController.prototype.list)),
 
@@ -11723,6 +11731,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.get('/api/transformers/:transformerId',
+            authenticateMiddleware([{"bearer":["read:config"]}]),
             ...(fetchMiddlewares<RequestHandler>(TransformerController)),
             ...(fetchMiddlewares<RequestHandler>(TransformerController.prototype.findById)),
 
@@ -11754,6 +11763,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/transformers',
+            authenticateMiddleware([{"bearer":["write:custom-code"]}]),
             ...(fetchMiddlewares<RequestHandler>(TransformerController)),
             ...(fetchMiddlewares<RequestHandler>(TransformerController.prototype.create)),
 
@@ -11786,6 +11796,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.put('/api/transformers/:transformerId',
+            authenticateMiddleware([{"bearer":["write:custom-code"]}]),
             ...(fetchMiddlewares<RequestHandler>(TransformerController)),
             ...(fetchMiddlewares<RequestHandler>(TransformerController.prototype.update)),
 
@@ -11817,6 +11828,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.delete('/api/transformers/:transformerId',
+            authenticateMiddleware([{"bearer":["write:custom-code"]}]),
             ...(fetchMiddlewares<RequestHandler>(TransformerController)),
             ...(fetchMiddlewares<RequestHandler>(TransformerController.prototype.delete)),
 
@@ -11847,6 +11859,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.get('/api/south',
+            authenticateMiddleware([{"bearer":["read:config"]}]),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController.prototype.list)),
 
@@ -11878,6 +11891,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.get('/api/south/:southId',
+            authenticateMiddleware([{"bearer":["read:config"]}]),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController.prototype.findById)),
 
@@ -11910,6 +11924,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/south',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController.prototype.create)),
 
@@ -11942,6 +11957,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.put('/api/south/:southId',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController.prototype.update)),
 
@@ -11973,6 +11989,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.delete('/api/south/:southId',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController.prototype.delete)),
 
@@ -12004,6 +12021,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/south/:southId/start',
+            authenticateMiddleware([{"bearer":["operate:oibus"]}]),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController.prototype.start)),
 
@@ -12035,6 +12053,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/south/:southId/stop',
+            authenticateMiddleware([{"bearer":["operate:oibus"]}]),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController.prototype.stop)),
 
@@ -12066,6 +12085,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.get('/api/south/:southId/metrics',
+            authenticateMiddleware([{"bearer":["read:metrics"]}]),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController.prototype.getMetrics)),
 
@@ -12092,42 +12112,12 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
             }
         });
         // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-        const argsSouthConnectorController_resetSouthMetrics: Record<string, TsoaRoute.ParameterSchema> = {
-                southId: {"in":"path","name":"southId","required":true,"dataType":"string"},
-                request: {"in":"request","name":"request","required":true,"dataType":"object"},
-        };
-        app.post('/api/south/:southId/metrics/reset',
-            ...(fetchMiddlewares<RequestHandler>(SouthConnectorController)),
-            ...(fetchMiddlewares<RequestHandler>(SouthConnectorController.prototype.resetSouthMetrics)),
-
-            async function SouthConnectorController_resetSouthMetrics(request: ExRequest, response: ExResponse, next: any) {
-
-            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-
-            let validatedArgs: any[] = [];
-            try {
-                validatedArgs = templateService.getValidatedArgs({ args: argsSouthConnectorController_resetSouthMetrics, request, response });
-
-                const controller = new SouthConnectorController();
-
-              await templateService.apiHandler({
-                methodName: 'resetSouthMetrics',
-                controller,
-                response,
-                next,
-                validatedArgs,
-                successStatus: 204,
-              });
-            } catch (err) {
-                return next(err);
-            }
-        });
-        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
         const argsSouthConnectorController_listItems: Record<string, TsoaRoute.ParameterSchema> = {
                 southId: {"in":"path","name":"southId","required":true,"dataType":"string"},
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.get('/api/south/:southId/items/list',
+            authenticateMiddleware([{"bearer":["read:config"]}]),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController.prototype.listItems)),
 
@@ -12163,6 +12153,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.get('/api/south/:southId/items/search',
+            authenticateMiddleware([{"bearer":["read:config"]}]),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController.prototype.searchItems)),
 
@@ -12195,6 +12186,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.get('/api/south/:southId/items/:itemId',
+            authenticateMiddleware([{"bearer":["read:config"]}]),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController.prototype.findItemById)),
 
@@ -12227,6 +12219,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.get('/api/south/:southId/items/:itemId/last-value',
+            authenticateMiddleware([{"bearer":["read:data"]}]),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController.prototype.getItemLastValue)),
 
@@ -12259,6 +12252,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/south/:southId/items',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController.prototype.createItem)),
 
@@ -12292,6 +12286,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.put('/api/south/:southId/items/:itemId',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController.prototype.updateItem)),
 
@@ -12324,6 +12319,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/south/:southId/items/:itemId/enable',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController.prototype.enableItem)),
 
@@ -12356,6 +12352,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/south/:southId/items/:itemId/disable',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController.prototype.disableItem)),
 
@@ -12388,6 +12385,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/south/:southId/items/enable',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController.prototype.enableItems)),
 
@@ -12420,6 +12418,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/south/:southId/items/disable',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController.prototype.disableItems)),
 
@@ -12452,6 +12451,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.delete('/api/south/:southId/items/:itemId',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController.prototype.deleteItem)),
 
@@ -12484,6 +12484,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/south/:southId/items/delete',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController.prototype.deleteItems)),
 
@@ -12515,6 +12516,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.delete('/api/south/:southId/items',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController.prototype.deleteAllItems)),
 
@@ -12547,6 +12549,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/south/:southId/items/export',
+            authenticateMiddleware([{"bearer":["read:config"]}]),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController.prototype.exportItems)),
 
@@ -12580,6 +12583,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/south/:southId/items/import',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             upload.fields([
                 {
                     name: "items",
@@ -12617,6 +12621,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.get('/api/south/:southId/groups',
+            authenticateMiddleware([{"bearer":["read:config"]}]),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController.prototype.listGroups)),
 
@@ -12649,6 +12654,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.get('/api/south/:southId/groups/:groupId',
+            authenticateMiddleware([{"bearer":["read:config"]}]),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController.prototype.getGroup)),
 
@@ -12681,6 +12687,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/south/:southId/groups',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController.prototype.createGroup)),
 
@@ -12714,6 +12721,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.put('/api/south/:southId/groups/:groupId',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController.prototype.updateGroup)),
 
@@ -12746,6 +12754,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.delete('/api/south/:southId/groups/:groupId',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController.prototype.deleteGroup)),
 
@@ -12778,6 +12787,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/south/:southId/items/move-to-group',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(SouthConnectorController.prototype.moveItemsToGroup)),
 
@@ -12808,6 +12818,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.get('/api/scan-modes',
+            authenticateMiddleware([{"bearer":["read:config"]}]),
             ...(fetchMiddlewares<RequestHandler>(ScanModeController)),
             ...(fetchMiddlewares<RequestHandler>(ScanModeController.prototype.list)),
 
@@ -12839,6 +12850,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.get('/api/scan-modes/:scanModeId',
+            authenticateMiddleware([{"bearer":["read:config"]}]),
             ...(fetchMiddlewares<RequestHandler>(ScanModeController)),
             ...(fetchMiddlewares<RequestHandler>(ScanModeController.prototype.findById)),
 
@@ -12870,6 +12882,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/scan-modes',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(ScanModeController)),
             ...(fetchMiddlewares<RequestHandler>(ScanModeController.prototype.create)),
 
@@ -12902,6 +12915,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.put('/api/scan-modes/:scanModeId',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(ScanModeController)),
             ...(fetchMiddlewares<RequestHandler>(ScanModeController.prototype.update)),
 
@@ -12933,6 +12947,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.delete('/api/scan-modes/:scanModeId',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(ScanModeController)),
             ...(fetchMiddlewares<RequestHandler>(ScanModeController.prototype.delete)),
 
@@ -12963,6 +12978,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.get('/api/oianalytics/registration',
+            authenticateMiddleware([{"bearer":["read:config"]}]),
             ...(fetchMiddlewares<RequestHandler>(OIAnalyticsRegistrationController)),
             ...(fetchMiddlewares<RequestHandler>(OIAnalyticsRegistrationController.prototype.getRegistrationSettings)),
 
@@ -12994,6 +13010,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/oianalytics/register',
+            authenticateMiddleware([{"bearer":["write:registration"]}]),
             ...(fetchMiddlewares<RequestHandler>(OIAnalyticsRegistrationController)),
             ...(fetchMiddlewares<RequestHandler>(OIAnalyticsRegistrationController.prototype.register)),
 
@@ -13025,6 +13042,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.put('/api/oianalytics/registration',
+            authenticateMiddleware([{"bearer":["write:registration"]}]),
             ...(fetchMiddlewares<RequestHandler>(OIAnalyticsRegistrationController)),
             ...(fetchMiddlewares<RequestHandler>(OIAnalyticsRegistrationController.prototype.editRegistrationSettings)),
 
@@ -13055,6 +13073,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/oianalytics/unregister',
+            authenticateMiddleware([{"bearer":["write:registration"]}]),
             ...(fetchMiddlewares<RequestHandler>(OIAnalyticsRegistrationController)),
             ...(fetchMiddlewares<RequestHandler>(OIAnalyticsRegistrationController.prototype.unregister)),
 
@@ -13085,6 +13104,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.get('/api/north',
+            authenticateMiddleware([{"bearer":["read:config"]}]),
             ...(fetchMiddlewares<RequestHandler>(NorthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(NorthConnectorController.prototype.list)),
 
@@ -13116,6 +13136,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.get('/api/north/:northId',
+            authenticateMiddleware([{"bearer":["read:config"]}]),
             ...(fetchMiddlewares<RequestHandler>(NorthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(NorthConnectorController.prototype.findById)),
 
@@ -13148,6 +13169,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/north',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(NorthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(NorthConnectorController.prototype.create)),
 
@@ -13180,6 +13202,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.put('/api/north/:northId',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(NorthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(NorthConnectorController.prototype.update)),
 
@@ -13211,6 +13234,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.delete('/api/north/:northId',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(NorthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(NorthConnectorController.prototype.delete)),
 
@@ -13242,6 +13266,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/north/:northId/start',
+            authenticateMiddleware([{"bearer":["operate:oibus"]}]),
             ...(fetchMiddlewares<RequestHandler>(NorthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(NorthConnectorController.prototype.start)),
 
@@ -13273,6 +13298,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/north/:northId/stop',
+            authenticateMiddleware([{"bearer":["operate:oibus"]}]),
             ...(fetchMiddlewares<RequestHandler>(NorthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(NorthConnectorController.prototype.stop)),
 
@@ -13304,6 +13330,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.get('/api/north/:northId/metrics',
+            authenticateMiddleware([{"bearer":["read:metrics"]}]),
             ...(fetchMiddlewares<RequestHandler>(NorthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(NorthConnectorController.prototype.getMetrics)),
 
@@ -13330,43 +13357,13 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
             }
         });
         // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-        const argsNorthConnectorController_resetMetrics: Record<string, TsoaRoute.ParameterSchema> = {
-                northId: {"in":"path","name":"northId","required":true,"dataType":"string"},
-                request: {"in":"request","name":"request","required":true,"dataType":"object"},
-        };
-        app.post('/api/north/:northId/metrics/reset',
-            ...(fetchMiddlewares<RequestHandler>(NorthConnectorController)),
-            ...(fetchMiddlewares<RequestHandler>(NorthConnectorController.prototype.resetMetrics)),
-
-            async function NorthConnectorController_resetMetrics(request: ExRequest, response: ExResponse, next: any) {
-
-            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-
-            let validatedArgs: any[] = [];
-            try {
-                validatedArgs = templateService.getValidatedArgs({ args: argsNorthConnectorController_resetMetrics, request, response });
-
-                const controller = new NorthConnectorController();
-
-              await templateService.apiHandler({
-                methodName: 'resetMetrics',
-                controller,
-                response,
-                next,
-                validatedArgs,
-                successStatus: 204,
-              });
-            } catch (err) {
-                return next(err);
-            }
-        });
-        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
         const argsNorthConnectorController_addOrEditTransformer: Record<string, TsoaRoute.ParameterSchema> = {
                 northId: {"in":"path","name":"northId","required":true,"dataType":"string"},
                 command: {"in":"body","name":"command","required":true,"ref":"TransformerDTOWithOptions"},
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/north/:northId/transformers',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(NorthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(NorthConnectorController.prototype.addOrEditTransformer)),
 
@@ -13399,6 +13396,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.delete('/api/north/:northId/transformers/:transformerId',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(NorthConnectorController)),
             ...(fetchMiddlewares<RequestHandler>(NorthConnectorController.prototype.removeTransformer)),
 
@@ -13425,6 +13423,175 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
             }
         });
         // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        const argsMetricsHistoryController_getEngineMetrics: Record<string, TsoaRoute.ParameterSchema> = {
+                request: {"in":"request","name":"request","required":true,"dataType":"object"},
+                start: {"in":"query","name":"start","ref":"Instant"},
+                end: {"in":"query","name":"end","ref":"Instant"},
+        };
+        app.get('/api/metrics-history/engine',
+            authenticateMiddleware([{"bearer":["read:metrics"]}]),
+            ...(fetchMiddlewares<RequestHandler>(MetricsHistoryController)),
+            ...(fetchMiddlewares<RequestHandler>(MetricsHistoryController.prototype.getEngineMetrics)),
+
+            async function MetricsHistoryController_getEngineMetrics(request: ExRequest, response: ExResponse, next: any) {
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = templateService.getValidatedArgs({ args: argsMetricsHistoryController_getEngineMetrics, request, response });
+
+                const controller = new MetricsHistoryController();
+
+              await templateService.apiHandler({
+                methodName: 'getEngineMetrics',
+                controller,
+                response,
+                next,
+                validatedArgs,
+                successStatus: undefined,
+              });
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        const argsMetricsHistoryController_getLogCounts: Record<string, TsoaRoute.ParameterSchema> = {
+                request: {"in":"request","name":"request","required":true,"dataType":"object"},
+                start: {"in":"query","name":"start","ref":"Instant"},
+                end: {"in":"query","name":"end","ref":"Instant"},
+                scopeIds: {"in":"query","name":"scopeIds","dataType":"string"},
+        };
+        app.get('/api/metrics-history/logs',
+            authenticateMiddleware([{"bearer":["read:metrics"]}]),
+            ...(fetchMiddlewares<RequestHandler>(MetricsHistoryController)),
+            ...(fetchMiddlewares<RequestHandler>(MetricsHistoryController.prototype.getLogCounts)),
+
+            async function MetricsHistoryController_getLogCounts(request: ExRequest, response: ExResponse, next: any) {
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = templateService.getValidatedArgs({ args: argsMetricsHistoryController_getLogCounts, request, response });
+
+                const controller = new MetricsHistoryController();
+
+              await templateService.apiHandler({
+                methodName: 'getLogCounts',
+                controller,
+                response,
+                next,
+                validatedArgs,
+                successStatus: undefined,
+              });
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        const argsMetricsHistoryController_getSouthMetrics: Record<string, TsoaRoute.ParameterSchema> = {
+                request: {"in":"request","name":"request","required":true,"dataType":"object"},
+                start: {"in":"query","name":"start","ref":"Instant"},
+                end: {"in":"query","name":"end","ref":"Instant"},
+                ids: {"in":"query","name":"ids","dataType":"string"},
+        };
+        app.get('/api/metrics-history/south',
+            authenticateMiddleware([{"bearer":["read:metrics"]}]),
+            ...(fetchMiddlewares<RequestHandler>(MetricsHistoryController)),
+            ...(fetchMiddlewares<RequestHandler>(MetricsHistoryController.prototype.getSouthMetrics)),
+
+            async function MetricsHistoryController_getSouthMetrics(request: ExRequest, response: ExResponse, next: any) {
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = templateService.getValidatedArgs({ args: argsMetricsHistoryController_getSouthMetrics, request, response });
+
+                const controller = new MetricsHistoryController();
+
+              await templateService.apiHandler({
+                methodName: 'getSouthMetrics',
+                controller,
+                response,
+                next,
+                validatedArgs,
+                successStatus: undefined,
+              });
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        const argsMetricsHistoryController_getNorthMetrics: Record<string, TsoaRoute.ParameterSchema> = {
+                request: {"in":"request","name":"request","required":true,"dataType":"object"},
+                start: {"in":"query","name":"start","ref":"Instant"},
+                end: {"in":"query","name":"end","ref":"Instant"},
+                ids: {"in":"query","name":"ids","dataType":"string"},
+        };
+        app.get('/api/metrics-history/north',
+            authenticateMiddleware([{"bearer":["read:metrics"]}]),
+            ...(fetchMiddlewares<RequestHandler>(MetricsHistoryController)),
+            ...(fetchMiddlewares<RequestHandler>(MetricsHistoryController.prototype.getNorthMetrics)),
+
+            async function MetricsHistoryController_getNorthMetrics(request: ExRequest, response: ExResponse, next: any) {
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = templateService.getValidatedArgs({ args: argsMetricsHistoryController_getNorthMetrics, request, response });
+
+                const controller = new MetricsHistoryController();
+
+              await templateService.apiHandler({
+                methodName: 'getNorthMetrics',
+                controller,
+                response,
+                next,
+                validatedArgs,
+                successStatus: undefined,
+              });
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        const argsMetricsHistoryController_getHistoryQueryMetrics: Record<string, TsoaRoute.ParameterSchema> = {
+                request: {"in":"request","name":"request","required":true,"dataType":"object"},
+                start: {"in":"query","name":"start","ref":"Instant"},
+                end: {"in":"query","name":"end","ref":"Instant"},
+                ids: {"in":"query","name":"ids","dataType":"string"},
+        };
+        app.get('/api/metrics-history/history-queries',
+            authenticateMiddleware([{"bearer":["read:metrics"]}]),
+            ...(fetchMiddlewares<RequestHandler>(MetricsHistoryController)),
+            ...(fetchMiddlewares<RequestHandler>(MetricsHistoryController.prototype.getHistoryQueryMetrics)),
+
+            async function MetricsHistoryController_getHistoryQueryMetrics(request: ExRequest, response: ExResponse, next: any) {
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = templateService.getValidatedArgs({ args: argsMetricsHistoryController_getHistoryQueryMetrics, request, response });
+
+                const controller = new MetricsHistoryController();
+
+              await templateService.apiHandler({
+                methodName: 'getHistoryQueryMetrics',
+                controller,
+                response,
+                next,
+                validatedArgs,
+                successStatus: undefined,
+              });
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
         const argsLogController_search: Record<string, TsoaRoute.ParameterSchema> = {
                 start: {"in":"query","name":"start","required":true,"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"undefined"}]},
                 end: {"in":"query","name":"end","required":true,"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"undefined"}]},
@@ -13438,6 +13605,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.get('/api/logs',
+            authenticateMiddleware([{"bearer":["read:logs"]}]),
             ...(fetchMiddlewares<RequestHandler>(LogController)),
             ...(fetchMiddlewares<RequestHandler>(LogController.prototype.search)),
 
@@ -13468,6 +13636,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.get('/api/history',
+            authenticateMiddleware([{"bearer":["read:config"]}]),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController)),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController.prototype.list)),
 
@@ -13499,6 +13668,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.get('/api/history/:historyId',
+            authenticateMiddleware([{"bearer":["read:config"]}]),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController)),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController.prototype.findById)),
 
@@ -13533,6 +13703,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/history',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController)),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController.prototype.create)),
 
@@ -13566,6 +13737,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.put('/api/history/:historyId',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController)),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController.prototype.update)),
 
@@ -13597,6 +13769,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.delete('/api/history/:historyId',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController)),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController.prototype.delete)),
 
@@ -13628,6 +13801,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/history/:historyId/start',
+            authenticateMiddleware([{"bearer":["operate:oibus"]}]),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController)),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController.prototype.start)),
 
@@ -13659,6 +13833,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/history/:historyId/pause',
+            authenticateMiddleware([{"bearer":["operate:oibus"]}]),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController)),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController.prototype.pause)),
 
@@ -13690,6 +13865,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.get('/api/history/:historyId/metrics',
+            authenticateMiddleware([{"bearer":["read:metrics"]}]),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController)),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController.prototype.getMetrics)),
 
@@ -13721,6 +13897,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.get('/api/history/:historyId/items/list',
+            authenticateMiddleware([{"bearer":["read:config"]}]),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController)),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController.prototype.listItems)),
 
@@ -13755,6 +13932,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.get('/api/history/:historyId/items/search',
+            authenticateMiddleware([{"bearer":["read:config"]}]),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController)),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController.prototype.searchItems)),
 
@@ -13787,6 +13965,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.get('/api/history/:historyId/items/:itemId',
+            authenticateMiddleware([{"bearer":["read:config"]}]),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController)),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController.prototype.findItemById)),
 
@@ -13819,6 +13998,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/history/:historyId/items',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController)),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController.prototype.createItem)),
 
@@ -13852,6 +14032,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.put('/api/history/:historyId/items/:itemId',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController)),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController.prototype.updateItem)),
 
@@ -13884,6 +14065,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/history/:historyId/items/:itemId/enable',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController)),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController.prototype.enableItem)),
 
@@ -13916,6 +14098,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/history/:historyId/items/:itemId/disable',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController)),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController.prototype.disableItem)),
 
@@ -13948,6 +14131,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/history/:historyId/items/enable',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController)),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController.prototype.enableItems)),
 
@@ -13980,6 +14164,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/history/:historyId/items/disable',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController)),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController.prototype.disableItems)),
 
@@ -14012,6 +14197,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.delete('/api/history/:historyId/items/:itemId',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController)),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController.prototype.deleteItem)),
 
@@ -14044,6 +14230,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/history/:historyId/items/delete',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController)),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController.prototype.deleteItems)),
 
@@ -14075,6 +14262,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.delete('/api/history/:historyId/items',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController)),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController.prototype.deleteAllItems)),
 
@@ -14107,6 +14295,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/history/:historyId/items/export',
+            authenticateMiddleware([{"bearer":["read:config"]}]),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController)),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController.prototype.exportItems)),
 
@@ -14140,6 +14329,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/history/:historyId/items/import',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             upload.fields([
                 {
                     name: "items",
@@ -14178,6 +14368,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/history/:historyId/transformers',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController)),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController.prototype.addOrEditTransformer)),
 
@@ -14210,6 +14401,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.delete('/api/history/:historyId/transformers/:transformerId',
+            authenticateMiddleware([{"bearer":["write:data-flow"]}]),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController)),
             ...(fetchMiddlewares<RequestHandler>(HistoryQueryController.prototype.removeTransformer)),
 
@@ -14240,6 +14432,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.get('/api/engine',
+            authenticateMiddleware([{"bearer":["read:config"]}]),
             ...(fetchMiddlewares<RequestHandler>(EngineController)),
             ...(fetchMiddlewares<RequestHandler>(EngineController.prototype.getEngineSettings)),
 
@@ -14271,6 +14464,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.put('/api/engine',
+            authenticateMiddleware([{"bearer":["write:engine","write:access"]}]),
             ...(fetchMiddlewares<RequestHandler>(EngineController)),
             ...(fetchMiddlewares<RequestHandler>(EngineController.prototype.updateEngineSettings)),
 
@@ -14302,6 +14496,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.put('/api/engine/general',
+            authenticateMiddleware([{"bearer":["write:engine"]}]),
             ...(fetchMiddlewares<RequestHandler>(EngineController)),
             ...(fetchMiddlewares<RequestHandler>(EngineController.prototype.updateEngineGeneral)),
 
@@ -14333,6 +14528,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.put('/api/engine/web-server',
+            authenticateMiddleware([{"bearer":["write:access"]}]),
             ...(fetchMiddlewares<RequestHandler>(EngineController)),
             ...(fetchMiddlewares<RequestHandler>(EngineController.prototype.updateEngineWebServer)),
 
@@ -14364,6 +14560,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.put('/api/engine/transformation',
+            authenticateMiddleware([{"bearer":["write:engine"]}]),
             ...(fetchMiddlewares<RequestHandler>(EngineController)),
             ...(fetchMiddlewares<RequestHandler>(EngineController.prototype.updateEngineTransformation)),
 
@@ -14395,6 +14592,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.put('/api/engine/proxy',
+            authenticateMiddleware([{"bearer":["write:engine"]}]),
             ...(fetchMiddlewares<RequestHandler>(EngineController)),
             ...(fetchMiddlewares<RequestHandler>(EngineController.prototype.updateEngineProxy)),
 
@@ -14426,6 +14624,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.put('/api/engine/logger',
+            authenticateMiddleware([{"bearer":["write:engine"]}]),
             ...(fetchMiddlewares<RequestHandler>(EngineController)),
             ...(fetchMiddlewares<RequestHandler>(EngineController.prototype.updateEngineLogger)),
 
@@ -14456,6 +14655,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/engine/restart',
+            authenticateMiddleware([{"bearer":["operate:oibus"]}]),
             ...(fetchMiddlewares<RequestHandler>(EngineController)),
             ...(fetchMiddlewares<RequestHandler>(EngineController.prototype.restart)),
 
@@ -14486,6 +14686,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.get('/api/engine/info',
+            authenticateMiddleware([{"bearer":[]}]),
             ...(fetchMiddlewares<RequestHandler>(EngineController)),
             ...(fetchMiddlewares<RequestHandler>(EngineController.prototype.getInfo)),
 
@@ -14572,6 +14773,37 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
             }
         });
         // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        const argsEngineController_getEngineMetrics: Record<string, TsoaRoute.ParameterSchema> = {
+                request: {"in":"request","name":"request","required":true,"dataType":"object"},
+        };
+        app.get('/api/engine/metrics',
+            authenticateMiddleware([{"bearer":["read:metrics"]}]),
+            ...(fetchMiddlewares<RequestHandler>(EngineController)),
+            ...(fetchMiddlewares<RequestHandler>(EngineController.prototype.getEngineMetrics)),
+
+            async function EngineController_getEngineMetrics(request: ExRequest, response: ExResponse, next: any) {
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = templateService.getValidatedArgs({ args: argsEngineController_getEngineMetrics, request, response });
+
+                const controller = new EngineController();
+
+              await templateService.apiHandler({
+                methodName: 'getEngineMetrics',
+                controller,
+                response,
+                next,
+                validatedArgs,
+                successStatus: undefined,
+              });
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
         const argsContentController_addFile: Record<string, TsoaRoute.ParameterSchema> = {
                 northId: {"in":"query","name":"northId","required":true,"dataType":"string"},
                 dataSourceId: {"in":"query","name":"dataSourceId","required":true,"dataType":"string"},
@@ -14579,6 +14811,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/content/file',
+            authenticateMiddleware([{"bearer":["push:content"]}]),
             upload.fields([
                 {
                     name: "file",
@@ -14618,6 +14851,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/content/content',
+            authenticateMiddleware([{"bearer":["push:content"]}]),
             ...(fetchMiddlewares<RequestHandler>(ContentController)),
             ...(fetchMiddlewares<RequestHandler>(ContentController.prototype.addContent)),
 
@@ -14648,6 +14882,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.get('/api/config-transfer/export',
+            authenticateMiddleware([{"bearer":["read:config"]}]),
             ...(fetchMiddlewares<RequestHandler>(ConfigTransferController)),
             ...(fetchMiddlewares<RequestHandler>(ConfigTransferController.prototype.exportConfiguration)),
 
@@ -14674,84 +14909,11 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
             }
         });
         // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-        const argsConfigTransferController_previewConfiguration: Record<string, TsoaRoute.ParameterSchema> = {
-                file: {"in":"formData","name":"file","required":true,"dataType":"file"},
-                request: {"in":"request","name":"request","required":true,"dataType":"object"},
-        };
-        app.post('/api/config-transfer/preview',
-            upload.fields([
-                {
-                    name: "file",
-                    maxCount: 1
-                }
-            ]),
-            ...(fetchMiddlewares<RequestHandler>(ConfigTransferController)),
-            ...(fetchMiddlewares<RequestHandler>(ConfigTransferController.prototype.previewConfiguration)),
-
-            async function ConfigTransferController_previewConfiguration(request: ExRequest, response: ExResponse, next: any) {
-
-            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-
-            let validatedArgs: any[] = [];
-            try {
-                validatedArgs = templateService.getValidatedArgs({ args: argsConfigTransferController_previewConfiguration, request, response });
-
-                const controller = new ConfigTransferController();
-
-              await templateService.apiHandler({
-                methodName: 'previewConfiguration',
-                controller,
-                response,
-                next,
-                validatedArgs,
-                successStatus: 200,
-              });
-            } catch (err) {
-                return next(err);
-            }
-        });
-        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-        const argsConfigTransferController_importConfiguration: Record<string, TsoaRoute.ParameterSchema> = {
-                file: {"in":"formData","name":"file","required":true,"dataType":"file"},
-                request: {"in":"request","name":"request","required":true,"dataType":"object"},
-        };
-        app.post('/api/config-transfer/import',
-            upload.fields([
-                {
-                    name: "file",
-                    maxCount: 1
-                }
-            ]),
-            ...(fetchMiddlewares<RequestHandler>(ConfigTransferController)),
-            ...(fetchMiddlewares<RequestHandler>(ConfigTransferController.prototype.importConfiguration)),
-
-            async function ConfigTransferController_importConfiguration(request: ExRequest, response: ExResponse, next: any) {
-
-            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-
-            let validatedArgs: any[] = [];
-            try {
-                validatedArgs = templateService.getValidatedArgs({ args: argsConfigTransferController_importConfiguration, request, response });
-
-                const controller = new ConfigTransferController();
-
-              await templateService.apiHandler({
-                methodName: 'importConfiguration',
-                controller,
-                response,
-                next,
-                validatedArgs,
-                successStatus: 200,
-              });
-            } catch (err) {
-                return next(err);
-            }
-        });
-        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
         const argsCertificateController_list: Record<string, TsoaRoute.ParameterSchema> = {
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.get('/api/certificates',
+            authenticateMiddleware([{"bearer":["read:config"]}]),
             ...(fetchMiddlewares<RequestHandler>(CertificateController)),
             ...(fetchMiddlewares<RequestHandler>(CertificateController.prototype.list)),
 
@@ -14783,6 +14945,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.get('/api/certificates/:certificateId',
+            authenticateMiddleware([{"bearer":["read:config"]}]),
             ...(fetchMiddlewares<RequestHandler>(CertificateController)),
             ...(fetchMiddlewares<RequestHandler>(CertificateController.prototype.findById)),
 
@@ -14814,6 +14977,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/certificates',
+            authenticateMiddleware([{"bearer":["write:certificates"]}]),
             ...(fetchMiddlewares<RequestHandler>(CertificateController)),
             ...(fetchMiddlewares<RequestHandler>(CertificateController.prototype.create)),
 
@@ -14851,6 +15015,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/certificates/import',
+            authenticateMiddleware([{"bearer":["write:certificates"]}]),
             upload.fields([
                 {
                     name: "certificate",
@@ -14896,6 +15061,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/certificates/ssh-host-keys',
+            authenticateMiddleware([{"bearer":["write:certificates"]}]),
             ...(fetchMiddlewares<RequestHandler>(CertificateController)),
             ...(fetchMiddlewares<RequestHandler>(CertificateController.prototype.importSshHostKey)),
 
@@ -14928,6 +15094,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/certificates/:certificateId/revoke',
+            authenticateMiddleware([{"bearer":["write:certificates"]}]),
             ...(fetchMiddlewares<RequestHandler>(CertificateController)),
             ...(fetchMiddlewares<RequestHandler>(CertificateController.prototype.revoke)),
 
@@ -14959,6 +15126,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/certificates/:certificateId/reinstate',
+            authenticateMiddleware([{"bearer":["write:certificates"]}]),
             ...(fetchMiddlewares<RequestHandler>(CertificateController)),
             ...(fetchMiddlewares<RequestHandler>(CertificateController.prototype.reinstate)),
 
@@ -14992,6 +15160,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.get('/api/certificates/:certificateId/export',
+            authenticateMiddleware([{"bearer":["read:config"]}]),
             ...(fetchMiddlewares<RequestHandler>(CertificateController)),
             ...(fetchMiddlewares<RequestHandler>(CertificateController.prototype.exportCertificate)),
 
@@ -15024,6 +15193,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.post('/api/certificates/:certificateId/export/private-key',
+            authenticateMiddleware([{"bearer":["write:certificates"]}]),
             ...(fetchMiddlewares<RequestHandler>(CertificateController)),
             ...(fetchMiddlewares<RequestHandler>(CertificateController.prototype.exportPrivateKey)),
 
@@ -15056,6 +15226,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.put('/api/certificates/:certificateId',
+            authenticateMiddleware([{"bearer":["write:certificates"]}]),
             ...(fetchMiddlewares<RequestHandler>(CertificateController)),
             ...(fetchMiddlewares<RequestHandler>(CertificateController.prototype.update)),
 
@@ -15087,6 +15258,7 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
         app.delete('/api/certificates/:certificateId',
+            authenticateMiddleware([{"bearer":["write:certificates"]}]),
             ...(fetchMiddlewares<RequestHandler>(CertificateController)),
             ...(fetchMiddlewares<RequestHandler>(CertificateController.prototype.delete)),
 
@@ -16124,6 +16296,37 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
             }
         });
         // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        const argsSouthConnectorInternalController_resetSouthMetrics: Record<string, TsoaRoute.ParameterSchema> = {
+                southId: {"in":"path","name":"southId","required":true,"dataType":"string"},
+                request: {"in":"request","name":"request","required":true,"dataType":"object"},
+        };
+        app.post('/internal/api/south/:southId/metrics/reset',
+            ...(fetchMiddlewares<RequestHandler>(SouthConnectorInternalController)),
+            ...(fetchMiddlewares<RequestHandler>(SouthConnectorInternalController.prototype.resetSouthMetrics)),
+
+            async function SouthConnectorInternalController_resetSouthMetrics(request: ExRequest, response: ExResponse, next: any) {
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = templateService.getValidatedArgs({ args: argsSouthConnectorInternalController_resetSouthMetrics, request, response });
+
+                const controller = new SouthConnectorInternalController();
+
+              await templateService.apiHandler({
+                methodName: 'resetSouthMetrics',
+                controller,
+                response,
+                next,
+                validatedArgs,
+                successStatus: 204,
+              });
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
         const argsScanModeInternalController_findAllUsages: Record<string, TsoaRoute.ParameterSchema> = {
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
@@ -16699,164 +16902,31 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
             }
         });
         // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-        const argsMetricsHistoryController_getEngineMetrics: Record<string, TsoaRoute.ParameterSchema> = {
+        const argsNorthConnectorInternalController_resetMetrics: Record<string, TsoaRoute.ParameterSchema> = {
+                northId: {"in":"path","name":"northId","required":true,"dataType":"string"},
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
-                start: {"in":"query","name":"start","ref":"Instant"},
-                end: {"in":"query","name":"end","ref":"Instant"},
         };
-        app.get('/internal/api/metrics-history/engine',
-            ...(fetchMiddlewares<RequestHandler>(MetricsHistoryController)),
-            ...(fetchMiddlewares<RequestHandler>(MetricsHistoryController.prototype.getEngineMetrics)),
+        app.post('/internal/api/north/:northId/metrics/reset',
+            ...(fetchMiddlewares<RequestHandler>(NorthConnectorInternalController)),
+            ...(fetchMiddlewares<RequestHandler>(NorthConnectorInternalController.prototype.resetMetrics)),
 
-            async function MetricsHistoryController_getEngineMetrics(request: ExRequest, response: ExResponse, next: any) {
+            async function NorthConnectorInternalController_resetMetrics(request: ExRequest, response: ExResponse, next: any) {
 
             // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
 
             let validatedArgs: any[] = [];
             try {
-                validatedArgs = templateService.getValidatedArgs({ args: argsMetricsHistoryController_getEngineMetrics, request, response });
+                validatedArgs = templateService.getValidatedArgs({ args: argsNorthConnectorInternalController_resetMetrics, request, response });
 
-                const controller = new MetricsHistoryController();
+                const controller = new NorthConnectorInternalController();
 
               await templateService.apiHandler({
-                methodName: 'getEngineMetrics',
+                methodName: 'resetMetrics',
                 controller,
                 response,
                 next,
                 validatedArgs,
-                successStatus: undefined,
-              });
-            } catch (err) {
-                return next(err);
-            }
-        });
-        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-        const argsMetricsHistoryController_getLogCounts: Record<string, TsoaRoute.ParameterSchema> = {
-                request: {"in":"request","name":"request","required":true,"dataType":"object"},
-                start: {"in":"query","name":"start","ref":"Instant"},
-                end: {"in":"query","name":"end","ref":"Instant"},
-                scopeIds: {"in":"query","name":"scopeIds","dataType":"string"},
-        };
-        app.get('/internal/api/metrics-history/logs',
-            ...(fetchMiddlewares<RequestHandler>(MetricsHistoryController)),
-            ...(fetchMiddlewares<RequestHandler>(MetricsHistoryController.prototype.getLogCounts)),
-
-            async function MetricsHistoryController_getLogCounts(request: ExRequest, response: ExResponse, next: any) {
-
-            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-
-            let validatedArgs: any[] = [];
-            try {
-                validatedArgs = templateService.getValidatedArgs({ args: argsMetricsHistoryController_getLogCounts, request, response });
-
-                const controller = new MetricsHistoryController();
-
-              await templateService.apiHandler({
-                methodName: 'getLogCounts',
-                controller,
-                response,
-                next,
-                validatedArgs,
-                successStatus: undefined,
-              });
-            } catch (err) {
-                return next(err);
-            }
-        });
-        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-        const argsMetricsHistoryController_getSouthMetrics: Record<string, TsoaRoute.ParameterSchema> = {
-                request: {"in":"request","name":"request","required":true,"dataType":"object"},
-                start: {"in":"query","name":"start","ref":"Instant"},
-                end: {"in":"query","name":"end","ref":"Instant"},
-                ids: {"in":"query","name":"ids","dataType":"string"},
-        };
-        app.get('/internal/api/metrics-history/south',
-            ...(fetchMiddlewares<RequestHandler>(MetricsHistoryController)),
-            ...(fetchMiddlewares<RequestHandler>(MetricsHistoryController.prototype.getSouthMetrics)),
-
-            async function MetricsHistoryController_getSouthMetrics(request: ExRequest, response: ExResponse, next: any) {
-
-            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-
-            let validatedArgs: any[] = [];
-            try {
-                validatedArgs = templateService.getValidatedArgs({ args: argsMetricsHistoryController_getSouthMetrics, request, response });
-
-                const controller = new MetricsHistoryController();
-
-              await templateService.apiHandler({
-                methodName: 'getSouthMetrics',
-                controller,
-                response,
-                next,
-                validatedArgs,
-                successStatus: undefined,
-              });
-            } catch (err) {
-                return next(err);
-            }
-        });
-        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-        const argsMetricsHistoryController_getNorthMetrics: Record<string, TsoaRoute.ParameterSchema> = {
-                request: {"in":"request","name":"request","required":true,"dataType":"object"},
-                start: {"in":"query","name":"start","ref":"Instant"},
-                end: {"in":"query","name":"end","ref":"Instant"},
-                ids: {"in":"query","name":"ids","dataType":"string"},
-        };
-        app.get('/internal/api/metrics-history/north',
-            ...(fetchMiddlewares<RequestHandler>(MetricsHistoryController)),
-            ...(fetchMiddlewares<RequestHandler>(MetricsHistoryController.prototype.getNorthMetrics)),
-
-            async function MetricsHistoryController_getNorthMetrics(request: ExRequest, response: ExResponse, next: any) {
-
-            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-
-            let validatedArgs: any[] = [];
-            try {
-                validatedArgs = templateService.getValidatedArgs({ args: argsMetricsHistoryController_getNorthMetrics, request, response });
-
-                const controller = new MetricsHistoryController();
-
-              await templateService.apiHandler({
-                methodName: 'getNorthMetrics',
-                controller,
-                response,
-                next,
-                validatedArgs,
-                successStatus: undefined,
-              });
-            } catch (err) {
-                return next(err);
-            }
-        });
-        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-        const argsMetricsHistoryController_getHistoryQueryMetrics: Record<string, TsoaRoute.ParameterSchema> = {
-                request: {"in":"request","name":"request","required":true,"dataType":"object"},
-                start: {"in":"query","name":"start","ref":"Instant"},
-                end: {"in":"query","name":"end","ref":"Instant"},
-                ids: {"in":"query","name":"ids","dataType":"string"},
-        };
-        app.get('/internal/api/metrics-history/history-queries',
-            ...(fetchMiddlewares<RequestHandler>(MetricsHistoryController)),
-            ...(fetchMiddlewares<RequestHandler>(MetricsHistoryController.prototype.getHistoryQueryMetrics)),
-
-            async function MetricsHistoryController_getHistoryQueryMetrics(request: ExRequest, response: ExResponse, next: any) {
-
-            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-
-            let validatedArgs: any[] = [];
-            try {
-                validatedArgs = templateService.getValidatedArgs({ args: argsMetricsHistoryController_getHistoryQueryMetrics, request, response });
-
-                const controller = new MetricsHistoryController();
-
-              await templateService.apiHandler({
-                methodName: 'getHistoryQueryMetrics',
-                controller,
-                response,
-                next,
-                validatedArgs,
-                successStatus: undefined,
+                successStatus: 204,
               });
             } catch (err) {
                 return next(err);
@@ -17645,36 +17715,6 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
             }
         });
         // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-        const argsEngineInternalController_getEngineMetrics: Record<string, TsoaRoute.ParameterSchema> = {
-                request: {"in":"request","name":"request","required":true,"dataType":"object"},
-        };
-        app.get('/internal/api/engine/metrics',
-            ...(fetchMiddlewares<RequestHandler>(EngineInternalController)),
-            ...(fetchMiddlewares<RequestHandler>(EngineInternalController.prototype.getEngineMetrics)),
-
-            async function EngineInternalController_getEngineMetrics(request: ExRequest, response: ExResponse, next: any) {
-
-            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-
-            let validatedArgs: any[] = [];
-            try {
-                validatedArgs = templateService.getValidatedArgs({ args: argsEngineInternalController_getEngineMetrics, request, response });
-
-                const controller = new EngineInternalController();
-
-              await templateService.apiHandler({
-                methodName: 'getEngineMetrics',
-                controller,
-                response,
-                next,
-                validatedArgs,
-                successStatus: undefined,
-              });
-            } catch (err) {
-                return next(err);
-            }
-        });
-        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
         const argsEngineInternalController_getHomeMetrics: Record<string, TsoaRoute.ParameterSchema> = {
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
@@ -18211,6 +18251,80 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
             }
         });
         // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        const argsConfigTransferInternalController_previewConfiguration: Record<string, TsoaRoute.ParameterSchema> = {
+                file: {"in":"formData","name":"file","required":true,"dataType":"file"},
+                request: {"in":"request","name":"request","required":true,"dataType":"object"},
+        };
+        app.post('/internal/api/config-transfer/preview',
+            upload.fields([
+                {
+                    name: "file",
+                    maxCount: 1
+                }
+            ]),
+            ...(fetchMiddlewares<RequestHandler>(ConfigTransferInternalController)),
+            ...(fetchMiddlewares<RequestHandler>(ConfigTransferInternalController.prototype.previewConfiguration)),
+
+            async function ConfigTransferInternalController_previewConfiguration(request: ExRequest, response: ExResponse, next: any) {
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = templateService.getValidatedArgs({ args: argsConfigTransferInternalController_previewConfiguration, request, response });
+
+                const controller = new ConfigTransferInternalController();
+
+              await templateService.apiHandler({
+                methodName: 'previewConfiguration',
+                controller,
+                response,
+                next,
+                validatedArgs,
+                successStatus: 200,
+              });
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        const argsConfigTransferInternalController_importConfiguration: Record<string, TsoaRoute.ParameterSchema> = {
+                file: {"in":"formData","name":"file","required":true,"dataType":"file"},
+                request: {"in":"request","name":"request","required":true,"dataType":"object"},
+        };
+        app.post('/internal/api/config-transfer/import',
+            upload.fields([
+                {
+                    name: "file",
+                    maxCount: 1
+                }
+            ]),
+            ...(fetchMiddlewares<RequestHandler>(ConfigTransferInternalController)),
+            ...(fetchMiddlewares<RequestHandler>(ConfigTransferInternalController.prototype.importConfiguration)),
+
+            async function ConfigTransferInternalController_importConfiguration(request: ExRequest, response: ExResponse, next: any) {
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = templateService.getValidatedArgs({ args: argsConfigTransferInternalController_importConfiguration, request, response });
+
+                const controller = new ConfigTransferInternalController();
+
+              await templateService.apiHandler({
+                methodName: 'importConfiguration',
+                controller,
+                response,
+                next,
+                validatedArgs,
+                successStatus: 200,
+              });
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
         const argsAuditController_search: Record<string, TsoaRoute.ParameterSchema> = {
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
                 entityType: {"in":"query","name":"entityType","dataType":"string"},
@@ -18374,6 +18488,76 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
 
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
 
+
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+    function authenticateMiddleware(security: TsoaRoute.Security[] = []) {
+        return async function runAuthenticationMiddleware(request: any, response: any, next: any) {
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            // keep track of failed auth attempts so we can hand back the most
+            // recent one.  This behavior was previously existing so preserving it
+            // here
+            const failedAttempts: any[] = [];
+            const pushAndRethrow = (error: any) => {
+                failedAttempts.push(error);
+                throw error;
+            };
+
+            const secMethodOrPromises: Promise<any>[] = [];
+            for (const secMethod of security) {
+                if (Object.keys(secMethod).length > 1) {
+                    const secMethodAndPromises: Promise<any>[] = [];
+
+                    for (const name in secMethod) {
+                        secMethodAndPromises.push(
+                            expressAuthenticationRecasted(request, name, secMethod[name], response)
+                                .catch(pushAndRethrow)
+                        );
+                    }
+
+                    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+                    secMethodOrPromises.push(Promise.all(secMethodAndPromises)
+                        .then(users => { return users[0]; }));
+                } else {
+                    for (const name in secMethod) {
+                        secMethodOrPromises.push(
+                            expressAuthenticationRecasted(request, name, secMethod[name], response)
+                                .catch(pushAndRethrow)
+                        );
+                    }
+                }
+            }
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            try {
+                request['user'] = await Promise.any(secMethodOrPromises);
+
+                // Response was sent in middleware, abort
+                if (response.writableEnded) {
+                    return;
+                }
+
+                next();
+            }
+            catch(err) {
+                // Show most recent error as response
+                const error = failedAttempts.pop();
+                error.status = error.status || 401;
+
+                // Response was sent in middleware, abort
+                if (response.writableEnded) {
+                    return;
+                }
+                next(error);
+            }
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        }
+    }
 
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
 }

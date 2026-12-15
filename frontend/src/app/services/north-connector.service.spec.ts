@@ -169,7 +169,7 @@ describe('NorthConnectorService', () => {
       name: 'reset the North metrics',
       call: s => s.resetMetrics('id1'),
       method: 'POST',
-      url: '/api/north/id1/metrics/reset',
+      url: '/internal/api/north/id1/metrics/reset',
       body: null,
       response: null
     },
