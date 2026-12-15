@@ -71,9 +71,12 @@ describe('Init file service', () => {
     await fs.rm(folder, { recursive: true, force: true });
   });
 
-  // The registration is sent in the background: waits for what it does with the file
+  // The registration is sent in the background: waits for what it does with the file. The file system answers on its own
+  // time (slower on a loaded CI runner), so the wait is bounded in time, not in turns of the event loop (`Date` is not
+  // mocked: only `setTimeout` is)
   const waitForRemoval = async (name: string) => {
-    for (let i = 0; i < 100 && fsSync.existsSync(name); i++) {
+    const deadline = Date.now() + 5000;
+    while (fsSync.existsSync(name) && Date.now() < deadline) {
       await flushPromises();
     }
   };
