@@ -83,14 +83,20 @@ export interface UpgradedConfiguration {
 
 type ImportedUser = OIBusConfigurationDTO['users'][number];
 
-/**
- * The users an import writes: the local account running it, kept as it is, the local users an imported user matches,
- * updated in place, and the imported users matching no local user, created.
- */
+/** The local account running an import, kept as it is, and the imported users that do not describe it. */
 interface UsersToImport {
   keptUserId: string;
+  usersToImport: Array<ImportedUser>;
+}
+
+/**
+ * The users an import writes: the local users an imported user matches, updated in place, and the imported users
+ * matching no local user, created. `localUserIds` gives the local id of each imported user kept under another id.
+ */
+interface MatchedUsers {
   usersToUpdate: Array<{ local: User; user: ImportedUser }>;
   usersToCreate: Array<ImportedUser>;
+  localUserIds: Map<string, string>;
 }
 
 const toUserCommand = (user: ImportedUser): UserCommand => ({
@@ -501,7 +507,7 @@ export default class ConfigImportService {
       );
     }
 
-    return this.writeConfiguration(upgraded, importedBy, { keptUserId: currentUser.id, ...this.matchUsers(usersToImport) }, warnings);
+    return this.writeConfiguration(upgraded, importedBy, { keptUserId: currentUser.id, usersToImport }, warnings);
   }
 
   /**
@@ -511,12 +517,15 @@ export default class ConfigImportService {
    *    this OIBus and imported back keeps all its users, even those whose login was changed since in the file or here.
    *  - Then by login, which is unique and what a user signs in with, so that a configuration exported from another
    *    OIBus (where the same account has another id) keeps the local account of the same login instead of replacing it.
-   *    That local user keeps its id: nothing in the file references a user other than for information (audit fields).
+   *    That local user keeps its id: the file only references a user for information (audit fields, the user who revoked
+   *    a certificate, mapped with `localUserIds`).
    *
    * A local user is matched once, by the first imported user naming it by id, or else by login. The importer is never
-   * matched: the imported users sharing its id or login are already left out.
+   * matched: the imported users sharing its id or login are already left out, and kept under its id.
+   *
+   * Runs in the import transaction, so that the users matched are the ones the transaction keeps and updates.
    */
-  private matchUsers(users: Array<ImportedUser>): Pick<UsersToImport, 'usersToUpdate' | 'usersToCreate'> {
+  private matchUsers(allUsers: Array<ImportedUser>, { keptUserId, usersToImport: users }: UsersToImport): MatchedUsers {
     const localUsers = this.userRepository!.list();
     const matched = new Map<ImportedUser, User>();
     const matchedIds = new Set<string>();
@@ -532,9 +541,17 @@ export default class ConfigImportService {
     match(user => localUsers.find(local => local.id === user.oIBusInternalId));
     match(user => localUsers.find(local => local.login === user.settings.login));
 
+    const localUserIds = new Map<string, string>();
+    for (const user of allUsers) {
+      if (!users.includes(user)) localUserIds.set(user.oIBusInternalId, keptUserId);
+    }
+    for (const [user, local] of matched) {
+      localUserIds.set(user.oIBusInternalId, local.id);
+    }
     return {
       usersToUpdate: users.filter(user => matched.has(user)).map(user => ({ local: matched.get(user)!, user })),
-      usersToCreate: users.filter(user => !matched.has(user))
+      usersToCreate: users.filter(user => !matched.has(user)),
+      localUserIds
     };
   }
 
@@ -587,20 +604,13 @@ export default class ConfigImportService {
   ): Promise<ConfigImportResponseDTO> {
     // Passwords must be hashed (argon2, genuinely async) before the synchronous transaction below
     // starts — better-sqlite3 transaction callbacks cannot await anything without letting the
-    // transaction commit/roll back around the awaited gap.
-    const hashedUserPasswords = await Promise.all(
-      (users?.usersToCreate ?? []).map(async user => ({
-        user,
-        hashedPassword: await argon2.hash(crypto.randomBytes(24).toString('hex'))
-      }))
+    // transaction commit/roll back around the awaited gap. Which users are created is only known in the transaction
+    // (see `matchUsers`), so every imported user gets one, only used when it is created.
+    const hashedPasswords = new Map(
+      await Promise.all(
+        (users?.usersToImport ?? []).map(async user => [user, await argon2.hash(crypto.randomBytes(24).toString('hex'))] as const)
+      )
     );
-    if (hashedUserPasswords.length > 0) {
-      warnings.push(
-        `${hashedUserPasswords.length} user(s) were created with a random password (passwords are never exported); ` +
-          `each must be reset before that user can sign in.`
-      );
-    }
-    const keptUserIds = new Set(users ? [users.keptUserId, ...users.usersToUpdate.map(({ local }) => local.id)] : []);
 
     const importedConnectorCount = config.southConnectors.length + config.northConnectors.length;
     if (importedConnectorCount > 0) {
@@ -619,8 +629,16 @@ export default class ConfigImportService {
 
     let redirect: Pick<ConfigImportResponseDTO, 'newPort' | 'newProtocol'> = { newPort: null, newProtocol: null };
     const runImport = this.database!.transaction(() => {
+      const matchedUsers = users ? this.matchUsers(config.users, users) : null;
+      if (matchedUsers && matchedUsers.usersToCreate.length > 0) {
+        warnings.unshift(
+          `${matchedUsers.usersToCreate.length} user(s) were created with a random password (passwords are never exported); ` +
+            `each must be reset before that user can sign in.`
+        );
+      }
+      const keptUserIds = new Set(users ? [users.keptUserId, ...matchedUsers!.usersToUpdate.map(({ local }) => local.id)] : []);
       this.wipeConfiguration(importedBy, users ? userId => keptUserIds.has(userId) : () => true);
-      this.recreateConfiguration(config, importedBy, users?.usersToUpdate ?? [], hashedUserPasswords, warnings);
+      this.recreateConfiguration(config, importedBy, matchedUsers, hashedPasswords, warnings);
       redirect = this.importEngineSettings(config, importedBy, warnings);
     });
     try {
@@ -821,8 +839,8 @@ export default class ConfigImportService {
   private recreateConfiguration(
     config: OIBusConfigurationDTO,
     importedBy: string,
-    usersToUpdate: UsersToImport['usersToUpdate'],
-    hashedUserPasswords: Array<{ user: ImportedUser; hashedPassword: string }>,
+    users: MatchedUsers | null,
+    hashedPasswords: Map<ImportedUser, string>,
     warnings: Array<string>
   ): void {
     for (const scanMode of config.scanModes) {
@@ -853,7 +871,7 @@ export default class ConfigImportService {
         purposes: certificate.settings.purposes ?? (kind === 'trusted' ? ['trust'] : ['server-authentication', 'client-authentication']),
         status: revoked ? 'revoked' : 'active',
         revokedAt: revoked ? (certificate.settings.revokedAt ?? null) : null,
-        revokedBy: revoked ? (certificate.settings.revokedBy ?? importedBy) : null,
+        revokedBy: revoked ? this.toLocalUserId(certificate.settings.revokedBy, users, importedBy) : null,
         revocationReason: revoked ? (certificate.settings.revocationReason ?? null) : null,
         publicKey: certificate.settings.publicKey,
         privateKey: '',
@@ -893,15 +911,38 @@ export default class ConfigImportService {
     // The file has no password and OIBus has no roles: a kept user keeps its password, so its sessions (bound to its
     // password, see `UserSessionService`) and its API tokens stay valid. Only its profile changes, like an update of the
     // user, which ends neither. The local users the import does not describe were deleted above, with them.
-    for (const { local, user } of usersToUpdate) {
-      const command = toUserCommand(user);
-      const unchanged = (Object.keys(command) as Array<keyof UserCommand>).every(field => command[field] === local[field]);
-      if (!unchanged) {
-        this.userRepository!.update(local.id, command, importedBy);
-      }
+    this.updateKeptUsers(users?.usersToUpdate ?? [], importedBy);
+    for (const user of users?.usersToCreate ?? []) {
+      this.userRepository!.createWithHashedPassword(toUserCommand(user), hashedPasswords.get(user)!, importedBy, user.oIBusInternalId);
     }
-    for (const { user, hashedPassword } of hashedUserPasswords) {
-      this.userRepository!.createWithHashedPassword(toUserCommand(user), hashedPassword, importedBy, user.oIBusInternalId);
+  }
+
+  /** The local id of a user the file names (the importer when it names none), see `matchUsers` */
+  private toLocalUserId(userId: string | null | undefined, users: MatchedUsers | null, importedBy: string): string {
+    if (!userId) return importedBy;
+    return users?.localUserIds.get(userId) ?? userId;
+  }
+
+  /**
+   * Updates the kept users whose profile changed. A login is unique, so a user only takes the login of another kept user
+   * once that one is renamed: the users are renamed in an order freeing each login before it is taken, and when the
+   * remaining ones form a cycle (two users swapping their logins), one of them first gets a temporary login.
+   */
+  private updateKeptUsers(usersToUpdate: MatchedUsers['usersToUpdate'], importedBy: string): void {
+    const pending = usersToUpdate
+      .map(({ local, user }) => ({ id: local.id, login: local.login, local, command: toUserCommand(user) }))
+      .filter(({ local, command }) => !(Object.keys(command) as Array<keyof UserCommand>).every(field => command[field] === local[field]));
+    while (pending.length > 0) {
+      const heldLogins = new Set(pending.map(({ login }) => login));
+      const index = pending.findIndex(({ login, command }) => command.login === login || !heldLogins.has(command.login));
+      if (index === -1) {
+        const [first] = pending;
+        first.login = `${first.command.login}-${crypto.randomUUID()}`;
+        this.userRepository!.update(first.id, { ...first.command, login: first.login }, importedBy);
+        continue;
+      }
+      const [next] = pending.splice(index, 1);
+      this.userRepository!.update(next.id, next.command, importedBy);
     }
   }
 
