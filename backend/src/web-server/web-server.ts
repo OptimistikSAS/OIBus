@@ -51,6 +51,7 @@ import { createUploadMiddleware, fileTooLargeMessage, MEBIBYTE, rejectOversizedU
 
 /** Browsers reach the host name of OIBus only with HTTPS for a year (its subdomains are left out) */
 const STRICT_TRANSPORT_SECURITY = 'max-age=31536000';
+const STRICT_TRANSPORT_SECURITY_NOT_SENT = 'Strict-Transport-Security is not sent while the web server serves a self-signed certificate';
 
 // The frontend build names its scripts, styles and fonts with a hash of their content (e.g. chunk-SWKI37E4.js): such a file
 // never changes, so the browser can keep it instead of revalidating it on each page load. The other files (index.html, which
@@ -92,6 +93,8 @@ export default class WebServer {
   private serverGeneration = 0;
   /** Whether the web server serves HTTPS with a certificate which is not self-signed, since it started */
   private servesTrustedHttps = false;
+  /** Whether the web server serves HTTPS with a self-signed certificate, since it started */
+  private servesSelfSignedHttps = false;
   // Kept across the restarts of the web server, so that they do not reset the failed authentications
   private readonly authenticationLimiter = new AuthenticationLimiter();
 
@@ -192,9 +195,13 @@ export default class WebServer {
       this.start();
     });
 
-    // The allowed addresses and the content endpoint settings (their size limits included) apply to the next requests,
-    // without restarting the web server
+    // The allowed addresses, the content endpoint settings (their size limits included) and Strict-Transport-Security apply
+    // to the next requests, without restarting the web server. Strict-Transport-Security enabled is not sent with a
+    // self-signed certificate: warned here, as a restart does
     this.oIBusService.webServerChangeEvent.on('access-updated', (settings: EngineSettings['webServer']) => {
+      if (settings.strictTransportSecurity && !this._settings.strictTransportSecurity && this.servesSelfSignedHttps) {
+        this.logger.warn(STRICT_TRANSPORT_SECURITY_NOT_SENT);
+      }
       this.applySettings(settings);
     });
 
@@ -538,6 +545,7 @@ export default class WebServer {
       if (generation !== this.serverGeneration) return;
       this.logger.info(`OIBus web server started on ${this.port} (${protocol})`);
       this.servesTrustedHttps = credentials !== null && !selfSigned;
+      this.servesSelfSignedHttps = selfSigned;
       this.oIBusService.recordWebServerServed(
         credentials ? { protocol: 'https', certificateId: this._settings.https.certificateId!, selfSigned } : { protocol: 'http' }
       );
@@ -553,7 +561,7 @@ export default class WebServer {
             'key, and select it in the web server settings'
         );
         if (this._settings.strictTransportSecurity) {
-          this.logger.warn('Strict-Transport-Security is not sent while the web server serves a self-signed certificate');
+          this.logger.warn(STRICT_TRANSPORT_SECURITY_NOT_SENT);
         }
       }
     });
@@ -580,6 +588,7 @@ export default class WebServer {
     this.serverGeneration++;
     this.oIBusService.recordWebServerServed(null);
     this.servesTrustedHttps = false;
+    this.servesSelfSignedHttps = false;
 
     try {
       this.webServer.closeAllConnections();

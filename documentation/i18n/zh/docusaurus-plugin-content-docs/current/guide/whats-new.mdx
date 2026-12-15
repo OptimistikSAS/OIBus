@@ -57,7 +57,7 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
 
 ## 引擎与管理 {#engine-and-administration}
 
-- Web 服务器可以使用证书库中的证书提供 [**HTTPS**](./engine/engine-settings.mdx#https) 服务。
+- Web 服务器可以使用证书库中的证书提供 [**HTTPS**](./engine/engine-settings.mdx#https) 服务，并在浏览器信任其证书后发送 [**Strict-Transport-Security**](./engine/engine-settings.mdx#strict-transport-security)。
 - 只要 Web 服务器或代理服务器通过 HTTP 提供服务，或使用自签名证书提供 HTTPS，OIBus 就会发出警告：在服务器启动时记录到日志中，
   并显示在主页上，每个用户都可以在主页上忽略与其无关的警告（请参阅[**安全警告**](./advanced/oibus-security.md#security-warnings)）。
 - 代理服务器同样可以提供 [**HTTPS**](./engine/engine-settings.mdx#proxy-server-https) 服务，并使用标准验证或证书存储中的
@@ -186,6 +186,9 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
   [允许的目标](./engine/engine-settings.mdx#allowed-destinations)缩小到其客户端需要的主机。除非明确列出，否则无法再通过它
   访问 `localhost` 和环回地址。在无身份验证情况下启用的代理服务器会继续接受所有客户端并显示警告，直到您设置用户名和
   密码，现在保存其设置时必须提供它们。导入的配置中如果代理服务器没有身份验证，则会以禁用状态导入。
+- **检查 OIBus 的 TLS 客户端**：Web 服务器和代理服务器只接受 TLS 1.2 和 TLS 1.3，以及提供前向保密和认证加密的密码套件（ECDHE 搭配
+  AES-GCM 或 ChaCha20-Poly1305），并且不再遵循降低这些要求的 Node.js 选项（`NODE_OPTIONS`）。只提供 CBC 套件或 RSA 密钥交换的客户端
+  （例如过时系统上的旧脚本或工具）将无法完成 TLS 握手：请更新它。
 - **用 API 令牌替换脚本中的密码**：OIBus API 会以 `401` 响应拒绝 HTTP 基本身份验证（登录名和密码，例如 `curl --user`）。
   请在**我的账户**页面为每个脚本创建具有其所需权限范围的 [API 令牌](./advanced/oibus-security.md#api-tokens)，并以
   `Authorization: Bearer oibus_…` 的形式发送。这也包括其他 OIBus 中向本 OIBus 的内容端点推送数据的北向 REST 连接器：

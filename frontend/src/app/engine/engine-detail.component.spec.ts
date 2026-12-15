@@ -95,6 +95,7 @@ describe('EngineDetailComponent', () => {
     engineService.getInfo.mockReturnValue(of(testData.engine.oIBusInfo));
     engineService.getEngineMetrics.mockReturnValue(of(testData.engine.metrics));
     engineService.getRegistrationSettings.mockReturnValue(of(testData.oIAnalytics.registration.completed));
+    engineService.getSecurityWarnings.mockReturnValue(of([]));
     scanModeService.list.mockReturnValue(of([]));
     certificateService.list.mockReturnValue(of([]));
     transformerService.list.mockReturnValue(of([]));
@@ -295,22 +296,38 @@ describe('EngineDetailComponent', () => {
     await expect.element(tester.root.getByCss('#web-server-hsts')).not.toBeInTheDocument();
   });
 
-  test('should display that the web server sends Strict-Transport-Security', async () => {
-    certificateService.list.mockReturnValue(of([testData.certificates.list[0]]));
-    engineService.getEngineSettings.mockReturnValue(
-      of(
-        buildEngineSettings({
-          webServer: {
-            ...engineSettings.webServer,
-            https: { enabled: true, certificateId: testData.certificates.list[0].id },
-            strictTransportSecurity: true
-          }
-        })
-      )
-    );
-    const tester = new EngineDetailComponentTester();
+  describe('Strict-Transport-Security', () => {
+    beforeEach(() => {
+      certificateService.list.mockReturnValue(of([testData.certificates.list[0]]));
+      engineService.getEngineSettings.mockReturnValue(
+        of(
+          buildEngineSettings({
+            webServer: {
+              ...engineSettings.webServer,
+              https: { enabled: true, certificateId: testData.certificates.list[0].id },
+              strictTransportSecurity: true
+            }
+          })
+        )
+      );
+    });
 
-    await expect.element(tester.root.getByCss('#web-server-hsts')).toHaveTextContent('· HSTS');
+    test('should display that the web server sends it', async () => {
+      const tester = new EngineDetailComponentTester();
+
+      await expect.element(tester.root.getByCss('#web-server-hsts')).toHaveTextContent('· HSTS');
+    });
+
+    test('should display that the web server does not send it with a self-signed certificate, even ignored', async () => {
+      engineService.getSecurityWarnings.mockReturnValue(
+        of([{ warning: 'web-server-self-signed', certificateId: 'certificateId', certificateName: 'Certificate 1', ignored: true }])
+      );
+      const tester = new EngineDetailComponentTester();
+
+      await expect
+        .element(tester.root.getByCss('#web-server-hsts'))
+        .toHaveTextContent('· HSTS not sent: the web server serves HTTP or a self-signed certificate');
+    });
   });
 
   test('should display a disabled proxy server and no retention durations', async () => {

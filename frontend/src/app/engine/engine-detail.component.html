@@ -281,8 +281,14 @@
                       @if (httpsCertificate(); as certificate) {
                         <span class="text-muted">({{ certificate }})</span>
                       }
-                      @if (settings.webServer.strictTransportSecurity) {
+                      @if (strictTransportSecurity() === 'sent') {
                         <span id="web-server-hsts" class="text-muted ms-1">· HSTS</span>
+                      } @else if (strictTransportSecurity() === 'not-sent') {
+                        <span
+                          id="web-server-hsts"
+                          class="text-warning ms-1"
+                          translate="engine.web-server-settings.strict-transport-security-not-sent"
+                        ></span>
                       }
                     </dd>
                   } @else {

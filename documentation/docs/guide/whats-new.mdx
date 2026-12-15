@@ -80,7 +80,8 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
 ## Engine and Administration {#engine-and-administration}
 
 - The web server can serve [**HTTPS**](./engine/engine-settings.mdx#https), with a certificate of the certificate
-  store.
+  store, and send [**Strict-Transport-Security**](./engine/engine-settings.mdx#strict-transport-security) once its
+  certificate is trusted by the browsers.
 - OIBus warns while the web server or the proxy server serves HTTP, or HTTPS with a self-signed certificate: in its logs
   when the server starts, and on the home page, where each user can ignore a warning which does not apply to them (see
   [**Security Warnings**](./advanced/oibus-security.md#security-warnings)).
@@ -306,6 +307,10 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   authentication, it keeps accepting every client, with a warning, until you set a username and a password, which
   saving its settings now requires. An imported configuration whose proxy server has no authentication imports it
   disabled.
+- **Check the TLS clients of OIBus**: the web server and the proxy server only accept TLS 1.2 and TLS 1.3, with
+  cipher suites offering forward secrecy and authenticated encryption (ECDHE with AES-GCM or ChaCha20-Poly1305), and no
+  longer follow the Node.js options lowering them (`NODE_OPTIONS`). A client offering only CBC suites or the RSA key
+  exchange, such as an old script or tool on an outdated system, fails the TLS handshake: update it.
 - **Replace the passwords of your scripts with API tokens**: the OIBus API refuses HTTP Basic authentication (a login
   and a password, such as `curl --user`) with a `401` response. Create an
   [API token](./advanced/oibus-security.md#api-tokens) with the scopes each script needs from the **My account** page,
