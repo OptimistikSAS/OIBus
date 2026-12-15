@@ -164,8 +164,10 @@ current OIBus will be permanently erased. (y/N)
 ```
 
 Répondre `Y`/`y` supprime les dossiers `cache`, `error`, `archive`, `logs` et `certs` ainsi que les fichiers
-`oibus.db` et `crypto.db`. Cela supprime également l'instance du registre à l'échelle de la machine, afin que ses
-dossiers puissent être réutilisés par une nouvelle instance par la suite.
+`oibus.db` et `crypto.db` et les fichiers d'initialisation, puis le dossier de données lui-même s'il ne contient plus
+rien. Le dossier `helpers` est supprimé quelle que soit la réponse. Cela supprime également l'instance du registre à
+l'échelle de la machine, afin que ses dossiers puissent être réutilisés par une nouvelle instance par la suite. Enfin,
+le script se supprime lui-même, ainsi que le dossier d'installation s'il ne contient plus rien.
 
 :::caution
 Choisir de supprimer toutes les données supprime définitivement votre configuration, vos identifiants et vos journaux.

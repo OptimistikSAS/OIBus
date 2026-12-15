@@ -9,6 +9,7 @@ if [[ "$dir" == "$check" ]]; then
   exit 1
 fi
 
+data_directory=OIBUS_INSTALL_FLAG_DATA_DIR
 unit_name=OIBUS_INSTALL_FLAG_UNIT_NAME
 instance_name=OIBUS_INSTALL_FLAG_INSTANCE_NAME
 service_user=OIBUS_INSTALL_FLAG_SERVICE_USER
@@ -35,14 +36,16 @@ if [[ -f "$service_file" ]]; then
   fi
   echo 'OIBus service was successfully removed.'
 else
-  echo 'OIBus service does not exist. Exiting uninstall process.'
-  exit 1
+  # Removed by an earlier run of this script that stopped before the end: the rest is removed all the same
+  echo 'OIBus service does not exist: removing the rest of the installation.'
 fi
 
 # Remove this instance from the machine-wide instance registry, so its folder/data
 # directory becomes available for reuse (this does not touch actual data - only the
 # conflict-tracking registration written by oibus-setup.sh).
 rm -f "/etc/oibus/instances/$instance_name"
+# Then the registry itself, once no instance is left in it
+rmdir /etc/oibus/instances 2> /dev/null && rmdir /etc/oibus 2> /dev/null
 
 # Removing OIBus binary and script
 if [[ -f "$dir/oibus-launcher" ]]; then
@@ -63,6 +66,13 @@ fi
 if [[ -f "$dir/go.sh" ]]; then
   rm -f "$dir/go.sh"
 fi
+# Left by a remote update interrupted before the launcher cleaned them up
+rm -f "$dir/oibus-launcher_backup" "$dir/update.json"
+# The helpers the drivers extract from the OIBus binary at each start: program files rather than data, removed even when
+# the data is kept
+if [[ -d "$data_directory/helpers" ]]; then
+  sudo rm -rf "$data_directory/helpers"
+fi
 
 # Remove OIBus Data
 read -rp "Do you wish to remove all OIBus data (cache, logs...)? All data, credentials and logs about your current OIBus will be permanently erased. (y/N) " delete_data
@@ -72,15 +82,15 @@ while [[ "$delete_data" != "Y" && "$delete_data" != "y" ]] && [[ "$delete_data" 
 done
 
 if [[ "$delete_data" == "Y" || "$delete_data" == "y" ]]; then
-  data_directory=OIBUS_INSTALL_FLAG_DATA_DIR
-  if [[ -f "$data_directory/oibus.db" ]]; then
-    sudo rm -f "$data_directory/oibus.db"
-  fi
-  if [[ -f "$data_directory/crypto.db" ]]; then
-    sudo rm -f "$data_directory/crypto.db"
-  fi
+  # The databases, the rollback journals an interrupted write leaves next to them, and the init file not applied yet (or
+  # kept for the registration) with the part of it that could not be applied: both may hold secrets.
+  for data_file in oibus.db crypto.db oibus.db-journal crypto.db-journal oibus.init.json oibus.init.failed.json; do
+    if [[ -f "$data_directory/$data_file" ]]; then
+      sudo rm -f "$data_directory/$data_file"
+    fi
+  done
   # cache/error/archive are independent top-level folders (not nested under each other),
-  # and logs/ bundles both logs.db and metrics.db.
+  # and logs/ bundles both logs.db and metrics.db. certs/ only remains in a data folder of a version older than 4.0.
   if [[ -d "$data_directory/cache/" ]]; then
     sudo rm -rf "$data_directory/cache/"
   fi
@@ -96,6 +106,8 @@ if [[ "$delete_data" == "Y" || "$delete_data" == "y" ]]; then
   if [[ -d "$data_directory/certs/" ]]; then
     sudo rm -rf "$data_directory/certs/"
   fi
+  # Only if now empty: any other file stays
+  sudo rmdir "$data_directory" 2> /dev/null
 fi
 
 # Remove the system user the installer created for this instance, unless another instance runs under it (given with
@@ -112,7 +124,6 @@ if [[ -n "$service_user" ]] && id -u "$service_user" > /dev/null 2>&1; then
   if [[ -n "$user_still_used" ]]; then
     echo "User $service_user kept: it also runs OIBus instance $user_still_used."
   else
-    data_directory=OIBUS_INSTALL_FLAG_DATA_DIR
     if [[ -d "$data_directory" ]]; then
       sudo chown -R root:root "$data_directory"
     fi
@@ -126,3 +137,9 @@ if [[ -n "$service_user" ]] && id -u "$service_user" > /dev/null 2>&1; then
     fi
   fi
 fi
+
+# Last, this script itself, and the installation folder if nothing else is left in it. Bash keeps reading a removed
+# script: it is still open.
+rm -f "$dir/oibus-uninstall.sh"
+rmdir "$dir" 2> /dev/null
+exit 0
