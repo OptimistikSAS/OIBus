@@ -197,7 +197,7 @@ describe('launcher index (main)', () => {
     assert.strictEqual(resetAdminMock.mock.calls.length, 0);
     assert.ok(
       (console.error as unknown as ReturnType<typeof mock.fn>).mock.calls.some(
-        call => call.arguments[0] === 'Could not switch to the account of OIBUS_RUN_AS: EPERM'
+        call => call.arguments[0] === 'Could not set up the account of OIBus: EPERM'
       )
     );
     assert.strictEqual(process.exitCode, 1);

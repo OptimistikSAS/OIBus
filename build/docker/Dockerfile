@@ -55,12 +55,13 @@ ENV DEFAULT_HTTPS=""
 # would wait for its timeout and kill OIBus without letting it flush its caches
 STOPSIGNAL SIGINT
 
-# The image starts as root, and the launcher switches to the account of OIBUS_RUN_AS before starting OIBus when the
-# data folder is new or already belongs to it: the volume of an image running as root keeps running as root, unless
-# OIBUS_RUN_AS_MIGRATE=true gives it to the account. OIBUS_RUN_AS= (empty) keeps root. A container started with
-# --user 65532:65532 (runAsUser of Kubernetes) runs as that user from the start.
+# OIBus runs as the "nonroot" user of the distroless image (65532). The launcher checks it can write the data
+# folder, and says how to give it when it cannot (the volume of an older image, which ran as root, or a host folder of
+# another owner). Started as root (--user 0), it gives the data folder to the account of OIBUS_RUN_AS and switches to it
+# before starting OIBus: starting once with --user 0 moves the volume of an older image. OIBUS_RUN_AS= (empty) with
+# --user 0 keeps root.
 ENV OIBUS_RUN_AS="65532:65532"
-ENV OIBUS_RUN_AS_MIGRATE=""
+USER 65532:65532
 
 # Start OIBus
 CMD ["./oibus-launcher", "--config", "./OIBusData", "--ignoreIpFilters", "true", "--ignoreRemoteUpdate", "true"]

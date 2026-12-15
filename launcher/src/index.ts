@@ -29,7 +29,7 @@ const main = async (): Promise<void> => {
       console.info(accountMessage);
     }
   } catch (error: unknown) {
-    console.error(`Could not switch to the account of OIBUS_RUN_AS: ${(error as Error).message}`);
+    console.error(`Could not set up the account of OIBus: ${(error as Error).message}`);
     process.exitCode = 1;
     return;
   }

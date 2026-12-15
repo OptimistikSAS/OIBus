@@ -7,22 +7,24 @@ import packageInfo from '../../../../../../package.json';
 
 ## Lancer le conteneur {#run-the-container}
 
-Le conteneur démarre en root, donne un nouveau dossier de données à l'utilisateur `nonroot` de l'image (uid et gid
-`65532`) et exécute OIBus sous cet utilisateur. Un dossier de données dont la configuration appartient à un autre compte
-(root) garde ce compte jusqu'à ce qu'il soit donné à `65532` (voir
-[Compte de service](../advanced/oibus-security.md#service-account)).
+OIBus s'exécute sous l'utilisateur `nonroot` de l'image (uid et gid `65532`), qui doit pouvoir écrire dans le dossier de
+données. Un volume nommé (`oibus-data` ci-dessous) lui appartient dès le départ. Un dossier de l'hôte doit lui être
+donné (`sudo chown -R 65532:65532 ./OIBusData`), ou le conteneur démarré une fois avec `--user 0` : le launcher donne
+alors le dossier de données à cet utilisateur avant d'exécuter OIBus sous celui-ci (voir
+[Compte de service](../advanced/oibus-security.md#service-account)). Sans cela, le launcher s'arrête et indique comment
+donner le dossier.
 
 :::tip Kubernetes
-Un pod avec `runAsNonRoot: true` doit aussi indiquer l'utilisateur, puisque l'image démarre en root :
-`securityContext: { runAsUser: 65532, runAsGroup: 65532, fsGroup: 65532 }`. OIBus s'exécute alors sous cet utilisateur
-dès le démarrage.
+L'image s'exécute sous un utilisateur non root : un pod avec `runAsNonRoot: true` démarre tel quel. Indiquez
+`fsGroup: 65532` dans son `securityContext` pour que le volume du dossier de données soit modifiable par cet
+utilisateur.
 :::
 
 <CodeBlock language="bash">
   {`docker run -d \\
   --name oibus-container \\
   -p 2223:2223 \\
-  -v ./OIBusData:/app/OIBus/OIBusData \\
+  -v oibus-data:/app/OIBus/OIBusData \\
   --restart unless-stopped \\
   ghcr.io/optimistiksas/oibus:v${packageInfo.version}`}
 </CodeBlock>
@@ -57,16 +59,15 @@ et le nom du moteur avant qu'OIBus ne démarre pour la première fois — l'équ
 
 Ces variables s'appliquent à chaque démarrage :
 
-| Variable               | Description                                                                                                                                                                                            | Défaut        |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
-| `OIBUS_RUN_AS`         | Compte qui exécute OIBus (`uid` ou `uid:gid`), auquel un nouveau dossier de données est donné ; vide pour s'exécuter en root (voir [Compte de service](../advanced/oibus-security.md#service-account)) | `65532:65532` |
-| `OIBUS_RUN_AS_MIGRATE` | `true` pour donner un dossier de données appartenant à un autre compte (root) au compte de `OIBUS_RUN_AS`, et s'exécuter sous ce compte                                                                | vide          |
+| Variable       | Description                                                                                                                                                                                                                                              | Défaut        |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `OIBUS_RUN_AS` | Compte (`uid` ou `uid:gid`) qui exécute OIBus quand le conteneur est démarré en root (`--user 0`), auquel le dossier de données est alors donné ; vide pour s'exécuter en root (voir [Compte de service](../advanced/oibus-security.md#service-account)) | `65532:65532` |
 
 <CodeBlock language="bash">
   {`docker run -d \\
   --name oibus-container \\
   -p 2223:2223 \\
-  -v ./OIBusData:/app/OIBus/OIBusData \\
+  -v oibus-data:/app/OIBus/OIBusData \\
   -e ENGINE_NAME=MyOIBus \\
   -e ADMIN_USERNAME=admin \\
   -e ADMIN_PASSWORD=changeme \\
@@ -97,7 +98,7 @@ défini dès ce tout premier démarrage pour la même raison que ci-dessus.
     ports:
       - '2223:2223'
     volumes:
-      - ./OIBusData:/app/OIBus/OIBusData
+      - oibus-data:/app/OIBus/OIBusData
     restart: unless-stopped
     environment:
       - TZ=UTC
@@ -107,6 +108,8 @@ défini dès ce tout premier démarrage pour la même raison que ci-dessus.
     #     limits:
     #       cpus: '2'
     #       memory: 2G
+volumes:
+  oibus-data:
 `}
 </CodeBlock>
 
@@ -124,7 +127,7 @@ Pour exposer le port du serveur proxy (par exemple `9000`) en plus de l'interfac
   --name oibus-container \\
   -p 2223:2223 \\
   -p 9000:9000 \\
-  -v ./OIBusData:/app/OIBus/OIBusData \\
+  -v oibus-data:/app/OIBus/OIBusData \\
   --restart unless-stopped \\
   ghcr.io/optimistiksas/oibus:v${packageInfo.version}`}
 </CodeBlock>
@@ -140,7 +143,7 @@ docker rm oibus-container
 docker run -d \\
   --name oibus-container \\
   -p 2223:2223 \\
-  -v ./OIBusData:/app/OIBus/OIBusData \\
+  -v oibus-data:/app/OIBus/OIBusData \\
   --restart unless-stopped \\
   ghcr.io/optimistiksas/oibus:v${packageInfo.version}`}
 </CodeBlock>

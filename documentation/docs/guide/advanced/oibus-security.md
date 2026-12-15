@@ -74,27 +74,28 @@ A new installation runs OIBus under an account of its own, which only owns its d
 changes in its installation folder to install the updates. A flaw in OIBus then gives neither the rights of an
 administrator on the host, nor access to the data of another instance.
 
-An existing instance keeps the account it runs under (root, LocalSystem) when it is installed again or updated: its
-connectors may need files that only this account reaches. It moves to an account of its own only when asked.
+On Linux and Windows, an existing instance keeps the account it runs under (root, LocalSystem) when it is installed
+again or updated: its connectors may need files that only this account reaches. It moves to an account of its own only
+when asked. The Docker image runs OIBus as a user of its own.
 
 | Installation                       | Account of a new installation                                                                                                                         | To move an existing instance to it                                            | To run as root or LocalSystem                                                        |
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | Linux (`oibus-setup.sh`)           | A system user named after the systemd unit (`oibus`, `oibus-<name>`), without login nor home, removed with the instance when the installer created it | `-user <unit name>` (`-user oibus`), or `-user <account>` for another account | `-user root`                                                                         |
 | Windows (installer, `install.bat`) | The virtual account `NT SERVICE\<service name>`                                                                                                       | Answer **Yes** when the installer asks, or `-account virtual`                 | Uncheck **Run the service under its own virtual account**, or `-account LocalSystem` |
-| Docker                             | The `nonroot` user of the image (uid and gid `65532`)                                                                                                 | `-e OIBUS_RUN_AS_MIGRATE=true`                                                | `-e OIBUS_RUN_AS=` (empty), or `--user 0`                                            |
+| Docker                             | The `nonroot` user of the image (uid and gid `65532`)                                                                                                 | Start the container once with `--user 0`                                      | `--user 0 -e OIBUS_RUN_AS=` (empty)                                                  |
 
-In Docker, the container starts as root and the launcher switches to the account given by `OIBUS_RUN_AS` (`uid` or
-`uid:gid`, `65532:65532` in the image) before starting OIBus:
+In Docker, OIBus runs as the `nonroot` user of the image (`65532:65532`). Before starting OIBus, the launcher checks it
+can write the data folder: when it cannot (the volume of an older image, which ran as root, or a host folder of another
+owner), it stops with a message telling how to give it.
 
-- A data folder without `oibus.db` (a new volume) is given to this account.
-- A data folder whose `oibus.db` belongs to this account is used as it is, and what OIBus wrote in it as root (while
-  `OIBUS_RUN_AS` was empty, for instance) is given back to the account.
-- A data folder whose `oibus.db` belongs to another account (root) keeps it: OIBus runs as root and logs how to move
-  it. With `OIBUS_RUN_AS_MIGRATE=true`, the launcher gives it to the account and switches.
+A container started as root (`--user 0`) gives the data folder to the account of `OIBUS_RUN_AS` (`uid` or `uid:gid`,
+`65532:65532` in the image), then runs OIBus as this account: starting once with `--user 0` moves the volume of an older
+image. Folders mounted inside the data folder are left as they are. With `OIBUS_RUN_AS` empty, OIBus keeps running as
+root.
 
-Folders mounted inside the data folder are left as they are.
-
-A container started with `--user` runs as that user, and the launcher changes nothing.
+A container started as another user (`--user`, `runAsUser` of Kubernetes) runs as that user, which must be able to write
+the data folder. The folders and files mounted for the connectors (folders scanned or written, certificates) must be
+readable, or writable, by the account running OIBus.
 
 The **About** page shows the account OIBus runs under (**Running user**), and OIBus sends it to OIAnalytics with its
 configuration.
