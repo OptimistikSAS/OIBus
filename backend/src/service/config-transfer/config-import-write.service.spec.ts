@@ -12,6 +12,8 @@ import type { ConfigExportDTO } from '../../../shared/model/oia/config-transfer.
 
 import { version as currentVersion } from '../../../package.json';
 import type { CustomTransformer } from '../../model/transformer.model';
+import type { User } from '../../model/user.model';
+import ApiTokenRepository from '../../repository/config/api-token.repository';
 import CertificateRepository from '../../repository/config/certificate.repository';
 import ConfigurationWorkflowRepository from '../../repository/config/configuration-workflow.repository';
 import EngineRepository from '../../repository/config/engine.repository';
@@ -21,6 +23,7 @@ import ScanModeRepository from '../../repository/config/scan-mode.repository';
 import SouthConnectorRepository from '../../repository/config/south-connector.repository';
 import TransformerRepository from '../../repository/config/transformer.repository';
 import UserRepository from '../../repository/config/user.repository';
+import UserSessionRepository from '../../repository/config/user-session.repository';
 import type AuditService from '../../service/audit.service';
 import { emptyDatabase, initDatabase } from '../../tests/utils/database-utils';
 import testData from '../../tests/utils/test-data';
@@ -179,9 +182,10 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
 
     const result = await service.importConfiguration(envelope, importerId());
 
+    // Every user of the configuration matches a local one, which keeps its password
     assert.ok(
-      result.warnings.some(warning => /random password/i.test(warning)),
-      `expected a warning about randomized user passwords, got ${JSON.stringify(result.warnings)}`
+      !result.warnings.some(warning => /random password/i.test(warning)),
+      `expected no warning about random user passwords, got ${JSON.stringify(result.warnings)}`
     );
 
     assert.deepStrictEqual(
@@ -1061,5 +1065,173 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
         .sort(),
       envelope.config.southConnectors.map(south => south.oIBusInternalId).sort()
     );
+  });
+
+  describe('users', () => {
+    let apiTokenRepository: ApiTokenRepository;
+    let userSessionRepository: UserSessionRepository;
+
+    beforeEach(() => {
+      apiTokenRepository = new ApiTokenRepository(database, auditService);
+      userSessionRepository = new UserSessionRepository(database, auditService);
+    });
+
+    /** A local user created after the export of the baseline configuration, so the configuration does not describe it */
+    const createLocalUser = (login: string): Promise<User> =>
+      userRepository.create(
+        { login, firstName: null, lastName: null, email: null, language: 'en', timezone: 'Europe/Paris', theme: 'light' },
+        'local-password',
+        'test'
+      );
+
+    /** Gives a user an API token and a web UI session, both deleted with the user */
+    const giveTokenAndSession = (user: User): void => {
+      apiTokenRepository.create(
+        { name: 'integration', scopes: ['read'], expiresAt: null, prefix: 'oib_abcd', secretHash: `secret-hash-${user.id}` },
+        user.id
+      );
+      userSessionRepository.create({
+        userId: user.id,
+        passwordFingerprint: 'fingerprint',
+        userAgent: null,
+        expiresAt: '2100-01-01T00:00:00.000Z',
+        address: null
+      });
+    };
+
+    const toExportedUser = (user: User, settings: Partial<ConfigExportDTO['config']['users'][number]['settings']> = {}) => ({
+      oIBusInternalId: user.id,
+      oIBusCreatedBy: user.createdBy,
+      oIBusUpdatedBy: user.updatedBy,
+      oIBusCreatedAt: user.createdAt,
+      oIBusUpdatedAt: user.updatedAt,
+      settings: {
+        login: user.login,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        email: user.email,
+        language: 'en' as const,
+        timezone: user.timezone,
+        theme: user.theme,
+        ...settings
+      }
+    });
+
+    const assertKeptWithTokenAndSession = (user: User, hashedPassword: string | null, login = user.login): void => {
+      assert.ok(userRepository.findById(user.id), `expected user "${login}" to be kept under the same id`);
+      assert.strictEqual(userRepository.getHashedPasswordByLogin(login), hashedPassword);
+      assert.deepStrictEqual(
+        apiTokenRepository.findAllByUser(user.id).map(token => token.name),
+        ['integration']
+      );
+      assert.strictEqual(userSessionRepository.findAll(user.id).length, 1);
+    };
+
+    it('keeps a user the configuration describes under the same id, with its password, API tokens and sessions', async () => {
+      const user = await createLocalUser('kept-by-id');
+      giveTokenAndSession(user);
+      const hashedPassword = userRepository.getHashedPasswordByLogin(user.login);
+      const envelope = cloneEnvelope();
+      // Renamed since: matched by its id
+      envelope.config.users.push(toExportedUser(user, { login: 'kept-by-id-renamed', firstName: 'Jane', theme: 'dark' }));
+
+      const result = await service.importConfiguration(envelope, importerId());
+
+      assertKeptWithTokenAndSession(user, hashedPassword, 'kept-by-id-renamed');
+      const updated = userRepository.findById(user.id)!;
+      assert.strictEqual(updated.login, 'kept-by-id-renamed');
+      assert.strictEqual(updated.firstName, 'Jane');
+      assert.strictEqual(updated.theme, 'dark');
+      assert.ok(!result.warnings.some(warning => /random password/i.test(warning)));
+    });
+
+    it('keeps a user of the same login when the configuration comes from another OIBus, where it has another id', async () => {
+      const user = await createLocalUser('kept-by-login');
+      giveTokenAndSession(user);
+      const hashedPassword = userRepository.getHashedPasswordByLogin(user.login);
+      const envelope = cloneEnvelope();
+      envelope.config.users.push({ ...toExportedUser(user, { firstName: 'John' }), oIBusInternalId: 'id-in-another-oibus' });
+
+      await service.importConfiguration(envelope, importerId());
+
+      assertKeptWithTokenAndSession(user, hashedPassword);
+      assert.strictEqual(userRepository.findById(user.id)!.firstName, 'John');
+      assert.strictEqual(userRepository.findById('id-in-another-oibus'), null);
+    });
+
+    it('matches a local user once, by id before login', async () => {
+      const user = await createLocalUser('matched-by-id');
+      giveTokenAndSession(user);
+      const envelope = cloneEnvelope();
+      envelope.config.users.push(
+        // Names the local user by login, but the next one names it by id: a new user, created once the local user is renamed
+        { ...toExportedUser(user), oIBusInternalId: 'same-login-other-id' },
+        toExportedUser(user, { login: 'matched-by-id-renamed' })
+      );
+
+      await service.importConfiguration(envelope, importerId());
+
+      assert.strictEqual(userRepository.findById(user.id)!.login, 'matched-by-id-renamed');
+      assert.strictEqual(apiTokenRepository.findAllByUser(user.id).length, 1);
+      assert.strictEqual(userRepository.findById('same-login-other-id')!.login, 'matched-by-id');
+    });
+
+    it('does not update a kept user that did not change', async () => {
+      const user = await createLocalUser('unchanged');
+      const envelope = cloneEnvelope();
+      envelope.config.users.push(toExportedUser(user));
+      const update = mock.method(userRepository, 'update');
+
+      await service.importConfiguration(envelope, importerId());
+
+      assert.ok(!update.mock.calls.some(call => call.arguments[0] === user.id));
+      assert.deepStrictEqual(userRepository.findById(user.id), user);
+    });
+
+    it('deletes a user the configuration does not describe, with its API tokens and sessions', async () => {
+      const user = await createLocalUser('removed');
+      giveTokenAndSession(user);
+
+      await service.importConfiguration(cloneEnvelope(), importerId());
+
+      assert.strictEqual(userRepository.findById(user.id), null);
+      assert.deepStrictEqual(apiTokenRepository.findAllByUser(user.id), []);
+      assert.deepStrictEqual(userSessionRepository.findAll(user.id), []);
+    });
+
+    it('creates a user the configuration adds, under its id and with a random password', async () => {
+      const envelope = cloneEnvelope();
+      envelope.config.users.push({
+        oIBusInternalId: 'added-user-id',
+        oIBusCreatedBy: '',
+        oIBusUpdatedBy: '',
+        oIBusCreatedAt: '',
+        oIBusUpdatedAt: '',
+        settings: {
+          login: 'added',
+          firstName: 'New',
+          lastName: null,
+          email: null,
+          language: 'en',
+          timezone: 'Europe/Paris',
+          theme: 'light'
+        }
+      });
+
+      const result = await service.importConfiguration(envelope, importerId());
+
+      const created = userRepository.findById('added-user-id');
+      assert.ok(created);
+      assert.strictEqual(created.login, 'added');
+      assert.strictEqual(created.firstName, 'New');
+      assert.ok(userRepository.getHashedPasswordByLogin('added'));
+      assert.deepStrictEqual(apiTokenRepository.findAllByUser('added-user-id'), []);
+      assert.ok(
+        result.warnings.includes(
+          '1 user(s) were created with a random password (passwords are never exported); each must be reset before that user can sign in.'
+        ),
+        `expected a warning about the random password, got ${JSON.stringify(result.warnings)}`
+      );
+    });
   });
 });

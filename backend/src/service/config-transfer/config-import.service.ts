@@ -31,6 +31,7 @@ import type {
   Transformer,
   TransformerSource
 } from '../../model/transformer.model';
+import type { User, UserCommand } from '../../model/user.model';
 import type CertificateRepository from '../../repository/config/certificate.repository';
 import type ConfigurationWorkflowRepository from '../../repository/config/configuration-workflow.repository';
 import type EngineRepository from '../../repository/config/engine.repository';
@@ -79,6 +80,28 @@ export interface UpgradedConfiguration {
   appliedUpgrades: Array<ConfigUpgrade>;
   config: OIBusConfigurationDTO;
 }
+
+type ImportedUser = OIBusConfigurationDTO['users'][number];
+
+/**
+ * The users an import writes: the local account running it, kept as it is, the local users an imported user matches,
+ * updated in place, and the imported users matching no local user, created.
+ */
+interface UsersToImport {
+  keptUserId: string;
+  usersToUpdate: Array<{ local: User; user: ImportedUser }>;
+  usersToCreate: Array<ImportedUser>;
+}
+
+const toUserCommand = (user: ImportedUser): UserCommand => ({
+  login: user.settings.login,
+  firstName: user.settings.firstName,
+  lastName: user.settings.lastName,
+  email: user.settings.email,
+  language: user.settings.language,
+  timezone: user.settings.timezone,
+  theme: user.settings.theme
+});
 
 const settingsField = (entry: JsonObject, field: string): unknown => (entry.settings as JsonObject | undefined)?.[field];
 
@@ -438,9 +461,14 @@ export default class ConfigImportService {
    * `enabled: false` regardless of the exported value; the response's `warnings` says so once per
    * section, so the caller must re-enter credentials and re-enable each of them manually.
    *
+   * The users are not wiped and recreated but matched, see `matchUsers`: a local user an imported user matches keeps
+   * its id, its password, its API tokens and its web UI sessions, and only its profile is updated. The local users no
+   * imported user matches are deleted, with their API tokens and sessions, and the imported users matching no local
+   * user are created with a random password (passwords are never exported).
+   *
    * Two sections get special handling so the import can never lock its own caller out or delete a
    * reserved id nothing reseeds after startup:
-   *  - The user calling this (`importedBy`) is never deleted or recreated, and any imported user
+   *  - The user calling this (`importedBy`) is never deleted, recreated or updated, and any imported user
    *    sharing their id or login is skipped, so the account used to run the import always keeps
    *    working with its existing password.
    *  - The reserved `'subscription'` scan mode (used by push-driven south connectors) is never
@@ -473,7 +501,41 @@ export default class ConfigImportService {
       );
     }
 
-    return this.writeConfiguration(upgraded, importedBy, { keptUserId: currentUser.id, usersToImport }, warnings);
+    return this.writeConfiguration(upgraded, importedBy, { keptUserId: currentUser.id, ...this.matchUsers(usersToImport) }, warnings);
+  }
+
+  /**
+   * Matches the imported users with the local ones, first by id, then by login, so that an import keeps the local users
+   * it describes, with their password, API tokens and sessions:
+   *  - By id, since every entity of the file keeps the id it had where it was exported: a configuration exported from
+   *    this OIBus and imported back keeps all its users, even those whose login was changed since in the file or here.
+   *  - Then by login, which is unique and what a user signs in with, so that a configuration exported from another
+   *    OIBus (where the same account has another id) keeps the local account of the same login instead of replacing it.
+   *    That local user keeps its id: nothing in the file references a user other than for information (audit fields).
+   *
+   * A local user is matched once, by the first imported user naming it by id, or else by login. The importer is never
+   * matched: the imported users sharing its id or login are already left out.
+   */
+  private matchUsers(users: Array<ImportedUser>): Pick<UsersToImport, 'usersToUpdate' | 'usersToCreate'> {
+    const localUsers = this.userRepository!.list();
+    const matched = new Map<ImportedUser, User>();
+    const matchedIds = new Set<string>();
+    const match = (findLocal: (user: ImportedUser) => User | undefined) => {
+      for (const user of users) {
+        if (matched.has(user)) continue;
+        const local = findLocal(user);
+        if (!local || matchedIds.has(local.id)) continue;
+        matched.set(user, local);
+        matchedIds.add(local.id);
+      }
+    };
+    match(user => localUsers.find(local => local.id === user.oIBusInternalId));
+    match(user => localUsers.find(local => local.login === user.settings.login));
+
+    return {
+      usersToUpdate: users.filter(user => matched.has(user)).map(user => ({ local: matched.get(user)!, user })),
+      usersToCreate: users.filter(user => !matched.has(user))
+    };
   }
 
   /**
@@ -515,29 +577,30 @@ export default class ConfigImportService {
 
   /**
    * Writes the upgraded configuration in a single transaction (see `importConfiguration`).
-   * @param users the users to import and the local user to keep, or null to keep every local user and import none
+   * @param users the users to import and the local users to keep, or null to keep every local user and import none
    */
   private async writeConfiguration(
     { fromVersion, toVersion, appliedUpgrades, config }: UpgradedConfiguration,
     importedBy: string,
-    users: { keptUserId: string; usersToImport: OIBusConfigurationDTO['users'] } | null,
+    users: UsersToImport | null,
     warnings: Array<string>
   ): Promise<ConfigImportResponseDTO> {
     // Passwords must be hashed (argon2, genuinely async) before the synchronous transaction below
     // starts — better-sqlite3 transaction callbacks cannot await anything without letting the
     // transaction commit/roll back around the awaited gap.
     const hashedUserPasswords = await Promise.all(
-      (users?.usersToImport ?? []).map(async user => ({
+      (users?.usersToCreate ?? []).map(async user => ({
         user,
         hashedPassword: await argon2.hash(crypto.randomBytes(24).toString('hex'))
       }))
     );
     if (hashedUserPasswords.length > 0) {
       warnings.push(
-        `${hashedUserPasswords.length} user(s) were recreated with a random password (passwords are never exported); ` +
-          `each must be reset before that user can sign in again.`
+        `${hashedUserPasswords.length} user(s) were created with a random password (passwords are never exported); ` +
+          `each must be reset before that user can sign in.`
       );
     }
+    const keptUserIds = new Set(users ? [users.keptUserId, ...users.usersToUpdate.map(({ local }) => local.id)] : []);
 
     const importedConnectorCount = config.southConnectors.length + config.northConnectors.length;
     if (importedConnectorCount > 0) {
@@ -556,8 +619,8 @@ export default class ConfigImportService {
 
     let redirect: Pick<ConfigImportResponseDTO, 'newPort' | 'newProtocol'> = { newPort: null, newProtocol: null };
     const runImport = this.database!.transaction(() => {
-      this.wipeConfiguration(importedBy, users ? userId => userId === users.keptUserId : () => true);
-      this.recreateConfiguration(config, importedBy, hashedUserPasswords, warnings);
+      this.wipeConfiguration(importedBy, users ? userId => keptUserIds.has(userId) : () => true);
+      this.recreateConfiguration(config, importedBy, users?.usersToUpdate ?? [], hashedUserPasswords, warnings);
       redirect = this.importEngineSettings(config, importedBy, warnings);
     });
     try {
@@ -711,11 +774,12 @@ export default class ConfigImportService {
    * Deletes every row in every section this import writes to, in the reverse of the creation order
    * `recreateConfiguration` uses — so a row is always deleted before whatever it references.
    *
-   * The users `keepUser` accepts are never deleted (the account running the import must keep working),
-   * and the reserved `'subscription'` scan mode is never deleted (nothing reseeds it after process startup, so
-   * once gone it stays gone). Configuration workflows are deleted explicitly (and audited) before their
-   * south connector, instead of silently going with it through the foreign key cascade; deleting one
-   * also cascades to its run history and point metadata, which are runtime state and not exported.
+   * The users `keepUser` accepts are never deleted (the account running the import must keep working, and the users
+   * the import describes keep their password, API tokens and sessions), and the reserved `'subscription'` scan mode is
+   * never deleted (nothing reseeds it after process startup, so once gone it stays gone). Deleting any other user also
+   * deletes its API tokens and sessions through the foreign key cascade. Configuration workflows are deleted explicitly
+   * (and audited) before their south connector, instead of silently going with it through the foreign key cascade;
+   * deleting one also cascades to its run history and point metadata, which are runtime state and not exported.
    */
   private wipeConfiguration(deletedBy: string, keepUser: (userId: string) => boolean): void {
     for (const user of this.userRepository!.list()) {
@@ -752,12 +816,13 @@ export default class ConfigImportService {
    * Recreates every in-scope section from the configuration, in FK-safe order: scan modes →
    * certificates → transformers → south connectors (+ items/groups, then their configuration workflows
    * and item ownership) → north connectors → history queries → users. Every entity is written under its
-   * original exported id.
+   * original exported id, except the users matching a local one, which are updated in place (see `matchUsers`).
    */
   private recreateConfiguration(
     config: OIBusConfigurationDTO,
     importedBy: string,
-    hashedUserPasswords: Array<{ user: OIBusConfigurationDTO['users'][number]; hashedPassword: string }>,
+    usersToUpdate: UsersToImport['usersToUpdate'],
+    hashedUserPasswords: Array<{ user: ImportedUser; hashedPassword: string }>,
     warnings: Array<string>
   ): void {
     for (const scanMode of config.scanModes) {
@@ -825,21 +890,18 @@ export default class ConfigImportService {
       this.historyQueryRepository!.saveHistory(this.buildHistoryEntity(historyQuery, importedBy, transformerIdMap, warnings), true);
     }
 
+    // The file has no password and OIBus has no roles: a kept user keeps its password, so its sessions (bound to its
+    // password, see `UserSessionService`) and its API tokens stay valid. Only its profile changes, like an update of the
+    // user, which ends neither. The local users the import does not describe were deleted above, with them.
+    for (const { local, user } of usersToUpdate) {
+      const command = toUserCommand(user);
+      const unchanged = (Object.keys(command) as Array<keyof UserCommand>).every(field => command[field] === local[field]);
+      if (!unchanged) {
+        this.userRepository!.update(local.id, command, importedBy);
+      }
+    }
     for (const { user, hashedPassword } of hashedUserPasswords) {
-      this.userRepository!.createWithHashedPassword(
-        {
-          login: user.settings.login,
-          firstName: user.settings.firstName,
-          lastName: user.settings.lastName,
-          email: user.settings.email,
-          language: user.settings.language,
-          timezone: user.settings.timezone,
-          theme: user.settings.theme
-        },
-        hashedPassword,
-        importedBy,
-        user.oIBusInternalId
-      );
+      this.userRepository!.createWithHashedPassword(toUserCommand(user), hashedPassword, importedBy, user.oIBusInternalId);
     }
   }
 
