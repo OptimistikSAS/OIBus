@@ -80,7 +80,9 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
 ## Engine and Administration {#engine-and-administration}
 
 - The web server can serve [**HTTPS**](./engine/engine-settings.mdx#https), with a certificate of the certificate
-  store.
+  store. While it serves a self-signed certificate, OIBus logs a warning at its start and the home page shows it, until
+  it is [replaced](./engine/engine-settings.mdx#replacing-the-self-signed-certificate) with a certificate issued by a
+  certification authority the browsers trust.
 - The proxy server can serve [**HTTPS**](./engine/engine-settings.mdx#proxy-server-https) too, and validates the
   certificate of an [**upstream proxy**](./engine/engine-settings.mdx#forward-to-an-upstream-proxy) reached over HTTPS
   with the standard validation or against a trusted certificate of the certificate store, which a test of the upstream

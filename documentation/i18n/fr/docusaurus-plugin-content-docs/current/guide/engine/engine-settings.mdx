@@ -41,7 +41,9 @@ l'authentification serveur peut être choisi, et un nouveau peut être généré
 
 À l'enregistrement, OIBus vérifie que le certificat et sa clé privée peuvent être chargés et correspondent, et rejette
 les paramètres sinon. Le serveur web redémarre ensuite et la page redirige vers la nouvelle adresse `https://`. Un
-navigateur avertit d'un certificat auto-signé tant qu'il n'est pas approuvé.
+navigateur avertit d'un certificat auto-signé tant qu'il n'est pas approuvé :
+[remplacez-le](#replacing-the-self-signed-certificate) par un certificat émis par une autorité de certification que
+reconnaissent les navigateurs.
 
 :::note
 Si le certificat ne peut plus être chargé au démarrage du serveur web (il a été supprimé, ou sa clé privée
@@ -49,6 +51,48 @@ manque), OIBus sert en HTTP et journalise une erreur, afin que l'interface web r
 paramètres. Un certificat du magasin régénéré ou réimporté pendant son utilisation n'est appliqué qu'au redémarrage du
 serveur web.
 :::
+
+### Remplacer le certificat auto-signé {#replacing-the-self-signed-certificate}
+
+Le certificat auto-signé qu'OIBus génère ne sert qu'à chiffrer la connexion dès son premier démarrage. Aucune autorité
+de certification ne s'en porte garante : les navigateurs avertissent à son sujet, et un utilisateur qui accepte
+l'avertissement ne peut pas distinguer cet OIBus d'un autre serveur présentant son propre certificat. Tant que le
+serveur web sert un certificat auto-signé (celui généré ou un autre), OIBus journalise un avertissement à chaque
+démarrage du serveur web, et la liste **À traiter** de la page d'accueil le signale, avec un lien vers cette section.
+
+Remplacez-le par un certificat émis par une autorité de certification que reconnaissent les navigateurs de vos
+utilisateurs (la PKI de votre entreprise, ou une autorité publique) :
+
+1. **Obtenez le certificat et sa clé privée** auprès de votre autorité de certification. Le certificat doit lister les
+   adresses par lesquelles les utilisateurs joignent OIBus dans ses noms alternatifs (`DNS:oibus.example.com`,
+   `IP Address:10.0.0.12`) : les navigateurs ignorent son nom commun. Lorsque votre autorité de certification demande
+   une demande de signature de certificat, créez la clé privée et la demande avec OpenSSL, par exemple :
+
+   ```bash
+   openssl req -new -newkey rsa:3072 -nodes -keyout oibus.key -out oibus.csr \
+     -subj "/CN=oibus.example.com" -addext "subjectAltName=DNS:oibus.example.com,IP:10.0.0.12"
+   ```
+
+2. **Importez-le avec sa clé privée**, depuis la liste du champ **Certificat** des paramètres du serveur web ou depuis
+   le [magasin de certificats](./certificates.md#importing-a-certificate-signed-by-your-own-ca), avec l'usage
+   **Authentification serveur**. OIBus accepte :
+   - le certificat en PEM (`.pem`, `.crt`, `.cer`) ou DER (`.der`, `.cer`) ;
+   - la clé privée en PKCS#1 ou PKCS#8, PEM ou DER, RSA ou EC, chiffrée en AES (donnez sa phrase secrète) ou non ;
+   - les certificats des autorités de certification intermédiaires comme **Chaîne de certificats**, dans un fichier
+     PEM, afin que les navigateurs puissent relier le certificat à l'autorité de certification racine qu'ils
+     reconnaissent.
+
+   Un fichier PKCS#12 (`.pfx`, `.p12`) doit d'abord être séparé en un certificat et une clé privée, comme indiqué dans
+   [Importer un certificat avec sa clé privée](./certificates.md#importing-a-certificate-signed-by-your-own-ca).
+
+3. **Sélectionnez-le** dans le champ **Certificat** des paramètres du serveur web, et enregistrez. OIBus vérifie que le
+   certificat et sa clé privée peuvent être chargés et correspondent, puis redémarre le serveur web, qui présente le
+   nouveau certificat dès la connexion suivante des navigateurs. L'avertissement quitte la page d'accueil.
+
+Le certificat sélectionné est enregistré dans les paramètres : le serveur web le présente à chaque démarrage, et OIBus
+ne journalise plus l'avertissement. Une fois qu'il n'est plus utilisé, le certificat généré **OIBus web server** peut
+être supprimé du magasin. Renouvelez le certificat avant son expiration (la page d'accueil liste les certificats
+utilisés qui vont expirer) : importez le certificat renouvelé et sélectionnez-le.
 
 ### Adresses autorisées {#allowed-addresses}
 

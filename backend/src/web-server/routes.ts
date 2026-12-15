@@ -11424,6 +11424,16 @@ const models: TsoaRoute.Models = {
         "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "WebServerCertificateDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "selfSigned": {"dataType":"boolean","required":true},
+            "certificateId": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "certificateName": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "EngineMemoryDumpDTO": {
         "dataType": "refObject",
         "properties": {
@@ -17729,6 +17739,36 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
 
               await templateService.apiHandler({
                 methodName: 'getServerIdentityReviews',
+                controller,
+                response,
+                next,
+                validatedArgs,
+                successStatus: undefined,
+              });
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        const argsEngineInternalController_getWebServerCertificate: Record<string, TsoaRoute.ParameterSchema> = {
+                request: {"in":"request","name":"request","required":true,"dataType":"object"},
+        };
+        app.get('/internal/api/engine/web-server-certificate',
+            ...(fetchMiddlewares<RequestHandler>(EngineInternalController)),
+            ...(fetchMiddlewares<RequestHandler>(EngineInternalController.prototype.getWebServerCertificate)),
+
+            async function EngineInternalController_getWebServerCertificate(request: ExRequest, response: ExResponse, next: any) {
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = templateService.getValidatedArgs({ args: argsEngineInternalController_getWebServerCertificate, request, response });
+
+                const controller = new EngineInternalController();
+
+              await templateService.apiHandler({
+                methodName: 'getWebServerCertificate',
                 controller,
                 response,
                 next,

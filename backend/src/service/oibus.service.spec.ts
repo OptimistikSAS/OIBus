@@ -69,7 +69,11 @@ const proxyServerExports = {
 // Mocked module exports: the same objects for the whole file, their functions are replaced before each test
 const realUtils: typeof Utils = nodeRequire('./utils');
 const utilsExports = { ...realUtils, getOIBusInfo: mock.fn(realUtils.getOIBusInfo) };
-const utilsCertificateExports = { assertTlsCredentials: mock.fn() };
+const utilsCertificateExports = {
+  ...nodeRequire('./utils-certificate'),
+  assertTlsCredentials: mock.fn(),
+  isSelfSignedCertificate: mock.fn((_pem: string) => false)
+};
 const encryptionExports = { __esModule: true, encryptionService: new EncryptionServiceMock() };
 // Applies the transformation settings to the transformations: not loaded, it would load every transformer and the sandbox
 const transformerServiceExports = { __esModule: true, applyTransformationSettings: mock.fn() };
@@ -153,6 +157,7 @@ describe('OIBus Service', () => {
 
     utilsExports.getOIBusInfo = mock.fn(realUtils.getOIBusInfo);
     utilsCertificateExports.assertTlsCredentials = mock.fn();
+    utilsCertificateExports.isSelfSignedCertificate = mock.fn((_pem: string) => false);
     transformerServiceExports.applyTransformationSettings = mock.fn();
     encryptionService = encryptionExports.encryptionService = new EncryptionServiceMock();
 
@@ -1321,6 +1326,60 @@ describe('OIBus Service', () => {
     engine.getAllSouthMetrics.mock.mockImplementation(() => southMetrics);
 
     assert.deepStrictEqual(service.getHomeMetrics(), { norths: northMetrics, engine: testData.engine.metrics, souths: southMetrics });
+  });
+
+  describe('getWebServerCertificate', () => {
+    const certificate = testData.certificates.list[0];
+    const withHttps = (https: EngineSettings['webServer']['https']) => {
+      engineRepository.get.mock.mockImplementation(() => ({
+        ...testData.engine.settings,
+        webServer: { ...testData.engine.settings.webServer, https }
+      }));
+    };
+
+    it('should tell the web server serves HTTPS with a self-signed certificate', () => {
+      withHttps({ enabled: true, certificateId: certificate.id });
+      certificateService.getKeyPair.mock.mockImplementation(() => toKeyPair(certificate));
+      utilsCertificateExports.isSelfSignedCertificate.mock.mockImplementation(() => true);
+
+      assert.deepStrictEqual(service.getWebServerCertificate(), {
+        selfSigned: true,
+        certificateId: certificate.id,
+        certificateName: certificate.name
+      });
+      assert.deepStrictEqual(certificateService.getKeyPair.mock.calls[0].arguments, [certificate.id, 'server-authentication']);
+      assert.deepStrictEqual(utilsCertificateExports.isSelfSignedCertificate.mock.calls[0].arguments, [
+        [certificate.certificate, certificate.certificateChain].filter(Boolean).join('\n')
+      ]);
+    });
+
+    it('should tell the web server serves HTTPS with a certificate issued by a certification authority', () => {
+      withHttps({ enabled: true, certificateId: certificate.id });
+      certificateService.getKeyPair.mock.mockImplementation(() => toKeyPair(certificate));
+
+      assert.deepStrictEqual(service.getWebServerCertificate(), {
+        selfSigned: false,
+        certificateId: certificate.id,
+        certificateName: certificate.name
+      });
+    });
+
+    it('should not warn when the web server serves HTTP', () => {
+      withHttps({ enabled: false, certificateId: certificate.id });
+
+      assert.deepStrictEqual(service.getWebServerCertificate(), { selfSigned: false, certificateId: null, certificateName: null });
+      assert.strictEqual(certificateService.getKeyPair.mock.calls.length, 0);
+    });
+
+    it('should not warn when the web server falls back to HTTP, its certificate not loading', () => {
+      withHttps({ enabled: true, certificateId: certificate.id });
+      utilsCertificateExports.isSelfSignedCertificate.mock.mockImplementation(() => true);
+      // no longer in the store (the default), then without its private key
+      assert.deepStrictEqual(service.getWebServerCertificate(), { selfSigned: false, certificateId: null, certificateName: null });
+      certificateService.getKeyPair.mock.mockImplementation(() => toKeyPair({ ...certificate, privateKey: '' }));
+
+      assert.deepStrictEqual(service.getWebServerCertificate(), { selfSigned: false, certificateId: null, certificateName: null });
+    });
   });
 
   it('should list what refuses its server until its identity is reviewed', () => {

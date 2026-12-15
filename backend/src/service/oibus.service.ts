@@ -33,7 +33,13 @@ import type {
 } from '../../shared/model/domain/engine.model';
 import { usesTls } from '../../shared/model/domain/engine.model';
 import type { PresentedServerIdentity } from '../../shared/model/domain/server-identity.model';
-import type { DataFlowLinkDTO, DataFlowTransformerDTO, EngineMemoryDumpDTO, HomeMetrics } from '../../shared/model/internal/engine.model';
+import type {
+  DataFlowLinkDTO,
+  DataFlowTransformerDTO,
+  EngineMemoryDumpDTO,
+  HomeMetrics,
+  WebServerCertificateDTO
+} from '../../shared/model/internal/engine.model';
 import type { ServerIdentityReviewDTO } from '../../shared/model/internal/server-identity.model';
 
 import type DataStreamEngine from '../engine/data-stream-engine';
@@ -77,7 +83,7 @@ import type TransformerService from './transformer.service';
 import { applyTransformationSettings } from './transformer.service';
 import type UserService from './user.service';
 import { AddressAllowList, getOIBusInfo } from './utils';
-import { assertTlsCredentials } from './utils-certificate';
+import { assertTlsCredentials, isSelfSignedCertificate } from './utils-certificate';
 const HEALTH_SIGNAL_INTERVAL = 1_800_000; // 30 minutes
 // The pace the web UI reads them at: sampling faster only costs process.memoryUsage() calls and SQLite writes
 const UPDATE_ENGINE_METRICS_INTERVAL = 5000;
@@ -359,6 +365,12 @@ export default class OIBusService {
   }
 
   getWebServerCredentials(https: WebServerHttpsSettings): { cert: string; key: string } {
+    const { cert, key } = this.loadWebServerCredentials(https);
+    return { cert, key };
+  }
+
+  /** The credentials of `getWebServerCredentials`, with the name of their certificate in the store */
+  private loadWebServerCredentials(https: WebServerHttpsSettings): { name: string; cert: string; key: string } {
     const keyPair = this.getStoreKeyPair(https.certificateId);
     if (!keyPair.privateKey) {
       throw new OIBusValidationError(`Certificate "${keyPair.name}" has no private key`);
@@ -366,7 +378,7 @@ export default class OIBusService {
     const cert = [keyPair.certificate, keyPair.certificateChain].filter(Boolean).join('\n');
     const key = keyPair.privateKey;
     assertTlsCredentials(cert, key);
-    return { cert, key };
+    return { name: keyPair.name, cert, key };
   }
 
   /**
@@ -725,6 +737,28 @@ export default class OIBusService {
       engine: this.metrics,
       souths: this.engine.getAllSouthMetrics()
     };
+  }
+
+  /**
+   * The certificate of the store the web server serves HTTPS with, and whether it is self-signed: the web UI warns about it
+   * until it is replaced with a certificate issued by a certification authority the browsers trust. Loaded like the web
+   * server loads it when it (re)starts with the settings: when it can't be, the web server serves HTTP.
+   */
+  getWebServerCertificate(): WebServerCertificateDTO {
+    const https = this.getEngineSettings().webServer.https;
+    if (!https.enabled || !https.certificateId) {
+      return { selfSigned: false, certificateId: null, certificateName: null };
+    }
+    try {
+      const credentials = this.loadWebServerCredentials(https);
+      return {
+        selfSigned: isSelfSignedCertificate(credentials.cert),
+        certificateId: https.certificateId,
+        certificateName: credentials.name
+      };
+    } catch {
+      return { selfSigned: false, certificateId: null, certificateName: null };
+    }
   }
 
   /**
