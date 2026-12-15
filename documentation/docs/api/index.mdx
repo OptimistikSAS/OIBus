@@ -25,13 +25,16 @@ the self-signed certificate of a new OIBus must be trusted by the client (`curl 
 ## Authentication {#authentication}
 
 Every request must be authenticated, except the status endpoints (`/api/status`, `/api/engine/status`). OIBus supports
-three methods:
+two methods:
 
 | Method                 | When to use                                                                                                                                                                                                                                                  |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **API token**          | Scripts and integrations. Create a token from the **My account** page of the web UI (**API tokens**), and pass it as `Authorization: Bearer oibus_…`. A token acts as its user, limited to its scopes; it expires after the time chosen, and can be revoked. |
-| **HTTP Basic Auth**    | The scripts written before the API tokens. Pass credentials as `Authorization: Basic <base64(login:password)>`: the request has every right of the user.                                                                                                     |
 | **JWT (Bearer token)** | The sessions of the web UI, which obtains the token when the user signs in. Tokens are valid for 7 days by default and are invalidated if the password changes.                                                                                              |
+
+The API does not accept the login and the password of a user (`Authorization: Basic …`): a request sending them is
+refused with `401`, like a request without credentials, and the response asks for a token
+(`WWW-Authenticate: Bearer realm="OIBus"`).
 
 The scopes of an API token decide the requests it may make:
 
@@ -49,8 +52,8 @@ tokens are not accepted by the internal API of the web UI (`/internal/api`). See
 curl https://localhost:2223/api/south -H "Authorization: Bearer oibus_…"
 ```
 
-Send the token or the credentials over HTTPS, or from the OIBus host itself (`localhost`), so that they are not
-transmitted over the network in cleartext.
+Send the token over HTTPS, or from the OIBus host itself (`localhost`), so that it is not transmitted over the network
+in cleartext.
 
 ## Common patterns {#common-patterns}
 

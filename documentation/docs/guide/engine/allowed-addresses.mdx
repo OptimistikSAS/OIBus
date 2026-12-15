@@ -62,11 +62,12 @@ settings from the machine running OIBus.
 ## Editing the Allowed Addresses with the API {#editing-the-allowed-addresses-with-the-api}
 
 The web server settings, allowed addresses included, can also be updated with the API, for example to allow a network
-during an automated setup. Every OIBus API endpoint requires authentication (Basic or Bearer token):
+during an automated setup, with an [API token](../advanced/oibus-security.md#api-tokens) that has the **Configure**
+scope:
 
 ```bash title="Allow a network to reach the web server"
 curl --insecure --location --request PUT 'https://localhost:2223/api/engine/web-server' \
---user 'admin:<password>' \
+--header 'Authorization: Bearer oibus_…' \
 --header 'Content-Type: application/json' \
 --data '{
   "port": 2223,
