@@ -1556,6 +1556,7 @@ const engineSettings: EngineSettings = {
       enabled: false,
       certificateId: null
     },
+    strictTransportSecurity: false,
     allowedAddresses: [{ address: '192.168.1.0/24', description: 'Plant network' }],
     contentEndpoint: {
       enabled: true,

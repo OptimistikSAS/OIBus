@@ -325,7 +325,7 @@ describe('Entity migration v4.0.0_1', () => {
     });
   });
 
-  describe('proxy server allowed destinations', () => {
+  describe('proxy server allowed destinations and Strict-Transport-Security', () => {
     const insertEngine = (proxyEnabled: number) =>
       db('engines').insert({
         id: 'engine1',
@@ -372,6 +372,21 @@ describe('Entity migration v4.0.0_1', () => {
       await down(db);
 
       assert.equal('proxy_allowed_destinations' in (await db('engines').columnInfo()), false);
+    });
+
+    it('does not send Strict-Transport-Security, until it is enabled', async () => {
+      await insertEngine(1);
+      await up(db);
+
+      assert.equal((await db('engines').where('id', 'engine1').first()).strict_transport_security, 0);
+    });
+
+    it('drops the Strict-Transport-Security column on down', async () => {
+      await insertEngine(1);
+      await up(db);
+      await down(db);
+
+      assert.equal('strict_transport_security' in (await db('engines').columnInfo()), false);
     });
   });
 

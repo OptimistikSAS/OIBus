@@ -292,6 +292,25 @@ describe('EngineDetailComponent', () => {
     const tester = new EngineDetailComponentTester();
 
     await expect.element(tester.root.getByCss('#web-server-protocol')).toMatchTextContent(`HTTPS (${testData.certificates.list[0].name})`);
+    await expect.element(tester.root.getByCss('#web-server-hsts')).not.toBeInTheDocument();
+  });
+
+  test('should display that the web server sends Strict-Transport-Security', async () => {
+    certificateService.list.mockReturnValue(of([testData.certificates.list[0]]));
+    engineService.getEngineSettings.mockReturnValue(
+      of(
+        buildEngineSettings({
+          webServer: {
+            ...engineSettings.webServer,
+            https: { enabled: true, certificateId: testData.certificates.list[0].id },
+            strictTransportSecurity: true
+          }
+        })
+      )
+    );
+    const tester = new EngineDetailComponentTester();
+
+    await expect.element(tester.root.getByCss('#web-server-hsts')).toHaveTextContent('· HSTS');
   });
 
   test('should display a disabled proxy server and no retention durations', async () => {

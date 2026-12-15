@@ -40,8 +40,9 @@ export const toAllowedDestinations = (allowedDestinations: Array<AllowedDestinat
   }));
 
 /**
- * The HTTPS, allowed addresses and content endpoint settings, and the size limits of the content endpoints, are optional
- * in the API command (callers predating them, like OIAnalytics, don't send them): the current ones are then kept.
+ * The HTTPS, Strict-Transport-Security, allowed addresses and content endpoint settings, and the size limits of the content
+ * endpoints, are optional in the API command (callers predating them, like OIAnalytics, don't send them): the current ones
+ * are then kept.
  */
 export const toEngineWebServerCommand = (command: EngineWebServerCommandDTO, current: EngineWebServerCommand): EngineWebServerCommand => ({
   port: command.port,
@@ -52,6 +53,7 @@ export const toEngineWebServerCommand = (command: EngineWebServerCommandDTO, cur
         certificateId: command.https.certificateId || null
       }
     : current.https,
+  strictTransportSecurity: command.strictTransportSecurity ?? current.strictTransportSecurity,
   allowedAddresses: command.allowedAddresses ? toAllowedAddresses(command.allowedAddresses) : current.allowedAddresses,
   contentEndpoint: command.contentEndpoint
     ? {

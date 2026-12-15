@@ -105,6 +105,7 @@ describe('EngineRepository with populated database', () => {
           port: command.webServer.port,
           authTokenDuration: command.webServer.authTokenDuration,
           https: testData.engine.settings.webServer.https,
+          strictTransportSecurity: false,
           allowedAddresses: testData.engine.settings.webServer.allowedAddresses,
           contentEndpoint: testData.engine.settings.webServer.contentEndpoint
         },

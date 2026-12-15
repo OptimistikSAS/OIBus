@@ -34,6 +34,7 @@ describe('engine-command utils', () => {
             port: 2223,
             authTokenDuration: '7d',
             https: { enabled: true, certificateId: 'certificateId' },
+            strictTransportSecurity: true,
             allowedAddresses: [{ address: ' 10.0.0.0/8 ', description: ' Plant ' }],
             contentEndpoint: {
               enabled: false,
@@ -48,6 +49,7 @@ describe('engine-command utils', () => {
           port: 2223,
           authTokenDuration: '7d',
           https: { enabled: true, certificateId: 'certificateId' },
+          strictTransportSecurity: true,
           allowedAddresses: [{ address: '10.0.0.0/8', description: 'Plant' }],
           contentEndpoint: {
             enabled: false,
@@ -72,14 +74,18 @@ describe('engine-command utils', () => {
       );
     });
 
-    it('should keep the current https, allowed addresses and content endpoint settings when the command has none', () => {
-      assert.deepStrictEqual(toEngineWebServerCommand({ port: 2223, authTokenDuration: '7d' }, current), {
-        port: 2223,
-        authTokenDuration: '7d',
-        https: current.https,
-        allowedAddresses: current.allowedAddresses,
-        contentEndpoint: current.contentEndpoint
-      });
+    it('should keep the current https, strict transport security, allowed addresses and content endpoint settings when the command has none', () => {
+      assert.deepStrictEqual(
+        toEngineWebServerCommand({ port: 2223, authTokenDuration: '7d' }, { ...current, strictTransportSecurity: true }),
+        {
+          port: 2223,
+          authTokenDuration: '7d',
+          https: current.https,
+          strictTransportSecurity: true,
+          allowedAddresses: current.allowedAddresses,
+          contentEndpoint: current.contentEndpoint
+        }
+      );
     });
   });
 

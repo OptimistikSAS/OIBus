@@ -2332,6 +2332,8 @@
       "https-enabled": "Servir en HTTPS",
       "certificate": "Certificat",
       "no-certificate": "Aucun certificat dans le magasin : créez-en un depuis la liste, ou importez-en un dans la section certificats de cette page.",
+      "strict-transport-security": "Envoyer Strict-Transport-Security (HSTS)",
+      "strict-transport-security-hint": "Les navigateurs n'atteignent alors ce nom d'hôte qu'en HTTPS, sur tous les ports, pendant un an, et ne laissent plus passer outre un certificat qu'ils ne peuvent pas valider. N'est envoyé qu'avec un certificat qui n'est pas auto-signé.",
       "content-endpoint": "Points d'accès de contenu",
       "content-endpoint-enabled": "Activer les points d'accès de contenu",
       "content-endpoint-hint": "Permet à des systèmes externes d'envoyer des fichiers et du contenu JSON aux Norths via l'API OIBus (/api/content). Désactivés, ces appels sont rejetés et l'API OIBus n'est pas proposée comme source des transformateurs.",

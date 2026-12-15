@@ -56,6 +56,25 @@ paramètres. Un certificat du magasin régénéré ou réimporté pendant son ut
 serveur web.
 :::
 
+### Strict-Transport-Security {#strict-transport-security}
+
+**Envoyer Strict-Transport-Security (HSTS)**, désactivé par défaut, fait envoyer au serveur web l'en-tête
+`Strict-Transport-Security` (`max-age=31536000`, sans `includeSubDomains`) tant qu'il sert en HTTPS. Les navigateurs qui
+l'ont reçu n'atteignent plus le nom d'hôte d'OIBus qu'en HTTPS pendant un an, même lorsqu'un utilisateur saisit une
+adresse `http://`, et ne laissent plus passer outre un certificat qu'ils ne peuvent pas valider. Il n'est envoyé qu'avec
+un certificat qui n'est pas auto-signé : les navigateurs refuseraient sinon d'ouvrir la page. OIBus journalise un
+avertissement à chaque démarrage du serveur web lorsqu'il est activé mais que le serveur web sert un certificat auto-signé. Les navigateurs l'ignorent sur
+une adresse IP.
+
+:::warning
+Les navigateurs le conservent par nom d'hôte, sur tous les ports : les autres services servis en HTTP sur le même nom
+d'hôte deviennent inaccessibles depuis ces navigateurs pendant un an. Activez-le une fois qu'OIBus sert un certificat
+émis par une autorité de certification reconnue par les navigateurs, sur un nom d'hôte qui lui est propre. Le désactiver
+ensuite n'efface pas les navigateurs qui l'ont déjà reçu.
+:::
+
+Le paramètre s'applique sans redémarrer le serveur web.
+
 ### Remplacer le certificat auto-signé {#replacing-the-self-signed-certificate}
 
 Le certificat auto-signé qu'OIBus génère ne sert qu'à chiffrer la connexion dès son premier démarrage. Aucune autorité
