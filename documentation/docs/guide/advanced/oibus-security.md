@@ -297,6 +297,27 @@ For production environments where the interface is accessed remotely:
    direct access to port 2223 from outside the host.
 3. For external access, prefer a **VPN** over exposing OIBus or the reverse proxy to the public internet.
 
+## Security Warnings {#security-warnings}
+
+OIBus warns while one of its servers lets credentials and data cross the network in clear, or presents a certificate no
+certification authority vouches for:
+
+| Warning                                           | Cause                                                                                                             | Fix                                                                               |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| The web server serves HTTP                        | HTTPS is disabled (as in an OIBus upgraded from a version before 4.0), or its certificate can no longer be loaded | [Enable HTTPS](../engine/engine-settings.mdx#https)                               |
+| The web server serves a self-signed certificate   | Its certificate is self-signed, like the one OIBus generates at its first start                                   | [Replace it](../engine/engine-settings.mdx#replacing-the-self-signed-certificate) |
+| The proxy server serves HTTP                      | The proxy server is enabled without HTTPS: its clients send their credentials in clear                            | [Enable HTTPS](../engine/engine-settings.mdx#proxy-server-https)                  |
+| The proxy server serves a self-signed certificate | Its clients can't validate the certificate unless they trust it explicitly                                        | [Replace it](../engine/engine-settings.mdx#replacing-the-self-signed-certificate) |
+
+OIBus logs each warning when its server starts, and the **Needs attention** list of the home page shows it, with a link
+to the settings and one to the fix.
+
+A user can **Ignore** a warning which does not apply, such as the HTTP warning of a web server only reached through a
+reverse proxy serving HTTPS. The warning is hidden from this user only: the other users still see it, and OIBus still
+logs it. A warning about a self-signed certificate is ignored for this certificate only, and shows again when another
+self-signed certificate is selected. The warnings the user ignores stay listed under the list of the home page, behind
+**Ignored security warnings**, where **Show again** puts one back in the list.
+
 ## Server Identity {#server-identity}
 
 Before sending any credential, the OPC UA® connectors (with the **Security Mode** `Sign` or `Sign and encrypt`) and the

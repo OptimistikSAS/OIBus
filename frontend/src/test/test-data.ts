@@ -42,7 +42,7 @@ import {
   X509ServerIdentityDetails
 } from '@oibus/shared/domain/server-identity.model';
 import { ApiTokenDTO } from '@oibus/shared/internal/api-token.model';
-import { DataFlowLinkDTO, WebServerCertificateDTO } from '@oibus/shared/internal/engine.model';
+import { DataFlowLinkDTO, SecurityWarningDTO } from '@oibus/shared/internal/engine.model';
 import {
   EngineMetricsPeriodDTO,
   HistoryQueryMetricsPeriodDTO,
@@ -2417,12 +2417,14 @@ const engineTransformationCommand: EngineTransformationCommandDTO = {
   customTransformerMemory: 512
 };
 
-/** The web server serving HTTPS with the self-signed certificate OIBus generates at its first start */
-const selfSignedWebServerCertificate: WebServerCertificateDTO = {
-  selfSigned: true,
-  certificateId: 'web-server-certificate',
-  certificateName: 'OIBus web server'
-};
+/**
+ * The security warnings of the engine: the web server serving HTTPS with the self-signed certificate OIBus generates at its
+ * first start, and the proxy server serving HTTP, a warning the user ignores
+ */
+const securityWarnings: Array<SecurityWarningDTO> = [
+  { warning: 'web-server-self-signed', certificateId: 'web-server-certificate', certificateName: 'OIBus web server', ignored: false },
+  { warning: 'proxy-server-http', certificateId: null, certificateName: null, ignored: true }
+];
 
 const engineWebServerCommand: EngineWebServerCommandDTO = {
   port: 3333,
@@ -3327,7 +3329,7 @@ const testData = {
     metrics: engineMetrics,
     dataFlow,
     oIBusInfo,
-    selfSignedWebServerCertificate
+    securityWarnings
   },
   oIAnalytics: {
     registration: { completed: registrationCompleted, command: registrationCommand },

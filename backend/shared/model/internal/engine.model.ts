@@ -1,4 +1,4 @@
-import type { DataFolderType, EngineMetrics, NorthConnectorMetrics, SouthConnectorMetrics } from '../domain/engine.model';
+import type { DataFolderType, EngineMetrics, NorthConnectorMetrics, SecurityWarning, SouthConnectorMetrics } from '../domain/engine.model';
 import type { DataSourceType } from '../domain/transformer.model';
 
 /**
@@ -131,26 +131,47 @@ export interface CacheView {
 export type CacheOperation = CacheView | CacheRemove | CacheMove;
 
 /**
- * The certificate the web server serves HTTPS with, for the web UI to warn while it is self-signed
+ * A security warning of the engine, which the web UI shows to a user until its cause is fixed or the user ignores it
  */
-export interface WebServerCertificateDTO {
+export interface SecurityWarningDTO {
   /**
-   * Whether the web server serves HTTPS with a self-signed certificate (like the one OIBus generates at its first start):
-   * the browsers can't validate it, and warn about it until it is replaced with a certificate issued by a certification
-   * authority they trust. False when the web server serves HTTP.
-   * @example true
+   * The warning
+   * @example "web-server-self-signed"
    */
-  selfSigned: boolean;
+  warning: SecurityWarning;
 
   /**
-   * The certificate of the store the web server serves HTTPS with, null when it serves HTTP
+   * The certificate of the store a self-signed warning is about, null for the other warnings
    * @example "certificateId"
    */
   certificateId: string | null;
 
   /**
-   * The name of this certificate, null when the web server serves HTTP
+   * The name of this certificate, null for the warnings about no certificate
    * @example "OIBus web server"
    */
   certificateName: string | null;
+
+  /**
+   * Whether the user ignores the warning: the web UI hides it from them, until they show it again
+   * @example false
+   */
+  ignored: boolean;
+}
+
+/**
+ * A security warning a user ignores, or shows again
+ */
+export interface SecurityWarningCommandDTO {
+  /**
+   * The warning
+   * @example "web-server-self-signed"
+   */
+  warning: SecurityWarning;
+
+  /**
+   * The certificate a self-signed warning is about (ignoring it for this certificate only), null for the other warnings
+   * @example "certificateId"
+   */
+  certificateId: string | null;
 }

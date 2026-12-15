@@ -640,9 +640,6 @@
       "certificate": "Certificate {{ name }}",
       "certificate-expiring": "expires on {{ date }}, used by {{ users }}: renew it, or select another one, before the connections fail",
       "certificate-expired": "expired on {{ date }}, still used by {{ users }}: renew it, or select another one",
-      "web-server": "Web server",
-      "web-server-self-signed": "serves HTTPS with the self-signed certificate {{ name }}, which browsers warn about: replace it with a certificate issued by a certification authority they trust",
-      "web-server-self-signed-help": "How to replace it",
       "south": "South {{ name }}",
       "north": "North {{ name }}",
       "history-query-south": "History query {{ name }} (South)",
@@ -708,6 +705,21 @@
       "create-south": "Create a South connector",
       "create-north": "Create a North connector"
     }
+  },
+  "security-warnings": {
+    "web-server": "Web server",
+    "proxy-server": "Proxy server",
+    "web-server-http": "serves HTTP, so passwords, tokens and data cross the network in clear: enable HTTPS, unless a reverse proxy serves OIBus over HTTPS",
+    "web-server-self-signed": "serves HTTPS with the self-signed certificate {{ name }}, which browsers warn about: replace it with a certificate issued by a certification authority they trust",
+    "proxy-server-http": "serves HTTP, so its clients send their credentials in clear: enable HTTPS",
+    "proxy-server-self-signed": "serves HTTPS with the self-signed certificate {{ name }}, which its clients can't validate unless they trust it explicitly: replace it with a certificate issued by a certification authority they trust",
+    "help-http": "How to enable it",
+    "help-self-signed": "How to replace it",
+    "ignore": "Ignore",
+    "ignored": "The warning is hidden from you, under \"Ignored security warnings\"",
+    "ignored-title": "Ignored security warnings ({{ count }})",
+    "restore": "Show again",
+    "restored": "The warning shows again"
   },
   "oia-module": {
     "title": "OIAnalytics registration",

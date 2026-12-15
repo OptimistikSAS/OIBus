@@ -5,10 +5,11 @@ import argon2 from 'argon2';
 import type { UserCommandDTO } from '../../shared/model/api/user.model';
 import type { GetUserInfo, Language, Page, UserInfo } from '../../shared/model/common/types';
 import type { UserSearchParam } from '../../shared/model/domain/user.model';
+import type { SecurityWarningCommandDTO } from '../../shared/model/internal/engine.model';
 import type { ChangePasswordCommand, UserDTO } from '../../shared/model/internal/user.model';
 
 import { NotFoundError, OIBusValidationError } from '../model/types';
-import type { User } from '../model/user.model';
+import type { IgnoredWarning, User } from '../model/user.model';
 import type UserRepository from '../repository/config/user.repository';
 import type JoiValidator from '../web-server/controllers/validators/joi.validator';
 import { changePasswordSchema, userPasswordSchema, userSchema } from '../web-server/controllers/validators/oibus-validation-schema';
@@ -100,6 +101,21 @@ export default class UserService {
   delete(userId: string, deletedBy: string): void {
     const user = this.findById(userId);
     this.userRepository.delete(user.id, deletedBy);
+  }
+
+  /** The security warnings of the engine a user ignores */
+  findIgnoredWarnings(userId: string): Array<IgnoredWarning> {
+    return this.userRepository.findIgnoredWarnings(userId);
+  }
+
+  /** Hides a security warning of the engine from a user, for the certificate it is about */
+  ignoreWarning(userId: string, command: SecurityWarningCommandDTO): void {
+    this.userRepository.ignoreWarning(userId, command.warning, command.certificateId);
+  }
+
+  /** Shows again to a user a security warning of the engine they ignored */
+  restoreWarning(userId: string, command: SecurityWarningCommandDTO): void {
+    this.userRepository.restoreWarning(userId, command.warning, command.certificateId);
   }
 
   getUserInfo(userId: string): UserInfo {

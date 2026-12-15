@@ -193,3 +193,10 @@ export interface CacheMetadataSourceOriginTest {
 
 export type CacheMetadataSource =
   CacheMetadataSourceOriginSouth | CacheMetadataSourceOriginOIAnalytics | CacheMetadataSourceOriginAPI | CacheMetadataSourceOriginTest;
+
+/**
+ * What a server of OIBus (its web server or its proxy server) serves since it started listening: HTTP, or HTTPS with a
+ * certificate of the store, self-signed or not. Recorded with the credentials the server loaded, which it keeps until it
+ * restarts, even when the certificate is replaced in the store meanwhile
+ */
+export type ServedProtocol = { protocol: 'http' } | { protocol: 'https'; certificateId: string; selfSigned: boolean };

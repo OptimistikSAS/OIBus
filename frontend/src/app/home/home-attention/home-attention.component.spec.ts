@@ -7,7 +7,7 @@ import { page } from 'vitest/browser';
 
 import { CertificateDTO } from '@oibus/shared/api/certificate.model';
 import { NorthConnectorLightDTO } from '@oibus/shared/api/north-connector.model';
-import { HomeMetrics } from '@oibus/shared/internal/engine.model';
+import { HomeMetrics, SecurityWarningDTO } from '@oibus/shared/internal/engine.model';
 
 import { provideI18nTesting } from '../../../i18n/mock-i18n';
 import testData from '../../../test/test-data';
@@ -15,6 +15,7 @@ import { createMock, MockObject } from '../../../test/vitest-create-mock';
 import { CertificateService } from '../../services/certificate.service';
 import { EngineService } from '../../services/engine.service';
 import { provideCurrentUser } from '../../shared/current-user-testing';
+import { NotificationService } from '../../shared/notification.service';
 import { METRICS_REFRESH_INTERVAL_MS } from '../../shared/polling';
 import { HomeAttentionComponent } from './home-attention.component';
 
@@ -29,9 +30,11 @@ class HomeAttentionComponentTester {
   readonly title = this.root.getByRole('heading');
   readonly items = this.root.getByCss('li');
   readonly certificates = this.root.getByCss('li.certificate');
-  readonly webServerCertificate = this.root.getByCss('li.web-server-certificate');
+  readonly securityWarnings = this.root.getByCss('li.security-warning');
   readonly serverIdentities = this.root.getByCss('li.server-identity');
   readonly northErrors = this.root.getByCss('li.north-errors');
+  readonly ignoredToggle = this.root.getByRole('button', { name: /^Ignored security warnings/ });
+  readonly ignoredWarnings = this.root.getByCss('li.ignored-warning');
 
   constructor(norths: Array<NorthConnectorLightDTO> = [], metrics: HomeMetrics | null = null) {
     this.fixture.componentRef.setInput('norths', norths);
@@ -42,6 +45,7 @@ class HomeAttentionComponentTester {
 describe('HomeAttentionComponent', () => {
   let certificateService: MockObject<CertificateService>;
   let engineService: MockObject<EngineService>;
+  let notificationService: MockObject<NotificationService>;
 
   const metricsWithErrors = (errorSize: number): HomeMetrics => ({
     norths: {
@@ -57,16 +61,16 @@ describe('HomeAttentionComponent', () => {
     engineService = createMock(EngineService);
     certificateService.list.mockReturnValue(of([]));
     engineService.getServerIdentityReviews.mockReturnValue(of([]));
-    engineService.getWebServerCertificate.mockReturnValue(
-      of({ ...testData.engine.selfSignedWebServerCertificate, selfSigned: false, certificateName: 'HTTPS' })
-    );
+    engineService.getSecurityWarnings.mockReturnValue(of([]));
+    notificationService = createMock(NotificationService);
     TestBed.configureTestingModule({
       providers: [
         provideI18nTesting(),
         provideCurrentUser(),
         provideRouter([]),
         { provide: CertificateService, useValue: certificateService },
-        { provide: EngineService, useValue: engineService }
+        { provide: EngineService, useValue: engineService },
+        { provide: NotificationService, useValue: notificationService }
       ]
     });
   });
@@ -122,34 +126,95 @@ describe('HomeAttentionComponent', () => {
     await expect.element(tester.attention).toHaveClass('alert-warning');
   });
 
-  test('should warn while the web server serves HTTPS with a self-signed certificate, linking to its settings and the doc', async () => {
-    engineService.getWebServerCertificate.mockReturnValue(of(testData.engine.selfSignedWebServerCertificate));
+  test('should list the security warnings the user does not ignore, linking to the settings and the doc', async () => {
+    const warnings: Array<SecurityWarningDTO> = [
+      { warning: 'web-server-http', certificateId: null, certificateName: null, ignored: false },
+      { warning: 'proxy-server-self-signed', certificateId: 'proxy', certificateName: 'Proxy certificate', ignored: false },
+      { warning: 'proxy-server-http', certificateId: null, certificateName: null, ignored: true }
+    ];
+    engineService.getSecurityWarnings.mockReturnValue(of(warnings));
     const tester = new HomeAttentionComponentTester();
 
     // the web UI stays usable: a warning, not an error
     await expect.element(tester.attention).toHaveClass('alert-warning');
-    await expect.element(tester.title).toHaveTextContent('Needs attention (1)');
+    await expect.element(tester.title).toHaveTextContent('Needs attention (2)');
+    await expect.element(tester.securityWarnings).toHaveLength(2);
+    const [webServer, proxyServer] = [tester.securityWarnings.first(), tester.securityWarnings.last()];
     await expect
-      .element(tester.webServerCertificate)
+      .element(webServer)
       .toHaveTextContent(
-        'Web server: serves HTTPS with the self-signed certificate OIBus web server, which browsers warn about: replace it with a ' +
-          'certificate issued by a certification authority they trust. How to replace it'
+        'Web server: serves HTTP, so passwords, tokens and data cross the network in clear: enable HTTPS, unless a reverse proxy ' +
+          'serves OIBus over HTTPS. How to enable itIgnore'
       );
-    await expect.element(tester.webServerCertificate.getByRole('link', { name: 'Web server' })).toHaveAttribute('href', '/engine');
-    const help = tester.webServerCertificate.getByRole('link', { name: 'How to replace it' });
+    await expect.element(webServer.getByRole('link', { name: 'Web server' })).toHaveAttribute('href', '/engine');
+    const httpHelp = webServer.getByRole('link', { name: 'How to enable it' });
+    await expect.element(httpHelp).toHaveAttribute('href', '/documentation/docs/guide/engine/engine-settings#https');
+    await expect.element(httpHelp).toHaveAttribute('target', '_blank');
     await expect
-      .element(help)
+      .element(proxyServer)
+      .toHaveTextContent(
+        "Proxy server: serves HTTPS with the self-signed certificate Proxy certificate, which its clients can't validate unless " +
+          'they trust it explicitly: replace it with a certificate issued by a certification authority they trust. How to replace itIgnore'
+      );
+    await expect
+      .element(proxyServer.getByRole('link', { name: 'How to replace it' }))
       .toHaveAttribute('href', '/documentation/docs/guide/engine/engine-settings#replacing-the-self-signed-certificate');
-    await expect.element(help).toHaveAttribute('target', '_blank');
   });
 
-  test('should still list what needs attention when the certificate of the web server cannot be read', async () => {
-    engineService.getWebServerCertificate.mockReturnValue(throwError(() => new Error('Internal Server Error')));
+  test('should ignore a security warning, which leaves the list', async () => {
+    const [selfSigned] = testData.engine.securityWarnings;
+    engineService.getSecurityWarnings.mockReturnValue(of([selfSigned]));
+    engineService.ignoreSecurityWarning.mockReturnValue(of(undefined));
+    const tester = new HomeAttentionComponentTester();
+    await expect.element(tester.securityWarnings).toHaveLength(1);
+
+    engineService.getSecurityWarnings.mockReturnValue(of([{ ...selfSigned, ignored: true }]));
+    await tester.securityWarnings.getByRole('button', { name: 'Ignore' }).click();
+
+    expect(engineService.ignoreSecurityWarning).toHaveBeenCalledWith({
+      warning: 'web-server-self-signed',
+      certificateId: 'web-server-certificate'
+    });
+    expect(notificationService.success).toHaveBeenCalledWith('security-warnings.ignored');
+    await expect.element(tester.attention).not.toBeInTheDocument();
+    // still reachable, under the toggle of the ignored warnings
+    await expect.element(tester.ignoredToggle).toHaveTextContent('Ignored security warnings (1)');
+  });
+
+  test('should list the ignored warnings under a toggle, and show one again in the list', async () => {
+    const [selfSigned, ignoredProxy] = testData.engine.securityWarnings;
+    engineService.getSecurityWarnings.mockReturnValue(of([selfSigned, ignoredProxy]));
+    engineService.restoreSecurityWarning.mockReturnValue(of(undefined));
+    const tester = new HomeAttentionComponentTester();
+
+    // only the warning not ignored needs attention
+    await expect.element(tester.title).toHaveTextContent('Needs attention (1)');
+    await expect.element(tester.ignoredToggle).toHaveAttribute('aria-expanded', 'false');
+    await expect.element(tester.ignoredWarnings).not.toBeInTheDocument();
+
+    await tester.ignoredToggle.click();
+    await expect.element(tester.ignoredToggle).toHaveAttribute('aria-expanded', 'true');
+    await expect.element(tester.ignoredWarnings).toHaveLength(1);
+    await expect
+      .element(tester.ignoredWarnings.first())
+      .toHaveTextContent('Proxy server: serves HTTP, so its clients send their credentials in clear: enable HTTPS. Show again');
+
+    engineService.getSecurityWarnings.mockReturnValue(of([selfSigned, { ...ignoredProxy, ignored: false }]));
+    await tester.ignoredWarnings.getByRole('button', { name: 'Show again' }).click();
+
+    expect(engineService.restoreSecurityWarning).toHaveBeenCalledWith({ warning: 'proxy-server-http', certificateId: null });
+    expect(notificationService.success).toHaveBeenCalledWith('security-warnings.restored');
+    await expect.element(tester.title).toHaveTextContent('Needs attention (2)');
+    await expect.element(tester.ignoredToggle).not.toBeInTheDocument();
+  });
+
+  test('should still list what needs attention when the security warnings cannot be read', async () => {
+    engineService.getSecurityWarnings.mockReturnValue(throwError(() => new Error('Internal Server Error')));
     certificateService.list.mockReturnValue(of([plantCa]));
     const tester = new HomeAttentionComponentTester();
 
     await expect.element(tester.certificates).toHaveLength(1);
-    await expect.element(tester.webServerCertificate).not.toBeInTheDocument();
+    await expect.element(tester.securityWarnings).not.toBeInTheDocument();
   });
 
   test('should list the servers refused, linking to the page where to review their identity', async () => {
@@ -200,7 +265,7 @@ describe('HomeAttentionComponent', () => {
   test('should count everything that needs attention', async () => {
     certificateService.list.mockReturnValue(of([plantCa]));
     engineService.getServerIdentityReviews.mockReturnValue(of([testData.serverTrust.reviews[0]]));
-    engineService.getWebServerCertificate.mockReturnValue(of(testData.engine.selfSignedWebServerCertificate));
+    engineService.getSecurityWarnings.mockReturnValue(of(testData.engine.securityWarnings));
     const tester = new HomeAttentionComponentTester([north1], metricsWithErrors(10));
 
     await expect.element(tester.items).toHaveLength(4);

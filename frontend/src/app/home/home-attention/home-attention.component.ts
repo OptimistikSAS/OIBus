@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
@@ -7,7 +7,7 @@ import { catchError, of } from 'rxjs';
 
 import { CertificateDTO } from '@oibus/shared/api/certificate.model';
 import { NorthConnectorLightDTO } from '@oibus/shared/api/north-connector.model';
-import { HomeMetrics, WebServerCertificateDTO } from '@oibus/shared/internal/engine.model';
+import { HomeMetrics, SecurityWarningDTO } from '@oibus/shared/internal/engine.model';
 import { ServerIdentityReviewDTO } from '@oibus/shared/internal/server-identity.model';
 
 import { needsRenewal } from '../../certificates/certificate-display';
@@ -16,7 +16,9 @@ import { EngineService } from '../../services/engine.service';
 import { DatetimePipe } from '../../shared/datetime.pipe';
 import { DocsUrlService } from '../../shared/docs-url.service';
 import { FileSizePipe } from '../../shared/file-size.pipe';
+import { NotificationService } from '../../shared/notification.service';
 import { pollMetrics } from '../../shared/polling';
+import { SECURITY_WARNING_DISPLAY } from '../../shared/security-warning-display';
 
 /** The page where a user reviews the identity of the server refused, and trusts it */
 function toReviewLink(review: ServerIdentityReviewDTO): Array<string> {
@@ -33,9 +35,11 @@ function toReviewLink(review: ServerIdentityReviewDTO): Array<string> {
 }
 
 /**
- * What needs a user on the home page, each with the page where to handle it: the certificates in use to renew, the web server
- * serving HTTPS with a self-signed certificate, what refuses its server until a user reviews its identity, and the North
- * connectors with data in error. Nothing shows when all is fine.
+ * What needs a user on the home page, each with the page where to handle it: the certificates in use to renew, the security
+ * warnings of the engine the user does not ignore (the web server or the proxy server serving HTTP, or HTTPS with a
+ * self-signed certificate), what refuses its server until a user reviews its identity, and the North connectors with data in
+ * error. The security warnings the user ignores are listed apart, under a toggle, each of which can be shown again. Nothing
+ * shows when all is fine.
  */
 @Component({
   selector: 'oi-home-attention',
@@ -47,17 +51,14 @@ function toReviewLink(review: ServerIdentityReviewDTO): Array<string> {
 export class HomeAttentionComponent {
   private readonly engineService = inject(EngineService);
   private readonly docsUrlService = inject(DocsUrlService);
+  private readonly notificationService = inject(NotificationService);
   private readonly certificates = toSignal(inject(CertificateService).list(), { initialValue: [] as Array<CertificateDTO> });
   private readonly reviews = toSignal(
     pollMetrics(() => this.engineService.getServerIdentityReviews()),
     { initialValue: [] as Array<ServerIdentityReviewDTO> }
   );
 
-  // a failed read shows no warning, instead of breaking the whole list
-  private readonly webServerCertificate = toSignal<WebServerCertificateDTO | null, null>(
-    this.engineService.getWebServerCertificate().pipe(catchError(() => of(null))),
-    { initialValue: null }
-  );
+  private readonly allSecurityWarnings = signal<Array<SecurityWarningDTO>>([]);
 
   readonly norths = input.required<Array<NorthConnectorLightDTO>>();
   readonly metrics = input<HomeMetrics | null>(null);
@@ -72,12 +73,17 @@ export class HomeAttentionComponent {
       .sort((a, b) => (a.expiry ?? '').localeCompare(b.expiry ?? ''))
   );
 
-  /** The certificate of the web server while it is self-signed: the browsers warn about it until it is replaced */
-  readonly selfSignedWebServerCertificate = computed(() => {
-    const certificate = this.webServerCertificate();
-    return certificate?.selfSigned ? certificate : null;
-  });
-  readonly webServerCertificateHelpUrl = this.docsUrlService.resolve('guide/engine/engine-settings#replacing-the-self-signed-certificate');
+  private readonly displayedSecurityWarnings = computed(() =>
+    this.allSecurityWarnings().map(warning => {
+      const display = SECURITY_WARNING_DISPLAY[warning.warning];
+      return { warning, display, helpUrl: this.docsUrlService.resolve(display.helpPath) };
+    })
+  );
+  /** The security warnings of the engine the user does not ignore */
+  readonly securityWarnings = computed(() => this.displayedSecurityWarnings().filter(item => !item.warning.ignored));
+  /** The security warnings the user ignores, listed apart, under a toggle, to show them again */
+  readonly ignoredSecurityWarnings = computed(() => this.displayedSecurityWarnings().filter(item => item.warning.ignored));
+  readonly ignoredShown = signal(false);
 
   readonly serverIdentityReviews = computed(() =>
     this.reviews().map(review => ({
@@ -98,15 +104,44 @@ export class HomeAttentionComponent {
 
   readonly count = computed(
     () =>
-      this.certificatesToRenew().length +
-      (this.selfSignedWebServerCertificate() ? 1 : 0) +
-      this.serverIdentityReviews().length +
-      this.northsInError().length
+      this.certificatesToRenew().length + this.securityWarnings().length + this.serverIdentityReviews().length + this.northsInError().length
   );
   /** An expired certificate already breaks connections */
   readonly critical = computed(() => this.certificatesToRenew().some(certificate => certificate.validity === 'expired'));
 
+  constructor() {
+    this.loadSecurityWarnings();
+  }
+
+  /** Hides the warning from the user, who can show it again from the ignored warnings, under the list */
+  ignore(warning: SecurityWarningDTO) {
+    this.engineService.ignoreSecurityWarning({ warning: warning.warning, certificateId: warning.certificateId }).subscribe(() => {
+      this.notificationService.success('security-warnings.ignored');
+      this.loadSecurityWarnings();
+    });
+  }
+
+  /** Shows again in the list a warning the user ignored */
+  restore(warning: SecurityWarningDTO) {
+    this.engineService.restoreSecurityWarning({ warning: warning.warning, certificateId: warning.certificateId }).subscribe(() => {
+      this.notificationService.success('security-warnings.restored');
+      this.loadSecurityWarnings();
+    });
+  }
+
+  toggleIgnored() {
+    this.ignoredShown.update(shown => !shown);
+  }
+
   usageNames(certificate: CertificateDTO): string {
     return certificate.usages.map(usage => usage.name).join(', ');
+  }
+
+  private loadSecurityWarnings() {
+    // a failed read shows no warning, instead of breaking the whole list
+    this.engineService
+      .getSecurityWarnings()
+      .pipe(catchError(() => of([])))
+      .subscribe(warnings => this.allSecurityWarnings.set(warnings));
   }
 }

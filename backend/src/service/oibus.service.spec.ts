@@ -14,7 +14,7 @@ import type { PresentedServerIdentity, ServerIdentity } from '../../shared/model
 import type DataStreamEngine from '../engine/data-stream-engine';
 import type HistoryQuery from '../engine/history-query';
 import type { Certificate, CertificateKeyPair } from '../model/certificate.model';
-import type { EngineSettings } from '../model/engine.model';
+import type { EngineSettings, ServedProtocol } from '../model/engine.model';
 import type { NorthConnectorEntity } from '../model/north-connector.model';
 import type { SouthItemGroupEntity } from '../model/south-connector.model';
 import type { CustomTransformer, Transformer } from '../model/transformer.model';
@@ -53,6 +53,7 @@ class MockProxyServer {
   static lastInstance: MockProxyServer;
   start = mock.fn(async (_settings: unknown) => undefined);
   stop = mock.fn(async () => undefined);
+  served: ServedProtocol | null = null;
   readonly args: Array<unknown>;
   constructor(...args: Array<unknown>) {
     this.args = args;
@@ -125,6 +126,7 @@ describe('OIBus Service', () => {
   let northService: Mocked<NorthService>;
   let historyQueryService: Mocked<HistoryQueryService>;
   let transformerService: Mocked<TransformerService>;
+  let userService: Mocked<UserService>;
   let logger: LoggerMock;
   let engine: Mocked<DataStreamEngine>;
   let encryptionService: EncryptionServiceMock;
@@ -153,6 +155,7 @@ describe('OIBus Service', () => {
     northService = createMock<NorthService>();
     historyQueryService = createMock<HistoryQueryService>();
     transformerService = createMock<TransformerService>();
+    userService = createMock<UserService>({ findIgnoredWarnings: () => [] });
     engine = createMock<DataStreamEngine>({ logger: new LoggerMock() });
 
     utilsExports.getOIBusInfo = mock.fn(realUtils.getOIBusInfo);
@@ -178,7 +181,7 @@ describe('OIBus Service', () => {
       northService,
       historyQueryService,
       transformerService,
-      createMock<UserService>(),
+      userService,
       engine,
       false,
       false
@@ -1325,57 +1328,89 @@ describe('OIBus Service', () => {
     assert.deepStrictEqual(service.getHomeMetrics(), { norths: northMetrics, engine: testData.engine.metrics, souths: southMetrics });
   });
 
-  describe('getWebServerCertificate', () => {
+  describe('getSecurityWarnings', () => {
     const certificate = testData.certificates.list[0];
-    const withHttps = (https: EngineSettings['webServer']['https']) => {
-      engineRepository.get.mock.mockImplementation(() => ({
-        ...testData.engine.settings,
-        webServer: { ...testData.engine.settings.webServer, https }
-      }));
-    };
+    const selfSignedHttps = (certificateId: string): ServedProtocol => ({ protocol: 'https', certificateId, selfSigned: true });
 
-    it('should tell the web server serves HTTPS with a self-signed certificate', () => {
-      withHttps({ enabled: true, certificateId: certificate.id });
-      certificateService.getKeyPair.mock.mockImplementation(() => toKeyPair(certificate));
-      utilsCertificateExports.isSelfSignedCertificate.mock.mockImplementation(() => true);
-
-      assert.deepStrictEqual(service.getWebServerCertificate(), {
-        selfSigned: true,
-        certificateId: certificate.id,
-        certificateName: certificate.name
-      });
-      assert.deepStrictEqual(certificateService.getKeyPair.mock.calls[0].arguments, [certificate.id, 'server-authentication']);
-      assert.deepStrictEqual(utilsCertificateExports.isSelfSignedCertificate.mock.calls[0].arguments, [
-        [certificate.certificate, certificate.certificateChain].filter(Boolean).join('\n')
-      ]);
+    beforeEach(() => {
+      certificateService.findEntry.mock.mockImplementation(id => testData.certificates.list.find(item => item.id === id) ?? null);
     });
 
-    it('should tell the web server serves HTTPS with a certificate issued by a certification authority', () => {
-      withHttps({ enabled: true, certificateId: certificate.id });
-      certificateService.getKeyPair.mock.mockImplementation(() => toKeyPair(certificate));
+    it('should not warn while the servers do not listen, or serve HTTPS with certificates issued by a certification authority', () => {
+      assert.deepStrictEqual(service.getSecurityWarnings('userId'), []);
 
-      assert.deepStrictEqual(service.getWebServerCertificate(), {
-        selfSigned: false,
-        certificateId: certificate.id,
-        certificateName: certificate.name
-      });
-    });
-
-    it('should not warn when the web server serves HTTP', () => {
-      withHttps({ enabled: false, certificateId: certificate.id });
-
-      assert.deepStrictEqual(service.getWebServerCertificate(), { selfSigned: false, certificateId: null, certificateName: null });
+      service.recordWebServerServed({ protocol: 'https', certificateId: certificate.id, selfSigned: false });
+      MockProxyServer.lastInstance.served = { protocol: 'https', certificateId: certificate.id, selfSigned: false };
+      assert.deepStrictEqual(service.getSecurityWarnings('userId'), []);
+      // read from what the servers recorded at their start: no private key is loaded
       assert.strictEqual(certificateService.getKeyPair.mock.calls.length, 0);
     });
 
-    it('should not warn when the web server falls back to HTTP, its certificate not loading', () => {
-      withHttps({ enabled: true, certificateId: certificate.id });
-      utilsCertificateExports.isSelfSignedCertificate.mock.mockImplementation(() => true);
-      // no longer in the store (the default), then without its private key
-      assert.deepStrictEqual(service.getWebServerCertificate(), { selfSigned: false, certificateId: null, certificateName: null });
-      certificateService.getKeyPair.mock.mockImplementation(() => toKeyPair({ ...certificate, privateKey: '' }));
+    it('should warn while the web server and the proxy server serve HTTP', () => {
+      service.recordWebServerServed({ protocol: 'http' });
+      MockProxyServer.lastInstance.served = { protocol: 'http' };
 
-      assert.deepStrictEqual(service.getWebServerCertificate(), { selfSigned: false, certificateId: null, certificateName: null });
+      assert.deepStrictEqual(service.getSecurityWarnings('userId'), [
+        { warning: 'web-server-http', certificateId: null, certificateName: null, ignored: false },
+        { warning: 'proxy-server-http', certificateId: null, certificateName: null, ignored: false }
+      ]);
+      assert.deepStrictEqual(userService.findIgnoredWarnings.mock.calls[0].arguments, ['userId']);
+    });
+
+    it('should warn while the servers serve HTTPS with a self-signed certificate, named after the store', () => {
+      service.recordWebServerServed(selfSignedHttps(certificate.id));
+      // deleted from the store since the proxy server loaded it
+      MockProxyServer.lastInstance.served = selfSignedHttps('deleted');
+
+      assert.deepStrictEqual(service.getSecurityWarnings('userId'), [
+        { warning: 'web-server-self-signed', certificateId: certificate.id, certificateName: certificate.name, ignored: false },
+        { warning: 'proxy-server-self-signed', certificateId: 'deleted', certificateName: 'deleted', ignored: false }
+      ]);
+    });
+
+    it('should no longer warn once the web server stopped', () => {
+      service.recordWebServerServed({ protocol: 'http' });
+      service.recordWebServerServed(null);
+
+      assert.deepStrictEqual(service.getSecurityWarnings('userId'), []);
+    });
+
+    it('should tell the warnings the user ignores, a self-signed warning for its certificate only', () => {
+      service.recordWebServerServed(selfSignedHttps(certificate.id));
+      MockProxyServer.lastInstance.served = selfSignedHttps(testData.certificates.list[1].id);
+      userService.findIgnoredWarnings.mock.mockImplementation(() => [
+        { warning: 'web-server-self-signed', certificateId: certificate.id, ignoredAt: testData.constants.dates.DATE_1 },
+        { warning: 'proxy-server-self-signed', certificateId: 'previous', ignoredAt: testData.constants.dates.DATE_1 },
+        { warning: 'web-server-http', certificateId: null, ignoredAt: testData.constants.dates.DATE_1 }
+      ]);
+
+      assert.deepStrictEqual(
+        service.getSecurityWarnings('userId').map(({ warning, ignored }) => ({ warning, ignored })),
+        [
+          { warning: 'web-server-self-signed', ignored: true },
+          { warning: 'proxy-server-self-signed', ignored: false }
+        ]
+      );
+    });
+
+    it('should ignore a current warning only', () => {
+      service.recordWebServerServed(selfSignedHttps(certificate.id));
+      const command = { warning: 'web-server-self-signed' as const, certificateId: certificate.id };
+
+      service.ignoreSecurityWarning('userId', command);
+      assert.deepStrictEqual(userService.ignoreWarning.mock.calls[0].arguments, ['userId', command]);
+
+      // another certificate, or a warning the engine does not have
+      for (const other of [
+        { ...command, certificateId: 'other' },
+        { warning: 'web-server-http' as const, certificateId: null }
+      ]) {
+        assert.throws(
+          () => service.ignoreSecurityWarning('userId', other),
+          new OIBusValidationError(`No security warning "${other.warning}" to ignore`)
+        );
+      }
+      assert.strictEqual(userService.ignoreWarning.mock.calls.length, 1);
     });
   });
 
