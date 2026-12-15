@@ -38,13 +38,55 @@ new one can be generated or imported from the list.
 
 When saving, OIBus checks that the certificate and its private key can be loaded and match, and rejects the settings
 otherwise. The web server then restarts and the page redirects to the new `https://` address. A browser warns about a
-self-signed certificate until it is trusted.
+self-signed certificate until it is trusted: [replace it](#replacing-the-self-signed-certificate) with a certificate
+issued by a certification authority the browsers trust.
 
 :::note
 If the certificate can no longer be loaded when the web server starts (it was deleted, or its private key is
 missing), OIBus serves HTTP and logs an error, so that the web interface remains reachable to fix the settings. A
 certificate of the store regenerated or re-imported while in use is only applied once the web server restarts.
 :::
+
+### Replacing the Self-Signed Certificate {#replacing-the-self-signed-certificate}
+
+The self-signed certificate OIBus generates only encrypts the connection from its first start. No certification
+authority vouches for it: browsers warn about it, and a user who accepts the warning cannot tell this OIBus from another
+server presenting its own certificate. While the web server serves a self-signed certificate (the generated one or
+another), OIBus logs a warning each time the web server starts, and the **Needs attention** list of the home page shows
+it, with a link to this section.
+
+Replace it with a certificate issued by a certification authority the browsers of your users trust (the PKI of your
+company, or a public one):
+
+1. **Get the certificate and its private key** from your certification authority. The certificate must list the
+   addresses users reach OIBus with in its subject alternative names (`DNS:oibus.example.com`,
+   `IP Address:10.0.0.12`): browsers ignore its common name. When your certification authority asks for a certificate
+   signing request, create the private key and the request with OpenSSL, for example:
+
+   ```bash
+   openssl req -new -newkey rsa:3072 -nodes -keyout oibus.key -out oibus.csr \
+     -subj "/CN=oibus.example.com" -addext "subjectAltName=DNS:oibus.example.com,IP:10.0.0.12"
+   ```
+
+2. **Import it with its private key**, from the list of the **Certificate** field of the web server settings or from
+   the [certificate store](./certificates.md#importing-a-certificate-signed-by-your-own-ca), with the **Server
+   authentication** purpose. OIBus accepts:
+   - the certificate in PEM (`.pem`, `.crt`, `.cer`) or DER (`.der`, `.cer`);
+   - the private key in PKCS#1 or PKCS#8, PEM or DER, RSA or EC, encrypted with AES (give its passphrase) or not;
+   - the certificates of the intermediate certification authorities as the **Certificate chain**, in a PEM bundle, so
+     that browsers can link the certificate to the root certification authority they trust.
+
+   A PKCS#12 bundle (`.pfx`, `.p12`) must be split into a certificate and a private key first, as shown in
+   [Importing a Certificate with Its Private Key](./certificates.md#importing-a-certificate-signed-by-your-own-ca).
+
+3. **Select it** in the **Certificate** field of the web server settings, and save. OIBus checks that the certificate
+   and its private key can be loaded and match, then restarts the web server, which presents the new certificate from
+   the next connection of the browsers. The warning leaves the home page.
+
+The selected certificate is saved in the settings: the web server presents it at each start, and OIBus no longer logs
+the warning. Once no longer used, the generated **OIBus web server** certificate can be deleted from the store. Renew
+the certificate before it expires (the home page lists the certificates in use about to expire): import the renewed one
+and select it.
 
 ### Allowed Addresses {#allowed-addresses}
 

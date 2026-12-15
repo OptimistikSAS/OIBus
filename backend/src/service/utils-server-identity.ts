@@ -29,7 +29,8 @@ const parseSubjectAltName = (
   return names;
 };
 
-const isSelfSigned = (certificate: crypto.X509Certificate): boolean => {
+/** Whether a certificate is self-signed: issued by its own subject, and signed with its own key */
+export const isSelfSigned = (certificate: crypto.X509Certificate): boolean => {
   try {
     return certificate.checkIssued(certificate) && certificate.verify(certificate.publicKey);
   } catch {

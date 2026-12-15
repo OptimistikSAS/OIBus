@@ -18,7 +18,7 @@ import {
 } from '@oibus/shared/api/engine.model';
 import { ServerTrustCommandDTO } from '@oibus/shared/api/server-identity.model';
 import { EngineMetrics, OIBusConnectionTestResult } from '@oibus/shared/domain/engine.model';
-import { DataFlowLinkDTO, EngineMemoryDumpDTO, HomeMetrics } from '@oibus/shared/internal/engine.model';
+import { DataFlowLinkDTO, EngineMemoryDumpDTO, HomeMetrics, WebServerCertificateDTO } from '@oibus/shared/internal/engine.model';
 import { ServerIdentityReviewDTO, ServerTrustStateDTO } from '@oibus/shared/internal/server-identity.model';
 
 import { ignoreErrorUnlessStatusIs } from '../shared/error-interceptor.service';
@@ -118,6 +118,16 @@ export class EngineService {
    */
   getServerIdentityReviews(): Observable<Array<ServerIdentityReviewDTO>> {
     return this.http.get<Array<ServerIdentityReviewDTO>>(`/internal/api/engine/server-identity-reviews`, {
+      context: ignoreErrorUnlessStatusIs(HttpStatusCode.Unauthorized)
+    });
+  }
+
+  /**
+   * Get the certificate the web server serves HTTPS with, and whether it is self-signed. Read in the background, so only an
+   * expired session is notified
+   */
+  getWebServerCertificate(): Observable<WebServerCertificateDTO> {
+    return this.http.get<WebServerCertificateDTO>(`/internal/api/engine/web-server-certificate`, {
       context: ignoreErrorUnlessStatusIs(HttpStatusCode.Unauthorized)
     });
   }

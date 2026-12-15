@@ -316,6 +316,12 @@ describe('EngineService', () => {
       call: s => s.getServerIdentityReviews(),
       url: '/internal/api/engine/server-identity-reviews',
       response: testData.serverTrust.reviews
+    },
+    {
+      name: 'certificate of the web server',
+      call: s => s.getWebServerCertificate(),
+      url: '/internal/api/engine/web-server-certificate',
+      response: testData.engine.selfSignedWebServerCertificate
     }
   ])('should get the $name and only notify an expired session', async ({ call, url, response }) => {
     const result = firstValueFrom(call(service));

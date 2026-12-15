@@ -286,8 +286,8 @@ used for OIAnalytics secret exchange, and from the secret signing the tokens of 
 ## Network Security {#network-security}
 
 A new OIBus serves its web interface over [HTTPS](../engine/engine-settings.mdx#https) (port 2223 by default), with
-a self-signed certificate it generates at its first start. Replace it with a certificate issued by a CA your browsers
-trust to avoid the browser warnings, and keep an OIBus upgraded from a version before 4.0, which keeps serving HTTP,
+a self-signed certificate it generates at its first start. [Replace it](../engine/engine-settings.mdx#replacing-the-self-signed-certificate)
+with a certificate issued by a CA your browsers trust to avoid the browser warnings, and keep an OIBus upgraded from a version before 4.0, which keeps serving HTTP,
 from being reached over the network until HTTPS is enabled.
 
 For production environments where the interface is accessed remotely:

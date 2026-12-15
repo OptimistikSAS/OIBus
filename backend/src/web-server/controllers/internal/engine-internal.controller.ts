@@ -2,7 +2,12 @@ import { Body, Controller, Get, Hidden, Post, Query, Request, Route, SuccessResp
 
 import type { EngineProxyCommandDTO } from '../../../../shared/model/api/engine.model';
 import type { EngineMetrics, OIBusConnectionTestResult } from '../../../../shared/model/domain/engine.model';
-import type { DataFlowLinkDTO, EngineMemoryDumpDTO, HomeMetrics } from '../../../../shared/model/internal/engine.model';
+import type {
+  DataFlowLinkDTO,
+  EngineMemoryDumpDTO,
+  HomeMetrics,
+  WebServerCertificateDTO
+} from '../../../../shared/model/internal/engine.model';
 import type { ServerIdentityReviewDTO } from '../../../../shared/model/internal/server-identity.model';
 
 import { OIBusTestingError, OIBusValidationError } from '../../../model/types';
@@ -79,6 +84,17 @@ export class EngineInternalController extends Controller {
   @Get('/engine/server-identity-reviews')
   getServerIdentityReviews(@Request() request: CustomExpressRequest): Array<ServerIdentityReviewDTO> {
     return request.services.oIBusService.getServerIdentityReviews();
+  }
+
+  /**
+   * Returns the certificate of the store the web server serves HTTPS with, and whether it is self-signed: the web UI warns
+   * about it until it is replaced with a certificate issued by a certification authority the browsers trust
+   * @summary Retrieve the certificate of the web server
+   * @returns {WebServerCertificateDTO} The certificate of the web server, and whether it is self-signed
+   */
+  @Get('/engine/web-server-certificate')
+  getWebServerCertificate(@Request() request: CustomExpressRequest): WebServerCertificateDTO {
+    return request.services.oIBusService.getWebServerCertificate();
   }
 
   /**

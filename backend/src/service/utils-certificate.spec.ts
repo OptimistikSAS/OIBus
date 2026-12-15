@@ -12,6 +12,7 @@ import {
   describeCertificate,
   describeCertificateSubject,
   fingerprintOfEntry,
+  isSelfSignedCertificate,
   keyTypeOf,
   privateKeyContentToPem,
   privateKeyToEncryptedPkcs8Pem,
@@ -155,6 +156,25 @@ describe('utils-certificate', () => {
 
     it('describes nothing of a certificate it cannot read', () => {
       assert.deepStrictEqual(describeCertificateSubject('', 'chain'), { subject: null, issuer: null, subjectAltNames: [], chain: [] });
+    });
+  });
+
+  describe('isSelfSignedCertificate', () => {
+    it('tells a self-signed certificate', () => {
+      assert.strictEqual(isSelfSignedCertificate(certPem), true);
+      assert.strictEqual(isSelfSignedCertificate(ecCertificate.certificate), true);
+    });
+
+    it('tells a certificate issued by a certification authority, followed by its chain or not', async () => {
+      const authority = await createTestCertificate('Test CA', { ca: true });
+      const leaf = await createTestCertificate('oibus.example.com', { issuer: authority });
+
+      assert.strictEqual(isSelfSignedCertificate(leaf.certificate), false);
+      assert.strictEqual(isSelfSignedCertificate(`${leaf.certificate}\n${authority.certificate}`), false);
+    });
+
+    it('tells a certificate it cannot read is not self-signed', () => {
+      assert.strictEqual(isSelfSignedCertificate(''), false);
     });
   });
 

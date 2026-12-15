@@ -129,3 +129,28 @@ export interface CacheView {
 }
 
 export type CacheOperation = CacheView | CacheRemove | CacheMove;
+
+/**
+ * The certificate the web server serves HTTPS with, for the web UI to warn while it is self-signed
+ */
+export interface WebServerCertificateDTO {
+  /**
+   * Whether the web server serves HTTPS with a self-signed certificate (like the one OIBus generates at its first start):
+   * the browsers can't validate it, and warn about it until it is replaced with a certificate issued by a certification
+   * authority they trust. False when the web server serves HTTP.
+   * @example true
+   */
+  selfSigned: boolean;
+
+  /**
+   * The certificate of the store the web server serves HTTPS with, null when it serves HTTP
+   * @example "certificateId"
+   */
+  certificateId: string | null;
+
+  /**
+   * The name of this certificate, null when the web server serves HTTP
+   * @example "OIBus web server"
+   */
+  certificateName: string | null;
+}

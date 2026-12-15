@@ -251,7 +251,7 @@ OIBus 向 OPC UA® 服务器出示的证书，在每个 OPC UA 连接器中从[�
 ## 网络安全 {#network-security}
 
 新安装的 OIBus 通过 [HTTPS](../engine/engine-settings.mdx#https) 提供 Web 界面（默认端口 2223），并使用其在首次启动时生成的自签名证书。
-请将其替换为由浏览器信任的 CA 签发的证书，以避免浏览器警告；对于从 4.0 之前版本升级、仍通过 HTTP 提供服务的 OIBus，在启用 HTTPS 之前，请勿让其可通过网络访问。
+请将其[替换](../engine/engine-settings.mdx#replacing-the-self-signed-certificate)为由浏览器信任的 CA 签发的证书，以避免浏览器警告；对于从 4.0 之前版本升级、仍通过 HTTP 提供服务的 OIBus，在启用 HTTPS 之前，请勿让其可通过网络访问。
 
 对于需要远程访问界面的生产环境：
 

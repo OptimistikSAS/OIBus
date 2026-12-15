@@ -74,6 +74,16 @@ describe('EngineInternalController', () => {
     assert.deepStrictEqual(result, homeMetrics);
   });
 
+  it('should return the certificate of the web server', () => {
+    const webServerCertificate = { selfSigned: true, certificateId: 'certificateId', certificateName: 'OIBus web server' };
+    oIBusService.getWebServerCertificate.mock.mockImplementation(() => webServerCertificate);
+
+    const result = controller.getWebServerCertificate(mockRequest as CustomExpressRequest);
+
+    assert.strictEqual(oIBusService.getWebServerCertificate.mock.calls.length, 1);
+    assert.deepStrictEqual(result, webServerCertificate);
+  });
+
   it('should return the data flow', () => {
     const links = [{ northId: 'northId', sourceType: 'oianalytics-setpoint' as const, southId: null, transformers: [], itemCount: null }];
     oIBusService.getDataFlow.mock.mockImplementation(() => links);

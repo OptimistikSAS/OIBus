@@ -78,6 +78,7 @@ describe('HomeComponent', () => {
     certificateService.list.mockReturnValue(of([]));
     engineService.getHomeMetrics.mockReturnValue(of(homeMetrics));
     engineService.getServerIdentityReviews.mockReturnValue(of([]));
+    engineService.getWebServerCertificate.mockReturnValue(of({ selfSigned: false, certificateId: null, certificateName: null }));
     engineService.getDataFlow.mockReturnValue(of(testData.engine.dataFlow));
     southService.list.mockReturnValue(of(testData.south.listLight));
     northService.list.mockReturnValue(of(testData.north.listLight));
