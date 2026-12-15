@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
-import { createWriteStream, existsSync, readFileSync } from 'node:fs';
+import { createWriteStream, readFileSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import { BlockList, isIPv4 } from 'node:net';
 import os from 'node:os';
@@ -104,11 +104,14 @@ export const getCommandLineArguments = () => {
     ignoreIpFilters: readBooleanOption(options, 'ignoreIpFilters'),
     ignoreRemoteUpdate: readBooleanOption(options, 'ignoreRemoteUpdate'),
     ignoreRemoteConfig: readBooleanOption(options, 'ignoreRemoteConfig'),
-    launcherVersion: textOption('launcherVersion', '3.4.0')
+    launcherVersion: textOption('launcherVersion', '3.4.0'),
+    /**
+     * Writes the init file of a new OIBus in the data folder and stops, for the installers: the init file given, or the
+     * template when the option is given alone (see `prepareInitFile`). Null to start OIBus.
+     */
+    prepareInit: options.get('prepareInit') ?? null
   };
 };
-
-export const INIT_CONFIG_FILENAME = 'oibus.init.json';
 
 const readSecretOrEnv = (fileEnvVar: string, directEnvVar: string): string | undefined => {
   const filePath = process.env[fileEnvVar];
@@ -123,26 +126,11 @@ const readSecretOrEnv = (fileEnvVar: string, directEnvVar: string): string | und
 };
 
 /**
- * Read the one-time init config from file (installer path) or env vars (Docker path).
- * Priority: oibus.init.json > ADMIN_USERNAME_FILE/ADMIN_PASSWORD_FILE > ADMIN_USERNAME/ADMIN_PASSWORD/DEFAULT_PORT/DEFAULT_HTTPS > undefined.
+ * The options of a new OIBus given by environment variables: by the environment of a Docker container without init file,
+ * and by an installer preparing the init file (`--prepareInit`), which writes them in it.
+ * ADMIN_USERNAME_FILE/ADMIN_PASSWORD_FILE are read before ADMIN_USERNAME/ADMIN_PASSWORD.
  */
 export const readInitConfig = (): OIBusInitConfig => {
-  if (existsSync(INIT_CONFIG_FILENAME)) {
-    try {
-      const raw = readFileSync(INIT_CONFIG_FILENAME, 'utf8');
-      const parsed = JSON.parse(raw) as Record<string, unknown>;
-      return {
-        engineName: typeof parsed.engineName === 'string' ? parsed.engineName : undefined,
-        adminUsername: typeof parsed.adminUsername === 'string' ? parsed.adminUsername : undefined,
-        adminPassword: typeof parsed.adminPassword === 'string' ? parsed.adminPassword : undefined,
-        port: typeof parsed.port === 'number' ? parsed.port : undefined,
-        https: typeof parsed.https === 'boolean' ? parsed.https : undefined
-      };
-    } catch (err) {
-      console.warn(`Failed to parse ${INIT_CONFIG_FILENAME}: ${(err as Error).message}; falling back to env vars / defaults`);
-    }
-  }
-
   const portEnv = process.env.DEFAULT_PORT;
   const parsedPort = portEnv ? parseInt(portEnv, 10) : NaN;
   const httpsEnv = process.env.DEFAULT_HTTPS?.trim().toLowerCase();

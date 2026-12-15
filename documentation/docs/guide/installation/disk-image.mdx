@@ -16,15 +16,19 @@ standardized initial configuration applied on first launch.
 - **Immediate remote management** via [OIAnalytics](./oianalytics.mdx) registration
 - **Reduced manual effort** and minimized setup errors
 
-## How it works {#how-it-works}
+## How It Works {#how-it-works}
 
-The approach relies on two scripts working together:
+The approach relies on three files working together:
 
-- **`install.bat`** — ships inside the OIBus installation ZIP. It registers OIBus as a Windows service
-  using [NSSM](https://nssm.cc/) and starts it.
-- **`mass-install.bat`** — a bootstrap wrapper you add to the disk image. It runs at machine startup,
-  calls `install.bat` on first boot only, then configures OIBus through its API before registering it
-  with OIAnalytics.
+- **`oibus-deployment.json`** — the [init file](./init-file.mdx) you prepare once: the scan modes and connectors to
+  create, and the registration to OIAnalytics.
+- **`install.bat`** — ships inside the OIBus installation ZIP. It registers OIBus as a Windows service using
+  [NSSM](https://nssm.cc/), writes the init file in the data folder with the options of the machine, and starts OIBus.
+- **`mass-install.bat`** — a bootstrap wrapper you add to the disk image. It runs at machine startup and calls
+  `install.bat` on first boot only.
+
+At its first start, OIBus applies the init file: no call to its API is needed. It then registers to OIAnalytics, and
+tries again every minute until OIAnalytics answers.
 
 The guard at the top of `mass-install.bat` checks whether the OIBus Windows service already exists. If it
 does, the script exits immediately — so cloned machines that have already been initialized are never
@@ -33,151 +37,135 @@ re-configured accidentally.
 ## Disk Image Preparation {#disk-image-preparation}
 
 1. Extract the OIBus installation ZIP to `C:\Program Files\OIBus`.
-2. Add `mass-install.bat` to this directory.
+2. Add `mass-install.bat` and `oibus-deployment.json` to this directory.
 3. Configure `mass-install.bat` to run at startup (via Task Scheduler or a startup script policy).
 4. Build a disk image **before** running the script — OIBus is not yet installed at image-capture time.
 
 When a machine boots from this image for the first time, the script installs and configures everything
 automatically.
 
+## Preparing the Deployment File {#preparing-the-deployment-file}
+
+1. Write the [template](./init-file.mdx#getting-the-template) of the init file in an empty folder, with the OIBus of the
+   ZIP:
+
+   ```batch
+   binaries\oibus.exe --config C:\template --prepareInit
+   ```
+
+2. Copy `C:\template\oibus.init.json` as `oibus-deployment.json`, and fill its sections: each takes the body of the
+   request of the [API](../../api/index.mdx) that creates it. Leave `engine.general.name` and `admin` as they are:
+   `install.bat` writes the name of the service and the credentials of the machine in them.
+
+   ```json title="oibus-deployment.json (extract)"
+   {
+     "scanModes": [{ "name": "Every 2 minutes", "description": "Trigger every 2 minutes", "type": "cron", "cron": "0 */2 * * * *" }],
+     "northConnectors": [
+       {
+         "name": "North OIAnalytics",
+         "type": "oianalytics",
+         "description": "",
+         "enabled": true,
+         "settings": { "useOiaModule": true, "compress": true, "timeout": 60000 },
+         "caching": { "trigger": { "scanModeId": null, "scanModeName": "Every 2 minutes", "...": "..." }, "...": "..." },
+         "transformers": []
+       }
+     ],
+     "southConnectors": [
+       { "name": "Modbus", "type": "modbus", "enabled": true, "settings": { "host": "127.0.0.1", "...": "..." }, "...": "..." }
+     ],
+     "registration": {
+       "host": "https://instance.oianalytics.com",
+       "proxy": { "enabled": false },
+       "certificateValidation": "standard",
+       "commandPermissions": { "updateVersion": true, "operate": true, "...": "..." },
+       "...": "..."
+     }
+   }
+   ```
+
+3. Check it: the command lists the errors found, and ends with the code `1` when the file is not valid.
+
+   ```batch
+   binaries\oibus.exe --config C:\check --prepareInit oibus-deployment.json
+   ```
+
+:::caution
+The file holds the passwords of the connectors and of the proxy of the registration, if any: keep the disk image as
+safe as these passwords. OIBus deletes the copy written in the data folder once it is applied.
+:::
+
 ## The `install.bat` Script {#the-installbat-script}
 
 `install.bat` is the low-level service installer bundled with OIBus. It:
 
 1. Verifies it is running as Administrator.
-2. Accepts up to five parameters: `-n` (service name), `-c` (data directory), `-u`/`-p` (initial admin
-   username/password), and `-port` (initial HTTP port) — see [Windows installation](./installation.mdx)
-   for the full flag reference. If `-c` is omitted it prompts interactively.
+2. Accepts the parameters `-n` (service name), `-c` (data directory), `-u`/`-p` (admin username/password), `-port`,
+   `-https` and `-i` (init file) — see [Windows installation](./installation.mdx) for the full flag reference. If `-c`
+   is omitted it prompts interactively.
 3. Creates the data directory if it does not exist.
 4. Checks a machine-wide registry ledger (`HKLM\SOFTWARE\OIBus\Instances`, shared with the graphical
    installer) to make sure neither the current binaries folder nor the data directory is already used
    by another OIBus instance, aborting with an error if so. Each instance — whether installed via this
    script or the graphical installer — must have its own binaries folder and its own data folder.
-5. Registers the OIBus launcher as a Windows service via NSSM, setting the application path,
+5. Has OIBus write the init file in a data directory without configuration: the file given with `-i`, with the service
+   name and the options of the command line written in it. It stops with an error when the file is not valid.
+6. Registers the OIBus launcher as a Windows service via NSSM, setting the application path,
    parameters, and working directory.
-6. Starts the service, then records the instance (name, binaries folder, data directory) in the same
+7. Starts the service, then records the instance (name, binaries folder, data directory) in the same
    registry ledger so later installs can detect clashes against it.
-7. Creates a `go.bat` helper script that stops the service and runs OIBus directly in the console —
+8. Creates a `go.bat` helper script that stops the service and runs OIBus directly in the console —
    useful for debugging.
 
-This script is called by `mass-install.bat` with the appropriate parameters, so no manual interaction
-is needed in a disk-image context. `mass-install.bat` passes `-c`, `-n`, `-u` and `-p`: OIBus starts with the
-credentials of Phase 1 below instead of its default ones, whose password it requires to change before accepting any
-other API call (see [Default Account](../advanced/oibus-security.md#default-account)).
+`mass-install.bat` passes `-c`, `-n`, `-u`, `-p` and `-i`: OIBus starts with the credentials given instead of its
+default ones, whose password it requires to change before accepting any other API call (see
+[Default Account](../advanced/oibus-security.md#default-account)).
 
 ## The `mass-install.bat` Script {#the-mass-installbat-script}
 
-`mass-install.bat` orchestrates the full bootstrap sequence on first boot. Each phase is described below.
+`mass-install.bat` orchestrates the bootstrap sequence on first boot. Each phase is described below.
 
-### Phase 1 — Configuration variables {#phase-1--configuration-variables}
+### Phase 1 — Configuration variables and parameters {#phase-1--configuration-variables-and-parameters}
 
 ```batch
-set INSTALL_SCRIPT_PATH=%~dp0install.bat
-
-set USERNAME=admin
-set PASSWORD=
-set OIANALYTICS_URL=https://instance.optimistik.fr/
-
 set SERVICE_NAME=OIBus
 set DATA_FOLDER_PATH=C:\OIBusData
+set USERNAME=admin
+set PASSWORD=
+set INIT_FILE=%~dp0oibus-deployment.json
 ```
 
-`%~dp0` resolves to the directory containing `mass-install.bat`, so `INSTALL_SCRIPT_PATH` always points
-to `install.bat` in the same folder regardless of where the script is launched from.
+`%~dp0` resolves to the directory containing `mass-install.bat`, so the deployment file is found next to it regardless
+of where the script is launched from. Each variable can be overridden with a parameter:
 
-Every one of the five variables can be overridden at call time via a command-line parameter (see Phase 2). The
-password has no default: give it with `-p`, from 8 to 128 characters. It becomes the password of the OIBus admin
-account, since OIBus refuses the API calls of an account that still has its default password `pass`.
-
-### Phase 2 — Parameter parsing {#phase-2--parameter-parsing}
-
-```batch
-:PARSE_PARAMETERS
-if "%~1"=="" goto PARSE_PARAMETERS_DONE
-if "%~1"=="-n" (
-    set "SERVICE_NAME=%~2"
-    shift
-    shift
-    goto PARSE_PARAMETERS
-)
-if "%~1"=="-c" (
-    set "DATA_FOLDER_PATH=%~2"
-    shift
-    shift
-    goto PARSE_PARAMETERS
-)
-if "%~1"=="-u" (
-    set "USERNAME=%~2"
-    shift
-    shift
-    goto PARSE_PARAMETERS
-)
-if "%~1"=="-p" (
-    set "PASSWORD=%~2"
-    shift
-    shift
-    goto PARSE_PARAMETERS
-)
-if "%~1"=="-o" (
-    set "OIANALYTICS_URL=%~2"
-    shift
-    shift
-    goto PARSE_PARAMETERS
-)
-shift
-goto PARSE_PARAMETERS
-:PARSE_PARAMETERS_DONE
-```
-
-Each flag overrides its corresponding default:
-
-- `-n` — Windows service name (useful when running multiple OIBus instances on the same machine)
+- `-n` — Windows service name, also the engine name (useful when running multiple OIBus instances on the same machine)
 - `-c` — data directory path
-- `-u` — OIBus API username
-- `-p` — OIBus API password
-- `-o` — OIAnalytics registration URL
+- `-u` — OIBus admin username
+- `-p` — OIBus admin password, from 8 to 128 characters. It has no default: OIBus refuses the API calls of an account
+  that still has its default password `pass`.
+- `-i` — deployment file
 
-All flags are optional; any omitted value falls back to the default declared in Phase 1.
-
-### Phase 3 — Input validation {#phase-3--input-validation}
+### Phase 2 — Input validation {#phase-2--input-validation}
 
 ```batch
-:: OIBus refuses the API calls of an account having its default password: another one is required
 if "%PASSWORD%"=="" (
     echo ERROR: The OIBus password is required ^(-p^).
     exit /b 1
 )
 
-:: The service name ends up as a raw, unquoted argument in several commands below (sc.exe,
-:: echo), so anything outside this safe set - especially shell metacharacters like & | > < ^ -
-:: could inject arbitrary commands. Reject it outright rather than trying to quote/escape it
-:: differently at every use site.
 echo %SERVICE_NAME%| findstr /r /v /c:"^[A-Za-z0-9 ._-]*$" >nul
 if not ERRORLEVEL 1 (
     echo ERROR: Service name "%SERVICE_NAME%" contains characters that are not allowed.
     echo Allowed characters: letters, digits, spaces, dots, hyphens and underscores.
     exit /b 1
 )
-
-:: USERNAME, PASSWORD and OIANALYTICS_URL are embedded in curl arguments and JSON bodies
-:: below. Unlike the service name they must accept any character - a real password may
-:: legitimately contain & | " etc. - so escape them for safe embedding instead of rejecting
-:: anything.
-set "ESCAPED_USERNAME=%USERNAME:\=\\%"
-set "ESCAPED_USERNAME=%ESCAPED_USERNAME:"=\"%"
-set "ESCAPED_PASSWORD=%PASSWORD:\=\\%"
-set "ESCAPED_PASSWORD=%ESCAPED_PASSWORD:"=\"%"
-set "ESCAPED_OIANALYTICS_URL=%OIANALYTICS_URL:\=\\%"
-set "ESCAPED_OIANALYTICS_URL=%ESCAPED_OIANALYTICS_URL:"=\"%"
 ```
 
-Without this, a maliciously crafted `-n` value could inject arbitrary commands (this script runs as
-Administrator), and a `-u`/`-p`/`-o` value containing `&`, `|`, or `"` — entirely plausible for a real
-password — would corrupt or hijack the `curl` calls in the phases below. From here on, use
-`%ESCAPED_USERNAME%`, `%ESCAPED_PASSWORD%`, and `%ESCAPED_OIANALYTICS_URL%` instead of the raw
-variables wherever they are embedded in a command or a JSON body. The script also stops when no password is given.
+The service name ends up as a raw argument in `sc.exe` commands below, so anything outside this safe set — especially
+shell metacharacters like `&` `|` `>` `<` `^` — could inject commands (this script runs as Administrator). The
+credentials need no escaping: `install.bat` gives them to OIBus through its environment.
 
-### Phase 4 — Administrator check {#phase-4--administrator-check}
+### Phase 3 — Administrator check {#phase-3--administrator-check}
 
 ```batch
 net session >nul 2>&1
@@ -190,13 +178,13 @@ if %errorLevel% neq 0 (
 Installing a Windows service requires elevated privileges. If the script is not running as Administrator,
 it exits immediately with a non-zero code so the failure is visible in the scheduler logs.
 
-### Phase 5 — Idempotency guard {#phase-5--idempotency-guard}
+### Phase 4 — Idempotency guard {#phase-4--idempotency-guard}
 
 ```batch
 sc query "%SERVICE_NAME%" >nul 2>&1
 if %errorlevel% equ 0 (
     echo %SERVICE_NAME% service is already installed. Skipping installation.
-    goto END
+    exit /b 0
 )
 ```
 
@@ -205,7 +193,7 @@ first boot the service does not exist, so installation proceeds. On every subseq
 machine where OIBus was already installed manually) the script exits early without touching the existing
 installation.
 
-### Phase 6 — Network readiness {#phase-6--network-readiness}
+### Phase 5 — Network readiness {#phase-5--network-readiness}
 
 ```batch
 :WAIT_FOR_NETWORK
@@ -218,134 +206,50 @@ if %errorlevel% neq 0 (
 
 Installation often runs early in the boot sequence before the network stack is fully up. The script
 waits until the DNS Client service (`Dnscache`) is `RUNNING` — a reliable indicator that TCP/IP
-networking is available — before proceeding. This prevents API calls from failing due to a missing
-network.
+networking is available. OIBus sends its registration again every minute until OIAnalytics answers, so a network not
+ready yet does not prevent it.
 
-### Phase 7 — Installation {#phase-7--installation}
+### Phase 6 — Installation {#phase-6--installation}
 
 ```batch
-if not exist "%DATA_FOLDER_PATH%" mkdir "%DATA_FOLDER_PATH%"
-
-call "%INSTALL_SCRIPT_PATH%" -c "%DATA_FOLDER_PATH%" -n "%SERVICE_NAME%" -u "%USERNAME%" -p "%PASSWORD%"
+call "%~dp0install.bat" -c "%DATA_FOLDER_PATH%" -n "%SERVICE_NAME%" -u "%USERNAME%" -p "%PASSWORD%" -i "%INIT_FILE%"
 if %errorlevel% neq 0 (
     echo Error: %SERVICE_NAME% installation failed.
     exit /b %errorlevel%
 )
 ```
 
-Creates the data directory if needed, then calls `install.bat` with the configured parameters.
-`install.bat` registers the OIBus service via NSSM and starts it. Any failure propagates the exit code
-so the calling scheduler task can detect and report it.
+`install.bat` writes the init file, registers the OIBus service via NSSM and starts it. Any failure — an init file that
+is not valid included — propagates the exit code so the calling scheduler task can detect and report it.
 
-### Phase 8 — Service readiness {#phase-8--service-readiness}
+## Checking the Result {#checking-the-result}
 
-```batch
-:WAIT_FOR_OIBUS
-for /f "tokens=3 delims=: " %%H in ('sc query "%SERVICE_NAME%" ^| findstr "STATE"') do (
-    if /I "%%H" NEQ "RUNNING" (
-        timeout /t 5 >nul
-        goto WAIT_FOR_OIBUS
-    )
-)
-```
+OIBus applies the init file once the script has ended. What it could not create (a name already used, a scan mode a
+connector refers to missing), and the attempts to register, are in its [logs](./first-access.mdx#logs). The file is
+then kept in the data folder as `oibus.init.failed.json`: see
+[When the file cannot be applied](./init-file.mdx#when-the-file-cannot-be-applied).
 
-Polls the service state every 5 seconds until `sc query` reports it as `RUNNING`. This is necessary
-because `nssm.exe start` returns as soon as the service process launches, not when it is fully
-initialized.
-
-### Phase 9 — Web server readiness {#phase-9--web-server-readiness}
-
-```batch
-:WAIT_FOR_WEB
-curl --insecure --silent --output NUL --fail https://localhost:2223/api/status
-if %errorlevel% neq 0 (
-    timeout /t 5 >nul
-    goto WAIT_FOR_WEB
-)
-```
-
-Even after the service is `RUNNING`, the OIBus HTTP server takes a moment to initialize its database
-and start listening. This loop polls `/api/status` — an unauthenticated endpoint that exists solely to
-confirm the server is reachable — every 5 seconds until it returns an HTTP 2xx response, at which point
-the API is ready to accept configuration calls.
-
-### Phase 10 — Initial configuration via the API {#phase-10--initial-configuration-via-the-api}
-
-With OIBus running and its API reachable, the script creates the initial objects — scan modes,
-connectors, or any other resources needed for your deployment. The example below creates two scan modes
-and a Modbus South connector. Note the quoted `"%ESCAPED_USERNAME%:%ESCAPED_PASSWORD%"` — quoting
-protects against shell metacharacters, and the escaping from Phase 3 protects against a password
-containing `"`:
-
-```batch
-curl --insecure --location --user "%ESCAPED_USERNAME%:%ESCAPED_PASSWORD%" "https://localhost:2223/api/scan-modes" ^
---header "Content-Type: application/json" ^
---header "Accept: application/json" ^
---data "{\"name\": \"Every 5 seconds\", \"description\": \"Trigger every 5 seconds\", \"cron\": \"*/5 * * * * *\"}"
-
-curl --insecure --location --user "%ESCAPED_USERNAME%:%ESCAPED_PASSWORD%" "https://localhost:2223/api/scan-modes" ^
---header "Content-Type: application/json" ^
---header "Accept: application/json" ^
---data "{\"name\": \"Every 2 minutes\", \"description\": \"Trigger every 2 minutes\", \"cron\": \"* */2 * * * *\"}"
-
-curl --insecure --location --user "%ESCAPED_USERNAME%:%ESCAPED_PASSWORD%" "https://localhost:2223/api/south" ^
---header "Content-Type: application/json" ^
---header "Accept: application/json" ^
---data "{\"name\": \"Modbus\", \"type\": \"modbus\", ...}"
-```
-
-Add, remove, or adapt these calls to match your target configuration. Every object you can create
-through the OIBus UI has a corresponding POST endpoint.
-
-:::info API reference
-For the full list of available endpoints and their request/response schemas, see the
-[API documentation](../../api/index.mdx).
-:::
-
-### Phase 11 — OIAnalytics registration {#phase-11--oianalytics-registration}
-
-```batch
-curl --insecure --location --request POST --user "%ESCAPED_USERNAME%:%ESCAPED_PASSWORD%" "https://localhost:2223/api/oianalytics/register" ^
---header "Content-Type: application/json" ^
---data "{\"host\": \"%ESCAPED_OIANALYTICS_URL%\", ...}"
-```
-
-Submits a registration request to OIAnalytics on behalf of this OIBus instance. The registration is
-not immediately active — it enters a **pending** state until an OIAnalytics administrator approves it.
-
-:::info Activation code
-Once the registration request is received, a **6-character activation code** is generated. This
-code is displayed on the OIBus registration screen and also sent by email to the address configured in
-OIAnalytics. The administrator must enter it in **Configuration → OIBus** in OIAnalytics to complete
-the pairing.
-:::
-
-After approval, all subsequent configuration changes can be pushed remotely from OIAnalytics without
-touching each machine individually.
-
-For the full registration flow, network requirements, and security model, see the
-[OIAnalytics Registration](./oianalytics.mdx) page.
-
-If you do not use OIAnalytics, omit this step.
+Once the registration is received, a **6-character activation code** is generated. This code is displayed on the OIBus
+registration screen and also sent by email to the address configured in OIAnalytics. The administrator must enter it in
+**Configuration → OIBus** in OIAnalytics to complete the pairing. All subsequent configuration changes can then be
+pushed remotely from OIAnalytics without touching each machine individually. For the full registration flow, network
+requirements, and security model, see the [OIAnalytics Registration](./oianalytics.mdx) page.
 
 ## Full Script {#full-script}
 
 ```batch
 @echo off
-:: This script checks if OIBus is already installed. If not, it waits for the network,
-:: installs OIBus, waits for the service to start, and registers it with OIAnalytics.
+:: This script checks if OIBus is already installed. If not, it waits for the network and installs
+:: OIBus with the deployment file, which OIBus applies at its first start.
 
-:: Path to install.bat (must be in the same folder as this script)
-set INSTALL_SCRIPT_PATH=%~dp0install.bat
-
-setlocal enabledelayedexpansion
+setlocal
 
 :: Default values — all can be overridden via command-line parameters. The password has none: give it with -p
 set SERVICE_NAME=OIBus
 set DATA_FOLDER_PATH=C:\OIBusData
 set USERNAME=admin
 set PASSWORD=
-set OIANALYTICS_URL=https://instance.optimistik.fr/
+set INIT_FILE=%~dp0oibus-deployment.json
 
 :PARSE_PARAMETERS
 if "%~1"=="" goto PARSE_PARAMETERS_DONE
@@ -373,8 +277,8 @@ if "%~1"=="-p" (
     shift
     goto PARSE_PARAMETERS
 )
-if "%~1"=="-o" (
-    set "OIANALYTICS_URL=%~2"
+if "%~1"=="-i" (
+    set "INIT_FILE=%~2"
     shift
     shift
     goto PARSE_PARAMETERS
@@ -389,27 +293,14 @@ if "%PASSWORD%"=="" (
     exit /b 1
 )
 
-:: The service name ends up as a raw, unquoted argument in several commands below (sc.exe,
-:: echo), so anything outside this safe set - especially shell metacharacters like & | > < ^ -
-:: could inject arbitrary commands. Reject it outright rather than trying to quote/escape it
-:: differently at every use site.
+:: The service name ends up as a raw argument in the sc.exe commands below: reject anything
+:: outside this safe set rather than trying to escape it
 echo %SERVICE_NAME%| findstr /r /v /c:"^[A-Za-z0-9 ._-]*$" >nul
 if not ERRORLEVEL 1 (
     echo ERROR: Service name "%SERVICE_NAME%" contains characters that are not allowed.
     echo Allowed characters: letters, digits, spaces, dots, hyphens and underscores.
     exit /b 1
 )
-
-:: USERNAME, PASSWORD and OIANALYTICS_URL are embedded in curl arguments and JSON bodies
-:: below. Unlike the service name they must accept any character - a real password may
-:: legitimately contain & | " etc. - so escape them for safe embedding instead of rejecting
-:: anything.
-set "ESCAPED_USERNAME=%USERNAME:\=\\%"
-set "ESCAPED_USERNAME=%ESCAPED_USERNAME:"=\"%"
-set "ESCAPED_PASSWORD=%PASSWORD:\=\\%"
-set "ESCAPED_PASSWORD=%ESCAPED_PASSWORD:"=\"%"
-set "ESCAPED_OIANALYTICS_URL=%OIANALYTICS_URL:\=\\%"
-set "ESCAPED_OIANALYTICS_URL=%ESCAPED_OIANALYTICS_URL:"=\"%"
 
 :: Check if running as Admin
 net session >nul 2>&1
@@ -422,7 +313,7 @@ if %errorLevel% neq 0 (
 sc query "%SERVICE_NAME%" >nul 2>&1
 if %errorlevel% equ 0 (
     echo %SERVICE_NAME% service is already installed. Skipping installation.
-    goto END
+    exit /b 0
 )
 
 :: Wait for the network to be available
@@ -435,107 +326,25 @@ if %errorlevel% neq 0 (
 )
 echo Network service is running.
 
-:: Create data directory if it doesn't exist
-if not exist "%DATA_FOLDER_PATH%" mkdir "%DATA_FOLDER_PATH%"
-
-:: Install OIBus as a Windows service
-call "%INSTALL_SCRIPT_PATH%" -c "%DATA_FOLDER_PATH%" -n "%SERVICE_NAME%" -u "%USERNAME%" -p "%PASSWORD%"
+:: Install OIBus as a Windows service, configured by the deployment file
+call "%~dp0install.bat" -c "%DATA_FOLDER_PATH%" -n "%SERVICE_NAME%" -u "%USERNAME%" -p "%PASSWORD%" -i "%INIT_FILE%"
 if %errorlevel% neq 0 (
     echo Error: %SERVICE_NAME% installation failed.
     exit /b %errorlevel%
 )
-
-:: Wait for the OIBus service to reach RUNNING state
-echo Waiting for %SERVICE_NAME% service to start...
-:WAIT_FOR_OIBUS
-for /f "tokens=3 delims=: " %%H in ('sc query "%SERVICE_NAME%" ^| findstr "STATE"') do (
-    if /I "%%H" NEQ "RUNNING" (
-        timeout /t 5 >nul
-        goto WAIT_FOR_OIBUS
-    )
-)
-echo %SERVICE_NAME% service is now running.
-
-:: Wait for the OIBus web server to accept requests
-echo Waiting for %SERVICE_NAME% web server to be up...
-:WAIT_FOR_WEB
-curl --insecure --silent --output NUL --fail https://localhost:2223/api/status
-if %errorlevel% neq 0 (
-    timeout /t 5 >nul
-    goto WAIT_FOR_WEB
-)
-echo %SERVICE_NAME% web server is now up.
-
-:: Create scan modes
-echo Creating scan modes...
-curl --insecure --location --user "%ESCAPED_USERNAME%:%ESCAPED_PASSWORD%" "https://localhost:2223/api/scan-modes" ^
---header "Content-Type: application/json" ^
---header "Accept: application/json" ^
---data "{\"name\": \"Every 5 seconds\", \"description\": \"Trigger every 5 seconds\", \"cron\": \"*/5 * * * * *\"}"
-echo.
-if %errorlevel% neq 0 (
-    echo Error: Failed to create scan mode.
-    exit /b %errorlevel%
-)
-
-curl --insecure --location --user "%ESCAPED_USERNAME%:%ESCAPED_PASSWORD%" "https://localhost:2223/api/scan-modes" ^
---header "Content-Type: application/json" ^
---header "Accept: application/json" ^
---data "{\"name\": \"Every 2 minutes\", \"description\": \"Trigger every 2 minutes\", \"cron\": \"* */2 * * * *\"}"
-echo.
-if %errorlevel% neq 0 (
-    echo Error: Failed to create scan mode.
-    exit /b %errorlevel%
-)
-
-:: Create North connector (OIAnalytics)
-echo Creating North connector...
-curl --insecure --location --user "%ESCAPED_USERNAME%:%ESCAPED_PASSWORD%" "https://localhost:2223/api/north" ^
---header "Content-Type: application/json" ^
---header "Accept: application/json" ^
---data "{\"name\": \"North OIAnalytics\", \"type\": \"oianalytics\", \"description\": \"\", \"enabled\": true, \"settings\": {\"useOiaModule\": true, \"compress\": true, \"timeout\": 60000}, \"caching\": {\"trigger\": {\"scanModeId\": null, \"scanModeName\": \"Every 2 minutes\", \"numberOfElements\": 10000, \"numberOfFiles\": 1}, \"throttling\": {\"runMinDelay\": 200, \"maxSize\": 0, \"maxNumberOfElements\": 50000}, \"error\": {\"retryInterval\": 5000, \"retryCount\": 3, \"retentionDuration\": 0}, \"archive\": {\"enabled\": false, \"retentionDuration\": 72}}, \"transformers\": []}"
-echo.
-if %errorlevel% neq 0 (
-    echo Error: Failed to create North connector.
-    exit /b %errorlevel%
-)
-
-:: Create South connector (Modbus)
-echo Creating South connector...
-curl --insecure --location --user "%ESCAPED_USERNAME%:%ESCAPED_PASSWORD%" "https://localhost:2223/api/south" ^
---header "Content-Type: application/json" ^
---header "Accept: application/json" ^
---data "{\"name\": \"Modbus\", \"type\": \"modbus\", \"description\": \"Modbus South\", \"enabled\": true, \"settings\": {\"host\": \"127.0.0.1\", \"port\": 502, \"connectTimeout\": 10000, \"networkTimeout\": 10000, \"retryInterval\": 10000, \"slaveId\": 1, \"addressOffset\": \"modbus\", \"endianness\": \"big-endian\", \"swapBytesInWords\": false, \"swapWordsInDWords\": false, \"batchQuery\": false, \"groupingGap\": 0}, \"groups\": [], \"items\": []}"
-echo.
-if %errorlevel% neq 0 (
-    echo Error: Failed to create South connector.
-    exit /b %errorlevel%
-)
-
-:: Register OIBus with OIAnalytics
-echo Registering OIBus...
-curl --insecure --location --request POST --user "%ESCAPED_USERNAME%:%ESCAPED_PASSWORD%" "https://localhost:2223/api/oianalytics/register" ^
---header "Content-Type: application/json" ^
---data "{\"host\": \"%ESCAPED_OIANALYTICS_URL%\", \"proxy\": {\"enabled\": false}, \"useApiGateway\": false, \"apiGatewayHeaderKey\": null, \"apiGatewayHeaderValue\": null, \"apiGatewayBaseEndpoint\": null, \"certificateValidation\": \"standard\", \"trustedCertificateId\": null, \"commandRefreshInterval\": 60, \"commandRetryInterval\": 10, \"messageRetryInterval\": 10, \"commandPermissions\": {\"updateVersion\": true, \"operate\": true, \"configureEngine\": true, \"configureDataFlow\": true, \"configureCustomCode\": false, \"manageAccess\": true, \"manageRegistration\": true, \"connectToDataSources\": true, \"manageCache\": true, \"diagnostics\": false, \"setpoint\": false}}"
-echo.
-if %errorlevel% neq 0 (
-    echo Error: Failed to register OIBus.
-    exit /b %errorlevel%
-)
-
-:END
+echo %SERVICE_NAME% is installed: it applies the deployment file at its first start.
 ```
 
 ### Usage {#usage}
 
 ```batch
-.\mass-install.bat -n "OIBus" -c "C:\OIBusData" -u "admin" -p "pass" -o "https://instance.optimistik.fr/"
+.\mass-install.bat -n "OIBus" -c "C:\OIBusData" -u "admin" -p "a long password" -i "C:\Program Files\OIBus\oibus-deployment.json"
 ```
 
-| Parameter | Description                        | Default                           |
-| --------- | ---------------------------------- | --------------------------------- |
-| `-n`      | Name of the OIBus Windows service. | `OIBus`                           |
-| `-c`      | Path to the OIBus data directory.  | `C:\OIBusData`                    |
-| `-u`      | OIBus API username.                | `admin`                           |
-| `-p`      | OIBus API password.                | `pass`                            |
-| `-o`      | OIAnalytics registration URL.      | `https://instance.optimistik.fr/` |
+| Parameter | Description                                         | Default                                    |
+| --------- | --------------------------------------------------- | ------------------------------------------ |
+| `-n`      | Name of the OIBus Windows service, and engine name. | `OIBus`                                    |
+| `-c`      | Path to the OIBus data directory.                   | `C:\OIBusData`                             |
+| `-u`      | OIBus admin username.                               | `admin`                                    |
+| `-p`      | OIBus admin password, from 8 to 128 characters.     | none: required                             |
+| `-i`      | Deployment file ([init file](./init-file.mdx)).     | `oibus-deployment.json` next to the script |

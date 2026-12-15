@@ -82,6 +82,12 @@ une mise à jour), elles n'ont aucun effet ; OIBus dispose déjà d'une base de 
 utilise les valeurs qui y sont stockées.
 :::
 
+:::tip Configurer plus que le compte
+Pour créer aussi des modes de scan et des connecteurs, ou s'enregistrer auprès d'OIAnalytics, placez un
+[fichier d'initialisation](./init-file.mdx) dans le volume de données sous le nom `oibus.init.json` avant le premier
+démarrage. Les variables ci-dessus ne sont alors pas lues : écrivez ces valeurs dans le fichier.
+:::
+
 :::caution Modification du port exposé
 `DEFAULT_PORT` ne change que le port sur lequel OIBus écoute **à l'intérieur du conteneur**. Vous devez
 toujours publier le même port sur l'hôte, par exemple `-p 8080:8080 -e DEFAULT_PORT=8080`, et il doit être

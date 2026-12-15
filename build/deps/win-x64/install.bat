@@ -11,19 +11,25 @@ if ERRORLEVEL 1 (
 
 set DATA_FOLDER_PATH=
 set "SERVICE_NAME=OIBus"
+rem The engine name of a new OIBus is the service name when -n is given, else the one of the init file
+set ENGINE_NAME=
 set ADMIN_USERNAME=
 set ADMIN_PASSWORD=
 set OIBUS_PORT=
-rem A new OIBus serves HTTPS by default, with a self-signed certificate it generates at its first start
-set "OIBUS_HTTPS=true"
+rem Omitted, the init file decides: a new OIBus serves HTTPS by default, with a self-signed certificate it
+rem generates at its first start
+set OIBUS_HTTPS=
 rem A new service runs under its virtual account NT SERVICE\<service name>, an existing one keeps its account, unless
 rem -account virtual or -account LocalSystem is given
 set "SERVICE_ACCOUNT="
+rem The init file to configure the new OIBus with, the template of OIBus when none is given
+set INIT_FILE=
 
 :PARSE_PARAMETERS
 if "%~1"=="" goto PARSE_PARAMETERS_DONE
 if "%~1"=="-n" (
     set "SERVICE_NAME=%~2"
+    set "ENGINE_NAME=%~2"
     shift
     shift
     goto PARSE_PARAMETERS
@@ -64,6 +70,12 @@ if "%~1"=="-account" (
     shift
     goto PARSE_PARAMETERS
 )
+if "%~1"=="-i" (
+    set "INIT_FILE=%~2"
+    shift
+    shift
+    goto PARSE_PARAMETERS
+)
 shift
 goto PARSE_PARAMETERS
 :PARSE_PARAMETERS_DONE
@@ -80,8 +92,7 @@ if not ERRORLEVEL 1 (
     exit /b 1
 )
 
-rem -port is embedded as a raw (unquoted) JSON number below, so it must be a plain number
-rem (JSON forbids leading zeros). Only checked when given: with an empty value, "echo|"
+rem -port must be a plain number. Only checked when given: with an empty value, "echo|"
 rem would print "ECHO is off." and fail the check.
 if not defined OIBUS_PORT goto PORT_OK
 echo %OIBUS_PORT%| findstr /r "^[1-9][0-9]*$" >nul
@@ -94,7 +105,8 @@ echo ERROR: Port "%OIBUS_PORT%" must be a number between 1 and 65535.
 exit /b 1
 :PORT_OK
 
-rem -https is embedded as a raw JSON boolean below, so it must be true or false (any case)
+rem -https must be true or false (any case)
+if not defined OIBUS_HTTPS goto HTTPS_OK
 if /I "%OIBUS_HTTPS%"=="true" (
     set "OIBUS_HTTPS=true"
     goto HTTPS_OK
@@ -113,6 +125,19 @@ if /I "%SERVICE_ACCOUNT%"=="LocalSystem" goto ACCOUNT_OK
 echo ERROR: -account "%SERVICE_ACCOUNT%" must be virtual or LocalSystem.
 exit /b 1
 :ACCOUNT_OK
+
+if not defined INIT_FILE goto INIT_FILE_OK
+if exist "%INIT_FILE%" goto INIT_FILE_FOUND
+echo ERROR: The init file "%INIT_FILE%" does not exist.
+exit /b 1
+:INIT_FILE_FOUND
+for %%F in ("%INIT_FILE%") do set "INIT_FILE=%%~fF"
+:INIT_FILE_OK
+if defined DATA_FOLDER_PATH for %%F in ("%DATA_FOLDER_PATH%") do set "DATA_FOLDER_PATH=%%~fF"
+
+rem The binaries and the tools are found next to this script, whatever folder it is run from (a
+rem scheduled task starts in C:\Windows\System32): the paths given above are made absolute first
+cd /d "%~dp0"
 
 goto CHECK
 :INPUT
@@ -162,21 +187,24 @@ if defined CONFLICT_NAME (
     exit /b 1
 )
 
-if exist "%DATA_FOLDER_PATH%\oibus.db" goto SKIP_INIT
-rem Unlike the service name, username/password are free-text credentials that must accept
-rem any character (restricting a password's charset would be the wrong fix) - so escape
-rem them for safe embedding in JSON instead of rejecting anything.
-set "ESCAPED_ADMIN_USERNAME=%ADMIN_USERNAME:\=\\%"
-set "ESCAPED_ADMIN_USERNAME=%ESCAPED_ADMIN_USERNAME:"=\"%"
-set "ESCAPED_ADMIN_PASSWORD=%ADMIN_PASSWORD:\=\\%"
-set "ESCAPED_ADMIN_PASSWORD=%ESCAPED_ADMIN_PASSWORD:"=\"%"
-set JSON_FIELDS="engineName":"%SERVICE_NAME%"
-if not "%ADMIN_USERNAME%"=="" set JSON_FIELDS=%JSON_FIELDS%,"adminUsername":"%ESCAPED_ADMIN_USERNAME%"
-if not "%ADMIN_PASSWORD%"=="" set JSON_FIELDS=%JSON_FIELDS%,"adminPassword":"%ESCAPED_ADMIN_PASSWORD%"
-if not "%OIBUS_PORT%"=="" set JSON_FIELDS=%JSON_FIELDS%,"port":%OIBUS_PORT%
-set JSON_FIELDS=%JSON_FIELDS%,"https":%OIBUS_HTTPS%
-(echo {%JSON_FIELDS%})> "%DATA_FOLDER_PATH%\oibus.init.json"
-:SKIP_INIT
+rem The init file of a new OIBus, applied at its first start: the file given with -i (or the
+rem template of OIBus) with the options given above (an option omitted keeps the value of the
+rem file). OIBus writes it itself, after checking it, and writes nothing when the data folder
+rem already has a configuration. The options are given through the environment, so that no
+rem character of the password needs escaping.
+set "DEFAULT_PORT=%OIBUS_PORT%"
+set "DEFAULT_HTTPS=%OIBUS_HTTPS%"
+set ADMIN_USERNAME_FILE=
+set ADMIN_PASSWORD_FILE=
+if defined INIT_FILE (
+    "%cd%\binaries\oibus.exe" --config "%DATA_FOLDER_PATH%" --prepareInit "%INIT_FILE%"
+) else (
+    "%cd%\binaries\oibus.exe" --config "%DATA_FOLDER_PATH%" --prepareInit
+)
+if ERRORLEVEL 1 (
+    echo ERROR: The init file could not be written. Terminating installation process.
+    exit /b 1
+)
 
 rem An existing instance keeps its account: its connectors may need files that only this account reaches. Read before
 rem the service is installed again (nssm install keeps the account of an existing service).

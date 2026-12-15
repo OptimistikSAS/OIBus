@@ -1,0 +1,123 @@
+---
+sidebar_position: 3.5
+---
+
+# Fichier d'initialisation
+
+Le fichier d'initialisation configure un nouvel OIBus à son premier démarrage : ses paramètres du moteur, son compte
+administrateur, les modes de scan et les connecteurs à créer, et son enregistrement auprès d'OIAnalytics. Il s'agit du
+fichier `oibus.init.json` du dossier de données : les installateurs l'écrivent, OIBus l'applique à son premier
+démarrage, puis le supprime. Rien ne reste à configurer ensuite via l'API ou l'interface web, ce qui en fait le moyen
+d'[installer OIBus sur de nombreuses machines](./disk-image.mdx).
+
+## Fonctionnement {#how-it-works}
+
+1. L'installateur ([Windows](./installation.mdx), [Linux](./installation.mdx), ou
+   l'[installation automatisée](./disk-image.mdx)) écrit `oibus.init.json` dans le dossier de données : le fichier
+   donné avec `-i`, ou le modèle d'OIBus, dans lequel sont écrites les options de l'installateur (`-n`, `-u`, `-p`,
+   `-port`, `-https`). C'est OIBus lui-même qui écrit le fichier, après l'avoir vérifié : l'installation s'arrête avec
+   les erreurs trouvées lorsqu'il n'est pas valide.
+2. À son premier démarrage, OIBus crée ses paramètres du moteur et son compte administrateur à partir du fichier, crée
+   les modes de scan, les connecteurs North et les connecteurs South, dans cet ordre, puis supprime le fichier.
+3. Une fois démarré, OIBus envoie l'enregistrement du fichier à OIAnalytics, et le renvoie chaque minute jusqu'à ce
+   qu'OIAnalytics réponde : le réseau n'est souvent pas prêt au premier démarrage d'une machine. Jusque-là, le fichier
+   ne conserve que l'enregistrement, afin qu'un redémarrage l'envoie à nouveau.
+
+:::info Uniquement pour un nouvel OIBus
+Le fichier est appliqué lorsque le dossier de données n'a pas encore de configuration (pas de `oibus.db`). Les
+installateurs ne l'écrivent pas dans un dossier de données qui en a déjà une, et OIBus supprime sans l'appliquer un
+fichier qu'il y trouve.
+:::
+
+:::caution Le fichier peut contenir des secrets
+Le mot de passe administrateur et les mots de passe des connecteurs sont écrits en clair dans le fichier. Les
+installateurs le créent pour le seul utilisateur qui exécute OIBus, et OIBus le supprime une fois appliqué. Protégez le
+fichier que vous donnez à `-i` autant que ces mots de passe.
+:::
+
+## Format {#format}
+
+Le fichier est un objet JSON. Chaque section est optionnelle, et chacune prend le corps de la requête de
+l'[API](../../api/index.mdx) qui la crée :
+
+| Section           | Contenu                                                                                                                                            |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `engine`          | Les [paramètres du moteur](../engine/engine-settings.mdx), tels que `PUT /api/engine` les prend                                                    |
+| `admin`           | Le compte administrateur : `login` (au moins 4 caractères) et `password` (de 8 à 128 caractères, ou `null` pour celui par défaut, à changer)       |
+| `scanModes`       | Les modes de scan à créer, tels que `POST /api/scan-modes` les prend                                                                               |
+| `northConnectors` | Les connecteurs North à créer, tels que `POST /api/north` les prend                                                                                |
+| `southConnectors` | Les connecteurs South à créer, tels que `POST /api/south` les prend                                                                                |
+| `registration`    | L'[enregistrement auprès d'OIAnalytics](./oianalytics.mdx), tel que `POST /api/oianalytics/register` le prend, ou `null` pour ne pas s'enregistrer |
+
+Les connecteurs désignent leurs modes de scan par leur nom, avec `scanModeName` (et `scanModeId: null`) : les modes de
+scan du fichier, ou ceux d'un nouvel OIBus (`Every second`, `Every 10 seconds`, `Every minute`, …). Contrairement à une
+configuration exportée depuis OIBus, les connecteurs conservent leurs mots de passe et leur valeur `enabled`.
+
+`engine.webServer.https` indique seulement si l'interface web est servie en HTTPS : `{ "enabled": true, "certificateId":
+null }`. OIBus génère son certificat à son premier démarrage (voir [HTTPS](../engine/engine-settings.mdx#https)).
+
+```json title="oibus.init.json"
+{
+  "engine": { "general": { "name": "OIBus", "description": null }, "webServer": { "port": 2223, "...": "..." }, "...": "..." },
+  "admin": { "login": "admin", "password": null },
+  "scanModes": [{ "name": "Every 5 seconds", "description": "", "type": "cron", "cron": "*/5 * * * * *" }],
+  "northConnectors": [
+    {
+      "name": "North OIAnalytics",
+      "type": "oianalytics",
+      "description": "",
+      "enabled": true,
+      "settings": { "useOiaModule": true, "timeout": 60000, "compress": true },
+      "caching": { "trigger": { "scanModeId": null, "scanModeName": "Every 5 seconds", "...": "..." }, "...": "..." },
+      "transformers": []
+    }
+  ],
+  "southConnectors": [],
+  "registration": { "host": "https://instance.oianalytics.com", "...": "..." }
+}
+```
+
+### Obtenir le modèle {#getting-the-template}
+
+Le modèle est le fichier d'un nouvel OIBus laissé tel quel : ses paramètres du moteur et son compte administrateur par
+défaut, et rien à créer. Pour partir de celui-ci, demandez à OIBus de l'écrire dans un dossier vide :
+
+```bash
+./binaries/oibus --config ./template --prepareInit
+```
+
+`./template/oibus.init.json` est alors le modèle. Partez de la même version d'OIBus que celle que vous installez.
+
+### Vérifier un fichier {#checking-a-file}
+
+La même commande vérifie un fichier que vous avez préparé, et l'écrit dans le dossier lorsqu'il est valide. Sinon, elle
+liste les erreurs trouvées et se termine avec le code `1` :
+
+```bash
+./binaries/oibus --config ./check --prepareInit ./oibus-deployment.json
+```
+
+OIBus vérifie chaque section comme les requêtes de l'API la vérifient. Ce qui dépend de la configuration de l'OIBus,
+comme un mode de scan auquel un connecteur fait référence, ou les paramètres de cache d'un connecteur North, est vérifié
+lorsque le fichier est appliqué.
+
+## Lorsque le fichier ne peut pas être appliqué {#when-the-file-cannot-be-applied}
+
+- **Un fichier qui n'est pas valide** (pas du JSON, une section inconnue, un paramètre refusé) n'est pas appliqué du
+  tout : OIBus démarre avec sa configuration par défaut, écrit les erreurs dans la console, et conserve le fichier sous
+  le nom `oibus.init.failed.json`.
+- **Un élément qui ne peut pas être créé** (un nom déjà utilisé, un mode de scan manquant) n'empêche pas la création
+  des autres : OIBus en écrit la raison dans ses [journaux](./first-access.mdx#logs), et conserve le fichier entier sous
+  le nom `oibus.init.failed.json`.
+- **Un enregistrement qu'OIAnalytics refuse** (une réponse autre qu'une erreur du serveur) n'est pas renvoyé : OIBus en
+  écrit la raison dans ses journaux. L'enregistrement du fichier n'est pas non plus renvoyé une fois OIBus enregistré
+  depuis son interface web.
+
+Supprimez `oibus.init.failed.json` une fois que vous l'avez lu : il peut contenir des mots de passe.
+
+## Docker {#docker}
+
+Les [variables d'environnement](./installation.mdx) du conteneur (`ENGINE_NAME`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`,
+`DEFAULT_PORT`, `DEFAULT_HTTPS`...) configurent un nouvel OIBus sans fichier d'initialisation. Pour appliquer un fichier
+d'initialisation, placez-le dans le volume de données sous le nom `oibus.init.json` avant le premier démarrage : les
+variables d'environnement ne sont alors pas lues.
