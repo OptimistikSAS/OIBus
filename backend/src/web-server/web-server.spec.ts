@@ -669,6 +669,28 @@ describe('WebServer', () => {
     }
   });
 
+  it('should record nothing for a server stopped before it listens', async () => {
+    const localPort = TEST_PORT + 47;
+    const localServer = buildWebServer(localPort, { enabled: false, certificateId: null });
+    await localServer.init();
+    await new Promise(resolve => setTimeout(resolve, 50));
+    await localServer.stop();
+    loggerMock.info.mock.resetCalls();
+    loggerMock.warn.mock.resetCalls();
+
+    // stopped in the same turn of the event loop: before the new server listens
+    localServer.start();
+    await localServer.stop();
+    await new Promise(resolve => setTimeout(resolve, 50));
+
+    assert.deepStrictEqual(
+      oIBusService.recordWebServerServed.mock.calls.map(call => call.arguments),
+      [[{ protocol: 'http' }], [null], [null]]
+    );
+    assert.strictEqual(loggerMock.info.mock.calls.length, 0);
+    assert.strictEqual(loggerMock.warn.mock.calls.length, 0);
+  });
+
   it('should fall back to HTTP when the HTTPS certificate cannot be loaded', async () => {
     const localPort = TEST_PORT + 23;
     oIBusService.getWebServerCredentials.mock.mockImplementation(() => {

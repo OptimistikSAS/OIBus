@@ -87,6 +87,8 @@ export default class WebServer {
   private contentBodyParser: express.RequestHandler;
   private app: Express | null = null;
   private webServer: Http.Server | Https.Server | null = null;
+  // Bumped at each start and stop: the listen callback of a server stopped meanwhile records nothing
+  private serverGeneration = 0;
   // Kept across the restarts of the web server, so that they do not reset the failed authentications
   private readonly authenticationLimiter = new AuthenticationLimiter();
 
@@ -499,7 +501,9 @@ export default class WebServer {
     server.once('error', (error: Error) => {
       this.logger.error(`Could not start server on port ${this.port}: ${error.message}`);
     });
+    const generation = ++this.serverGeneration;
     server.listen(this.port, () => {
+      if (generation !== this.serverGeneration) return;
       this.logger.info(`OIBus web server started on ${this.port} (${protocol})`);
       const selfSigned = credentials !== null && isSelfSignedCertificate(credentials.cert);
       this.oIBusService.recordWebServerServed(
@@ -538,6 +542,7 @@ export default class WebServer {
 
   async stop(): Promise<void> {
     if (!this.webServer) return;
+    this.serverGeneration++;
     this.oIBusService.recordWebServerServed(null);
 
     try {
